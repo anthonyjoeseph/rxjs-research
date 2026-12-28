@@ -20,7 +20,7 @@ open import Data.Bool using (T; true; false; not)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Nat using (_<_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc; ++-cancelˡ; ++-identityʳ; ++-conicalˡ; ∷-injective; ∷-injectiveˡ; ∷ʳ-injectiveˡ; ∷ʳ-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_; []; lookup)
@@ -29,15 +29,15 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
-open import Relation.Nullary using (¬_)
 
 import denotation.Position as P
 open import denotation.Position using (Pos; Path; Label; ix; sub; last; frame; cascade; _∙_; _⊕_; root; Root; nested; fired; _▸_; tick;
   isLt; cmpInstant; insideᵗ; inside)
 open import denotation.Events using (inside-++; inside-self; inside-cons; <ᵖ-split; <ᵖ-between)
 open import denotation.Simultaneity using (eqⁱ; later-tick; lexi-l; isLt-lt)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Silent; held; Unpinned; Dep; Few; Rejoin; shown; heard; ended; late; EmissionSet; _≺_; _≼_; Den; hot; coldAt; enter; DenEnv; from)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext; ≼-false; entered-few)
+open import denotation.EmissionSet using (Proper; Ev; out; skip; end; pin; Silent; held; Unpinned; Dep; EmissionSet; _≺_; _≼_; Den;
+  hot; coldAt; enter; DenEnv; from)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext; ≼-false)
 
 -- A flag and its negation never both hold.
 notT : ∀ b → T (not b) → T b → ⊥
@@ -131,6 +131,14 @@ record InvAt {A} (H : Pos → Set) (p : Pos) (X : EmissionSet A) : Set where
     quiet : ∀ {c y e} → X c end → X y e → c ≺ y → PinBy c e
     pinned : ∀ {y r} → X y (pin r) → W⁼ H p r × T (inside r y)
 
+-- A reading's rows no later than its end are lawful.
+proper-law : ∀ {A H p} {t : EmissionSet A} → InvAt H p t → Lawful (Proper t)
+proper-law I = record
+  { real   = λ x → InvAt.real I (proj₁ x)
+  ; func   = λ x x′ → InvAt.func I (proj₁ x) (proj₁ x′)
+  ; flat   = λ x x′ → InvAt.flat I (proj₁ x) (proj₁ x′)
+  ; proper = λ c y → proj₂ y (proj₁ c) }
+
 -- At every admissible subscription.
 InvD : ∀ {A} → (Pos → Set) → Den A → Set
 InvD H d = ∀ p → Ok H p → InvAt H p (enter d p)
@@ -141,13 +149,6 @@ Hots []           = λ _ → ⊥
 Hots (hot t ∷ ρ)  = Hots ρ ∪ʰ t
 Hots (coldAt _ ∷ ρ) = Hots ρ
 
--- A HANG SHOWS: past a position, a reader that reaches few rows before it
--- finds few rows of any kind there.  A row with infinitely many rows
--- before it is cut, so only an infinite chain of rows, each cut for the
--- ones below it, could hide a hang from the reader.
-Shows : ∀ {A} → EmissionSet A → Set
-Shows X = ∀ {v} → (Σ (List Pos) λ ks → ∀ {k e} → X k e → Few X k → k ≺ v → k ∈ ks) → ¬ ¬ Few X v
-
 -- Anything but a pin waits on every row before it.
 full : ∀ {X q} {e : Ev X} → Unpinned e → ∀ {k e′} → Dep q e k e′
 full {e = out _} _ = tt
@@ -155,20 +156,9 @@ full {e = skip}  _ = tt
 full {e = end}   _ = tt
 full {e = pin _} ()
 
--- A joined hot pins nothing, so each row it shows has few before it.
-hot-shows : ∀ {A} (t : EmissionSet A) p → Shows (enter (hot t) p)
-hot-shows t p (ks , h) ¬f = ¬f (ks , λ x lt → h x (entered-few (hot t) p (full (un (proj₁ x))) x) lt)
-  where
-    un : ∀ {q e} → Rejoin p t q e → Unpinned e
-    un (shown {e = out _} _ _ _) = tt
-    un (shown {e = skip} _ _ _)  = tt
-    un (heard _ _)               = tt
-    un (ended _ _)               = tt
-    un (late _ _)                = tt
-
--- A LAWFUL ENVIRONMENT: every handle keeps the invariant, and shows its hangs.
-GoodEnv : ∀ {Γ} → DenEnv Γ → Set₁
-GoodEnv {Γ} ρ = ∀ {A} (i : A ∈ Γ) → InvD (Hots ρ) (lookup ρ i) × (∀ p → Shows (enter (lookup ρ i) p))
+-- A LAWFUL ENVIRONMENT: every handle keeps the invariant, in a world.
+InvEnv : ∀ {Γ} → (Pos → Set) → DenEnv Γ → Set₁
+InvEnv {Γ} H ρ = ∀ {A} (i : A ∈ Γ) → InvD H (lookup ρ i)
 
 ------------------------------------------------------------------------
 -- Steps below a position

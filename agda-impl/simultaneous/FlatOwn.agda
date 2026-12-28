@@ -27,9 +27,8 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; enter; out; end; _≺_; _≼_)
 open import denotation.Laws.Under using (under-c₀)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
-  ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
-  shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
+open import simultaneous.CutEnv using (ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot; shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans; ≺-ext; ≼-split; ≼-or-≻)
 open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -45,7 +44,6 @@ open import simultaneous.HeldBase using (Src; Kind; FitsI; sbOf; each-at; Bound)
 open import denotation.EmissionSet using (Proper; Silent)
 open import simultaneous.HeldBack using (src-ann; ann-proper)
 open import simultaneous.Routed using () renaming (s-value to sh-value)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatKept using (module KeptComb)
 open import simultaneous.FlatKeep using (module OwnKeep)
 open import simultaneous.FlatBegun using (module CombBegun)
@@ -649,7 +647,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   chain-via Js {h} E xo l ns own via {wb} lb σwb rwb mw j {xj} {aj} {yj} ax ab yjs th py xw κ =
     own λ (w , lw , wd , bf₀ , kp) →
     let wwb = ≺-trans {w} {d} {wb} wd dwb
-        σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb (λ ())
+        σw  = σ₃-before B.x₀ B.runs₀ lw B.uncut₀ wwb σwb
     in lane-shown σw (mq′ mw) (mono-l σw σwb (≺→≼ {w} {wb} wwb)) λ (_ , _ , mo , _ , _ , pn) →
        lane-shown σd (mq′ mw) (mono-l σd σwb (≺→≼ {d} {wb} dwb)) λ (_ , _ , mo′ , _ , _ , pn′) →
     let md = shown-at (toM mo′) (pn′ refl)
@@ -681,7 +679,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
       dwb : d ≺ wb
       dwb = ≺-trans {d} {sub-at xo l} {wb} B.before₀ (subst (_≺ wb) (sym so) (sub-past xo lb))
 
-      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb (λ ())
+      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb
 
       dq : dJ ≺ q
       dq = LS.mono σd σwb dwb
@@ -804,8 +802,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
     own λ (wb , lb , wby , wbh , kp) →
     let wy′ : wb ≺ y
         wy′ = ≺-trans {wb} {B.w₀ ⊕ [ ix 0 ]} {y} wby wy
-        σwb = σ₃-before B.x₀ B.runs₀ lb B.uncut₀ wy′ σy (λ ())
-        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy (λ ())
+        σwb = σ₃-before B.x₀ B.runs₀ lb B.uncut₀ wy′ σy
+        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy
     in lane-shown σwb (mq′ mq) (mono-l σwb σy (≺→≼ {wb} {y} wy′)) λ (_ , _ , mo , _ , _ , pn) →
        lane-shown σd (mq′ mq) (mono-l σd σy (≺→≼ {B.w₀ ⊕ [ ix 0 ]} {y} wy)) λ (_ , _ , mo′ , _ , _ , pn′) →
     let mw = shown-at (toM mo) (pn refl)
@@ -875,7 +873,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
              → Nl.¬ Nl.¬ Began h (y₀ ⊕ [ sub LS.J ])
   lane-owned Js {h} E {y₀ = y₀} {x} xo rn l nc ry₀ σy₀ mq own joins κ =
     own λ (yb , lb , yby₀ , ybh , kp) →
-    let σyb = σ₃-before xo rn lb nc yby₀ σy₀ (λ ())
+    let σyb = σ₃-before xo rn lb nc yby₀ σy₀
     in lane-shown σyb (mq′ mq) (mono-l σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
     let mw = shown-at (toM mo) (pn refl)
         yq = LS.mono σyb σy₀ yby₀

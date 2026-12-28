@@ -6,8 +6,7 @@
 -- sends values and routes alone; every other former passes
 -- on what it reads, or sends routes.  Proved once, over any evaluator
 -- its formers' equations hold of (`Over`); a `defer` alone reads its
--- evaluator's own way, and the meaning's, a limit, holds what some
--- approximant holds.
+-- evaluator's own way.
 module simultaneous.ElabUndone where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_; _∧_)
@@ -20,7 +19,6 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (lookup) renaming (_∷_ to _∷ᴬ_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _⊓_)
-open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -30,9 +28,9 @@ open import Relation.Nullary using (does)
 open import Tree using (Obs; Later; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT; approx; ⟦_⟧; from)
+open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT)
 open import denotation.Laws.Cut using (capprox; capprox-is)
-open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads; row-is)
+open import denotation.Laws.Reads using (Eval; Reads; capprox-reads; row-is)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
@@ -365,7 +363,7 @@ module Over (𝓔 : Eval) (R : Reads 𝓔) where
   elab-u D ρ (defer l) env eu = D ρ l env eu
 
 ------------------------------------------------------------------------
--- The cuts, the approximants and the meaning
+-- The cuts
 
 ann-u : ∀ N n {Δ A} (s : E Δ (IE A)) (env : DenEnv Δ) → Undone (capprox N n s env) → AUndone (capprox N n (annotate s) env)
 ann-u N n = Over.ann-u (capprox N n) (capprox-reads N n)
@@ -386,13 +384,3 @@ opaque
   elab-undone N zero    = Over.elab-u (capprox N zero) (capprox-reads N zero) λ ρ l env eu p r → ⊥-elim (defer-none N (elabˡ ρ l) env p r)
   elab-undone N (suc n) = Over.elab-u (capprox N (suc n)) (capprox-reads N (suc n))
     λ ρ l env eu p r → elab-undone N n ρ (Later.force l) env eu _ (defer-late N n (elabˡ ρ l) env p r)
-
-elab-undoneᵃ : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
-             → Undone (approx n (elab ρ o) env)
-elab-undoneᵃ zero    = Over.elab-u (approx zero) (approx-reads zero) λ { ρ l env eu p (() , _) }
-elab-undoneᵃ (suc n) = Over.elab-u (approx (suc n)) (approx-reads (suc n))
-  λ { ρ l env eu p (DeferT.body r , _) → elab-undoneᵃ n ρ (Later.force l) env eu _ r }
-
-elab-undone⟦⟧ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
-              → Undone (⟦ elab ρ o ⟧ env)
-elab-undone⟦⟧ = Over.elab-u ⟦_⟧ sem-reads λ { ρ l env eu p (from N h , _) → elab-undoneᵃ N ρ (defer l) env eu p (h N ≤-refl) }

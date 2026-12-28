@@ -39,7 +39,8 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 open import simultaneous.InstEmit using (instEmit; value; mark; laneDone)
 open import simultaneous.Routed using (Placed; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; passed)
-open import simultaneous.HeldComb using (ev; init)
+open import simultaneous.CutEnv using (upto; ev)
+open import simultaneous.HeldComb using (init)
 open import simultaneous.DenRows using (merge-out; scan-out; of-mem)
 open import simultaneous.HeldRead using (merge-end)
 open import simultaneous.LaneLocal using (Fit; of-ix)
@@ -145,8 +146,7 @@ comb-view : ∀ m {Δ A B} op (tk : Obs Timeline (IE B ∷ IE B ∷ IE A ∷ Δ)
           → enter (ev m (combined op tk) env) P y e
           → enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (proj₂ x))
                      (Op.scan (react op) init (ev m (takeWhile false going (flatMap (mergeᶠ nothing) (fed tk) (of (true ∷ false ∷ [])))) env))) P y e
-comb-view nothing  op tk env P r = r
-comb-view (just n) op tk env P r = r
+comb-view (upto K n) op tk env P r = r
 
 ------------------------------------------------------------------------
 -- The flatMap's own scan

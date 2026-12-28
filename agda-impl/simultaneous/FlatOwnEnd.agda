@@ -32,15 +32,13 @@ import Relation.Nullary as Nl
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (enter; out; end; _≺_; _≼_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
-  ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
-  shape; sh-root; sh-plain; sh-sub; sh-timer; nest⁼) renaming (here to here⁼)
+open import simultaneous.CutEnv using (inv-ev; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot; shape; sh-root; sh-plain; sh-sub; sh-timer; nest⁼) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.ScanPast using (run-catch)
@@ -66,7 +64,7 @@ open import simultaneous.Routed using (opos)
 open import simultaneous.Counts using (s-done)
 open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldRead using (nameOf-rl)
-open import simultaneous.HeldComb using (ev; init; past; outRows; Laid; laid; ended; laid-in; lay)
+open import simultaneous.HeldComb using (init; past; outRows; Laid; laid; ended; laid-in; lay)
 open import simultaneous.FlatSim using (react-sent)
 open import simultaneous.EndDrop using (sent-opens)
 open import simultaneous.FlatKept using (module KeptComb)
@@ -633,7 +631,7 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
       nd : nameOf d ≡ nameOf q
       nd = trans (⊑-name hd) (sym (⊑-name hq))
       σd : σ₃ (w₀ ⊕ [ ix 0 ]) (out (instEmit (mark (laneDone kd)) n))
-      σd = σ₃-before xo rn ld nc wE σc (λ ())
+      σd = σ₃-before xo rn ld nc wE σc
       nu : ∀ zs → q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥
       nu zs eq = Foot.off F (zs ++ [ last ]) (subst (Z ⊑_) (trans eq (⊕-assoc P zs [ last ])) hq)
       yk : ∀ {k} → σ₃ k end → d ≺ k

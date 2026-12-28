@@ -123,7 +123,7 @@ module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   Ux (there (there (there _))) = ⊤
 
   ux : ∀ N {X} (i : X ∈ (IE B ∷ IE A ∷ ⊤ ∷ Δ)) → Ux i → InvD (Hots (den (lw* env) N)) (lookup (den Dc N) i)
-  ux N (there (there (there j))) _ = proj₁ (den-ok (lw* env) N j)
+  ux N (there (there (there j))) _ = den-ok (lw* env) N j
 
   -- A ROW OF THE LANES' FLATMAP UNDER THE OUTER'S END is its reading of
   -- it: only `each` reads the shared hot, and the lanes' worlds join
@@ -133,7 +133,7 @@ module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     core-under-at (Hots (den Dc N)) c₁ es (admits-at Dc ad₁ N) (sh-apart N ms) (3 + N) n {o = core op} valuesOf refl
       (den Dc N) (HotD.hev shD N) refl
       {H′ = Hots (den (lw* env) N)} (HotD.hlaw shD N) (sh-hev N ms) (sh-past N (ix 0 ∷ ix 1 ∷ last ∷ []) ms)
-      (proj₁ (den-ok Dc N (there (here refl)))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
+      (den-ok Dc N (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
       (λ hh le → proj₂ (proj₁ ad₄) (N , inj₂ hh) (shrink (w-mono (λ x → N , x) (sh-w N ms))) (⊑-inside le))
       Ux (λ a → lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N)
       (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ y) h
@@ -158,7 +158,7 @@ module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   core-off op N {l} {e} y =
     core-off-at (Hots (den Dc N)) c₁ (admits-at Dc ad₁ N) hot-off (3 + N) n {o = core op} valuesOf refl
       (den Dc N) (HotD.hev shD N) refl {H′ = Hots (den (lw* env) N)} (λ y′ → inj₂ (inj₁ (_ , y′))) (λ y′ → sh-past N (ix 0 ∷ ix 1 ∷ []) (HotD.hlist shD N y′))
-      (proj₁ (den-ok Dc N (there (here refl)))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
+      (den-ok Dc N (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
       Ux (λ a → lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N)
       (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) (uρ*c N) c₁ y)
     where

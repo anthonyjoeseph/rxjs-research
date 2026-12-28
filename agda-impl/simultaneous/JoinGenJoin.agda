@@ -17,7 +17,7 @@ module simultaneous.JoinGenJoin where
 
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Unit using (tt)
 open import Function using (_⇔_)
@@ -109,7 +109,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     -- A lane's overrun, carried to the value's own.
     j-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (core op) ρ*c c₁ N)
-    j-over N (outer v) = ⊥-elim (still (3 + N) n eachS (ρ*c N) c₁ (s≤s (s≤s (s≤s z≤n))) (tt , λ _ → tt) v)
+    j-over N (outer v) = ⊥-elim (still (3 + N) n eachS (ρ*c N) c₁ (tt , λ _ → tt) v)
     j-over N {b*} (lane st v) with Cl.seats N st
     ... | q , a , xo , refl , refl , st′ =
       let R = RC N xo

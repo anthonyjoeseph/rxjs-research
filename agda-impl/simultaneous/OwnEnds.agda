@@ -19,12 +19,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; Path; ix; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; EmissionSet; Den; enter; Few; LaneOf; _≺_; _≼_; at-out; module Op;
+open import denotation.EmissionSet using (out; end; EmissionSet; Den; enter; LaneOf; _≺_; _≼_; at-out; module Op;
   module TakeWhile; module Merge; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺→≼; ≺-≼-≺; ≼-refl; ≼-trans; ≼-or-≻; ≺-irrefl)
-open import denotation.Laws.Worlds using (⊕-assoc; Shows)
+open import denotation.Laws.Worlds using (⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
-open import denotation.Laws.Lift using (few-lift)
+open import denotation.Laws.Instants using (Finite)
+open import simultaneous.CutEnv using (full)
 open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.BranchSplit using (OwnOf; idx; of-at; of-own; module Spots)
 open import simultaneous.HeldTrigger using (module Two)
@@ -108,20 +109,17 @@ module OwnEnds {B : Set} (F C : Bool → Den (Maybe (Input B))) (G : Branch → 
   ...   | inj₁ h₀₂ = c₂ , lend-at closeB e₂ (done-at e₀ e₁ e₂ h₀₂ (≼-trans {c₁} {c₀} {c₂} (≺→≼ {c₁} {c₀} h₁₀) h₀₂) (≼-refl {c₂})) , inj₂ (inj₂ refl)
   ...   | inj₂ h₂₀ = c₀ , lend-at outerB e₀ (done-at e₀ e₁ e₂ (≼-refl {c₀}) (≺→≼ {c₁} {c₀} h₁₀) (≺→≼ {c₂} {c₀} h₂₀)) , inj₁ refl
 
-  -- Where the source's reader shows its levels' hangs, and has few rows
-  -- of each before a row `q` that no failure precedes.
-  module Fails (shM4 : Shows M4.JoinT) (shB3 : Shows B3.JoinT) (shM2 : Shows M2.JoinT)
+  -- Where the source's levels are finite, before a row `q` that no
+  -- failure precedes.
+  module Fails (fM4 : Finite M4.JoinT) (fB3 : Finite B3.JoinT) (fM2 : Finite M2.JoinT)
                (uniq : ∀ {c c′} → Own′ c end → Own′ c′ end → c ≡ c′)
-               {q} (f2 : Few Own′ q) (f3 : Few Cat′ q) (f4 : Few Fed′ q) (nfq : ¬ TW.Failed q) where
+               {q} (nfq : ¬ TW.Failed q) where
 
     -- THE MERGE'S END IN AN INSTANT BEFORE `q`'s FAILS THE TAKE BEFORE IT:
     -- the closing `nothing` starts at once, one step down.
     own-fails : ∀ {c₀} → M4.JoinT c₀ end → Past c₀ → instantOf c₀ ≺ⁱ instantOf q → ⊥
     own-fails {c₀} x pc iq =
-      few-lift shM4 f2 x (≺→≼ {c₀} {q} c₀q) λ own →
-      few-lift shB3 f3 (raw3 own) (≺→≼ {z₀} {q} z₀q) λ cat →
-      few-lift shM2 f4 (raw2 cat) (≺→≼ {z₀} {q} z₀q) λ fed →
-      nfq (z₀ , nothing , fed , tt , z₀q)
+      nfq (z₀ , nothing , full fM2 (raw2 (full fB3 (raw3 (full fM4 x)))) , tt , z₀q)
       where
         c₀q : c₀ ≺ q
         c₀q = instant-≺ c₀ q iq

@@ -11,7 +11,7 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
@@ -108,7 +108,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- WHERE THE CLOSER'S CONNECT OVERRUNS, the run does: the closer never
     -- overruns, and the run reads the one listing of it.
     cz-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (cbody op) ρ*h c₃ N)
-    cz-over N (source v) = ⊥-elim (still (3 + N) n closer (ρ*h N) _ (s≤s (s≤s (s≤s z≤n))) closer-still v)
+    cz-over N (source v) = ⊥-elim (still (3 + N) n closer (ρ*h N) _ closer-still v)
     cz-over N {b*} (body eq v) with trans (sym eq) (proj₁ (proj₂ (cl-σ N)))
     ... | refl = Rel.over R N (subst (λ t → Over (3 + N) n (inner op) (t ∷ ρ*h N) c₂ b*) (sym (proj₂ (proj₂ (cl-σ N)))) v)
 

@@ -13,7 +13,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (Maybe; just)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_; s≤s)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -108,7 +108,7 @@ module ShareOver {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷
     -- The concat's.
     concat-over : ∀ {b} → Over K n SS.Sh (SS.ℓ₁ N) SS.S b → Over K n (F false) (SS.ℓ₁ N) SS.Xp b
     concat-over (outer ())
-    concat-over (lane {a = true} {s = q} _ v)     = ⊥-elim (still K n (F true) (SS.ℓ₁ N) q (s≤s (s≤s (s≤s z≤n))) blk-still v)
+    concat-over (lane {a = true} {s = q} _ v)     = ⊥-elim (still K n (F true) (SS.ℓ₁ N) q blk-still v)
     concat-over {b} (lane {a = false} (i , sb) v) = subst (λ z → Over K n (F false) (SS.ℓ₁ N) z b) (sub-at sb) v
 
     -- A listing is the one its totality finds.

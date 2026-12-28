@@ -19,13 +19,13 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; sub
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; Proper; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.CombSent using (hots-at)
 open import simultaneous.Layers using (pinby-vis)
 open import denotation.Laws.Worlds using (InvAt; W; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans; ⊕-injˡ; ⊕-injʳ)
 open import denotation.EmissionSet using (Ev; _≺_)
 open import Data.Sum using (inj₂; _⊎_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; ev)
+open import denotation.Laws.Worlds using (Hots)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (Ok)
@@ -37,7 +37,6 @@ open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)

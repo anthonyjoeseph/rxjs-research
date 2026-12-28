@@ -11,7 +11,7 @@ import Data.List as L
 open import Data.Unit using (tt)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; nothing)
 open import Data.Nat using (suc)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Nullary using (¬_)
@@ -21,17 +21,17 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong
 open import Tree using (Obs; mergeᶠ; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; skip; pin; enter; ⟦_⟧; Den; module Op; DenEnv; Few; module Scan)
+open import denotation.EmissionSet using (out; end; skip; pin; enter; Den; module Op; DenEnv; Few; module Scan)
 open import denotation.Laws.Modulus using (entered-few)
 open import denotation.Read using ([]; _∷_; Visible)
-open import denotation.Laws.Worlds using (InvAt; GoodEnv; Ok; Hots; ⊕-assoc)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev)
+open import denotation.Laws.Worlds using (InvAt; Ok; Hots; ⊕-assoc)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using (run-row; snoc-view; scanRows; laneRows; eachRows; module ScanLayer; module EachLayer)
 open import simultaneous.Prefixes using (prefix-ext)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.HeldComb using (ev; init; outRows; lay)
-open import simultaneous.LaneLocal using (inv-ev)
+open import simultaneous.HeldComb using (init; outRows; lay)
 open import simultaneous.ScanAcc using (module AccRun)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; each)
@@ -110,9 +110,6 @@ comb-gen op d P IS ISc fuE mt no = EachOpen.each-out proj₂ (Op.scan (react op)
 comb-run : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
          → ∀ {rs} → Met (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) rs
          → ¬ ¬ Σ _ λ rx → Met (enter (ev m s ρ) P) rx × Σ _ λ ext → rs ++ ext ≡ outRows op init rx
-comb-run nothing op s ρ P g ok =
-  comb-gen op (⟦ s ⟧ ρ) P (inv-ev nothing s ρ g P ok) (inv-ev nothing (scan (react op) init s) ρ g P ok)
-    (InvAt.func (inv-ev nothing (each proj₂ (scan (react op) init s)) ρ g P ok))
-comb-run (just n) op s ρ P g ok =
-  comb-gen op (ev (just n) s ρ) P (inv-ev (just n) s ρ g P ok) (inv-ev (just n) (scan (react op) init s) ρ g P ok)
-    (InvAt.func (inv-ev (just n) (each proj₂ (scan (react op) init s)) ρ g P ok))
+comb-run (upto K n) op s ρ P g ok =
+  comb-gen op (ev (upto K n) s ρ) P (inv-ev (upto K n) s ρ g P ok) (inv-ev (upto K n) (scan (react op) init s) ρ g P ok)
+    (InvAt.func (inv-ev (upto K n) (each proj₂ (scan (react op) init s)) ρ g P ok))

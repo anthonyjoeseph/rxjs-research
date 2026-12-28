@@ -2,15 +2,13 @@
 
 -- A STREAM SHOWING ITS PROGRAM'S ROWS IS IDLE LIKE IT, UP TO ITS CUT
 -- (`Thin.idle`).  Every visible row of the stream is the program's, or a
--- value moving no route at a place the program holds nothing; the program
--- has few rows wherever the stream does, and its values are, classically,
--- the stream's.  A run met of the stream, thinned of its silent
+-- value moving no route at a place the program holds nothing; and the
+-- program's values are, classically, the stream's.  A run met of the stream, thinned of its silent
 -- values, is then a run of the program with the same count.
 --
 -- Past the program's end the program waits on nothing, so a reader there
 -- reads the program's count at that end, which names its instant: a
--- reader past the end with few rows before it, no cut before it and the
--- stream's own end not before it is in that instant.
+-- reader past the end with no cut before it and the stream's own end not before it is in that instant.
 module simultaneous.IdleThin where
 
 open import Data.Bool using (Bool)
@@ -34,7 +32,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; instant; _∙_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-≼-≺; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
@@ -71,9 +69,9 @@ module Thinned {X : Set} (u : EmissionSet (IE X)) where
 module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos → Set} {q₁ : Pos} (It : InvAt H q₁ t)
             (proper-vis : ∀ {c y e} → u c end → u y e → Visible e → y ≼ c) (iu : Idle u)
             (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))
-            (few-to : ∀ {w} → Few t w → ¬ ¬ Few u w) (u-few : ∀ {q e} → u q e → Visible e → Few u q)
+            (u-few : ∀ {w} → Few u w)
             (lift-vis : ∀ {q v} → u q (out v) → ¬ ¬ t q (out v))
-            (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Few t w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
+            (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
 
   open Thinned {X} u public
 
@@ -113,7 +111,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
     run [] [] i2 i1 = [] , i2 , i1
     run {c} {c′} ((((x , _) , _) , vi , ac , lst) ∷ r) (kp {q} y th) i2 i1 =
       let (r′ , j2 , j1) = run r th (λ a → a) (λ _ a → a)
-      in (((y , λ ce → proper-vis ce y vi) , u-few y vi) , vi , i2 ac , lu) ∷ r′ , j2 , j1
+      in (((y , λ ce → proper-vis ce y vi) , u-few) , vi , i2 ac , lu) ∷ r′ , j2 , j1
       where
         lu : ∀ {k e′} → u k e′ → Visible e′ → After c′ k → q ≼ k
         lu {e′ = out _} uk vk ak = λ kq → lift-vis uk λ tk → lst tk vk (i1 uk ak) kq
@@ -210,7 +208,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
   Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
   module Main {rs rs′} (mt : Met t rs) (th : Thin rs rs′) (ne : ∀ {c} → (c , end) ∈ rs → ⊥) {w : Pos} (unf : Unfailed keep t w)
-              (fw : Few t w) (aw : After (cursor nothing rs) w) (lw : ∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
+              (aw : After (cursor nothing rs) w) (lw : ∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
               (ng : Goal rs w → ⊥) where
 
     R : Run u nothing rs′ × (∀ {y} → After (cursor nothing rs) y → After (cursor nothing rs′) y)
@@ -236,8 +234,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
     -- Past the program's end: its count there, of its instant.
     from-late : ∀ {c} → u c end → c ≺ w → After (cursor nothing rs′) c → instant w ≡ instant c → ⊥
     from-late {c} uc cw ac ic =
-      few-to (proj₁ fw , λ {k} x lt → proj₂ fw x (≺-trans {k} {c} {w} lt cw)) λ fu →
-      ng (back {c} (iu mu ne′ fu ac lc) (cong (λ j → nm (j ∙ [])) (sym ic)))
+      ng (back {c} (iu mu ne′ ac lc) (cong (λ j → nm (j ∙ [])) (sym ic)))
       where
         lc : ∀ {y e} → u y e → Visible e → After (cursor nothing rs′) y → c ≼ y
         lc {y} {e = out _} uy vy ay = λ yc → lift-vis uy λ ty → ≺→≼ {c} {y} (≺-≼-≺ {c} {w} {y} cw (lw ty vy (j1 uy ay))) yc
@@ -263,14 +260,14 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
     lu {e = out _} uy vy ay = λ yw → lift-vis uy λ ty → lw ty vy (j1 uy ay) yw
     lu {y} {e = end} uy _ ay with ≼-or-≻ w y
     ... | inj₁ le = le
-    ... | inj₂ yw = ⊥-elim (late uy yw fw unf tend λ ic → from-late uy yw ay ic)
+    ... | inj₂ yw = ⊥-elim (late uy yw unf tend λ ic → from-late uy yw ay ic)
     lu {e = skip}  _  () _
     lu {e = pin _} _  () _
 
     absurd : ⊥
-    absurd = few-to fw λ fu → ng (back {w} (iu mu ne′ fu (proj₁ (proj₂ R) aw) lu) refl)
+    absurd = ng (back {w} (iu mu ne′ (proj₁ (proj₂ R) aw) lu) refl)
 
   opaque
     idle : IdleTo keep t
-    idle {rs} mt ne {w} unf fw aw lw with thin mt ne
-    ... | rs′ , th = decidable-stable ((proj₂ (cnt rs) ≟ⁿ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → Main.absurd mt th ne unf fw aw lw ng
+    idle {rs} mt ne {w} unf aw lw with thin mt ne
+    ... | rs′ , th = decidable-stable ((proj₂ (cnt rs) ≟ⁿ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → Main.absurd mt th ne unf aw lw ng

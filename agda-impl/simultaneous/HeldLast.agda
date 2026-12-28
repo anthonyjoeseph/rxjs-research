@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
-open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
+open import denotation.EmissionSet using (enter; Ev; out; end; _≼_; _≺_; module Op; module TakeWhile)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ;
   ⊕-assoc)
@@ -39,7 +39,7 @@ open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; ou
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Ex)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (ev)
 open import simultaneous.CombSent using (closer-good; close-sub; src-stop) renaming (under to w-under; past to w-past)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.LaneSplit using (Ln)
@@ -119,11 +119,10 @@ module LastEnd (Φ : FlatCtx) where
   off-ex nx zs refl = nx (subst (Ex cs′) (sym (⊕-assoc P zs [ last ])) (ex-in (here refl) (zs ++ [ last ])))
 
   shown-at : ∀ q → ¬ TakeWhile.Failed false going (enter (Op.flatMap (mergeᶠ nothing) (λ a → ev m (fed tk a) env′) (Op.of (true ∷ false ∷ []))) P) q
-           → Few LS.M′ q → ∀ {y e} → σ₃ y e → (y ⊕ [ sub LS.J ]) ≺ q
+           → ∀ {y e} → σ₃ y e → (y ⊕ [ sub LS.J ]) ≺ q
            → ¬ ¬ Σ Pos λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x))
-  shown-at q nf few ry Yq κ =
-    LS.Rows.Shown₀.shown-before LS.dpast shM4 shB3 shM2 shTW
-      (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (LS.dshow sh-σ₃) ry Yq
+  shown-at q nf ry Yq κ =
+    LS.Rows.Shown₀.shown-before LS.dpast fM4 fB3 fM2 fTW nf (LS.dshow F₃) ry Yq
       λ (z , e″ , m′ , _ , z≼q , pr) → κ (z , e″ , toM m′ , ≼-≺-≺ {z} {q} {q ⊕ [ last ]} z≼q (≺-ext q []) , pr)
 
   lane-before-end : ∀ {Q} → M Q end → (∀ zs → Q ≡ (P ⊕ zs) ⊕ [ last ] → ⊥) → ∀ {y e} → σ₃ y e → (∀ {k} → σ₃ k end → (y ⊕ [ sub LS.J ]) ≺ k)
@@ -133,18 +132,12 @@ module LastEnd (Φ : FlatCtx) where
       (_ , eq , nf , w-past {c = c} zs _ _ a) → a laneB |>′ λ where
         (_ , (vs , refl) , _ , (r-late y₂ es , _) , _) → ⊥-elim (es (lanes-past vs y₂))
         (_ , _ , _ , (r-shown _ () _ , _) , _)
-        (_ , _ , _ , (r-ended y₂e _ , _) , c₀c) → to-Q eq (shown-at (c ⊕ zs) nf (few-at eq) ry (Yq-at zs y₂e c₀c))
+        (_ , _ , _ , (r-ended y₂e _ , _) , c₀c) → to-Q eq (shown-at (c ⊕ zs) nf ry (Yq-at zs y₂e c₀c))
     where
       to-Q : ∀ {q} → Q ≡ q ⊕ [ last ]
            → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ (q ⊕ [ last ]) × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
            → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))
       to-Q eq h = subst (λ Q′ → ¬ ¬ Σ Pos (λ z → Σ _ λ e″ → M z e″ × z ≺ Q′ × (∀ {x} → e ≡ out x → z ≡ y ⊕ [ sub LS.J ] × e″ ≡ out (Ln x)))) (sym eq) h
-
-      few-at : ∀ {q} → Q ≡ q ⊕ [ last ] → Few LS.M′ q
-      few-at {q} eq = proj₁ (proj₂ (mq′ x′)) , λ {k} r lt → proj₂ (proj₂ (mq′ x′)) (proj₁ r) (≺-trans {k} {q} {q ⊕ [ last ]} lt (≺-ext q [])) tt
-        where
-          x′ : M (q ⊕ [ last ]) end
-          x′ = subst (λ Q′ → M Q′ end) eq x
 
       Yq-at : ∀ {c} zs {w₂ y₂} → σ₃ y₂ end → (y₂ ⊕ [ sub w₂ ]) ≼ c → (y ⊕ [ sub LS.J ]) ≺ (c ⊕ zs)
       Yq-at {c} zs {w₂} {y₂} y₂e c₀c =
@@ -248,7 +241,7 @@ module LastEnd (Φ : FlatCtx) where
                     (world-after⁼ (nest⁼ wr ww) real₀)
 
           σy₀ : σ₃ y₀ (out (instEmit (mark (laneDone kd₀)) n₀))
-          σy₀ = σ₃-before xo rn ld₀ nc y₀k rk (λ ())
+          σy₀ = σ₃-before xo rn ld₀ nc y₀k rk
 
           yk : ∀ {k′} → σ₃ k′ end → (y₀ ⊕ [ sub LS.J ]) ≺ k′
           yk rk′ with end-uniq I₃ (proj₁ rk) (proj₁ rk′)

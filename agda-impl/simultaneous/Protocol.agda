@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import denotation.Position using (Pos; root; frame; cascade; ix; sub; last; _∙_; _≟ᵖ_; _≟ⁱ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; ⟦_⟧; _≺_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_)
 open import denotation.Laws.Worlds using (here)
 open import denotation.Read using (Run; _∷_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺)
@@ -40,9 +40,10 @@ open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; 
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Instants using (frame-below)
 open import simultaneous.Reaching using (reach-row)
-open import simultaneous.Held using (held)
-open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.TopRows using (core-of; core-wrap; core-begin; frame-first; module Top)
+open import simultaneous.HeldTop using (held; core-few; core-wrap; core-begin)
+open import simultaneous.Overrun using (FiniteInstants)
+open import simultaneous.CoreRows using (module Rows)
+open import simultaneous.TopRows using (core-of; frame-first; module Top)
 open import simultaneous.HeldConnect using (⊑-≼)
 open import simultaneous.Readings using (instantOf; stamped)
 open import denotation.Simultaneity using (between)
@@ -297,8 +298,9 @@ name-instant (cascade t e (sub _) ∙ _)  = refl
 -- THE INSTANT STRUCTURE, read off the top's rows (`Top`): the subscribe
 -- mark sits in the frame, at most once, before every row of a later
 -- instant but the completion, and every value precedes the completion.
-module _ {A} (o : SObs [] A) where
-  open Top (core-of o) (core-wrap o) (core-begin o) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
+module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
+  open Top (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
+  open Rows (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using () renaming (few-x to elab-few) public
 
   sub-frame : ∀ {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf k ≡ frame
   sub-frame y = cong instantOf (sub-at y)
@@ -317,7 +319,7 @@ module _ {A} (o : SObs [] A) where
 
   sub-before : ∀ {k x} → elaborated o k (out x) → (∀ {m} → x ≢ instEmit (mark Marks.completed) m) → Async k
              → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
-  sub-before {k} {x} y nd as = at (sub-or-done mk (enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root {k} {out x} y tt))
+  sub-before {k} {x} y nd as = at (sub-or-done {k} mk elab-few)
     where
       mk : B.m₁ ≺ k
       mk = frame-first {B.m₁} {k} refl as
@@ -338,12 +340,10 @@ module _ {A} (o : SObs [] A) where
 
   -- A FRAME A READER LEAVES IS CLOSED past its values, by the subscribe
   -- mark or the completion.
-  -- The later row is needed: a `defer` looping in its own subscribe sends
-  -- frame values with no end, and no mark after them.
-  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
+  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b
                → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
-  frame-closes {b = b} v fr as F with sub-or-done (frame-first {B.m₁} {b} refl as) F
+  frame-closes {b = b} v fr as with sub-or-done {b} (frame-first {B.m₁} {b} refl as) elab-few
   ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
   ... | inj₂ (c , n , z , cm) = c , _ , n , z , inj₂ refl , before-done v (λ ()) z , frame-below {c} {B.m₁} cm refl
 
@@ -357,12 +357,12 @@ stamp-at o {k} {x} xk = at (reach-row o xk tt)
     at (rs , m) = rs , m , stamps-at root (values rs) (subst (Stamps root) (values-++ rs [ (k , out x) ]) (stamps-of o m))
 
 -- Before a frame row every begin is the frame's: the last names the root.
-frame-prefix : ∀ {A} (o : SObs [] A) {k e} rs → Met (elaborated o) (rs ++ [ (k , e) ]) → instantOf k ≡ frame
+frame-prefix : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k e} rs → Met (elaborated o) (rs ++ [ (k , e) ]) → instantOf k ≡ frame
              → lastBegin root (values rs) ≡ root
-frame-prefix o {k} rs m fr with lb-view root (values rs)
+frame-prefix o fin {k} rs m fr with lb-view root (values rs)
 ... | inj₁ e = e
 ... | inj₂ h with Split.val-in rs h
-...   | kb , mem = trans (Held.named (held o) (proj₁ (run-row m (∈-++⁺ˡ mem))))
+...   | kb , mem = trans (Held.named (held o fin) (proj₁ (run-row m (∈-++⁺ˡ mem))))
                          (cong (λ i → nm (i ∙ [])) (frame-below {kb} {k} (Split.run-before rs m mem) fr))
 
 -- An exempt row lies in the frame.
@@ -379,56 +379,56 @@ carried-ok c-done  e = e
 
 -- A carried emit is named for its row's instant: the frame's by its
 -- begins, any other by the route the count holds open.
-carried-name : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x) → Carried (out x) → InstEmit.instant x ≡ nameOf k
-carried-name o {k} {x} xk c = at (stamp-at o xk) (instantOf k ≟ⁱ frame)
+carried-name : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k x} → elaborated o k (out x) → Carried (out x) → InstEmit.instant x ≡ nameOf k
+carried-name o fin {k} {x} xk c = at (stamp-at o xk) (instantOf k ≟ⁱ frame)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]) × NameOk (lastBegin root (values rs)) x)
        → Dec (instantOf k ≡ frame) → InstEmit.instant x ≡ nameOf k
-    at (rs , m , ok) (yes fr) = trans (carried-ok c ok) (trans (frame-prefix o rs m fr) (sym (cong (λ i → nm (i ∙ [])) fr)))
+    at (rs , m , ok) (yes fr) = trans (carried-ok c ok) (trans (frame-prefix o fin rs m fr) (sym (cong (λ i → nm (i ∙ [])) fr)))
     at (rs , m , ok) (no nf)  =
-      trans (carried-ok c ok) (trans (count-name r₀ (values rs)) (cong proj₁ (proj₂ (Held.covered (held o) m rs [] refl c (λ ex → nf (exempt-frame ex))))))
+      trans (carried-ok c ok) (trans (count-name r₀ (values rs)) (cong proj₁ (proj₂ (Held.covered (held o fin) m rs [] refl c (λ ex → nf (exempt-frame ex))))))
 
-carried-named : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x) → Carried (out x) → instantOf (InstEmit.instant x) ≡ instantOf k
-carried-named o {k} xk c = trans (cong instantOf (carried-name o xk c)) (name-instant k)
+carried-named : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k x} → elaborated o k (out x) → Carried (out x) → instantOf (InstEmit.instant x) ≡ instantOf k
+carried-named o fin {k} xk c = trans (cong instantOf (carried-name o fin xk c)) (name-instant k)
 
 -- The subscribe mark is the frame's, named for the root.
-sub-named : ∀ {A} (o : SObs [] A) {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf n ≡ instantOf k
-sub-named {A} o {k} {n} xk = at (stamp-at o xk)
+sub-named : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf n ≡ instantOf k
+sub-named {A} o fin {k} {n} xk = at (stamp-at o xk)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out (instEmit (mark Marks.subscribed) n)) ])
                      × NameOk (lastBegin root (values rs)) (instEmit {A = A} (mark Marks.subscribed) n))
        → instantOf n ≡ instantOf k
-    at (rs , m , ok) = trans (cong instantOf (trans ok (frame-prefix o rs m (sub-frame o xk)))) (sym (sub-frame o xk))
+    at (rs , m , ok) = trans (cong instantOf (trans ok (frame-prefix o fin rs m (sub-frame o fin xk)))) (sym (sub-frame o fin xk))
 
 -- Every emit is named for its instant.
-named : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x) → instantOf (InstEmit.instant x) ≡ instantOf k
-named o {x = instEmit (value _) _} xk = carried-named o xk c-value
-named o {k} {instEmit (mark m) n} xk with Held.routing (held o) xk
-... | r-begin      = trans (cong instantOf (Held.named (held o) xk)) (name-instant k)
-... | r-stop       = carried-named o xk c-stop
-... | r-over       = carried-named o xk c-over
-... | r-subscribed = sub-named o xk
-... | r-completed  = carried-named o xk c-done
+named : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k x} → elaborated o k (out x) → instantOf (InstEmit.instant x) ≡ instantOf k
+named o fin {x = instEmit (value _) _} xk = carried-named o fin xk c-value
+named o fin {k} {instEmit (mark m) n} xk with Held.routing (held o fin) xk
+... | r-begin      = trans (cong instantOf (Held.named (held o fin) xk)) (name-instant k)
+... | r-stop       = carried-named o fin xk c-stop
+... | r-over       = carried-named o fin xk c-over
+... | r-subscribed = sub-named o fin xk
+... | r-completed  = carried-named o fin xk c-done
 
 -- The begins of one instant name it alike: each is named for its root.
-one-name : ∀ {A} (o : SObs [] A) {k k′ n n′} → elaborated o k (out (instEmit (mark Marks.begin) n))
+one-name : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k k′ n n′} → elaborated o k (out (instEmit (mark Marks.begin) n))
          → elaborated o k′ (out (instEmit (mark Marks.begin) n′)) → instantOf k ≡ instantOf k′ → n ≡ n′
-one-name o xk xk′ same = trans (Held.named (held o) xk) (trans (cong (λ i → nm (i ∙ [])) same) (sym (Held.named (held o) xk′)))
+one-name o fin xk xk′ same = trans (Held.named (held o fin) xk) (trans (cong (λ i → nm (i ∙ [])) same) (sym (Held.named (held o fin) xk′)))
 
 -- An instant's values precede its overs: the value lies before where
 -- the over is sent from, the over at or under it.
-over-last : ∀ {A} (o : SObs [] A) {kv a n ko m} → elaborated o kv (out (instEmit (value a) n))
+over-last : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {kv a n ko m} → elaborated o kv (out (instEmit (value a) n))
           → elaborated o ko (out (instEmit (mark Marks.over) m)) → instantOf kv ≡ instantOf ko → kv ≺ ko
-over-last o {kv} xv xo eq =
-  ≺-≼-≺ {kv} (subst (λ I → kv ≺ opos I) em (proj₁ (Held.early (held o) xv (subst Valued (sym em) (proj₁ lt))))) (⊑-≼ (proj₂ lt))
+over-last o fin {kv} xv xo eq =
+  ≺-≼-≺ {kv} (subst (λ I → kv ≺ opos I) em (proj₁ (Held.early (held o fin) xv (subst Valued (sym em) (proj₁ lt))))) (⊑-≼ (proj₂ lt))
   where
     em = cong (_∙ []) eq
-    lt = Held.late (held o) xo
+    lt = Held.late (held o fin) xo
 
 ------------------------------------------------------------------------
 -- The protocol, one mark at a time
 
-module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
+module Leaves {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx} (mx : Met (elaborated o) rx) where
   open Split {IE A}
 
   X = elaborated o
@@ -467,19 +467,19 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
 
   -- An async value is named for no frame.
   async-name : ∀ {q a j} → X q (out (instEmit (value a) j)) → Async q → j ≢ root
-  async-name y as refl = as (sym (named o y))
+  async-name y as refl = as (sym (named o fin y))
 
   -- Past the subscribe mark, a value is named for no frame.
   past-sub : ∀ xs {w ys} → (h : Around xs w ys) → seenSub xs ≡ true → ∀ {a j} → instEmit (value a) j ∈ ys → j ≢ root
   past-sub xs h s v with seen-sub false xs s
   ... | inj₁ ()
   ... | inj₂ (m , hm) with Around.prev h hm | Around.next h v
-  ...   | ks , yk , ksk | q , y , kq = async-name y (sub-async o yk y (≺-trans {ks} {Around.k h} {q} ksk kq))
+  ...   | ks , yk , ksk | q , y , kq = async-name y (sub-async o fin yk y (≺-trans {ks} {Around.k h} {q} ksk kq))
 
   -- Begins only past the subscribe burst.
   begin-late : ∀ xs n ys → values rx ≡ xs ++ instEmit (mark Marks.begin) n ∷ ys → seenSub xs ≡ true
   begin-late xs n ys e with around xs _ ys e
-  ... | h with sub-first o (Around.row h)
+  ... | h with sub-first o fin (Around.row h)
   ...   | ks , m , y , kk = sub-seen false xs (Around.met h y kk)
 
   -- The subscribe burst ends once.
@@ -490,7 +490,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   ...   | true with seen-sub false xs s
   ...     | inj₁ ()
   ...     | inj₂ (m , hm) with Around.prev h hm
-  ...       | q , y , qk with sub-one o y (Around.row h)
+  ...       | q , y , qk with sub-one o fin y (Around.row h)
   ...         | refl = ⊥-elim (≺-irrefl {q} qk)
 
   -- Past the subscribe mark, the next value is of no frame.
@@ -500,7 +500,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
     where
       case : ∀ {a j} → instEmit (value a) j ∈ ys → root ≡ j → ⊥
       case v refl with Around.next h v
-      ... | q , y , kq = async-name y (sub-async o (Around.row h) y kq) refl
+      ... | q , y , kq = async-name y (sub-async o fin (Around.row h) y kq) refl
 
   -- A value past `k` is of an instant other than one met before `k`.
   apart : ∀ {ka k q} → ka ≺ k → k ≺ q → instantOf q ≡ instantOf ka → (instantOf k ≡ instantOf ka → ⊥) → ⊥
@@ -518,8 +518,8 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
         past-sub xs h (begin-late xs n ys e) v (trans (sym eq) e₀)
       ... | q , y , kq | inj₂ hb with Around.prev h hb
       ...   | ka , yb , ak =
-        apart {ka} {kb} {q} ak kq (trans (sym (named o y)) (trans (cong instantOf (sym eq)) (named o yb)))
-          (λ eb → ne (one-name o (Around.row h) yb eb))
+        apart {ka} {kb} {q} ak kq (trans (sym (named o fin y)) (trans (cong instantOf (sym eq)) (named o fin yb)))
+          (λ eb → ne (one-name o fin (Around.row h) yb eb))
 
   -- Past an over, the next value is of another instant.
   over-fresh : ∀ xs n ys → values rx ≡ xs ++ instEmit (mark Marks.over) n ∷ ys → seenSub xs ≡ true → Fresh (lastBegin root xs) (stamped ys)
@@ -532,8 +532,8 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
       ... | q , y , kq | inj₁ e₀ = past-sub xs h s v (trans (sym eq) e₀)
       ... | q , y , kq | inj₂ hb with Around.prev h hb
       ...   | ka , yb , ak =
-        let eA = trans (sym (named o y)) (trans (cong instantOf (sym eq)) (named o yb)) in
-        apart {ka} {ko} {q} ak kq eA (λ eo → ≺-absurd {ko} {q} kq (over-last o y (Around.row h) (trans eA (sym eo))))
+        let eA = trans (sym (named o fin y)) (trans (cong instantOf (sym eq)) (named o fin yb)) in
+        apart {ka} {ko} {q} ak kq eA (λ eo → ≺-absurd {ko} {q} kq (over-last o fin y (Around.row h) (trans eA (sym eo))))
 
   -- Nothing past the completion.
   completed-end : ∀ xs n ys → values rx ≡ xs ++ instEmit (mark Marks.completed) n ∷ ys → stamped ys ≡ []
@@ -542,4 +542,4 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
     where
       case : ∀ {a j} → instEmit (value a) j ∈ ys → ⊥
       case v with Around.next h v
-      ... | q , y , kq = ≺-absurd {Around.k h} {q} kq (done-last o y (Around.row h))
+      ... | q , y , kq = ≺-absurd {Around.k h} {q} kq (done-last o fin y (Around.row h))

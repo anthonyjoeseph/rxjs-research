@@ -15,7 +15,7 @@ open import Data.Bool using (Bool; true; false; T; _∨_; if_then_else_)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _<_; _+_; s≤s; z≤n)
 open import Data.Nat.Properties using (≤-trans; +-monoʳ-≤; +-monoʳ-<; n<1+n; m<m+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -40,7 +40,8 @@ open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Instants using (instant-⊑)
 open import denotation.Simultaneity using (same-timer)
-open import simultaneous.HeldComb using (ev)
+open import denotation.Laws.Cut using (coldN; first-in)
+open import simultaneous.CutEnv using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Routed using (nm)
@@ -572,17 +573,17 @@ lf-e : ∀ {X Y : Set} {s y} → Leaf {X} s y end → Leaf {Y} s y end
 lf-e (inj₁ u)         = inj₁ u
 lf-e (inj₂ (f-end f)) = inj₂ (f-end f)
 
-lf-map : ∀ {A} (c : Timeline A) s {y e} → enter (Op.map val (Op.cold c)) s y e → Leaf s y e
-lf-map c s (map-out (x , _) , _)  = lf-o (start-lf s (timelineAt c s) x)
-lf-map c s (map-skip (x , _) , _) = lf-s (start-lf s (timelineAt c s) x)
-lf-map c s (map-pin (x , _) , _)  = ⊥-elim (ine-pin x)
-lf-map c s (map-end (x , _) , _)  = lf-e (start-lf s (timelineAt c s) x)
+lf-map : ∀ {A} N (c : Timeline A) s {y e} → enter (Op.map val (coldN N c)) s y e → Leaf s y e
+lf-map N c s (map-out (x , _) , _)  = lf-o (start-lf s (timelineAt c s) (first-in N c x))
+lf-map N c s (map-skip (x , _) , _) = lf-s (start-lf s (timelineAt c s) (first-in N c x))
+lf-map N c s (map-pin (x , _) , _)  = ⊥-elim (ine-pin (first-in N c x))
+lf-map N c s (map-end (x , _) , _)  = lf-e (start-lf s (timelineAt c s) (first-in N c x))
 
-be-map : ∀ {A} (c : Timeline A) s {y e c′} → enter (Op.map val (Op.cold c)) s y e → enter (Op.map val (Op.cold c)) s c′ end → y ≼ c′
-be-map c s (map-out (x , _) , _)  (map-end (x′ , _) , _) = start-be s (timelineAt c s) x x′
-be-map c s (map-skip (x , _) , _) (map-end (x′ , _) , _) = start-be s (timelineAt c s) x x′
-be-map c s (map-pin (x , _) , _)  _                       = ⊥-elim (ine-pin x)
-be-map c s (map-end (x , _) , _)  (map-end (x′ , _) , _) = start-be s (timelineAt c s) x x′
+be-map : ∀ {A} N (c : Timeline A) s {y e c′} → enter (Op.map val (coldN N c)) s y e → enter (Op.map val (coldN N c)) s c′ end → y ≼ c′
+be-map N c s (map-out (x , _) , _)  (map-end (x′ , _) , _) = start-be s (timelineAt c s) (first-in N c x) (first-in N c x′)
+be-map N c s (map-skip (x , _) , _) (map-end (x′ , _) , _) = start-be s (timelineAt c s) (first-in N c x) (first-in N c x′)
+be-map N c s (map-pin (x , _) , _)  _                       = ⊥-elim (ine-pin (first-in N c x))
+be-map N c s (map-end (x , _) , _)  (map-end (x′ , _) , _) = start-be s (timelineAt c s) (first-in N c x) (first-in N c x′)
 
 three-out : ∀ {X : Set} s (a : X) {y v} → InE (ofᴱ ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (instEmit (mark begin) s ∷ instEmit (value a) s ∷ instEmit (mark over) s ∷ [])) y (out v)
           → VRow a s y v
@@ -606,50 +607,35 @@ cd-out s (map-out (on-out (on-skip ()) , _) , _)
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
   lf-rows : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (map val (cold c)) env) s y e → Leaf s y e
-  lf-rows nothing  c s r = lf-map c s r
-  lf-rows (just _) c s r = lf-map c s r
+  lf-rows (upto N _) c s r = lf-map N c s r
 
   lf-vals : ∀ m {A} (c : Timeline A) s {y v} → enter (ev m (map val (cold c)) env) s y (out v) → IsVal v
-  lf-vals nothing  c s (map-out _ , _) = tt
-  lf-vals (just _) c s (map-out _ , _) = tt
+  lf-vals (upto _ _) c s (map-out _ , _) = tt
 
   lf-uniqs : ∀ m {A} (c : Timeline A) s {c₁ c₂} → enter (ev m (map val (cold c)) env) s c₁ end → enter (ev m (map val (cold c)) env) s c₂ end → c₁ ≡ c₂
-  lf-uniqs nothing  c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end x x′
-  lf-uniqs (just _) c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end x x′
+  lf-uniqs (upto N _) c s (map-end (x , _) , _) (map-end (x′ , _) , _) = ine-end (first-in N c x) (first-in N c x′)
 
   lf-bes : ∀ m {A} (c : Timeline A) s {y e c′} → enter (ev m (map val (cold c)) env) s y e → enter (ev m (map val (cold c)) env) s c′ end → y ≼ c′
-  lf-bes nothing  c s r r′ = be-map c s r r′
-  lf-bes (just _) c s r r′ = be-map c s r r′
+  lf-bes (upto N _) c s r r′ = be-map N c s r r′
 
   fc-outs : ∀ m {A} s {y v} → enter (ev m (of (cdone {A} ∷ [])) env) s y (out v) → y ≡ s ⊕ [ ix 0 ] × v ≡ cdone
-  fc-outs nothing  s (at-out , _)      = refl , refl
-  fc-outs nothing  s (on-out () , _)
-  fc-outs (just _) s (at-out , _)      = refl , refl
-  fc-outs (just _) s (on-out () , _)
+  fc-outs (upto _ _) s (at-out , _)      = refl , refl
+  fc-outs (upto _ _) s (on-out () , _)
 
   fc-ends : ∀ m {A} s {y} → enter (ev m (of (cdone {A} ∷ [])) env) s y end → y ≡ s ⊕ [ last ]
-  fc-ends nothing  s (on-out at-end , _) = refl
-  fc-ends (just _) s (on-out at-end , _) = refl
+  fc-ends (upto _ _) s (on-out at-end , _) = refl
 
   fm-ticks : ∀ m {A} s → enter (ev m (of (tick {A} ∷ [])) env) s (s ⊕ [ ix 0 ]) (out tick)
-  fm-ticks nothing  s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
-  fm-ticks (just _) s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
+  fm-ticks (upto _ _) s = at-out , of-reach s 0 (tick ∷ []) {s ⊕ [ ix 0 ]} {out tick}
 
   r-outs : ∀ m {A} (x : Bool × Tag A) s {y v} → enter (ev m (render x) env) s y (out v) → ROut x s y v
-  r-outs nothing  (false , val a) s (at-out , _)    = refl , refl
-  r-outs nothing  (false , val a) s (on-out () , _)
-  r-outs nothing  (true , val a)  s r               = rv-out a s r
-  r-outs nothing  (true , cdone)  s r               = cd-out s r
-  r-outs nothing  (false , cdone) s (() , _)
-  r-outs nothing  (false , tick)  s (() , _)
-  r-outs nothing  (true , tick)   s (() , _)
-  r-outs (just _) (false , val a) s (at-out , _)    = refl , refl
-  r-outs (just _) (false , val a) s (on-out () , _)
-  r-outs (just _) (true , val a)  s r               = rv-out a s r
-  r-outs (just _) (true , cdone)  s r               = cd-out s r
-  r-outs (just _) (false , cdone) s (() , _)
-  r-outs (just _) (false , tick)  s (() , _)
-  r-outs (just _) (true , tick)   s (() , _)
+  r-outs (upto _ _) (false , val a) s (at-out , _)    = refl , refl
+  r-outs (upto _ _) (false , val a) s (on-out () , _)
+  r-outs (upto _ _) (true , val a)  s r               = rv-out a s r
+  r-outs (upto _ _) (true , cdone)  s r               = cd-out s r
+  r-outs (upto _ _) (false , cdone) s (() , _)
+  r-outs (upto _ _) (false , tick)  s (() , _)
+  r-outs (upto _ _) (true , tick)   s (() , _)
 
   parts : ∀ m {A} → Timeline A → ColdParts A
   ColdParts.Fc       (parts m c) = λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env
@@ -670,9 +656,8 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   ColdParts.fm-tick  (parts m c) = fm-ticks m
   ColdParts.r-out    (parts m c) = r-outs m
 
-  module ShapeOf (m : Maybe ℕ) {A : Set} (c : Timeline A) = Shape (parts m c)
+  module ShapeOf (m : Cutoff) {A : Set} (c : Timeline A) = Shape (parts m c)
 
 -- EVERY ROW OF THE COLD SHOWN IS ONE OF ITS SHAPES.
 cold-rows : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {y e} → enter (ev m (coldˢ c) env) p y e → Visible e → ColdRow p y e
-cold-rows nothing  c env p (r , _) = ShapeOf.Mgs.top-row env nothing c p r
-cold-rows (just n) c env p (r , _) = ShapeOf.Mgs.top-row env (just n) c p r
+cold-rows (upto K n) c env p (r , _) = ShapeOf.Mgs.top-row env (upto K n) c p r

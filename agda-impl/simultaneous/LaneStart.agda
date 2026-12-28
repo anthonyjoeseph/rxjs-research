@@ -4,9 +4,7 @@
 -- FOLLOWS IT, both past its subscription (`lane-starts`).  Read down, the
 -- `laneDone` is the lane part's: its frame's second or third piece,
 -- scheduled after the first, whose mark is the `laneStart`.  Read back up,
--- that mark is a row of every layer, each with few rows before it: its
--- frame's first value and step, the scan's one-value split, and nothing of
--- the share, whose rows all lie past it.
+-- that mark is a row of every layer, each of them finite (`Rise`).
 module simultaneous.LaneStart where
 
 open import Data.Bool using (true; false; T; not)
@@ -16,10 +14,10 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
@@ -27,23 +25,23 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; MapT; map-out; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; at-end;
-  _≺_; _≼_; Few; LaneOf; module Op; module Joining; module Values; module Bounded;
-  module Merge; module Scan; module TakeWhile; module Connecting)
+open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; at-end; _≺_; _≼_; skip;
+  module Op; module Joining; module Values; module Bounded; module Merge; module Scan;
+  module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (notT)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Cut using (ix-asc)
+open import denotation.Laws.Instants using (Finite)
+open import denotation.EmissionSet using (Work)
 open import denotation.Laws.Count using (reach-down)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (upto; Cutoff; ev; full; fin-tr; fin-scan; fin-map; fin-conn; fin-take; fin-join; fin-ev; map-row; ListedEnv; listed-cons; full-proper)
 open import simultaneous.DenRows using (conn-out; merge-out; map-out′; scan-out; bounded-out; hot-out; each-one)
 open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (tell-undone; tell-back)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; begin; burstEnd)
-open import simultaneous.LaneLayers using (Under; map-few; bd-lane-past; conn-few; few-row; few-tr; join-few; join-past; of-after;
-  one-rows; scan-few; starts-after; take-few; under-ext; under-last; under-refl; under-trans;
-  under-≺; under-⊕)
+open import simultaneous.LaneLayers using (Under; bd-lane-past; join-past; of-after; one-rows; starts-after; under-ext; under-refl; under-trans; under-≺; under-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
 
@@ -65,8 +63,9 @@ record LanePieces (B : Set) : Set₁ where
   field
     SH : Part → Den ⊤ → Den (IE B)
     PC : Part → ℕ → Den ⊤ → Den (IE B) → Den (IE B)
-    -- The lane part's first piece shows its mark at its first child,
+    -- Either part's first piece shows its mark at its first child,
     pc0    : ∀ h h′ s → enter (PC lanePart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
+    pc0e   : ∀ h h′ s → enter (PC burstPart 0 h h′) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
     -- and either part's shows only there, and ends no lane.
     pc0-at : ∀ k h h′ s {y a} → enter (PC k 0 h h′) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
     -- The second piece reads the share.
@@ -78,13 +77,9 @@ record LanePieces (B : Set) : Set₁ where
     -- The burst part's first piece shows no `laneStart`, nor the lane part's third.
     pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
     pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
-    -- Either part's first piece's rows are its mark and its end, the lane
-    -- part's mark its `laneStart`.
-    pc0-rows : ∀ k h h′ s {y e} → enter (PC k 0 h h′) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]
+    -- Either part's first piece shows its own mark.
     pc0-ls   : ∀ h h′ s {y a} → enter (PC lanePart 0 h h′) s y (out a) → a ≡ marked laneStart
     pc0-be   : ∀ h h′ s {y a} → enter (PC burstPart 0 h h′) s y (out a) → a ≡ marked burstEnd
-    -- A share's rows lie past its subscription.
-    sh-past  : ∀ k h p {y e} → enter (SH k h) p y e → p ≺ y
 
 module Core {B : Set} (Π : LanePieces B) where
   open LanePieces Π
@@ -185,8 +180,8 @@ module Core {B : Set} (Π : LanePieces B) where
     u-V₀ : Under (P ⊕ [ ix 0 ]) V₀
     u-V₀ = under-⊕ (under-⊕ (under-refl (P ⊕ [ ix 0 ])) (ix 1)) (ix 0)
 
-    fr₀ : k ≡ lanePart → Bd.JoinT V₀ (out ls)
-    fr₀ refl = Joining.lane ob₀ (0 , 0 , nth₀) (0 , S₀ , sb₀ , (pc0 h h′ S₀ , ≺-ext S₀ [])) (λ ()) tt
+    fr₀ : ∀ {a} → enter (f 0) S₀ V₀ (out a) → Bd.JoinT V₀ (out a)
+    fr₀ r = Joining.lane ob₀ (0 , 0 , nth₀) (0 , S₀ , sb₀ , (r , ≺-ext S₀ [])) (λ ()) tt
 
     -- precedes every other.
     fr-min : ∀ {y b} → enter (Fr k h h′) P y (out b) → V₀ ≼ y
@@ -203,35 +198,6 @@ module Core {B : Set} (Π : LanePieces B) where
         go {s = s} {y} (on-out (on-out at-out) , _) (_ , st) _ sl =
           ≺→≼ {V₀} {y} (≺-trans {V₀} {P ⊕ [ ix 2 ]} {y} (under-≺ P (s≤s z≤n) u-V₀) (≺-trans {P ⊕ [ ix 2 ]} {s} {y} (starts-after st) sl))
         go (on-out (on-out (on-out ())) , _) _ _ _
-
-    -- Below the first piece's mark, the frame's rows are its first value,
-    -- that value's step, and the mark.
-    o-few : ∀ {v} → Under V₀ v → Few O v
-    o-few {v} uv = [ P ⊕ [ ix 0 ] ] , go
-      where
-        u : Under (P ⊕ [ ix 0 ]) v
-        u = under-trans u-V₀ uv
-
-        go : ∀ {y e} → O y e → y ≺ v → y ∈ [ P ⊕ [ ix 0 ] ]
-        go (at-out , _) _                                = here refl
-        go (on-out at-out , _) lt                        = ⊥-elim (≺-absurd {v} {P ⊕ [ ix 1 ]} (under-≺ P (s≤s z≤n) u) lt)
-        go (on-out (on-out at-out) , _) lt               = ⊥-elim (≺-absurd {v} {P ⊕ [ ix 2 ]} (under-≺ P (s≤s z≤n) u) lt)
-        go (on-out (on-out (on-out at-end)) , _) lt      = ⊥-elim (≺-absurd {v} {P ⊕ [ last ]} (under-last P u) lt)
-
-    l-few : ∀ {v} → Under V₀ v → ∀ {q j y e} → O q (out j) → Bd.Lane q j y e → y ≺ v → y ∈ [ V₀ ]
-    l-few {v} uv (at-out , _) (_ , _ , (nth , st) , (l , _)) lt with nth-zero nth
-    ... | refl with starts-0 st
-    ...   | refl with pc0-rows k h h′ S₀ l
-    ...     | inj₁ refl = here refl
-    ...     | inj₂ refl = ⊥-elim (≺-absurd {v} {S₀ ⊕ [ last ]} (under-last S₀ uv) lt)
-    l-few {v} uv {y = y} (on-out at-out , _) (_ , s , (_ , st) , (_ , sl)) lt =
-      ⊥-elim (≺-absurd {v} {P ⊕ [ ix 1 ]} (under-≺ P (s≤s z≤n) (under-trans u-V₀ uv)) (≺-trans {P ⊕ [ ix 1 ]} {s} {v} (starts-after st) (≺-trans {s} {y} {v} sl lt)))
-    l-few {v} uv {y = y} (on-out (on-out at-out) , _) (_ , s , (_ , st) , (_ , sl)) lt =
-      ⊥-elim (≺-absurd {v} {P ⊕ [ ix 2 ]} (under-≺ P (s≤s z≤n) (under-trans u-V₀ uv)) (≺-trans {P ⊕ [ ix 2 ]} {s} {v} (starts-after st) (≺-trans {s} {y} {v} sl lt)))
-    l-few uv (on-out (on-out (on-out ())) , _) _ _
-
-    fr-few : ∀ {v} → Under V₀ v → Few Bd.JoinT v
-    fr-few uv = join-few (o-few uv) ([ V₀ ] , l-few uv) ([] , λ ())
 
     -- What ends a lane in the frame is the lane part's second or third
     -- piece, past every position below the first value.
@@ -287,6 +253,13 @@ module Core {B : Set} (Π : LanePieces B) where
           refl , λ {u} un → ≺-trans {u} {P ⊕ [ ix 2 ]} {y} (under-≺ P {0} {2} {u} (s≤s z≤n) un) (≺-trans {P ⊕ [ ix 2 ]} {s} {y} (starts-after st) sl)
         go burstPart refl {s = s} (on-out (on-out at-out) , _) _ l _ = ⊥-elim (pc2 h h′ s l)
         go _ _ (on-out (on-out (on-out ())) , _) _ _ _
+
+  -- A LANE'S LAYERS, EACH FINITE, as a cut's are.
+  record FiniteLane : Set where
+    field
+      frame-fin : ∀ k P → Finite (Frame.Bd.JoinT k (H₁ P) (H₂ P k) (Bp P))
+      share-fin : ∀ k P → Finite (enter (SH k (H₁ P)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+      merge-fin : ∀ s → Finite (Merge.JoinT Sv (enter (Op.of (lanePart ∷ burstPart ∷ [])) s))
 
   ----------------------------------------------------------------------
   -- Down, then up
@@ -353,119 +326,105 @@ module Core {B : Set} (Π : LanePieces B) where
   start-at s hn (TakeWhile.fail _ () _ _ , _)
 
 
-  -- The lane part's split of its first mark, a row of every layer of its
-  -- connect: each layer's rows before it are few.
-  module Up (P : Pos) where
-    open Frame lanePart (H₁ P) (H₂ P lanePart) (Bp P) using (V₀; u-V₀; fr₀; fr-min; fr-few)
-
-    E₀ : Pos
-    E₀ = V₀
-
-    Q : Pos
-    Q = P ⊕ [ ix 0 ]
+  -- A ROW OF A PART'S FRAME IS A ROW OF EVERY LAYER ABOVE IT: a value as
+  -- the scan tells it, a skip as it is.
+  module Rise (Fn : FiniteLane) (k : Part) (P : Pos) where
+    open FiniteLane Fn
+    open Frame k (H₁ P) (H₂ P k) (Bp P) using (f; S₀; V₀; u-V₀; fr₀; fr-min)
 
     FrE : EmissionSet (IE B)
-    FrE = enter (Fr lanePart (H₁ P) (H₂ P lanePart)) (Bp P)
+    FrE = enter (Fr k (H₁ P) (H₂ P k)) (Bp P)
 
-    ScE : EmissionSet (Routes × IE B)
-    ScE = enter (Sc lanePart (H₁ P) (H₂ P lanePart)) (Bp P)
+    u-P : Under (P ⊕ [ ix 0 ]) V₀
+    u-P = under-trans (under-⊕ (under-refl (P ⊕ [ ix 0 ])) (ix 0)) (under-trans (under-⊕ (under-refl (Bp P)) (ix 0)) u-V₀)
 
-    u-E₀ : Under (Bp P ⊕ [ ix 0 ]) E₀
-    u-E₀ = u-V₀
+    P≺V₀ : P ≺ V₀
+    P≺V₀ = under-ext P u-P
 
-    u-Bp : Under (Bp P) E₀
-    u-Bp = under-trans (under-⊕ (under-refl (Bp P)) (ix 0)) u-E₀
+    sc-fin : Finite (Scan.ScanT laneStep z₀ FrE)
+    sc-fin = fin-scan laneStep z₀ (fin-tr (frame-fin k P))
 
-    u-P : Under (P ⊕ [ ix 0 ]) E₀
-    u-P = under-trans (under-⊕ (under-refl Q) (ix 0)) u-Bp
+    ct-fin : Finite (enter (Ct k (H₁ P) (H₂ P k)) (Bp P))
+    ct-fin = fin-map proj₂ (Sc k (H₁ P) (H₂ P k)) (Bp P) (fin-tr sc-fin)
 
-    sc-few : ∀ {v} → Under V₀ v → Few (Scan.ScanT laneStep z₀ FrE) v
-    sc-few uv = scan-few laneStep z₀ FrE (few-tr (fr-few uv))
+    in-fin : Finite (Connecting.ConnT (P ⊕ [ ix 0 ]) (enter (SH k (H₁ P)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) (enter (Ct k (H₁ P) (H₂ P k)) (Bp P)))
+    in-fin = fin-conn (P ⊕ [ ix 0 ]) (share-fin k P) ct-fin
 
-    ct-few : Few (MapT proj₂ ScE) E₀
-    ct-few = map-few proj₂ ScE (few-tr (sc-few (under-refl V₀)))
+    empty-fin : Finite (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ]))
+    empty-fin = [ (P ⊕ [ ix 1 ]) ⊕ [ last ] ] , λ { (at-end , _) → here refl }
 
-    -- The share lies past it, as does the empty source.
-    in-few : Few (Connecting.ConnT Q (enter (SH lanePart (H₁ P)) (Q ⊕ [ ix 1 ])) (enter (Ct lanePart (H₁ P) (H₂ P lanePart)) (Bp P))) E₀
-    in-few = conn-few Q (enter (SH lanePart (H₁ P)) (Q ⊕ [ ix 1 ])) (enter (Ct lanePart (H₁ P) (H₂ P lanePart)) (Bp P))
-               (λ {y} x → ≺-trans {E₀} {Q ⊕ [ ix 1 ]} {y} (under-≺ Q (s≤s z≤n) u-Bp) (sh-past lanePart (H₁ P) (Q ⊕ [ ix 1 ]) x))
-               (few-tr ct-few)
+    ct-up : ∀ {y e} → enter (Ct k (H₁ P) (H₂ P k)) (Bp P) y e → enter (Sv k) P y e
+    ct-up r = full (fin-conn P empty-fin (fin-tr in-fin)) (Connecting.body (full in-fin (Connecting.body r)))
 
-    sv-few : Few (Connecting.ConnT P (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ])) (enter (Op.connect (SH lanePart (H₁ P)) (λ h′ → Ct lanePart (H₁ P) h′)) Q)) E₀
-    sv-few = conn-few P (enter (Op.empty {⊤}) (P ⊕ [ ix 1 ])) (enter (Op.connect (SH lanePart (H₁ P)) (λ h′ → Ct lanePart (H₁ P) h′)) Q) past (few-tr in-few)
-      where
-        past : ∀ {y e} → enter Op.empty (P ⊕ [ ix 1 ]) y e → E₀ ≺ y
-        past (at-end , _) = ≺-trans {E₀} {P ⊕ [ ix 1 ]} {(P ⊕ [ ix 1 ]) ⊕ [ last ]} (under-≺ P (s≤s z≤n) u-P) (≺-ext (P ⊕ [ ix 1 ]) [])
+    val-up : ∀ {y b} → Scan.Acc laneStep z₀ FrE y b → enter (Sv k) P y (out (proj₂ b))
+    val-up ac = ct-up (map-row proj₂ (Sc k (H₁ P) (H₂ P k)) (Bp P) (fin-tr sc-fin) (full sc-fin (Scan.sval ac)))
 
-    sc-row : ScE V₀ (out (laneStep z₀ ls))
-    sc-row = few-row (Scan.sval (Scan.acc₀ (few-row (fr₀ refl) (fr-few (under-refl V₀))) fr-min)) (sc-few (under-refl V₀))
+    skip-up : ∀ {y} → FrE y skip → enter (Sv k) P y skip
+    skip-up r = ct-up (map-row proj₂ (Sc k (H₁ P) (H₂ P k)) (Bp P) (fin-tr sc-fin) (full sc-fin (Scan.sstep r)))
 
-    ct-row : enter (Ct lanePart (H₁ P) (H₂ P lanePart)) (Bp P) E₀ (out ls)
-    ct-row = few-row (map-out sc-row) ct-few
+    -- The first piece's mark opens the scan.
+    first : ∀ {a} → enter (f 0) S₀ V₀ (out a) → enter (Sv k) P V₀ (out (proj₂ (laneStep z₀ a)))
+    first r = val-up (Scan.acc₀ (full (frame-fin k P) (fr₀ r)) fr-min)
 
-    sv-row : enter (Sv lanePart) P E₀ (out ls)
-    sv-row = few-row (Connecting.body (few-row (Connecting.body ct-row) in-few)) sv-few
+  -- The lane part's `laneStart`,
+  ls-row : FiniteLane → ∀ P → enter (Sv lanePart) P (Frame.V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P)) (out ls)
+  ls-row Fn P = Rise.first Fn lanePart P (pc0 (H₁ P) (H₂ P lanePart) (Frame.S₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P)))
+
+  -- and a part's row is its merge's.
+  part-up : FiniteLane → ∀ s {q k y e} → enter (Op.of (lanePart ∷ burstPart ∷ [])) s q (out k)
+          → enter (Sv k) (q ⊕ [ ix 1 ]) y e → (q ⊕ [ ix 1 ]) ≺ y → Work e → enter MM s y e
+  part-up Fn s ok r lt wk = full (FiniteLane.merge-fin Fn s) (Joining.lane ok tt (r , lt) (λ ()) wk)
+
+  -- Where the merge of a lane's parts shows its burst's end,
+  burstAt : Pos → Pos
+  burstAt s = Frame.V₀ burstPart (H₁ ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) (H₂ ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) burstPart) (Bp ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]))
+
+  -- below its burst part's subscription.
+  burst-row : FiniteLane → ∀ s → enter MM s (burstAt s) (out (marked burstEnd)) × Under ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) (burstAt s)
+  burst-row Fn s =
+    part-up Fn s (on-out at-out , of-reach s 0 (lanePart ∷ burstPart ∷ []) {s ⊕ [ ix 1 ]} {out burstPart})
+      (Rise.first Fn burstPart Pb (pc0e (H₁ Pb) (H₂ Pb burstPart) _)) P≺V₀ tt
+    , under-trans (under-⊕ (under-refl Pb) (ix 0)) u-P
+    where
+      Pb : Pos
+      Pb = (s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
+      open Rise Fn burstPart Pb using (u-P; P≺V₀)
 
   -- A LANE SHOWS ITS `laneStart`, below its subscription's first child.
-  start-row : ∀ s → enter LaneD s (startAt s) (out ls) × Under (s ⊕ [ ix 0 ]) (startAt s)
-  start-row s = few-row (TakeWhile.pass mm-row tt nF) (take-few true undone (enter MM s) (few-tr mm-few)) , u-K
+  start-row : FiniteLane → ∀ s → enter LaneD s (startAt s) (out ls) × Under (s ⊕ [ ix 0 ]) (startAt s)
+  start-row Fn s = full (fin-take true undone (fin-tr (FiniteLane.merge-fin Fn s))) (TakeWhile.pass mm-row tt nF) , u-K
     where
       P : Pos
       P = laneAt s
 
-      open Up P using (u-P; u-E₀; sv-few; sv-row)
+      open Rise Fn lanePart P using (u-P; P≺V₀)
 
       E₀ : Pos
       E₀ = startAt s
 
-      K : Pos
-      K = s ⊕ [ ix 0 ]
-
-      u-K : Under K E₀
-      u-K = under-trans (under-⊕ (under-⊕ (under-refl K) (ix 1)) (ix 0)) u-P
-
-      OS : EmissionSet Part
-      OS = enter (Op.of (lanePart ∷ burstPart ∷ [])) s
-
-      o-few : Few OS E₀
-      o-few = [ K ] , go
-        where
-          go : ∀ {k e} → OS k e → k ≺ E₀ → k ∈ [ K ]
-          go (at-out , _) _                       = here refl
-          go (on-out at-out , _) lt               = ⊥-elim (≺-absurd {E₀} {s ⊕ [ ix 1 ]} (under-≺ s (s≤s z≤n) u-K) lt)
-          go (on-out (on-out at-end) , _) lt      = ⊥-elim (≺-absurd {E₀} {s ⊕ [ last ]} (under-last s u-K) lt)
-
-      l-few : ∀ {q k y e} → OS q (out k) → LaneOf Sv q k y e → y ≺ E₀ → y ∈ proj₁ sv-few
-      l-few (at-out , _) (l , _) lt = proj₂ sv-few (proj₁ l) lt
-      l-few {y = y} (on-out at-out , _) (_ , ql) lt =
-        ⊥-elim (≺-absurd {E₀} {s ⊕ [ ix 1 ]} (under-≺ s (s≤s z≤n) u-K)
-          (≺-trans {s ⊕ [ ix 1 ]} {(s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]} {E₀} (≺-ext (s ⊕ [ ix 1 ]) []) (≺-trans {(s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]} {y} {E₀} ql lt)))
-      l-few (on-out (on-out ()) , _) _ _
-
-      mm-few : Few (Merge.JoinT Sv OS) E₀
-      mm-few = join-few o-few (proj₁ sv-few , l-few) ([] , λ ())
+      u-K : Under (s ⊕ [ ix 0 ]) E₀
+      u-K = under-trans (under-⊕ (under-⊕ (under-refl (s ⊕ [ ix 0 ])) (ix 1)) (ix 0)) u-P
 
       mm-row : enter MM s E₀ (out ls)
-      mm-row = few-row (Joining.lane (at-out , of-reach s 0 (lanePart ∷ burstPart ∷ []) {K} {out lanePart}) tt
-                 (sv-row , under-ext P u-P) (λ ()) tt) mm-few
+      mm-row = part-up Fn s (at-out , of-reach s 0 (lanePart ∷ burstPart ∷ []) {s ⊕ [ ix 0 ]} {out lanePart}) (ls-row Fn P) P≺V₀ tt
 
       -- No `laneDone` comes before it.
       nF : ¬ TakeWhile.Failed true undone (enter MM s) E₀
       nF (q′ , a′ , x′ , nk′ , lt′) = late (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s x′)
         where
-          late : (Σ Pos λ kq → Σ Part λ k → OS kq (out k) × enter (Sv k) (kq ⊕ [ ix 1 ]) q′ (out a′) × (kq ⊕ [ ix 1 ]) ≺ q′) → ⊥
+          late : (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k) × enter (Sv k) (kq ⊕ [ ix 1 ]) q′ (out a′) × (kq ⊕ [ ix 1 ]) ≺ q′) → ⊥
           late (_ , _ , (at-out , _) , svr , _) =
             let (_ , _ , _ , _ , _ , vlt) = down lanePart P svr nk′
-            in ≺-absurd {E₀} {q′} (vlt u-E₀) lt′
+            in ≺-absurd {E₀} {q′} (vlt (Frame.u-V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P))) lt′
           late (_ , _ , (on-out at-out , _) , svr , _) = burst≢lane (proj₁ (down burstPart _ svr nk′))
           late (_ , _ , (on-out (on-out ()) , _) , _ , _)
 
   -- A LANE'S UNDONE ROW, NO PIECE'S MARK, FOLLOWS ITS OWN `laneStart`,
   -- both past its subscription.
-  core-plain : ∀ s {y a} → enter LaneD s y (out a) → T (undone a) → (a ≡ ls → ⊥) → (a ≡ marked burstEnd → ⊥)
+  core-plain : FiniteLane → ∀ s {y a} → enter LaneD s y (out a) → T (undone a) → (a ≡ ls → ⊥) → (a ≡ marked burstEnd → ⊥)
              → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ y
-  core-plain s (TakeWhile.fail _ nk _ _ , _) u _ _ = ⊥-elim (notT _ nk u)
-  core-plain s {y} {a} x@(TakeWhile.pass r _ nF , _) u nl nb = part (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
+  core-plain Fn s (TakeWhile.fail _ nk _ _ , _) u _ _ = ⊥-elim (notT _ nk u)
+  core-plain Fn s {y} {a} x@(TakeWhile.pass r _ nF , _) u nl nb = part (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
     where
     fin : ∀ kq k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
         → (k ≡ lanePart × (∀ {u} → Under (Bp (kq ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) u → u ≺ y))
@@ -474,19 +433,19 @@ module Core {B : Set} (Π : LanePieces B) where
      where
       P : Pos
       P = kq ⊕ [ ix 1 ]
-      open Up P using (E₀; u-E₀; u-P; sv-row)
+      open Rise Fn lanePart P using (u-P) renaming (P≺V₀ to P-E₀)
+
+      E₀ : Pos
+      E₀ = Frame.V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P)
 
       lt₀ : E₀ ≺ y
-      lt₀ = vlt u-E₀
-
-      P-E₀ : P ≺ E₀
-      P-E₀ = under-ext P u-P
+      lt₀ = vlt (Frame.u-V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P))
 
       s-E₀ : s ≺ E₀
       s-E₀ = ≺-trans {s} {kq} {E₀} (of-after s (lanePart ∷ burstPart ∷ []) okq) (under-ext kq (under-trans (under-⊕ (under-refl P) (ix 0)) u-P))
 
       mm₀ : enter MM s E₀ (out ls)
-      mm₀ = Joining.lane okq tt (sv-row , P-E₀) (λ ()) tt , reach-down {q = y} {w = E₀} {e = out a} {e₁ = out ls} (proj₂ r) lt₀ tt
+      mm₀ = Joining.lane okq tt (ls-row Fn P , P-E₀) (λ ()) tt , reach-down {q = y} {w = E₀} {e = out a} {e₁ = out ls} (proj₂ r) lt₀ tt
 
       nF₀ : ¬ TakeWhile.Failed true undone (enter MM s) E₀
       nF₀ (q′ , a′ , x′ , nk′ , lt′) = nF (q′ , a′ , x′ , nk′ , ≺-trans {q′} {E₀} {y} lt′ lt₀)
@@ -501,10 +460,10 @@ module Core {B : Set} (Π : LanePieces B) where
 
   -- A LANE'S `laneDone` FOLLOWS ITS OWN `laneStart`, both past its
   -- subscription.
-  core : ∀ s {y a} → enter LaneD s y (out a) → T (not (undone a))
+  core : FiniteLane → ∀ s {y a} → enter LaneD s y (out a) → T (not (undone a))
        → Σ Pos λ y₀ → enter LaneD s y₀ (out ls) × s ≺ y₀ × y₀ ≺ y
-  core s (TakeWhile.pass _ u _ , _) nu = ⊥-elim (notT _ nu u)
-  core s {a = a} x@(TakeWhile.fail {q = q} r nk nF _ , _) _ = split (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
+  core Fn s (TakeWhile.pass _ u _ , _) nu = ⊥-elim (notT _ nu u)
+  core Fn s {a = a} x@(TakeWhile.fail {q = q} r nk nF _ , _) _ = split (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
     where
     fin : ∀ kq k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
         → (k ≡ lanePart × (∀ {u} → Under (Bp (kq ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) u → u ≺ q))
@@ -513,19 +472,19 @@ module Core {B : Set} (Π : LanePieces B) where
      where
       P : Pos
       P = kq ⊕ [ ix 1 ]
-      open Up P using (E₀; u-E₀; u-P; sv-row)
+      open Rise Fn lanePart P using (u-P) renaming (P≺V₀ to P-E₀)
+
+      E₀ : Pos
+      E₀ = Frame.V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P)
 
       lt₀ : E₀ ≺ q
-      lt₀ = vlt u-E₀
-
-      P-E₀ : P ≺ E₀
-      P-E₀ = under-ext P u-P
+      lt₀ = vlt (Frame.u-V₀ lanePart (H₁ P) (H₂ P lanePart) (Bp P))
 
       s-E₀ : s ≺ E₀
       s-E₀ = ≺-trans {s} {kq} {E₀} (of-after s (lanePart ∷ burstPart ∷ []) okq) (under-ext kq (under-trans (under-⊕ (under-refl P) (ix 0)) u-P))
 
       mm₀ : enter MM s E₀ (out ls)
-      mm₀ = Joining.lane okq tt (sv-row , P-E₀) (λ ()) tt , reach-down {q = q} {w = E₀} {e = out a} {e₁ = out ls} (proj₂ r) lt₀ tt
+      mm₀ = Joining.lane okq tt (ls-row Fn P , P-E₀) (λ ()) tt , reach-down {q = q} {w = E₀} {e = out a} {e₁ = out ls} (proj₂ r) lt₀ tt
 
       nF₀ : ¬ TakeWhile.Failed true undone (enter MM s) E₀
       nF₀ (q′ , a′ , x′ , nk′ , lt′) = nF (q′ , a′ , x′ , nk′ , ≺-trans {q′} {E₀} {q} lt′ lt₀)
@@ -544,17 +503,14 @@ module Core {B : Set} (Π : LanePieces B) where
 
 -- Either meaning of an operator is the operator over its children's.
 ev-tw : ∀ m {Γ A} i p (T : Obs Timeline Γ A) (ρ : DenEnv Γ) → ev m (takeWhile i p T) ρ ≡ Op.takeWhile i p (ev m T ρ)
-ev-tw nothing  i p T ρ = refl
-ev-tw (just _) i p T ρ = refl
+ev-tw (upto _ _) i p T ρ = refl
 
 ev-fm : ∀ m {Γ A X} op (F : X → Obs Timeline Γ A) (S : Obs Timeline Γ X) (ρ : DenEnv Γ)
       → ev m (flatMap op F S) ρ ≡ Op.flatMap op (λ a → ev m (F a) ρ) (ev m S ρ)
-ev-fm nothing  op F S ρ = refl
-ev-fm (just _) op F S ρ = refl
+ev-fm (upto _ _) op F S ρ = refl
 
 ev-of : ∀ m {Γ A} (xs : List A) (ρ : DenEnv Γ) → ev m (of xs) ρ ≡ Op.of xs
-ev-of nothing  xs ρ = refl
-ev-of (just _) xs ρ = refl
+ev-of (upto _ _) xs ρ = refl
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
@@ -562,96 +518,94 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   Sh k = flatMap (mergeᶠ (just 1)) (laneSrc ρ′ o k) (of (true ∷ false ∷ []))
 
   pc0 : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
-  pc0 nothing  h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
-  pc0 (just _) h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
+  pc0 (upto _ _) h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
+
+  pc0e : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
+  pc0e (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
   pc0-at : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} k 0) (h′ ∷ h ∷ ρ)) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
-  pc0-at nothing  lanePart  h h′ s (r , _) with of-one s _ r
+  pc0-at (upto _ _) lanePart  h h′ s (r , _) with of-one s _ r
   ... | refl , refl = refl , tt
-  pc0-at nothing  burstPart h h′ s (r , _) with of-one s _ r
-  ... | refl , refl = refl , tt
-  pc0-at (just _) lanePart  h h′ s (r , _) with of-one s _ r
-  ... | refl , refl = refl , tt
-  pc0-at (just _) burstPart h h′ s (r , _) with of-one s _ r
+  pc0-at (upto _ _) burstPart h h′ s (r , _) with of-one s _ r
   ... | refl , refl = refl , tt
 
   pc1 : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} k 1) (h′ ∷ h ∷ ρ)) s y (out a) → enter h′ s y (out a)
-  pc1 nothing  lanePart  h h′ s r = r
-  pc1 nothing  burstPart h h′ s r = r
-  pc1 (just _) lanePart  h h′ s r = r
-  pc1 (just _) burstPart h h′ s r = r
+  pc1 (upto _ _) lanePart  h h′ s r = r
+  pc1 (upto _ _) burstPart h h′ s r = r
 
   pc2 : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} burstPart 2) (h′ ∷ h ∷ ρ)) s y (out a) → ⊥
-  pc2 nothing  h h′ s (() , _)
-  pc2 (just _) h h′ s (() , _)
+  pc2 (upto _ _) h h′ s (() , _)
 
   sh-b : ∀ m (h : Den ⊤) p {y a} → enter (ev m (Sh burstPart) (h ∷ ρ)) p y (out a) → ⊥
   sh-b m h p r with bounded-out 1 (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ [])) p (sh-at m r)
     where
       sh-at : ∀ m {y a} → enter (ev m (Sh burstPart) (h ∷ ρ)) p y (out a)
             → enter (Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ []))) p y (out a)
-      sh-at nothing  r = r
-      sh-at (just _) r = r
+      sh-at (upto _ _) r = r
   ... | _ , _ , _ , _ , (at-out , _) , _ , (l , _) = blk m l
     where
       blk : ∀ m {s y a} → enter (ev m (laneSrc ρ′ o burstPart true) (h ∷ ρ)) s y (out a) → ⊥
-      blk nothing  {s} l with each-one (λ _ → []) h s l
-      ... | _ , _ , _ , ()
-      blk (just _) {s} l with each-one (λ _ → []) h s l
+      blk (upto _ _) {s} l with each-one (λ _ → []) h s l
       ... | _ , _ , _ , ()
   ... | _ , _ , _ , _ , (on-out at-out , _) , _ , (l , _) = emp m l
     where
       emp : ∀ m {s y a} → enter (ev m (laneSrc ρ′ o burstPart false) (h ∷ ρ)) s y (out a) → ⊥
-      emp nothing  (() , _)
-      emp (just _) (() , _)
+      emp (upto _ _) (() , _)
   ... | _ , _ , _ , _ , (on-out (on-out ()) , _) , _ , _
 
   pc0-b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
-  pc0-b nothing  h h′ s (r , _) with of-one s _ r
-  ... | _ , ()
-  pc0-b (just _) h h′ s (r , _) with of-one s _ r
+  pc0-b (upto _ _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
   pc2-l : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
-  pc2-l nothing  h h′ s (r , _) with of-one s _ r
-  ... | _ , ()
-  pc2-l (just _) h h′ s (r , _) with of-one s _ r
+  pc2-l (upto _ _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
   pc0-rows : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} k 0) (h′ ∷ h ∷ ρ)) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]
-  pc0-rows nothing  lanePart  h h′ s (r , _) = one-rows s _ r
-  pc0-rows nothing  burstPart h h′ s (r , _) = one-rows s _ r
-  pc0-rows (just _) lanePart  h h′ s (r , _) = one-rows s _ r
-  pc0-rows (just _) burstPart h h′ s (r , _) = one-rows s _ r
+  pc0-rows (upto _ _) lanePart  h h′ s (r , _) = one-rows s _ r
+  pc0-rows (upto _ _) burstPart h h′ s (r , _) = one-rows s _ r
 
   pc0-ls : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y (out a) → a ≡ marked laneStart
-  pc0-ls nothing  h h′ s (r , _) = proj₂ (of-one s _ r)
-  pc0-ls (just _) h h′ s (r , _) = proj₂ (of-one s _ r)
+  pc0-ls (upto _ _) h h′ s (r , _) = proj₂ (of-one s _ r)
 
   pc0-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out a) → a ≡ marked burstEnd
-  pc0-be nothing  h h′ s (r , _) = proj₂ (of-one s _ r)
-  pc0-be (just _) h h′ s (r , _) = proj₂ (of-one s _ r)
+  pc0-be (upto _ _) h h′ s (r , _) = proj₂ (of-one s _ r)
 
   sh-past : ∀ m k (h : Den ⊤) p {y e} → enter (ev m (Sh k) (h ∷ ρ)) p y e → p ≺ y
-  sh-past nothing  k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
-  sh-past (just _) k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
+  sh-past (upto _ _) k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
 
-  pieces : Maybe ℕ → LanePieces B
+  pieces : Cutoff → LanePieces B
   LanePieces.SH       (pieces m) = λ k h → ev m (Sh k) (h ∷ ρ)
   LanePieces.PC       (pieces m) = λ k j h h′ → ev m (piece k j) (h′ ∷ h ∷ ρ)
   LanePieces.pc0      (pieces m) = pc0 m
+  LanePieces.pc0e     (pieces m) = pc0e m
   LanePieces.pc0-at   (pieces m) = pc0-at m
   LanePieces.pc1      (pieces m) = pc1 m
   LanePieces.pc2      (pieces m) = pc2 m
   LanePieces.sh-b     (pieces m) = sh-b m
   LanePieces.pc0-b    (pieces m) = pc0-b m
   LanePieces.pc2-l    (pieces m) = pc2-l m
-  LanePieces.pc0-rows (pieces m) = pc0-rows m
   LanePieces.pc0-ls   (pieces m) = pc0-ls m
   LanePieces.pc0-be   (pieces m) = pc0-be m
-  LanePieces.sh-past  (pieces m) = sh-past m
 
-  module C (m : Maybe ℕ) = Core (pieces m)
+  module C (m : Cutoff) = Core (pieces m)
+
+  -- Every layer of a cut lane is finite, its binders listed.
+  fins : ListedEnv ρ → ∀ m → C.FiniteLane m
+  fins gL m = record { frame-fin = frame m ; share-fin = share m ; merge-fin = merge m }
+    where
+      g₁ : ∀ m P → ListedEnv (C.H₁ m P ∷ ρ)
+      g₁ (upto K n) P = listed-cons (full-proper (upto K n) empty ρ gL (P ⊕ [ ix 1 ])) gL
+
+      share : ∀ m k P → Finite (enter (ev m (Sh k) (C.H₁ m P ∷ ρ)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+      share m k P = fin-ev m (Sh k) (C.H₁ m P ∷ ρ) (g₁ m P) _
+
+      frame : ∀ m k P → Finite (C.Frame.Bd.JoinT m k (C.H₁ m P) (C.H₂ m P k) (C.Bp m P))
+      frame (upto K n) k P = fin-join (upto K n) (mergeᶠ (just 1)) (piece k) (of (0 ∷ 1 ∷ 2 ∷ [])) (C.H₂ (upto K n) P k ∷ C.H₁ (upto K n) P ∷ ρ)
+        (listed-cons (full-proper (upto K n) (Sh k) (C.H₁ (upto K n) P ∷ ρ) (g₁ (upto K n) P) _) (g₁ (upto K n) P)) (C.Bp (upto K n) P)
+
+      merge : ∀ m s → Finite (Merge.JoinT (C.Sv m) (enter (Op.of (lanePart ∷ burstPart ∷ [])) s))
+      merge (upto K n) s = fin-join (upto K n) (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ gL s
 
   -- The elaborated lane IS the core's, paid once: each reading below
   -- moves along it, rather than re-converting its whole denotation.
@@ -661,12 +615,10 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The blocker's hot, as the elaboration builds it, is the core's.
   h₁-eq : ∀ m P → hot (Proper (enter (ev m empty ρ) (P ⊕ [ ix 1 ]))) ≡ C.H₁ m P
-  h₁-eq nothing  P = refl
-  h₁-eq (just _) P = refl
+  h₁-eq (upto _ _) P = refl
 
   sv-eq : ∀ m → (λ k → ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ) ≡ C.Sv m
-  sv-eq nothing  = refl
-  sv-eq (just _) = refl
+  sv-eq (upto _ _) = refl
 
   mm-eq : ∀ m → ev m MMo ρ ≡ C.MM m
   mm-eq m = trans (ev-fm m (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ)
@@ -677,26 +629,25 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- A LANE'S `laneDone` FOLLOWS ITS OWN `laneStart`, both past its
   -- subscription.
-  lane-starts : ∀ m s {y k n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out (instEmit (mark (laneDone k)) n))
+  lane-starts : ListedEnv ρ → ∀ m s {y k n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out (instEmit (mark (laneDone k)) n))
               → Σ Pos λ y₀ → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y
-  lane-starts m s {y} {k} {n} r = subst (λ d → Σ Pos λ y₀ → enter d s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y) (sym (lane-eq m))
-    (C.core m s (subst (λ d → enter d s y (out (instEmit (mark (laneDone k)) n))) (lane-eq m) r) tt)
+  lane-starts gL m s {y} {k} {n} r = subst (λ d → Σ Pos λ y₀ → enter d s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y) (sym (lane-eq m))
+    (C.core m (fins gL m) s (subst (λ d → enter d s y (out (instEmit (mark (laneDone k)) n))) (lane-eq m) r) tt)
 
   -- A LANE'S UNDONE ROW, NO PIECE'S MARK, FOLLOWS ITS OWN `laneStart`,
   -- both past its subscription.
-  plain-starts : ∀ m s {y a} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out a)
+  plain-starts : ListedEnv ρ → ∀ m s {y a} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out a)
                → T (undone a) → (a ≡ marked laneStart → ⊥) → (a ≡ marked burstEnd → ⊥)
                → Σ Pos λ y₀ → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y
-  plain-starts m s {y} {a} r u nl nb = subst (λ d → Σ Pos λ y₀ → enter d s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y) (sym (lane-eq m))
-    (C.core-plain m s (subst (λ d → enter d s y (out a)) (lane-eq m) r) u nl nb)
+  plain-starts gL m s {y} {a} r u nl nb = subst (λ d → Σ Pos λ y₀ → enter d s y₀ (out (marked laneStart)) × s ≺ y₀ × y₀ ≺ y) (sym (lane-eq m))
+    (C.core-plain m (fins gL m) s (subst (λ d → enter d s y (out a)) (lane-eq m) r) u nl nb)
 
   -- A LANE SHOWS `laneStart` AT ONE PLACE, when its lane part's share shows
   -- none.
   lane-start-at : ∀ m s → (∀ {y n} → enter (ev m (Sh lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
                 → ∀ {y n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out (instEmit (mark laneStart) n)) → y ≡ C.startAt m s
-  lane-start-at nothing  s hn {y} {n} r = C.start-at nothing s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq nothing) r)
-  lane-start-at (just k) s hn {y} {n} r = C.start-at (just k) s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq (just k)) r)
+  lane-start-at (upto K k) s hn {y} {n} r = C.start-at (upto K k) s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq (upto K k)) r)
 
   -- A LANE SHOWS ITS `laneStart`, below its subscription's first child.
-  lane-start-row : ∀ m s → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)
-  lane-start-row m s = subst (λ d → enter d s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)) (sym (lane-eq m)) (C.start-row m s)
+  lane-start-row : ListedEnv ρ → ∀ m s → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)
+  lane-start-row gL m s = subst (λ d → enter d s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)) (sym (lane-eq m)) (C.start-row m (fins gL m) s)

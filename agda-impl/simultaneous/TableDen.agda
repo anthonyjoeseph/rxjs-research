@@ -24,10 +24,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; su
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
-  inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
+open import denotation.Laws using (inv-cons)
+open import denotation.Laws.Worlds using (InvEnv; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here; inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
-open import denotation.Laws using (good-cons)
 import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rejoin)
@@ -60,7 +59,7 @@ record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
   field
     den    : ℕ → DenEnv Γ
     den-ex : ∀ N → EnvRel (ρ N) (den N)
-    den-ok : ∀ N → GoodEnv (den N)
+    den-ok : ∀ N → InvEnv (Hots (den N)) (den N)
     dlo    : ∀ {X : Set} → X ∈ Γ → Pos
     dH     : ∀ {X : Set} → X ∈ Γ → Pos → Set
     dnest    : ∀ {X : Set} (i : X ∈ Γ) {h} → (Σ ℕ λ N → Hots (den N) h) → dH i h ⊎ W (dH i) (dlo i) h
@@ -161,7 +160,7 @@ admits-ix : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} i → Ad
 admits-ix D {p} i ((r , dj) , fp) = (real-snoc p plain-ix r , λ hh w ins → dj hh (shrink w) ins) , each (λ j → inW (step (each-at fp j) plain-ix))
 
 -- A table listed at an admissible subscription keeps the invariant.
-tab-inv : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → GoodEnv ρD → UncutEnv ρL
+tab-inv : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → InvEnv (Hots ρD) ρD → UncutEnv ρL
         → ∀ q → Ok (Hots ρD) q → InvAt (Hots ρD) q (TR (listC N n o ρL q))
 tab-inv N n o ex g u q ok with listC-ok N n o u q
 ... | L , eq , uL = inv-sub (λ x → sound (listC-exact N n o ex q eq uL) (tr-at eq x)) (inv-capprox N n o _ g q ok)
@@ -210,7 +209,7 @@ open HotD public
 
 den-cons : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} → HotD D t → DenOf (λ N → t N ∷ ρ N)
 den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
-  denOf (λ N → ES.hot (hev h N) ∷ den D N) (λ N → hex h N ∷ den-ex D N) (λ N → good-cons (hlaw h N) (den-ok D N))
+  denOf (λ N → ES.hot (hev h N) ∷ den D N) (λ N → hex h N ∷ den-ex D N) (λ N → inv-cons (hlaw h N) (den-ok D N))
     lo′ H′ dn df dr li
   where
     σ∞ : EmissionSet X

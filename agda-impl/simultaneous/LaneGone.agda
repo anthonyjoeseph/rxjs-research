@@ -3,6 +3,7 @@
 module simultaneous.LaneGone where
 
 import Data.List as L
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_; find)
@@ -43,7 +44,8 @@ open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; Outside; module Binds)
 open import simultaneous.HeldFirst using (FirstBegun; IH; Begins)
-open import simultaneous.HeldComb using (ev; init; past; outRows)
+open import simultaneous.CutEnv using (ev)
+open import simultaneous.HeldComb using (init; past; outRows)
 open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after; run-has) renaming (run-row to run-row∈)

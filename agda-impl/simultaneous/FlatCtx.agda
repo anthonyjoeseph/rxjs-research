@@ -6,11 +6,12 @@
 -- copied onto the type of each definition beneath it.
 module simultaneous.FlatCtx where
 
+open import simultaneous.CutEnv using (GoodHot)
+open import Data.Product using (proj₁)
 open import Data.List using (List; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 
 open import Tree using (Obs; FlatOp; map)
@@ -19,11 +20,11 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful)
+open import simultaneous.CutEnv using (GoodEnv; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-import denotation.Laws.ShowsJoin as SJ
 open import simultaneous.HeldBase using (EnvHeld; Fresh)
 open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldConnEv using (module FlatHots)
@@ -32,8 +33,6 @@ open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev)
-open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
 open import Data.Sum using ([_,_]′)
 open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to run-row∈)
@@ -49,7 +48,7 @@ record FlatCtx : Set₁ where
   no-eta-equality
   constructor flatCtx
   field
-    m   : Maybe ℕ
+    m   : Cutoff
     {Γ Δ} : List Set
     {A B} : Set
     ρ   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
@@ -69,10 +68,19 @@ record FlatCtx : Set₁ where
   field
     H₁  : Held (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) ((c ⊕ [ ix 1 ]) ∷ p ∷ cs)
     tp  : Placed (Fresh eh) σ₁
-    L₁  : Lawful σ₁
-    L₂  : Lawful σ₂
-    L₃  : Lawful σ₃
+    G₁  : GoodHot σ₁
+    G₂  : GoodHot σ₂
+    G₃  : GoodHot σ₃
     ok₁ : Ok (Hots (hot σ₁ ∷ env₀)) p₀
     ok₂ : Ok (Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)) p₀₀
     ok₃ : Ok (Hots env′) P
     ep₃ : Early P
+
+  L₁ : Lawful σ₁
+  L₁ = proj₁ G₁
+
+  L₂ : Lawful σ₂
+  L₂ = proj₁ G₂
+
+  L₃ : Lawful σ₃
+  L₃ = proj₁ G₃

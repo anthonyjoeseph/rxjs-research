@@ -40,8 +40,8 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.FlatKeep using (module OwnKeep)
 open import simultaneous.FlatDrop using (Drop; last-drop′) renaming (Dropped to Unheld)
 open import simultaneous.HeldShut using (module CombShut)
+open import simultaneous.CutEnv using (upto; ev)
 open import simultaneous.HeldComb using (past)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
 open import simultaneous.FlatBegun using (module CombBegun)
@@ -87,7 +87,6 @@ open import denotation.Laws.Worlds using (W; step; timer; join; here; inW; plain
 open import denotation.EmissionSet using (at-end)
 open import denotation.Position using (last)
 open import Tree using (empty)
-open import Data.Maybe using (nothing)
 open import simultaneous.Counts using (s-value)
 open import simultaneous.HeldBase using (lv-out; module OffAt)
 open import simultaneous.HeldFirst using (ann-hot; rt)
@@ -119,8 +118,7 @@ mutual
 
 -- An empty source's one row lies a plain step below its subscription.
 empty-pos : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → h ≡ q ⊕ [ last ]
-empty-pos nothing  _ q (at-end , _) = refl
-empty-pos (just _) _ q (at-end , _) = refl
+empty-pos (upto _ _) _ q (at-end , _) = refl
 
 module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; trig; Γ) renaming (c to cₕ))
                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where
@@ -314,7 +312,7 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
         dwb : d ≺ wb
         dwb = ≺-trans {d} {sub-at xo l} {wb} B.before₀ (subst (_≺ wb) (sym (CH.sub-one op xo l lb)) (sub-past xo lb))
 
-        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb (λ ())
+        σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ dwb σwb
 
         ps : p ≺ sub-at B.x₀ B.ld₀
         ps = ≼-≺-≺ {p} {p₀₀ ⊕ [ ix 1 ]} {sub-at B.x₀ B.ld₀} (⊑-≼ p⊑) (sub-late B.x₀ B.ld₀)
@@ -487,7 +485,7 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
       ryJ : rootOf (y ⊕ [ sub LS.J ]) ≡ rootOf p
       ryJ = trans (rootOf-ext y [ sub LS.J ]) ry
 
-      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy (λ ())
+      σd = σ₃-before B.x₀ B.runs₀ B.ld₀ B.uncut₀ wy σy
 
   -- A held row is a foot of the joins its readers make: the trigger owns
   -- what it leaves under them (`TOH`).

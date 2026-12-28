@@ -24,12 +24,12 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (Obs; FlatOp; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; tick; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Events using (Timeline; fixed; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; Den; hot; enter; DenEnv; ⟦_⟧; Proper; _≼_)
 import denotation.EmissionSet as ES
-open import denotation.Laws using (EnvAg; InvEnv; inv-cons; good-cons; ag-cons; hot-causal; map-ag; scan-ag; take-ag; conn-ag; defer-ag; defer-lim; inv-⟦⟧)
+open import denotation.Laws using (EnvAg; inv-cons; ag-cons; hot-causal; map-ag; scan-ag; take-ag; conn-ag; defer-ag; defer-lim; inv-⟦⟧)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; AgreeTo-trans; ag-down; trunc-to; ≺→≼; ≼-refl)
-open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Lawful; Hots; GoodEnv; _∪ʰ_; world-after; ok-step; ok-in; inv-widen)
+open import denotation.Laws.Worlds using (InvEnv; Ok; InvAt; InvD; Lawful; Hots; _∪ʰ_; world-after; ok-step; ok-in; inv-widen)
 open import denotation.Laws.Ticks using (tick-≼; w-mono; ok-mono)
 open import denotation.Laws.Connect using (module Apart) renaming (lawful to src-lawful)
 open import denotation.Laws.ConnectNe using (proper-ag)
@@ -65,7 +65,7 @@ module _ {Γ A B} K n (f : A → Obs Timeline Γ B) {ρL : All Tb.Listed Γ} {ρ
 record Scope {Γ} (Q : Pos) (H : Pos → Set) (ρC ρD : DenEnv Γ) : Set₁ where
   field
     invC : InvEnv H ρC
-    good : GoodEnv ρD
+    good : InvEnv (Hots ρD) ρD
     hots : ∀ {h} → Hots ρD h → H h
     ag   : EnvAg Q ρC ρD
 open Scope
@@ -95,7 +95,7 @@ module Body {Γ A Q H} {ρC ρD : DenEnv Γ} (S : Scope Q H ρC ρD) K n (s : Ob
     where connected′ = empty {C = Timeline} {A = A}
 
   LD : Lawful σD
-  LD = src-lawful {s = ⟦ s ⟧ ρD} {F = λ h → ⟦ empty {C = Timeline} {A = A} ⟧ (h ∷ ρD)} ID (λ L → inv-⟦⟧ (empty {C = Timeline} {A = A}) (hot _ ∷ ρD) (good-cons L (good S))) p okD
+  LD = src-lawful {s = ⟦ s ⟧ ρD} {F = λ h → ⟦ empty {C = Timeline} {A = A} ⟧ (h ∷ ρD)} ID (λ L → inv-⟦⟧ (empty {C = Timeline} {A = A}) (hot _ ∷ ρD) (inv-cons L (good S))) p okD
 
   H′ : Pos → Set
   H′ = (H ∪ʰ σC) ∪ʰ σD
@@ -103,7 +103,7 @@ module Body {Γ A Q H} {ρC ρD : DenEnv Γ} (S : Scope Q H ρC ρD) K n (s : Ob
   scope : Scope Q H′ (hot σC ∷ ρC) (hot σD ∷ ρD)
   scope = record
     { invC = λ i → inv-widen {t = σD} {d = lookup (hot σC ∷ ρC) i} (inv-cons {ρ = ρC} LC (invC S) i)
-    ; good = good-cons LD (good S)
+    ; good = inv-cons LD (good S)
     ; hots = λ { (inj₁ x) → inj₁ x ; (inj₂ h) → inj₂ (inj₂ (hots S h)) }
     ; ag   = ag-cons (hot-causal (proper-ag aσ)) (ag S) }
 
@@ -168,8 +168,9 @@ module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
   oL← : ∀ {q e} → oC q e → oL q e
   oL← = tr-out K n s ex u p
 
-agree-step K n (cold c) {ρL} ex u {Q} S p ok cl =
+agree-step K n (cold (fixed m)) {ρL} ex u {Q} S p ok cl =
   trunc-to ⟨ (λ {y} yQ → proj₁ , λ x → x , ℕP.≰⇒> λ ge → ℕP.<-irrefl refl (ℕP.<-≤-trans (cl (_ , x , ge)) (tick-≼ {y} {Q} yQ))) ⟩
+agree-step K n (cold (fresh f))  ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n empty             ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n (of xs)           ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n (map f s)         ex u S p ok cl = trunc-to (map-ag f (agree K n s ex u S p ok cl))
@@ -227,10 +228,15 @@ agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex u {Q} S p ok cl =
 -- A closed program's
 
 -- A CUT IS THE PROGRAM UP TO ANY INSTANT IT DOES NOT OVERRUN BY.
+cut-ag : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {Q} → After (Over K n o [] p) (tick Q)
+       → AgreeTo Q (enter (capprox K n o []) p) (enter (⟦ o ⟧ []) p)
+cut-ag K n o p ok {Q} cl = agree K n o [] tt scope p ok cl
+  where
+    scope : Scope Q (Hots []) [] []
+    scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }
+
+-- Its listing shows the program's rows that far.
 closed-cut : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {T} → After (Over K n o [] p) T
            → ∀ {k e} → tick k ≤ T → (enter (⟦ o ⟧ []) p k e → TR (listC K n o [] p) k e) × (TR (listC K n o [] p) k e → enter (⟦ o ⟧ []) p k e)
 closed-cut K n o p ok cl {k} le =
-  upto (AgreeTo-trans (AgreeTo-sym (agree K n o [] tt scope p ok λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
-  where
-    scope : Scope k (Hots []) [] []
-    scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }
+  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok {k} λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})

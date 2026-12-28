@@ -13,7 +13,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (lookup)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; suc; _+_; z≤n)
 open import Data.Nat.Properties using (+-suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -21,20 +21,17 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected; of; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; out; end; Few; Truncate; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; out; end; Few; _≺_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ok-step; ok-in; W⁼; inW; step; plain-ix) renaming (here to here⁼)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; ok-step; ok-in; W⁼; inW; step; plain-ix) renaming (here to here⁼)
 open import simultaneous.Sends using (w⁼-in)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (ev)
-open import simultaneous.LaneLocal using (inv-ev)
-open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.CatDone using (module CatBase; module CatDone)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -57,7 +54,7 @@ zd-after : ∀ {X : Set} {Γ : List Set} (j : X ∈ Γ) s y → y ≺ Zd j s y
 zd-after j s y = ≺-trans {y} {y′} {Zd j s y} (≺-ext y []) (≺-trans {y′} {y′ ⊕ [ ix 1 ]} {Zd j s y} (≺-ext y′ []) (≺-ext (y′ ⊕ [ ix 1 ]) []))
   where y′ = y ⊕ [ sub ((Jt j s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ]
 
-module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
+module Drp (m : Cutoff) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- The drops at `X ∷ Γ`: the binder's own, and the rest's.
   Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
@@ -67,8 +64,7 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   private
     drp-op′ : ∀ m′ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
             → ev m′ (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m′ (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
-    drp-op′ nothing  Γ i ρ = refl
-    drp-op′ (just _) Γ i ρ = refl
+    drp-op′ (upto _ _) Γ i ρ = refl
 
   drp-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
          → ev m (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
@@ -89,19 +85,16 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     G b = ev m (if b then Ec else of (v ∷ [])) env
 
     cat-op′ : ∀ m′ → ev m′ (concatˢ Ec (of (v ∷ []))) env ≡ Op.flatMap (mergeᶠ (just 1)) (λ b → ev m′ (if b then Ec else of (v ∷ [])) env) (Op.of (true ∷ false ∷ []))
-    cat-op′ nothing  = refl
-    cat-op′ (just _) = refl
+    cat-op′ (upto _ _) = refl
 
     each-op′ : ∀ m′ → ev m′ Ec env ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (ev m′ (connected (ρ (here refl))) env)
-    each-op′ nothing  = refl
-    each-op′ (just _) = refl
+    each-op′ (upto _ _) = refl
 
     first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (hot PT)
     first-op = trans (each-op′ m) (cong (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of [])) (trans (conn-ev m (ρ (here refl)) env) hs₀))
 
     second-op′ : ∀ m′ → ev m′ (of (v ∷ [])) env ≡ Op.of (v ∷ [])
-    second-op′ nothing  = refl
-    second-op′ (just _) = refl
+    second-op′ (upto _ _) = refl
 
     module OwnCB (J : Pos) =
       CatBase (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J
@@ -121,32 +114,23 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     ...   | there ()
 
   -- THE DROP'S ITEM, where its binder's hot ends past where the drop
-  -- reads, below a position the drops have few rows before.
+  -- reads.
   shown-drp : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
             → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j)))
             → ∀ {X} (j : X ∈ Γ) s → Ok (Hots env) s
             → ∀ {y} → Proper (T j) y end → Few (Proper (T j)) y → (∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k)
-            → ∀ {q} → Few (enter (ev m (drops Γ i ρ) env) s) q → Zd j s y ≼ q
-            → ¬ ¬ enter (ev m (drops Γ i ρ) env) s (Zd j s y) (out (pos j + i , (root , 0)))
-  shown-drp [] i ρ T hs LT () s oks ry fy past fq zq
-  shown-drp (X ∷ Γ) i ρ T hs LT (there j) s oks {y} ry fy past {q} fq zq κ =
-    shown-drp Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → LT (there j′))
-              j (MG.Oq false ⊕ [ ix 1 ]) (MG.okL false) ry fy past (MG.down fq′ false) zq λ r →
-      MG.lift fq′ false r tt zq λ t →
-        κ (subst (λ x → enter (ev m (drops (X ∷ Γ) i ρ) env) s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (x , (root , 0)))) (+-suc (pos j) i)
-             (subst (λ d → enter d s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (pos j + suc i , (root , 0)))) (sym (drp-op Γ i ρ)) t))
+            → enter (ev m (drops Γ i ρ) env) s (Zd j s y) (out (pos j + i , (root , 0)))
+  shown-drp [] i ρ T hs LT () s oks ry fy past
+  shown-drp (X ∷ Γ) i ρ T hs LT (there j) s oks {y} ry fy past =
+    subst (λ d → enter d s (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (suc (pos j) + i , (root , 0)))) (sym (drp-op Γ i ρ))
+      (MG.lift false (subst (λ x → enter (ev m (drops Γ (suc i) (λ j′ → ρ (there j′))) env) (MG.Oq false ⊕ [ ix 1 ]) (Zd j (MG.Oq false ⊕ [ ix 1 ]) y) (out (x , (root , 0)))) (+-suc (pos j) i)
+        (shown-drp Γ (suc i) (λ j′ → ρ (there j′)) (λ j′ → T (there j′)) (λ j′ → hs (there j′)) (λ j′ → LT (there j′)) j _ (MG.okL false) ry fy past)) tt)
+    where module MG = Two m (Side Γ i ρ) env g s oks
+  shown-drp (X ∷ Γ) i ρ T hs LT (here refl) s oks {y} ry fy past =
+    subst (λ d → enter d s (Zd {Γ = X ∷ Γ} (here refl) s y) (out v)) (sym (drp-op Γ i ρ)) (MG.lift true row tt)
     where
-      module MG = Two (λ b → ev m (Side Γ i ρ b) env) (λ b → inv-ev m (Side Γ i ρ b) env g) (λ b → shows-ev m (Side Γ i ρ b) env g) s oks
-      fq′ : Few (Truncate MG.MJ.JoinT) q
-      fq′ = subst (λ d → Few (enter d s) q) (drp-op Γ i ρ) fq
-  shown-drp (X ∷ Γ) i ρ T hs LT (here refl) s oks {y} ry fy past {q} fq zq κ =
-    MG.lift fq′ true row tt zq λ t → κ (subst (λ d → enter d s (Zd {Γ = X ∷ Γ} (here refl) s y) (out v)) (sym (drp-op Γ i ρ)) t)
-    where
-      module MG = Two (λ b → ev m (Side Γ i ρ b) env) (λ b → inv-ev m (Side Γ i ρ b) env g) (λ b → shows-ev m (Side Γ i ρ b) env g) s oks
-
-      fq′ : Few (Truncate MG.MJ.JoinT) q
-      fq′ = subst (λ d → Few (enter d s) q) (drp-op Γ i ρ) fq
+      module MG = Two m (Side Γ i ρ) env g s oks
 
       J : Pos
       J = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
@@ -182,8 +166,7 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   drop-under [] i ρ T hs LT s r = ⊥-elim (none m r)
     where
       none : ∀ m′ {s q x} → enter (ev m′ (drops [] i ρ) env) s q (out x) → ⊥
-      none nothing  (() , _)
-      none (just _) (() , _)
+      none (upto _ _) (() , _)
   drop-under (X ∷ Γ) i ρ T hs LT s {q} {x} r
     with merge-out (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ [])) s (subst (λ d → enter d s q (out x)) (drp-op Γ i ρ) r)
   ... | _ , true , oq , l , _ with tf-true oq

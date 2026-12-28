@@ -9,7 +9,7 @@ open import Data.Bool using (true; false)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Nat using (ℕ; suc; _+_; s≤s; z≤n)
+open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -56,8 +56,6 @@ lane-over : ∀ {Γ Δ B} n (ρι : Ren Γ (⊤ ∷ Δ)) (o : Obs Timeline Γ B)
 lane-over n ρι o {ρ} u D st ad N (outer ())
 lane-over n ρι o {ρ} u D st ad N {b} (lane {a = k} (xq , refl) v) = at k (part-val xq) v
   where
-    le = s≤s (s≤s (s≤s z≤n))
-
     -- The other part shares nothing.
     burst-still : ∀ c → Still (laneSrc ρι o burstPart c)
     burst-still true  = tt , λ _ → tt
@@ -75,5 +73,5 @@ lane-over n ρι o {ρ} u D st ad N {b} (lane {a = k} (xq , refl) v) = at k (par
        → Over (3 + N) n (elab ρι o) (hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (laneL st ⊕ [ ix 1 ]))) ∷ ρ N) (laneX st) b
     at _ (inj₁ (refl , refl)) v with ShareOver.share-over n (λ c → laneSrc ρι o lanePart c) refl u D (laneL st) (admits-ix D 1 (admits-ix D 0 ad)) N (counted (framed lanePart)) v
     ... | inj₁ w = w
-    ... | inj₂ w = ⊥-elim (still (3 + N) n (counted (framed lanePart)) _ _ le (frame-still lanePart) w)
-    at _ (inj₂ refl) v = ⊥-elim (still (3 + N) n (shareˢ (λ c → laneSrc ρι o burstPart c) (counted (framed burstPart))) (ρ N) _ le (tt , (tt , burst-still) , frame-still burstPart) v)
+    ... | inj₂ w = ⊥-elim (still (3 + N) n (counted (framed lanePart)) _ _ (frame-still lanePart) w)
+    at _ (inj₂ refl) v = ⊥-elim (still (3 + N) n (shareˢ (λ c → laneSrc ρι o burstPart c) (counted (framed burstPart))) (ρ N) _ (tt , (tt , burst-still) , frame-still burstPart) v)

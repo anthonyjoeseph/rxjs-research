@@ -32,13 +32,13 @@ open import Relation.Nullary using (yes; no)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Events; Timeline; timelineAt; start; <ᵖ-part; ix-<)
+open import denotation.Events using (Events; From; Timeline; fixed; fresh; timelineAt; start; <ᵖ-part; ix-<)
 open import denotation.EmissionSet
   using (Ev; out; skip; end; pin; EmissionSet; _≺_; Dep; Truncate; Den; coldAt; hot; DenEnv; approx;
   Spin; spin; InE; at-out; at-skip; at-end; on-out; on-skip; Unpinned; module Op)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; reach-via; _~⟨_⟩_; ~-refl)
 open import denotation.Laws.Count using (Cov; AgC; trunc-ag; _≈ᶜ⟨_∣_⟩_; ≈ᶜ-refl; ≈ᶜ-mono; contract; pick)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; GoodEnv; ok-step; full)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; InvEnv; ok-step; full)
 open import denotation.Laws.Worlds.Leaves using (ine-pin; empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv)
 open import denotation.Laws.ColdInv using (depth; cold-asc; cold-reach; cold-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
@@ -48,7 +48,7 @@ open import denotation.Laws.ConnectNe using (Causal; connect-ne)
 open import denotation.Laws.Join using (flatMap-ne; flatMap-causal)
 open import denotation.Laws
   using (map-ne; scan-ne; takeWhile-ne; map-causal; scan-causal; takeWhile-causal; connect-causal;
-  defer-causal; hot-causal; EnvAg; InvEnv; ag-cons; inv-cons; good-cons; aft; inv-approx; causal-at)
+  defer-causal; hot-causal; EnvAg; ag-cons; inv-cons; aft; inv-approx; causal-at)
 
 ------------------------------------------------------------------------
 -- A set cut at a depth
@@ -145,9 +145,18 @@ ine-unpinned {e = skip}  _ = tt
 ine-unpinned {e = end}   _ = tt
 ine-unpinned {e = pin _} x = ine-pin x
 
--- A cold stream's first `N` rows.
+-- A cold stream's first `N` rows; a `fresh`, two steps and an end, whole.
+FirstRows : ∀ {A} → ℕ → Timeline A → Pos → EmissionSet A
+FirstRows N (fixed m) p = Deep (InE (start p m)) depth N
+FirstRows N (fresh f) p = InE (start p (timelineAt (fresh f) p))
+
+-- Each is the stream's own.
+first-in : ∀ {A} N (c : Timeline A) {p y e} → FirstRows N c p y e → InE (start p (timelineAt c p)) y e
+first-in N (fixed m) (x , _) = x
+first-in N (fresh f) x       = x
+
 coldN : ∀ {A} → ℕ → Timeline A → Den A
-coldN N c = coldAt λ p → Deep (InE (start p (timelineAt c p))) depth N
+coldN N c = coldAt (FirstRows N c)
 
 -- A spin's first `N` rows.
 spinIx : ∀ {A} {p y} {e : Ev A} → Spin p y e → ℕ
@@ -177,26 +186,28 @@ private
   spin-at : ∀ {A} {p k} {e : Ev A} (x : Spin p k e) j → j ≤ spinIx x → Σ Pos λ k′ → Σ (Ev A) λ e′ → Σ (Spin p k′ e′) λ z → spinIx z ≡ j
   spin-at {p = p} (spin i) j _ = p ⊕ [ ix j ] , skip , spin j , refl
 
-  module ColdB {A : Set} (c : Timeline A) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start p (timelineAt c p)) k e → InE (start p (timelineAt c p)) (k ⊕ (l ∷ ys)) e′ → ⊥) =
-    Bound {A} (InE (start p (timelineAt c p))) depth (cold-asc p (timelineAt c p) rp) flat row-at
+  module ColdB {A : Set} (m : From A 0) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start p m) k e → InE (start p m) (k ⊕ (l ∷ ys)) e′ → ⊥) =
+    Bound {A} (InE (start p m)) depth (cold-asc p m rp) flat row-at
 
 -- A spin's rows, counted by index.
 module SpinB {A : Set} (p : Pos) = Bound {A} (Spin p) spinIx (λ { (spin i) (spin j) lt → ix-asc p lt }) spin-flat spin-at
 
 -- Cut past `m + 1` rows, a cold stream is within `m`.
 coldN-ne : ∀ {A H m N} (c : Timeline A) → suc (suc m) ≤ N → coldN N c ≈ᶜ⟨ Ok H ∣ m ⟩ Op.cold c
-coldN-ne {A} {H} c mN p ok@(rp , _) = trunc-ag (ColdB.cut-ag c p rp flat mN λ x → full (ine-unpinned x))
+coldN-ne (fresh f) mN = ≈ᶜ-refl (Op.cold (fresh f))
+coldN-ne {A} {H} (fixed m) mN p ok@(rp , _) = trunc-ag (ColdB.cut-ag m p rp flat mN λ x → full (ine-unpinned x))
   where
-    re = cold-reach p (timelineAt c p) rp
-    flat : ∀ {k e l ys e′} → InE (start p (timelineAt c p)) k e → InE (start p (timelineAt c p)) (k ⊕ (l ∷ ys)) e′ → ⊥
-    flat x x′ = InvAt.flat (cold-inv {A} {H} c p ok) (x , re x) (x′ , re x′)
+    re = cold-reach p m rp
+    flat : ∀ {k e l ys e′} → InE (start p m) k e → InE (start p m) (k ⊕ (l ∷ ys)) e′ → ⊥
+    flat x x′ = InvAt.flat (cold-inv {A} {H} (fixed m) p ok) (x , re x) (x′ , re x′)
 
 -- So is a spin.
 spinN-ne : ∀ {A R m N} → suc (suc m) ≤ N → spinN {A} N ≈ᶜ⟨ R ∣ m ⟩ Op.⊥
 spinN-ne {A} mN p _ = trunc-ag (SpinB.cut-ag {A} p mN λ { (spin _) → tt })
 
 coldN-inv : ∀ {A H} N (c : Timeline A) → InvD H (coldN N c)
-coldN-inv {A} {H} N c p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach p (timelineAt c p) rp (proj₁ x) }) (cold-inv {A} {H} c p ok)
+coldN-inv N (fresh f) = cold-inv (fresh f)
+coldN-inv {A} {H} N (fixed m) p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach p m rp (proj₁ x) }) (cold-inv {A} {H} (fixed m) p ok)
 
 spinN-inv : ∀ {A H} N → InvD H (spinN {A} N)
 spinN-inv {A} {H} N p ok = inv-sub sub (spin-inv {A} {H} p ok)
@@ -211,19 +222,23 @@ spinN-inv {A} {H} N p ok = inv-sub sub (spin-inv {A} {H} p ok)
 -- The program, cut
 
 -- `approx n`, its cold streams and spins cut at `N` rows.
+cutev : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
+cutev N n       (cold c)          ρ = coldN N c
+cutev N n       empty             ρ = Op.empty
+cutev N n       (of xs)           ρ = Op.of xs
+cutev N n       (map f s)         ρ = Op.map f (cutev N n s ρ)
+cutev N n       (scan f z s)      ρ = Op.scan f z (cutev N n s ρ)
+cutev N n       (takeWhile i p s) ρ = Op.takeWhile i p (cutev N n s ρ)
+cutev N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → cutev N n (f a) ρ) (cutev N n s ρ)
+cutev N n       (connect s b)     ρ = Op.connect (cutev N n s ρ) λ h → cutev N n b (h ∷ ρ)
+cutev N n       (connected i)     ρ = lookup ρ i
+cutev N zero    (defer l)         ρ = spinN N
+cutev N (suc n) (defer l)         ρ = Op.defer (cutev N n (Later.force l) ρ)
+
+-- The same, sealed: a type mentions a cut program and never runs it.
 opaque
   capprox : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
-  capprox N n       (cold c)          ρ = coldN N c
-  capprox N n       empty             ρ = Op.empty
-  capprox N n       (of xs)           ρ = Op.of xs
-  capprox N n       (map f s)         ρ = Op.map f (capprox N n s ρ)
-  capprox N n       (scan f z s)      ρ = Op.scan f z (capprox N n s ρ)
-  capprox N n       (takeWhile i p s) ρ = Op.takeWhile i p (capprox N n s ρ)
-  capprox N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → capprox N n (f a) ρ) (capprox N n s ρ)
-  capprox N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
-  capprox N n       (connected i)     ρ = lookup ρ i
-  capprox N zero    (defer l)         ρ = spinN N
-  capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+  capprox N n o ρ = cutev N n o ρ
 
 -- One former of the cut program, over its parts' denotations.
 Step : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
@@ -257,6 +272,10 @@ opaque
   capprox-is N zero    (defer l)         ρ = refl
   capprox-is N (suc n) (defer l)         ρ = refl
 
+  -- The sealed cut and the open one are one.
+  capprox-ev : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → capprox N n o ρ ≡ cutev N n o ρ
+  capprox-ev N n o ρ = refl
+
   -- A flatMap whose lanes each list a value's values, over a hot.
   listed-cut : ∀ {Γ X Y} K n o (gv : X → List Y) (i : X ∈ Γ) (ρ : DenEnv Γ)
              → capprox K n (flatMap o (λ x → of (gv x)) (connected i)) ρ ≡ Op.flatMap o (λ x → Op.of (gv x)) (lookup ρ i)
@@ -269,24 +288,27 @@ opaque
   each-cut K n op g o gv i ρ = refl
 
 -- THE CUT PROGRAM KEEPS THE INVARIANT, in any world its hots do.
+inv-cutev : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv H ρ → InvD H (cutev N n o ρ)
+inv-cutev N n       (cold c)          ρ g = coldN-inv N c
+inv-cutev N n       empty             ρ g = empty-inv
+inv-cutev N n       (of xs)           ρ g = of-inv xs
+inv-cutev N n       (map f s)         ρ g = map-inv f {cutev N n s ρ} (inv-cutev N n s ρ g)
+inv-cutev N n       (scan f z s)      ρ g = scan-inv f z {cutev N n s ρ} (inv-cutev N n s ρ g)
+inv-cutev N n       (takeWhile i k s) ρ g = takeWhile-inv i k {cutev N n s ρ} (inv-cutev N n s ρ g)
+inv-cutev N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-cutev N n s ρ g) λ a → inv-cutev N n (f a) ρ g
+inv-cutev N n       (connect s b)     ρ g =
+  connect-inv {s = cutev N n s ρ} {F = λ h → cutev N n b (h ∷ ρ)} (inv-cutev N n s ρ g) λ {t} L → inv-cutev N n b (hot t ∷ ρ) (inv-cons L g)
+inv-cutev N n       (connected i)     ρ g = g i
+inv-cutev N zero    (defer l)         ρ g = spinN-inv N
+inv-cutev N (suc n) (defer l)         ρ g = defer-inv (inv-cutev N n (Later.force l) ρ g)
+
 opaque
   unfolding capprox
   inv-cut : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv H ρ → InvD H (capprox N n o ρ)
-  inv-cut N n       (cold c)          ρ g = coldN-inv N c
-  inv-cut N n       empty             ρ g = empty-inv
-  inv-cut N n       (of xs)           ρ g = of-inv xs
-  inv-cut N n       (map f s)         ρ g = map-inv f {capprox N n s ρ} (inv-cut N n s ρ g)
-  inv-cut N n       (scan f z s)      ρ g = scan-inv f z {capprox N n s ρ} (inv-cut N n s ρ g)
-  inv-cut N n       (takeWhile i k s) ρ g = takeWhile-inv i k {capprox N n s ρ} (inv-cut N n s ρ g)
-  inv-cut N n       (flatMap op f s)  ρ g = flatMap-inv op (inv-cut N n s ρ g) λ a → inv-cut N n (f a) ρ g
-  inv-cut N n       (connect s b)     ρ g =
-    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-cut N n s ρ g) λ {t} L → inv-cut N n b (hot t ∷ ρ) (inv-cons L g)
-  inv-cut N n       (connected i)     ρ g = g i
-  inv-cut N zero    (defer l)         ρ g = spinN-inv N
-  inv-cut N (suc n) (defer l)         ρ g = defer-inv (inv-cut N n (Later.force l) ρ g)
+  inv-cut = inv-cutev
 
-inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (capprox N n o ρ)
-inv-capprox N n o ρ g = inv-cut N n o ρ λ i → proj₁ (g i)
+inv-capprox : ∀ {Γ A} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ → InvD (Hots ρ) (capprox N n o ρ)
+inv-capprox N n o ρ = inv-cut N n o ρ
 
 opaque
   unfolding capprox
@@ -313,7 +335,7 @@ private
 -- each operator keeps the modulus, and each leaf is within it.
 opaque
   unfolding capprox
-  cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
+  cut-ne : ∀ {Γ A m N} → suc (suc m) ≤ N → ∀ n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → InvEnv (Hots ρ) ρ
          → capprox N n o ρ ≈ᶜ⟨ Ok (Hots ρ) ∣ m ⟩ approx n o ρ
   cut-ne mN n       (cold c)          ρ g = coldN-ne c mN
   cut-ne mN n       empty             ρ g = ≈ᶜ-refl Op.empty
@@ -328,9 +350,9 @@ opaque
   cut-ne {N = N} mN n (connect s b)   ρ g =
     connect-ne {s = capprox N n s ρ} {approx n s ρ} {λ h → capprox N n b (h ∷ ρ)} {λ h → approx n b (h ∷ ρ)}
       (inv-capprox N n s ρ g) (inv-approx n s ρ g)
-      (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g))
+      (λ {t} L → inv-capprox N n b (hot t ∷ ρ) (inv-cons L g)) (λ {t} L → inv-approx n b (hot t ∷ ρ) (inv-cons L g))
       (causal-cat N n b ρ) (causal-at n b ρ)
-      (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (good-cons L g)
+      (cut-ne mN n s ρ g) λ {t} L → cut-ne mN n b (hot t ∷ ρ) (inv-cons L g)
   cut-ne mN n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
   cut-ne mN zero    (defer l)         ρ g = spinN-ne mN
   cut-ne {m = m} {N} mN (suc n) (defer l) ρ g =

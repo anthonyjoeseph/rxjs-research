@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (_+_; s≤s; z≤n)
+open import Data.Nat using (_+_)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
@@ -51,7 +51,7 @@ module ConnRec {Γ A B} (cx : ConnCx Γ A B) where
   ann-over : ∀ {N b₀} → Over (3 + N) n (annotate (elab ρι s)) (ρ* N) (p* ⊕ [ ix 1 ]) b₀ → Run* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N b₀
   ann-over (source v) = v
   ann-over {N} (body {l} _ v) =
-    ⊥-elim (still (3 + N) n (concatˢ (connected (here refl)) (of (nothing ∷ []))) (hotOf l ∷ ρ* N) _ (s≤s (s≤s (s≤s z≤n))) (tt , λ { true → tt ; false → tt }) v)
+    ⊥-elim (still (3 + N) n (concatˢ (connected (here refl)) (of (nothing ∷ []))) (hotOf l ∷ ρ* N) _ (tt , λ { true → tt ; false → tt }) v)
 
   -- The body reads the one listing the source has.
   the : ∀ {X : Set} {m : Maybe X} {l l′ : X} → m ≡ just l → m ≡ just l′ → l ≡ l′

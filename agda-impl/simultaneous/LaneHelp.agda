@@ -10,7 +10,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (∷-injective)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -31,14 +30,14 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; sto
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev; past)
+open import simultaneous.CutEnv using (upto; ev)
+open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
 open import denotation.Read using (Run)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (run-row to run-row∈)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
-open import Data.Maybe using (nothing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
@@ -129,8 +128,7 @@ name-fold (v ∷ vs) c e bg = name-fold vs (count c v) (nf-step c v e (λ { refl
 
 -- An empty source's one row ends it where it is subscribed.
 empty-at : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → rootOf h ≡ rootOf q
-empty-at nothing  _ q (at-end , _) = rootOf-ext q [ last ]
-empty-at (just _) _ q (at-end , _) = rootOf-ext q [ last ]
+empty-at (upto _ _) _ q (at-end , _) = rootOf-ext q [ last ]
 
 -- A count's holding is decidable, so stable.
 cnt-stable : (c : Routes) (n : Pos) → ¬ ¬ (Σ ℕ λ k → c ≡ (n , suc k)) → Σ ℕ λ k → c ≡ (n , suc k)

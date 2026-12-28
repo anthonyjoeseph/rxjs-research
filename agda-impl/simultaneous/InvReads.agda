@@ -13,9 +13,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
@@ -23,18 +22,17 @@ open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatM
 import Tree
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; DenEnv; approx; ⟦_⟧)
+open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; DenEnv)
 open import denotation.Laws.Worlds using (InvD; InvAt; Lawful; _∪ʰ_; inv-widen)
-open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv; lim-inv)
+open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; map-inv; scan-inv; defer-inv)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
-open import denotation.Laws.ColdInv using (cold-inv)
 open import denotation.Laws.FlatInv using (flatMap-inv)
-open import denotation.Laws.Cut using (capprox; Step; capprox-is; coldN-inv; spinN-inv)
+open import denotation.Laws.Cut using (cutev; capprox; capprox-ev; coldN-inv; spinN-inv)
 open import simultaneous.SObs using (lone; ext; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
   module Elaborate)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (upto; ev)
 open import simultaneous.WorldInst using (w-map; w-map⁼)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
@@ -52,7 +50,7 @@ extᵛ : ∀ {A Γ} → Vars Γ → Vars (A ∷ Γ)
 extᵛ U (here _)  = ⊤
 extᵛ U (there i) = U i
 
--- Every entry the `n`th approximant reads satisfies `U`.
+-- Every entry the cut `n` `defer`s deep reads satisfies `U`.
 Reads : ℕ → ∀ {Γ A} → Vars Γ → Obs Timeline Γ A → Set
 Reads n       U (cold c)          = ⊤
 Reads n       U empty             = ⊤
@@ -76,69 +74,30 @@ private
   cons-reads U L g (here refl) _ = lawful-hot L
   cons-reads {t = t} {ρ} U L g (there i) u = inv-widen {t = t} {d = lookup ρ i} (g i u)
 
-inv-approxʳ : ∀ {Γ A H} n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
-            → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (approx n o ρ)
-inv-approxʳ n       (cold c)          ρ U r g = cold-inv c
-inv-approxʳ n       empty             ρ U r g = empty-inv
-inv-approxʳ n       (of xs)           ρ U r g = of-inv xs
-inv-approxʳ n       (map f s)         ρ U r g = map-inv f {approx n s ρ} (inv-approxʳ n s ρ U r g)
-inv-approxʳ n       (scan f z s)      ρ U r g = scan-inv f z {approx n s ρ} (inv-approxʳ n s ρ U r g)
-inv-approxʳ n       (takeWhile i k s) ρ U r g = takeWhile-inv i k {approx n s ρ} (inv-approxʳ n s ρ U r g)
-inv-approxʳ n       (flatMap op f s)  ρ U (r , rf) g = flatMap-inv op (inv-approxʳ n s ρ U r g) λ a → inv-approxʳ n (f a) ρ U (rf a) g
-inv-approxʳ n       (connect s b)     ρ U (r , rb) g =
-  connect-inv {s = approx n s ρ} {F = λ h → approx n b (h ∷ ρ)} (inv-approxʳ n s ρ U r g)
-    λ {t} L → inv-approxʳ n b (hot t ∷ ρ) (extᵛ U) rb (cons-reads {t = t} {ρ} U L g)
-inv-approxʳ n       (connected i)     ρ U r g = g i r
-inv-approxʳ zero    (defer l)         ρ U r g = spin-inv
-inv-approxʳ (suc n) (defer l)         ρ U r g = defer-inv (inv-approxʳ n (Later.force l) ρ U r g)
+inv-cutevʳ : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
+            → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (cutev N n o ρ)
+inv-cutevʳ N n       (cold c)          ρ U r g = coldN-inv N c
+inv-cutevʳ N n       empty             ρ U r g = empty-inv
+inv-cutevʳ N n       (of xs)           ρ U r g = of-inv xs
+inv-cutevʳ N n       (map f s)         ρ U r g = map-inv f {cutev N n s ρ} (inv-cutevʳ N n s ρ U r g)
+inv-cutevʳ N n       (scan f z s)      ρ U r g = scan-inv f z {cutev N n s ρ} (inv-cutevʳ N n s ρ U r g)
+inv-cutevʳ N n       (takeWhile i k s) ρ U r g = takeWhile-inv i k {cutev N n s ρ} (inv-cutevʳ N n s ρ U r g)
+inv-cutevʳ N n       (flatMap op f s)  ρ U (r , rf) g = flatMap-inv op (inv-cutevʳ N n s ρ U r g) λ a → inv-cutevʳ N n (f a) ρ U (rf a) g
+inv-cutevʳ N n       (connect s b)     ρ U (r , rb) g =
+  connect-inv {s = cutev N n s ρ} {F = λ h → cutev N n b (h ∷ ρ)} (inv-cutevʳ N n s ρ U r g)
+    λ {t} L → inv-cutevʳ N n b (hot t ∷ ρ) (extᵛ U) rb (cons-reads {t = t} {ρ} U L g)
+inv-cutevʳ N n       (connected i)     ρ U r g = g i r
+inv-cutevʳ N zero    (defer l)         ρ U r g = spinN-inv N
+inv-cutevʳ N (suc n) (defer l)         ρ U r g = defer-inv (inv-cutevʳ N n (Later.force l) ρ U r g)
 
--- The cut approximant alike.
-opaque
-  inv-capproxʳ : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
-               → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (capprox N n o ρ)
+-- The sealed cut alike.
+inv-capproxʳ : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
+             → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (capprox N n o ρ)
+inv-capproxʳ {H = H} N n o ρ U r g = subst (InvD H) (sym (capprox-ev N n o ρ)) (inv-cutevʳ N n o ρ U r g)
 
-  -- One former deep.
-  inv-step : ∀ {Γ A H} N n (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → Reads n U o
-               → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (Step N n o ρ)
-
-  inv-capproxʳ {H = H} N n o ρ U r g = subst (InvD H) (sym (capprox-is N n o ρ)) (inv-step N n o ρ U r g)
-
-  inv-step N n       (cold c)          ρ U r g = coldN-inv N c
-  inv-step N n       empty             ρ U r g = empty-inv
-  inv-step N n       (of xs)           ρ U r g = of-inv xs
-  inv-step N n       (map f s)         ρ U r g = map-inv f {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-  inv-step N n       (scan f z s)      ρ U r g = scan-inv f z {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-  inv-step N n       (takeWhile i k s) ρ U r g = takeWhile-inv i k {capprox N n s ρ} (inv-capproxʳ N n s ρ U r g)
-  inv-step N n       (flatMap op f s)  ρ U (r , rf) g =
-    flatMap-inv op (inv-capproxʳ N n s ρ U r g) λ a → inv-capproxʳ N n (f a) ρ U (rf a) g
-  inv-step N n       (connect s b)     ρ U (r , rb) g =
-    connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capproxʳ N n s ρ U r g)
-      λ {t} L → inv-capproxʳ N n b (hot t ∷ ρ) (extᵛ U) rb (cons-reads {t = t} {ρ} U L g)
-  inv-step N n       (connected i)     ρ U r g = g i r
-  inv-step N zero    (defer l)         ρ U r g = spinN-inv N
-  inv-step N (suc n) (defer l)         ρ U r g = defer-inv (inv-capproxʳ N n (Later.force l) ρ U r g)
-
-inv-⟦⟧ʳ : ∀ {Γ A H} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → (∀ n → Reads n U o)
-        → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (⟦ o ⟧ ρ)
-inv-⟦⟧ʳ (cold c)          ρ U r g = cold-inv c
-inv-⟦⟧ʳ empty             ρ U r g = empty-inv
-inv-⟦⟧ʳ (of xs)           ρ U r g = of-inv xs
-inv-⟦⟧ʳ (map f s)         ρ U r g = map-inv f {⟦ s ⟧ ρ} (inv-⟦⟧ʳ s ρ U r g)
-inv-⟦⟧ʳ (scan f z s)      ρ U r g = scan-inv f z {⟦ s ⟧ ρ} (inv-⟦⟧ʳ s ρ U r g)
-inv-⟦⟧ʳ (takeWhile i k s) ρ U r g = takeWhile-inv i k {⟦ s ⟧ ρ} (inv-⟦⟧ʳ s ρ U r g)
-inv-⟦⟧ʳ (flatMap op f s)  ρ U r g =
-  flatMap-inv op (inv-⟦⟧ʳ s ρ U (λ n → proj₁ (r n)) g) λ a → inv-⟦⟧ʳ (f a) ρ U (λ n → proj₂ (r n) a) g
-inv-⟦⟧ʳ (connect s b)     ρ U r g =
-  connect-inv {s = ⟦ s ⟧ ρ} {F = λ h → ⟦ b ⟧ (h ∷ ρ)} (inv-⟦⟧ʳ s ρ U (λ n → proj₁ (r n)) g)
-    λ {t} L → inv-⟦⟧ʳ b (hot t ∷ ρ) (extᵛ U) (λ n → proj₂ (r n)) (cons-reads {t = t} {ρ} U L g)
-inv-⟦⟧ʳ (connected i)     ρ U r g = g i (r zero)
-inv-⟦⟧ʳ (defer l)         ρ U r g = lim-inv {c = λ n → approx n (defer l) ρ} λ n → inv-approxʳ n (defer l) ρ U (r n) g
-
--- Either reading.
 inv-evʳ : ∀ m {Γ A H} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) (U : Vars Γ) → (∀ n → Reads n U o)
         → (∀ {X} (i : X ∈ Γ) → U i → InvD H (lookup ρ i)) → InvD H (ev m o ρ)
-inv-evʳ nothing  o ρ U r g = inv-⟦⟧ʳ o ρ U r g
-inv-evʳ (just n) o ρ U r g = inv-approxʳ n o ρ U (r n) g
+inv-evʳ (upto K n) o ρ U r g = inv-cutevʳ K n o ρ U (r n) g
 
 -- The same hots, spelt two ways.
 inv-iff : ∀ {A H H′} {d : Den A} → (∀ {h} → H h → H′ h) → (∀ {h} → H′ h → H h) → InvD H d → InvD H′ d

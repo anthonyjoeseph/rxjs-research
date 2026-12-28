@@ -20,8 +20,8 @@ open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ok-step)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.CombRun using (comb-run)
+open import simultaneous.CutEnv using (inv-ev; ev; good-cons)
 open import simultaneous.HeldComb using (past; init; Laid; laid; laid-in)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldRead using (ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
@@ -57,14 +57,12 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; 
 open import simultaneous.PosUnder using (past-sub)
 open import simultaneous.AnnHolds using (unflat)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ;
-  W⁼; inW; step; plain-ix; plain-last; w-up; ⊑-snoc; ⊕-injʳ; ⊑-refl) renaming (here to here⁼)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; W; _⊑_; ⊕-assoc; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-inside; ⊕-cancelˡ; ⊕-identityʳ; W⁼; inW; step; plain-ix; plain-last; w-up; ⊑-snoc; ⊕-injʳ; ⊑-refl) renaming (here to here⁼)
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.JoinInv using (ix01)
 open import simultaneous.SObs using (lone; module Elaborate; Flat)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop)
 open import simultaneous.Routed using (Held)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatSim using (Sent; react-sent; passed; routed; minted)
 open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view; module FlatPlaced)
@@ -75,7 +73,6 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.FlatBegun using (sends-trigger; eh-there)
 open import simultaneous.CombSent using (Closing; c-close; c-done)
 open import simultaneous.SObs using (outerB; closeB; laneB)
-open import denotation.Laws using (good-cons)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; d-end; w⁼-in;
   begin?; OwnRow)
 
@@ -171,7 +168,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   open FlatPlaced Φ using (fl)
   open ScanSent op (ev m src env′) P using (sent-in; end-from)
   open CombTrack Φ using (Report; Dropped; track-row; IAn; Tt; Td)
-  open CombSrc Φ using (g₃; I-M; end-free; met-before; met-after; L₀; outer-sent; close-sent; lane-sent; close-marks;
+  open CombSrc Φ using (g₃; I-M; end-free; met-before; met-after; L₀; G₀; outer-sent; close-sent; lane-sent; close-marks;
     m-ends; b-lane; b-close; I₂; I₃)
   open CombLanes Φ using (σ₃-lane; σ₃-end; RO; I-RO; ro-ended)
   open BeginRead Φ hs T₁ using (close-under; Answered; an-value; an-end; lane-sends)
@@ -189,7 +186,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   -- (`FlatBegun.sends-trigger`).
   trig-sends : ∀ {y e} → σ₁ y e → Sort.Fit S y (shape e)
   trig-sends r = sends-trigger m ρ s env cs p gd ok ep eh fr
-    (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons L₀ gd) (eh-there σ₀ eh)) S bo own cl (proj₁ r)
+    (IH.sends (hs (λ i → there (ρ i))) env₀ cs (good-cons G₀ gd) (eh-there σ₀ eh)) S bo own cl (proj₁ r)
 
   -- The scan opens on an outer row as it shows it.
   open-der : ∀ {Z} (x : IE A) → Derives (shape (out x)) (shape (out (opening {B = Z} x)))

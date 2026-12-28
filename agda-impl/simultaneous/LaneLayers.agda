@@ -1,20 +1,16 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- WHERE A LANE'S LAYERS PUT THEIR ROWS: positions below a position, and
--- each operator's rows, and its rows before a position, read from its
--- inputs'.
+-- each operator's rows read from its inputs'.
 module simultaneous.LaneLayers where
 
-open import Data.Bool using (Bool; T; not)
+open import Data.Bool using (T; not)
 open import Data.Bool.Properties using (T-≡)
-open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Nat using (ℕ; _<_)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
@@ -22,12 +18,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (of)
 open import denotation.Position using (Pos; Label; ix; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-part; ix-<)
-open import denotation.EmissionSet using (EmissionSet; MapT; map-out; map-skip; map-pin; map-end; Den; enter; out; InE; at-out; on-out; at-end; _≺_; Few; Truncate; module Op;
-  module Joining; module Bounded; module Scan; module TakeWhile; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd)
+open import denotation.EmissionSet using (EmissionSet; Den; enter; out; InE; at-out; on-out; at-end; _≺_; module Op; module Joining;
+  module Bounded)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
-open import denotation.Laws.Shows using (few-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; value; begin; over; stop; outerOpen; outerClose; burstEnd; outerDone; subscribed; completed)
 
@@ -118,107 +113,3 @@ done-of (instEmit (mark outerClose) _) ()
 done-of (instEmit (mark laneStart) _)  ()
 done-of (instEmit (mark burstEnd) _)   ()
 done-of (instEmit (mark outerDone) _)  ()
-
-------------------------------------------------------------------------
--- An operator's rows before `v`, from its inputs'
-
-few-tr : ∀ {A} {t : EmissionSet A} {v} → Few t v → Few (Truncate t) v
-few-tr (ks , h) = ks , λ x lt → h (proj₁ x) lt
-
-few-row : ∀ {A} {t : EmissionSet A} {q e} → t q e → Few t q → Truncate t q e
-few-row x F = x , few-reach F
-
--- A joiner's: its outer's, its lanes', its background's, and the
--- first child of each.
-join-few : ∀ {A B} {Lane : Pos → A → EmissionSet B} {o : EmissionSet A} {Bg : EmissionSet B} {Over Runs : Pos → Set} {Cut : Pos → Pos → Set} {Hand : Pos → Set} {v}
-         → Few o v → (Σ (List Pos) λ kl → ∀ {q a k e} → o q (out a) → Lane q a k e → k ≺ v → k ∈ kl) → Few Bg v
-         → Few (Joining.JoinT Lane o Bg Over Runs Cut Hand) v
-join-few {Lane = Lane} {o} {Bg} {Over} {Runs} {Cut} {Hand} {v} (ko , ho) (kl , hl) (kb , hb) = Ks , go
-  where
-    ix₀ : Pos → Pos
-    ix₀ k = k ⊕ [ ix 0 ]
-
-    Ks : List Pos
-    Ks = ko ++ (L.map ix₀ ko ++ (kl ++ (L.map ix₀ kl ++ (kb ++ L.map ix₀ kb))))
-
-    dn : ∀ {k} → (k ⊕ [ ix 0 ]) ≺ v → k ≺ v
-    dn {k} lt = ≺-trans {k} {k ⊕ [ ix 0 ]} {v} (≺-ext k []) lt
-
-    i₂ : ∀ {k} → k ∈ L.map ix₀ ko → k ∈ Ks
-    i₃ : ∀ {k} → k ∈ kl → k ∈ Ks
-    i₄ : ∀ {k} → k ∈ L.map ix₀ kl → k ∈ Ks
-    i₅ : ∀ {k} → k ∈ kb → k ∈ Ks
-    i₆ : ∀ {k} → k ∈ L.map ix₀ kb → k ∈ Ks
-    i₂ i = ∈-++⁺ʳ ko (∈-++⁺ˡ i)
-    i₃ i = ∈-++⁺ʳ ko (∈-++⁺ʳ (L.map ix₀ ko) (∈-++⁺ˡ i))
-    i₄ i = ∈-++⁺ʳ ko (∈-++⁺ʳ (L.map ix₀ ko) (∈-++⁺ʳ kl (∈-++⁺ˡ i)))
-    i₅ i = ∈-++⁺ʳ ko (∈-++⁺ʳ (L.map ix₀ ko) (∈-++⁺ʳ kl (∈-++⁺ʳ (L.map ix₀ kl) (∈-++⁺ˡ i))))
-    i₆ i = ∈-++⁺ʳ ko (∈-++⁺ʳ (L.map ix₀ ko) (∈-++⁺ʳ kl (∈-++⁺ʳ (L.map ix₀ kl) (∈-++⁺ʳ kb i))))
-
-    go : ∀ {k e} → Joining.JoinT Lane o Bg Over Runs Cut Hand k e → k ≺ v → k ∈ Ks
-    go (Joining.val {q} x) lt               = i₂ (∈-map⁺ ix₀ (ho x (dn {q} lt)))
-    go (Joining.step x) lt                  = ∈-++⁺ˡ (ho x lt)
-    go (Joining.opin x) lt                  = ∈-++⁺ˡ (ho x lt)
-    go (Joining.oend x _) lt                = ∈-++⁺ˡ (ho x lt)
-    go (Joining.opass x _) lt               = ∈-++⁺ˡ (ho x lt)
-    go (Joining.lane x _ l _ _) lt          = i₃ (hl x l lt)
-    go (Joining.lend x _ l _ _ _) lt        = i₃ (hl x l lt)
-    go (Joining.lpass x _ l _ _ _) lt       = i₃ (hl x l lt)
-    go (Joining.hand {c = c} x _ l _ _) lt  = i₄ (∈-map⁺ ix₀ (hl x l (dn {c} lt)))
-    go (Joining.left x _ l _ _) lt          = i₃ (hl x l lt)
-    go (Joining.run b _) lt                 = i₅ (hb b lt)
-    go (Joining.rend b _ _) lt              = i₅ (hb b lt)
-    go (Joining.rpass b _ _) lt             = i₅ (hb b lt)
-    go (Joining.rhand {c} b _) lt           = i₆ (∈-map⁺ ix₀ (hb b (dn {c} lt)))
-
--- A connect's: its body's, when its source's rows lie past `v`.
-conn-few : ∀ {A B} p (σ : EmissionSet A) (β : EmissionSet B) {v} → (∀ {k e} → σ k e → v ≺ k) → Few β v → Few (Connecting.ConnT p σ β) v
-conn-few p σ β {v} past (ks , h) = ks , go
-  where
-    no : ∀ {k e} → σ k e → (k ⊕ [ ix 0 ]) ≺ v → ∀ {z} → z ∈ ks
-    no {k} x lt = ⊥-elim (≺-absurd {v} {k} (past x) (≺-trans {k} {k ⊕ [ ix 0 ]} {v} (≺-ext k []) lt))
-
-    go : ∀ {k e} → Connecting.ConnT p σ β k e → k ≺ v → k ∈ ks
-    go (Connecting.body b) lt         = h b lt
-    go (Connecting.burst x _) lt      = no x lt
-    go (Connecting.echo x _ _ _) lt   = no x lt
-    go (Connecting.kept x _ _ _) lt   = no x lt
-
--- A map's: its input's.
-map-few : ∀ {A B} (f : A → B) (t : EmissionSet A) {v} → Few t v → Few (MapT f t) v
-map-few f t {v} (ks , h) = ks , go
-  where
-    go : ∀ {k e} → MapT f t k e → k ≺ v → k ∈ ks
-    go (map-out x) lt  = h x lt
-    go (map-skip x) lt = h x lt
-    go (map-pin x) lt  = h x lt
-    go (map-end x) lt  = h x lt
-
--- A scan's: its input's.
-acc-row : ∀ {A B} {f : B → A → B} {z : B} {t : EmissionSet A} {q b} → Scan.Acc f z t q b → Σ A λ a → t q (out a)
-acc-row (Scan.acc₀ x _)    = _ , x
-acc-row (Scan.acc _ x _ _) = _ , x
-
-scan-few : ∀ {A B} (f : B → A → B) (z : B) (t : EmissionSet A) {v} → Few t v → Few (Scan.ScanT f z t) v
-scan-few f z t {v} (ks , h) = ks , go
-  where
-    go : ∀ {k e} → Scan.ScanT f z t k e → k ≺ v → k ∈ ks
-    go (Scan.sval a) lt  = h (proj₂ (acc-row a)) lt
-    go (Scan.sstep x) lt = h x lt
-    go (Scan.spin x) lt  = h x lt
-    go (Scan.send x) lt  = h x lt
-
--- A takeWhile's: its input's, and their first and last children.
-take-few : ∀ {A} incl (keep : A → Bool) (t : EmissionSet A) {v} → Few t v → Few (TakeWhile.TakeT incl keep t) v
-take-few incl keep t {v} (ks , h) = Ks , go
-  where
-    Ks : List Pos
-    Ks = ks ++ (L.map (λ k → k ⊕ [ ix 0 ]) ks ++ L.map (λ k → k ⊕ [ last ]) ks)
-
-    go : ∀ {k e} → TakeWhile.TakeT incl keep t k e → k ≺ v → k ∈ Ks
-    go (TakeWhile.pass x _ _) lt       = ∈-++⁺ˡ (h x lt)
-    go (TakeWhile.fail {q} x _ _ _) lt = ∈-++⁺ʳ ks (∈-++⁺ˡ (∈-map⁺ (λ k → k ⊕ [ ix 0 ]) (h x (≺-trans {q} {q ⊕ [ ix 0 ]} {v} (≺-ext q []) lt))))
-    go (TakeWhile.stop {q} x _ _) lt   = ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map (λ k → k ⊕ [ ix 0 ]) ks) (∈-map⁺ (λ k → k ⊕ [ last ]) (h x (≺-trans {q} {q ⊕ [ last ]} {v} (≺-ext q []) lt))))
-    go (TakeWhile.step x _) lt         = ∈-++⁺ˡ (h x lt)
-    go (TakeWhile.tend x _) lt         = ∈-++⁺ˡ (h x lt)
-    go (TakeWhile.left x _ _) lt       = ∈-++⁺ˡ (h x lt)

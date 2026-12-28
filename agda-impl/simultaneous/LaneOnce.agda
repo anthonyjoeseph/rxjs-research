@@ -7,6 +7,7 @@
 -- its frame's first mark (`lane-start-at`).
 module simultaneous.LaneOnce where
 
+open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body)
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
@@ -14,8 +15,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
@@ -24,18 +24,17 @@ open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of;
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; module Op)
-open import denotation.Laws using (good-cons)
+open import simultaneous.CutEnv using (good-cons; GoodEnv; inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; ok-step; ok-in)
+open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; ok-step; ok-in)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneStart; valuesOf)
 open import simultaneous.Routed using (Held; Early)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.DenRows using (bounded-out; each-one)
-open import simultaneous.LaneLocal using (inv-ev; EndsEarly; held-fit; module FlatFit; module LaneReal; each-vals; of-outer;
+open import simultaneous.LaneLocal using (EndsEarly; held-fit; module FlatFit; module LaneReal; each-vals; of-outer;
   empty-ends; Outer)
 open import simultaneous.RealView using (module View)
 open import simultaneous.Routed using (HeldD; Routing; Placed; PlacedD; Adm; adm-∪)
@@ -49,14 +48,12 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- An `of`'s first value, at its first child.
 of-first : ∀ m {Γ X} (y : X) ys (ρ : DenEnv Γ) p → enter (ev m (of (y ∷ ys)) ρ) p (p ⊕ [ ix 0 ]) (out y)
-of-first nothing  y ys ρ p = at-out , of-reach p 0 (y ∷ ys) {p ⊕ [ ix 0 ]} {out y}
-of-first (just _) y ys ρ p = at-out , of-reach p 0 (y ∷ ys) {p ⊕ [ ix 0 ]} {out y}
+of-first (upto _ _) y ys ρ p = at-out , of-reach p 0 (y ∷ ys) {p ⊕ [ ix 0 ]} {out y}
 
 -- A bounded flatMap, read through its parts.
 flat-at : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p {y e}
         → enter (ev m (flatMap op g o) ρ) p y e → enter (Op.flatMap op (λ c → ev m (g c) ρ) (ev m o ρ)) p y e
-flat-at nothing  op g o ρ p r = r
-flat-at (just _) op g o ρ p r = r
+flat-at (upto _ _) op g o ρ p r = r
 
 -- WHERE A FLATMAP'S LANES STAND: the operator and its body, the two
 -- outer shares and their scope, and what holds of each body's program
@@ -65,7 +62,7 @@ flat-at (just _) op g o ρ p r = r
 record LaneCtx : Set₁ where
   no-eta-equality
   field
-    m    : Maybe ℕ
+    m    : Cutoff
     {Γ Θ} : List Set
     {A B} : Set
     Fr   : Pos → Set
@@ -82,8 +79,8 @@ record LaneCtx : Set₁ where
     tp   : Placed Fr t₁
     ad   : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
     cs   : List Pos
-    held : ∀ a {t} → Lawful t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs
-    placed : ∀ a {t} → Lawful t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))
+    held : ∀ a {t} → GoodHot t → HeldD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) cs
+    placed : ∀ a {t} → GoodHot t → PlacedD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))
 
 module LaneOnce (Λ : LaneCtx) where
   open LaneCtx Λ
@@ -138,15 +135,6 @@ module LaneOnce (Λ : LaneCtx) where
     tS : EmissionSet ⊤
     tS = Proper (enter (ev m (empty {A = ⊤}) env₂) (P ⊕ [ ix 1 ]))
 
-    F : Den ⊤ → Den (IE B)
-    F h = ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) (h ∷ env₂)
-
-    Is : InvD (Hots env₂) (ev m (empty {A = ⊤}) env₂)
-    Is = inv-ev m (empty {A = ⊤}) env₂ g₂
-
-    IF : ∀ {t} → Lawful t → InvD (Hots (hot t ∷ env₂)) (F (hot t))
-    IF L = inv-ev m _ (hot _ ∷ env₂) (good-cons L g₂)
-
     ok₀ : Ok (Hots env₂) (s ⊕ [ ix 0 ])
     ok₀ = ok-in ok (InvAt.world Io xo) (InvAt.real Io xo)
       where
@@ -162,8 +150,8 @@ module LaneOnce (Λ : LaneCtx) where
     eP : Early P
     eP = early-inst [ ix 1 ] (early-inst [ ix 0 ] es)
 
-    Lt : Lawful tS
-    Lt = src-lawful {s = ev m (empty {A = ⊤}) env₂} {F = F} Is IF P okP
+    Lt : GoodHot tS
+    Lt = good-proper m (empty {A = ⊤}) env₂ g₂ (P ⊕ [ ix 1 ]) (ok-step P okP)
 
     tee : EndsEarly tS × (∀ {c} → tS c end → Fr c)
     tee = empty-ends m env₂ ad (P ⊕ [ ix 1 ]) (early-inst [ ix 1 ] eP) (Adm.step ad okP fP plain-ix)
@@ -181,7 +169,7 @@ module LaneOnce (Λ : LaneCtx) where
     ad′ = adm-∪ {t = tS} ad
 
     okP₀ : Ok (Hots env′) (P ⊕ [ ix 0 ])
-    okP₀ = body-ok {s = ev m (empty {A = ⊤}) env₂} {F = F} Is IF P okP
+    okP₀ = ok-body m (empty {A = ⊤}) env₂ g₂ P okP
 
     okQ : Ok (Hots env′) Q
     okQ = ok-step (P ⊕ [ ix 0 ]) okP₀
@@ -199,9 +187,7 @@ module LaneOnce (Λ : LaneCtx) where
     dQ = ev m (of (true ∷ false ∷ [])) env′
 
     blk : ∀ m′ {s′ y b} → enter (ev m′ (x a lanePart true) env′) s′ y (out b) → ⊥
-    blk nothing  {s′} l with each-one (λ _ → []) (hot tS) s′ l
-    ... | _ , _ , _ , ()
-    blk (just _) {s′} l with each-one (λ _ → []) (hot tS) s′ l
+    blk (upto _ _) {s′} l with each-one (λ _ → []) (hot tS) s′ l
     ... | _ , _ , _ , ()
 
     share-mark : ∀ {mk} → (Routing mk → ⊥) → ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out (instEmit (mark mk) n)) → ⊥

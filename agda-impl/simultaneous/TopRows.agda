@@ -19,7 +19,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using () renaming (here to hd; there to tl)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᵉ; _∷_ to _∷ᵉ_)
-open import Data.Maybe using (nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -34,10 +33,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
 open import denotation.Read using (Run; _∷_; Visible) renaming ([] to []ʳ)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
-open import denotation.Laws.Shows using (k-shows)
-open import denotation.Laws.ShowsEv using (sk-⟦⟧)
-open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW; step; timer; join; _⊑_; ok-step; ⊑-refl; ⊑-trans;
-  ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW; step; timer; join; _⊑_; ok-step; ⊑-trans; ⊕-identityʳ)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import denotation.Laws.Instants using (instant-⊕)
@@ -45,18 +41,16 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Relations using (stamp₀)
-open import simultaneous.Sends using (Wrap; w-sub; w-done; plain-sort)
+open import simultaneous.Sends using (Wrap; w-sub; w-done)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; instant-≺; frame-least; frame-below)
 open import simultaneous.Layers using (at; at-func; seen-at; run-row; run-past-end; scanRows; beside-lone; module ScanLayer; module LoneLayer)
 open import simultaneous.CutLimit using (listed)
 open import simultaneous.Relabel using (Same; same-mark)
-open import simultaneous.Held using (same-restamp; no-binders; held-⟦⟧)
-open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldTrigger using (≺-part; module Two)
-open import simultaneous.HeldWrap using (completing-closed; module Closing)
+open import simultaneous.HeldWrap using (completing-closed; same-restamp; module Closing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)
 
@@ -142,7 +136,7 @@ scan-row f z s x with reach s (simulated s) []ʳ (seen-at s x tt) tt tt
 ------------------------------------------------------------------------
 -- The top over a core
 
-module Top {A : Set} (s : Obs Timeline [] (IE A))
+module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ])) v)
            (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
            (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
@@ -152,8 +146,8 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   Is : InvD (Hots []ᵉ) D
   Is = inv-⟦⟧ s []ᵉ (λ ())
 
-  open Closing D sb₀ Is (tt , λ ()) (k-shows λ n → sk-⟦⟧ n s []ᵉ (λ ()) r (ok-step sb₀ (tt , λ ()))) using (S; IS; few-vis; proper-vis; module HR; module CC) public
-  module B = Beside s (λ {w} {c} → completing-closed s sb₀ (tt , λ ()) {w} {c})
+  open Closing D sb₀ Is (tt , λ ()) fs using (S; IS; proper-vis; module HR; module CC) public
+  module B = Beside s (λ {w} {c} → completing-closed s sb₀ (tt , λ ()) fs {w} {c})
   open B using (C; R; m₁; m₂; base) public
   open LoneLayer (completing s) (marked subscribed) using (F)
   open Two root using (O; o₁)
@@ -397,16 +391,3 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
 -- The core: the elaborated program, unwrapped.
 core-of : ∀ {A} → SObs [] A → Obs Timeline [] (IE A)
 core-of o = elab (λ i → i) (plain o)
-
-opaque
-  core-held : ∀ {A} (o : SObs [] A) → IH nothing (λ i → i) (plain o)
-  core-held o = held-⟦⟧ (λ i → i) (plain o)
-
--- It sends neither of the top's marks, and begins nothing in its burst.
-core-wrap : ∀ {A} (o : SObs [] A) {y m n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m
-core-wrap o = IH.sends (core-held o) []ᵉ [] (λ ()) no-binders plain-sort (sb₀ ⊕ [ ix 1 ]) (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
-  (λ ()) (λ _ nw _ → nw) (λ _ → tt)
-
-core-begin : ∀ {A} (o : SObs [] A) {y n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥
-core-begin o y = IH.unlisted (core-held o) []ᵉ [] (λ ()) no-binders (sb₀ ⊕ [ ix 1 ]) (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
-  y (inj₂ (⊑-refl (sb₀ ⊕ [ ix 1 ]) , λ ()))

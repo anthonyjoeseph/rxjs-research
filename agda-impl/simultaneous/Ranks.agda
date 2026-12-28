@@ -44,6 +44,7 @@ open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧; _≺_)
 open import denotation.Read using (Run; []; _∷_; Visible)
+open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
@@ -294,11 +295,11 @@ ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {
 
 -- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
 -- last begin, or the root through the subscribe burst.
-one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
+one-value-name : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
                → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
-one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
+one-value-name o fin x x′ e = trans (carried-name o fin x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o fin x′ c-value)))
 
-module _ {A : Set} (o : SObs [] A) where
+module _ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   private
     X = elaborated o
 
@@ -308,9 +309,9 @@ module _ {A : Set} (o : SObs [] A) where
   -- One rank per name: a name is its instant's.
   name-rank : Relabel.Functional _≟ᵖ_ _≟_ (Carries X)
   name-rank c c′ with row c | row c′
-  ... | q , v , x , r | q′ , v′ , x′ , r′ = instant-rank r r′ (trans (sym (named o x)) (named o x′))
+  ... | q , v , x , r | q′ , v′ , x′ , r′ = instant-rank r r′ (trans (sym (named o fin x)) (named o fin x′))
 
   -- One name per rank: a rank is its instant's.
   rank-name : Relabel.Injective _≟ᵖ_ _≟_ (Carries X)
   rank-name c c′ with row c | row c′
-  ... | q , v , x , r | q′ , v′ , x′ , r′ = one-value-name o x x′ (rank-instant x x′ r r′)
+  ... | q , v , x , r | q′ , v′ , x′ , r′ = one-value-name o fin x x′ (rank-instant x x′ r r′)

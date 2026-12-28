@@ -6,6 +6,7 @@
 -- where the waiting lane ends, inside the share's own burst.
 module simultaneous.HeldTrigger where
 
+open import simultaneous.CutEnv using (GoodHot; good-proper; ok-body)
 open import Data.Bool using (Bool; true; false; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
@@ -14,8 +15,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
+open import Data.Maybe using (just; nothing)
+open import Data.Nat using (zero; suc; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -30,10 +31,11 @@ open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; 
   Ended; at-out; at-end; on-out; Rejoin; shown; heard; ended; late; module Op; module Values;
   module Bounded; module Merge)
 open import denotation.Read using (Run; []; _∷_; Visible)
-open import denotation.Laws using (good-cons; inv-⟦⟧)
+open import simultaneous.CutEnv using (good-cons; GoodEnv; inv-ev; upto; Cutoff; ev)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺-ext; entered-reach)
-open import denotation.Laws.Worlds using (Ok; InvAt; Hots; GoodEnv; ok-step; ok-in; world-after; ⊕-assoc; ⊕-injˡ; plain-ix)
+open import denotation.Laws.Worlds using (Ok; InvAt; Hots; ok-step; ok-in; world-after; ⊕-assoc; ⊕-injˡ; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; Sync; Adm; adm-∪)
@@ -41,9 +43,7 @@ open import simultaneous.Relabel using (held-same)
 open import simultaneous.HeldConnect using (early-inst; held-ex; same-refl; rows-refl; rootOf-ext)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldDefer using (sync-up)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (assoc³; of-two)
-open import simultaneous.LaneLocal using (inv-ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; blockˢ)
 
@@ -411,7 +411,7 @@ module Cat {A : Set} (G : Bool → Den (IE A)) (P cb : Pos) (B : Blocked (G true
 
   held : ∀ {cs} → Held In cs → Held C cs
   held = held-same (λ r → _ , row r , same-refl _) end-row (λ m → _ , back m , rows-refl (back m))
-           (λ _ y _ no → no (_ , lift y , λ v → v))
+           (λ y v no → no (_ , lift y , v))
 
 ------------------------------------------------------------------------
 -- The trigger
@@ -422,8 +422,7 @@ pos-sb p = trans (cong (_⊕ [ ix 1 ]) (assoc³ p (ix 0) (ix 1) (ix 0))) (⊕-as
 -- Either reading of the waiting lane.
 blk : ∀ m {Δ A} (env : DenEnv Δ) (r sb : Pos) (lt : sb ≺ (r ⊕ [ last ]))
     → Blocked (ev m (blockˢ {X = IE A}) (hot (Proper (enter (ev m empty env) r)) ∷ env)) sb ((r ⊕ [ last ]) ⊕ [ sub sb ])
-blk nothing  env r sb lt = Blk.blocked r sb lt
-blk (just n) env r sb lt = Blk.blocked r sb lt
+blk (upto K n) env r sb lt = Blk.blocked r sb lt
 
 -- A share's places: its outer's, its waiting lane's subscription, and
 -- that lane's end, past the empty source's.
@@ -449,7 +448,7 @@ module Spots (p : Pos) where
   e₁≺cb : (P ⊕ [ last ]) ≺ cb
   e₁≺cb = subst₂ _≺_ (sym (assoc³ p (ix 0) (ix 1) last)) (sym eq-cb) (≺-part p (ix 1 ∷ last ∷ []) (last ∷ sub sb ∷ []) refl)
 
-module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module Trig (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) {F : Pos → Set} (ad : Adm (Hots env) F) (fr : F p) where
 
   σ₀ : EmissionSet ⊤
@@ -466,15 +465,14 @@ module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X
   G : Bool → Den (IE A)
   G c = ev m (srcLane ρ s c) env′
 
-  L₀ = src-lawful {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-         (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+  G₀ : GoodHot σ₀
+  G₀ = good-proper m empty env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
   g′ : GoodEnv env′
-  g′ = good-cons L₀ g
+  g′ = good-cons G₀ g
 
   ok₀ : Ok (Hots env′) (p ⊕ [ ix 0 ])
-  ok₀ = body-ok {A = ⊤} {B = ⊤} {s = ev m empty env} {F = λ h → ev m empty (h ∷ env)}
-          (inv-ev m empty env g) (λ L → inv-ev m empty (hot _ ∷ env) (good-cons L g)) p ok
+  ok₀ = ok-body m empty env g p ok
 
   eq-s₁ : s₁ ≡ p ⊕ (ix 1 ∷ last ∷ sub sb ∷ ix 1 ∷ [])
   eq-s₁ = trans (cong (_⊕ [ ix 1 ]) eq-cb) (⊕-assoc p (ix 1 ∷ last ∷ sub sb ∷ []) [ ix 1 ])
@@ -488,7 +486,7 @@ module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X
 
   okb : Ok (Hots env′) sb
   okb = ok-step (P ⊕ [ ix 0 ]) (ok-in okP (InvAt.world Io (Two.o₀ P)) (InvAt.real Io (Two.o₀ P)))
-    where Io = inv-⟦⟧ (of (true ∷ false ∷ [])) env′ g′ P okP
+    where Io = inv-⟦⟧ (of (true ∷ false ∷ [])) env′ (proj₁ g′) P okP
 
   okc : Ok (Hots env′) cb
   okc = ok-in okb (InvAt.world Ib (Blocked.bk-has Bk)) (InvAt.real Ib (Blocked.bk-has Bk))
@@ -528,5 +526,4 @@ held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
                HeldD (Hots (hot σ₀ ∷ env)) F (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env)) cs
              → Held (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env)) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                     (((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ∷ p ∷ cs)
-held-trigger nothing  ρ s env cs p g ok ep ad fr hd = Trig.held nothing ρ s env cs p g ok ep ad fr hd
-held-trigger (just n) ρ s env cs p g ok ep ad fr hd = Trig.held (just n) ρ s env cs p g ok ep ad fr hd
+held-trigger (upto K n) ρ s env cs p g ok ep ad fr hd = Trig.held (upto K n) ρ s env cs p g ok ep ad fr hd

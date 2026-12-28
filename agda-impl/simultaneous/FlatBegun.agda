@@ -6,13 +6,13 @@
 -- instant follows one it sent before the binder's end (`first-comb`).
 module simultaneous.FlatBegun where
 
+open import simultaneous.CutEnv using (inv-under; GoodHot; good-proper; ok-body; fin-ev; few)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Relation.Nullary as Nl
@@ -31,6 +31,7 @@ open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.SObs using (Flat)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Reach using (module Reached)
+open import simultaneous.CutEnv using (inv-ev; upto; Cutoff; GoodEnv; ev; ev-reads)
 open import simultaneous.HeldComb using (past; init; outRows; lay; laid-in; laid)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
@@ -46,10 +47,9 @@ open import Data.List.Relation.Unary.Any using (there)
 open import Tree using (Obs; connect; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; frame)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Op; module Connecting; out; end; skip; pin; _≺_; _≼_)
-open import denotation.Laws using (good-cons)
+open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Connecting; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; ≼-trans; ≼-split; ≼-refl; ≺-irrefl)
 open import denotation.Laws.Instants using (instant-⊑; instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -66,8 +66,6 @@ open import simultaneous.Routed using (exI-ext; nameOf; nm; c-value)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.PosUnder using (past-sub)
 open import Data.Unit using (tt)
-open import simultaneous.HeldComb using (ev; ev-reads)
-open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Reads using (module Reads; row-is)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
@@ -89,7 +87,6 @@ open import denotation.Laws.Modulus using (≼-≺-≺)
 open import Relation.Binary.PropositionalEquality using (subst₂)
 open import simultaneous.Sends using (shape; ashape; NoWrap; own-clear; OwnRow; own-in; Sort)
 open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last; ⊑-snoc; ⊑-refl; W⁼) renaming (here to here⁼)
-open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
@@ -105,49 +102,35 @@ body-exI p (pastI e) = pastI e
 first-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
              (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
            → ∀ p → Ok (Hots env) p → Early p
-           → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
+           → (GoodHot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
               → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
               → FirstBegun eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
            → FirstBegun eh (enter (ev m (connect A′ B′) env) p) p
 first-conn m eh A′ B′ env g p ok ep k {b} {n} r nx J wt aE iy iE κ with row-is (Reads.conn-is (ev-reads m) A′ B′ env) r
 ... | Connecting.body xb , rr =
-  k L ok′ (early-inst [ ix 0 ] ep) xb (λ e → nx (body-exI p e)) J wt aE iy iE
-    λ (w , xw , wb , wE , iw) → κ (w , row-is (sym (Reads.conn-is (ev-reads m) A′ B′ env)) (up wb xw) , wb , wE , iw)
+  k (good-proper m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)) (ok-body m A′ env g p ok) (early-inst [ ix 0 ] ep) xb (λ e → nx (body-exI p e)) J wt aE iy iE
+    λ (w , xw , wb , wE , iw) → κ (w , row-is (sym (Reads.conn-is (ev-reads m) A′ B′ env)) (ConnRun.lift S F Is IF p ok fσ xw) , wb , wE , iw)
   where
     S = ev m A′ env
     F : _ → _
     F h = ev m B′ (h ∷ env)
     Is = inv-ev m A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
-    L = src-lawful {s = S} {F = F} Is IF p ok
-    ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
-       → enter (Op.connect S F) p w (out (instEmit (mark begin) n))
-    up {w} wb xw with ≼-split {w} {b} wb
-    ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
-    ... | inj₂ refl = Connecting.body xb , rr
+    IF L′ = inv-under m B′ env g L′
+    fσ = few (fin-ev m A′ env (proj₂ g) (p ⊕ [ ix 1 ]))
 
 -- A CONNECT THAT BINDS NO BINDER BEGINS WHERE ITS BODY DOES, one step
 -- below, and what is listed for it is listed there.
 unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
                 (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
               → ∀ p → Ok (Hots env) p → Early p
-              → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
+              → (GoodHot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
                  → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
                  → UnlistedAt eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]))
               → UnlistedAt eh (enter (ev m (connect A′ B′) env) p) p
 unlisted-conn m eh A′ B′ env g p ok ep k r ls cy with row-is (Reads.conn-is (ev-reads m) A′ B′ env) r
 ... | Connecting.body xb , _ =
-  k (src-lawful {s = S} {F = F} Is IF p ok) (body-ok {s = S} {F = F} Is IF p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
-  where
-    S = ev m A′ env
-    F : _ → _
-    F h = ev m B′ (h ∷ env)
-    Is = inv-ev m A′ env g
-    IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-ev m B′ (hot _ ∷ env) (good-cons L′ g)
+  k (good-proper m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)) (ok-body m A′ env g p ok) (early-inst [ ix 0 ] ep) xb (listed-ext eh [ ix 0 ] ls) cy
 
 ------------------------------------------------------------------------
 -- The scan's instant
@@ -233,7 +216,7 @@ end-there t E = record { K = End.K E ; ends = End.ends E ; clear = End.clear E ;
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.
-module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigFirst (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -334,8 +317,7 @@ sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
               → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                 ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
               → Sort.Fit S y (shape e)
-sends-trigger nothing  ρ s env cs p g ok ep eh fr sd = TrigFirst.sends nothing ρ s env cs p g ok ep eh fr sd
-sends-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (just n) ρ s env cs p g ok ep eh fr sd
+sends-trigger (upto K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (upto K n) ρ s env cs p g ok ep eh fr sd
 
 first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -344,8 +326,7 @@ first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
               → FirstBegun eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                      ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                               ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
-first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing ρ s env cs p g ok ep eh fr fd
-first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
+first-trigger (upto K n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (upto K n) ρ s env cs p g ok ep eh fr fd
 
 -- THE TRIGGER BEGINS ONLY WHERE ITS SOURCE DOES, below its subscription.
 unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
@@ -355,8 +336,7 @@ unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
                  → UnlistedAt eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                         ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                                  ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
-unlisted-trigger nothing  ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted nothing ρ s env cs p g ok ep eh fr ud
-unlisted-trigger (just n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (just n) ρ s env cs p g ok ep eh fr ud
+unlisted-trigger (upto K n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (upto K n) ρ s env cs p g ok ep eh fr ud
 
 echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -367,8 +347,7 @@ echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
              → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
              → h ⊑ y → FitsS k (shape e)
-echo-trigger nothing  ρ s env cs p g ok ep eh fr sd = TrigFirst.echo nothing ρ s env cs p g ok ep eh fr sd
-echo-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (just n) ρ s env cs p g ok ep eh fr sd
+echo-trigger (upto K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (upto K n) ρ s env cs p g ok ep eh fr sd
 
 ------------------------------------------------------------------------
 -- The scan
@@ -557,7 +536,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
       , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
           ( w
-          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
+          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb
           , ≺→≼ {w} {b} (≺-trans {w} {S} {b} wS Sb)
           , wE))) ]′
     where
@@ -586,7 +565,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       pick xo rn l nc (yes r) = sub-first xo l rn nc σb r nx J wt aE iy iE
       pick xo rn l nc (no ne) κ =
         lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
-          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
+          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
 
   lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
              → Nl.¬ ExI (P ∷ cs) q

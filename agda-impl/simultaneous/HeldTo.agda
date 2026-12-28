@@ -18,7 +18,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; end; Few; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; out; end; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
@@ -36,7 +36,7 @@ Unfailed keep t w = ∀ {f a} → t f (out a) → T (not (keep a)) → (f ⊕ [ 
 -- IDLE UP TO THE FIRST FAILURE: idle at every position no failing row's
 -- first effect precedes.  All a take reads of its source's idleness.
 IdleTo : ∀ {X : Set} → (IE X → Bool) → EmissionSet (IE X) → Set
-IdleTo keep t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Unfailed keep t w → Few t w → After (cursor nothing rs) w
+IdleTo keep t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Unfailed keep t w → After (cursor nothing rs) w
               → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
               → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 

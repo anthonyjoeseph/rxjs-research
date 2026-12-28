@@ -71,6 +71,11 @@ latest-≥ : ∀ {k ks} → k ∈ ks → tick k ≤ latest ks
 latest-≥ {k} {_ ∷ ks} (here refl) = m≤m⊔n (tick k) (latest ks)
 latest-≥ {_} {j ∷ ks} (there m)   = ≤-trans (latest-≥ m) (m≤n⊔m (tick j) (latest ks))
 
+-- THE ELABORATED CUT OF A TICK RUNS OVER NO EARLIER than the plain one.
+later-over : ∀ {A} {P : Obs Timeline [] A} {Q : Obs Timeline [] (IE A)} (fin : FiniteInstants P) → (∀ n → Top n P Q core₀)
+           → ∀ T → After (Over (3 + proj₁ (fin T)) (proj₁ (fin T)) Q [] core₀) T
+later-over fin top T v = let (_ , w , le) = Rel.over (Top.rel (top (proj₁ (fin T)))) (proj₁ (fin T)) v in <-≤-trans (proj₂ (fin T) w) le
+
 module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fin : FiniteInstants P) (top : ∀ n → Top n P Q core₀) where
   t : EmissionSet A
   t = enter (⟦ P ⟧ []) root
@@ -104,10 +109,6 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
     ok (inj₁ refl) = tt , λ ()
     ok (inj₂ refl) = tt , λ ()
 
-    -- The elaborated cut runs over no earlier than the plain one.
-    past-Q : ∀ T → After (Over (3 + cut T) (cut T) Q [] core₀) T
-    past-Q T v = let (_ , w , le) = Rel.over (Top.rel (top (cut T))) (cut T) v in <-≤-trans (proj₂ (fin T) w) le
-
     -- So each run up to the tick is its cut.
     tI : ∀ {T k e} → tick k ≤ T → t k e → cP T k e
     tI {T} le = proj₁ (closed-cut (3 + cut T) (cut T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
@@ -116,14 +117,14 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
     tO {T} le = proj₂ (closed-cut (3 + cut T) (cut T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
 
     uI : ∀ {T k e} → tick k ≤ T → u k e → cQ T k e
-    uI {T} le = proj₁ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (past-Q T) le)
+    uI {T} le = proj₁ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
 
     uO : ∀ {T k e} → tick k ≤ T → cQ T k e → u k e
-    uO {T} le = proj₂ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (past-Q T) le)
+    uO {T} le = proj₂ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
 
-    -- Finitely many rows precede any position.
-    few : ∀ {l} → Few u l
-    few {l} = keys (At (cut (tick l)) Q core₀ (cut (tick l))) , λ {r} y lt → in-keys (uI (tick-≺ {r} {l} lt) y)
+  -- Finitely many rows precede any position.
+  few : ∀ {l} → Few u l
+  few {l} = keys (At (cut (tick l)) Q core₀ (cut (tick l))) , λ {r} y lt → in-keys (uI (tick-≺ {r} {l} lt) y)
 
   ------------------------------------------------------------------------
   -- Images

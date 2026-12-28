@@ -5,32 +5,29 @@
 -- (`Three.row`).  The first lane is a one-value `of`, ending before the
 -- second value arrives, so the second starts at once; it reads the hot,
 -- ending where the hot does, rejoined; the third value arrives before
--- that and is queued there.  Every lane has finitely many rows, so the
--- merge has few rows before anywhere.
+-- that and is queued there.
 module simultaneous.ConcatThree where
 
+open import simultaneous.CutEnv using (fin-rejoin; full)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; s≤s; z≤n)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 
 open import denotation.Position using (Pos; ix; sub; last; instant; _⊕_)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; hot; enter; out; end; at-out; on-out; at-end; _≺_; _≼_; After; Few; Truncate; Work;
-  Rejoin; shown; heard; ended; late; module Op; module Values; module Bounded)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-split)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; hot; enter; out; end; at-out; on-out; at-end; _≺_; _≼_; After;
+  Truncate; Work; shown; ended; late; module Op; module Values; module Bounded)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
-open import simultaneous.LaneLayers using (under-refl; under-⊕; under-≺; join-few)
+open import simultaneous.LaneLayers using (under-refl; under-⊕; under-≺)
 open import simultaneous.ConcatTwo using (starts₀)
-open import denotation.Laws.Instants using (instant-⊕)
+open import denotation.Laws.Instants using (Finite; instant-⊕)
 
 -- A one-value `of`'s rows: its value, then its end.
 data R1 {B : Set} (x : B) (s : Pos) : Pos → Ev B → Set where
@@ -123,13 +120,6 @@ module Of3 (F : Pos) where
   nth-c n | r₂ with nth-inj n nth₂
   ...   | refl = n₂
 
-  ofin : ∀ {k e′} → O k e′ → k ∈ (q₀ ∷ q₁ ∷ q₂ ∷ qL ∷ [])
-  ofin x with o-row x
-  ... | r₀ = here refl
-  ... | r₁ = there (here refl)
-  ... | r₂ = there (there (here refl))
-  ... | rL = there (there (there (here refl)))
-
 -- THE FRAME'S FIRST LANE, a one-value `of`, ends before the second value
 -- arrives, so the second lane starts at once, whatever it reads.
 module Front {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ : B)
@@ -171,66 +161,20 @@ module Front {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ : B)
   st₁ : Starts 1 q₁ (Sched 1) s₁
   st₁ = freed (s≤s z≤n) (inj₁ (c₀ , ends₀ , c₀q₁))
 
--- A ROW OF THE MIDDLE LANE, BUT ITS END, IS THE MERGE'S (`Mid.row`), its
--- rows before it few: the first lane's are two, the middle's its own, and
--- the third lane starts past some end of the middle's, so past the row.
--- Nothing is asked of the hot's end.
+-- A ROW OF THE MIDDLE LANE, BUT ITS END, IS THE MERGE'S (`Mid.row`), the
+-- merge finite.  Nothing is asked of the hot's end.
 module Mid {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ : B) (T : EmissionSet B)
            (f0→ : ∀ s {y e′} → enter (f 0) s y e′ → enter (Op.of (x₀ ∷ [])) s y e′)
            (f0← : ∀ s {y e′} → enter (Op.of (x₀ ∷ [])) s y e′ → enter (f 0) s y e′)
            (f1→ : ∀ s {y e′} → enter (f 1) s y e′ → enter (hot T) s y e′)
            (f1← : ∀ s {y e′} → enter (hot T) s y e′ → enter (f 1) s y e′)
-           (rp : ∀ {y e′ c} → enter (hot T) ((F ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) y e′ → enter (hot T) ((F ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) c end → y ≼ c)
-           (rf : ∀ {y e′} → enter (hot T) ((F ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) y e′ → Few (enter (hot T) ((F ⊕ [ ix 1 ]) ⊕ [ ix 1 ])) y) where
+           (Fj : Finite (Bounded.JoinT 1 f (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) F))) where
 
   open Front f F x₀ f0→ f0← public
   open Bounded 1 f O
 
-  c₀q₂ : c₀ ≺ q₂
-  c₀q₂ = ≺-trans {c₀} {q₁} {q₂} c₀q₁ lt12
-
-  -- An end of the middle lane is the hot's, read.
-  end-row₁ : ∀ {c} → Ends 1 (Sched 1) c → enter (hot T) s₁ c end
-  end-row₁ (_ , _ , _ , n , st , (r , _)) with nth-c n
-  ... | n₁ with starts₁ st
-  ...   | refl = f1→ s₁ r
-
-  -- The third lane starts past an end of the middle's.
-  starts₂ : ∀ {s} → Starts 2 q₂ (Sched 2) s → Σ Pos λ c → Ends 1 (Sched 1) c × c ≺ s
-  starts₂ (room (s≤s ()))
-  starts₂ (freed _ (inj₁ ((c , ec , lt) , _))) = c , ec , ≺-trans {c} {q₂} {q₂ ⊕ [ ix 1 ]} lt (≺-ext q₂ [])
-  starts₂ (freed _ (inj₂ (inj₁ (_ , ()))))
-  starts₂ (freed _ (inj₂ (inj₂ ())))
-  starts₂ (queued _ _ (inj₁ (c , ec , refl)) _ _) = c , ec , ≺-ext c []
-  starts₂ (queued _ qc (inj₂ (inj₁ (_ , ec , refl))) _ _) = ⊥-elim (≺-absurd {c₀} {q₂} c₀q₂ (subst (q₂ ≺_) (end-of₀ ec) qc))
-  starts₂ (queued _ _ (inj₂ (inj₂ ())) _ _)
-
-  module _ {y e′} (r : enter (hot T) s₁ y e′) where
-
-    kl : List Pos
-    kl = (S₀ ⊕ [ ix 0 ]) ∷ c₀ ∷ proj₁ (rf r)
-
-    lf₀ : ∀ {s k e″} → Starts 0 q₀ [] s → enter (f 0) s k e″ → k ∈ kl
-    lf₀ st r′ with starts₀ st
-    ... | refl with r1 x₀ S₀ (f0→ S₀ r′)
-    ...   | o1 = here refl
-    ...   | e1 = there (here refl)
-
-    lanes : ∀ {q a k e″} → Lane q a k e″ → k ≺ y → k ∈ kl
-    lanes (_ , _ , (n , st) , (r′ , _)) lt with nth-c n
-    ... | n₀ = lf₀ st r′
-    lanes (_ , _ , (n , st) , (r′ , _)) lt | n₁ with starts₁ st
-    ... | refl = there (there (proj₂ (rf r) (f1→ s₁ r′) lt))
-    lanes {k = k} (_ , s , (n , st) , (_ , sk)) lt | n₂ with starts₂ st
-    ... | c , ec , cs = ⊥-elim (rp r (end-row₁ ec) (≺-trans {c} {s} {y} cs (≺-trans {s} {k} {y} sk lt)))
-
-    -- Few rows before it,
-    few : Few JoinT y
-    few = join-few {v = y} (q₀ ∷ q₁ ∷ q₂ ∷ qL ∷ [] , λ x _ → ofin x) (kl , λ _ l lt → lanes l lt) ([] , λ ())
-
-    -- and the row itself.
-    row : s₁ ≺ y → Work e′ → Truncate JoinT y e′
-    row sy wk = lane ob₁ (1 , 1 , nth₁) (1 , s₁ , (nth₁ , st₁) , (f1← s₁ r , sy)) (λ ()) wk , proj₁ few , λ x lt _ → proj₂ few x lt
+  row : ∀ {y e′} → enter (hot T) s₁ y e′ → s₁ ≺ y → Work e′ → Truncate JoinT y e′
+  row r sy wk = full Fj (lane ob₁ (1 , 1 , nth₁) (1 , s₁ , (nth₁ , st₁) , (f1← s₁ r , sy)) (λ ()) wk)
 
 module Three {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ x₂ : B) (T : EmissionSet B) {e : Pos}
              (f0→ : ∀ s {y e′} → enter (f 0) s y e′ → enter (Op.of (x₀ ∷ [])) s y e′)
@@ -239,7 +183,8 @@ module Three {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ x₂ : B) (T : Emissi
              (f1← : ∀ s {y e′} → enter (hot T) s y e′ → enter (f 1) s y e′)
              (f2→ : ∀ s {y e′} → enter (f 2) s y e′ → enter (Op.of (x₂ ∷ [])) s y e′)
              (f2← : ∀ s {y e′} → enter (Op.of (x₂ ∷ [])) s y e′ → enter (f 2) s y e′)
-             (te : T e end) (tu : ∀ {c} → T c end → c ≡ e) (tl : ∀ {y e′} → T y e′ → y ≼ e) (tf : Few T e)
+             (te : T e end) (tu : ∀ {c} → T c end → c ≡ e) (tf : Finite T)
+             (Fj : Finite (Bounded.JoinT 1 f (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) F)))
              (q₂e : (F ⊕ [ ix 2 ]) ≺ e) where
 
   open Front f F x₀ f0→ f0← public
@@ -275,21 +220,8 @@ module Three {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ x₂ : B) (T : Emissi
   ------------------------------------------------------------------------
   -- The second lane
 
-  -- The hot's rows, rejoined: finitely many.
-  rj : Σ (List Pos) λ ks → ∀ {k e′} → Rejoin s₁ T k e′ → k ∈ ks
-  rj = (s₁ ⊕ [ last ]) ∷ L.map (_⊕ [ sub s₁ ]) (e ∷ proj₁ tf) , go
-    where
-      tin : ∀ {q e′} → T q e′ → q ∈ (e ∷ proj₁ tf)
-      tin {q} x = [ (λ lt → there (proj₂ tf x lt)) , (λ eq → here eq) ]′ (≼-split {q} {e} (tl x))
-
-      go : ∀ {k e′} → Rejoin s₁ T k e′ → k ∈ ((s₁ ⊕ [ last ]) ∷ L.map (_⊕ [ sub s₁ ]) (e ∷ proj₁ tf))
-      go (shown x _ _) = there (∈-map⁺ (_⊕ [ sub s₁ ]) (tin x))
-      go (heard x _)   = there (∈-map⁺ (_⊕ [ sub s₁ ]) (tin x))
-      go (ended x _)   = there (∈-map⁺ (_⊕ [ sub s₁ ]) (tin x))
-      go (late _ _)    = here refl
-
   end₁ : After (f 1) s₁ c₁ end
-  end₁ = f1← s₁ (ended te s₁e , proj₁ rj , λ x _ _ → proj₂ rj x) , ≺-trans {s₁} {e} {c₁} s₁e ec₁
+  end₁ = f1← s₁ (full (fin-rejoin s₁ tf) (ended te s₁e)) , ≺-trans {s₁} {e} {c₁} s₁e ec₁
 
   ends₁ : Ends 1 (Sched 1) c₁
   ends₁ = q₁ , 1 , s₁ , nth₁ , st₁ , end₁
@@ -331,37 +263,8 @@ module Three {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ x₂ : B) (T : Emissi
   raw : JoinT w (out x₂)
   raw = lane ob₂ (2 , 2 , nth₂) (2 , s₂ , (nth₂ , st₂) , val₂) (λ ()) tt
 
-  kl : List Pos
-  kl = (S₀ ⊕ [ ix 0 ]) ∷ c₀ ∷ w ∷ (s₂ ⊕ [ last ]) ∷ proj₁ rj
-
-  lf₀ : ∀ {s y e′} → Starts 0 q₀ [] s → enter (f 0) s y e′ → y ∈ kl
-  lf₀ st r with starts₀ st
-  ... | refl with r1 x₀ S₀ (f0→ S₀ r)
-  ...   | o1 = here refl
-  ...   | e1 = there (here refl)
-
-  lf₁ : ∀ {s y e′} → Starts 1 q₁ (Sched 1) s → enter (f 1) s y e′ → y ∈ kl
-  lf₁ st r with starts₁ st
-  ... | refl = there (there (there (there (proj₂ rj (proj₁ (f1→ s₁ r))))))
-
-  lf₂ : ∀ {s y e′} → Starts 2 q₂ (Sched 2) s → enter (f 2) s y e′ → y ∈ kl
-  lf₂ st r with starts₂ st
-  ... | refl with r1 x₂ s₂ (f2→ s₂ r)
-  ...   | o1 = there (there (here refl))
-  ...   | e1 = there (there (there (here refl)))
-
-  lanes : ∀ {q a y e′} → Lane q a y e′ → y ∈ kl
-  lanes (_ , _ , (n , st) , (r , _)) with nth-c n
-  ... | n₀ = lf₀ st r
-  ... | n₁ = lf₁ st r
-  ... | n₂ = lf₂ st r
-
-  -- Few rows before anywhere.
-  few : ∀ v → Few JoinT v
-  few v = join-few {v = v} (q₀ ∷ q₁ ∷ q₂ ∷ qL ∷ [] , λ x _ → ofin x) (kl , λ _ l _ → lanes l) ([] , λ ())
-
   row : Truncate JoinT w (out x₂)
-  row = raw , proj₁ (few w) , λ x lt _ → proj₂ (few w) x lt
+  row = full Fj raw
 
   e≺w : e ≺ w
   e≺w = ≺-trans {e} {c₁} {w} ec₁ (≺-trans {c₁} {s₂} {w} (≺-ext c₁ []) (≺-ext s₂ []))

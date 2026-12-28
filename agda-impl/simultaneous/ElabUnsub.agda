@@ -5,8 +5,7 @@
 -- `subscribed`.  Every former passes on only what its children and hots
 -- told, or sends values and routes of its own; the flatMap's scan passes
 -- on a subscribe only where its input carries one, and no branch it reads
--- does.  Proved for each approximant (`us-ᵃ`) and for the meaning
--- (`us-⟦⟧`), whose one limit, a `defer`, holds what some approximant holds.
+-- does.
 module simultaneous.ElabUnsub where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -18,7 +17,6 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (lookup) renaming (_∷_ to _∷ᴬ_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -29,13 +27,14 @@ open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty
   connect; connected; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; ix)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; Den; hot; Proper; DenEnv; enter; module Op; module DeferT; approx; ⟦_⟧; from)
+open import denotation.EmissionSet using (EmissionSet; out; Den; hot; Proper; DenEnv; enter; module Op; module DeferT)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; subscribed; valuesOf)
 open import simultaneous.SObs using (lone; ext; flat; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
   module Elaborate)
 open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one)
 open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
-open import simultaneous.HeldComb using (ev; ev-reads)
+open import denotation.Laws.Cut using (cutev)
+open import simultaneous.CutEnv using (upto; ev; ev-reads)
 open import simultaneous.RealView using (module View; join-out)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;
@@ -177,59 +176,49 @@ flat-p op F d u p r with join-out op F (enter d p) (jn op F d p r)
 ... | _ , a , _ , _ , l , _ = let (s , ls) = lane-row op F (enter d p) l in u a s ls
 
 ------------------------------------------------------------------------
--- Read as the meaning or an approximant
+-- Read as a cut
 
 ev-map : ∀ m {Γ A B} (f : A → B) (s : Obs Timeline Γ A) (env : DenEnv Γ) → ev m (map f s) env ≡ Op.map f (ev m s env)
-ev-map nothing  f s env = refl
-ev-map (just _) f s env = refl
+ev-map (upto _ _) f s env = refl
 
 ev-mscan : ∀ m {Γ A C Y} (g : C × Y → A → C × Y) (z : C × Y) (s : Obs Timeline Γ A) (env : DenEnv Γ)
          → ev m (map proj₂ (scan g z s)) env ≡ Op.map proj₂ (Op.scan g z (ev m s env))
-ev-mscan nothing  g z s env = refl
-ev-mscan (just _) g z s env = refl
+ev-mscan (upto _ _) g z s env = refl
 
 ev-take : ∀ m {Γ A} i (keep : A → Bool) (s : Obs Timeline Γ A) (env : DenEnv Γ) → ev m (takeWhile i keep s) env ≡ Op.takeWhile i keep (ev m s env)
-ev-take nothing  i keep s env = refl
-ev-take (just _) i keep s env = refl
+ev-take (upto _ _) i keep s env = refl
 
 ev-flat : ∀ m {Γ A B} op (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (env : DenEnv Γ)
         → ev m (flatMap op g s) env ≡ Op.flatMap op (λ a → ev m (g a) env) (ev m s env)
-ev-flat nothing  op g s env = refl
-ev-flat (just _) op g s env = refl
+ev-flat (upto _ _) op g s env = refl
 
 ev-conn : ∀ m {Γ A B} (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (env : DenEnv Γ)
         → ev m (connect s b) env ≡ Op.connect (ev m s env) (λ h → ev m b (h ∷ᴬ env))
-ev-conn nothing  s b env = refl
-ev-conn (just _) s b env = refl
+ev-conn (upto _ _) s b env = refl
 
 ev-cd : ∀ m {Γ A} (i : A ∈ Γ) (env : DenEnv Γ) → ev m (connected i) env ≡ lookup env i
-ev-cd nothing  i env = refl
-ev-cd (just _) i env = refl
+ev-cd (upto _ _) i env = refl
 
 ev-reader : ∀ m {Γ X} (i : AIE X ∈ Γ) (env : DenEnv Γ)
           → ev m (reader (connected i)) env
           ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])))
               (Op.scan joinStep (true , ([] , [])) (lookup env i))
-ev-reader nothing  i env = refl
-ev-reader (just _) i env = refl
+ev-reader (upto _ _) i env = refl
 
 ev-comb : ∀ m {Γ A C Y} (g : C × List Y → A → C × List Y) (z : C × List Y) (s : Obs Timeline Γ A) (env : DenEnv Γ)
         → ev m (flatMap (mergeᶠ nothing) (λ x → of (proj₂ x)) (scan g z s)) env ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (proj₂ x)) (Op.scan g z (ev m s env))
-ev-comb nothing  g z s env = refl
-ev-comb (just _) g z s env = refl
+ev-comb (upto _ _) g z s env = refl
 
 of-r : ∀ m {Γ X} {P : X → Set} (xs : List X) (env : DenEnv Γ) → (∀ {y} → y ∈ xs → P y) → Every P (ev m (of xs) env)
-of-r nothing  xs env h p (r , _) = h (of-mem p 0 xs r)
-of-r (just _) xs env h p (r , _) = h (of-mem p 0 xs r)
+of-r (upto _ _) xs env h p (r , _) = h (of-mem p 0 xs r)
 
 of-ns : ∀ m {Γ X} (xs : List (IE X)) (env : DenEnv Γ) → (∀ {n} → instEmit (mark subscribed) n ∈ xs → ⊥) → Every NoSub (ev m (of xs) env)
 of-ns m xs env h = of-r m xs env λ i {_} eq → h (subst (_∈ xs) eq i)
 
 empty-r : ∀ m {Γ X} {P : X → Set} (env : DenEnv Γ) → Every P (ev m empty env)
-empty-r nothing  env p (() , _)
-empty-r (just _) env p (() , _)
+empty-r (upto _ _) env p (() , _)
 
--- The layers above, read as the meaning or an approximant.
+-- The layers above, read as a cut.
 map-e : ∀ m {Γ A B} {P : B → Set} {Q : A → Set} (g : A → B) (s : Obs Timeline Γ A) (env : DenEnv Γ)
       → (∀ {x} → Q x → P (g x)) → Every Q (ev m s env) → Every P (ev m (map g s) env)
 map-e m g s env gp u = via-r (ev-map m g s env) (map-p g (ev m s env) gp u)
@@ -400,43 +389,26 @@ flat-ev m {Δ} {A} {B} op tk g K env ihK ihg =
 -- The elaboration
 
 -- The sweep is stated at an abstract `m`, pinned by an equation that only
--- `defer` opens: at a concrete `m` the approximant unfolds the whole
+-- `defer` opens: at a concrete `m` the cut unfolds the whole
 -- elaborated program on every conversion that meets it.
-us-ᵃ : ∀ n m → m ≡ just n → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
+us : ∀ K n m → m ≡ upto K n → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
      → Every NoSub (ev m (elab ρ o) env)
-us-ᵃ n m eq ρ (cold c)             env es = cold-r m ρ c env
-us-ᵃ n m eq ρ empty                env es = empty-r m env
-us-ᵃ n m eq ρ (of xs)              env es = of-ns m (L.map (λ x → instEmit (value x) root) xs) env (vals-s xs)
-us-ᵃ n m eq ρ (map f s)            env es = map-e m (mapIE f) (elab ρ s) env (mapIE-ns f) (us-ᵃ n m eq ρ s env es)
-us-ᵃ n m eq ρ (scan f z s)         env es = mscan-e m (scanIE f) (z , marked begin) (elab ρ s) env (scanIE-ns f) (us-ᵃ n m eq ρ s env es)
-us-ᵃ n m eq ρ (takeWhile i keep s) env es = take-e m i (passes keep) (elab ρ s) env (us-ᵃ n m eq ρ s env es)
-us-ᵃ n m eq ρ (flatMap op f s)     env es =
-  flat-ev m op _ _ _ env (src-r m ρ s env λ h → us-ᵃ n m eq (λ i → there (ρ i)) s (h ∷ᴬ env) es)
+us K n m eq ρ (cold c)             env es = cold-r m ρ c env
+us K n m eq ρ empty                env es = empty-r m env
+us K n m eq ρ (of xs)              env es = of-ns m (L.map (λ x → instEmit (value x) root) xs) env (vals-s xs)
+us K n m eq ρ (map f s)            env es = map-e m (mapIE f) (elab ρ s) env (mapIE-ns f) (us K n m eq ρ s env es)
+us K n m eq ρ (scan f z s)         env es = mscan-e m (scanIE f) (z , marked begin) (elab ρ s) env (scanIE-ns f) (us K n m eq ρ s env es)
+us K n m eq ρ (takeWhile i keep s) env es = take-e m i (passes keep) (elab ρ s) env (us K n m eq ρ s env es)
+us K n m eq ρ (flatMap op f s)     env es =
+  flat-ev m op _ _ _ env (src-r m ρ s env λ h → us K n m eq (λ i → there (ρ i)) s (h ∷ᴬ env) es)
     λ a k c h h₃ h₂ h₁ → lsrc-r m (λ i → there (there (there (there (ρ i))))) (f a) (h₃ ∷ᴬ h₂ ∷ᴬ h₁ ∷ᴬ env)
-      (λ h′ → us-ᵃ n m eq (λ i → there (there (there (there (ρ i))))) (f a) (h′ ∷ᴬ h₃ ∷ᴬ h₂ ∷ᴬ h₁ ∷ᴬ env) es) k c h
-us-ᵃ n m eq ρ (connect s b)        env es = conn-ev m ρ s b env es (us-ᵃ n m eq ρ s env es) (λ e′ es′ → us-ᵃ n m eq (ext ρ) b e′ es′)
-us-ᵃ n m eq ρ (connected i)        env es = cd-r m ρ i env es
-us-ᵃ zero    _ refl ρ (defer l) env es p (() , _)
-us-ᵃ (suc n) _ refl ρ (defer l) env es p (DeferT.body r , _) = us-ᵃ n (just n) refl ρ (Later.force l) env es _ r
-
-us-⟦⟧ : ∀ m → m ≡ nothing → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
-      → Every NoSub (ev m (elab ρ o) env)
-us-⟦⟧ m eq ρ (cold c)             env es = cold-r m ρ c env
-us-⟦⟧ m eq ρ empty                env es = empty-r m env
-us-⟦⟧ m eq ρ (of xs)              env es = of-ns m (L.map (λ x → instEmit (value x) root) xs) env (vals-s xs)
-us-⟦⟧ m eq ρ (map f s)            env es = map-e m (mapIE f) (elab ρ s) env (mapIE-ns f) (us-⟦⟧ m eq ρ s env es)
-us-⟦⟧ m eq ρ (scan f z s)         env es = mscan-e m (scanIE f) (z , marked begin) (elab ρ s) env (scanIE-ns f) (us-⟦⟧ m eq ρ s env es)
-us-⟦⟧ m eq ρ (takeWhile i keep s) env es = take-e m i (passes keep) (elab ρ s) env (us-⟦⟧ m eq ρ s env es)
-us-⟦⟧ m eq ρ (flatMap op f s)     env es =
-  flat-ev m op _ _ _ env (src-r m ρ s env λ h → us-⟦⟧ m eq (λ i → there (ρ i)) s (h ∷ᴬ env) es)
-    λ a k c h h₃ h₂ h₁ → lsrc-r m (λ i → there (there (there (there (ρ i))))) (f a) (h₃ ∷ᴬ h₂ ∷ᴬ h₁ ∷ᴬ env)
-      (λ h′ → us-⟦⟧ m eq (λ i → there (there (there (there (ρ i))))) (f a) (h′ ∷ᴬ h₃ ∷ᴬ h₂ ∷ᴬ h₁ ∷ᴬ env) es) k c h
-us-⟦⟧ m eq ρ (connect s b)        env es = conn-ev m ρ s b env es (us-⟦⟧ m eq ρ s env es) (λ e′ es′ → us-⟦⟧ m eq (ext ρ) b e′ es′)
-us-⟦⟧ m eq ρ (connected i)        env es = cd-r m ρ i env es
-us-⟦⟧ _ refl ρ (defer l) env es p (from N h , _) = us-ᵃ N (just N) refl ρ (defer l) env es p (h N ≤-refl)
+      (λ h′ → us K n m eq (λ i → there (there (there (there (ρ i))))) (f a) (h′ ∷ᴬ h₃ ∷ᴬ h₂ ∷ᴬ h₁ ∷ᴬ env) es) k c h
+us K n m eq ρ (connect s b)        env es = conn-ev m ρ s b env es (us K n m eq ρ s env es) (λ e′ es′ → us K n m eq (ext ρ) b e′ es′)
+us K n m eq ρ (connected i)        env es = cd-r m ρ i env es
+us K zero    _ refl ρ (defer l) env es p (() , _)
+us K (suc n) _ refl ρ (defer l) env es p (DeferT.body r , _) = us K n (upto K n) refl ρ (Later.force l) env es _ r
 
 -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where its binders tell none.
 ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
          → Unsub (ev m (elab ρ o) env)
-ev-unsub nothing  ρ o env es = yes-sub {d = ⟦ elab ρ o ⟧ env} (us-⟦⟧ nothing refl ρ o env es)
-ev-unsub (just n) ρ o env es = yes-sub {d = approx n (elab ρ o) env} (us-ᵃ n (just n) refl ρ o env es)
+ev-unsub (upto K n) ρ o env es = yes-sub {d = cutev K n (elab ρ o) env} (us K n (upto K n) refl ρ o env es)

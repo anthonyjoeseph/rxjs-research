@@ -12,7 +12,7 @@ open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.Nat using (suc; _≤_)
+open import Data.Nat using (suc)
 open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 
@@ -48,7 +48,7 @@ closer-still : ∀ {Δ A B} → Still (closer {Δ} {A} {B})
 closer-still = tt , λ { true → tt , (λ _ → tt) ; false → tt }
 
 -- The combined scan's: what it reads.
-comb-over : ∀ {Δ A B} K n op Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ IE B ∷ IE B ∷ IE A ∷ Δ) (o : Obs Timeline (IE B ∷ IE A ∷ Δ) (IE B)) ρ p → 3 ≤ K
+comb-over : ∀ {Δ A B} K n op Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ IE B ∷ IE B ∷ IE A ∷ Δ) (o : Obs Timeline (IE B ∷ IE A ∷ Δ) (IE B)) ρ p
           → ∀ {b} → Over K n (connect o (combined {Δ} {A} {B} op (watch Γ ρι))) ρ p b → Over K n o ρ (p ⊕ [ ix 1 ]) b
-comb-over K n op Γ ρι o ρ p le (source v)  = v
-comb-over K n op Γ ρι o ρ p le (body _ v) = ⊥-elim (still K n (combined op (watch Γ ρι)) _ _ le (combined-still op Γ ρι) v)
+comb-over K n op Γ ρι o ρ p (source v)  = v
+comb-over K n op Γ ρι o ρ p (body _ v) = ⊥-elim (still K n (combined op (watch Γ ρι)) _ _ (combined-still op Γ ρι) v)

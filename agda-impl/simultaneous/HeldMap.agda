@@ -121,7 +121,7 @@ map-back f d p m with MapRun.back (mapIE f) d p m
 
 held-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {W F} cs → HeldD W F d cs → HeldD W F (Op.map (mapIE f) d) cs
 held-map-den f d cs h p ok fr ep =
-  held-same row end-row (map-back f d p) (λ _ {k} {e} x _ no → no (_ , lift x , visible-map {g = mapIE f} e))
+  held-same row end-row (map-back f d p) (λ {k} {e} x v no → no (_ , lift x , visible-map {g = mapIE f} e v))
     (h p ok fr ep)
   where
     open MapRun (mapIE f) d p

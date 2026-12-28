@@ -86,7 +86,7 @@ module Alike {X : Set} {t u : EmissionSet (IE X)} (to : ∀ {y e} → t y e → 
   run ((((x , pe) , fw) , v , ac , lst) ∷ r) = (((to x , λ ce → pe (from ce)) , few fw) , v , ac , λ k v′ a → lst (from k) v′ a) ∷ run r
 
   idle : Idle u → Idle t
-  idle iu mt ne fw aw lw = iu (run mt) ne (few fw) aw λ x v a → lw (from x) v a
+  idle iu mt ne aw lw = iu (run mt) ne aw λ x v a → lw (from x) v a
 
   counts : ∀ {Y Z} → Counts u Y Z → Counts t Y Z
   counts C = record { cov = λ r₁ m → Counts.cov C r₁ (run m) ; stp = λ r₁ m → Counts.stp C r₁ (run m)
@@ -171,4 +171,4 @@ module TakeCounts {A : Set} {H : Pos → Set} (incl : Bool) (keep : IE A → Boo
 idle-row : ∀ {A} {t : EmissionSet (IE A)} → Idle t → ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ])
          → proj₂ (cnt r₁) ≡ 0 ⊎ proj₁ (cnt r₁) ≡ nameOf y
 idle-row I r₁ m with run-tail r₁ m
-... | ((_ , fw) , _ , ac , lst) ∷ [] = I (run-prefix r₁ m) (pre-noend r₁ m) fw ac lst
+... | (_ , _ , ac , lst) ∷ [] = I (run-prefix r₁ m) (pre-noend r₁ m) ac lst

@@ -32,16 +32,14 @@ open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
 open import Tree using (Obs; scan; map)
-open import denotation.Position using (Pos; Path; root; frame; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Path; root; frame; inside; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-split; <ᵖ-step)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting;
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting;
   module Scan)
-open import denotation.Laws using (inv-⟦⟧; good-cons)
+open import denotation.Laws using (inv-⟦⟧; inv-cons)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-ext; ≺→≼; ≼-refl; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Shows using (k-shows)
-open import denotation.Laws.ShowsEv using (sk-⟦⟧)
-open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; Lawful; _∪ʰ_; _⊑_; ok-step; ⊕-assoc)
+open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; Lawful; _∪ʰ_; _⊑_; ⊑-≼; inside-⊑; ⊕-assoc)
 open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.Attribution using (Live; V; vrow)
 open import simultaneous.Attributed using (module Past)
@@ -80,20 +78,20 @@ restamp-vals c (instEmit (mark outerDone) _)  = refl
 restamp-vals c (instEmit (mark subscribed) _) = refl
 restamp-vals c (instEmit (mark completed) _)  = refl
 
-module Rows {A : Set} (s : Obs Timeline [] (IE A))
+module Rows {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ])) v)
             (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
             (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
-  open Top s no-wrap no-begin
+  open Top s fs no-wrap no-begin
 
   private
     ok₀ : Ok (Hots []ᵉ) sb₀
     ok₀ = tt , λ ()
 
     IF : ∀ {t : EmissionSet (IE A)} → Lawful t → InvD (Hots []ᵉ ∪ʰ t) (closing {A} (hot t))
-    IF L = inv-⟦⟧ (closerˢ {A}) (hot _ ∷ᵉ []ᵉ) (good-cons L (λ ()))
+    IF L = inv-⟦⟧ (closerˢ {A}) (hot _ ∷ᵉ []ᵉ) (inv-cons L (λ ()))
 
-    module CR = ConnRun D (closing {A}) Is IF sb₀ ok₀ (k-shows λ n → sk-⟦⟧ n s []ᵉ (λ ()) r (ok-step sb₀ ok₀))
+    module CR = ConnRun D (closing {A}) Is IF sb₀ ok₀ fs
 
   shift : Pos → Pos
   shift k = k ⊕ [ sub CC.sb ]
@@ -153,17 +151,22 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   place-cat (j , _) | inj₂ (_ , CC.fin y) with cat-end y
   ...   | c , sc , refl = near sc (there (there (there (there (here refl))))) (assoc³ c (sub CC.sb) (ix 1) last)
 
-  place-conn : ∀ {k e} → R k e → Placed k
-  place-conn (Connecting.body y , _)       = place-cat y
-  place-conn (Connecting.burst y _ , _)    = near y m0 refl
-  place-conn (Connecting.echo y _ _ _ , _) = near y m0 refl
-  place-conn (Connecting.kept y _ _ _ , _) = near y m0 refl
+  private
+    -- Every row the connect may show, met or not.
+    RT : EmissionSet (IE A)
+    RT = Connecting.ConnT sb₀ S CC.C
+
+  place-row : ∀ {k e} → RT k e → Placed k
+  place-row (Connecting.body y)       = place-cat y
+  place-row (Connecting.burst y _)    = near y m0 refl
+  place-row (Connecting.echo y _ _ _) = near y m0 refl
+  place-row (Connecting.kept y _ _ _) = near y m0 refl
 
   place-merge : ∀ {k e} → C k e → Placed k
   place-merge (j , _) with B.classify j
   ... | B.outer m = based (∈-++⁺ˡ m)
-  ... | B.src y _ = place-conn y
-  ... | B.fin y   = place-conn y
+  ... | B.src y _ = place-row (proj₁ y)
+  ... | B.fin y   = place-row (proj₁ y)
   ... | B.mk refl = based (∈-++⁺ʳ B.base (here refl))
   ... | B.sk refl = based (∈-++⁺ʳ B.base (there (here refl)))
 
@@ -205,32 +208,26 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   in-nears {ks = k′ ∷ _} (there m) z = ∈-++⁺ʳ (L.map (k′ ⊕_) tails) (in-nears m z)
 
   opaque
-    -- Where few core rows lie before a core row, few of the plumbing's lie
-    -- before anywhere under it.
-    few-by : ∀ {Y : Set} {t : EmissionSet Y} → (∀ {y e} → t y e → Placed y) → ∀ {q e} → S q e → Few S q → ∀ zs → Few t (q ⊕ zs)
-    few-by pl {q} sq (ks , cov) zs = bases ++ nears (q ∷ ks) , λ {y} ty lt → pick (pl ty) lt
+    -- Few core rows lie before any position, so few of the plumbing's do.
+    few-by : ∀ {Y : Set} {t : EmissionSet Y} → (∀ {y e} → t y e → Placed y) → ∀ {w} → Few t w
+    few-by pl {w} = bases ++ nears (proj₁ (fs {w})) , λ {y} ty lt → pick (pl ty) lt
       where
-        pick : ∀ {y} → Placed y → y ≺ (q ⊕ zs) → y ∈ (bases ++ nears (q ∷ ks))
+        pick : ∀ {y} → Placed y → y ≺ w → y ∈ (bases ++ nears (proj₁ (fs {w})))
         pick (based m) _ = ∈-++⁺ˡ m
-        pick (near {k} sk {ws} m refl) lt with ≼-or-≻ k q
-        ... | inj₂ qk = ⊥-elim (≺-absurd {k ⊕ ws} {q ⊕ zs} lt (≺-trans {q ⊕ zs} {k} {k ⊕ ws} (HR.past zs sq sk qk) (under k m)))
-        ... | inj₁ kq with ≼-split {k} {q} kq
-        ...   | inj₁ kq′  = ∈-++⁺ʳ bases (in-nears {ks = q ∷ ks} (there (cov sk kq′)) m)
-        ...   | inj₂ refl = ∈-++⁺ʳ bases (in-nears {ks = q ∷ ks} (here refl) m)
+        pick (near {k} sk {ws} m refl) lt = ∈-++⁺ʳ bases (in-nears (proj₂ (fs {w}) sk (≺-trans {k} {k ⊕ ws} {w} (under k m) lt)) m)
+
+    few-x : ∀ {w} → Few X w
+    few-x = few-by place
 
   ----------------------------------------------------------------------
   -- Where the completion lies
 
-  -- A row of the reading shows, where few rows lie before one past it.
-  body-seen : ∀ {k e w} → CC.C k e → Few R w → k ≺ w → R k e
-  body-seen y Fw lt = Connecting.body y , CR.conn-seen Fw (Connecting.body y) lt
+  -- The completion shows.
+  comp : ∀ {c} → S c end → R (markAt c) (out (marked completed))
+  comp sc = CR.lift (CC.lift (CC.mk (HR.lift-vis sc tt)))
 
-  -- The completion shows where few rows lie before a position past it.
-  comp : ∀ {c w} → S c end → Few R w → markAt c ≺ w → R (markAt c) (out (marked completed))
-  comp sc Fw lt = body-seen (CC.lift (CC.mk (HR.lift-vis sc tt))) Fw lt
-
-  comp-fails : ∀ {c w} → S c end → Few R w → markAt c ≺ w → K.Failed w
-  comp-fails {c} sc Fw lt = markAt c , marked completed , B.liftR (comp sc Fw lt) (λ ()) , tt , lt
+  comp-fails : ∀ {c w} → S c end → markAt c ≺ w → K.Failed w
+  comp-fails {c} sc lt = markAt c , marked completed , B.liftR (comp sc) (λ ()) , tt , lt
 
   failed-end : ∀ {w} → K.Failed w → Σ Pos λ c → S c end × markAt c ≺ w
   failed-end (q , _ , y , na , lt) with completion y na
@@ -272,10 +269,28 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   ----------------------------------------------------------------------
   -- The core's rows, shown by the top
 
+  private
+    -- A source row the body outlasts shows one step down.
+    show-at : ∀ {y e} → S y e → (∀ {c} → CC.C c end → y ≺ c) → Σ (Ev (IE A)) (RT (y ⊕ [ ix 0 ]))
+    show-at {y} {e} sy al with inside r y in ins
+    ... | true  = _ , Connecting.burst sy (subst T (sym ins) tt)
+    ... | false with e
+    ...   | out _  = _ , Connecting.echo sy al tt (subst T (sym (cong not ins)) tt)
+    ...   | skip   = _ , Connecting.echo sy al tt (subst T (sym (cong not ins)) tt)
+    ...   | end    = _ , Connecting.echo sy al tt (subst T (sym (cong not ins)) tt)
+    ...   | pin p′ = _ , Connecting.kept sy (λ ce → ≼-≺-≺ {p′} {y} (⊑-≼ (inside-⊑ p′ y (proj₂ (InvAt.pinned IS sy)))) (al ce))
+                           (subst T (sym (cong not ins)) tt) (proj₂ (InvAt.pinned IS sy))
+
+    shown-row : ∀ {k e} → RT k e → R k e
+    shown-row {k} y = y , proj₁ F , λ z lt _ → proj₂ F z lt
+      where
+        F : Few RT k
+        F = few-by place-row
+
   opaque
     -- EACH CORE ROW SHOWS, one step down, while nothing has completed.
-    cover : ∀ {w k e} → Few R w → ¬ K.Failed w → S k e → (k ⊕ [ ix 0 ]) ≺ w → Σ (Ev (IE A)) (X (k ⊕ [ ix 0 ]))
-    cover {w} {k} Fw nF sk lt with CR.show-at sk alive
+    cover : ∀ {w k e} → ¬ K.Failed w → S k e → (k ⊕ [ ix 0 ]) ≺ w → Σ (Ev (IE A)) (X (k ⊕ [ ix 0 ]))
+    cover {w} {k} nF sk lt with show-at sk alive
       where
         alive : ∀ {c} → CC.C c end → k ≺ c
         alive y with CC.end-row y
@@ -284,15 +299,15 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
         ...   | c , sc , refl with ≼-or-≻ k c
         ...     | inj₁ kc = ≼-≺-≺ {k} {c} {CC.fpos (shift c)} kc
                               (≺-trans {c} {shift c} {CC.fpos (shift c)} (≺-ext c []) (CC.c≺f (shift c)))
-        ...     | inj₂ ck = ⊥-elim (nF (comp-fails sc Fw (≺-trans {markAt c} {k} {w}
+        ...     | inj₂ ck = ⊥-elim (nF (comp-fails sc (≺-trans {markAt c} {k} {w}
                               (subst (_≺ k) (sym (mark-pos c)) (HR.past (sub CC.sb ∷ ix 1 ∷ ix 0 ∷ []) sc sk ck))
                               (≺-trans {k} {k ⊕ [ ix 0 ]} {w} (≺-ext k []) lt))))
-    ... | _ , x with B.lift-any (x , CR.conn-seen Fw x lt)
+    ... | _ , x with B.lift-any (shown-row x)
     ...   | _ , y = up-any (K.below nF y lt)
 
-    -- A live core row with few before it does.
-    cover-up : ∀ {k e} → S k e → Few S k → Live S k → Σ (Ev (IE A)) (X (k ⊕ [ ix 0 ]))
-    cover-up {k} sk fk lv = cover (few-by place-conn sk fk (ix 0 ∷ ix 0 ∷ [])) (unfailed sk lv) sk (≺-part₀ k)
+    -- A live core row does.
+    cover-up : ∀ {k e} → S k e → Live S k → Σ (Ev (IE A)) (X (k ⊕ [ ix 0 ]))
+    cover-up {k} sk lv = cover (unfailed sk lv) sk (≺-part₀ k)
       where
         ≺-part₀ : ∀ k → (k ⊕ [ ix 0 ]) ≺ (k ⊕ (ix 0 ∷ ix 0 ∷ []))
         ≺-part₀ k = subst ((k ⊕ [ ix 0 ]) ≺_) (⊕-assoc k [ ix 0 ] [ ix 0 ]) (≺-ext (k ⊕ [ ix 0 ]) [])
@@ -308,8 +323,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
     val-up {q} {x} sq = shown (scan-row restamp stamp₀ (wrapped s) (K.up (K.pass (B.liftR rr (λ ())) (kept-un x sq) (unfailed-value sq))))
       where
         rr : R (shift q) (out x)
-        rr = body-seen (CC.lift (CC.src (HR.lift-vis sq tt) (λ ()))) (few-by place-conn sq (few-vis sq tt) (sub CC.sb ∷ ix 0 ∷ []))
-               (subst (shift q ≺_) (⊕-assoc q [ sub CC.sb ] [ ix 0 ]) (≺-ext (shift q) []))
+        rr = CR.lift (CC.lift (CC.src (HR.lift-vis sq tt) (λ ())))
 
         shown : (Σ (Pos × IE A) λ c → at (scan restamp stamp₀ (wrapped s)) (shift q) (out (restamp c x)))
               → Σ (IE A) λ x′ → X (shift q) (out x′) × valuesOf x′ ≡ valuesOf x
@@ -341,8 +355,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
     end-up {c} sc = N.Mr.lift (N.Sr.toSc (Scan.send (K.up (K.stop (B.liftR rr (λ ())) tt nF))))
       where
         rr : R (markAt c) (out (marked completed))
-        rr = comp sc (few-by place-conn sc (few-vis sc tt) (sub CC.sb ∷ ix 1 ∷ ix 0 ∷ ix 0 ∷ []))
-                     (subst (markAt c ≺_) (mark-ext c (ix 0)) (≺-ext (markAt c) []))
+        rr = comp sc
 
         nF : ¬ K.Failed (markAt c)
         nF F with failed-end F
@@ -376,9 +389,6 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   live-up : ∀ {q e} → S q e → Live S q → Live X (shift q)
   live-up {q} sq lv xc with end-down xc
   ... | c , sc , refl = ≺→≼ {shift q} {endAt c} (past-end sq sc (lv sc))
-
-  few-shift : ∀ {q x} → S q (out x) → Few X (shift q)
-  few-shift sq = few-by place sq (few-vis sq tt) [ sub CC.sb ]
 
   -- A row of the top past a core value's is under a core row no earlier.
   above : ∀ {q k e e′ zs} → S q e → S k e′ → shift q ≺ (k ⊕ zs) → q ≼ k
@@ -457,10 +467,8 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
 
       up′ : Before S q i → Before X (shift q) i
       up′ (ne , inj₁ fr) = (λ e → ne (trans e (instant-⊕ q [ sub CC.sb ]))) , inj₁ fr
-      up′ (ne , inj₂ (k , _ , sk , kq , refl)) with cover-up sk fk lk
+      up′ (ne , inj₂ (k , _ , sk , kq , refl)) with cover-up sk lk
         where
-          fk : Few S k
-          fk = proj₁ (few-vis sq tt) , λ {j} y jk → proj₂ (few-vis sq tt) y (≺-trans {j} {k} {q} jk kq)
           lk : Live S k
           lk {c} sc = ≺→≼ {k} {c} (≺-trans {k} {q} {c} kq (value-before sq sc))
       ... | e , xk = (λ e → ne (trans e (instant-⊕ q [ sub CC.sb ])))
@@ -496,7 +504,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
     -- The end's exit.
     end-exits : ∀ {q x c} → S q (out x) → S c end → Exits X (shift q)
     end-exits {q} {c = c} sq sc =
-      inj₁ (endAt c , end , ((end-up sc , live) , subst (Few X) (sym (mark-ext c last)) (few-by place sc (few-vis sc tt) _))
+      inj₁ (endAt c , end , ((end-up sc , live) , few-x)
            , past-end sq sc (proper-vis sc sq tt) , inj₂ refl)
       where
         live : ∀ {y} → X y end → endAt c ≼ y
@@ -505,12 +513,12 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
         ...   | refl = ≼-refl {endAt c}
 
     end-exitsˢ : ∀ {q x c} → S q (out x) → S c end → Exits S q
-    end-exitsˢ {c = c} sq sc = inj₁ (c , end , ((sc , λ sc′ → proper-vis sc′ sc tt) , few-vis sc tt) , value-before sq sc , inj₂ refl)
+    end-exitsˢ {c = c} sq sc = inj₁ (c , end , ((sc , λ sc′ → proper-vis sc′ sc tt) , fs) , value-before sq sc , inj₂ refl)
 
   exits-up : ∀ {q x} → S q (out x) → Exits S q → Exits X (shift q)
   exits-up sq (inj₁ (c , _ , ((sc , _) , _) , _ , inj₂ refl)) = end-exits sq sc
-  exits-up {q} sq (inj₁ (k , _ , ((sk , lk) , fk) , qk , inj₁ ne)) with cover-up sk fk lk
-  ... | e , xk = inj₁ (k ⊕ [ ix 0 ] , e , ((xk , live) , few-by place sk fk [ ix 0 ])
+  exits-up {q} sq (inj₁ (k , _ , ((sk , lk) , _) , qk , inj₁ ne)) with cover-up sk lk
+  ... | e , xk = inj₁ (k ⊕ [ ix 0 ] , e , ((xk , live) , few-x)
                       , ≺-trans {shift q} {k} {k ⊕ [ ix 0 ]} (HR.past [ sub CC.sb ] sq sk qk) (≺-ext k [])
                       , inj₁ λ i → ne (trans (sym (instant-⊕ k _)) (trans i (instant-⊕ q _))))
     where
@@ -520,7 +528,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
       ...   | inj₁ kc   = ≺→≼ {k ⊕ [ ix 0 ]} {endAt c} (≺-trans {k ⊕ [ ix 0 ]} {c} {endAt c} (HR.past [ ix 0 ] sk sc kc)
                             (≺-trans {c} {markAt c} {endAt c} (c≺mark c) (mark≺end c)))
       ...   | inj₂ refl = ≺→≼ {k ⊕ [ ix 0 ]} {endAt k} (subst ((k ⊕ [ ix 0 ]) ≺_) (sym (mark-ext k last)) (≺-part k [] (ix 1 ∷ ix 0 ∷ last ∷ []) refl))
-  exits-up {q} sq (inj₂ (ks , after)) = decide (PX.ends? L₀ (few-shift sq) cov)
+  exits-up {q} sq (inj₂ (ks , after)) = decide (PX.ends? {shift q} L₀ few-x λ {y} {e} → cov {y} {e})
     where
       L₀ : List Pos
       L₀ = bases ++ nears (q ∷ ks)
@@ -540,44 +548,15 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
           gone xc with end-down xc
           ... | c , sc , refl = none xc (past-end sq sc (proper-vis sc sq tt))
 
-  -- Where few of the top's rows lie before a position nothing has
-  -- completed by, few of the core's do.
-  few-down : ∀ {w} → Few X w → ¬ K.Failed w → Few R w
-  few-down (ks , h) nF = B.few-CR (ks , λ y lt → h (proj₂ (up-any (K.below nF y lt))) lt)
-
-  few-core : ∀ {w} → Few X w → ¬ K.Failed w → Few S w
-  few-core {w} Fw nF = CR.conn-few FR late
-    where
-      FR : Few R w
-      FR = few-down Fw nF
-
-      late : ∀ {c} → CC.C c end → w ≼ c
-      late y with CC.end-row y
-      ... | CC.src _ ne = ⊥-elim (ne refl)
-      ... | CC.fin z with cat-end z
-      ...   | c , sc , refl with ≼-or-≻ w (markAt c)
-      ...     | inj₁ le = ≺→≼ {w} {CC.fpos (shift c)} (≼-≺-≺ {w} {markAt c} {CC.fpos (shift c)} le (CC.m≺f (shift c)))
-      ...     | inj₂ lt = ⊥-elim (nF (comp-fails sc FR lt))
-
   -- By a row of the top, the core has ended, or nothing has completed.
-  settled : ∀ {y e} → X y e → Few X y → (Σ Pos λ c → S c end) ⊎ ¬ K.Failed y
-  settled {y} xy (ks , few) = at₁ (proj₁ L) (proj₁ (proj₂ L)) (any-done (proj₁ L) λ m → cut-row (proj₂ (proj₂ (proj₂ L) m)))
+  settled : ∀ {y e} → X y e → (Σ Pos λ c → S c end) ⊎ ¬ K.Failed y
+  settled {y} xy = at₁ (proj₁ L) (proj₁ (proj₂ L)) (any-done (proj₁ L) λ m → cut-row (proj₂ (proj₂ (proj₂ L) m)))
     where
       w : Pos
       w = y ⊕ [ ix 0 ]
 
-      Fw : Few X w
-      Fw = y ∷ ks , λ {k} xk lt → pick k xk lt
-        where
-          pick : ∀ k {e} → X k e → k ≺ w → k ∈ (y ∷ ks)
-          pick k xk lt with ≼-or-≻ k y
-          ... | inj₂ yk = ⊥-elim (subst T (<ᵖ-step y k (to T-≡ yk)) lt)
-          ... | inj₁ ky with ≼-split {k} {y} ky
-          ...   | inj₁ ky′  = there (few xk ky′)
-          ...   | inj₂ refl = here refl
-
       L : Listed X w
-      L = listX Fw
+      L = listX few-x
 
       -- A row of the top is one of the cut's.
       cut-row : ∀ {k} → Σ (Ev (IE A)) (X k) → Σ (Ev (IE A)) (K.Tk k)
@@ -620,17 +599,14 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
 
   exits-down : ∀ {q x} → S q (out x) → Exits X (shift q) → Exits S q
   exits-down sq (inj₁ (_ , _ , ((xc , _) , _) , _ , inj₂ refl)) = end-exitsˢ sq (proj₁ (proj₂ (end-down xc)))
-  exits-down {q} sq (inj₁ (y , _ , ((xy , _) , fy) , qy , inj₁ ne)) with place xy
+  exits-down {q} sq (inj₁ (y , _ , ((xy , _) , _) , qy , inj₁ ne)) with place xy
   ... | based m = ⊥-elim (≺-absurd {shift q} {y} qy (frame-first {y} {shift q} fr λ e → ne (trans fr (sym e))))
     where
       fr = lookup bases-frame m
-  ... | near {k} {e} sk {zs} m refl with settled xy fy
+  ... | near {k} {e} sk {zs} m refl with settled xy
   ...   | inj₁ (_ , sc) = end-exitsˢ sq sc
-  ...   | inj₂ nF = inj₁ (k , e , ((sk , live) , (proj₁ FS , λ {j} sj jk → proj₂ FS sj (≺-trans {j} {k} {k ⊕ zs} jk (under k m)))) , qk , inj₁ ne′)
+  ...   | inj₂ nF = inj₁ (k , e , ((sk , live) , fs) , qk , inj₁ ne′)
     where
-      FS : Few S (k ⊕ zs)
-      FS = few-core fy nF
-
       ne′ : instantOf k ≢ instantOf q
       ne′ i = ne (trans (instant-⊕ k zs) (trans i (sym (instant-⊕ q _))))
 
@@ -640,9 +616,9 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
       ... | inj₂ refl = ⊥-elim (ne′ refl)
 
       live : Live S k
-      live {c} sc ck = nF (comp-fails sc (few-down fy nF) (≺-trans {markAt c} {k} {k ⊕ zs}
+      live {c} sc ck = nF (comp-fails sc (≺-trans {markAt c} {k} {k ⊕ zs}
         (subst (_≺ k) (sym (mark-pos c)) (HR.past (sub CC.sb ∷ ix 1 ∷ ix 0 ∷ []) sc sk ck)) (under k m)))
-  exits-down {q} sq (inj₂ (ks , after)) = decide (PX.ends? ks (few-shift sq) λ xy lt → proj₁ (after xy lt))
+  exits-down {q} sq (inj₂ (ks , after)) = decide (PX.ends? {shift q} ks few-x λ xy lt → proj₁ (after xy lt))
     where
       decide : (Σ Pos λ c → X c end) ⊎ (∀ {c} → X c end → shift q ≺ c → ⊥) → Exits S q
       decide (inj₁ (_ , xc)) = end-exitsˢ sq (proj₁ (proj₂ (end-down xc)))
@@ -651,22 +627,11 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
           gone : ∀ {c} → S c end → ⊥
           gone sc = none (end-up sc) (past-end sq sc (proper-vis sc sq tt))
 
-          -- Finitely many rows in all.
-          FX : ∀ w → Few X w
-          FX w = proj₁ (few-shift sq) ++ shift q ∷ ks , λ {y} xy _ → pick y xy
-            where
-              pick : ∀ y {e} → X y e → y ∈ (proj₁ (few-shift sq) ++ shift q ∷ ks)
-              pick y xy with ≼-or-≻ y (shift q)
-              ... | inj₂ lt = ∈-++⁺ʳ (proj₁ (few-shift sq)) (there (proj₁ (after xy lt)))
-              ... | inj₁ le with ≼-split {y} {shift q} le
-              ...   | inj₁ lt   = ∈-++⁺ˡ (proj₂ (few-shift sq) xy lt)
-              ...   | inj₂ refl = ∈-++⁺ʳ (proj₁ (few-shift sq)) (here refl)
-
           nF : ∀ w → ¬ K.Failed w
           nF w F = gone (proj₁ (proj₂ (failed-end F)))
 
           listed′ : ∀ {k e} → S k e → q ≺ k → k ∈ L.map parent ks
-          listed′ {k} sk qk with cover {w = (k ⊕ [ ix 0 ]) ⊕ [ ix 0 ]} (few-down (FX _) (nF _)) (nF _) sk (≺-ext (k ⊕ [ ix 0 ]) [])
+          listed′ {k} sk qk with cover {w = (k ⊕ [ ix 0 ]) ⊕ [ ix 0 ]} (nF _) sk (≺-ext (k ⊕ [ ix 0 ]) [])
           ... | _ , xk = subst (_∈ L.map parent ks) (parent-snoc k (ix 0))
                            (∈-map⁺ parent (proj₁ (after xk (≺-trans {shift q} {k} {k ⊕ [ ix 0 ]} (HR.past [ sub CC.sb ] sq sk qk) (≺-ext k [])))))
 

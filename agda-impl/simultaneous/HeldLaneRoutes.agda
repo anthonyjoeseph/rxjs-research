@@ -8,6 +8,7 @@
 -- empty, some such lane holds a route of it.
 module simultaneous.HeldLaneRoutes where
 
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -38,8 +39,8 @@ open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ⊕-identityʳ; full
 open import denotation.Laws.Modulus using (entered-few; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻; ≺-irrefl; ≼-refl; ≼-trans; ≼-split; ≺-absurd)
 open import denotation.Laws.Instants using (step≼; next≺)
 open import denotation.Laws.Fold using (latest)
-open import denotation.EmissionSet using (Reach; Dep; module Switch)
-open import denotation.Laws.Count using (em; reach-down; child)
+open import denotation.EmissionSet using (Reach; module Switch)
+open import denotation.Laws.Count using (em; child)
 open import simultaneous.RealView using (module View; real-to; join-in; cutat-up; lane-at; lane-at₂; lane-fwd; lane-one; kill-cut)
 open import adequacy.LaneEnd using (join-end; done-over)
 open import adequacy.Settle using (done-use)
@@ -57,7 +58,8 @@ open import Data.Maybe using (just)
 open import simultaneous.ScanCount using (rowKind; markAct; row-cut; markQue; row-open; past-queue)
 open import simultaneous.LaneCount using (kCut; kStart; module Count)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev)
+open import denotation.Laws.Worlds using (Hots; Ok)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB; outerB; closeB; lanePart; burstPart)
 open import Data.Bool using (Bool; T; not; true; false)
 open import Data.Unit using (⊤)
@@ -65,7 +67,6 @@ open import denotation.Position using (last)
 open import denotation.EmissionSet using (module Op; module TakeWhile)
 open import denotation.Laws.Worlds using (world-after; ok-step)
 open import simultaneous.HeldTake using (module TakeBack)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.LaneLayers using (done-of)
 open import simultaneous.LaneInnerEnd using (inner-ends)
 open import simultaneous.TakeKit using (ix<last)
@@ -74,7 +75,7 @@ open import simultaneous.Relations using (Met; outs; outs-++; values)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.Routed using (Held; nameOf; nm; cnt)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev; init; past)
+open import simultaneous.HeldComb using (init; past)
 open import simultaneous.FlatLanes using (BProj; Tg; brTag; end-last; tagged; bproj-end) renaming (keep to bkeep; drop to bdrop)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -151,8 +152,7 @@ lane-end : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv
          → enter (ev m (takeWhile true keep o) ρ) s c end
          → (Σ Pos λ w → Σ X λ a → c ≡ w ⊕ [ last ] × enter (ev m (takeWhile true keep o) ρ) s (w ⊕ [ ix 0 ]) (out a) × T (not (keep a)))
            ⊎ (enter (ev m o ρ) s c end × ¬ TakeWhile.Failed true keep (enter (ev m o ρ) s) c)
-lane-end nothing  keep o ρ g s ok = take-end keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-end (just n) keep o ρ g s ok = take-end keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-end (upto K n) keep o ρ g s ok = take-end keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 -- A TAKE'S ROWS ALL LIE BY ITS FAILING VALUE: none passes after it, and
 -- it fails once.
@@ -176,8 +176,7 @@ take-before keep d s (TakeWhile.fail {q = f} x _ nf _ , _) nk (TakeWhile.fail {q
 lane-before : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) (s : Pos) → ∀ {k a k′ a′}
             → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
             → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′) → k′ ≼ k
-lane-before nothing  keep o ρ s = take-before keep (ev nothing o ρ) s
-lane-before (just n) keep o ρ s = take-before keep (ev (just n) o ρ) s
+lane-before (upto K n) keep o ρ s = take-before keep (ev (upto K n) o ρ) s
 
 -- A position at or one subscription above another precedes it.
 next-≼ : ∀ {w q} J → w ≡ q ⊎ q ≡ w ⊕ [ sub J ] → w ≼ q
@@ -373,27 +372,10 @@ module LaneRoutes (Φ : FlatCtx) where
       xi = subst (xc ∈_) (sym r≡) (∈-++⁺ʳ xs (∈-++⁺ʳ ys₁ (here refl)))
 
   -- A lane's row before a row of the lanes, never cut by it, is the lanes'.
-  -- (The later row is no timer: a timer's reach counts only rows before its root.)
-  σ₃-before : ∀ {q a k b y e} → RO q (out a) → RV.Runs op q → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → k ≺ y → σ₃ y e
-            → (∀ {r} → e ≡ pin r → ⊥) → σ₃ k (out b)
-  σ₃-before {q} {a} {k} {b} {y} {e} xo rn l nc ky σy np =
-    R-from (join-in op fL RO xo rn l (λ c → nc (cutat-up op fL RO {q} {k} {y} ky c)) tt
-           , reach-down {q = y} {w = k} {e = e} {e₁ = out b}
-               (proj₂ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) (proj₁ σy))) ky (dep e np))
+  σ₃-before : ∀ {q a k b y e} → RO q (out a) → RV.Runs op q → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → k ≺ y → σ₃ y e → σ₃ k (out b)
+  σ₃-before {q} {a} {k} {b} {y} {e} xo rn l nc ky σy =
+    join-R (join-in op fL RO xo rn l (λ c → nc (cutat-up op fL RO {q} {k} {y} ky c)) tt)
     , λ {c} ce → ≺→≼ {k} {c} (≺-≼-≺ {k} {y} {c} ky (proj₂ σy ce))
-    where
-      dep : ∀ e′ → (∀ {r} → e′ ≡ pin r → ⊥) → Dep y e′ k (out b)
-      dep (pin r) np′ = ⊥-elim (np′ refl)
-      dep (out _) _ = tt
-      dep end _ = tt
-      dep skip _ = tt
-
-  -- No end, nor value, is a timer.
-  end-pin : ∀ {r} → end {IE B} ≡ pin r → ⊥
-  end-pin ()
-
-  out-pin : ∀ {v : IE B} {r} → out v ≡ pin r → ⊥
-  out-pin ()
 
   -- Two rows of one lane, in order, keep it under the lanes' tag: the
   -- earlier is not above the later, one subscription's rows lying flat.
@@ -428,15 +410,15 @@ module LaneRoutes (Φ : FlatCtx) where
     -- A RUNNING LANE'S ROW BEFORE ANY ROW THE LANES' RUN HOLDS, never cut
     -- by it, is in that run.
     catch-by : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {q a k b y e} → RO q (out a) → RV.Runs op q
-             → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → (y , e) ∈ rs → (∀ {r} → e ≡ pin r → ⊥) → k ≺ y
+             → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → (y , e) ∈ rs → k ≺ y
              → (k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx
-    catch-by {rx} {rs} pr run {k = k} {b = b} {y = y} xo rn lk nc j np ky =
+    catch-by {rx} {rs} pr run {k = k} {b = b} {y = y} xo rn lk nc j ky =
       [ (λ af → ⊥-elim (≺-absurd {k} {y} ky (run-below run af j)))
       , (λ (e″ , i₀) → bproj-in pr (subst (λ e₀ → (k , e₀) ∈ rs) (InvAt.func I₃ (proj₁ (proj₁ (run-row∈ run i₀))) (proj₁ σk)) i₀)) ]′
       (aft-or-in run σk tt j)
       where
         σk : σ₃ k (out b)
-        σk = σ₃-before xo rn lk nc ky (proj₁ (run-row∈ run j)) np
+        σk = σ₃-before xo rn lk nc ky (proj₁ (run-row∈ run j))
 
     -- A LANE'S ROW BEFORE A ROW OF IT THE LANES' RUN HOLDS IS IN THAT RUN.
     catch-run : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {q a y v k b} → RO q (out a)
@@ -448,7 +430,7 @@ module LaneRoutes (Φ : FlatCtx) where
       in go (emit-one (a , y , xo , refl , l) (a″ , y , xo″ , refl , l″)) rn nc xo″
       where
         go : ∀ {q″ a″} → q ≡ q″ → RV.Runs op q″ → ¬ RV.CutAt op q″ y → RO q″ (out a″) → (k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx
-        go refl rn nc _ = catch-by pr run xo rn lk nc j out-pin ky
+        go refl rn nc _ = catch-by pr run xo rn lk nc j ky
 
     -- A LANE'S ROW BEFORE A ROW OF IT THE RUN MET IS MET BEFORE THAT ROW:
     -- the lanes show it, never cut between, and their run met it first.
@@ -470,7 +452,7 @@ module LaneRoutes (Φ : FlatCtx) where
              (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
              (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂)
 
-  -- A LANE SEES ITS OWN VALUES: few of its rows before, its end after,
+  -- A LANE SEES ITS OWN VALUES: finitely many of its rows before, its end after,
   -- all of them its value's rows at one subscription.
   lane-seen : ∀ {q a y v} → RO q (out a) → RV.Lane op q a y (out v) → Seen (RV.Lane op q a) y (out v)
   lane-seen {q} {a} {y} {v} xo l =
@@ -557,7 +539,7 @@ module LaneRoutes (Φ : FlatCtx) where
     let (af , lt) = next-row r mt xo oc refl l
     in subst (λ c → proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ])) (cnt-lane oc)
          (Sum.map₂ (λ e → trans e (cong nm (sym (rootOf-ext y [ sub LS.J ]))))
-           (lane-idle-own xo (own-run r mt xo oc) (lane-rows-end oc) (proj₂ (lane-seen xo l)) af lt))
+           (lane-idle-own xo (own-run r mt xo oc) (lane-rows-end oc) af lt))
 
   -- A LANE'S UNDONE EMIT, NO PIECE'S MARK, IS MET PAST ITS `laneStart`:
   -- the lane shows the mark before it, never cut between, so the lanes
@@ -573,12 +555,12 @@ module LaneRoutes (Φ : FlatCtx) where
 
   started : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q v} → LaneEmit q x v
           → T (undone v) → (v ≡ marked laneStart → ⊥) → (v ≡ marked burstEnd → ⊥) → AC.StartIn [] xs q
-  started xs mt le u nl nb = started-by xs mt le (λ {a} {s} r → LaneStart.plain-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s r u nl nb)
+  started xs mt le u nl nb = started-by xs mt le (λ {a} {s} r → LaneStart.plain-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) (proj₂ g₂) m s r u nl nb)
 
   -- A LANE'S `laneDone` IS MET PAST ITS `laneStart` too.
   done-started : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q kd n} → LaneEmit q x (instEmit (mark (laneDone kd)) n)
                → AC.StartIn [] xs q
-  done-started xs mt le = started-by xs mt le (λ {a} {s} r → LaneStart.lane-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s r)
+  done-started xs mt le = started-by xs mt le (λ {a} {s} r → LaneStart.lane-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) (proj₂ g₂) m s r)
 
   -- A LANE'S EMIT THE RUN MET IS A ROW OF THE LANES, of a lane running
   -- and never cut by it.
@@ -686,9 +668,6 @@ module LaneRoutes (Φ : FlatCtx) where
 
   not-in-[] : ∀ {u : Row} → u ∈ [] → ⊥
   not-in-[] ()
-
-  out-inj : ∀ {v v′ : IE B} → out v ≡ out v′ → v ≡ v′
-  out-inj refl = refl
 
   -- THE RUN'S COUNT OF A LANE IS ITS FOLD: over a met prefix holding
   -- exactly the lane's rows before `w`, in the run's order, which is

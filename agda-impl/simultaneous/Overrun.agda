@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (Obs; FlatOp; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; root; ix; tick; _⊕_)
-open import denotation.Events using (Timeline; timelineAt; start)
+open import denotation.Events using (Timeline; fixed; fresh; start)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; InE; Den; module Bounded)
 import denotation.EmissionSet as ES
 open import denotation.Laws.ColdInv using (depth)
@@ -35,9 +35,10 @@ open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD)
 
--- A leaf's row past the first `K`.
+-- A leaf's row past the first `K`; a `fresh` is never cut.
 Beyond : ∀ {A} → ℕ → Timeline A → Pos → Pos → Set
-Beyond {A} K c p b = Σ (Ev A) λ e → Σ (InE (start p (timelineAt c p)) b e) λ x → K ≤ depth x
+Beyond {A} K (fixed m) p b = Σ (Ev A) λ e → Σ (InE (start p m) b e) λ x → K ≤ depth x
+Beyond     K (fresh f) p b = ⊥
 
 -- Where a flatMap subscribes the lane of a value at `q`.
 Seat : ∀ {A B : Set} → FlatOp → (A → Den B) → EmissionSet A → Pos → A → Pos → Set

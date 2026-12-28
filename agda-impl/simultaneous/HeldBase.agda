@@ -9,10 +9,9 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just; nothing)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
-open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; module Over; elab-undone⟦⟧; elab-undoneᵃ)
+open import simultaneous.ElabUndone using (Undone; AUndone; EnvU; hot-u; module Over; elab-undone)
 open import simultaneous.ElabUnsub using (Unsub; AUnsub; EnvS; ann-unsub)
 
 open import Tree using (Obs; map)
@@ -21,7 +20,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early)
-open import simultaneous.LaneLocal using (inv-ev; Fit)
+open import simultaneous.LaneLocal using (Fit)
 open import simultaneous.CombSent using (hots-at)
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; plain-last; Plain; ⊑-snoc; ⊑-snoc⁺; ⊑-trans; ⊕-injˡ;
   ⊕-injʳ; ⊕-identityʳ; W⁼; w-up; ⊕-assoc; ⊑-cmp)
@@ -30,7 +29,8 @@ open import denotation.Position using (_∙_; instant; inside; cascade) renaming
 open import simultaneous.ColdFew using (fresh-past) renaming (Fresh to CFresh)
 open import denotation.EmissionSet using (Ev; skip; pin; Silent)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import denotation.Laws.Worlds using (Hots; GoodEnv)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; Cutoff; ev; ev-reads)
+open import denotation.Laws.Worlds using (Hots)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
@@ -46,7 +46,7 @@ open import Data.Unit using (⊤; tt)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (ev; ev-reads)
+open import denotation.Laws.Cut using (capprox-ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import simultaneous.Routed using (Sync)
 open import denotation.Laws.Worlds using (inside-⊑)
@@ -104,7 +104,7 @@ open import Data.Sum using ([_,_]′)
 record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
   field
     {Θ}   : List Set
-    m     : Maybe ℕ
+    m     : Cutoff
     src   : Obs Timeline Θ (IE X)
     env   : DenEnv Θ
     at    : Pos
@@ -442,8 +442,7 @@ module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
 
 -- An elaborated program ends no lane where its binders end none.
 ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
-ev-undone nothing  ρ o env eu = elab-undone⟦⟧ ρ o env eu
-ev-undone (just n) ρ o env eu = elab-undoneᵃ n ρ o env eu
+ev-undone (upto K n) ρ o env eu = subst Undone (capprox-ev K n (elab ρ o) env) (elab-undone K n ρ o env eu)
 
 -- An annotated source ends no lane where the source ends none.
 ann-ev : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Undone (ev m src env) → AUndone (ev m (annotate src) env)

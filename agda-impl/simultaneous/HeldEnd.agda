@@ -4,6 +4,7 @@
 -- still counts a route of the end's instant (`end-tot`).
 module simultaneous.HeldEnd where
 
+open import simultaneous.CutEnv using (few)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.Bool using (Bool; true; false; _∧_; T)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -495,7 +496,7 @@ module CombEnd (Φ : FlatCtx) where
       rσ₀ = proj₁ (proj₂ (proj₂ next))
       w₀ = proj₁ (proj₂ (proj₂ (proj₂ next)))
       wz = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ next))))
-      nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next)))))))
+      nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next))))))
 
       yw : y ≼ w₀
       yw = [ (λ e → subst (y ≼_) (sym e) (⊑-≼ yz))
@@ -519,7 +520,7 @@ module CombEnd (Φ : FlatCtx) where
       least {e = pin _} _ () _
 
       ran : Met σ₁ (rs₀ ++ (y , end) ∷ [])
-      ran = run-++ rσ₀ ((((ry , λ rc → proj₂ ry (proj₁ rc)) , few-σ₁ ry tt) , tt , after-y _ refl , least) ∷ᴿ []ᴿ)
+      ran = run-++ rσ₀ ((((ry , λ rc → proj₂ ry (proj₁ rc)) , few F₁) , tt , after-y _ refl , least) ∷ᴿ []ᴿ)
 
   -- THE OUTER'S OWN ROUTE: with no lane running or queued at the
   -- closer's `outerDone`, the outer's route of the instant, which the

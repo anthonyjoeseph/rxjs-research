@@ -44,14 +44,14 @@ open import denotation.Events using (<ᵖ-down)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
-open import denotation.Laws.Worlds using (InvAt; Hots; Lawful; ok-step; PinBy)
+open import denotation.Laws.Worlds using (InvAt; Hots; Lawful; ok-step)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-trans; ≺-trans; entered-few)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Relabel using (RowsAt; []ᵃ; _∷ᵃ_)
 open import simultaneous.HeldBase using (Bound; Ann; Gap)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.CutEnv using (inv-ev; ev)
 open import simultaneous.HeldRead using (Rl; AnnEv; ann-just; ann-none)
 open import simultaneous.HeldBase using (Src)
 open import simultaneous.LiveRuns using (pre-noend)
@@ -59,14 +59,12 @@ open import simultaneous.HeldRead using (ev-ann; cn-inv; z₀; CnO; Cn; ev-cn; F
 open import simultaneous.CombSent using (assoc³)
 open import denotation.EmissionSet using (Few; module Connecting)
 open import denotation.Laws.Fold using (fold)
-open import denotation.Laws.Worlds using (conv; ⊑-snoc⁺; ⊑-≼; _⊑_; ⊑-refl; ⊕-identityʳ)
-open import adequacy.Up using (conn-reach)
-open import denotation.Laws.Modulus using (≼-or-≻; ≺→≼; ≼-≺-≺; ≼-split; ≺-ext; entered-reach)
+open import denotation.Laws.Worlds using (conv; ⊑-snoc⁺; ⊑-≼)
+open import denotation.Laws.Modulus using (≼-or-≻; ≼-≺-≺)
 open import simultaneous.DenRows using (map-out′)
 open import simultaneous.ScanAcc using (module AccRun)
 open import simultaneous.HeldConnect using (vis-dep)
 open import simultaneous.HeldMap using (module MapRun; mapRows; mapRow)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Layers using (module ScanLayer; scanRows; snoc-view; run-row; run-tail; run-after; run-past-end; to≺; pinby-vis;
   snoc≢[])
 open import simultaneous.Project using (run-prefix)
@@ -329,10 +327,8 @@ ann-run b = AnnRun.run b
 
 -- THE ANNOTATION'S VALUES ARE ITS CONNECT'S, each with its fold: the
 -- source's values, then the nothing that closes it (`CatRuns`).  A fold
--- is not refuted where few rows precede (`denotation.Laws.Fold.fold`),
--- and no more: which rows precede may hang on an older hot's synchronous
--- loop no row of this one shows.  So the nothing is the last value, and
--- lies where the end's last gap opens.
+-- is not refuted (`denotation.Laws.Fold.fold`), and no more.  So the
+-- nothing is the last value, and lies where the end's last gap opens.
 module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   open AnnRun b using (a₁; C; Sa; eqA)
   module AC = AnnConn b
@@ -402,9 +398,12 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...     | AC.CT.src _ ne = ⊥-elim (ne refl)
   ...     | AC.CT.fin yc   = _ , yc , t , refl
 
-  mark : ∀ {cb} → AC.CT.R cb end → Cn b (AC.CT.fpos cb) end → Cn b (AC.CT.mpos cb) (out nothing)
-  mark {cb} yc ce = subst (λ D′ → enter D′ a₁ (AC.CT.mpos cb) (out nothing)) (sym evc)
-    (AC.CR.lift (subst (λ D′ → enter D′ a₁ (AC.CT.fpos cb) end) evc ce) tt (AC.CT.lift (AC.CT.mk yc)) (AC.CT.m≺f cb))
+  -- A row of the closed body is the connect's.
+  body-cn : ∀ {F e′} → AC.CT.C F e′ → Cn b F e′
+  body-cn {F} {e′} xk = subst (λ D′ → enter D′ a₁ F e′) (sym evc) (AC.CR.lift xk)
+
+  mark : ∀ {cb} → AC.CT.R cb end → Cn b (AC.CT.mpos cb) (out nothing)
+  mark yc = body-cn (AC.CT.lift (AC.CT.mk yc))
 
   -- A value of the connect has its fold, not refuted.
   fold-ann : ∀ {w a} → Cn b w (out a) → Nl.¬ Nl.¬ (Σ _ λ st₀ → Acc w (annStep st₀ a))
@@ -413,7 +412,7 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   gap : ∀ p → Nl.¬ Gap b p → ∀ {c} → Ann b c end → p ≺ c
       → Nl.¬ Nl.¬ (Σ Pos λ m → Σ Routes λ r → Ann b m (out (r , nothing)) × p ≺ m)
   gap p ng {c} ce pc k with cn-end ce
-  ... | cb , yc , ce′ , refl = fold-ann (mark yc ce′) at
+  ... | cb , yc , _ , refl = fold-ann (mark yc) at
     where
       at : Nl.¬ (Σ _ λ st₀ → Acc (AC.CT.mpos cb) (annStep st₀ nothing))
       at (st₀ , ac) with ≼-or-≻ (AC.CT.mpos cb) p
@@ -422,39 +421,13 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
                         conv {cb ⊕ [ ix 1 ]} {AC.CT.mpos cb} {p} {AC.CT.fpos cb} (⊑-snoc⁺ (cb ⊕ [ ix 1 ])) mp pc (⊑-snoc⁺ (cb ⊕ [ ix 1 ])) ,
                         λ fp → ⊑-≼ fp pc)
 
-  -- THE SOURCE ROWS BEFORE ANYTHING UNDER A ROW of it are its rows up to
-  -- that row: none lies under it.
-  few-under : ∀ {k e} → AC.σ k e → Few AC.σ k → ∀ {F} → k ⊑ F
-            → Σ (List Pos) λ ys → ∀ {y e′} → AC.σ y e′ → (y ⊕ [ ix 0 ]) ≺ F → y ∈ ys
-  few-under {k} σk ks {F} kF = k ∷ proj₁ ks , pick
-    where
-      pick : ∀ {y e′} → AC.σ y e′ → (y ⊕ [ ix 0 ]) ≺ F → y ∈ (k ∷ proj₁ ks)
-      pick {y} sy lt with ≼-or-≻ y k
-      ... | inj₁ yk with ≼-split {y} {k} yk
-      ...   | inj₁ y<k = there (proj₂ ks sy y<k)
-      ...   | inj₂ refl = here refl
-      pick {y} sy lt | inj₂ ky with conv {k} {k} {y} {F} (⊑-refl k) (≺→≼ {k} {y} ky) (≺-trans {y} {y ⊕ [ ix 0 ]} {F} (≺-ext y []) lt) kF
-      ... | [] , eq = ⊥-elim (≺-irrefl {k} (subst (k ≺_) (trans eq (⊕-identityʳ k)) ky))
-      ... | (_ ∷ _) , eq = ⊥-elim (InvAt.flat AC.Iσ σk (subst (λ z → AC.σ z _) eq sy))
-
-  -- A row of the closed body under a source row is the connect's.
-  body-cnᶠ : ∀ {k e F e′} → AC.σ k e → Few AC.σ k → k ⊑ F → AC.CT.C F e′ → Cn b F e′
-  body-cnᶠ {k} {e} {F} {e′} σk fk kF xk = subst (λ D′ → enter D′ a₁ F e′) (sym evc)
-    (Connecting.body xk , conn-reach {r = a₁} {e = e′} (few-under σk fk kF)
-      (entered-reach (Fm (Bound.m b) {X = X} (Bound.env b) (hot (Proper AC.σ))) (a₁ ⊕ [ ix 0 ]) xk))
-
-  body-cn : ∀ {k e F e′} → AC.σ k e → Visible e → k ⊑ F → AC.CT.C F e′ → Cn b F e′
-  body-cn σk v = body-cnᶠ σk (AC.few-vis σk v)
-
   -- The source's reading, as the closed body reads it.
   rd-r : ∀ {y e} → AC.HR.Rd y e → AC.CT.R y e
   rd-r {y} {e} = subst (λ D′ → enter D′ AC.sb y e) (sym (ev-g₀ (Bound.m b) (Bound.env b) (hot (Proper AC.σ))))
 
   -- THE BODY'S END PAST THE MARK IS THE CONNECT'S.
-  fin-at : ∀ {cb} → AC.CT.R cb end → ∀ k → cb ≡ AC.HR.shift k → AC.σ k end → Ann b (AC.CT.fpos cb) end
-  fin-at {cb} yc k refl σk =
-    subst (λ D′ → enter D′ a₁ (AC.CT.fpos cb) end) (sym eqA)
-      (MS.lift (SL.toSc (send (body-cn σk tt (_ , assoc³ k (sub AC.sb) (ix 1) last) (AC.CT.lift (AC.CT.fin yc))))))
+  fin-at : ∀ {cb} → AC.CT.R cb end → Ann b (AC.CT.fpos cb) end
+  fin-at {cb} yc = subst (λ D′ → enter D′ a₁ (AC.CT.fpos cb) end) (sym eqA) (MS.lift (SL.toSc (send (body-cn (AC.CT.lift (AC.CT.fin yc))))))
 
   -- A SOURCE VALUE IS ANNOTATED where the closed body reads it.
   show-val : ∀ {k x} → Src b k (out x) → Nl.¬ Nl.¬ (Σ Routes λ r → Ann b (k ⊕ [ sub AC.sb ]) (out (r , just x)))
@@ -464,71 +437,20 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
       σk = AC.MR.lift sk
 
       cw : Cn b (k ⊕ [ sub AC.sb ]) (out (just x))
-      cw = body-cn σk tt ([ sub AC.sb ] , refl) (AC.CT.lift (AC.CT.src (rd-r (AC.HR.lift-vis σk tt)) (λ ())))
+      cw = body-cn (AC.CT.lift (AC.CT.src (rd-r (AC.HR.lift-vis σk tt)) (λ ())))
 
   -- THE SOURCE'S END IS ANNOTATED by the nothing past it, then the end.
   show-end : ∀ {k} → Src b k end
            → Nl.¬ Nl.¬ (Σ Routes λ r → Ann b (AC.CT.mpos (AC.HR.shift k)) (out (r , nothing)) × Ann b (AC.CT.fpos (AC.HR.shift k)) end)
-  show-end {k} sk h = fold-ann (mark yc ce) λ sa → h (_ , to-ann (proj₂ sa) , ae)
+  show-end {k} sk h = fold-ann (mark yc) λ sa → h (_ , to-ann (proj₂ sa) , fin-at yc)
     where
-      σk : AC.σ k end
-      σk = AC.MR.lift sk
-
       yc : AC.CT.R (AC.HR.shift k) end
-      yc = rd-r (AC.HR.lift-vis σk tt)
-
-      ae : Ann b (AC.CT.fpos (AC.HR.shift k)) end
-      ae = fin-at yc k refl σk
-
-      ce : Cn b (AC.CT.fpos (AC.HR.shift k)) end
-      ce = proj₁ (proj₂ (proj₂ (cn-end ae)))
-
-  -- A SILENT SOURCE ROW BEFORE EVERY END, few rows before it, is
-  -- annotated silent below it: the reader shows it a skip.
-  show-silent : ∀ {k e} → Src b k e → Silent e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
-              → Ann b (k ⊕ [ sub AC.sb ]) skip
-  show-silent {k} {e} sk si lv (ks , hk) =
-    subst (λ D′ → enter D′ a₁ (k ⊕ [ sub AC.sb ]) skip) (sym eqA) (MS.lift (SL.toSc (Scan.sstep cw)))
-    where
-      sil : ∀ {e₀} → Silent e₀ → Src b k e₀ → Σ (Ev (Maybe (IE X))) λ e′ → AC.σ k e′ × Silent e′
-      sil hush       x = skip , AC.MR.lift x , hush
-      sil (held {r}) x = pin r , AC.MR.lift x , held
-
-      eσ = proj₁ (sil si sk)
-      σk = proj₁ (proj₂ (sil si sk))
-      sσ = proj₂ (proj₂ (sil si sk))
-
-      un-end : ∀ {c} → AC.σ c end → Src b c end
-      un-end sc with AC.MR.unmap sc
-      ... | end , x , refl = x
-      ... | out _ , _ , ()
-      ... | skip , _ , ()
-      ... | pin _ , _ , ()
-
-      fσ : Few AC.σ k
-      fσ = ks , λ y lt → hk (proj₁ (proj₂ (AC.MR.unmap y))) lt
-
-      pσ : Proper AC.σ k eσ
-      pσ = σk , λ sc → lv (un-end sc)
-
-      sbk : AC.sb ≺ k
-      sbk = ≺-trans {AC.sb} {AC.r₁} {k} AC.sb≺r (AC.aft σk)
-
-      rj : ∀ {e′} → Silent e′ → Proper AC.σ k e′ → Rejoin AC.sb (Proper AC.σ) (k ⊕ [ sub AC.sb ]) skip
-      rj hush p = Rejoin.shown p tt sbk
-      rj held p = Rejoin.heard p sbk
-
-      rd : AC.HR.Rd (k ⊕ [ sub AC.sb ]) skip
-      rd = rj sσ pσ , AC.HR.reach-from {k} {eσ} ks (λ y lt → hk (proj₁ (proj₂ (AC.MR.unmap y))) lt) σk {skip}
-
-      cw : Cn b (k ⊕ [ sub AC.sb ]) skip
-      cw = body-cnᶠ σk fσ ([ sub AC.sb ] , refl) (AC.CT.lift (AC.CT.src (rd-r rd) (λ ())))
+      yc = rd-r (AC.HR.lift-vis (AC.MR.lift sk) tt)
 
   fin : ∀ {m r} → Ann b m (out (r , nothing)) → Σ Pos λ c → Ann b c end × m ≺ c
   fin am with cn-u (ann-cn am)
   ... | AC.CT.src y _ = ⊥-elim (src-just y)
-  ... | AC.CT.mk {cb} yc with AC.HR.src-vis (proj₁ (AC.to yc)) tt
-  ...   | k , eq , σk = AC.CT.fpos cb , fin-at yc k eq (proj₁ σk) , AC.CT.m≺f cb
+  ... | AC.CT.mk {cb} yc = AC.CT.fpos cb , fin-at yc , AC.CT.m≺f cb
 
 -- Out of the last gap, the annotation's nothing lies past a reader its end
 -- does: not refuted, since its fold is no more.
@@ -557,32 +479,15 @@ src-ann-end b = AnnVals.show-end b
 ann-proper : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Visible e → Proper (Ann b) y e
 ann-proper b {y} ay v = ay , λ {c} ce → [ (λ yc → yc) , (λ cy → ⊥-elim (pinby-vis v (InvAt.quiet (AnnRun.IA b) ce ay cy))) ]′ (≼-or-≻ y c)
 
--- A SILENT SOURCE ROW BEFORE EVERY END, few rows before it, is annotated
--- silent below it, and the annotation's end lies past that: past an end
--- only a pin lies.  A pin waits only on the rows its connect does, so its
--- own reach leaves the rows before it unbounded.
-ann-silent : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → Silent e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
-           → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥))
-ann-silent b {k} sk si lv fk κ =
-  κ ([ sub (AnnConn.sb b) ] , skip , (ay , λ {c} ce cy → unpin (InvAt.quiet (AnnRun.IA b) ce ay cy)) , λ ())
-  where
-    ay = AnnVals.show-silent b sk si lv fk
-    unpin : ∀ {c} → PinBy c (skip {A = AIE _}) → ⊥
-    unpin (_ , () , _)
-
--- A SOURCE ROW BEFORE EVERY END, few rows before it, IS ANNOTATED BELOW
--- IT, not refuted, by a row before the annotation's end and short of it:
--- a value by its value, the end by the nothing before the annotation's own.
-ann-under : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
-          → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥) × (Visible e → Visible e₁))
-ann-under b {k} {out x} sk _ _ κ =
-  src-ann b sk λ (r , a) → κ ([ sub (AnnConn.sb b) ] , out (r , just x) , ann-proper b a tt , (λ ()) , λ _ → tt)
-ann-under b {k} {end} sk _ _ κ =
+-- A SHOWN SOURCE ROW IS ANNOTATED BELOW IT, not refuted, by a value
+-- before the annotation's end: a value by its value, the end by the
+-- nothing before the annotation's own.
+ann-under : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → Visible e
+          → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (AIE X) λ a → Proper (Ann b) (k ⊕ zs) (out a))
+ann-under b {e = out _} sk _ κ = src-ann b sk λ (r , a) → κ (_ , _ , ann-proper b a tt)
+ann-under b {k} {end}   sk _ κ =
   src-ann-end b sk λ (r , a , _) →
-    κ (sub (AnnConn.sb b) ∷ ix 1 ∷ ix 0 ∷ [] , out (r , nothing) ,
-       ann-proper b (subst (λ z → Ann b z (out (r , nothing))) (assoc³ k (sub (AnnConn.sb b)) (ix 1) (ix 0)) a) tt , (λ ()) , λ _ → tt)
-ann-under b {e = skip}  sk lv fk κ = ann-silent b sk hush lv fk λ (zs , e₁ , pa , ne) → κ (zs , e₁ , pa , ne , λ ())
-ann-under b {e = pin _} sk lv fk κ = ann-silent b sk held lv fk λ (zs , e₁ , pa , ne) → κ (zs , e₁ , pa , ne , λ ())
+    κ (_ , _ , ann-proper b (subst (λ z → Ann b z (out (r , nothing))) (assoc³ k (sub (AnnConn.sb b)) (ix 1) (ix 0)) a) tt)
 
 -- The annotation's nothing is followed by its end.
 ann-fin : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {m r} → Ann b m (out (r , nothing))

@@ -7,8 +7,7 @@ open import Data.List.Relation.Unary.All using (_∷_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ)
+open import Data.Maybe using (just)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -20,13 +19,11 @@ open import Tree using (Obs; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; EmissionSet)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
-  ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
-  shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
+open import simultaneous.CutEnv using (GoodEnv; upto; Cutoff; ev)
+open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot; shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Routed using (Early)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatBegun using (eh-there; end-there)
 open import simultaneous.CombFirst using (empty-row)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -50,7 +47,7 @@ row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
 -- world joined above a source row is a reader of the source's world: the
 -- join lies under no hot row, the empty's end being the trigger's own.
-module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigOwn (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -144,8 +141,7 @@ own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ)
             → Own eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                             ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                      p
-own-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own nothing ρ s env cs p g ok ep eh fr od
-own-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (just n) ρ s env cs p g ok ep eh fr od
+own-trigger (upto K n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (upto K n) ρ s env cs p g ok ep eh fr od
 
 own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -154,5 +150,4 @@ own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
                  → OwnH eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                  ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                           p
-own-held-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own-h nothing ρ s env cs p g ok ep eh fr od
-own-held-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own-h (just n) ρ s env cs p g ok ep eh fr od
+own-held-trigger (upto K n) ρ s env cs p g ok ep eh fr od = TrigOwn.own-h (upto K n) ρ s env cs p g ok ep eh fr od

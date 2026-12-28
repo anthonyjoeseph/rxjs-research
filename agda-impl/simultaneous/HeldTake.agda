@@ -12,6 +12,7 @@
 -- first failure, under it, so named for its instant.
 module simultaneous.HeldTake where
 
+open import simultaneous.Relabel using (++-split)
 open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
@@ -50,7 +51,6 @@ open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-done; ex-exI; H
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import denotation.Laws.Worlds using (Ok)
 open import simultaneous.HeldTo using (Unfailed; IdleTo; HeldTo; held-to)
-open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (cursor-snoc; after-≺)
 open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape; module Run to Shape)
 
@@ -277,16 +277,16 @@ module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) 
   Goal : List Row → Pos → Set
   Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
-  idle-clean : ∀ {rs} → Met S rs → Cur (cursor nothing rs) → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → Few Tk w
+  idle-clean : ∀ {rs} → Met S rs → Cur (cursor nothing rs) → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w}
              → After (cursor nothing rs) w → (∀ {y e} → Tk y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Goal rs w
-  idle-clean {rs} m cu ne {w} fw aw lw =
+  idle-clean {rs} m cu ne {w} aw lw =
     decidable-stable ((proj₂ (cnt rs) ≟ⁿ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em λ
-      { (inj₂ nF) → ng (hidle m ne (unf nF) (proj₁ fw , λ x kw → proj₂ fw (below nF x kw) kw) aw (λ x v ay yw → lw (below nF x yw) v ay yw))
+      { (inj₂ nF) → ng (hidle m ne (unf nF) aw (λ x v ay yw → lw (below nF x yw) v ay yw))
       ; (inj₁ (f₀ , a₀ , x₀ , nk₀ , f₀w)) → min-fail x₀ nk₀ λ (f , b , xf , nkf , nFf , ff₀) →
           let fw′ = ≼-≺-≺ {f} {f₀} {w} ff₀ f₀w
               stp = lw (up (stop xf nkf nFf)) tt (after-≺ (cursor nothing rs) (cur-before cu xf nkf) (≺-ext f []))
           in ng (⊎-map (λ z → z) (λ e → trans e (sym (under-of {f} {w} fw′ stp)))
-                  (hidle m ne (unf nFf) (few-S tt xf) (cur-before cu xf nkf) λ {y} x v ay yf → lw (below nFf x yf) v ay (≺-trans {y} {f} {w} yf fw′))) }
+                  (hidle m ne (unf nFf) (cur-before cu xf nkf) λ {y} x v ay yf → lw (below nFf x yf) v ay (≺-trans {y} {f} {w} yf fw′))) }
 
   idle-v : ∀ {rs₀ f a} → Met S (rs₀ ++ [ (f , out a) ]) → S f (out a)
          → T (not (keep a)) → ¬ Failed f
@@ -296,7 +296,7 @@ module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) 
          → Goal (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ]) w
   idle-v {rs₀} {f} {a} run fx nk nF ne {w} aw lw =
     ⊎-map (λ z → trans (cong proj₂ E) z) (λ e → trans (cong proj₁ E) (trans e (trans (name-ext f [ ix 0 ]) (sym nmw))))
-      (hidle run ne′ (unf₀ fx nF) few0 aft0 least0)
+      (hidle run ne′ (unf₀ fx nF) aft0 least0)
     where
       E : cnt (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ]) ≡ cnt (rs₀ ++ [ (f , out a) ])
       E = trans (snoc-out nk rs₀ _) (sym (snoc-out nk rs₀ f))
@@ -314,16 +314,6 @@ module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) 
       ... | inj₂ (here ())
       ... | inj₂ (there ())
 
-      few0 : Few S (f ⊕ [ ix 0 ])
-      few0 = f ∷ proj₁ (few-S tt fx) , go
-        where
-          go : ∀ {k e′} → S k e′ → k ≺ (f ⊕ [ ix 0 ]) → k ∈ f ∷ proj₁ (few-S tt fx)
-          go {k} x kf with below-or-under k f (ix 0) kf
-          ... | inj₂ (l′ , ls , refl) = ⊥-elim (InvAt.flat iv fx x)
-          ... | inj₁ kf′ with ≼-split {k} {f} kf′
-          ...   | inj₁ lt   = there (proj₂ (few-S tt fx) x lt)
-          ...   | inj₂ refl = here refl
-
       aft0 : After (cursor nothing (rs₀ ++ [ (f , out a) ])) (f ⊕ [ ix 0 ])
       aft0 = subst (λ c → After c (f ⊕ [ ix 0 ])) (sym (cursor-snoc nothing rs₀)) (≺-ext f [])
 
@@ -337,8 +327,8 @@ module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) 
   idle-cut (cut {rs₀} refl run fx nk nF (tl-v _) _) ne aw lw = idle-v run fx nk nF ne aw lw
 
   idle : Idle Tk
-  idle m ne fw aw lw with back c-none m
-  ... | inj₁ (m′ , cu) = idle-clean m′ cu ne fw aw lw
+  idle m ne aw lw with back c-none m
+  ... | inj₁ (m′ , cu) = idle-clean m′ cu ne aw lw
   ... | inj₂ ct        = idle-cut ct ne aw lw
 
 

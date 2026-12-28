@@ -14,7 +14,7 @@ open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 import Data.Nat as ℕ
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -28,7 +28,8 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (DenEnv; out; end; enter; hot; _≺_)
-open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok)
+open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; ev)
+open import denotation.Laws.Worlds using (Hots; Ok)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; isZero; laneB)
 open import Data.Nat.Properties using (m+n≡0⇒n≡0)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -39,13 +40,12 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Routed using (Ex; Sync; nameOf)
 open import simultaneous.FlatLanes using (Tg)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldComb using (ev; init; past)
+open import simultaneous.HeldComb using (init; past)
 open import simultaneous.FlatHeld using (LD)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneChain using (module Chains)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.Laws.Worlds using (ok-step)
 open import Data.List.Membership.Propositional.Properties using (∈-∃++)
@@ -120,8 +120,7 @@ module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (
 lane-first : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
            → ∀ {k k′ a a′} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′)
            → Tᵇ (not (keep a′)) → k ≡ k′ ⊎ (k ≺ k′ × ¬ k ⊑ k′)
-lane-first nothing  keep o ρ g s ok = take-first keep (ev nothing o ρ) s (inv-ev nothing o ρ g s ok)
-lane-first (just n) keep o ρ g s ok = take-first keep (ev (just n) o ρ) s (inv-ev (just n) o ρ g s ok)
+lane-first (upto K n) keep o ρ g s ok = take-first keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 -- A ROW BEFORE A POSITION IT DOES NOT SIT UNDER LEADS EVERY ROW ABOVE
 -- THAT POSITION, one label down.
@@ -141,7 +140,7 @@ module Queued (Φ : FlatCtx) where
   open CombLanes Φ
     using (Row; RO; module RV; sub-at; fL; done-ends; no-end; Own; LaneMark; DoneMark; act; ro-row; ro-at; J≺ro; met-open; OpenMark; open-one; start-live; ro-func; lane-done-own; lane-burst-own; lane-fresh-own; lane-mark; lane-row; σ₃-lane)
   open LaneRoutes Φ
-    using (lane-end-done; St; LaneEmit; done-told; next-idle; own-snoc; lane-rows; cnt-lane; module QL; catch-by; in-prefix; out-pin)
+    using (lane-end-done; St; LaneEmit; done-told; next-idle; own-snoc; lane-rows; cnt-lane; module QL; catch-by; in-prefix)
   open LaneHold Φ
     using (OvBefore; Live?; lanes-at; lanes-floor; done-live)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (oc-total; OC; oc-in)
@@ -303,7 +302,7 @@ module Queued (Φ : FlatCtx) where
         bd = proj₂ (CH.bounded op xo l nq)
     in in-prefix rx₁ mt
          (catch-by pr run (CH.Base.x₀ B₀) (CH.runs-of op bd (CH.Base.l₀ B₀)) ld₀ (CH.uncut-of op bd)
-           (subst (λ w → (w , out v) ∈ rs) (sym (⊕-injˡ y y′ e′)) j) out-pin y₀y)
+           (subst (λ w → (w , out v) ∈ rs) (sym (⊕-injˡ y y′ e′)) j) y₀y)
          jy
     where
       open Target T

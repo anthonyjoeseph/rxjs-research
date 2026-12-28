@@ -11,6 +11,7 @@
 -- dead in both.
 module simultaneous.HeldJoin where
 
+open import simultaneous.Relabel using (++-split)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; replicate)
 import Data.List as L
@@ -40,7 +41,6 @@ open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; e
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relabel using (Same; same-mark; same-value; EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; count-same;
   splitAt; headAt; memAt; rowAt; carried-same; closes-same)
-open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (run-row)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; joins)
