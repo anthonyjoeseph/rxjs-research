@@ -9,15 +9,17 @@ name: Gate
 # run beside it, each from its own compiled binary.
 
 on:
+  # `slimmer-proof` is a base for PRs as main is: a PR restores its base
+  # branch's interface cache, so the base must save one.
   push:
-    branches: [main]
+    branches: [main, slimmer-proof]
   # Every PR, whatever its base: a stacked PR opens against the branch
   # beneath it (CLAUDE.md, "Stack, don't wait").
   pull_request:
   workflow_dispatch: {}
 
 # A push to a PR CANCELS the run already going on it (Anthony).  Pushes to
-# main are never cancelled, so main's interface cache always advances.
+# a base branch are never cancelled, so its interface cache always advances.
 concurrency:
   group: gate-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
