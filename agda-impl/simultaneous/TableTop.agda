@@ -11,25 +11,19 @@ open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_)
-open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; tick; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (_≺_)
+open import denotation.EmissionSet using (Unpinned)
 import quickcheck.Tabled as Tb
-open import simultaneous.OwnRows using (Own)
-open import simultaneous.HorizonTree using (bd; bdP)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableDen using (none; dbd)
-open import simultaneous.TableKit using (TR)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag)
 open import simultaneous.Listing using (listC)
+open import simultaneous.Overrun using (Over)
 open import simultaneous.TableCorr using (Rel; module Rel; Every)
+open import simultaneous.TableKit using (TR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -48,14 +42,10 @@ core₀ : Pos
 core₀ = root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 
 -- THE RECORD: the program's at the root, hearing nothing, no hot in
--- scope; its boundaries the trees'; and each plain boundary's partner, no
--- earlier than an own row's image where the boundary is no earlier than
--- the row, is in the image's instant only where the boundary is in the
--- row's.
+-- scope, each row's image at the row's tick.
 record Top {A} (n : ℕ) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) (p : Pos) : Set₁ where
   constructor topOf
   field
-    rel     : Rel Every (Plain n o) (At n e p) (bdP n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) p) root p
-    deaf    : ∀ {N m} → ¬ Rel.Hd rel N m
-    partner : ∀ {N b g} → Rel.Bd rel N b g → Σ Pos λ b* → Σ Tag λ g* → Rel.Bd* rel N b* g*
-            × (∀ {k} → Own (TR (Plain n o N)) (Rel.Late rel N) k → (Rel.φ rel N k ≺ b* → k ≺ b) × (instantOf b* ≡ instantOf (Rel.φ rel N k) → instantOf b ≡ instantOf k))
+    rel   : Rel Every (Plain n o) (At n e p) (λ N → Over (3 + N) n o [] root) (λ N → Over (3 + N) n e [] p) root p
+    deaf  : ∀ {N m} → ¬ Rel.Hd rel N m
+    ticks : ∀ {N k e} → TR (Plain n o N) k e → Unpinned e → ¬ Rel.Late rel N k → tick (Rel.φ rel N k) ≡ tick k

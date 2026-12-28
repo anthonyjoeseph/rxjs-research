@@ -19,6 +19,14 @@
 -- elaboration fails it: the plain run's stamps are the plain program's,
 -- which the elaboration never touches.
 --
+-- WHICH PROGRAMS IT SPEAKS OF: those of finite instants
+-- (`simultaneous.Overrun.FiniteInstants`), each doing finitely much work
+-- by any tick.  A run may go on for ever, as a timer's or a server's
+-- does; what it may not do is loop without letting time pass, which in
+-- JavaScript hangs the page before any later value could be compared.
+-- The loop is excluded wherever it is subscribed, even where a reader
+-- would unsubscribe it.
+--
 -- WHAT IT DOES NOT PIN: where inside its instant a batch leaves, past the
 -- instant's last value.  The batcher releases when its instant is over,
 -- and the equation asks only that the batch leave within it, after its
@@ -43,7 +51,8 @@ open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) renaming (trans to ≡-trans)
 
 open import denotation.EmissionSet using (EmissionSet)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batcher using (batcher-ends)
@@ -54,7 +63,7 @@ open import simultaneous.Erasure using (erases)
 -- The statement
 
 Spec : Set₁
-Spec = ∀ {A} (o : SObs [] A) → Groups (batched o) (events o)
+Spec = ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → Groups (batched o) (events o)
 
 -- A batched prefix is within the grouping of an elaborated prefix, which
 -- erases, stamp for stamp, to a plain one; and back.  At the end, the
@@ -88,4 +97,4 @@ grouping {b = b} {x} {e} bat era bend = sound , complete , ends-out , ends-in
     ...   | rs , mb , eb , eq′ = rs , mb , eb , ≡-trans eq eq′
 
 spec : Spec
-spec o = grouping (batches o) (erases o) (batcher-ends o)
+spec o fin = grouping (batches o) (erases o fin) (batcher-ends o)

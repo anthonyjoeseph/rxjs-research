@@ -7,9 +7,12 @@
 -- overruns where a part it subscribes does, so before its first overrun
 -- the cut is the program (`simultaneous.OverrunAgree`).
 --
--- EVERY INSTANT IS FINITE (`Finite`) when each instant is before every
--- overrun of the deep cuts: a synchronous loop overruns every cut in its
--- own instant, a timer that never stops overruns each at a later one.
+-- EVERY INSTANT IS FINITE (`FiniteInstants`) when each has a cut that
+-- overruns only later.  A timer that never stops overruns a deep cut at a
+-- late tick, so it qualifies; a synchronous loop overruns every cut in
+-- the instant it starts in, so it does not.  A part is asked for its own
+-- instants wherever it is subscribed, whatever a reader keeps of it: a
+-- loop under a `takeWhile` that unsubscribes it is a loop.
 module simultaneous.Overrun where
 
 open import Data.Empty using (⊥)
@@ -73,7 +76,7 @@ Over K (suc n) (defer l)         ρ p = Over K n (Later.force l) ρ (p ⊕ [ ix 
 After : (Pos → Set) → ℕ → Set
 After V T = ∀ {b} → V b → T < tick b
 
--- EVERY INSTANT OF A CLOSED PROGRAM IS FINITE: each lies before every
--- overrun of every deep enough cut.
-Finite : ∀ {A} → Obs Timeline [] A → Set
-Finite o = ∀ T → Σ ℕ λ N → ∀ n → N ≤ n → After (Over (3 + n) (3 + n) o [] root) T
+-- EVERY INSTANT OF A CLOSED PROGRAM IS FINITE: up to any instant some cut
+-- never overruns, so the program does finitely much by then.
+FiniteInstants : ∀ {A} → Obs Timeline [] A → Set
+FiniteInstants o = ∀ T → Σ ℕ λ n → After (Over (3 + n) n o [] root) T

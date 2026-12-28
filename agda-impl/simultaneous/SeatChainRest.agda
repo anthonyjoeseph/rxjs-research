@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- WHAT A CHAINED SEATING OWES ITS JOINER'S HANGS AND ORDER
--- (`JoinGen.GenBase.Hold`, `JoinGenRest.GenRest.Rests`): each fact is the
+-- WHAT A CHAINED SEATING OWES ITS JOINER'S ORDER
+-- (`JoinGenRest.GenRest.Rests`): each fact is the
 -- source's record's at the value a chain begins at (`SeatChain.own-*`),
 -- carried to a queued lane from under the end it waited on.
 module simultaneous.SeatChainRest where
@@ -23,19 +23,17 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonTree using (bdP)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.PosDown using (down; lvl-sub*)
-open import simultaneous.RowOut using (row-out; pin-out)
+open import simultaneous.RowOut using (pin-out)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
-open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; dbd; dlist)
+open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; dlist)
 open import denotation.Laws.Ticks using (w-mono⁼)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot)
-open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
+open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
+open import simultaneous.TablePos using (asRow; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX; readerR)
@@ -189,25 +187,3 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
       subst (λ v → LRow N xo ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*))) (sym (mg-φ-mark N xb))
         (chain-back N (λ _ C′ → SrcClear.marks (chain-src N C′) (l ∷ ls) (l* ∷ ls*) xb) (λ x ws* → own-mark-back N x ws* xb l ls l* ls*)
           (abroad (SR.own-seat N xb tt (nlv N xb) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*))) C)
-
-    ----------------------------------------------------------------------
-    -- THE HANGS.
-
-    -- A source's boundary is fair to every lane.
-    bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} {xo : oM N q (out a)} → BdFair Ψ ρ N p sp* (oM N) (RO.φ N) (RO.Late N) z z* → Chain N xo → SFair N xo asRoot z z*
-    bd-lane N {z} {z*} {xo = xo} bf (own ls* e e*) =
-      subst₂ (λ w w* → Fair Ψ ρ N w w* asRoot z z*) (sym e) (sym e*) (BdFair.below bf (_ , xo , tt , nlv N xo) (ix 1) [] (sub c₁) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ls*))
-    bd-lane N bf (queued B C) = behind-see N B (bd-lane N bf C)
-
-    -- No mark of the source's lies in a lane's world, nor one of a lane's
-    -- in that of a lane queued under it.
-    src-out : ∀ N {z q a} {xo : oM N q (out a)} → Mark (bdP n s ρ uρ (dbd (lw env)) p N) z → Chain N xo → ¬ World ρ N (RS N xo) z
-    src-out N {z} {xo = xo} mk (own _ e _) w = row-out n s uρ (lw env) ad {N} mk xo (subst (λ v → World ρ N v z) e w)
-    src-out N mk (queued B C) w = src-out N mk C (nest⁼ (behind-world N B) w)
-
-    lane-out : ∀ N {z q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo′ xo
-             → Mark (Rel.Bd (Out.rel (LaneRec.lane (RC N xo))) N) z → ¬ World ρ N (RS N xo′) z
-    lane-out N {z} {xo = xo} (under₁ (mkBehind c y _ _ e _ _)) (b , g , bd , at) w =
-      row-out n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) {N} (b , g , bd , at) (rt-tab N xo y)
-        (subst (λ v → World ρ N v z) e w)
-    lane-out N (under⁺ B U) mk w = lane-out N U mk (nest⁼ (behind-world N B) w)

@@ -149,6 +149,14 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
     lt← : ∀ {q a k e} → Lc q a k e → Lt q a k e
     lt← {q} {a} l = ent (3 + N) n (f a) (uρ N) (q ⊕ [ ix 1 ]) (proj₁ l) , proj₂ l
 
+  -- An exhaust runs the same values over either.
+  ex-run→ : ∀ {q} → ExhaustOn.Run Lt (Cut n s ρ p N) q → ExhaustOn.Run (At (λ a q′ → Cut n (f a) ρ q′ N)) (Cut n s ρ p N) q
+  ex-run→ = cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e})
+
+  ex-run← : ∀ {q} → ExhaustOn.Run (At (λ a q′ → Cut n (f a) ρ q′ N)) (Cut n s ρ p N) q → ExhaustOn.Run Lt (Cut n s ρ p N) q
+  ex-run← = cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e})
+
+  private
     module Cg = JoinCong {L = Lt} {L′ = Lc}
       {o = Cut n s ρ p N} {o′ = Cut n s ρ p N} {Over = Ended (Cut n s ρ p N)} {Over′ = Ended (Cut n s ρ p N)}
       (λ _ _ → ⊥) (λ _ → ⊤) (λ _ → ⊤) (λ _ _ → ⊥) (λ _ → ⊥) lt→ lt←
@@ -163,8 +171,7 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
       {o = Cut n s ρ p N} {o′ = Cut n s ρ p N} {Over = Ended (Cut n s ρ p N)} {Over′ = Ended (Cut n s ρ p N)}
       (λ _ _ → ⊥) (ExhaustOn.Run Lt (Cut n s ρ p N)) (ExhaustOn.Run Lc (Cut n s ρ p N)) (λ _ _ → ⊥) (λ _ → ⊥) lt→ lt←
       (λ x → x) (λ x → x) (λ x → x) (λ x → x)
-      (cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}))
-      (cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}))
+      ex-run→ ex-run←
 
   -- The switch: every lane runs, each cut where the next value arrives.
   SwJ : ℕ → EmissionSet B

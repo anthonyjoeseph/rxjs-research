@@ -15,7 +15,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _<_)
+open import Data.Nat using (ℕ; zero; suc; _<_; _≤_)
 import Data.Nat.Properties as ℕP
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -28,7 +28,7 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; Den; hot; enter; DenEnv; ⟦_⟧; Proper; Truncate; _≼_; module Op)
 import denotation.EmissionSet as ES
 open import denotation.Laws using (EnvAg; InvEnv; inv-cons; good-cons; ag-cons; hot-causal; map-ag; scan-ag; take-ag; conn-ag; defer-ag; defer-lim; inv-⟦⟧)
-open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; AgreeTo-trans; ag-down; trunc-to; ≺→≼)
+open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; AgreeTo-trans; ag-down; trunc-to; ≺→≼; ≼-refl)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Lawful; Hots; GoodEnv; _∪ʰ_; world-after; ok-step; ok-in; inv-widen; W)
 open import denotation.Laws.Ticks using (tick-≼; w-mono; ok-mono)
 open import denotation.Laws.Connect using (module Apart) renaming (lawful to src-lawful)
@@ -222,3 +222,15 @@ agree-step K zero (defer l) {ρD = ρD} ex u {Q} S p ok cl =
 agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex u {Q} S p ok cl =
   AgreeTo-trans (trunc-to (defer-ag p {capprox K n (Later.force l) ρC} {⟦ Later.force l ⟧ ρD} (agree K n (Later.force l) ex u S (p ⊕ [ ix 1 ]) (ok-step p ok) cl)))
                 ⟨ (λ _ → let (to , from) = defer-lim l ρD (good S) p (ok-mono (hots S) ok) in from , to) ⟩
+
+------------------------------------------------------------------------
+-- A closed program's
+
+-- A CUT IS THE PROGRAM UP TO ANY INSTANT IT DOES NOT OVERRUN BY.
+closed-cut : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {T} → After (Over K n o [] p) T
+           → ∀ {k e} → tick k ≤ T → (enter (⟦ o ⟧ []) p k e → TR (listC K n o [] p) k e) × (TR (listC K n o [] p) k e → enter (⟦ o ⟧ []) p k e)
+closed-cut K n o p ok cl {k} le =
+  upto (AgreeTo-trans (AgreeTo-sym (agree K n o [] tt scope p ok λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
+  where
+    scope : Scope k (Hots []) [] []
+    scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }

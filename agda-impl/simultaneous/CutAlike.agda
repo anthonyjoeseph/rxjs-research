@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.TableFair using (EnvCut; Hid)
+open import simultaneous.TableFair using (Hid)
 open import simultaneous.PosDown using (Aside; as-from; as-to)
 open import simultaneous.TablePos using (Lvl; Placed; Alike; Twin; cut; other)
 open import simultaneous.TableDen using (AlignedAt; Maps)

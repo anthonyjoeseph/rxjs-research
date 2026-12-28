@@ -1,80 +1,79 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- AN OUTER BOUNDARY AGAINST A LANE'S ROWS.  A value's lane subscribes
--- under the value's row, so the boundary, seen as a creator, is fair to
--- the lane wherever it lies (`bd-lane`); and nothing the lane reaches is
--- a mark of the boundary's (`mark-out`).
+-- AN ELABORATED LANE OVERRUNS WHERE ITS CHILD DOES (`lane-over`): `laneˢ`
+-- shares the lane's child in one part, whose body only reads, and shares
+-- nothing in the other.
 module simultaneous.LaneOver where
 
+open import Data.Bool using (Bool; true; false)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
-open import Data.Product using (_,_; proj₁)
-open import Data.Sum using ([_,_]′)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
-open import Relation.Nullary using (¬_)
+open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.Nat using (ℕ; suc; _+_; s≤s; z≤n)
+open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 
-open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import Tree using (Obs; empty; of)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
+open import denotation.EmissionSet using (out; at-out; on-out)
+open import denotation.Laws.Cut using (capprox-is)
+open import denotation.Laws.Reads using (row-is)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonTree using (bdP)
-open import simultaneous.LaneEndSched using (laneX; laneXt)
-open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
-open import simultaneous.TableDen using (Admits; Aligned; dbd)
-open import simultaneous.TableEnv using (EnvR; World; Out; lw; lw*; maps)
-open import simultaneous.TableFair using (BdFair; Fair; LinkedOn)
-open import simultaneous.TablePos using (asRoot; Ren; ⊑-⊕ˡ)
-open import simultaneous.RowOut using (row-out)
-open import simultaneous.MergeCorr using (module MergeCorr)
-open import simultaneous.MergeHeld using (module MergeHeld)
-open import simultaneous.MergeParts using (module MergeParts)
-open import simultaneous.MergeSeats using (module MergeSeats)
-open import simultaneous.TableFlat using (module Flat)
+open import quickcheck.Tabled using (hotOf)
+open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.ListTR using (tr-in)
+open import simultaneous.TableDen using (DenOf; den; den-ex; Admits; admits-ix)
+open import simultaneous.LaneEndSched using (laneL; laneX)
+open import simultaneous.Overrun using (Over; outer; lane)
+open import simultaneous.OverStill using (Still; still)
+open import simultaneous.ShareOver using (module ShareOver)
+open import simultaneous.TablePos using (Ren)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using ()
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; laneˢ; shareˢ; laneSrc; counted; framed; piece)
 
-module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
+-- The frame around a share only reads it.
+piece-still : ∀ {Θ B} k i → Still (piece {Θ = Θ} {B} k i)
+piece-still lanePart  0                   = tt
+piece-still burstPart 0                   = tt
+piece-still lanePart  1                   = tt
+piece-still burstPart 1                   = tt
+piece-still lanePart  2                   = tt
+piece-still burstPart 2                   = tt
+piece-still lanePart  (suc (suc (suc _))) = tt
+piece-still burstPart (suc (suc (suc _))) = tt
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+frame-still : ∀ {Θ B} k → Still (counted (framed {Θ} {B} k))
+frame-still k = tt , piece-still k
 
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; LM; RC; RL; rc-ok; mergeSeat; module LaneRec; st*; val*; st*-val)
-    open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J using (LFair; LS; lx-eq)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J using (lput-xr)
-    private module RO = Rel (Out.rel Os)
+lane-over : ∀ {Γ Δ B} n (ρι : Ren Γ (⊤ ∷ Δ)) (o : Obs Timeline Γ B) {ρ : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) st → Admits D st → ∀ N {b}
+          → Over (3 + N) n (laneˢ (λ k c → laneSrc ρι o k c)) (ρ N) st b
+          → Over (3 + N) n (elab ρι o) (hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (laneL st ⊕ [ ix 1 ]))) ∷ ρ N) (laneX st) b
+lane-over n ρι o {ρ} u D st ad N (outer ())
+lane-over n ρι o {ρ} u D st ad N {b} (lane {a = k} (xq , refl) v) = at k (part-val xq) v
+  where
+    le = s≤s (s≤s (s≤s z≤n))
 
-    -- A value's elaborated lane subscribes under its elaborated value.
-    lane-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
-    lane-val N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
+    -- The other part shares nothing.
+    burst-still : ∀ c → Still (laneSrc ρι o burstPart c)
+    burst-still true  = tt , λ _ → tt
+    burst-still false = tt
 
-    val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ laneX (st* N q)
-    val*-⊑-lane N {q} xo = subst (λ w → val* N q ⊑ laneX w) (sym (lane-val N xo))
-      (⊑-trans (⊑-snoc⁺ (val* N q)) (⊑-⊕ˡ (val* N q ⊕ [ ix 1 ]) (ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]))))
+    -- The parts: the lane's first.
+    part-val : ∀ {q k} → TR (listC (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (ρ N) st) q (out k) → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
+    part-val xq with row-is (capprox-is (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den D N)) (tr-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex D N) (u N) st xq)
+    ... | at-out , _            = inj₁ (refl , refl)
+    ... | on-out at-out , _     = inj₂ refl
+    ... | on-out (on-out ()) , _
 
-    -- THE SOURCE'S BOUNDARY'S PAIR, as the source's record has it.
-    OBd : ℕ → Pos → Pos → Set₁
-    OBd N = BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N)
-
-    BdO : ℕ → Pos → Set
-    BdO N = bdP n s ρ uρ (dbd (lw env)) p N
-
-    -- Fair to a value's lane, over the value's row or not.
-    bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → oM N q (out a) → LFair N q asRoot z z*
-    bd-lane N {z} {z*} {q} bf xo =
-      subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRoot z z*) (lx-eq N xo)
-        (BdFair.below bf (_ , xo , tt , nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))
-
-    -- NO MARK OF THE SOURCE'S LIES IN A LANE'S WORLD.
-    mark-out : ∀ {N z q a} → Mark (BdO N) z → oM N q (out a) → ¬ World ρ N (q ⊕ [ ix 1 ]) z
-    mark-out {N} mk xo = row-out n s uρ (lw env) ad {N} mk xo
+    at : ∀ {q} k → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
+       → Over (3 + N) n (shareˢ (λ c → laneSrc ρι o k c) (counted (framed k))) (ρ N) (q ⊕ [ ix 1 ]) b
+       → Over (3 + N) n (elab ρι o) (hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (laneL st ⊕ [ ix 1 ]))) ∷ ρ N) (laneX st) b
+    at _ (inj₁ (refl , refl)) v with ShareOver.share-over n (λ c → laneSrc ρι o lanePart c) refl u D (laneL st) (admits-ix D 1 (admits-ix D 0 ad)) N (counted (framed lanePart)) v
+    ... | inj₁ w = w
+    ... | inj₂ w = ⊥-elim (still (3 + N) n (counted (framed lanePart)) _ _ le (frame-still lanePart) w)
+    at _ (inj₂ refl) v = ⊥-elim (still (3 + N) n (shareˢ (λ c → laneSrc ρι o burstPart c) (counted (framed burstPart))) (ρ N) _ le (tt , (tt , burst-still) , frame-still burstPart) v)

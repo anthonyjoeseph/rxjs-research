@@ -49,5 +49,8 @@ cut-exact N n o p = let lc = proj₂ (listC-ok N n o tt p) in listC-exact N n o 
 -- WHEREVER FINITELY MANY ROWS PRECEDE, THE MEANING'S ARE LISTED: a cut's
 -- are.  Sealed: consumers read its type, never its body.
 opaque
-  listed : ∀ {A} (o : Obs Timeline [] A) → Listing (enter (⟦ o ⟧ []) root)
-  listed o {q} = transfer (cuts-mean o root (tt , λ ())) listed-ag λ N _ → listed-exact (cut-exact N N o root) q
+  listed-at : ∀ {A} (o : Obs Timeline [] A) p → Ok (Hots []) p → Listing (enter (⟦ o ⟧ []) p)
+  listed-at o p ok {q} = transfer (cuts-mean o p ok) listed-ag λ N _ → listed-exact (cut-exact N N o p) q
+
+listed : ∀ {A} (o : Obs Timeline [] A) → Listing (enter (⟦ o ⟧ []) root)
+listed o = listed-at o root (tt , λ ())

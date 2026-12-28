@@ -38,16 +38,16 @@ open import simultaneous.OwnRows using (Own)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.PosDown using (as-ext; Aside; lvl-sub*)
-open import simultaneous.SrcSeen using (SrcSeen; EndSees)
+open import simultaneous.SrcSeen using (SrcSeen)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; alignedAt-r*; tab-at)
 open import simultaneous.TableEnv using (EnvR; Out; RestAt; lw; lw*; maps)
-open import simultaneous.TableFair using (BdFair; Fair; Good; good; there′; back; beyond; LinkedOn; Parts; Seated; fair-dn; fair-ext)
+open import simultaneous.TableFair using (Fair; Good; good; there′; back; beyond; LinkedOn; Parts; Seated; fair-dn; fair-ext)
 open import simultaneous.TableFlat using (module Flat; module TabRows; ≼-ˡ)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableLayers using (module Layers)
 open import simultaneous.CombTab using (module Combs)
-open import simultaneous.TablePos using (Ahead; ord-ext; ord-back; asRow; asRoot; Linked; Lvl; Order; Ren; Tab; _⊕ˡ_; ⊕-ˡ; apart-ext; cut; linked-r*; lt-up; ord-down; ≺-ˡ)
+open import simultaneous.TablePos using (Ahead; ord-ext; ord-back; asRow; Linked; Lvl; Order; Ren; Tab; _⊕ˡ_; ⊕-ˡ; apart-ext; cut; linked-r*; lt-up; ord-down; ≺-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open TabRows using (endAt; endAt-E; outAt)
 
@@ -342,15 +342,3 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     end-seat N {y} x en l ls l* ls* = end-walk N x en (λ v → Seated (maps env) ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)))
       (RestAt.own-seat Rs N (end-of {N} x en) tt (end-nl N x en) l ls (sub (rB 1)) (ix 1 ∷ ix 0 ∷ last ∷ l* ∷ ls*))
       (λ xs _ _ → SR.own-seat N xs tt (src-nl N xs) l ls (sub Rd) (ix 1 ∷ last ∷ sub (rB 2) ∷ ix 1 ∷ ix 0 ∷ last ∷ l* ∷ ls*))
-
-    -- A pair every source end sees as a creator, and the flatMap's rows.
-    Sees : ℕ → Pos → Pos → Set₁
-    Sees N = EndSees (maps env) ρ N (Ps N) (Rel.φ RO N)
-
-    end-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair (maps env) ρ N p p* (Pc N) (Rel.φ R N) (Rel.Late R N) z z* → Sees N z z*
-           → ∀ {y e} → Pc N y e → End N y → ∀ l ls l* ls* → FairAt N (y ⊕ˡ (l ∷ ls)) (CB.φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*
-    end-bd N {z} {z*} bf sees {y} x en l ls l* ls* = end-walk N x en (λ v → FairAt N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot z z*)
-      (BdFair.below bf (_ , end-of {N} x en , tt , end-nl N x en) l ls (sub (rB 1)) (ix 1 ∷ ix 0 ∷ last ∷ l* ∷ ls*))
-      (λ xs _ _ → sees xs l ls (sub Rd) (ix 1 ∷ last ∷ sub (rB 2) ∷ ix 1 ∷ ix 0 ∷ last ∷ l* ∷ ls*))
-
-    bcorr = λ N ⦃ ok : OkAt Sp N ⦄ → SrcSeen.bcorr-end SS N ⦃ ok ⦄

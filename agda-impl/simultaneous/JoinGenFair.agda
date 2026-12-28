@@ -2,9 +2,8 @@
 
 -- A SEATED JOINER'S ROWS AMONG THE LANES (`GenFair`): whatever subscribes
 -- under a live row of the joiner is seated, sees the joiner's other rows
--- as another part's, and what made each put's instant; the joiner's puts
--- against a creator, its pins' connects against its own rows, and its
--- boundaries' pairs seen as creators.
+-- as another part's, and what made each put's instant; and the joiner's
+-- pins' connects against its own rows.
 --
 -- Each fact is a part's.  Under a row of the source's, the source's other
 -- rows are its record's, and every lane is another part of what
@@ -38,19 +37,15 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.HorizonCorr using (module Inter)
-open import simultaneous.OwnRows using (Own; OwnPut)
-open import simultaneous.SrcSeen using (fewer)
 open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; inst-ˡ)
 open import simultaneous.PosDown using (walk-r; walk₂; past-dn; bh-btw)
 open import simultaneous.TableDen using (Admits; Aligned)
-open import simultaneous.TableFair using (Prior; EnvCut; LinkedOn; Fair; Good; good; there′; back; Seated; roots; BdFair; bdFair; fair-ext; abroad; beyond)
-open import simultaneous.TableEnv using (RestAt; EnvR; EnvTo; EnvFrom; maps; lw; lw*; Out; World)
+open import simultaneous.TableFair using (LinkedOn; Fair; Good; good; there′; back; Seated; roots; fair-ext; abroad; beyond)
+open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeCorr using (dec; skip-out; module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenPin using (module JoinGenPin)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.MergeOrd using (module MergeOrd)
@@ -63,15 +58,12 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
   module GenFair {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J)
-                 (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd) where
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; Under; under₁; under⁺; mkBehind; LKeep; step-good; lput-end; SFair; LParts; lZs; lφ-ext; lzs-sub; kept-row; kept-put; end-nl; lane-see; behind-see; behind-fair; end-sib; clear-map; clear-hand;
       srcZs; srcAt-ˡ; SrcPut; src-put; hand-put; Base; base; Kind; obase; base-one; outer-fair)
-    open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (module Hold; module Pairs)
-    open Pairs Hd using (OX; mkOX; LX; mkLX; queued-fair; module PairBy)
-    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd H using (Ψ; JParts; LRow; Rests; module Rests; module Ordered)
+    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Ψ; JParts; LRow; Rests; module Rests; module Ordered)
 
     module By (Rs : Rests) where
       open Rests Rs
@@ -82,7 +74,6 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       module SO = MergeParts.SeatOrdOf.SeatOrd SO
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
-      module Hd = Hold Hd
 
       -- A value's marker, imaged under its value's image.
       mark-img : ∀ N {b a} → oM N b (out a) → φ′ N (b ⊕ [ ix 0 ]) ≡ RO.φ N b ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ ix 0 ∷ [])
@@ -394,46 +385,6 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
               (trans (inst-ˡ (φ′ N y) (l* ∷ ls*)) (trans (cong instantOf (sym (hand-put N (handAt N xo z lz h) pl))) e*))
 
       ----------------------------------------------------------------------
-      -- A PUT AGAINST A CREATOR (`put-to`, `put-from`).
-      j-put-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo Ψ ρ N z z* → Fair Ψ ρ N p p* asRoot z z* → ∀ {k e l} → TR (Pd op N) k e → Put′ N k l
-               → k ≺ z → l ≺ z* × ¬ l ⊑ z*
-      j-put-to N {z} {z*} ec F {k} {_} {l} x pl lt = by (part (j→ x))
-        where
-          by : Part N k _ → l ≺ z* × ¬ l ⊑ z*
-          by (pmark xb) = ⊥-elim (mark-put N xb pl)
-          by (psrc x₀ _ _) = go (src-put N x₀ pl)
-            where
-              go : SrcPut N k l → l ≺ z* × ¬ l ⊑ z*
-              go (l′ , x₁ , pu , eq , _) = subst (λ v → v ≺ z* × ¬ v ⊑ z*) (sym (trans eq (srcAt-ˡ N l′)))
-                (past-dn {l′} {z*} (srcZs N l′) (SR.put-to N ec (fair-src N F) x₁ pu lt))
-          by (plane xo y ly _ _) = go (lput N xo y ly pl)
-            where
-              go : LPut N xo k l → l ≺ z* × ¬ l ⊑ z*
-              go (l′ , pu , x₁ , refl) = past-dn {l′} {z*} (x₁ ∷ []) (RL′.put-to (RC N xo) N ⦃ rc-ok N xo ⦄ ec (seat-fair N xo F) (rt-tab N xo y) pu lt)
-          by (phand xo y ly _ _ h) = subst (λ v → v ≺ z* × ¬ v ⊑ z*) (sym (hand-put N (handAt N xo y ly h) pl)) (proj₁ (bh-btw T) lt , proj₂ (proj₂ (proj₂ T)))
-            where T = tw-hand N F xo y ly h
-
-      j-put-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N p z → X) → EnvFrom X Ψ ρ N z z* → Fair Ψ ρ N p p* asRoot z z* → ∀ {k e l} → TR (Pd op N) k e → Put′ N k l
-                 → l ≺ z* → Prior k z ⊎ X
-      j-put-from N {X} {z} {z*} nw ec F {k} {_} {l} x pl lt = by (part (j→ x))
-        where
-          by : Part N k _ → Prior k z ⊎ X
-          by (pmark xb) = ⊥-elim (mark-put N xb pl)
-          by (psrc x₀ _ _) = go (src-put N x₀ pl)
-            where
-              go : SrcPut N k l → Prior k z ⊎ X
-              go (l′ , x₁ , pu , eq , _) = SR.put-from N nw ec (fair-src N F) x₁ pu
-                (≼-≺-≺ {l′} {l} {z*} (⊑-≼ (subst (l′ ⊑_) (sym (trans eq (srcAt-ˡ N l′))) (⊑-⊕ˡ l′ (srcZs N l′)))) lt)
-          by (plane xo y ly _ _) = go (lput N xo y ly pl)
-            where
-              go : LPut N xo k l → Prior k z ⊎ X
-              go (l′ , pu , x₁ , refl) =
-                RL′.put-from (RC N xo) N ⦃ rc-ok N xo ⦄ (λ w → nw (nest⁼ (seat-world N xo) w)) ec (seat-fair N xo F) (rt-tab N xo y) pu
-                  (≼-≺-≺ {l′} {l′ ⊕ [ x₁ ]} {z*} (⊑-≼ (⊑-snoc⁺ l′)) lt)
-          by (phand xo y ly _ _ h) = inj₁ (proj₂ (bh-btw T) (subst (_≺ z*) (hand-put N (handAt N xo y ly h) pl) lt) , proj₁ (proj₂ (proj₂ T)))
-            where T = tw-hand N F xo y ly h
-
-      ----------------------------------------------------------------------
       -- THE JOINER'S OWN ROWS AGAINST ITS PINS' CONNECTS (`pin-own`).
 
       pin-own-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′ y e} (xo : oM N q (out a)) → RT N xo k (pin r)
@@ -494,61 +445,3 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                           (≼-trans {laneX (RS* N xo′)} {φL (RC N xo′) c} {φL (RC N xo′) c ⊕ˡ (lZs (RC N xo′) c ++ ix 0 ∷ [])}
                             (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo′))) ⦃ rc-ok N xo′ ⦄ (rt-tab N xo′ z) tt (end-nl N xo′ z lz))
                             (⊑-≼ (⊑-⊕ˡ (φL (RC N xo′) c) (lZs (RC N xo′) c ++ ix 0 ∷ [])))))
-
-      ----------------------------------------------------------------------
-      -- THE JOINER'S PAIRS SEEN AS CREATORS (`bcorr-env`): an outer pair is
-      -- fair to each lane as the source's; a lane's to another's rows as one
-      -- lane is another part of the other, or, the other queued under its
-      -- end, as the lane's pairs are seen under its rows.
-
-      JXj : ℕ → Pos → Pos → Set₁
-      JXj N z z* = EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (Pd op N)) (φ′ N) (Late′ N) z z*
-
-      jx-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → OX N z z* → JXj N z z*
-      jx-outer N {z} {z*} (mkOX ec bf) = ec , bdFair
-        (λ (_ , x , un , nl) → under-row N (λ w w* → Fair Ψ ρ N w w* asRoot z z*) (λ x₀ u₀ nl₀ → BdFair.below bf (_ , x₀ , u₀ , nl₀))
-          (λ xo y u₀ nl₀ → lane-see N xo y u₀ nl₀ (Hd.o-fair N bf xo)) x un nl)
-        (λ F H → BdFair.ords bf (fair-src N F) H)
-        (λ G → BdFair.apart bf (good (fair-src N (there′ G)) (fair-ext {u = p} [] (ix 1 ∷ _ ∷ _ ∷ ix 1 ∷ []) (back G)) (beyond G)))
-
-      jx-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a z z*} (xo : oM N q (out a)) → LX N xo z z* → JXj N z z*
-      jx-lane N {q} {a} {z} {z*} xo (mkLX ec bf) = ec , bdFair (λ (_ , x , un , nl) → at x un nl (part (j→ x)))
-        (λ F H → BdFair.ords bf (seat-fair N xo F) H) (λ G → BdFair.apart bf (good (seat-fair N xo (there′ G)) (seat-back N xo G) (beyond G)))
-        where
-          At : Pos → Set₁
-          At y = ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot z z*
-
-          at : ∀ {y e} → TR (Pd op N) y e → Unpinned e → ¬ Late′ N y → Part N y e → At y
-          at x un nl (pmark xb) l ls l* ls* = BdFair.apart bf (mark-good N xo xb l ls l* ls*)
-          at {y} x un nl (psrc x₀ ne u₀) l ls =
-            walk-r (λ w* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) w* asRoot z z*) (srcZs N (RO.φ N y)) (src-img N x₀ ne (u₀ un))
-              (λ h t → BdFair.apart bf (src-good N xo x₀ ne (u₀ un) (λ lt → nl (src-late← x₀ lt)) l ls h t))
-          at {y} x un nl (plane {q′} xo′ y′ ly′ ee nh) = dec (q′ ≟ᵖ q) own other
-            where
-              u₀ = unp₀ ee un
-              own : q′ ≡ q → At y
-              own eq l ls = let (y″ , ly″) = sameL N xo xo′ eq y′ in
-                walk-r (λ w* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) w* asRoot z z*) (lZs (RC N xo) y) (lane-img N xo y″ ly″)
-                  (BdFair.below bf (_ , rt-tab N xo y″ , u₀ , lane-nl xo y″ ly″ nl) l ls)
-              other : ¬ q′ ≡ q → At y
-              other ne = by (row-good N xo xo′ ne y′ ly′ nh u₀ nl)
-                where
-                  by : Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))) → At y
-                  by (inj₁ U) = row-see N xo′ y′ ly′ u₀ nl (queued-fair N xo xo′ U bf)
-                  by (inj₂ G) l ls l* ls* = BdFair.apart bf (G l ls l* ls*)
-          at {y} x un nl (phand {q′} {c = c} xo′ y′ ly′ _ _ h) = dec (q′ ≟ᵖ q) own other
-            where
-              own : q′ ≡ q → At y
-              own eq l ls = let (y″ , ly″) = sameL N xo xo′ eq y′ in
-                walk-r (λ w* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) w* asRoot z z*) (lZs (RC N xo) c ++ ix 0 ∷ []) (hand-img N xo y″ h)
-                  (BdFair.below bf (_ , rt-tab N xo y″ , tt , end-nl N xo y″ ly″) (ix 0) (l ∷ ls))
-              other : ¬ q′ ≡ q → At y
-              other ne = by (hand-good N xo xo′ ne y′ ly′ h)
-                where
-                  by : Under N xo′ xo ⊎ (∀ l ls l* ls* → LGood N xo (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))) → At y
-                  by (inj₁ U) = hand-see N xo′ y′ ly′ h (queued-fair N xo xo′ U bf)
-                  by (inj₂ G) l ls l* ls* = BdFair.apart bf (G l ls l* ls*)
-
-      j-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (jbd* op N)
-                                                     (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (Pd op N)) (φ′ N) (Late′ N) z z*)
-      j-bcorr-env N = fewer (PairBy.bcorrX H N _ (λ {z} {z*} → jx-outer N {z} {z*}) (λ {q} {a} {z} {z*} xo → jx-lane N {q} {a} {z} {z*} xo))

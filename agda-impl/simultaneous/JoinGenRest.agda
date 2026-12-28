@@ -17,7 +17,6 @@
 module simultaneous.JoinGenRest where
 
 open import Data.Bool using (T; true; false)
-open import Level using (Lift)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -55,7 +54,6 @@ open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.MergeCorr using (dec)
-open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenPin using (module JoinGenPin)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.Modulus using (ticks)
@@ -71,8 +69,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
   module GenRest {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J)
-                 (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd) where
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; Under; lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; lp-row; lp-put; kept-row; kept-put;
@@ -420,7 +417,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             fr = proj₁ (proj₂ L)
 
       j-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-             → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤ (λ _ _ → Lift _ ⊥)) (TR (Pd op N)) q q*
+             → Alike (hotMap (φ′ N) (λ k l → Put′ N k l × Σ _ λ e′ → TR (Q′ N) l e′) (Late′ N) ⊤) (TR (Pd op N)) q q*
       j-seen N al′ ct qp = alike (λ x un nl → Seen.row N al′ ct qp (j→ x) un nl) (λ x pl → Seen.put N al′ ct qp (part (j→ x)) (proj₁ pl))
         (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Side.after (pd-side op) {N} x) eq))
 

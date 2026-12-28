@@ -39,7 +39,7 @@ open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; φ≡)
+open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
 open import simultaneous.TableDen using (Admits; Aligned)

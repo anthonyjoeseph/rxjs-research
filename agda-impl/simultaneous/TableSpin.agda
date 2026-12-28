@@ -105,18 +105,18 @@ module SpinTab {A : Set} (p p* : Pos) where
   rel′ S S* le = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; side = S ; side* = S*
-    ; over = λ { _ refl → p , refl , le }
+    ; over = λ { N refl → p , refl , le N }
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
-spin-tab : ∀ {A} p p* → Side {A} (λ N → just (spinRows (3 + N) p ⊣ false)) p → Side {IE A} (λ N → just (spinRows (3 + N) p* ⊣ false)) p* → tick p ≤ tick p*
-         → ∀ {Sp} → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) (λ _ → _≡ p) (λ _ → _≡ p*) p p*
+spin-tab : ∀ {A} p p* → Side {A} (λ N → just (spinRows (3 + N) p ⊣ false)) p → Side {IE A} (λ N → just (spinRows (3 + N) p* ⊣ false)) p*
+         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) (λ _ → _≡ p) (λ _ → _≡ p*) p p*
 spin-tab p p* = SpinTab.rel′ p p*
 
 -- THE SPIN'S ORDER FACTS: each tick a step of the subscription's burst,
 -- imaged at the same step.
-spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S* le
-           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* S S* le {Sp})
-spin-order {A = A} Ψ ρ p p* S S* le {Sp} = burst-rest p p* Ψ ρ (spin-tab p p* S S* le) (λ N x → rows N x) (λ _ ())
+spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S* {Sp} le
+           → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* S S* {Sp} le)
+spin-order {A = A} Ψ ρ p p* S S* {Sp} le = burst-rest p p* Ψ ρ (spin-tab p p* S S* le) (λ N x → rows N x) (λ _ ())
   where
     open SpinTab {A} p p* using (P; φ′; φ-ix)
 

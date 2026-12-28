@@ -27,19 +27,15 @@ open import denotation.Laws.Modulus using (≼-trans; ≼-refl; ≺-trans; ≺-e
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev; Corr; Stable; PinPull; rel-pull; rel-put-pull)
+open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Overs)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonCorr using (module Inter; module SubX)
-open import simultaneous.OwnRows using (Own; OwnPut; _∪²_)
-open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; DenOf; Admits; dbd; tab-func; tab-at)
-open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; Run; Run*; _⊕ˡ_)
+open import simultaneous.TableDen using (Aligned; DenOf; Admits; tab-func; tab-at)
+open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
-open import simultaneous.HorizonTree using (bd; bdP; module FlatW)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.LayerGrow using (PlacedRow)
@@ -58,20 +54,13 @@ open import simultaneous.SharePin using (module SharePin)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.SrcSteps using (src-seen)
 open import simultaneous.TableClose using (module Closer)
-open import simultaneous.CloseRest using (module CloseRest)
-open import simultaneous.ShareHangs using (module ShareHangs)
-open import simultaneous.SrcSeen using (SrcShown)
+open import simultaneous.Overrun using (outer)
+open import simultaneous.ShareOver using (module ShareOver)
 open import simultaneous.TableEnv using (rel-pre)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←)
 open import simultaneous.TableKit using (M; ends)
 open import simultaneous.TablePos using (inst-ˡ; ord-ext)
 open import Data.List.Relation.Unary.Any using (any?)
-
--- An elaborated program's own facts, said of any program: at a concrete
--- one, two spellings of its table are told alike by running it.
-module ElabSide {Γ Δ A} n (ρι : Ren Γ Δ) (o : Obs Timeline Γ A) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) p (a : Admits D p) where
-  elab-side : Side (Tab* n ρι o ρ* p) (bd n (elab ρι o) ρ* uρ* (dbd D) p) p
-  elab-side = tab-side false n (elab ρι o) ρ* uρ* D p a
 
 module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -86,18 +75,10 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
   module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    -- The flatMap's own hangs, which the layers inside carry already, and
-    -- the closer's.
-    sr-bd cz-bd* : ℕ → Pos → Set
-    cz-bd* = CloseTab.cz-bd* op Os Ls al lk
-    sr-bd = bdP n (flatMap op f s) ρ uρ (dbd (lw env)) p
-
-    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) sr-bd cz-bd* p c₃
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) (Run n (flatMap op f s) ρ p) (Run n (body op) ρ*h c₃) p c₃
     R = CloseTab.rel′ op Os Ls al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
-    open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (share-keeps; share-only; src-keeps)
-    module CR = CloseRest.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
     open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk using (src-past; src-before)
 
     P′ Q′ Q″ : ℕ → _
@@ -214,109 +195,22 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
     sr-corr N = Grow.corr N
 
-    -- THE SHARE'S HANGS: the share returns the source's pins the layers
-    -- inside lack, so its plain side is the flatMap itself, hanging as
-    -- its tree does; its elaborated side wraps the body and the trigger.
-    sr-bd* : ℕ → Pos → Set
-    sr-bd* = bd n (elab ρι (flatMap op f s)) ρ* uρ* (dbd (lw* env)) p*
-
-    -- Each partner pair cuts every hot in scope alike, and is seen as the
-    -- flatMap's rows are: the closer's pairs, which order the source's
-    -- pins too (`CloseRest`), the share hanging where the closer does.
-    sr-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (sr-bd N) (sr-bd* N)
-                                       (λ z z* → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
-    sr-bcorr-env N = SubX.restrict row put (λ b → b) (λ b → b) share-keeps share-only (Inter.weakenX _ _ _ _ _ fewer-rows (CR.carried N))
-      where
-        row : ∀ {k} → Own (TR (P′ N)) (Late′ N) k → Own (TR (Pd op N)) (Rel.Late R N) k
-        row (e , x , un , nl) = e , pd-keep {op} {N} x un , un , nl-pd x un nl
-
-        put : ∀ {k l} → OwnPut (TR (P′ N)) (Put′ N) k l → (OwnPut (TR (Pd op N)) (Rel.Put R N) ∪² SrcPut N) k l
-        put ((e , x) , inj₁ (pu , w)) = inj₁ ((e , row-pd x w) , pu)
-        put (_ , inj₂ sp)             = inj₂ sp
-
-        fewer-rows : ∀ {z z*} → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (Pd op N)) (φ′ N) (Rel.Late R N) z z*
-                   → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*
-        fewer-rows (ec , bf) = ec , bdFair (λ o → BdFair.below bf (row o)) (BdFair.ords bf) (BdFair.apart bf)
-
-    -- THE SHARE'S HANGS ACROSS CUTS: a row of the body's settles as the
-    -- closer's does, a source pin as the source's, each hanging only where
-    -- the share does.
-    sr-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (sr-bd) sr-bd*
-    sr-stable = record { pull = pull ; put-pull = put-pull ; pin-pull = pin-pull }
-      where
-        RO = Out.rel Os
-
-        -- What lies before the share's hangs lies before the closer's and
-        -- the source's.
-        body-clear : ∀ {N l} → Cuts.Clear (λ M → TR (Q′ M)) sr-bd* N l → Cuts.Clear (λ M → TR (Q″ M)) (cz-bd*) N l
-        body-clear cl b = cl (share-keeps b)
-
-        src-hang* : ∀ {N b g} → Rel.Bd* RO N b g → sr-bd* N b g
-        src-hang* b = src-keeps b
-
-        src-hang : ∀ {N b g} → Rel.Bd RO N b g → sr-bd N b g
-        src-hang b = FlatW.ownB (src-jbd op b)
-
-        pull : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ Late′ N′ k
-             → Cuts.Clear (λ M → TR (Q′ M)) sr-bd* N (φ′ N′ k) → TR (P′ N) k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k
-        pull {N} {N′} {k} le x un nl cl =
-          let (x₀ , nl₀ , eq , _) = rel-pull R le (pd-keep {op} {N′} x un) un (nl-pd x un nl) (λ {b} {g} → body-clear {N} {φ′ N′ k} (λ {b} {g} → cl {b} {g}) {b} {g}) in
-          pd-sub {op} {N} x₀ , (λ lt → nl₀ (proj₂ lt)) , eq
-
-        put-pull : ∀ {N N′ k e l} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Put′ N′ k l → Cuts.Clear (λ M → TR (Q′ M)) sr-bd* N l
-                 → Σ (Ev B) (TR (P′ N) k) × Put′ N k l × (Late′ N′ k → Late′ N k)
-        put-pull {N} {l = l} le x (inj₁ (pu , w)) cl =
-          let (x₀ , pu₀ , _ , lt) = rel-put-pull R le (row-pd x w) pu (λ {b} {g} → body-clear {N} {l} (λ {b} {g} → cl {b} {g}) {b} {g}) in
-          (_ , pd-sub {op} {N} x₀) , inj₁ (pu₀ , _ , x₀) , λ late → (_ , x₀) , lt (proj₂ late)
-        put-pull {N} {N′} {k} le x (inj₂ ((r , xs) , l′ , pu , refl , e″ , y)) cl =
-          (_ , src-show op xs₀) , inj₂ ((r , xs₀) , l′ , proj₁ (proj₂ pr) , refl , e″ , proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* RO) {N} {l′} (λ {b} {g} → cs {b} {g}) le) {l′} {e″} (≼-refl {l′})) y)
-            , λ late → ⊥-elim (unpin-src late)
-          where
-            cs : Cuts.Clear (λ M → TR (Tab* n (wk ρι) s ρ*s sp* M)) (Rel.Bd* RO) N l′
-            cs {b} bd = ≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b} (≺-ext l′ []) (cl (src-hang* bd))
-
-            pr = rel-put-pull RO le xs pu (λ {b} {g} → cs {b} {g})
-            xs₀ = proj₁ pr
-
-            -- the body shows no row at a source's pin
-            unpin-src : ¬ Late′ N′ k
-            unpin-src ((e₀ , x₀) , _) = unpin-pin (srcPins N′) (P′ N′) (subst (TR (Pd op N′) k) (tab-func n (flatMap op f s) uρ (lw env) ad {N′} (pd-sub {op} {N′} x₀) (src-show op xs)) x₀) (src-pk← xs)
-
-        pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ (sr-bd) sr-bd*
-        pin-pull {N} {N′} {l = l} {r*} le x (inj₁ (pu@(_ , _ , refl , _ , yb) , w)) y c c* hc =
-          let (x₀ , pu₀) = Stable.pin-pull (Rel.stable R) le (row-pd x w) pu (sr-row yb y) (λ {b} {g} → c {b} {g})
-                             (λ {b} {g} → body-clear {N} {r*} (λ {b} {g} → c* {b} {g}) {b} {g}) (λ {b} bd → hc {b} (share-keeps bd)) in
-          pd-sub {op} {N} x₀ , inj₁ (pu₀ , _ , x₀)
-        pin-pull {N} {N′} {k} {r} {r* = r*} le x (inj₂ ((r′ , xs) , l′ , pu , refl , e″ , yw)) y c c* hc = placed (tab-func n (flatMap op f s) uρ (lw env) ad {N′} (src-show op xs) x)
-          where
-            ys : TR (Tab* n (wk ρι) s ρ*s sp* N′) l′ (pin r*)
-            ys = src-pin yw y
-
-            held-c : Cuts.HeldClear (λ M → TR (Tab* n (wk ρι) s ρ*s sp* M)) (Rel.Bd* RO) N r* l′
-            held-c {b} bd = ≺-trans {l′} {l′ ⊕ [ ix 0 ]} {b} (≺-ext l′ []) (hc (src-hang* bd))
-
-            clear-c : Cuts.Clear (λ M → TR (Tab* n (wk ρι) s ρ*s sp* M)) (Rel.Bd* RO) N r*
-            clear-c bd = c* (src-hang* bd)
-
-            placed : _≡_ {A = Ev B} (pin r′) (pin r) → TR (P′ N) k (pin r) × Put′ N k (l′ ⊕ [ ix 0 ])
-            placed refl =
-              let (xs₀ , pu₀) = Stable.pin-pull (Rel.stable RO) le xs pu ys (λ bd → c (src-hang bd)) (λ {b} {g} → clear-c {b} {g}) (λ {b} → held-c {b}) in
-              src-show op xs₀ , inj₂ ((r′ , xs₀) , l′ , pu₀ , refl , pin r* , proj₂ (Cuts.Bounded.fwd-pin (Rel.bounded* RO) {N} {r*} {l′} (λ {b} {g} → clear-c {b} {g}) (λ {b} → held-c {b}) le {l′} (≼-refl {l′})) ys)
-
-    sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (sr-bd N) (sr-bd* N)
-    sr-bcorr N = Inter.forget _ _ _ _ _ (sr-bcorr-env N)
+    -- WHERE THE SHARE OVERRUNS, the source does, at its one subscription,
+    -- or the body.
+    opaque
+      unfolding tt-tab uρ*s sh-tab
+      sr-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run* n ρι (flatMap op f s) ρ* p* N)
+      sr-over N {b*} v = [ (λ w → from (Rel.over (Out.rel Os) N w)) , (λ w → Rel.over R N w) ]′
+                      (ShareOver.share-over n (srcLane ρι s) refl uρ* (lw* env) p* ad* N (body op) v)
+        where
+          from : (Σ Pos λ b → Run n s ρ p N b × tick b ≤ tick b*) → Σ Pos λ b → Run n (flatMap op f s) ρ p N b × tick b ≤ tick b*
+          from (b , w , le) = b , outer w , le
 
     -- The closer's images lie past the share, two labels up.
     sr-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → p* ≼ φ′ N k
     sr-after-φ {N} {k} x u nl = ≼-trans {p*} {c₃} {φ′ N k} (≼-ˡ p* (ix 0 ∷ ix 0 ∷ [])) (Rel.after-φ R (pd-keep {op} {N} x u) u (nl-pd x u nl))
 
-    sr-side : Side P′ sr-bd p
-    sr-side = tab-side true n (flatMap op f s) ρ uρ (lw env) p ad
-
-    sr-side* : Side Q′ sr-bd* p*
-    sr-side* = ES.elab-side where module ES = ElabSide n ρι (flatMap op f s) ρ* uρ* (lw* env) p* ad*
-
-    rel′ : Rel Sp P′ Q′ sr-bd sr-bd* p p*
+    rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run* n ρι (flatMap op f s) ρ* p*) p p*
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; side = sr-side ; side* = sr-side*
-      ; bcorr = sr-bcorr ; stable = sr-stable ; after-φ = sr-after-φ }
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; side = tab-side n (flatMap op f s) ρ uρ (lw env) p ad
+      ; side* = tab-side n (elab ρι (flatMap op f s)) ρ* uρ* (lw* env) p* ad* ; over = sr-over ; after-φ = sr-after-φ }

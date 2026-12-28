@@ -15,7 +15,7 @@ open import Data.Bool using (T?)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
@@ -23,23 +23,18 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Events using (<ᵖ-part)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≼-≺-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; ⊑-snoc; ⊑-snoc⁺; inside-⊑; ⊑-refl; ⊑-≼; ⊕-cancelˡ)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≼-or-≻; ≼-split)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; ⊑-snoc; ⊑-snoc⁺; inside-⊑; ⊑-refl; ⊕-cancelˡ)
 open import denotation.Position using (Pos; Label; ix; sub; last; cascade; inside; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself; laned; within)
 open import simultaneous.MadeOrd using (tw→)
-open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; bh-btw; lane-dn; past-dn; tw-as; two-off)
+open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; tw-as; two-off)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableEnv using (EnvFrom; EnvTo; from-put; to-put)
 open import simultaneous.TableKit using (Rows)
-open import simultaneous.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; PartsOf; Prior; Reads; Seated;
-  abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over;
-  fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hangs;
-  hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes;
-  puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under; watch; wcut)
+open import simultaneous.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; PartsOf; Reads; Seated; abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over; fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes; puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under)
 open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; ⊑-⊕ˡ; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
   linked-l*; linked-r*; ord-down; twin-ext; twin-sym; ψ; ⊕ˡ-⊕; ⊕ˡ-++)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -208,7 +203,7 @@ module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
   row-to r F = fair-to (λ G → read-twin G r) (read-twin F r) F
 
   row-abroad : ∀ {y m} → Row y m → Abroad Ψ ρ N y m
-  row-abroad r = mkAbroad (λ j h → row-to r (watch S j h)) (λ j c e e* → row-to r (proj₂ (hots S j c) e e*))
+  row-abroad r = mkAbroad (λ j c e e* → row-to r (proj₂ (hots S j c) e e*))
     (λ j c j′ {k} {x} {ys} {x*} {ys*} lv e e* → row-to r (lanes S j c j′ {k} {x} {ys} {x*} {ys*} lv e e*))
 
   -- A row's place among the hots' rows, both ways.
@@ -238,7 +233,7 @@ module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
   row-seat (gone ws _ refl refl) _ _ = seat-dn [ last ] ws S
   row-seat {y} {m} r@(laned {h} ws (lv , refl) refl refl _) cl si = seated cl il (read-makers shown Fq Ab r)
     (λ j c → proj₁ (hots S j c) , makers Ab j c) (readers Ab) (λ j {k} → Set-in.above si j {k}) (cued S)
-    (λ j {k} {e} {v} {ys} → Set-in.alive si j {k} {e} {v} {ys}) (hangs Ab) (wcut S)
+    (λ j {k} {e} {v} {ys} → Set-in.alive si j {k} {e} {v} {ys})
     where
       Ab : Abroad Ψ ρ N y m
       Ab = row-abroad r
@@ -254,19 +249,6 @@ module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
   row-made r (gone ws _ refl refl) e e* = row-to r (roots S (trans (sym (inst-⊕ q _)) e) (trans (sym (inst-ˡ q* ws)) e*))
   row-made r (laned {h} {h*} ws c refl refl _) e e* =
     makers (row-abroad r) i (hidden c) (trans (sym (inst-⊕ h _)) e) (trans (sym (inst-ˡ h* (sub q* ∷ ws))) e*)
-
-  -- A HOT CUT ALIKE CUTS ITS READER'S PUTS SO, each way.
-  put-to : ∀ {z z*} → EnvTo Ψ ρ N z z* → Fair Ψ ρ N q q* asRoot z z* → ∀ {y l} → Put y l → y ≺ z → Prior l z*
-  put-to {z} {z*} ec F (gone ws _ refl refl) lt =
-    past-dn {q*} {z*} ws (proj₁ (bh-btw {z} {z*} {q} {q*} (fair-ord F)) (≺-trans {q} {q ⊕ [ last ]} {z} (≺-ext q []) lt) , proj₂ (proj₂ (proj₂ (fair-ord F))))
-  put-to {z} {z*} ec F (laned {h} {h*} ws c refl refl _) lt =
-    past-dn {h*} {z*} (sub q* ∷ ws) (to-put Ψ ρ N ec i c (≺-trans {h} {h ⊕ [ sub q ]} {z} (≺-ext h []) lt))
-
-  put-from : ∀ {W z z*} → EnvFrom W Ψ ρ N z z* → Fair Ψ ρ N q q* asRoot z z* → ∀ {y l} → Put y l → l ≺ z* → Prior y z ⊎ W
-  put-from {W} {z} {z*} ec F (gone ws _ refl refl) lt =
-    inj₁ (past-dn {q} {z} [ last ] (proj₂ (bh-btw {z} {z*} {q} {q*} (fair-ord F)) (≼-≺-≺ {q*} {q* ⊕ˡ ws} {z*} (⊑-≼ (⊑-⊕ˡ q* ws)) lt) , proj₁ (proj₂ (proj₂ (fair-ord F)))))
-  put-from {W} {z} {z*} ec F (laned {h} {h*} ws c refl refl _) lt =
-    [ (λ pr → inj₁ (past-dn {h} {z} [ sub q ] pr)) , inj₂ ]′ (from-put Ψ ρ N ec i c (≼-≺-≺ {h*} {h* ⊕ˡ (sub q* ∷ ws)} {z*} (⊑-≼ (⊑-⊕ˡ h* (sub q* ∷ ws))) lt))
 
 ------------------------------------------------------------------------
 -- A reader's record

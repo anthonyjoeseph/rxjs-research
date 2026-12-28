@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE EXHAUST'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
+-- THE EXHAUST'S CORE: its joiner and how it closes, for `simultaneous.TableJoin`.
 module simultaneous.TableExhaust where
 
 open import Data.List using ([_]; []; filter)
@@ -27,10 +27,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)
-open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; upto)
+open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺)
 open import simultaneous.JoinLanes using (module JoinJ)
-open import simultaneous.CutParts using (ex-tr→; ex-tr←)
-open JoinBd using (outerB; laneB; laneH)
+open import simultaneous.CutParts using (ex-tr→; ex-tr←; ex-run→; ex-run←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
@@ -50,10 +49,8 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinMerge using (module JoinMerge)
-open import simultaneous.JoinSettle using (module JoinSettle)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
-open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -355,31 +352,16 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- no lane is cut off on either side.
     module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
-    module ER = ExhaustRuns B.oM* B.LM*
+    exCl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) exJ
+    exCl = record
+      { done-src = λ N {c} → XD.done-src N {c}
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c}
+      ; seats = λ { N (xo* , r* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ N xo* in q , a , xo , ea , es , (xo ,
+                  ex-run← n f s uρ p {N} (ex-runs← N xo (subst (XRun* N) eq (ex-run→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} r*))) , refl) } }
 
-    exH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ
-    exH = record
-      { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
-      ; off*-up = λ _ ()
-      ; cut→ = λ N _ _ _ _ _ () ; cut← = λ N _ _ _ _ _ ()
-      ; done-src = λ N {c} → XD.done-src N {c}
-      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c} }
-
-    -- WHAT THE EXHAUST OWES ACROSS CUTS: two cuts
-    -- agreeing up to a row on the outer and on every lane run the same
-    -- lanes there (`ExhaustRuns`), and none is cut off.
-    owes : JoinSettle.Plain.Owes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ
-    owes = record
-      { runs-agree* = λ oa la qz → ER.runs→ oa (λ x r yz _ → upto (la x r (λ ())) yz) qz , ER.runs← oa (λ x r yz _ → upto (la x r (λ ())) yz) qz
-      ; cuts-agree* = λ _ _ → (λ c → c) , (λ c → c)
-      ; cuts-agree = λ _ _ c → c
-      ; off? = λ _ _ _ → no (λ ())
-      ; kept-pull = λ { _ _ _ _ _ _ _ () _ _ } }
-
-    -- Over abstract hangs: the concrete ones exhaust the heap.
-    exhaust-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ H
-        (JoinSettle.Plain.On.Settle.settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ H owes (λ _ _ _ _ _ _ ()))
+    -- Over an abstract record: the concrete one exhausts the heap.
+    exhaust-by = λ (Cl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ Cl
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Os
-  exhaust-joined Os Ls al lk = ExhaustTab.exhaust-by Os Ls al lk (ExhaustTab.exH Os Ls al lk)
+  exhaust-joined Os Ls al lk = ExhaustTab.exhaust-by Os Ls al lk (ExhaustTab.exCl Os Ls al lk)

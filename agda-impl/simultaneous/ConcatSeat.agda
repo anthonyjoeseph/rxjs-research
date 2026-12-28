@@ -50,7 +50,6 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (Same)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Tab; Order)
 open import simultaneous.TableDen using (tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Admits; Aligned)

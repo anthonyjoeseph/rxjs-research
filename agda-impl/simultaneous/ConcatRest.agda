@@ -27,13 +27,11 @@ open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.ConcatJoin using (module ConcatJoin)
 open import simultaneous.ConcatChain using (module ConcatChain)
-open import simultaneous.ConcatPair using (module ConcatPair)
 open import simultaneous.ConcatOrd using (module ConcatOrd)
 open import simultaneous.SeatChain using (module SeatChain)
 open import simultaneous.SeatChainRest using (module SeatChainRest)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
-open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
 module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -46,15 +44,14 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- its order facts, over any seating, joiner, order and pair.
   module Chaining {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                   (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO)
-                  (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd) where
+                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; module Seating)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (RT; RS; Hand)
 
     rests : (∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SeatChain.Over.Chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (Seating.plain Sg) N xo)
           → (∀ N {q a q′ a′ q₁ a₁ c} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} {xo₁ : oM N q₁ (out a₁)}
              → RT N xo₁ c end → Hand N c → RS N xo ≡ c ⊕ [ ix 1 ] → RS N xo′ ≡ c ⊕ [ ix 1 ] → q ≡ q′)
-          → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Hd H
+          → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO
     rests ch one = record
       { seat-fair = λ N ⦃ ok ⦄ {q} {a} xo {b} {u} {u*} → SeatChainRest.Over.chain-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) {b} {u} {u*}
       ; seat-seen = λ N ⦃ ok ⦄ {q} {q*} al′ ct qp xo → SeatChainRest.Over.chain-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ {q} {q*} al′ ct qp (ch N ⦃ ok ⦄ xo)
@@ -72,9 +69,7 @@ module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
                    (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
                    (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-                   (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-                   (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
     rests = Chaining.rests Os Ls al lk
       (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatPair.Pair.hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatPair.Pair.hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatChain.Chains.cc-chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatChain.Chains.cc-chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
       (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → ConcatChain.Chains.cc-hand-one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})

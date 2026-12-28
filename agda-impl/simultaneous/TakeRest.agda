@@ -45,11 +45,10 @@ open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Orde
 open import simultaneous.PosDown using (down; pl-sub*; past-dn; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TakeKit using (Lab; lab; snoc-≺)
-open import simultaneous.TableFair using (Fair; fair; clears; Seated; seat-lanes; seat-at; roots; Parts; BdFair; bdFair; EnvCut; Live;
-  Prior; fair-ext)
-open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; EnvTo; EnvFrom; World; flat-ap; img-row; shown-un)
+open import simultaneous.TableFair using (Fair; fair; clears; Seated; seat-lanes; seat-at; roots; Parts; Live; fair-ext)
+open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; World; flat-ap; img-row; shown-un)
 open import simultaneous.TableFlat using (≼-ˡ)
-open import simultaneous.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
+open import simultaneous.TableTake using (Taken; take-tab; module TakeTab; module TakeRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
 

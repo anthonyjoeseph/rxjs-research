@@ -11,13 +11,14 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_)
+open import Data.Empty using (⊥-elim)
+open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp)
+open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; _≼_)
@@ -26,14 +27,11 @@ open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr; stable-over)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonCorr using (module Inter; module Wrap)
-open import simultaneous.OwnRows using (Own; OwnPut)
-open import simultaneous.TablePos using (Ren)
+open import simultaneous.TablePos using (Ren; Run)
 open import simultaneous.TableDen using (Aligned; Admits)
-open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
+open import simultaneous.TableFair using (LinkedOn; linked-on; Fair; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 
@@ -47,8 +45,10 @@ open import Data.Sum using () renaming (map₁ to ⊎-map₁)
 open import simultaneous.LayerGrow using (re-anchor)
 open import simultaneous.PlaceNear using (near)
 open import simultaneous.ShareRows using (module ShareRows)
-open import simultaneous.ShareHangs using (module ShareHangs)
-open import simultaneous.TableLayers using (module Layers; tbd)
+open import simultaneous.TableLayers using (module Layers)
+open import simultaneous.Overrun using (Over; source; body)
+open import simultaneous.OverStill using (still)
+open import simultaneous.LayerOver using (closer-still)
 open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (inst-ˡ)
 
@@ -56,7 +56,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* renaming (body to cbody)
   open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (cl-σ)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
@@ -65,20 +65,14 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- shown as they are; the closer, that connect's source, shows only
   -- pins and skips.
   module CloseTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    -- The combined run's hangs.
-    cb-bd cb-bd* : ℕ → Pos → Set
-    cb-bd  = CombTab.cb-bd op Os Ls al lk
-    cb-bd* = CombTab.cb-bd* op Os Ls al lk
-
-    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) cb-bd cb-bd* p c₂
+    R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) (Run n (flatMap op f s) ρ p) (Run n (inner op) ρ*c c₂) p c₂
     R = CombTab.rel′ op Os Ls al lk
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
-    open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (close-keeps; close-only)
 
     P′ Q′ : ℕ → _
     P′ = Pd op
-    Q′ = λ N → listC (3 + N) n (body op) (ρ*h N) c₃
+    Q′ = λ N → listC (3 + N) n (cbody op) (ρ*h N) c₃
 
     φ′ : ℕ → Pos → Pos
     φ′ = Rel.φ R
@@ -112,27 +106,18 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             at _  (inj₁ eq)           = inj₁ (inj₁ (trans (inst-ˡ k (ix 0 ∷ [])) eq))
             at lv (inj₂ (l , i , nr)) = ⊎-map₁ (re-anchor {s* = c₂} {s*′ = c₃} {φ = φ′ N} {Late = Late′ N} {L = TR (P′ N)} {L* = L* N} ins {m = k ⊕ [ ix 0 ]}) (near (Rel.corr R N) (heard-in ρι ρ*) {k ⊕ [ ix 0 ]} {l} lv (trans i (sym (inst-ˡ k (ix 0 ∷ [])))) nr)
 
-    -- THE CLOSER'S HANGS: the closer wraps the combined run alone, its
-    -- rows where they were, and hangs where that run does (`ShareHangs`).
-    cz-bd* : ℕ → Pos → Set
-    cz-bd* = tbd n (body op) {ρ*h} uρ*h Dh c₃
-
-    -- A pin placed on an elaborated pin is placed on the combined run's,
-    -- no mark the closer adds.
-    cz-pin-row : ∀ N {k r l r*} → TR (P′ N) k (pin r) → Put′ N k l → TR (Q′ N) l (pin r*) → L* N l (pin r*)
-    cz-pin-row N _ (_ , _ , refl , _ , y) z = cz-row y z
-
-    cz-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (cb-bd N) (cz-bd* N)
-    cz-bcorr N = Wrap.corr (Own (TR (P′ N)) (Late′ N)) (Rel.φ R N) (φ′ N) (OwnPut (TR (P′ N)) (Rel.Put R N)) (OwnPut (TR (P′ N)) (Put′ N))
-      (cb-bd N) (cb-bd* N) (cz-bd* N) (Rel.bcorr R N)
-      (λ _ bd* _ → close-keeps bd*) (λ {b} {g} y → g , close-only y , inj₁ refl) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ _ → (λ x → x) , (λ x → x)) (λ _ pw → pw)
+    -- WHERE THE CLOSER'S CONNECT OVERRUNS, the run does: the closer never
+    -- overruns, and the run reads the one listing of it.
+    cz-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (cbody op) ρ*h c₃ N)
+    cz-over N (source v) = ⊥-elim (still (3 + N) n closer (ρ*h N) _ (s≤s (s≤s (s≤s z≤n))) closer-still v)
+    cz-over N {b*} (body eq v) with trans (sym eq) (proj₁ (proj₂ (cl-σ N)))
+    ... | refl = Rel.over R N (subst (λ t → Over (3 + N) n (inner op) (t ∷ ρ*h N) c₂ b*) (sym (proj₂ (proj₂ (cl-σ N)))) v)
 
     -- The body's images lie past the closer's body, one label up.
     cz-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₃ ≼ φ′ N k
     cz-after-φ {N} {k} x u nl = ≼-trans {c₃} {c₂} {φ′ N k} (≼-ˡ c₃ (ix 0 ∷ [])) (Rel.after-φ R x u nl)
 
-    rel′ : Rel Sp P′ Q′ cb-bd cz-bd* p c₃
+    rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run n (cbody op) ρ*h c₃) p c₃
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side false n (body op) ρ*h uρ*h Dh c₃ ad₃
-      ; bcorr = cz-bcorr ; after-φ = cz-after-φ
-      ; stable = stable-over R (Rel.bounded R) close-keeps (λ x → _ , x , λ un → un) (λ x → x) (λ x → x) (λ {N} x pl y → cz-pin-row N x pl y) }
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side n (cbody op) ρ*h uρ*h Dh c₃ ad₃
+      ; over = cz-over ; after-φ = cz-after-φ }

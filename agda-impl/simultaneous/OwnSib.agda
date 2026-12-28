@@ -22,7 +22,6 @@ open import denotation.EmissionSet using (Unpinned; _≺_)
 open import denotation.Laws.Worlds using (⊑-≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
