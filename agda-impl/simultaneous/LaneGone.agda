@@ -3,6 +3,7 @@
 module simultaneous.LaneGone where
 
 import Data.List as L
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_; find)
