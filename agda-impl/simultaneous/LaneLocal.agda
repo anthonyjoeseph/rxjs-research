@@ -7,7 +7,7 @@
 -- programs they subscribe hold.
 module simultaneous.LaneLocal where
 
-open import simultaneous.CutEnv using (GoodHot; InFull; full-proper)
+open import simultaneous.CutEnv using (inv-under; GoodHot; InFull; full-proper)
 open import Data.Bool using (Bool; true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
