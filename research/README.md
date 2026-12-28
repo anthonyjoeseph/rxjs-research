@@ -412,3 +412,36 @@ of every program.
 `bcorr` is needed for synchronous bursts cut mid-way and for nothing
 else, yet every operator proves it of every hang, because a hang's kind
 is not in the statement.
+
+## 9. The bridge, and a take without pairs
+
+**The bridge holds: `scratch/Bridge.agda`**, checked, over the real `Rel`.
+Take an elaborated hang and the row a deeper cut lists there. If that row
+is live, not heard from the scope, outside the subscription's instant and
+outside the instant of every settled plain row's image (`Async`), every
+settled plain row is imaged before the hang (`bridge`). So the pair owes
+that fact at the other hangs only (`Owed`), and from it a settled row's
+image settles (`settles`). It reads `corr`, `stable`, the plain side's
+boundedness and one fact of the elaborated side alone: a deeper cut lists
+a row at each hang (`NextRow.Next`). It never reads `bcorr`.
+
+`Next` is not proven of every program: of a timer, a connect and a hot
+(`NextRow`), a cold (`ColdNext`), and a take given three shape facts
+(`TakeNext`). An operator adds no hang of its own, so what the bridge
+needs is `Next` where it is applied.
+
+**A take hands the fact on: `scratch/TakeAhead.agda`**, checked, against
+`TableTake`'s own rows, map and hangs. From the child's fact at each of
+its elaborated hangs, the take's at each hang it keeps, in about 12 lines
+against `TakePair`'s 110. It reuses `Unfailed` and `Stable.pull`; no plain
+hang is paired, no failure is carried across the two sides, no placement
+is read.
+
+It is one direction of the three things the pairs give. The other two,
+an elaborated row settled only where its plain row is, and the same for
+placed rows, are what `rel-pull` and `rel-put-pull` read `bcorr` for;
+`NextRow.Back.clear-back` has the first from `Next` and two layout facts.
+
+Not tried: a connect and a join, where a part's row must lie before
+another part's hang. The bridge gives that at an asynchronous hang with no
+fact across parts; at a synchronous one it is still owed.
