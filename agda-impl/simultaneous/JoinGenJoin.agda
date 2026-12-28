@@ -109,7 +109,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     -- A lane's overrun, carried to the value's own.
     j-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (core op) ρ*c c₁ N)
-    j-over N (outer v) = ⊥-elim (still (3 + N) n eachS (ρ*c N) c₁ (s≤s (s≤s (s≤s z≤n))) (tt , λ _ → tt) v)
+    j-over N (outer v) = ⊥-elim (still (3 + N) n eachS (ρ*c N) c₁ (tt , λ _ → tt) v)
     j-over N {b*} (lane st v) with Cl.seats N st
     ... | q , a , xo , refl , refl , st′ =
       let R = RC N xo

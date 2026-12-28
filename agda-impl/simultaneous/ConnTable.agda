@@ -80,7 +80,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   opaque
     old : ∀ {Sp₀} (Rs : Src Sp₀) → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (j : X ∈ Γ) → HotR (there j) ρ′ (ext ρι) ρ*′ (Ψ′ Rs) D′ D*′
     old Rs lk₀ j _ u* n′ q q* ad ad* {Sp} al lk = out-at (connected-wk (3 +_) n′ j (λ N → hotOf (σ N)) ρ q) (old-reads j n′ q*) (Out.rel O) (λ x → x)
-      (λ {N} x → ⊥-elim (read-still (3 + N) n′ (connected (there (ρι (∈-map⁺ AIE j)))) (ρ*′ N) q* (s≤s (s≤s (s≤s z≤n))) tt x)) (record
+      (λ {N} x → ⊥-elim (read-still (3 + N) n′ (connected (there (ρι (∈-map⁺ AIE j)))) (ρ*′ N) q* tt x)) (record
       { linked    = RestAt.linked (Out.rest O)
       ; cuts      = cuts′
       ; seen      = λ N ⦃ o ⦄ al′ → RestAt.seen (Out.rest O) N (λ i → al′ (there i))

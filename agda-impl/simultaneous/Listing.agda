@@ -25,7 +25,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as Ev
-open import denotation.Events using (Events; Timeline; timelineAt; start; ofᴱ)
+open import denotation.Events using (Events; Timeline; fixed; fresh; timelineAt; start; ofᴱ)
 open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
 open import denotation.EmissionSet
   using (out; skip; end; EmissionSet; _≺_; Few; InE; at-out; at-skip; at-end; on-out; on-skip; enter;
@@ -88,6 +88,22 @@ walkN-exact N ev = record { sound = s N ev ; complete = c N ev }
     c (suc n) _ (on-out x , s≤s lt)     = there (c n _ (x , lt))
     c (suc n) _ (on-skip x , s≤s lt)    = there (c n _ (x , lt))
 
+-- A cold's rows, cut as `coldN` cuts it.
+coldRows : ∀ {A} → ℕ → Timeline A → Pos → List (Row A)
+coldRows N (fixed m) p = walkN N (start p m)
+coldRows N (fresh f) p = walkN 3 (start p (timelineAt (fresh f) p))
+
+-- A `fresh` is a value, its burst's close and its end.
+fresh-exact : ∀ {A} (f : Pos → A) p → Exact (walkN 3 (start p (timelineAt (fresh f) p)) ⊣ false) (InE (start p (timelineAt (fresh f) p)))
+fresh-exact f p = record
+  { sound    = λ m → proj₁ (sound (walkN-exact 3 (start p (timelineAt (fresh f) p))) m)
+  ; complete = λ x → complete (walkN-exact 3 (start p (timelineAt (fresh f) p))) (x , deep x) }
+  where
+    deep : ∀ {q e} (x : InE (start p (timelineAt (fresh f) p)) q e) → depth x < 3
+    deep at-out                    = s≤s z≤n
+    deep (on-out at-skip)          = s≤s (s≤s z≤n)
+    deep (on-out (on-skip at-end)) = s≤s (s≤s (s≤s z≤n))
+
 -- `of`'s stream is no longer than its values and its end.
 private
   of-depth : ∀ {A} p i (xs : List A) {q e} (x : InE (ofᴱ p i xs) q e) → depth x < suc (length xs)
@@ -116,7 +132,7 @@ spin-exact N p = record
 -- a type mentions a program's table and never runs it.
 opaque
   listC : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-  listC N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
+  listC N n       (cold c)          ρ p = just (coldRows N c p ⊣ false)
   listC N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
   listC N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
   listC N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -141,7 +157,7 @@ opaque
 
 -- One former of the listing, over its parts' listings.
 LStep : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-LStep N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
+LStep N n       (cold c)          ρ p = just (coldRows N c p ⊣ false)
 LStep N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
 LStep N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
 LStep N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -187,7 +203,7 @@ opaque
   listC-is N zero    (defer l) ρ p = refl
   listC-is N (suc n) (defer l) ρ p = refl
 
-  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start p (timelineAt c p)) ⊣ false)
+  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (coldRows N c p ⊣ false)
   cold-is N n c p = refl
 
   empty-is : ∀ {Γ A} N n {ρ : All Tb.Listed Γ} p → listC {A = A} N n empty ρ p ≡ just ([ p ⊕ [ last ] , end ] ⊣ false)
@@ -266,7 +282,8 @@ opaque
     -- off its operands' listings.
     raw-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
       → ∀ p {l} → LStep N n o ρL p ≡ just l → Exactly l (Raw (Step N n o ρD) p)
-    raw-exact N n (cold c) _ ρ p refl = λ _ → walkN-exact N _
+    raw-exact N n (cold (fixed m)) _ ρ p refl = λ _ → walkN-exact N _
+    raw-exact N n (cold (fresh f)) _ ρ p refl = λ _ → fresh-exact f p
     raw-exact N n empty    _ ρ p refl = λ _ → record { sound = λ { (here refl) → at-end ; (there ()) } ; complete = λ { at-end → here refl } }
     raw-exact N n (of xs)  _ ρ p refl = λ _ → of-exact p xs
     raw-exact N n (map f s) _ {ρL} ρ p e with bind⁻ {m = listC N n s ρL p} e

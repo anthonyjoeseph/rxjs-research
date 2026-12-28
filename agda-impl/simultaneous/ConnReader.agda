@@ -56,7 +56,7 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
     { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N
     ; side = tab-side n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
     ; after-φ = rd-after-φ al 
-    ; over = λ N x → ⊥-elim (read-still (3 + N) n′ (connected (here refl)) (ρ*′ N) q* (s≤s (s≤s (s≤s z≤n))) tt x) }
+    ; over = λ N x → ⊥-elim (read-still (3 + N) n′ (connected (here refl)) (ρ*′ N) q* tt x) }
 
   -- Every pair before the reader cuts its rows and puts alike, and none
   -- is under them.

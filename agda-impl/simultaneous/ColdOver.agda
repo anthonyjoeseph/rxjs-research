@@ -32,15 +32,10 @@ open import simultaneous.OverStill using (Still; still)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (coldˢ; render)
 
 private
-  mint-deep : ∀ {q b e} (x : InE (start q (timelineAt (fresh (λ p → p)) q)) b e) → 3 ≤ depth x → ⊥
-  mint-deep at-out                    ()
-  mint-deep (on-out at-skip)          (s≤s ())
-  mint-deep (on-out (on-skip at-end)) (s≤s (s≤s ()))
-
   render-still : ∀ {A : Set} {Γ : List Set} (x : Bool × Tag A) → Still (render {Γ} x)
   render-still (false , val _) = tt
-  render-still (true , val _)  = (λ { (_ , x , d) → mint-deep x d }) , (λ _ → tt)
-  render-still (true , cdone)  = λ { (_ , x , d) → mint-deep x d }
+  render-still (true , val _)  = tt , (λ _ → tt)
+  render-still (true , cdone)  = tt
   render-still (false , cdone) = tt
   render-still (false , tick)  = tt
   render-still (true , tick)   = tt
@@ -50,7 +45,7 @@ module _ {A : Set} (n N : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : Un
   private module C = Cat (3 + N) n ρ uρ m P
 
   cold-over : ∀ {b} → Over (3 + N) n (coldˢ (fixed m)) ρ P b → Beyond (3 + N) (fixed m) c₀ b
-  cold-over (lane {a = x} _ v) = ⊥-elim (still (3 + N) n (render x) ρ _ (m≤m+n 3 N) (render-still x) v)
+  cold-over (lane {a = x} _ v) = ⊥-elim (still (3 + N) n (render x) ρ _ (render-still x) v)
   cold-over (outer (outer ()))
   cold-over (outer (lane {a = false} _ ()))
   cold-over (outer (lane {a = true} (x , refl) v)) with Equivalence.to (of2 (3 + N) n true false {ρ = ρ} P) x

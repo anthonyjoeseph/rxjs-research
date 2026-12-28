@@ -102,7 +102,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- WHERE THE SCAN OVERRUNS, the lanes' flatMap does.
     cb-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (inner op) ρ*c c₂ N)
-    cb-over N v = Rel.over R N (comb-over (3 + N) n op Γ (wk (wk (wk (wk ρι)))) (core op) (ρ*c N) c₂ (s≤s (s≤s (s≤s z≤n))) v)
+    cb-over N v = Rel.over R N (comb-over (3 + N) n op Γ (wk (wk (wk (wk ρι)))) (core op) (ρ*c N) c₂ v)
 
     -- Its end's image, an end of its elaboration's.
     img-end : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k end → TR (CoreQ op N) (Rel.φ R N k) end

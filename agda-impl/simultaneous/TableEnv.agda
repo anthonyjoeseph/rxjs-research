@@ -342,7 +342,7 @@ opaque
         → Out n (connected i) ρ uρ (wk ρι) (λ N → t N ∷ ρ* N) uρ* Ψ Sp D (den-cons h) p p*
   rd-wk {X = X} {n = n} {i = i} {ρι = ρι} {ρ*} {t} {uρ*} {D* = D*} h {p* = p*} O =
     out-at refl (read-wk (3 +_) n (ρι (∈-map⁺ AIE i)) t ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) p*)
-      (Out.rel O) (λ x → x) (λ {N} x → ⊥-elim (read-still (3 + N) n (connected (there (ρι (∈-map⁺ AIE i)))) (t N ∷ ρ* N) p* (s≤s (s≤s (s≤s z≤n))) tt x)) (Out.rest O) (Out.hears O)
+      (Out.rel O) (λ x → x) (λ {N} x → ⊥-elim (read-still (3 + N) n (connected (there (ρι (∈-map⁺ AIE i)))) (t N ∷ ρ* N) p* tt x)) (Out.rest O) (Out.hears O)
 
   rd-wk-off : ∀ {Γ Δ X Y n} {i : X ∈ Γ} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} {t : ℕ → Tb.Listed Y}
                 {uρ* : ∀ N → UncutEnv (t N ∷ ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} (h : HotD D* t) {p p*}

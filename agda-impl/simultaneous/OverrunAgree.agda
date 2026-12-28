@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (Obs; FlatOp; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; tick; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Events using (Timeline; fixed; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; Den; hot; enter; DenEnv; ⟦_⟧; Proper; _≼_)
 import denotation.EmissionSet as ES
 open import denotation.Laws using (EnvAg; InvEnv; inv-cons; good-cons; ag-cons; hot-causal; map-ag; scan-ag; take-ag; conn-ag; defer-ag; defer-lim; inv-⟦⟧)
@@ -168,8 +168,9 @@ module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
   oL← : ∀ {q e} → oC q e → oL q e
   oL← = tr-out K n s ex u p
 
-agree-step K n (cold c) {ρL} ex u {Q} S p ok cl =
+agree-step K n (cold (fixed m)) {ρL} ex u {Q} S p ok cl =
   trunc-to ⟨ (λ {y} yQ → proj₁ , λ x → x , ℕP.≰⇒> λ ge → ℕP.<-irrefl refl (ℕP.<-≤-trans (cl (_ , x , ge)) (tick-≼ {y} {Q} yQ))) ⟩
+agree-step K n (cold (fresh f))  ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n empty             ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n (of xs)           ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
 agree-step K n (map f s)         ex u S p ok cl = trunc-to (map-ag f (agree K n s ex u S p ok cl))
