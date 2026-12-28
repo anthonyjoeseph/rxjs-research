@@ -496,7 +496,7 @@ module CombEnd (Φ : FlatCtx) where
       rσ₀ = proj₁ (proj₂ (proj₂ next))
       w₀ = proj₁ (proj₂ (proj₂ (proj₂ next)))
       wz = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ next))))
-      nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next)))))))
+      nxt = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ next))))))
 
       yw : y ≼ w₀
       yw = [ (λ e → subst (y ≼_) (sym e) (⊑-≼ yz))

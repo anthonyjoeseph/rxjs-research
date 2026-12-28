@@ -79,44 +79,12 @@ module LaneFirst (Φ : FlatCtx) where
   climb j a nx = climb₀ j a (un-cs nx)
 
   -- A BINDER'S TRACKER SHOWS ITS ROW before a later row of the scan, the
-  -- row past where the tracker reads: a report of it holds its routes,
-  -- and a drop lies past every row of its binder.
+  -- row past where the tracker reads.
   begin-shown : ∀ {X} (J : X ∈ Γ) {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → Jt J Tt ≺ yf
               → ∀ {y″ a″} → M y″ (out a″) → (yf ⊕ [ sub (Jt J Tt) ]) ≺ y″
               → ¬ ¬ M (yf ⊕ [ sub (Jt J Tt) ]) (Tr (pos J) (routes-past af))
   begin-shown {X} J {yf} {af} fa jy my yy κ =
-    tr-shown J (yf , af , fa , jy) pf (λ ()) jy (proj₁ (row-clear my)) (proj₂ (row-clear my)) yy
-      λ (e′ , mz , v₁ , v₂) → shown (subst (M Z) (proj₂ (v₂ (v₁ tt))) mz)
-    where
-      Z : Pos
-      Z = yf ⊕ [ sub (Jt J Tt) ]
-
-      pf : Proper (Ann (EnvHeld.bound eh J)) yf (out af)
-      pf = ann-proper (EnvHeld.bound eh J) fa tt
-
-      R₀ : Report Z (pos J) (routes-past af)
-      R₀ = record { j = J ; idx = refl ; ya = yf ; a = af ; ann = fa ; held = refl ; J = Jt J Tt ; sits = refl ; spot = refl ; jy = jy }
-
-      ann-inj : ∀ {x y : AIE X} → _≡_ {A = Ev (AIE X)} (out x) (out y) → x ≡ y
-      ann-inj refl = refl
-
-      rgo : ∀ {Y} (j : Y ∈ Γ) {ya a r′ Jp} → SameIx J j → Ann (EnvHeld.bound eh j) ya (out a) → r′ ≡ routes-past a
-          → Z ≡ ya ⊕ [ sub Jp ] → r′ ≡ routes-past af
-      rgo _ {ya} {a} same aa held sits =
-        trans held (cong routes-past (ann-inj (InvAt.func (IAn J) (subst (λ y → Ann (EnvHeld.bound eh J) y (out a)) (sym (⊕-injˡ yf ya sits)) aa) fa)))
-
-      rep : ∀ {r′} → Report Z (pos J) r′ → r′ ≡ routes-past af
-      rep record { j = j ; idx = idx ; ann = aa ; held = held ; sits = sits } = rgo j (pos-inj J j (sym idx)) aa held sits
-
-      dgo : ∀ {Y} (j : Y ∈ Γ) → SameIx J j
-          → ((∀ zs {k} → Proper (Ann (EnvHeld.bound eh j)) k end → (Jt j Td ⊕ zs) ≺ k)
-             → ∀ {y′ a} → Proper (Ann (EnvHeld.bound eh j)) y′ (out a) → ∀ zs → (y′ ⊕ zs) ≺ Z) → ⊥
-      dgo _ same cond = ≺-irrefl {Z} (cond (ReportPast.past R₀) pf [ sub (Jt J Tt) ])
-
-      shown : ∀ {r′} → M Z (Tr (pos J) r′) → ⊥
-      shown {r′} mz with track-row mz
-      ... | inj₁ R                            = κ (subst (λ r → M Z (Tr (pos J) r)) (rep R) mz)
-      ... | inj₂ (_ , _ , j , idx , cond , _) = dgo j (pos-inj J j (sym idx)) cond
+    κ (tr-shown J (ann-proper (EnvHeld.bound eh J) fa tt) jy (row-clear my) yy)
 
   -- Two annotated rows of a binder in order one label under each: in order.
   snoc-≼ : ∀ {Y} (j : Y ∈ Γ) {x y ex ey l} → Ann (EnvHeld.bound eh j) x ex → Ann (EnvHeld.bound eh j) y ey
