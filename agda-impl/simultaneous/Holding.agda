@@ -321,7 +321,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
 
   -- In the burst, a row of `q`'s instant past `q` is left unmet.
   closer : Late false → ∀ {b} → Async b → Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)
-  closer lf as = at (frame-closes o fin xq (q-frame lf) as)
+  closer lf {b} as = at (frame-closes o fin {b = b} xq (q-frame lf) as)
     where
       at : (Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → X s (out (instEmit (mark m) n))
              × (m ≡ Marks.subscribed ⊎ m ≡ completed) × q ≺ s × instantOf s ≡ frame)
@@ -373,7 +373,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
           where
             late : ∀ b → Late b → ⊥
             late true  lte = nk (idle-at (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lte)
-            late false lf = hold′ (closer lf (λ kf → nk (trans kf (sym (q-frame lf)))))
+            late false lf = hold′ (closer lf {k} (λ kf → nk (trans kf (sym (q-frame lf)))))
               where
                 hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
                 hold′ (s , e , xs , vs , qs , sq , nmd) = sides (T? (c <ᵖ s)) (T? (k <ᵖ s))
@@ -386,7 +386,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
       where
         late : ∀ b → Late b → ⊥
         late true  lte = beyond-other c q (idle-at (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lte)
-        late false lf = hold′ (closer lf (λ bf → beyond-other c q (trans bf (sym (q-frame lf)))))
+        late false lf = hold′ (closer lf {beyond c q} (λ bf → beyond-other c q (trans bf (sym (q-frame lf)))))
           where
             hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
             hold′ (s , e , xs , vs , qs , sq , nmd) = nmd (met xs vs (λ cs → dr xs vs (aft cs)))

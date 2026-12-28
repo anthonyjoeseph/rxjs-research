@@ -319,7 +319,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
   sub-before : ∀ {k x} → elaborated o k (out x) → (∀ {m} → x ≢ instEmit (mark Marks.completed) m) → Async k
              → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
-  sub-before {k} {x} y nd as = at (sub-or-done mk elab-few)
+  sub-before {k} {x} y nd as = at (sub-or-done {k} mk elab-few)
     where
       mk : B.m₁ ≺ k
       mk = frame-first {B.m₁} {k} refl as
@@ -343,7 +343,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b
                → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
-  frame-closes {b = b} v fr as with sub-or-done (frame-first {B.m₁} {b} refl as) elab-few
+  frame-closes {b = b} v fr as with sub-or-done {b} (frame-first {B.m₁} {b} refl as) elab-few
   ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
   ... | inj₂ (c , n , z , cm) = c , _ , n , z , inj₂ refl , before-done v (λ ()) z , frame-below {c} {B.m₁} cm refl
 
