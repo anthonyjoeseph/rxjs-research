@@ -301,7 +301,7 @@ module CombWait (Φ : FlatCtx) where
       done-at {z} {n} mz zv =
         let (r₁ , r₂ , eq) = ∈-∃++ (met-clear rx C mz tt zv)
         in done-met-at r₁ (subst (Met M) eq met) (subst (λ r → ¬ Flat.outer (proj₁ (past op init r)) ≡ 0) eq nz)
-             (src-ends-at nf) (not-after {z} {v} zv)
+             {v} (src-ends-at {v} nf) (not-after {z} {v} zv)
 
       -- An end of the outer before the wait is of its instant.
       end-named : ∀ {y} → σ₁ y end → y ≺ v → nameOf y ≡ nameOf v

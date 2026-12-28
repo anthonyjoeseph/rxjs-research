@@ -94,7 +94,7 @@ open import adequacy.QueuedAt using (few-nth; module QueuedAt)
 open import denotation.EmissionSet using (module Bounded; module Values)
 
 module CombReal (Φ : FlatCtx) where
-  open FlatCtx Φ using (m; A; B; op; s; H₁; L₁; ok₂; ep₃; M; P; R; c; env′; env₀; g; p₀₀; tk; σ₁; σ₂; σ₃)
+  open FlatCtx Φ using (m; A; B; op; s; H₁; L₁; ok₂; ok₃; ep₃; M; P; R; c; env′; env₀; g; p₀₀; tk; σ₁; σ₂; σ₃)
   open CombLanes Φ
   open CombSrc Φ
   open CombTrack Φ using (track-held)
@@ -420,7 +420,7 @@ module CombReal (Φ : FlatCtx) where
            → z ≺ q → ¬ Flat.outer (proj₁ (past op init rx₁)) ≡ 0 → instantOf z ≡ instantOf q
   done-met rx₁ {q} {a} {rx₂} {z} {n} mt mz zq nz with run-catch rx₁ mt mz tt tt zq
   ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
-  ...   | refl = done-met-at r₁ (run-prefix (r₁ ++ (z , _) ∷ r₂) mt) nz (row-ends (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , _) ∷ r₂) (here refl))))) (not-after {z} {q} zq)
+  ...   | refl = done-met-at r₁ (run-prefix (r₁ ++ (z , _) ∷ r₂) mt) nz {q} (row-ends {q} (proj₁ (run-row∈ mt (∈-++⁺ʳ (r₁ ++ (z , _) ∷ r₂) (here refl))))) (not-after {z} {q} zq)
 
   -- WHILE THE SCAN STILL COUNTS AN OUTER ROUTE, AN OUTER END BEFORE THE
   -- SOURCE'S NEXT ROW IS OF THAT ROW'S INSTANT: the source meets that row
@@ -866,7 +866,7 @@ module CombReal (Φ : FlatCtx) where
   -- At the source's next row.
   held-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                → Flat.held (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
-  held-current rx₁ {q} {a} mt = held-at rx₁ (upto-row rx₁ mt) (row-ends mq)
+  held-current rx₁ {q} {a} mt = held-at rx₁ (upto-row rx₁ mt) (row-ends {q} mq)
     where
       mq : M q (out a)
       mq = proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))
