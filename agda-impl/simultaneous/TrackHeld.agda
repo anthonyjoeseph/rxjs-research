@@ -274,7 +274,7 @@ module CombTrack (Φ : FlatCtx) where
   drop-met : ∀ {y i r} (R : Report y i r) → proj₂ (Report.a R) ≡ nothing → ∀ {v} → Nl.¬ OE.TW.Failed v
            → Σ Pos λ z → instantOf z ≡ instantOf y × (v ≼ z ⊎ M z (Tr i (root , 0)) × y ≺ z × z ≺ v)
   drop-met {y} {i} R na {v} nf =
-    [ (λ vz → Zp , zy , inj₁ vz) , (λ zv → Zp , zy , inj₂ (shown zv , yz , zv)) ]′ (≼-or-≻ v Zp)
+    Zp , zy , at (≼-or-≻ v Zp)
     where
       open Report R using (j; ya; a; ann; J; sits; spot; jy; idx)
       b = EnvHeld.bound eh j
@@ -341,6 +341,11 @@ module CombTrack (Φ : FlatCtx) where
         where
           r = Drp.shown-drp m env′ g₃ Γ 0 ρ′ (λ j′ → Ann (EnvHeld.bound eh j′)) (λ j′ → Bound.is (EnvHeld.bound eh j′)) LT j Td (MW.okL false)
                 pe (few (fin-sub (λ x → _ , proj₁ x) (FT j))) past
+
+      -- A signature, not an eliminator: its result type would be a meta.
+      at : v ≼ Zp ⊎ Zp ≺ v → v ≼ Zp ⊎ M Zp (Tr i (root , 0)) × y ≺ Zp × Zp ≺ v
+      at (inj₁ vz) = inj₁ vz
+      at (inj₂ zv) = inj₂ (shown zv , yz , zv)
 
   -- A tracker's row is its binder's annotated row, re-keyed; a drop's
   -- holds no route, and lies past its binder's rows.
