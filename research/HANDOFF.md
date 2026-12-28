@@ -4,6 +4,14 @@ Written for someone who has not followed the research. Read `CLAUDE.md`
 first; it governs everything here. `research/README.md` §5, §7, §8, §9
 hold the findings this builds on.
 
+## Outcome: no
+
+Stage 1 item 1 fails, so nothing below it was started and `agda-impl` is
+unchanged. `research/scratch/ConnAhead.agda` (typechecks) builds a source
+and a body that each satisfy every field of `Hangs`, and `refuted` shows
+their connect does not satisfy `ahead`. `README.md` §10 says why. The
+rest of this file is the plan as it stood.
+
 ## What is being attempted
 
 `Rel.bcorr` (in `agda-impl/simultaneous/TableCorr.agda`) pairs every

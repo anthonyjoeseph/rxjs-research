@@ -445,3 +445,30 @@ placed rows, are what `rel-pull` and `rel-put-pull` read `bcorr` for;
 Not tried: a connect and a join, where a part's row must lie before
 another part's hang. The bridge gives that at an asynchronous hang with no
 fact across parts; at a synchronous one it is still owed.
+
+## 10. A connect needs the pairs
+
+**`scratch/ConnAhead.agda`**, checked. A connect does not hand on the fact
+a take does (§9): its parts can each satisfy all of `Target.Hangs`, over a
+real `Rel`, and the connect fail (`refuted`).
+
+- The body ends at tick one. The source shows nothing before tick five,
+  and its elaboration hangs in the subscribe burst.
+- The source's own facts allow that. "Every settled row is imaged before
+  the hang" holds because the source has no settled row; the hang's next
+  row is in the subscription's instant, where `Corr.place` admits any.
+- In the connect the body's end is settled and its image is past the hang.
+- The bridge does not help: the hang is a synchronous one, which is the
+  case it leaves owed.
+
+The source keeps today's `bcorr` too, its two hangs being partners where
+no own row lies between them. So what excludes the case is only what
+`RestAt.bcorr-env` carries beside the pairs, that partners are cut alike
+by the rest of the program. By reading, not checked: the other `RestAt`
+fields speak of rows, and every image here is the row's own position. A
+join has the same shape, a lane's row against another lane's hang; it was
+not tried.
+
+So a term must say where its hangs lie against rows it does not own, which
+is what §5 found of minima and of moments. The bridge confines that debt
+to synchronous hangs; it does not remove it, and `bcorr` stays.
