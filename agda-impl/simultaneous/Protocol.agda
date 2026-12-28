@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import denotation.Position using (Pos; root; frame; cascade; ix; sub; last; _∙_; _≟ᵖ_; _≟ⁱ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; ⟦_⟧; _≺_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_)
 open import denotation.Laws.Worlds using (here)
 open import denotation.Read using (Run; _∷_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺)
@@ -42,7 +42,7 @@ open import simultaneous.Instants using (frame-below)
 open import simultaneous.Reaching using (reach-row)
 open import simultaneous.HeldTop using (held; core-few; core-wrap; core-begin)
 open import simultaneous.Overrun using (FiniteInstants)
-open import simultaneous.EnterFew using (enter-few)
+open import simultaneous.CoreRows using (module Rows)
 open import simultaneous.TopRows using (core-of; frame-first; module Top)
 open import simultaneous.HeldConnect using (⊑-≼)
 open import simultaneous.Readings using (instantOf; stamped)
@@ -300,6 +300,7 @@ name-instant (cascade t e (sub _) ∙ _)  = refl
 -- instant but the completion, and every value precedes the completion.
 module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   open Top (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
+  open Rows (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using () renaming (few-x to elab-few) public
 
   sub-frame : ∀ {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf k ≡ frame
   sub-frame y = cong instantOf (sub-at y)
@@ -318,7 +319,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
   sub-before : ∀ {k x} → elaborated o k (out x) → (∀ {m} → x ≢ instEmit (mark Marks.completed) m) → Async k
              → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
-  sub-before {k} {x} y nd as = at (sub-or-done mk (enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root {k} {out x} y tt))
+  sub-before {k} {x} y nd as = at (sub-or-done mk elab-few)
     where
       mk : B.m₁ ≺ k
       mk = frame-first {B.m₁} {k} refl as
@@ -339,12 +340,10 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
   -- A FRAME A READER LEAVES IS CLOSED past its values, by the subscribe
   -- mark or the completion.
-  -- The later row is needed: a `defer` looping in its own subscribe sends
-  -- frame values with no end, and no mark after them.
-  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
+  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b
                → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
-  frame-closes {b = b} v fr as F with sub-or-done (frame-first {B.m₁} {b} refl as) F
+  frame-closes {b = b} v fr as with sub-or-done (frame-first {B.m₁} {b} refl as) elab-few
   ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
   ... | inj₂ (c , n , z , cm) = c , _ , n , z , inj₂ refl , before-done v (λ ()) z , frame-below {c} {B.m₁} cm refl
 

@@ -8,6 +8,7 @@
 -- empty, some such lane holds a route of it.
 module simultaneous.HeldLaneRoutes where
 
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -667,9 +668,6 @@ module LaneRoutes (Φ : FlatCtx) where
 
   not-in-[] : ∀ {u : Row} → u ∈ [] → ⊥
   not-in-[] ()
-
-  out-inj : ∀ {v v′ : IE B} → out v ≡ out v′ → v ≡ v′
-  out-inj refl = refl
 
   -- THE RUN'S COUNT OF A LANE IS ITS FOLD: over a met prefix holding
   -- exactly the lane's rows before `w`, in the run's order, which is

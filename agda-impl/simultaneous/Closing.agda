@@ -10,7 +10,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++; ∈-++⁻; ∈-map⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-refl; ≼-split; ≼-trans; ≺→≼)
@@ -40,7 +40,7 @@ import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; instantOf; rootOf)
 open import simultaneous.Instants using (frame-below)
-open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
+open import simultaneous.Protocol using (elab-few; count-name; Stamps; stamps-of; carried-name; sub-frame; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.HeldTop using (held; shut)
 open import simultaneous.Overrun using (FiniteInstants)
@@ -54,8 +54,7 @@ open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
 open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; prefix-ext)
 open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Settled; Settles; lastValue; carried; elaborated)
 open import simultaneous.Ranks using (unrank; ranks-x)
-open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.Reaching using (module Reaching; visible-unpinned)
+open import simultaneous.Reaching using (reach-row)
 open import simultaneous.Layers using (run-row; at-func; cursor-snoc; cursor-in; pre-∈; run-has; from≺; run-det; run-++; after-≺)
 open import simultaneous.Batcher using (released; released-held; after; after-snoc; Named; Good; stamped-++; stamped-asEmits)
 open import simultaneous.Marking using (Marked; Keeps; k-lane; unstamped; asEmits-[]; stays-empty; holds-value; first-out; late-seen; module Along)
@@ -460,12 +459,9 @@ after? (just c) q = T? (c <ᵖ q)
 Covers< : ∀ {A : Set} → EmissionSet A → List (Pos × Ev A) → Pos → Set
 Covers< t rs y = ∀ {k e} → t k e → Visible e → k ≺ y → After (cursor nothing rs) k → ⊥
 
-module Pass {A : Set} (o : SObs [] A) where
+module Pass {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   private
     X = elaborated o
-    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
-    module RX = Reaching {IE A} {X} (at-func (elaborate (plain o))) (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root {q} {e} r (visible-unpinned v))
-      (λ {q} → listed (elaborate (plain o)) {q})
 
     -- The latest visible listed row past a cursor, if any.
     Latest : Maybe Pos → List Pos → Set
@@ -504,11 +500,11 @@ module Pass {A : Set} (o : SObs [] A) where
     cases f g (inj₁ p) = f p
     cases f g (inj₂ q) = g q
 
-  -- A RUN IS MET ON PAST ANY ROW WITH FINITELY MANY BEFORE IT, up to it:
-  -- the latest visible row listed before it, past the run, is met as
-  -- `Reaching.reach` meets a row, the two runs comparable by `run-det`.
-  pass< : ∀ {rs y} → Met X rs → Few X y → Σ _ λ ext → Met X (rs ++ ext) × Covers< X (rs ++ ext) y
-  pass< {rs} {y} mx F = go (listed (elaborate (plain o)) F)
+  -- A RUN IS MET ON UP TO ANY POSITION: the latest visible row listed
+  -- before it, past the run, is met as `reach-row` meets a row, the two
+  -- runs comparable by `run-det`.
+  pass< : ∀ {rs y} → Met X rs → Σ _ λ ext → Met X (rs ++ ext) × Covers< X (rs ++ ext) y
+  pass< {rs} {y} mx = go (listed (elaborate (plain o)) (elab-few o fin))
     where
       Out = Σ _ λ ext → Met X (rs ++ ext) × Covers< X (rs ++ ext) y
 
@@ -519,12 +515,12 @@ module Pass {A : Set} (o : SObs [] A) where
           pick (inj₁ none) = [] , subst (Met X) (sym (++-identityʳ rs)) mx ,
             λ {k} x v ky a → none (cover x ky) x v (subst (λ c → After c k) (cong (cursor nothing) (++-identityʳ rs)) a)
           pick (inj₂ (u , eu , m , xu , vu , au , all)) =
-            let rs′ , run′ = RX.reach xu (proj₂ (proj₁ (seen xu vu))) vu
-            in fin rs′ run′ (run-det (λ x _ x′ _ → at-func (elaborate (plain o)) x x′) mx run′)
+            let rs′ , run′ = reach-row o xu vu
+            in on rs′ run′ (run-det (λ x _ x′ _ → at-func (elaborate (plain o)) x x′) mx run′)
             where
-              fin : ∀ rs′ → Met X (rs′ ++ [ (u , eu) ]) → Prefix _≡_ rs (rs′ ++ [ (u , eu) ]) ⊎ Prefix _≡_ (rs′ ++ [ (u , eu) ]) rs → Out
-              fin rs′ run′ (inj₂ p) = ⊥-elim (not-past mx (pre-∈ p (∈-++⁺ʳ rs′ (here refl))) au)
-              fin rs′ run′ (inj₁ p) =
+              on : ∀ rs′ → Met X (rs′ ++ [ (u , eu) ]) → Prefix _≡_ rs (rs′ ++ [ (u , eu) ]) ⊎ Prefix _≡_ (rs′ ++ [ (u , eu) ]) rs → Out
+              on rs′ run′ (inj₂ p) = ⊥-elim (not-past mx (pre-∈ p (∈-++⁺ʳ rs′ (here refl))) au)
+              on rs′ run′ (inj₁ p) =
                 let zs , eq = prefix-ext p
                     uk : ∀ k → After (cursor nothing (rs ++ zs)) k → u ≺ k
                     uk k a = subst (λ c → After c k) (trans (cong (cursor nothing) (sym eq)) (cursor-snoc nothing rs′)) a
@@ -533,7 +529,7 @@ module Pass {A : Set} (o : SObs [] A) where
 
   -- With the row at `y` in hand, up to and including it: one more step.
   pass : ∀ {rs y e} → Met X rs → Seen X y e → Σ _ λ ext → Met X (rs ++ ext) × Covers X (rs ++ ext) y
-  pass {rs} {y} {e} mx sy@((xy , _) , fy) with pass< mx fy
+  pass {rs} {y} {e} mx sy@((xy , _) , _) with pass< mx
   ... | ext , mx′ , cv with vis? e | after? (cursor nothing (rs ++ ext)) y
   ...   | no nv | _ = ext , mx′ , λ {k} x v ky a → cases (λ lt → cv x v lt a) (λ { refl → nv (subst Visible ((at-func (elaborate (plain o))) x xy) v) }) (≼-split {k} {y} ky)
   ...   | yes _ | no na = ext , mx′ , λ {k} x v ky a → cases (λ lt → cv x v lt a) (λ { refl → na a }) (≼-split {k} {y} ky)
@@ -545,9 +541,9 @@ module Pass {A : Set} (o : SObs [] A) where
 open Pass using (pass<; pass)
 
 -- A visible row past a run is met on it.
-meet : ∀ {A : Set} (o : SObs [] A) {rs y e} → Met (elaborated o) rs → Seen (elaborated o) y e → Visible e
+meet : ∀ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rs y e} → Met (elaborated o) rs → Seen (elaborated o) y e → Visible e
      → After (cursor nothing rs) y → Σ _ λ ext → Met (elaborated o) (rs ++ ext) × (y , e) ∈ ext
-meet {A} o {rs} {y} {e} mx sy@((xy , _) , fy) vi ay with pass o mx sy
+meet {A} o fin {rs} {y} {e} mx sy@((xy , _) , _) vi ay with pass o fin mx sy
 ... | ext , mx′ , cv = found (cursor-cases (rs ++ ext))
   where
     found : (cursor nothing (rs ++ ext) ≡ nothing ⊎ Σ Pos λ c → cursor nothing (rs ++ ext) ≡ just c)
@@ -557,18 +553,6 @@ meet {A} o {rs} {y} {e} mx sy@((xy , _) , fy) vi ay with pass o mx sy
         [ (λ m → ⊥-elim (not-past mx m ay)) , (λ m → ext , mx′ , m) ]′
           (∈-++⁻ rs (run-has (at-func (elaborate (plain o))) mx′ xy vi tt (λ cy → cv xy vi (≼-refl {y}) (subst (λ m → After m y) (sym eq) cy)) cm)) }) ]′
       (cursor-in nothing (rs ++ ext) eq)
-
--- Rows past one with finitely many before it, finitely many, leave
--- finitely many before any row.
-few-past : ∀ {A} {t : EmissionSet A} {q ks} → Few t q → (∀ {y e} → t y e → q ≺ y → y ∈ ks) → ∀ {b} → Few t b
-few-past {t = t} {q = q} {ks} (fs , cover) past = fs ++ q ∷ ks , λ {y} x _ → at y x
-  where
-    at : ∀ y {e} → t y e → y ∈ fs ++ q ∷ ks
-    at y x with T? (y <ᵖ q)
-    ... | yes yq = ∈-++⁺ˡ (cover x yq)
-    ... | no qy with ≼-split {q} {y} qy
-    ...   | inj₁ qy′ = ∈-++⁺ʳ fs (there (past x qy′))
-    ...   | inj₂ refl = ∈-++⁺ʳ fs (here refl)
 
 -- The latest of a list of positions, and a start.
 maxᵖ : Pos → List Pos → Pos
@@ -602,37 +586,11 @@ max-∈ b (k ∷ ks) (there m) with T? (b <ᵖ k)
 ------------------------------------------------------------------------
 -- The last value met
 
-last-in : ∀ {X : Set} (xs : List X) {y} → L.last xs ≡ just y → y ∈ xs
-last-in []           ()
-last-in (x ∷ [])     refl = here refl
-last-in (x ∷ y ∷ ys) e    = there (last-in (y ∷ ys) e)
-
 last-none : ∀ {X : Set} (xs : List X) → L.last xs ≡ nothing → xs ≡ []
 last-none []           _ = refl
 last-none (x ∷ [])     ()
 last-none (x ∷ y ∷ ys) e with last-none (y ∷ ys) e
 ... | ()
-
-carried-in : ∀ {A B : Set} (f : A → List B) (rx : List (Pos × Ev (ℕ × A))) {q n b} → (q , n , b) ∈ carried f rx
-           → Σ A λ a → (q , out (n , a)) ∈ rx
-carried-in f ((q , out (n , a)) ∷ rx) m with ∈-++⁻ (L.map (λ b → q , n , b) (f a)) m
-... | inj₁ m₁ with ∈-map⁻ (λ b → q , n , b) m₁
-...   | _ , _ , refl = a , here refl
-carried-in f ((q , out (n , a)) ∷ rx) m | inj₂ m₂ with carried-in f rx m₂
-...   | a′ , m′ = a′ , there m′
-carried-in f ((_ , skip) ∷ rx)  m with carried-in f rx m
-... | a′ , m′ = a′ , there m′
-carried-in f ((_ , end) ∷ rx)   m with carried-in f rx m
-... | a′ , m′ = a′ , there m′
-carried-in f ((_ , pin _) ∷ rx) m with carried-in f rx m
-... | a′ , m′ = a′ , there m′
-
--- The last value met is a row.
-last-row : ∀ {A : Set} (o : SObs [] A) {rx q} → Met (ranked (elaborated o)) rx → lastValue valuesOf rx ≡ just q
-         → Σ (IE A) λ x → elaborated o q (out x)
-last-row o {rx} mxr lv with ∈-map⁻ proj₁ (last-in (L.map proj₁ (carried valuesOf rx)) lv)
-... | (_ , _ , _) , cm , refl with carried-in valuesOf rx cm
-...   | a , rm = a , proj₁ (proj₁ (run-row mxr rm))
 
 -- No value met, nothing held.
 none-carried : ∀ {A : Set} (rx : List (Pos × Ev (ℕ × IE A))) → L.map proj₁ (carried valuesOf rx) ≡ []
@@ -905,7 +863,7 @@ module Released {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rs q
   beyond     (sub xs fq)    xy ky iy = sub-async o fin xs xy ky (trans iy fq)
   beyond {y} (done xc)      xy ky iy = ≺-absurd {k} {y} ky (done-last o fin xy xc)
   beyond {y} (emptied z bm rb) xy ky iy =
-    let ext , mx′ , yin = meet o mrk (seen xy tt) tt (subst (λ c → After c y) (sym ck) ky)
+    let ext , mx′ , yin = meet o fin mrk (seen xy tt) tt (subst (λ c → After c y) (sym ck) ky)
     in shut o fin mx′ rk ext refl z bm yin (trans (cong (_∙ []) iy) (sym rb)) (begin-async o fin rk mx′ bm yin)
 
   gone : ∀ {y a j} → X y (out (instEmit (value a) j)) → q ≺ y → instantOf y ≡ instantOf q → ⊥

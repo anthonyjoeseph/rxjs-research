@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
 open import simultaneous.CutEnv using (full-proper; InFull; acc-row; GoodEnv; good-cons; inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Worlds using (proper-law; Hots; Ok; InvAt; InvD; inW; plain-ix; ok-in; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; ⊑-≼)
-open import denotation.Laws.Worlds.Leaves using (of-reach; empty-inv; of-inv)
+open import denotation.Laws.Worlds.Leaves using (out-inj; of-reach; empty-inv; of-inv)
 open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Connect using (module Apart)
 open import denotation.Laws.JoinInv using (module Kids)
@@ -292,9 +292,6 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π) (Fn : Core.Finite
 
       far : ∀ {v v′ e e′ y y′} → FrE v e → FrE v′ e′ → v ≺ v′ → Under v y → Under v′ y′ → y ≺ y′
       far {v} {v′} {y′ = y′} x x′ lt (zs , refl) uy′ = ≺-≼-≺ {v ⊕ zs} {v′} {y′} (beyond x x′ lt zs) (under-≼ uy′)
-
-      out-inj : ∀ {a a′ : IE B} → out a ≡ out a′ → a ≡ a′
-      out-inj refl = refl
 
       -- One fold at each frame value.
       pre-val : ∀ {v b b′} (ac : Ac v b) (ac′ : Ac v b′) → pre ac ≡ pre ac′ × val ac ≡ val ac′

@@ -32,7 +32,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 open import Tree using (scan)
 open import denotation.Position using (Path; Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; _≺_; _≼_; ⟦_⟧)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
@@ -42,7 +42,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; completed; value
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; closed; instantOf)
-open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; lastBegin; named; sub-first;
+open import simultaneous.Protocol using (elab-few; count-name; Stamps; stamps-of; carried-name; sub-frame; lastBegin; named; sub-first;
   done-last; sub-seen; done-before-end; sub-before; frame-closes; module Split)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.HeldTop using (held)
@@ -57,7 +57,6 @@ open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; cl
 open import simultaneous.Relations using (Met; Rank; values; values-++; ranked; Left; Exits; Over; Settles; lastValue; stampedᴮ;
   grouped; Closes; Batches; elaborated; batched)
 open import simultaneous.Ranks using (unrank; Carries; carried-rel; closed-rel; module Relabel; ranks-x; ranks-b; name-rank; rank-name; rank-of; seen-ranked; before-rank; carry-before)
-open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Layers using (run-tail; scan-out; scan-in; each-out; each-in; run-row; at-func; cursor-in; run-has; run-det; prefix-split; last-in; from≺) renaming (at to rows-at)
 open import simultaneous.Marking using (Marked; Kept; []; keep; Keeps; k-begin; k-stop; k-over; k-lane; kept-++; asEmits-[]; stays-empty; through; late-seen; last-val; module Along)
 open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; scan-met; module EachRows)
@@ -71,16 +70,17 @@ open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isL
 open import denotation.Simultaneity using (ℕ-lt)
 open import simultaneous.Routed using (Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; c-stop; c-over; c-done; name-inst)
 open import simultaneous.Protocol using (Async; stamps-at; NameOk; sub-one)
-open import simultaneous.Closing using (last-at; Releases; now; wait; one≢[]; released-pending; after-++; row-of; split-at; module Open;
-  cursor-≽; Covers; Dry; module Pass; few-past; maxᵖ; max-∈; max-≽; last-row; none-held; flush-settles; good-run)
+open import simultaneous.Closing using (last-at; Releases; now; wait; one≢[]; released-pending; after-++; row-of; split-at;
+  module Open; cursor-≽; Covers; Dry; module Pass; maxᵖ; max-∈; max-≽; none-held;
+  flush-settles; good-run)
 
 open Pass using (pass<; pass)
 
 -- Where a run met past `q` has left `q`'s instant: through a row of
 -- another instant or the end, or with no visible row left.
 data Gone {A : Set} (o : SObs [] A) (q : Pos) (rs : List (Pos × Ev (IE A))) : Set where
-  moved : ∀ {k e} → elaborated o k e → Few (elaborated o) k → q ≺ k → (instantOf k ≢ instantOf q ⊎ e ≡ end) → Covers (elaborated o) rs k → Gone o q rs
-  dry   : Dry (elaborated o) rs → (∀ {b} → Few (elaborated o) b) → Gone o q rs
+  moved : ∀ {k e} → elaborated o k e → q ≺ k → (instantOf k ≢ instantOf q ⊎ e ≡ end) → Covers (elaborated o) rs k → Gone o q rs
+  dry   : Dry (elaborated o) rs → Gone o q rs
 
 ------------------------------------------------------------------------
 -- The batcher's walk past the last value
@@ -320,8 +320,8 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
           at (s , m , xs , sq) = ⊥-elim (late-sub lf (run-has fu mr xs tt tt (≺→≼ {s} {q} sq) qm))
 
   -- In the burst, a row of `q`'s instant past `q` is left unmet.
-  closer : Late false → ∀ {b} → Async b → Few X b → Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)
-  closer lf as F = at (frame-closes o fin xq (q-frame lf) as F)
+  closer : Late false → ∀ {b} → Async b → Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)
+  closer lf as = at (frame-closes o fin xq (q-frame lf) as)
     where
       at : (Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → X s (out (instEmit (mark m) n))
              × (m ≡ Marks.subscribed ⊎ m ≡ completed) × q ≺ s × instantOf s ≡ frame)
@@ -361,11 +361,11 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
 
     -- However the run left `q`'s instant, it is no longer held.
     gone : Gone o q r → ⊥
-    gone (moved {k} xk F qk (inj₂ refl) cov) = at (done-before-end o fin xk)
+    gone (moved {k} xk qk (inj₂ refl) cov) = at (done-before-end o fin xk)
       where
         at : (Σ Pos λ d → Σ Pos λ n → X d (out (instEmit (mark completed) n)) × d ≺ k) → ⊥
         at (d , n , xd , dk) = unkept (met xd tt (λ cd → cov xd tt (≺→≼ {d} {k} dk) (aft cd))) (done-last o fin xq xd) (inj₂ refl)
-    gone (moved {k} xk F qk (inj₁ nk) cov) = past (T? (c <ᵖ k))
+    gone (moved {k} xk qk (inj₁ nk) cov) = past (T? (c <ᵖ k))
       where
         past : Dec (c ≺ k) → ⊥
         past (no kc)  = nk (upto qk kc)
@@ -373,7 +373,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
           where
             late : ∀ b → Late b → ⊥
             late true  lte = nk (idle-at (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lte)
-            late false lf = hold′ (closer lf (λ kf → nk (trans kf (sym (q-frame lf)))) F)
+            late false lf = hold′ (closer lf (λ kf → nk (trans kf (sym (q-frame lf)))))
               where
                 hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
                 hold′ (s , e , xs , vs , qs , sq , nmd) = sides (T? (c <ᵖ s)) (T? (k <ᵖ s))
@@ -382,11 +382,11 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
                     sides (no sc)  _         = nmd (met xs vs sc)
                     sides (yes cs) (yes ks′) = nk (between {q} {k} {s} (from≺ q k qk) (from≺ k s ks′) (sym sq))
                     sides (yes cs) (no sk)   = cov xs vs sk (aft cs)
-    gone (dry dr few) = late (Batching.late (proj₁ (after bstart (values r)))) refl
+    gone (dry dr) = late (Batching.late (proj₁ (after bstart (values r)))) refl
       where
         late : ∀ b → Late b → ⊥
         late true  lte = beyond-other c q (idle-at (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lte)
-        late false lf = hold′ (closer lf (λ bf → beyond-other c q (trans bf (sym (q-frame lf)))) (few {beyond c q}))
+        late false lf = hold′ (closer lf (λ bf → beyond-other c q (trans bf (sym (q-frame lf)))))
           where
             hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
             hold′ (s , e , xs , vs , qs , sq , nmd) = nmd (met xs vs (λ cs → dr xs vs (aft cs)))
@@ -437,15 +437,13 @@ releases {A} o fin {rx} mxr cl ne = go (lastValue valuesOf rx) refl cl
   where
     X = elaborated o
     mx = proj₂ (ranks-x o) mxr
-    open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
 
-    leave : ∀ {q} → Σ (IE A) (λ x → X q (out x)) → Exits X q → Σ _ λ ext → Met X (unrank rx ++ ext) × Gone o q (unrank rx ++ ext)
-    leave _ (inj₁ (k , e , ((xk , pk) , fk) , qk , ne′)) with pass o mx ((xk , pk) , fk)
-    ... | ext , mx′ , cv = ext , mx′ , moved xk fk qk ne′ cv
-    leave {q} (_ , xq) (inj₂ (ks , h)) with pass< o mx (few-past (proj₂ (seen xq tt)) (λ xy qy → proj₁ (h xy qy)) {maxᵖ q ks ⊕ [ ix 0 ]})
+    leave : ∀ {q} → Exits X q → Σ _ λ ext → Met X (unrank rx ++ ext) × Gone o q (unrank rx ++ ext)
+    leave (inj₁ (k , e , sk@((xk , _) , _) , qk , ne′)) with pass o fin mx sk
+    ... | ext , mx′ , cv = ext , mx′ , moved xk qk ne′ cv
+    leave {q} (inj₂ (ks , h)) with pass< o fin {y = maxᵖ q ks ⊕ [ ix 0 ]} mx
     ... | ext , mx′ , cv = ext , mx′ , dry (λ {k} xk vi ak →
       cv xk vi (≼-≺-≺ {k} {maxᵖ q ks} {maxᵖ q ks ⊕ [ ix 0 ]} (below k xk) (≺-ext (maxᵖ q ks) {ix 0} [])) ak)
-      (few-past (proj₂ (seen xq tt)) (λ xy qy → proj₁ (h xy qy)))
       where
         below : ∀ k {e} → X k e → k ≼ maxᵖ q ks
         below k xk with T? (q <ᵖ k)
@@ -455,7 +453,7 @@ releases {A} o fin {rx} mxr cl ne = go (lastValue valuesOf rx) refl cl
     go : ∀ v → lastValue valuesOf rx ≡ v → Over valuesOf X v
        → Σ _ λ ext → Met X (unrank rx ++ ext) × Releases (after bstart (values (unrank rx))) (values ext)
     go nothing  lv _ = ⊥-elim (ne (none-held rx lv))
-    go (just q) lv (left , ex) with leave (last-row o mxr lv) ex
+    go (just q) lv (left , ex) with leave ex
     ... | ext , mx′ , g with release-on o fin mxr lv left mx′ g ne
     ...   | e₁ , e₂ , refl , r = e₁ , run-prefix (unrank rx ++ e₁) (subst (Met X) (sym (++-assoc (unrank rx) e₁ e₂)) mx′) , r
 
@@ -653,38 +651,34 @@ batch-home {A} o fin {q} {vs} {p} xb = from-sent (batch-release o fin xb)
 
 
 -- THE BATCHER KEEPS THE INSTANTS: every row of it lies in an instant a
--- row of its source does, and every row of its source with few before it
--- in one of its own.
+-- row of its source does, and every row of its source in one of its own.
 batch-instant : ∀ {A} (o : SObs [] A) {k e} → batched o k e
               → Σ Pos λ k′ → Σ (Ev (IE A)) λ e′ → elaborated o k′ e′ × instantOf k′ ≡ instantOf k
 batch-instant o y with EachRows.home proj₂ (scan bstep bstart (elaborate (plain o))) y
 ... | q , _ , x , zs , refl = q , _ , proj₂ (scan-src bstep bstart (elaborate (plain o)) x) , sym (instant-⊕ q zs)
 
-elab-instant : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e → Few (elaborated o) k
+elab-instant : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k e} → elaborated o k e
              → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → batched o k′ e′ × instantOf k′ ≡ instantOf k
-elab-instant o {k} x F with EachRows.own proj₂ (scan bstep bstart (elaborate (plain o)))
-  (proj₂ (scan-has bstep bstart (elaborate (plain o)) x)) (scan-few bstep bstart (elaborate (plain o)) F)
+elab-instant o fin {k} x with EachRows.own proj₂ (scan bstep bstart (elaborate (plain o)))
+  (proj₂ (scan-has bstep bstart (elaborate (plain o)) x)) (scan-few bstep bstart (elaborate (plain o)) (elab-few o fin))
 ... | k′ , e′ , y , zs , refl = k′ , e′ , y , instant-⊕ k zs
 
 -- The batch's rank is its home row's.
-rank-home : ∀ {A} (o : SObs [] A) {q p n} → Rank (batched o) q n
+rank-home : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {q p n} → Rank (batched o) q n
           → (Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q)
           → Carries (elaborated o) p n
-rank-home o rk (q′ , v , x , same) =
+rank-home o fin rk (q′ , v , x , same) =
   q′ , v , seen-ranked (seen x tt)
     (subst (Rank (elaborated o) q′)
-      (sym (before-rank (carry-before (λ {k} {e} y _ → batch-instant o {k} {e} y) (sym same)) (carry-before (λ {k} {e} y kq → elab-instant o {k} {e} y (few-below kq)) same) rk (proj₂ R))) (proj₂ R))
+      (sym (before-rank (carry-before (λ {k} {e} y _ → batch-instant o {k} {e} y) (sym same)) (carry-before (λ {k} {e} y _ → elab-instant o fin {k} {e} y) same) rk (proj₂ R))) (proj₂ R))
   where
     open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) root (inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) root (tt , λ ())) using (seen)
-    F = enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) root x tt
-    R = rank-of (listed (elaborate (plain o)) F)
-    few-below : ∀ {k} → k ≺ q′ → Few (elaborated o) k
-    few-below {k} kq = proj₁ F , λ {y} z yk → proj₂ F z (≺-trans {y} {k} {q′} yk kq)
+    R = rank-of (listed (elaborate (plain o)) (elab-few o fin))
 
 -- So a batch leaves at the rank its values carry: the rows before it
 -- lie in the instants the rows before them do.
 batch-rank : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {p n} → Carries (batched o) p n → Carries (elaborated o) p n
-batch-rank o fin (q , vs , ((rb , rk) , _) , _) = rank-home o rk (batch-home o fin rb)
+batch-rank o fin (q , vs , ((rb , rk) , _) , _) = rank-home o fin rk (batch-home o fin rb)
 
 ------------------------------------------------------------------------
 -- The batcher batches as the spec groups

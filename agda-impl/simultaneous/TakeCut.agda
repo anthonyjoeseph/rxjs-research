@@ -15,6 +15,7 @@
 -- through the row put under it.
 module simultaneous.TakeCut where
 
+open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import Data.Bool using (Bool; T; not)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -483,8 +484,6 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
             if = between {m} {φ f} {φ k} (Equivalence.to T-≡ mf′) (Equivalence.to T-≡ fkk) (sym ie)
         in ⊥-elim (≺-irrefl {k} (≼-≺-≺ {k} {f} {k} (ld xf tt (Equivalence.to (C.inst xf x tt un (nl-out xf) nl) (trans if (sym ie)))) fk′))
 
-      out-inj : ∀ {a b : A} → out a ≡ out b → a ≡ b
-      out-inj refl = refl
 
       -- `k`'s row is a failing value, or no value at `k` fails.
       split : ∀ {e₀} → t k e₀ → Unpinned e₀ → O.NoFail k ⊎ (Σ A λ a → t k (out a) × T (not (keep a)))
