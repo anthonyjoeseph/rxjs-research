@@ -42,7 +42,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Shows using (k-shows)
 open import denotation.Laws.ShowsEv using (sk-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; Ok; InvAt; InvD; Lawful; _∪ʰ_; _⊑_; ok-step; ⊕-assoc)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.Attribution using (Live; V; vrow)
 open import simultaneous.Attributed using (module Past)
 open import simultaneous.CombSent using (assoc³)
@@ -372,9 +372,6 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
 
   ≼-down : ∀ {q m e e′} → S q e → S m e′ → shift q ≼ shift m → q ≼ m
   ≼-down sq sm qm lt = qm (HR.down sm sq lt)
-
-  live-value : ∀ {q x} → S q (out x) → Live S q
-  live-value sq sc = proper-vis sc sq tt
 
   live-up : ∀ {q e} → S q e → Live S q → Live X (shift q)
   live-up {q} sq lv xc with end-down xc

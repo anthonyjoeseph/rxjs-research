@@ -49,7 +49,7 @@ open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; ≺-ˡ; Tab)
 open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; Admits; admits-at)
-open import simultaneous.TreeBounded using (admits-trig)
+open import simultaneous.ListHot using (admits-trig)
 open import simultaneous.DenRows using (merge-out)
 open import simultaneous.ElabUndone using (Undone)
 open import simultaneous.InstEmit using (stop)
@@ -57,7 +57,8 @@ open import simultaneous.InstEmit using (stop)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; tr-in; tr-out; dec-end; acc-last; module Ending)
+open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; dec-end; acc-last; module Ending)
+open import simultaneous.ListTR using (tr-in; tr-out)
 
 ------------------------------------------------------------------------
 -- One layer's row, read forward
@@ -102,9 +103,6 @@ opaque
 
   toRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → enter (capprox K n o ρ) p q e → Row K n o ρ p q e
   toRow K n o ρ p q e x = x
-
-  fromRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → Row K n o ρ p q e → enter (capprox K n o ρ) p q e
-  fromRow K n o ρ p q e x = x
 
   connR : ∀ {Γ X Y} (K n : ℕ) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) Y) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q e
         → Row K n b (ES.hot (Proper (enter (capprox K n s ρD) (p ⊕ [ ix 1 ]))) ∷ ρD) (p ⊕ [ ix 0 ]) q e → Row K n (connect s b) ρD p q e
@@ -435,15 +433,6 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
       go : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → ⊥
       go ac = go′ ac (acc-last (λ r → out-inj (InvAt.func IFr r fv)) ac)
-
-  -- THE FRAME ENDS PAST A `laneDone` THE TAKE READS, folded.
-  body-done : ∀ {c′} → TR (listC K n (counted (framed lanePart)) (ℓ₂ N) Bc) c′ end
-            → ¬ ¬ Σ Pos λ V → Σ (IE B) λ a′ → Row K n M ρ₀ st V (out a′) × T (not (undone a′)) × V ≺ c′
-  body-done {c′} x ¬r = done-fwd (proj₁ (proj₂ fm)) (proj₁ (proj₂ (proj₂ fm)))
-    λ { (a′ , r , nu) → ¬r (proj₁ fm , a′ , r , nu , proj₂ (proj₂ (proj₂ fm))) }
-    where
-      fm : Mark c′
-      fm = frame-mark (ccf-end (tr-in K n (counted (framed lanePart)) {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc x))
 
   ----------------------------------------------------------------------
   -- Past the elaborated lane's end at `e`

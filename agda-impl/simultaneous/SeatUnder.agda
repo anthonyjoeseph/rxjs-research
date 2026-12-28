@@ -22,7 +22,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊑-≼; module InvAt; world-after)
 open import denotation.Laws.Modulus using (ticks; ≺-≼-≺)
-open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
+open import denotation.Laws.Instants using (sib-row)
 open import denotation.Laws.JoinInv using (ix01)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -48,12 +48,12 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
-  module _ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+  module _ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
 
     module Over (Ps : PlainSeating) where
       open PlainSeating Ps
-      open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lφ-ˡ; lzs-sub)
+      open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lφ-ˡ; lzs-sub)
 
       -- A value's lane.
       RC : ∀ N {q a} → oM N q (out a) → LaneRec N

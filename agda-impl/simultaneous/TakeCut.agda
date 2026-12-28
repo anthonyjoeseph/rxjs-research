@@ -39,7 +39,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (M; m-back; m-val; m-ee)
 open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
 

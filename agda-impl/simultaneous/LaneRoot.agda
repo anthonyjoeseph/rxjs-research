@@ -27,7 +27,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (out; end; skip; pin; enter; _≺_; _≼_; Proper)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Laws.Worlds using (W⁼; ⊕-injʳ; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺; inside-⊑; ⊑-cmp; ⊑-≼; ⊑-snoc)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB; Flat)

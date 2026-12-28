@@ -12,7 +12,7 @@
 -- down the levels.
 module simultaneous.ConcatRecs where
 
-open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
+open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
@@ -28,21 +28,22 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import denotation.Laws.BoundedInv using (end-uniq)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label; sub; last)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; φ≡)
+open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Ren; _⊕ˡ_)
-open import simultaneous.TableDen using (Admits; Aligned)
+open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
+open import simultaneous.TableDen using (Admits; Aligned; tab-at)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
 open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
@@ -62,10 +63,10 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
   open ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (entriesAt)
 
-  module Records {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Records {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
 
     -- The tagged records.
     Tags : ∀ N → List (Pos × LaneRec N)
@@ -74,10 +75,6 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     data View (N : ℕ) (q : Pos) : LaneRec N → Set₁ where
       vval : ∀ a (x : TR (S N) q (out a)) → View N q (valRec N (valAt q a x))
       vqd  : ∀ {q₁} R₁ → (q₁ , R₁) ∈ Tags N → ∀ {c} (x : TR (LaneRec.tab R₁) c end) a → View N q (queuedRec N R₁ x a)
-
-    view-canon : ∀ {N q R} → View N q R → Canon N R
-    view-canon (vval a x)     = cval _ a x
-    view-canon (vqd R₁ _ x a) = cqd R₁ x a
 
     -- A record before a place is one of the listing's.
     before-tag : ∀ N {pre e₀ post R} → entriesAt k N ≡ pre ++ e₀ ∷ post → R ∈ SR.recs N pre [] → Σ Pos λ q₁ → (q₁ , R) ∈ Tags N
@@ -170,11 +167,15 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             shape (inj₂ (c′ , e , _ , k₀)) =
               j , (a₂ , nth) , subst (Waited N j) (trans (sym (⊕-injˡ (LaneRec.seat R) c′ (trans st≡ e))) es) (waited N k₀)
 
-    -- Two records alike show their end alike.
-    end-same : ∀ {N} {R R′ : LaneRec N} → Canon N R → Canon N R′ → LaneRec.seat R ≡ LaneRec.seat R′ → LaneRec.a R ≡ LaneRec.a R′
-             → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ c → endImageAt R N c ≡ endImageAt R′ N c
-    end-same {N} C C′ es ea e c =
-      cong₂ (λ z w → (z ⊕ˡ (sub (readerR w) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (φ≡ (canon-same C′ C (sym es) (sym ea) (sym e) N c)) e
+    -- Two records of one value, elaborated alike, show their ends alike:
+    -- both are the one end of the one elaborated lane.
+    end-same : ∀ N ⦃ _ : OkAt Sp N ⦄ (R R′ : LaneRec N) → LaneRec.a R ≡ LaneRec.a R′ → LaneRec.stE R ≡ LaneRec.stE R′
+             → ∀ {c} → TR (LaneRec.tab R) c end → TR (LaneRec.tab R′) c end → endImageAt R N c ≡ endImageAt R′ N c
+    end-same N R R′ ea e {c} x x′ =
+      end-uniq (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* R) N)
+        (lane-end-at R N ⦃ LaneRec.ok R ⦄ x)
+        (subst₂ (λ a st → TR (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c st N) (endImageAt R′ N c) end) (sym ea) (sym e)
+          (lane-end-at R′ N ⦃ LaneRec.ok R′ ⦄ x′))
 
     -- A queued lane's elaborated subscription, under the waited-on end's
     -- image.
@@ -205,10 +206,9 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             xo′ = NT.nth-val N nth′
             fin : q₁ ≡ q′ → q₂ ≡ q′ → qSt R₁ c ≡ qSt R₂ c
             fin refl refl =
-              trans (qd-stE N R₁ x₁) (trans (cong (_⊕ [ ix 1 ]) (end-same (view-canon (view-of N m₁)) (view-canon (view-of N m₂)) (proj₁ ts) (proj₂ ts) IH c))
+              trans (qd-stE N R₁ x₁) (trans (cong (_⊕ [ ix 1 ]) (end-same N R₁ R₂ (proj₂ (tag-seat N m₁ m₂)) IH x₁ x₂))
                                             (sym (qd-stE N R₂ x₂)))
               where
-                ts = tag-seat N m₁ m₂
                 IH = tag-one F₁ N m₁ m₂ (λ n₃ → subst (_< F₁) (sym (NT.nth-inj N n₃ nth′)) (≤-trans lt (≤-pred (h₁ nth))))
 
     -- A tag's records are elaborated alike.
@@ -242,7 +242,7 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             fin : ∀ {q₁} → (q₁ , R₁) ∈ Tags N → q₁ ≡ q′ → qSt R₁ c ≡ lφ (RCc N xo′) c ⊕ [ ix 1 ]
             fin m₁′ refl =
               trans (qd-stE N R₁ x) (cong (_⊕ [ ix 1 ])
-                (trans (end-same (view-canon (view-of N m₁′)) (view-canon (view-of N m′)) (proj₁ (tag-seat N m₁′ m′)) (proj₂ (tag-seat N m₁′ m′)) (tag-stE N m₁′ m′) c)
+                (trans (end-same N R₁ (RCc N xo′) (proj₂ (tag-seat N m₁′ m′)) (tag-stE N m₁′ m′) x y)
                        (sym (cong (λ b → if b then LaneRec.endImage (RCc N xo′) c else LaneRec.outImage (RCc N xo′) c) (endAt-I (LaneRec.tab (RCc N xo′)) y)))))
 
     -- And their subscriptions with their lanes' hidden steps.

@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE ANNOTATED SOURCE'S ROWS (`ann-to`, `ann-fr`), listed at any cut.
+-- THE ANNOTATED SOURCE'S ROWS (`ann-to`), listed at any cut.
 -- `annotate` connects its source, one label down, to a body reading the
 -- source's hot to its end and then sending `nothing`: a concat of the
 -- reader and an `of`, scanned to a running count of routes.  So each
@@ -46,16 +46,14 @@ open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.ListTR using (map-tr; scan-tr; tr-at; at-tr; self-exact; module NthAny; module AccOf)
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.HotRows using (hot-ex)
-open import simultaneous.Horizon using (module ConnBd)
-open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU)
+open import simultaneous.Cut using (hot-ex)
+open import simultaneous.Cut using (Cut; srcL; bodyρ; bodyU)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.ColdOrder using (down; dn2; part)
 open import simultaneous.TablePos using (after-ok)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; tab-at)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; annStep; Routes)
-open ConnBd using (echoB; keptB)
 
 ------------------------------------------------------------------------
 -- A reader

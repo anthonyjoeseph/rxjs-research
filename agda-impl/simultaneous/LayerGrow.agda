@@ -7,7 +7,7 @@
 -- context around its body (`conn-in`, `conn-out`): its source shows only
 -- pins and skips, each one label down from the source's row.
 --
--- A row the context adds is placed by borrowing (`Borrow`, `borrow`): at
+-- A row the context adds is placed by borrowing: at
 -- the context's subscription's instant, or past a row of the run it
 -- grows in that row's own instant, whose placement it then shares.
 module simultaneous.LayerGrow where

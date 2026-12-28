@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW;
   ⊕-identityʳ)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)

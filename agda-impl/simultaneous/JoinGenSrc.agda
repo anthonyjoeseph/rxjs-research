@@ -27,24 +27,22 @@ open import denotation.EmissionSet using (Unpinned; Ev; pin; _≺_; _≼_; out; 
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; inW; module InvAt)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺→≼; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
 open import simultaneous.PosDown using (walk₂)
-open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at; w-mono⁼)
-open import simultaneous.TableFair using (LinkedOn; Fair; BdFair)
+open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at)
+open import denotation.Laws.Ticks using (w-mono⁼)
+open import simultaneous.TableFair using (LinkedOn; Fair)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; at-hot)
 open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.JoinGenFair using (module JoinGenFair)
-open import simultaneous.SrcSeen using (EndSees; SrcShown)
 
 -- A read under a source's image, and a lane's end's: the first ends at
 -- the read where the image is no value's, the second never does.
@@ -67,21 +65,18 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module GenSrc {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
-                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
-                (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
-    open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (module Pairs)
-    open Pairs Hd using (OX; mkOX; LX; mkLX; module PairBy)
-    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H using (Ψ; JParts; Rests; module Rests; module Ordered)
+  module GenSrc {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+                (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
+                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
+    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Ψ; JParts; Rests; module Rests; module Ordered)
 
     module By (Rs : Rests) where
       open Rests Rs using (pin-off)
       open Ordered Rs using (φL; nlv; lane-img; hand-img)
-      open JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at; JXj; jx-outer; jx-lane)
+      open JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at)
       module SO = MergeParts.SeatOrdOf.SeatOrd SO
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -203,12 +198,3 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           by (phand {c = c} xo z lz _ _ h) =
             let (lc , off) = pin-lane N xo xk pu yl z tt (end-nl N xo z lz) (under (lZs (RC N xo) c ++ ix 0 ∷ []) (hand-img N xo z h)) in
             ord-ext (ix 0 ∷ []) [] off lc
-
-      ----------------------------------------------------------------------
-      -- THE JOINER'S PAIRS SEEN AS CREATORS under a source end too, and
-      -- ordering the source's pins.
-      s-bcorr-end : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Pd op N)) (Late′ N)) (φ′ N) (OwnPut (TR (Pd op N)) (Put′ N) ∪² SrcShown (oM N) (TR (Tab* n (wk ρι) s ρ*s sp* N)) (RO.Put N)) (jbd op N) (jbd* op N)
-                      (λ z z* → JXj N z z* × EndSees Ψ ρ N (oM N) (RO.φ N) z z*)
-      s-bcorr-end N = PairBy.bcorrX H N _
-        (λ { {z} {z*} o@(mkOX _ bf) → jx-outer N {z} {z*} o , λ xk → BdFair.below bf (_ , xk , tt , nl-end N xk) })
-        (λ { {q} {a} {z} {z*} xo l@(mkLX _ bf) → jx-lane N {q} {a} {z} {z*} xo l , λ xk l₀ ls h t → BdFair.apart bf (src-good N xo xk (λ ()) tt (nl-end N xk) l₀ ls h t) })

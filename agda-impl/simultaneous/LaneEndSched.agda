@@ -41,14 +41,13 @@ open import quickcheck.Tabled using (hotOf; rows)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
-open import simultaneous.TableKit using (TR)
+open import simultaneous.Listing using (listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (≺-ˡ; _⊕ˡ_; inst-ˡ)
 open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
-open import simultaneous.TreeBounded using (listHot; admits-body)
+open import simultaneous.ListHot using (listHot; admits-body)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
 open import simultaneous.ElabUndone using (Undone; tell-undone)
@@ -105,19 +104,6 @@ hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u
        → enter (ES.hot (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ])))) p q e
 hot-in n o u D c N p x with listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ])
 ... | l , eq , ul = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) eq)) p) ul x
-
--- A listed row is a row.
-tr-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-      → ∀ p {k e} → TR (listC K n o ρL p) k e → enter (capprox K n o ρD) p k e
-tr-in K n o ex u p (l , eq , r) with listC-ok K n o u p
-... | l′ , eq′ , ul with trans (sym eq) eq′
-...   | refl = sound (listC-exact K n o ex p eq ul) r
-
--- A row is listed.
-tr-out : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-       → ∀ p {k e} → enter (capprox K n o ρD) p k e → TR (listC K n o ρL p) k e
-tr-out K n o ex u p x with listC-ok K n o u p
-... | l , eq , ul = l , eq , complete (listC-exact K n o ex p eq ul) x
 
 -- Whether a list holds an end at `k`.
 isEnd : ∀ {X : Set} (e : Ev X) → Dec (e ≡ end)
@@ -198,11 +184,11 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   ρ₀ : DenEnv Θ
   ρ₀ = den D N
 
-  h₁ = listHot false n (empty {A = ⊤}) u D c ac
+  h₁ = listHot n (empty {A = ⊤}) u D c ac
   D₁ = den-cons h₁
 
   a₁ : Admits D₁ (c ⊕ [ ix 0 ])
-  a₁ = admits-body false n (empty {A = ⊤}) u D c ac
+  a₁ = admits-body n (empty {A = ⊤}) u D c ac
 
   trig : ℕ → Tb.Listed ⊤
   trig N′ = hotOf (proj₁ (listC-ok (3 + N′) n (empty {A = ⊤}) (u N′) L₁))
@@ -742,11 +728,11 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
   open Share n (x lanePart) refl u D L aL N public hiding (K; ρ₀; Sh)
 
-  h₂ = listHot false n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  h₂ = listHot n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
   D₂ = den-cons h₂
 
   a₂ : Admits D₂ Bc
-  a₂ = admits-body false n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  a₂ = admits-body n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
 
   ℓ₂ : ℕ → All Tb.Listed (IE B ∷ ⊤ ∷ Θ)
   ℓ₂ N′ = hotOf (proj₁ (listC-ok (3 + N′) n (Sh lanePart) {ℓ₁ N′} (u₁ N′) S)) ∷ ℓ₁ N′

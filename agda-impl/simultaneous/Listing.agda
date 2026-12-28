@@ -4,7 +4,7 @@
 -- finite, and its listing (`listC`, the oracle's `listT` with the cut
 -- leaves) is never cut short, so holds exactly its rows (`listC-exact`).
 -- Where a run or a meaning agrees with a cut, its rows are listed too
--- (`simultaneous.CutLimit`, `simultaneous.Settled`).
+-- (`simultaneous.CutLimit`, `simultaneous.OverrunAgree`).
 module simultaneous.Listing where
 
 open import Data.Bool using (Bool; true; false; _∨_; if_then_else_)
@@ -207,9 +207,6 @@ opaque
           → listC N n (takeWhile i q s) ρ p ≡ bind (listC N n s ρ p) λ l → just (takeRows i q l)
   take-is N n i q s p = refl
 
-  spin-is : ∀ {Γ A} N (l : Later Timeline Γ A) {ρ : All Tb.Listed Γ} p → listC N zero (defer l) ρ p ≡ just (spinRows N p ⊣ false)
-  spin-is N l p = refl
-
   connected-is : ∀ {Γ A} N n (i : A ∈ Γ) {ρ : All Tb.Listed Γ} p → listC N n (connected i) ρ p ≡ just (rejoin p (lookup ρ i))
   connected-is N n i p = refl
 
@@ -246,12 +243,6 @@ module _ {Γ : List Set} {X Y : Set} (h : ℕ → ℕ) n (i : X ∈ Γ) (t : ℕ
 
     connected-wk : ∀ p → (λ N → listC (h N) n (connected (there i)) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (connected i) (ρ N) p)
     connected-wk p = refl
-
-    scanned-wk : ∀ {B} (f : B → X → B) z p → (λ N → listC (h N) n (scan f z (connected (there i))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (scan f z (connected i)) (ρ N) p)
-    scanned-wk f z p = refl
-
-    of-wk : ∀ {B : Set} → (λ (xs : List B) q N → listC (h N) n (of xs) (t N ∷ ρ N) q) ≡ (λ xs q N → listC (h N) n (of xs) (ρ N) q)
-    of-wk = refl
 
     -- Two lists read off each scanned value, the elaborated reader's shape.
     read-wk : ∀ {B C} (u v : B → List C) (f : B → X → B) z p

@@ -37,9 +37,9 @@ open import quickcheck.Tabled.Exact.Base using (sound; complete)
 import simultaneous.AnnRows as AnnRows
 import simultaneous.ReadRows as ReadRows
 open import simultaneous.Attribution using (Shown; One)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.HotReader using (headOr; module ReaderTab)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.LaneEndSched using (emitAt)

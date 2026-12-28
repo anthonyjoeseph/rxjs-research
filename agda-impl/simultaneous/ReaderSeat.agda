@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A READER OF THE CONNECT'S HOT READS ITS ROWS (`rd-off`), AND SO ITS
+-- A READER OF THE CONNECT'S HOT READS ITS ROWS, AND SO ITS
 -- ORDER FACTS (`Cut`): each row one label under a hot row, imaged one
 -- label under its image, or the reader's own end; so ordered, linked,
 -- cut and seated as the hot's rows are (`SrcReads`, `HotReads`).
@@ -31,7 +31,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ElabRead using (module ElabRead)
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.HotOff using (Lone; OffHot; gone; laned)
 open import simultaneous.HotReader using (false≢true; headOr; module ReaderTab)
 open import simultaneous.HotReads using (module Reader; module Reading)
@@ -42,8 +42,8 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.SrcReads using (module SrcReads)
 open import simultaneous.TableCorr using (OkAt; module Rel; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
-open import simultaneous.TableEnv using (EnvFrom; EnvR; EnvTo; RestAt; lw; lw*; maps; shown-un)
-open import simultaneous.TableFair using (Fair; Good; Hid; LinkedOn; PartsOf; Prior; Seated; lv-of; seat-of) renaming (under to lane-of)
+open import simultaneous.TableEnv using (EnvR; RestAt; lw; lw*; maps; shown-un)
+open import simultaneous.TableFair using (Fair; Good; Hid; LinkedOn; PartsOf; Seated; lv-of; seat-of) renaming (under to lane-of)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
@@ -328,10 +328,3 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
           let (to′ , n , n* , _) = cut-put (au (here refl)) r pi
               uh = ≺-trans {u} {q} {h} lt (hot-past rj)
           in pl-down {u} {u*} {h} {h*} uh n (to′ uh) n* [ sub q ] (sub q* ∷ ws)
-
-    -- A hot in scope cut one way cuts its reader's puts so.
-    puts-to : ∀ {z z*} → EnvTo (Ψ′ Rs) ρ′ N z z* → Fair (Ψ′ Rs) ρ′ N q q* asRoot z z* → ∀ {k e l} → t k e → Putᵣ N k l → k ≺ z → Prior l z*
-    puts-to ec F x pl = put-to ec F (put x pl)
-
-    puts-from : ∀ {X z z*} → EnvFrom X (Ψ′ Rs) ρ′ N z z* → Fair (Ψ′ Rs) ρ′ N q q* asRoot z z* → ∀ {k e l} → t k e → Putᵣ N k l → l ≺ z* → Prior k z ⊎ X
-    puts-from ec F x pl = put-from ec F (put x pl)

@@ -5,9 +5,7 @@
 -- plain fold and the elaborated one meet at an image (`acc*→`): the
 -- elaborated accumulator at any row is the plain fold of the latest value
 -- imaged at or before it, a mark folding nothing, and a shown fold is a
--- value's image.  Agreement crosses the scan forward by `scan-ag`, and
--- back through the child's coherence: a scanned table keeps its child's
--- shape, every value of a table having a fold (`fold?`).
+-- value's image.  Every value of a table has a fold (`fold?`).
 module simultaneous.TableScan where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -36,17 +34,11 @@ open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys; stable-over)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
-open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; tr-pin←)
+open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←)
 open import simultaneous.TableTake using (ex-just)
-open import simultaneous.Horizon using (Tag; module Cuts; bounded-≃)
 open import simultaneous.Listing using (Uncut)
-open import simultaneous.ListTR using (self-exact)
-open import quickcheck.Tabled.Exact.Scan using (scan-exact)
-open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import denotation.Laws using (scan-ag)
-open import simultaneous.HorizonCorr using (module Sub)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE; marked)
 open import simultaneous.InstEmit using (begin)
@@ -62,12 +54,6 @@ Scanned f z m = bind m λ l → just (scanRows f z l)
 Whole : ∀ {X : Set} → Maybe (Tb.Listed X) → Set
 Whole {X} m = Σ (Tb.Listed X) λ L → m ≡ just L × Uncut L
 
--- An uncut table's scan holds its rows' scan.
-scan-of : ∀ {X Y : Set} (f : Y → X → Y) (z : Y) {m : Maybe (Tb.Listed X)} → Whole m → ∀ {y e}
-        → (TR (Scanned f z m) y e → ScanT f z (TR m) y e) × (ScanT f z (TR m) y e → TR (Scanned f z m) y e)
-scan-of f z (L , refl , u) = (λ { (_ , refl , r) → sound ex r }) , (λ sc → _ , refl , complete ex sc)
-  where ex = scan-exact f z L (self-exact refl) u
-
 -- A scan row stands on a row of its child, at its own position.
 scan-src : ∀ {X Y : Set} {f : Y → X → Y} {z : Y} {t : EmissionSet X} {y e} → ScanT f z t y e → Σ (Ev X) (t y)
 scan-src (sval (acc₀ x _))   = _ , x
@@ -75,25 +61,6 @@ scan-src (sval (acc _ x _ _)) = _ , x
 scan-src (sstep x)           = _ , x
 scan-src (spin x)            = _ , x
 scan-src (send x)            = _ , x
-
--- A SCAN KEEPS ITS CHILD'S HANGS: a scan neither adds nor removes a
--- position, and folds each value from the rows before it (`scan-ag`), so
--- the child's boundaries bound the scanned cuts.  Uncut: a fold runs in
--- list order, so two tables holding one set of rows in two orders scan
--- apart.
-scan-bounded : ∀ {X Y : Set} (f : Y → X → Y) (z : Y) (P : ℕ → Maybe (Tb.Listed X)) → (∀ N → Whole (P N)) → {Bd : ℕ → Pos → Tag → Set}
-             → Cuts.Bounded (λ N → TR (P N)) Bd → Cuts.Bounded (λ N → TR (Scanned f z (P N))) Bd
-scan-bounded {X} f z P uP {Bd} B = bounded-≃ (λ {N} → proj₂ (scan-of f z (uP N))) (λ {N} → proj₁ (scan-of f z (uP N))) SB
-  where
-    module B = Cuts.Bounded B
-
-    SB : Cuts.Bounded (λ N → ScanT f z (TR (P N))) Bd
-    SB = record
-      { gap = λ bd sc → B.gap bd (proj₂ (scan-src sc)) ; held-in = B.held-in ; held-under = B.held-under
-      ; fwd = λ {N} {k} cl le → scan-ag f z (B.fwd {N} {k} cl le)
-      ; fwd-pin = λ {N} {q} {k} cl hc {N′} le {y} yk →
-          (λ { (spin x) → spin (proj₁ (B.fwd-pin {N} {q} {k} cl hc le yk) x) })
-        , (λ { (spin x) → spin (proj₂ (B.fwd-pin {N} {q} {k} cl hc le yk) x) }) }
 
 -- The latest position before `w` among `ks` where a decidable `V` holds.
 latest? : ∀ (V : Pos → Set) → (∀ k → Dec (V k)) → ∀ w ks → Latest V w ks
@@ -184,7 +151,7 @@ private
 -- The record, scanned
 
 module ScanTab {A B : Set} (f : B → A → B) (z : B)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*)
+  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*)
   (uP : ∀ N → Whole (P N)) (uQ : ∀ N → Whole (Q N)) where
 
   module R = Rel R
@@ -491,30 +458,15 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.inst x₀ x₁ u₀ u₁ nl nl′
       ; home = λ x un nl → let (_ , x₀ , u₀) = back-row x un in C.home x₀ u₀ nl }
 
-  rel′ : Side P′ H s → Side Q′ H* s* → Rel Sp P′ Q′ H H* s s*
+  rel′ : Side P′ s → Side Q′ s* → Rel Sp P′ Q′ H H* s s*
   rel′ Sd Sd* = record
     { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → At.corr′ N
-    ; side = Sd ; side* = Sd*
-    ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.after-φ x₀ u₀ nl
-    ; bcorr = λ N → Sub.restrict (λ { (_ , x , un , nl) → let (e₀ , x₀ , u₀) = At.back-row N x un in e₀ , x₀ , u₀ , nl })
-        (λ { ((_ , x) , pl) → row-of f z (tr-scan→ f z (P N) x) , pl }) (R.bcorr N)
-    ; stable = stable-over R (Side.bounded Sd) (λ bd → bd) (λ {N} x → sc-row (tr-scan→ f z (P N) x))
-        (λ {N} x → sc-pin (tr-scan→ f z (P N) x)) (λ {N} x → tr-scan← f z (P N) (spin x))
-        (λ {N} _ _ y → sc-pin (tr-scan→ (scanIE f) z* (Q N) (tr-pin← proj₂ (S* N) y))) }
-    where
-      sc-pin : ∀ {X C : Set} {g : C → X → C} {c : C} {t : EmissionSet X} {l r} → ScanT g c t l (pin r) → t l (pin r)
-      sc-pin (spin x) = x
-
-      sc-row : ∀ {t : EmissionSet A} {k e} → ScanT f z t k e → Σ (Ev A) λ e₀ → t k e₀ × (Unpinned e → Unpinned e₀)
-      sc-row (sval (acc₀ x _))    = _ , x , λ _ → tt
-      sc-row (sval (acc _ x _ _)) = _ , x , λ _ → tt
-      sc-row (sstep x)  = _ , x , λ _ → tt
-      sc-row (send x)   = _ , x , λ _ → tt
-      sc-row (spin x)   = _ , x , λ ()
+    ; side = Sd ; side* = Sd* ; over = λ N → R.over N
+    ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.after-φ x₀ u₀ nl }
 
 scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
-         → Side (λ N → bind (P N) λ l → just (scanRows f z l)) H s
-         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H* s*
+         → Side (λ N → bind (P N) λ l → just (scanRows f z l)) s
+         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) s*
          → Rel Sp (λ N → bind (P N) λ l → just (scanRows f z l))
                (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
 scan-tab f z R uP uQ = ScanTab.rel′ f z R uP uQ

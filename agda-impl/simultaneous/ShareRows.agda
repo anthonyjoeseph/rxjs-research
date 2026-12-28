@@ -10,10 +10,10 @@
 -- So a put landing on a row of an outer layer lands on the same row
 -- inside (`cz-row`, `sr-row`), a source row's mark is the source's own
 -- (`src-pin`), and every row the closer or the share adds lies in an
--- instant the lanes' flatMap shows (`near-shared`).
+-- instant the lanes' flatMap shows (`shr-seen`, `clo-seen`).
 module simultaneous.ShareRows where
 
-open import Data.Bool using (T; false; not)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Properties using (∷-injectiveˡ)
@@ -37,12 +37,13 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-injˡ; ⊕-cancel�
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.Horizon using (not-T; sub-between)
-open import simultaneous.HorizonTree using (Cut; bodyρ; bodyU)
-open import simultaneous.TreeBounded using (admits-body; listHot)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.PosUnder using (not-T; sub-between)
+open import simultaneous.Cut using (Cut; bodyρ; bodyU)
+open import simultaneous.ListHot using (admits-body; listHot)
+open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InsideInst using (inside-inst)
-open import simultaneous.LaneEndSched using (tr-in; tr-out; module Share)
+open import simultaneous.LaneEndSched using (module Share)
+open import simultaneous.ListTR using (tr-in; tr-out)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.LayerGrow using (MarkEv)
 open import simultaneous.Listing using (listC; UncutEnv)
@@ -142,8 +143,8 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   private
     cmb-anc : ∀ {N l e} → Cmb N l e → Anc (c₂ ⊕ [ ix 0 ]) l
-    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot false n (core op) uρ*c Dc c₂ ad₂))
-                                              (admits-body false n (core op) uρ*c Dc c₂ ad₂) N) z)
+    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot n (core op) uρ*c Dc c₂ ad₂))
+                                              (admits-body n (core op) uρ*c Dc c₂ ad₂) N) z)
 
   cor-anc : ∀ {N l e} → Cor N l e → Anc c₁ l
   cor-anc {N} y = world-anc (InvAt.world (tab-at n (core op) uρ*c Dc ad₁ N) y)

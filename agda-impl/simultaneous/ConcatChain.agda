@@ -49,15 +49,15 @@ module ConcatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Chains {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Chains {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk using (oM; val*; LaneRec; lφ)
-    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k using (cc-own*; cc-behind*)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; val*; LaneRec; lφ)
+    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-own*; cc-behind*)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (module CB; module NT; module Lanes; RCc; RTc; SeatView; rc-seat; Waited; waited; sub-fun-at; rc-after; cc-unheld; cc-holder; ccPlain)
 
     Chain : ∀ N {q a} → oM N q (out a) → Set
-    Chain = SeatChain.Over.Chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk ccPlain
+    Chain = SeatChain.Over.Chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
 
     -- A record's subscription, its seat's second child, read over the
     -- record abstractly: read off a concrete seat, the listing is

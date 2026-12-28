@@ -35,13 +35,13 @@ open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identit
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.LaneEnd using (corr-end)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ticks; ≺→≼)
-open import simultaneous.Horizon using (past-child)
-open import simultaneous.HorizonJoin using (module JoinS)
+open import simultaneous.PosUnder using (past-child)
+open import simultaneous.JoinLanes using (module JoinS)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (same-trans; OkAt; Rel; Corr; nl-ev; Same)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -49,7 +49,7 @@ open import simultaneous.TablePos using (Ren; Tab; asRow; pin-ok)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
 open import simultaneous.TableEnv using (EnvR; Heard; lw; lw*; maps; Out)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.TableFlat using (unpin-pin; unpin-pin←; lastWith)
 open import simultaneous.MergeHeld using (if-t)
 open import denotation.Up using (up; up-⊕)
@@ -177,10 +177,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open MergeEach n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
 
-  module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Each Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
+  module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open Each Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
     open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-      Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+      Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     RL : ∀ {N} → LaneRec N → Pos → Set
     RL {N} R = Rel.Late (Out.rel (LaneRec.lane R)) N
@@ -229,8 +229,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         lns-holder : ∀ N {q a k e} (xo : TR (S N) q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → holder (Seats N) k ≡ just (RC′ N xo)
         lane→ : ∀ N {q a k e} (xo : oM N q (out a)) → Lane N q a k e → RT N xo k e × LaneRec.st (RC′ N xo) ≺ k
         →lane : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → LaneRec.st (RC′ N xo) ≺ k → Lane N q a k e
-        lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.seat (RC′ N xo) ≡ LaneRec.seat (RC′ N′ xo′) → LaneRec.stE (RC′ N xo) ≡ LaneRec.stE (RC′ N′ xo′)
-          → ∀ M y → Same (Out.rel (LaneRec.lane (RC′ N′ xo′))) (Out.rel (LaneRec.lane (RC′ N xo))) M y
         rt-irr : ∀ N {q a k e} (xo xo′ : oM N q (out a)) → RT N xo k e → RT N xo′ k e
         hand? : ∀ N c → Dec (Hand N c)
         hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → RT N xo c end → Hand N c → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
@@ -752,28 +750,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         pin-not-j {N} x o (Joining.left xo _ y _ _) = held-apart xo (proj₁ (lane→ N xo y)) (proj₂ (lane→ N xo y)) o
         pin-not-j x o (Joining.run () _)
 
-    -- Two cuts' lanes of one value, subscribed alike, are one lane's
-    -- records (`LanesCoh`).
-    lane-same-at : ∀ {q a st st′ S₀ S₀′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
-                 → (al₀ : Aligned (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → (lk₀ : LinkedOn (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : LinkedOn (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → ∀ M y → Same (Out.rel (to-lane d′ (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′)))
-                                 (Out.rel (to-lane d (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀))) M y
-    lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ M y =
-      same-trans (from-lane d′ _) (same-trans
-        (Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀ M y)
-        (onto-lane d _))
-
-    mg-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
-                 → ∀ M y → Same (Out.rel (LaneRec.lane (RC N′ xo′))) (Out.rel (LaneRec.lane (RC N xo))) M y
-    mg-lane-same {N} {N′} {q} {a} xo xo′ e =
-      lane-same-at e (stAd* N q) (stAd* N′ q) (valAd N x) (valAd N′ x′) (valAlX N q) (valAlX N′ q) (valLkX N q) (valLkX N′ q)
-      where
-        x : TR (S N) q (out a)
-        x = proj₁ (mg-valAt N xo)
-        x′ : TR (S N′) q (out a)
-        x′ = proj₁ (mg-valAt N′ xo′)
-
     -- Each value's lane under its row, plain and elaborated.
     LnM : ℕ → Pos → A → EmissionSet B
     LnM N = At (λ a s → LM a s N)
@@ -817,7 +793,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     PlainSeating.lns-holder mergePlain = λ N xo y lt → merge-holder N xo y lt
     PlainSeating.lane→ mergePlain = λ N xo y → y
     PlainSeating.→lane mergePlain = λ N xo y lt → y , lt
-    PlainSeating.lane-same mergePlain = λ xo xo′ _ e → mg-lane-same xo xo′ e
     PlainSeating.rt-irr mergePlain = λ N xo xo′ y → y
     PlainSeating.hand? mergePlain = λ N c → no (λ ())
     PlainSeating.hand-not-src mergePlain = λ N xo y ()
@@ -867,6 +842,6 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Joiner.lead-on   mergeJ = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ())
 
   -- THE MERGE'S CORRESPONDENCE, ITS PARTS.
-  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Joiners Os Ls Lc al lk public
+  module Over {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open Joiners Os Ls al lk public
     open Joins mergeJ public

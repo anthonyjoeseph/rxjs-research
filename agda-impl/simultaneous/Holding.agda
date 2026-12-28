@@ -37,7 +37,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)

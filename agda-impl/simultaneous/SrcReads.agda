@@ -31,7 +31,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
 open import quickcheck.Tabled.Exact.Base using (sound)
-open import simultaneous.HotRows using (hot-ex)
+open import simultaneous.Cut using (hot-ex)
 open import simultaneous.HotOff using (Lies; gone; laned; lies)
 open import simultaneous.HotReads using (InLane; fair-clears; module Reading)
 open import simultaneous.Listing using (UncutEnv)

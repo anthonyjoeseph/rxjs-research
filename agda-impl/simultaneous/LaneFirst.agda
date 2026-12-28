@@ -28,7 +28,7 @@ import Data.Nat.Properties as ℕP
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant; cmpInstant) renaming (lt to lt′; eq to eq′; gt to gt′)
 open import denotation.Simultaneity using (eqⁱ; reflⁱ; gtⁱ)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_; _≼_; Proper)
 open import denotation.Read using (Visible)

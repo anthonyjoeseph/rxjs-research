@@ -14,18 +14,17 @@ open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
-open import Data.Unit using (⊤; tt)
-open import Data.Bool using (T)
+open import Data.Unit using (⊤)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (empty)
-open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _∙_; path; tick; frame; cascade; fired; _▸_; last)
-open import denotation.Simultaneity using (effect-tick; earlier-tick)
+open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _∙_; path; tick; fired; _▸_; last)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; _≺_; at-end)
-open import denotation.Laws.Worlds using (⊕-injˡ; W; W⁼; step; timer; join; inW)
+open import denotation.Laws.Worlds using (⊕-injˡ; W; step; timer; join)
+open import denotation.Laws.Ticks using (w-tick⁼)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
@@ -36,7 +35,6 @@ open import simultaneous.HeldComb using (ev; past)
 open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
 open import denotation.Read using (Run)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (run-row to run-row∈)
-open import denotation.Laws.Modulus using (≺-absurd)
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
@@ -45,24 +43,7 @@ open import Data.Maybe using (nothing)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
 
--- A WORLD'S POSITIONS LIE NO EARLIER IN TIME THAN THE WORLD, and a timer
--- it creates fires strictly later than its creator.
-tick-≺ : ∀ {x y} → x ≺ y → tick x ℕ.≤ tick y
-tick-≺ {frame ∙ _} _ = ℕ.z≤n
-tick-≺ {cascade t e l ∙ q} {y} xy with tick y ℕ.<? t
-... | yes lt = ⊥-elim (≺-absurd {cascade t e l ∙ q} {y} xy (subst T (sym (earlier-tick y e l q lt)) tt))
-... | no ge  = ℕP.≮⇒≥ ge
-
-mutual
-  w-tick : ∀ {H p x} → W H p x → tick p ℕ.≤ tick x
-  w-tick {p = p} (step {x} {l} v _)      = subst (tick p ℕ.≤_) (sym (effect-tick x [ l ])) (w-tick⁼ v)
-  w-tick (timer t v lt _)                 = ℕP.≤-trans (w-tick⁼ v) (ℕP.<⇒≤ lt)
-  w-tick {p = p} (join {h} {e} _ v eh)    = subst (tick p ℕ.≤_) (sym (effect-tick h [ sub e ])) (ℕP.≤-trans (w-tick⁼ v) (tick-≺ {e} {h} eh))
-
-  w-tick⁼ : ∀ {H p x} → W⁼ H p x → tick p ℕ.≤ tick x
-  w-tick⁼ W⁼.here = ℕP.≤-refl
-  w-tick⁼ (inW w) = w-tick w
-
+-- A timer a world creates fires strictly later than its creator.
 timer-inv : ∀ {H p x} → W H p x → ∀ {t e l} → x ≡ fired t e ▸ l → tick p ℕ.≤ tick e × tick e ℕ.< t
 timer-inv (step {_ ∙ q} {l} _ _)    eq   = ⊥-elim (snoc≢[] q l (cong path eq))
 timer-inv (timer t v lt _)          refl = w-tick⁼ v , lt

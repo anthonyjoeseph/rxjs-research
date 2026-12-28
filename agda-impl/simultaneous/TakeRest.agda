@@ -30,26 +30,25 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _⊕_; sub; cascade)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; pin; Unpinned; _≺_)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Horizon using (Tag; past-child)
-open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
+open import simultaneous.PosUnder using (past-child)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt; alignedAt-⊕)
 open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ;
   shownᵇ; asRow; asPut; asRead; asRoot; ns-ix; NoSub; lane-up; ψ)
-open import simultaneous.PosDown using (down; pl-sub*; past-dn; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
+open import simultaneous.PosDown using (down; pl-sub*; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TakeKit using (Lab; lab; snoc-≺)
-open import simultaneous.TableFair using (Fair; fair; clears; Seated; seat-lanes; seat-at; roots; Parts; BdFair; bdFair; EnvCut; Live;
-  Prior; fair-ext)
-open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; EnvTo; EnvFrom; World; flat-ap; img-row; shown-un)
+open import simultaneous.TableFair using (Fair; fair; clears; Seated; seat-lanes; seat-at; roots; Parts; Live; fair-ext)
+open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; flat-ap; img-row; shown-un)
 open import simultaneous.TableFlat using (≼-ˡ)
-open import simultaneous.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
+open import simultaneous.TableTake using (Taken; take-tab; module TakeTab; module TakeRows)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
 
@@ -103,8 +102,8 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
       ... | ws , w | ws* , w* = seat-at s i {h} {x} {ws ++ (l ∷ zs)} {x*} {ws* ++ (l ∷ zs*)} lv
                                   (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i N) h} {x*} {ws*} (l ∷ zs*) w*)
 
-module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p* Sp}
-  (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) (TakenBd i q P H) p) (S* : Side (Taken i (passes q) Q) (TakenBd i (passes q) Q H*) p*) (Rs : Rest Ψ ρ R) where
+module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p* Sp}
+  (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) p) (S* : Side (Taken i (passes q) Q) p*) (Rs : Rest Ψ ρ R) where
 
   module Tt = TakeRows i q R
   open Tt using (φ′; old; new; module K₀; from; from*)
@@ -357,18 +356,7 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
                            (sibling {o = b} {R.φ N b} lb lb₂ (λ e → ne (cong (λ z → b ⊕ [ z ]) (sym e))) (RA.linked N xb tt (nl-out N xb)) (RA.own-seat N xb tt (nl-out N xb)) (l ∷ ls) (l* ∷ ls*)))
 
   ----------------------------------------------------------------------
-  -- The boundaries, and all of it
-
-  bd-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BdFair Ψ ρ N p p* (TR (P N)) (R.φ N) (R.Late N) z z* → BdFair Ψ ρ N p p* (TR (Tt.P′ N)) (φ′ N) (K₀.Late′ N) z z*
-  bd-fair N {z} {z*} bf = bdFair
-    (λ (_ , x , un , nl) → at N (λ y y* → ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*)) asRoot z z*) x un nl
-      λ zs xb un′ nl′ → walk₂ (λ w w* → Fair Ψ ρ N w w* asRoot z z*) zs zs refl refl (BdFair.below bf (_ , xb , un′ , nl′)))
-    (BdFair.ords bf) (BdFair.apart bf)
-
-  bcorr-env′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (Tt.P′ N)) (K₀.Late′ N)) (φ′ N) (OwnPut (TR (Tt.P′ N)) (K₀.Put′ N)) (TakeTab.TB.Bd′ i q R N) (TakeTab.TB*.Bd′ i q R N)
-                                 (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (Tt.P′ N)) (φ′ N) (K₀.Late′ N) z z*)
-  bcorr-env′ N = SubX.restrict (λ { (e , x , un , nl) → e , from {N} x , un , nl }) (λ { ((e , x) , pu) → (e , from {N} x) , pu }) (λ b → b) (λ b → b) (λ b → b) (λ b → b)
-    (TakeTab.TP.corrX i q R N (λ _ _ _ _ (ec , bf) → ec , bd-fair N bf) (RA.bcorr-env N))
+  -- All of it
 
   rest : Rest Ψ ρ R′
   rest = record
@@ -379,13 +367,10 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
           down (cut S xb un′ nl′) (≺-≼-≺ {z} {p} {b} zp (R.after {N} xb)) (≺-≼-≺ {z*} {p*} {R.φ N b} (proj₁ ct zp) (R.after-φ xb un′ nl′)) zs zs)
         (λ x (pu , _) → seen-put N ct zp S (put-dn pu))
         (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} zp (Rel.after R′ {N} x) eq))
-    ; bcorr-env = bcorr-env′
     ; apart = apart′ ; put-apart = put-apart′ ; put-past = put-past′
     ; twin = λ N {b} {u} {u*} F x un nl → at₀ N (Order b u u*) x un nl λ zs xb un′ nl′ → ord-down {b} {u} {u*} zs zs (RA.twin N F xb un′ nl′)
     ; put-ahead = λ N {u} {u*} F {k} x pu → ahead N F (put-dn pu)
     ; put-twin = put-twin′
-    ; put-to = λ N ec F x pu lt → to-dn N ec F (put-dn pu) lt
-    ; put-from = λ N wd ec F x pu lt → from-dn N wd ec F (put-dn pu) lt
     ; pin-fair = λ N F {k} {r} {l} x pu y lt → RA.pin-fair N F (proj₁ (self-pin {N} x)) (pin-put pu (self-pin* {N} y)) (self-pin* {N} y) lt
     ; pin-own = pin-own′
     ; fair-below = fair-below′
@@ -416,12 +401,6 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
       put-twin′ N {k} x nw pu x′ un nl with put-dn pu
       ... | dn {l₀} ws y pl _ refl = at₀ N (Aside k (l₀ ⊕ˡ ws)) x′ un nl λ {b} zs xb un′ nl′ →
         as-ext {k} {l₀} {b} {R.φ N b} [] ws zs zs (RA.put-twin N y (λ o → nw (own-up {N} x o)) pl xb un′ nl′)
-
-      to-dn : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* k l} → EnvTo Ψ ρ N z z* → Fair Ψ ρ N p p* asRoot z z* → Down N k l → k ≺ z → Prior l z*
-      to-dn N ec F (dn {l₀} ws y pl _ refl) lt = past-dn {l₀} ws (RA.put-to N ec F y pl lt)
-
-      from-dn : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z* k l} → (World ρ N p z → X) → EnvFrom X Ψ ρ N z z* → Fair Ψ ρ N p p* asRoot z z* → Down N k l → l ≺ z* → Prior k z ⊎ X
-      from-dn N {z* = z*} wd ec F (dn {l₀} ws y pl _ refl) lt = RA.put-from N wd ec F y pl (≼-≺-≺ {l₀} {l₀ ⊕ˡ ws} {z*} (≼-ˡ l₀ ws) lt)
 
       -- A placement holding a pin is the source's own.
       pin-put : ∀ {N k l r} → K₀.Put′ N k l → TR (Q N) l (pin r) → R.Put N k l

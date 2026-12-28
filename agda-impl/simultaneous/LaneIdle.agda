@@ -81,7 +81,7 @@ open import denotation.Laws.Worlds using (full; notT; _⊑_; inside-⊑)
 open import simultaneous.LaneChain using (module Chains)
 open import Function using (_|>′_)
 import simultaneous.LaneBurst as LaneBurst
-open import denotation.Laws.Truth using (instant-⊕; past)
+open import denotation.Laws.Instants using (instant-⊕; past)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; entered-few; ≺-ext)
 open import denotation.Position using (sub; last)
 open import denotation.EmissionSet using (shown; ended; late; _≼_; skip; Dep)

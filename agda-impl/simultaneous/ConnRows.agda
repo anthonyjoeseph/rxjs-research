@@ -10,7 +10,6 @@ module simultaneous.ConnRows where
 
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Relation.Unary.Any using (here)
 open import Data.Bool using (T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
@@ -24,29 +23,29 @@ open import Relation.Nullary using (¬_; yes; no)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; cascade; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (pin; Unpinned; _≺_; module Connecting)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-≺-≺; ≺-absurd)
-open import denotation.Laws.Worlds using (W; module InvAt; inW; step; here; plain-ix; shrink; shrink⁼; _⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊕-injˡ; inside-⊑; flat-under)
+open import denotation.Laws.Modulus using (≼-≺-≺; ≺-absurd)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊕-injˡ; inside-⊑; flat-under)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
-open import simultaneous.HorizonCorr using (Own; ix0-first)
+open import simultaneous.OwnRows using (Own)
+open import simultaneous.PosUnder using (ix0-first)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ;
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++;
   inst-ˡ; apart-ext; ord-down; other)
-open import simultaneous.TableDen using (admits-step; dlist; tab-at; transfer⁼; w-mono)
-open import simultaneous.TableFair using (abroad; Abroad; Prior; Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk;
-  seat-wk)
-open import simultaneous.TableEnv using (rel-twin; RestAt; EnvTo; EnvFrom; HotAt; World; at-hot; maps; lw; lw*)
-open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
-open import simultaneous.PosDown using (tw-as; as-sym; as-ext; Aside; bh-btw; past-dn)
+open import simultaneous.TableDen using (admits-step; tab-at)
+open import simultaneous.TableFair using (abroad; Abroad; Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
+open import simultaneous.TableEnv using (rel-twin; RestAt; maps; lw; lw*)
+open import simultaneous.TableHot using (reader*; module ConnEnv)
+open import simultaneous.PosDown using (tw-as; as-sym; as-ext; Aside)
 open import simultaneous.ConnPos using (if-t→)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
-open import simultaneous.ConnStable using (module ConnStab)
+open import simultaneous.ConnEcho using (module ConnEch)
 open import simultaneous.ConnCorr using (module ConnCor)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
@@ -60,8 +59,8 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good; under-view; abroad-at)
   open ConnPas cx
-    using (RB; RR; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; hot-to; hot-from; ct-apart-bs*; pin-past)
-  open ConnStab cx using (img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
+    using (RB; RR; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past; Alive)
+  open ConnEch cx using (img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
   open ConnCor cx using (OwnC; bodyC; echoC; put-body)
 
   -- A PUT CONNECT ROW, by part.
@@ -213,64 +212,6 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   p-twin N (echoP _ ps) _ ne (echoC x un nl)               = echo-twin N ps x un nl ne
 
   ----------------------------------------------------------------------
-  -- A creator's pair, against its puts, each way
-
-  -- A source row lies in the connect's world; so what the body reaches.
-  src-in : ∀ N {j e} → σc N j e → W (HotAt ρ N) p j
-  src-in N x = shrink (w-mono (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r) (InvAt.world (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x))
-
-  body-in : ∀ N {w} → World ρ′ N A0 w → World ρ N p w
-  body-in N = transfer⁼ (λ { (inj₁ (_ , r)) → inj₂ (src-in N (src-row N r)) ; (inj₂ h) → inj₁ h }) (inW (step here plain-ix))
-
-  own-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Fair₀ N p p* asRoot z z* → ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → j ≺ z → Rel.φ RS N j ≺ z* × ¬ Rel.φ RS N j ⊑ z*
-  own-to N F x un nl lt = let B = RestAt.twin RR N (to-src F) x un nl in proj₁ (bh-btw B) lt , proj₂ (proj₂ (proj₂ B))
-
-  own-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Fair₀ N p p* asRoot z z* → ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Rel.φ RS N j ≺ z* → j ≺ z × ¬ j ⊑ z
-  own-from N F x un nl lt = let B = RestAt.twin RR N (to-src F) x un nl in proj₂ (bh-btw B) lt , proj₁ (proj₂ (proj₂ B))
-
-  p-to : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → EnvTo (maps env) ρ N z z* → Fair₀ N p p* asRoot z z* → ∀ {k l} → PutC N k l → k ≺ z → l ≺ z* × ¬ l ⊑ z*
-  p-to N ec F (bodyP x pl _) lt =
-    RestAt.put-to RB N (hot-to N (λ (_ , x₀ , un , nl) → own-to N F x₀ un nl) (λ y pt _ → RestAt.put-to RR N ec (to-src F) y pt) ec) (fair-up N F) x pl lt
-  p-to N {z} {z*} ec F (echoP {j} {l₀ = l₀} _ ps) lt = past-dn {l₀} [ ix 0 ] (go ps)
-    where
-      jz : j ≺ z
-      jz = ≺-trans {j} {j ⊕ [ ix 0 ]} {z} (≺-ext j []) lt
-
-      go : ∀ {l′} → Pσ N j l′ → l′ ≺ z* × ¬ l′ ⊑ z*
-      go (inj₁ (refl , (_ , x , un , nl)))                      = past-dn {Rel.φ RS N j} (zs N j) (own-to N F x un nl jz)
-      go (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl)))        = past-dn {l} (zs* N l) (RestAt.put-to RR N ec (to-src F) x pl jz)
-      go (inj₂ (inj₂ (_ , x , l , _ , pl , _ , refl)))          = past-dn {l} [ ix 0 ] (RestAt.put-to RR N ec (to-src F) x pl jz)
-
-  -- What the connect reaches, the creator exempt.
-  p-from : ∀ N ⦃ _ : OkAt Sp N ⦄ {X z z*} → (World ρ N p z → X) → EnvFrom X (maps env) ρ N z z* → Fair₀ N p p* asRoot z z* → ∀ {k l} → PutC N k l → l ≺ z* → Prior k z ⊎ X
-  p-from N {X} {z} {z*} wd ec F pc lt = go pc lt
-    where
-      src-wd : World ρ N A1 z → X
-      src-wd w = wd (inW (shrink⁼ w))
-
-      src : ∀ {j e l} → σc N j e → Rel.Put RS N j l → l ≺ z* → Prior j z ⊎ X
-      src x pl = RestAt.put-from RR N src-wd ec (to-src F) x pl
-
-      -- One label down a source row.
-      down₀ : ∀ {j} → Prior j z ⊎ X → Prior (j ⊕ [ ix 0 ]) z ⊎ X
-      down₀ (inj₂ h)     = inj₂ h
-      down₀ {j} (inj₁ h) = inj₁ (past-dn {j} [ ix 0 ] h)
-
-      up-to : ∀ {l} ws → (l ⊕ˡ ws) ≺ z* → l ≺ z*
-      up-to {l} ws h = ≼-≺-≺ {l} {l ⊕ˡ ws} {z*} (⊑-≼ (⊑-⊕ˡ l ws)) h
-
-      echo : ∀ {j l₀} → Pσ N j l₀ → l₀ ≺ z* → Prior (j ⊕ [ ix 0 ]) z ⊎ X
-      echo {j} (inj₁ (refl , (_ , x , un , nl))) h =
-        inj₁ (past-dn {j} [ ix 0 ] (own-from N F x un nl (up-to {Rel.φ RS N j} (zs N j) h)))
-      echo (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl))) h = down₀ (src x pl (up-to {l} (zs* N l) h))
-      echo (inj₂ (inj₂ (_ , x , l , _ , pl , _ , refl))) h   = down₀ (src x pl (up-to {l} [ ix 0 ] h))
-
-      go : ∀ {k l} → PutC N k l → l ≺ z* → Prior k z ⊎ X
-      go (bodyP x pl _) h =
-        RestAt.put-from RB N (λ w → wd (body-in N w)) (hot-from N (λ (_ , x₀ , un , nl) h′ → proj₁ (own-from N F x₀ un nl h′)) (λ y pt _ → src y pt) ec) (fair-up N F) x pl h
-      go (echoP {l₀ = l₀} _ ps) h = echo ps (up-to {l₀} [ ix 0 ] h)
-
-  ----------------------------------------------------------------------
   -- The connect's rows seen as another part's
 
   -- The source's rows' first children and their puts', with their
@@ -326,7 +267,6 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
       seen : Und (φσ N j ⊕ˡ (ix 0 ∷ ls*))
       seen = subst Und (img-walk N j (ix 0 ∷ ls*))
         (abroad-at N (under-view N x un nl (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*))
-          (λ H → SrcHang.below H (_ , x , un , nl) (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*))
           (abroad (RestAt.own-seat RR N x un nl (ix 0) ls (sub (reader* p*)) (ez N j ++ ix 0 ∷ ls*))))
 
       sib : Fair₀ N A1 A1* asRow A0 A0*
@@ -381,7 +321,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   KeptPin : ℕ → Pos → Pos → Set
   KeptPin N j p′ = Σ Pos λ l → Rel.Put RS N j l × σe N l (pin p′)
 
-  kept-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {j q l₀ p′} → σc N j (pin q) → CB.Al N q → T (not (inside A1 j)) → Pσ N j l₀ → TR (Q N) (l₀ ⊕ [ ix 0 ]) (pin p′)
+  kept-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {j q l₀ p′} → σc N j (pin q) → Alive N q → T (not (inside A1 j)) → Pσ N j l₀ → TR (Q N) (l₀ ⊕ [ ix 0 ]) (pin p′)
            → KeptPin N j p′
   kept-pin N x al₀ nins (inj₁ (_ , (_ , x′ , un , _))) y = ⊥-elim (subst Unpinned (Rel.func RS x′ x) un)
   kept-pin N x al₀ nins (inj₂ (inj₁ (x′ , _))) y = ⊥-elim (subst Unpinned (Rel.func RS x′ x) tt)

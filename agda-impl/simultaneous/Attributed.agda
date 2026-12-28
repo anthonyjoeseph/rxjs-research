@@ -7,9 +7,8 @@
 -- anything carries one, and every other row of `u` a reader can reach
 -- lies in the subscribe frame or in an instant some carrier lies in.
 -- Past a carrier of a row past which `t` has finitely many rows, `u` has
--- finitely many too.  A pin, and any skip not carried in order, is
--- carried into its instant: listed by some row of `u`, each listing
--- finitely many, and in the subscribe frame or in a carried row's instant.
+-- finitely many too, and back.  A pin, and any skip not carried in order,
+-- lies in the subscribe frame or in a carried row's instant.
 -- Past the ends nothing is carried: a reader is shown nothing there.
 --
 -- So `u`'s values are `t`'s, index for index, each before every end
@@ -50,10 +49,6 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Before; Left; Exits; Over; Spent)
 open import simultaneous.Listing using (Listing)
-open import denotation.Laws.Worlds using (Shows)
-open import denotation.Position using (_≟ᵖ_)
-open import Data.List.Relation.Unary.Any using (any?)
-open import Relation.Nullary.Decidable using (decidable-stable)
 open Equivalence using (to; from)
 open import simultaneous.Attribution using (Live; Single; V; vrow; Shown; Carried; Match; Every; One; Reads)
 
@@ -92,64 +87,39 @@ private
     pairsWith (x ∷ xs) g h (a ∷ ps) =
       allWith xs (λ m → g (there m)) (λ m r → h (here refl) (there m) r) a ∷ pairsWith xs (λ m → g (there m)) (λ m n → h (there m) (there n)) ps
 
-    -- Each element's list, in turn.
-    every : (X → List Y) → List X → List Y
-    every g []       = []
-    every g (x ∷ xs) = g x ++ every g xs
-
-    ∈-every : ∀ {x y} (g : X → List Y) xs → x ∈ xs → y ∈ g x → y ∈ every g xs
-    ∈-every g (x ∷ xs) (here refl) yg = ∈-++⁺ˡ yg
-    ∈-every g (x ∷ xs) (there m)   yg = ∈-++⁺ʳ (g x) (∈-every g xs m yg)
-
 ------------------------------------------------------------------------
 -- Attribution
 
--- CARRIED INTO ITS INSTANT, along `Img`: listed by some row of `u`, and in
--- the subscribe frame or in the instant of a carried row.
-Into : ∀ {B : Set} → (Pos → Pos → Set) → EmissionSet B → (Pos → Pos → Set) → Pos → Pos → Set
-Into {B} Img u PB s k =
-  (Σ Pos λ l → Σ (Ev B) (u l) × PB k l)
-  × (instantOf k ≡ instantOf s ⊎ Σ Pos λ k₀ → Σ Pos λ l₀ → Img k₀ l₀ × Σ (Ev B) (u l₀) × Few u l₀ × instantOf k₀ ≡ instantOf k)
+-- CARRIED INTO ITS INSTANT, along `Img`: in the subscribe frame, or in the
+-- instant of a carried row.
+Into : ∀ {B : Set} → (Pos → Pos → Set) → EmissionSet B → Pos → Pos → Set
+Into {B} Img u s k = instantOf k ≡ instantOf s ⊎ Σ Pos λ k₀ → Σ Pos λ l₀ → Img k₀ l₀ × Σ (Ev B) (u l₀) × Few u l₀ × instantOf k₀ ≡ instantOf k
 
 -- `u`, subscribed at `s′`, carries `t`, subscribed at `s`: `Img k l`
--- puts `t`'s unpinned row at `k` on `u`'s at `l`.  Only rows with
--- finitely many rows before them are carried or placed: a reader reaches
--- no other.  A row of `u` that shows anything carries one; any other lies
--- in the subscribe frame or in the instant of one that carries.  Past a
--- row carrying a `k` past which `t` has finitely many rows and no end,
--- `u` has finitely many: what a run left without exiting asks.  A row of
--- `u` with finitely many before it carries finitely many rows (`bk-few`);
--- `PB`, finitely many per such row, those it carries into their instant:
--- the pins, and the skips a reader hears from them.
---
--- Two images are one, and in order as their rows are, of rows a reader is
--- told of or of rows of two instants (`Apart`): a skip's image is
--- whichever unshown row its layer finds, so one skip may have two.
-Told : ∀ {A : Set} → EmissionSet A → Pos → Set
-Told t k = Σ _ λ e → t k e × Visible e
-
-Apart : ∀ {A : Set} → EmissionSet A → Pos → Pos → Set
-Apart t k k′ = (Told t k × Told t k′) ⊎ instantOf k ≢ instantOf k′
-
+-- puts `t`'s unpinned row at `k` on `u`'s at `l`, one image to a row, in
+-- order.  Only rows with finitely many rows before them are carried or
+-- placed: a reader reaches no other.  A row of `u` that shows anything
+-- carries one; any other lies in the subscribe frame or in the instant of
+-- one that carries.  Where neither run ends, one with finitely many rows
+-- past a carried pair has the other's finitely many too (`spent`,
+-- `spent←`): what a run left without exiting asks.
 record Attribution {A B : Set} (ShA : A → Set) (ShB : B → Set) (Val : A → B → Set)
                    (t : EmissionSet A) (u : EmissionSet B) (s s′ : Pos) : Set₁ where
   field
     Img      : Pos → Pos → Set
-    PB       : Pos → Pos → Set
-    pb-few   : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → PB k l → k ∈ ks
     img      : ∀ {k e} → t k e → Unpinned e → Live t k → Few t k
-             → (Σ Pos λ l → Img k l × Σ (Ev B) λ e′ → u l e′ × Few u l × Match ShA ShB Val e e′) ⊎ (e ≡ skip × Into Img u PB s k)
+             → (Σ Pos λ l → Img k l × Σ (Ev B) λ e′ → u l e′ × Few u l × Match ShA ShB Val e e′) ⊎ (e ≡ skip × Into Img u s k)
     shown    : ∀ {l e} → u l e → Shown ShB e → Live u l → Few u l → Σ Pos λ k → Img k l × Σ (Ev A) λ e₀ → t k e₀ × Match ShA ShB Val e₀ e
     img-row  : ∀ {k l} → Img k l → Σ (Ev A) λ e → t k e × Unpinned e
-    img-fun  : ∀ {k l l′} → Told t k → Img k l → Img k l′ → l ≡ l′
-    img-mono : ∀ {k k′ l l′} → Apart t k k′ → Img k l → Img k′ l′ → k ≺ k′ → l ≺ l′
+    img-fun  : ∀ {k l l′} → Img k l → Img k l′ → l ≡ l′
+    img-mono : ∀ {k k′ l l′} → Img k l → Img k′ l′ → k ≺ k′ → l ≺ l′
     inst     : ∀ {k k′ l l′} → Img k l → Img k′ l′ → (instantOf l ≡ instantOf l′ ⇔ instantOf k ≡ instantOf k′)
     home     : ∀ {k l} → Img k l → (instantOf l ≡ instantOf s′ ⇔ instantOf k ≡ instantOf s)
     place    : ∀ {m e} → u m e → Live u m → Few u m → instantOf m ≡ instantOf s′ ⊎ Σ Pos λ k → Σ Pos λ l → Img k l × instantOf l ≡ instantOf m
     live     : ∀ {k l} → Img k l → Live t k → Live u l
     spent    : ∀ {k l} → Img k l → Spent t (just k) → (∀ {c} → t c end → ⊥) → Σ (List Pos) λ ls → ∀ {r e} → u r e → l ≺ r → r ∈ ls
-    bk-few   : ∀ {l e} → u l e → Few u l → Σ (List Pos) λ ks → ∀ {k} → Img k l → k ∈ ks
-    pinned   : ∀ {k p} → t k (pin p) → Live t k → Few t k → Into Img u PB s k
+    spent←   : ∀ {k l} → Img k l → Spent u (just l) → (∀ {c} → t c end → ⊥) → Σ (List Pos) λ ks → ∀ {r e} → t r e → k ≺ r → r ∈ ks
+    pinned   : ∀ {k p} → t k (pin p) → Live t k → Few t k → Into Img u s k
 
 ------------------------------------------------------------------------
 -- Whether a run ends past a row
@@ -219,7 +189,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
                   (funcT : ∀ {y e e′} → t y e → t y e′ → e ≡ e′) (funcU : ∀ {y e e′} → u y e → u y e′ → e ≡ e′)
                   (seenT : ∀ {k e} → t k e → Visible e → Seen t k e) (seenU : ∀ {l e} → u l e → Visible e → Seen u l e)
                   (fewT : ∀ {k e} → t k e → Unpinned e → Few t k) (liveT′ : ∀ {k e} → t k e → Unpinned e → Live t k)
-                  (listT : Listing t) (listU : Listing u) (showsT : Shows t)
+                  (listT : Listing t) (listU : Listing u)
                   (R : Attribution Every (One f) (Reads f) t u root root) where
   open Attribution R
 
@@ -246,7 +216,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     -- A row is carried in order, or into its instant.
     carried? : ∀ {k e} → t k e → Live t k → Few t k
              → (Σ Pos λ l → Img k l × Σ (Ev X) λ e′ → u l e′ × Few u l × Match Every (One f) (Reads f) e e′)
-               ⊎ ((e ≡ end → ⊥) × Into Img u PB root k)
+               ⊎ ((e ≡ end → ⊥) × Into Img u root k)
     carried? {e = out _} tk lk fk with img tk tt lk fk
     ... | inj₁ c        = inj₁ c
     ... | inj₂ (() , _)
@@ -259,22 +229,16 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     carried? {e = pin _} tk lk fk = inj₂ ((λ ()) , pinned tk lk fk)
 
     -- Carrying keeps the order, and reflects it.
-    swap : ∀ {k k′} → Apart t k k′ → Apart t k′ k
-    swap (inj₁ (x , y)) = inj₁ (y , x)
-    swap (inj₂ ne)      = inj₂ λ e → ne (sym e)
-
-    reflect : ∀ {k k′ l l′} → Apart t k k′ → Img k l → Img k′ l′ → l ≺ l′ → k ≺ k′
-    reflect {k} {k′} {l} {l′} ap a b ll with T? (k <ᵖ k′)
+    reflect : ∀ {k k′ l l′} → Img k l → Img k′ l′ → l ≺ l′ → k ≺ k′
+    reflect {k} {k′} {l} {l′} a b ll with T? (k <ᵖ k′)
     ... | yes lt = lt
     ... | no nlt with ≼-split {k′} {k} nlt
-    ...   | inj₁ lt   = ⊥-elim (≺-absurd {l} {l′} ll (img-mono (swap ap) b a lt))
-    ...   | inj₂ refl with ap
-    ...     | inj₂ ne = ⊥-elim (ne refl)
-    ...     | inj₁ (tk , _) with img-fun tk a b
-    ...       | refl = ⊥-elim (≺-irrefl {l} ll)
+    ...   | inj₁ lt   = ⊥-elim (≺-absurd {l} {l′} ll (img-mono b a lt))
+    ...   | inj₂ refl with img-fun a b
+    ...     | refl = ⊥-elim (≺-irrefl {l} ll)
 
-    reflect≼ : ∀ {k k′ l l′} → Apart t k k′ → Img k l → Img k′ l′ → l ≼ l′ → k ≼ k′
-    reflect≼ ap a b ll k′k = ll (img-mono (swap ap) b a k′k)
+    reflect≼ : ∀ {k k′ l l′} → Img k l → Img k′ l′ → l ≼ l′ → k ≼ k′
+    reflect≼ a b ll k′k = ll (img-mono b a k′k)
 
     -- A shown row of `u` is carrying a row of `t` of its kind.
     end-of : ∀ {k e₀} → t k e₀ → Match Every (One f) (Reads f) e₀ end → t k end
@@ -316,16 +280,8 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     ... | inj₁ (l , ik , e′ , ul , _ , (c , _)) with c tt
     ...   | x , refl , fx = l , ik , vrow ul fx
 
-    vfwd : ∀ {k n l m} → Apart t k n → Img k l → Img n m → k ≼ n → l ≼ m
-    vfwd ap al am kn ml = kn (reflect (swap ap) am al ml)
-
-    module NT = Nths (V [_] t)
-
-    told : ∀ {k a} → V [_] t k (out a) → Told t k
-    told v = _ , vt v , tt
-
-    told-nth : ∀ {i k a} → Nth (V [_] t) i k a → Told t k
-    told-nth n = told (NT.nth-val n)
+    vfwd : ∀ {k n l m} → Img k l → Img n m → k ≼ n → l ≼ m
+    vfwd al am kn ml = kn (reflect am al ml)
 
   ------------------------------------------------------------------------
   -- Values, index for index
@@ -336,13 +292,13 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     where
       back : ∀ {m b} → V [_] t m (out b) → k ≼ m
       back vm with vimg (vt vm)
-      ... | m′ , am , vm′ = reflect≼ (inj₁ ((_ , tk , tt) , told vm)) ak am (least vm′)
+      ... | m′ , am , vm′ = reflect≼ ak am (least vm′)
   nth-ut (next n v lt nx) with nth-ut n | vback v
-  ... | k , ak , nk | k′ , ak′ , tk′ = k′ , ak′ , next nk (vrow tk′ refl) (reflect (inj₁ (told-nth nk , _ , tk′ , tt)) ak ak′ lt) λ vm km → fwd vm km
+  ... | k , ak , nk | k′ , ak′ , tk′ = k′ , ak′ , next nk (vrow tk′ refl) (reflect ak ak′ lt) λ vm km → fwd vm km
     where
       fwd : ∀ {m b} → V [_] t m (out b) → k ≺ m → k′ ≼ m
       fwd vm km with vimg (vt vm)
-      ... | m′ , am , vm′ = reflect≼ (inj₁ ((_ , tk′ , tt) , told vm)) ak′ am (nx vm′ (img-mono (inj₁ (told-nth nk , told vm)) ak am km))
+      ... | m′ , am , vm′ = reflect≼ ak′ am (nx vm′ (img-mono ak am km))
 
   nth-tu : ∀ {i k a} → Nth (V [_] t) i k a → Σ Pos λ l → Img k l × Nth (V f u) i l a
   nth-tu (first v least) with vimg (vt v)
@@ -350,13 +306,13 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     where
       back : ∀ {m b} → V f u m (out b) → l ≼ m
       back vm with vback vm
-      ... | m₁ , am , tm = vfwd (inj₁ (told v , _ , tm , tt)) al am (least (vrow tm refl))
+      ... | m₁ , am , tm = vfwd al am (least (vrow tm refl))
   nth-tu (next n v lt nx) with nth-tu n | vimg (vt v)
-  ... | l , al , nl | l′ , al′ , vl′ = l′ , al′ , next nl vl′ (img-mono (inj₁ (told-nth n , told v)) al al′ lt) λ vm lm → fwd vm lm
+  ... | l , al , nl | l′ , al′ , vl′ = l′ , al′ , next nl vl′ (img-mono al al′ lt) λ vm lm → fwd vm lm
     where
       fwd : ∀ {m b} → V f u m (out b) → l ≺ m → l′ ≼ m
       fwd vm lm with vback vm
-      ... | m₁ , am , tm = vfwd (inj₁ (told v , _ , tm , tt)) al′ am (nx (vrow tm refl) (reflect (inj₁ (told-nth n , _ , tm , tt)) al am lm))
+      ... | m₁ , am , tm = vfwd al′ am (nx (vrow tm refl) (reflect al am lm))
 
   -- A carried row lies at or before every end.
   live-ut : ∀ {k l} → Img k l → Live t k
@@ -407,7 +363,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     lands-mono (inj₁ (refl , refl)) (inj₂ (m , m₁ , am , refl , refl)) lt =
       above-frame λ e → irrⁱ (subst (frame ≺ⁱ_) (from (home am) e) lt)
     lands-mono (inj₂ (m , m₁ , am , refl , refl)) (inj₂ (n , n₁ , an , refl , refl)) lt =
-      ≺-instant m₁ n₁ (reflect (inj₂ ne) am an (instant-≺ m n lt)) ne
+      ≺-instant m₁ n₁ (reflect am an (instant-≺ m n lt)) ne
       where
         ne : instantOf m₁ ≢ instantOf n₁
         ne e = irrⁱ (subst (instantOf m ≺ⁱ_) (sym (from (inst am an) e)) lt)
@@ -427,7 +383,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     ... | inj₂ (m₁ , l₀ , il₀ , el₀) =
       instantOf m₁ , inj₂ (l₀ , m₁ , il₀ , el₀ , refl) ,
       ((λ eq → ne (trans (sym el₀) (from (inst il₀ al) eq))) ,
-       inj₂ (m₁ , proj₁ (img-row il₀) , proj₁ (proj₂ (img-row il₀)) , reflect (inj₂ λ eq → ne (trans (sym el₀) (from (inst il₀ al) eq))) il₀ al l₀l , refl))
+       inj₂ (m₁ , proj₁ (img-row il₀) , proj₁ (proj₂ (img-row il₀)) , reflect il₀ al l₀l , refl))
       where
         l₀l : l₀ ≺ l
         l₀l = instant-≺ l₀ l (subst (_≺ⁱ instantOf l) (sym el₀) (≺-instant m l ml ne))
@@ -436,13 +392,13 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     bwd al lk fk (ne , inj₁ refl) = frame , ((λ eq → ne (sym (to (home al) (sym eq)))) , inj₁ refl) , inj₁ (refl , refl)
     bwd {k} al lk fk (ne , inj₂ (m₁ , e₁ , tm₁ , m₁k , refl)) with carried? tm₁ (live-≺ {w = t} m₁k lk) (few-≺ {w = t} fk m₁k)
     ... | inj₁ (m , am , e′ , um , _ , _) =
-      instantOf m , ((λ eq → ne (to (inst am al) eq)) , inj₂ (m , e′ , um , img-mono (inj₂ ne) am al m₁k , refl)) ,
+      instantOf m , ((λ eq → ne (to (inst am al) eq)) , inj₂ (m , e′ , um , img-mono am al m₁k , refl)) ,
       inj₂ (m , m₁ , am , refl , refl)
-    ... | inj₂ (_ , _ , inj₁ ef) =
+    ... | inj₂ (_ , inj₁ ef) =
       frame , ((λ eq′ → ne (trans ef (sym (to (home al) (sym eq′))))) , inj₁ refl) , inj₁ (refl , ef)
-    ... | inj₂ (_ , _ , inj₂ (k₀ , m , a₀ , (e′ , um) , _ , ek)) =
+    ... | inj₂ (_ , inj₂ (k₀ , m , a₀ , (e′ , um) , _ , ek)) =
       instantOf m , ((λ eq′ → ne (trans (sym ek) (to (inst a₀ al) eq′))) ,
-                     inj₂ (m , e′ , um , img-mono (inj₂ λ eq → ne (trans (sym ek) eq)) a₀ al (earlier {k} {k₀} {m₁} m₁k ne ek) , refl)) ,
+                     inj₂ (m , e′ , um , img-mono a₀ al (earlier {k} {k₀} {m₁} m₁k ne ek) , refl)) ,
       inj₂ (m , k₀ , a₀ , refl , ek)
 
   -- A row of `u` is ranked as the row it carries.
@@ -476,7 +432,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
   -- No value of `l`'s instant left in `u`, none of `k`'s in `t`.
   left-ut : ∀ {k l b} → Img k l → t k (out b) → Left f u l → Left [_] t k
   left-ut al tk lu {m} {a} tm km same with vimg tm
-  ... | m′ , am , vrow um fx with trans (sym (lu um (img-mono (inj₁ ((_ , tk , tt) , _ , tm , tt)) al am km) (from (inst am al) same))) fx
+  ... | m′ , am , vrow um fx with trans (sym (lu um (img-mono al am km) (from (inst am al) same))) fx
   ...   | ()
 
   private
@@ -484,7 +440,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     left-tu al tk ul (_ , fl) lt {m} {x} um lm same with sv x
     ... | inj₁ f0       = f0
     ... | inj₂ (a , fx) with shown um (a , fx) (liveU um tt) (proj₂ (seenU um tt))
-    ...   | m₁ , am , e₀ , tm₁ , mt with lt (val-of tm₁ mt fx) (reflect (inj₁ ((_ , tk , tt) , _ , val-of tm₁ mt fx , tt)) al am lm) (to (inst am al) same)
+    ...   | m₁ , am , e₀ , tm₁ , mt with lt (val-of tm₁ mt fx) (reflect al am lm) (to (inst am al) same)
     ...     | ()
 
     cond-tu : ∀ {k l m₁ m e₁ e′} → Img k l → Img m₁ m → (Shown Every e₁ → Carried (Reads f) e₁ e′)
@@ -517,7 +473,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     exits-ut {k} {l} al ul tk (inj₁ (m , e , ((um , pu) , fu) , lm , inj₁ ne)) with place um pu fu
     ... | inj₁ ef = ⊥-elim (frame-least (subst (instantOf l ≺ⁱ_) ef (≺-instant l m lm (λ eq → ne (sym eq)))))
     ... | inj₂ (k₁ , l₁ , a₁ , el₁) with img-row a₁
-    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , fewT tk₁ up₁) , reflect (inj₂ λ eq → ne₁ (sym eq)) al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
+    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , fewT tk₁ up₁) , reflect al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
       where
         lJ : instantOf l ≺ⁱ instantOf l₁
         lJ = subst (instantOf l ≺ⁱ_) (sym el₁) (≺-instant l m lm (λ eq → ne (sym eq)))
@@ -527,99 +483,32 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     exits-ut al ul tk (inj₂ (ks , sp)) with PU.ends? ks (proj₂ (seenU ul tt)) (λ ur lr → proj₁ (sp ur lr))
     ... | inj₁ (c , uc) with end-back uc
     ...   | c′ , _ , tc = inj₁ (c′ , end , seenT tc tt , past-t tk tc , inj₂ refl)
-    exits-ut {k} {l} al ul tk (inj₂ (ks , sp)) | inj₂ absent = inj₂ (bks ++ pbs , row)
+    exits-ut {k} {l} al ul tk (inj₂ (ks , sp)) | inj₂ absent = inj₂ (proj₁ ts , row)
       where
         unended : ∀ {c} → t c end → ⊥
         unended tc with end-img tc
         ... | c₁ , _ , uc₁ = absent uc₁ (past-u ul uc₁)
 
-        after : ∀ {r e} → u r e → l ≺ r → r ∈ ks
-        after ur lr = proj₁ (sp ur lr)
+        ts : Σ (List Pos) λ ls → ∀ {r e} → t r e → k ≺ r → r ∈ ls
+        ts = spent← al (ks , sp) unended
 
-        -- Every row of `u`, listed: none lies past `ks`.
-        q : Pos
-        q = PU.top l ks ⊕ [ ix 0 ]
-
-        lq : l ≺ q
-        lq = ≼-≺-≺ {l} {PU.top l ks} {q} (PU.top-≥ l ks (here refl)) (≺-ext (PU.top l ks) [])
-
-        within : ∀ {m e} → u m e → m ≺ q
-        within {m} um with T? (m <ᵖ l)
-        ... | yes ml = ≺-trans {m} {l} {q} ml lq
-        ... | no lm with ≼-split {l} {m} lm
-        ...   | inj₁ lm′  = ≼-≺-≺ {m} {PU.top l ks} {q} (PU.top-≥ l ks (there (after um lm′))) (≺-ext (PU.top l ks) [])
-        ...   | inj₂ refl = lq
-
-        fq : Few u q
-        fq = PU.bound ks (proj₂ (seenU ul tt)) after
-
-        W = listU fq
-
-        -- What each row's preimages are.
-        bkm : ∀ {m} → m ∈ proj₁ W → List Pos
-        bkm m = proj₁ (bk-few (proj₂ (proj₂ (proj₂ (proj₂ W) m))) (few-≺ fq (proj₁ (proj₂ (proj₂ W) m))))
-
-        bks : List Pos
-        bks = every (λ z → z) (mapWith (proj₁ W) bkm)
-
-        -- What each row carries into its instant.
-        pb : ∀ {m} → m ∈ proj₁ W → List Pos
-        pb m = proj₁ (pb-few (proj₂ (proj₂ (proj₂ (proj₂ W) m))) (few-≺ fq (proj₁ (proj₂ (proj₂ W) m))))
-
-        pbs : List Pos
-        pbs = every (λ z → z) (mapWith (proj₁ W) pb)
-
-        put-few : ∀ {r e} → t r e → k ≺ r → Few t r → r ∈ bks ++ pbs
-        put-few tr kr fr with carried? tr (λ tc → ⊥-elim (unended tc)) fr
-        ... | inj₁ (r′ , ar , _ , ur , _ , _) =
-          let mw = proj₁ (proj₂ W) ur (within ur) in
-          ∈-++⁺ˡ (∈-every (λ z → z) (mapWith (proj₁ W) bkm) (∈-mapWith⁺ (proj₁ W) bkm mw)
-                    (proj₂ (bk-few (proj₂ (proj₂ (proj₂ (proj₂ W) mw))) (few-≺ fq (proj₁ (proj₂ (proj₂ W) mw)))) ar))
-        ... | inj₂ (_ , (m , (e′ , um) , rm) , _) =
-          let mw = proj₁ (proj₂ W) um (within um) in
-          ∈-++⁺ʳ bks (∈-every (λ z → z) (mapWith (proj₁ W) pb) (∈-mapWith⁺ (proj₁ W) pb mw)
-                                  (proj₂ (pb-few (proj₂ (proj₂ (proj₂ (proj₂ W) mw))) (few-≺ fq (proj₁ (proj₂ (proj₂ W) mw)))) rm))
-
-        -- Every row past `k`: those with few rows before them are listed,
-        -- so a hang shows, and each has few before it.
-        put : ∀ {r e} → t r e → k ≺ r → r ∈ bks ++ pbs
-        put {r} tr kr = decidable-stable (any? (r ≟ᵖ_) (bks ++ pbs)) λ n → showsT cover λ fr → n (put-few tr kr fr)
-          where
-            fk : Few t k
-            fk = fewT tk tt
-
-            cover : Σ (List Pos) λ js → ∀ {k′ e′} → t k′ e′ → Few t k′ → k′ ≺ r → k′ ∈ js
-            cover = proj₁ fk ++ k ∷ bks ++ pbs , pick
-              where
-                pick : ∀ {k′ e′} → t k′ e′ → Few t k′ → k′ ≺ r → k′ ∈ proj₁ fk ++ k ∷ bks ++ pbs
-                pick {k′} tk′ fk′ _ with T? (k′ <ᵖ k)
-                ... | yes kk = ∈-++⁺ˡ (proj₂ fk tk′ kk)
-                ... | no nkk with ≼-split {k} {k′} nkk
-                ...   | inj₁ kk′  = ∈-++⁺ʳ (proj₁ fk) (there (put-few tk′ kk′ fk′))
-                ...   | inj₂ refl = ∈-++⁺ʳ (proj₁ fk) (here refl)
-
-        row : ∀ {r e} → t r e → k ≺ r → r ∈ bks ++ pbs × (t r e × (∀ {c} → t c end → r ≼ c))
-        row tr kr = put tr kr , tr , (λ tc → ⊥-elim (unended tc))
-
-    -- An exit's row is another instant's, or an end.
-    apart : ∀ {k m₁ b} {e₁ : Ev A} → t k (out b) → t m₁ e₁ → (instantOf m₁ ≢ instantOf k ⊎ e₁ ≡ end) → Apart t k m₁
-    apart tk tm₁ (inj₁ ne)   = inj₂ λ eq → ne (sym eq)
-    apart tk tm₁ (inj₂ refl) = inj₁ ((_ , tk , tt) , _ , tm₁ , tt)
+        row : ∀ {r e} → t r e → k ≺ r → r ∈ proj₁ ts × (t r e × (∀ {c} → t c end → r ≼ c))
+        row tr kr = proj₂ ts tr kr , tr , (λ tc → ⊥-elim (unended tc))
 
     exits-tu : ∀ {k l x b} → Img k l → u l (out x) → t k (out b) → Exits t k → Exits u l
     exits-tu {k} al ul tk (inj₁ (m₁ , e₁ , ((tm₁ , pt) , ft) , km₁ , cond)) with carried? tm₁ pt ft
-    ... | inj₁ (m , am , e′ , um , fm , (c , _)) = inj₁ (m , e′ , ((um , live am pt) , fm) , img-mono (apart tk tm₁ cond) al am km₁ , cond-tu al am c cond)
-    ... | inj₂ (ne , _ , inj₁ ef) = ⊥-elim (frame-least (subst (instantOf k ≺ⁱ_) ef (later {k} {m₁} km₁ ne cond)))
-    ... | inj₂ (ne , _ , inj₂ (k₀ , m , a₀ , (e′ , um) , fm , ek)) with img-row a₀
+    ... | inj₁ (m , am , e′ , um , fm , (c , _)) = inj₁ (m , e′ , ((um , live am pt) , fm) , img-mono al am km₁ , cond-tu al am c cond)
+    ... | inj₂ (ne , inj₁ ef) = ⊥-elim (frame-least (subst (instantOf k ≺ⁱ_) ef (later {k} {m₁} km₁ ne cond)))
+    ... | inj₂ (ne , inj₂ (k₀ , m , a₀ , (e′ , um) , fm , ek)) with img-row a₀
     ...   | _ , tk₀ , up₀ =
-      inj₁ (m , e′ , ((um , live a₀ (liveT′ tk₀ up₀)) , fm) , img-mono (inj₂ λ eq → irrⁱ (subst (instantOf k ≺ⁱ_) (sym eq) kk₀)) al a₀ (instant-≺ k k₀ kk₀) ,
+      inj₁ (m , e′ , ((um , live a₀ (liveT′ tk₀ up₀)) , fm) , img-mono al a₀ (instant-≺ k k₀ kk₀) ,
             inj₁ λ eq′ → irrⁱ (subst (instantOf k ≺ⁱ_) (to (inst a₀ al) eq′) kk₀))
       where
         kk₀ : instantOf k ≺ⁱ instantOf k₀
         kk₀ = subst (instantOf k ≺ⁱ_) (sym ek) (later {k} {m₁} km₁ ne cond)
     exits-tu al ul tk (inj₂ (ks , sp)) with PT.ends? ks (proj₂ (seenT tk tt)) (λ tr kr → proj₁ (sp tr kr))
     ... | inj₁ (c , tc) with end-img tc
-    ...   | c₁ , ac , uc = inj₁ (c₁ , end , seenU uc tt , img-mono (inj₁ ((_ , tk , tt) , _ , tc , tt)) al ac (past-t tk tc) , inj₂ refl)
+    ...   | c₁ , ac , uc = inj₁ (c₁ , end , seenU uc tt , img-mono al ac (past-t tk tc) , inj₂ refl)
     exits-tu {k} {l} al ul tk (inj₂ (ks , sp)) | inj₂ absent = inj₂ (proj₁ (spent al (ks , sp) endless) , row)
       where
         endless : ∀ {c} → t c end → ⊥

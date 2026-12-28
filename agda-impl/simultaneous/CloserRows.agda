@@ -27,7 +27,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.CombRows using (module EachOf)
 open import simultaneous.FedRows using (Rd; rj-to; rj-fr)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.Listing using (UncutEnv)

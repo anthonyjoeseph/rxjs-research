@@ -35,6 +35,7 @@ open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Overrun using (Over)
 open import simultaneous.PastRows using (listed-placed; after; pins)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -58,6 +59,13 @@ Tab n o ρ p N = listC (3 + N) n o (ρ N) p
 
 Tab* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Maybe (Tb.Listed (IE A))
 Tab* n ρι o ρ* p N = listC (3 + N) n (elab ρι o) (ρ* N) p
+
+-- Where they overrun their cuts.
+Run : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Tb.Listed Γ) → Pos → ℕ → Pos → Set
+Run n o ρ p N = Over (3 + N) n o (ρ N) p
+
+Run* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Pos → Set
+Run* n ρι o ρ* p N = Over (3 + N) n (elab ρι o) (ρ* N) p
 
 -- A table listed under an uncut environment is there.
 got-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q → Got (listC N n o ρL q)
@@ -184,7 +192,7 @@ Placed q q* y l = (q ≺ y → q* ≺ l) × ¬ (q ⊑ y) × ¬ (q* ⊑ l) × (q*
 
 -- A run's map onto its elaborated run: each row's image, each row's late
 -- placements, and its late rows.
-record HotMap : Set₂ where
+record HotMap : Set₁ where
   constructor hotMap
   field
     ψ    : Pos → Pos
@@ -192,8 +200,6 @@ record HotMap : Set₂ where
     late : Pos → Set
     -- The cut is one the hot's source is related at.
     live : Set
-    -- A hang of the hot's source, and its image's.
-    hang : Pos → Pos → Set₁
 open HotMap public
 
 -- A table's rows cut alike, along a map: each row not late with its

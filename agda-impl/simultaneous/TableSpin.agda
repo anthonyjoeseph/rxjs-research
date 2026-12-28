@@ -3,8 +3,7 @@
 -- A SPIN'S RECORD (`spin-tab`): a `defer` cut at depth zero lists its
 -- first rows, skips at the subscription's ticks, alike on both sides.
 -- Each plain tick is imaged on the elaborated tick of its index; nothing
--- is put late.  A deeper cut lists more ticks, so two cuts agree up to
--- any tick the shallower lists.
+-- is put late.  Both overrun as they are subscribed, in one instant.
 module simultaneous.TableSpin where
 
 open import Data.Bool using (false)
@@ -12,14 +11,14 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ; _+_; _≤_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁)
 open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; tick; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext)
@@ -40,8 +39,6 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open import simultaneous.Horizon using (free; module SpinB; module Cuts)
-open import simultaneous.HorizonCorr using (module SpinPair; module Sub; module Inter; Own; OwnPut)
 open import simultaneous.SpinKit using (S; sp→; sp←; lastL; lastL-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -104,54 +101,25 @@ module SpinTab {A : Set} (p p* : Pos) where
       mono′ x x′ _ _ lt with sp→ x | sp→ x′
       ... | i , _ , refl , _ | j , _ , refl , _ = subst₂ _≺_ (sym (φ-ix {N} i)) (sym (φ-ix {N} j)) (ix-asc p* (ix-back p lt))
 
-  rel′ : Side P (SpinB.Bd {A} p) p → Side Q (SpinB.Bd {IE A} p*) p* → ∀ {Sp} → Rel Sp P Q (SpinB.Bd {A} p) (SpinB.Bd {IE A} p*) p p*
-  rel′ S S* = record
+  rel′ : Side P p → Side Q p* → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel Sp P Q (λ _ → _≡ p) (λ _ → _≡ p*) p p*
+  rel′ S S* {Sp} le = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; side = S ; side* = S*
-    ; bcorr = λ N → Sub.restrict inj₁ (λ { (_ , ()) })
-        (SpinPair.corr p p* N (φ′ N) (λ _ → ⊥) (λ _ _ → ⊥) rows* (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
-    ; stable = record { pull = λ {N} {N′} _ x _ _ cl* → pull {N} {N′} x cl* , (λ ()) , refl ; put-pull = λ _ _ () ; pin-pull = λ _ _ () }
+    ; over = λ { N refl → p , refl , le N }
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
-    where
-      -- A deeper tick whose image lies before a cut's elaborated hang is
-      -- the cut's: its index is.
-      pull : ∀ {N N′ k e} → TR (P N′) k e → Cuts.Clear (λ N → TR (Q N)) (SpinB.Bd {IE A} p*) N (φ′ N′ k) → TR (P N) k e
-      pull {N} {N′} x cl* with sp→ x
-      ... | i , _ , refl , refl = sp← (ix-back p* (subst (_≺ (p* ⊕ [ ix (3 + N) ])) (φ-ix {N′} i) (cl* (refl , refl))))
 
-      rows* : ∀ {N k e} → SpinB.c {A} p N k e → Σ (Ev (IE A)) (SpinB.c {IE A} p* N (φ′ N k))
-      rows* {N} x with sp→ x
-      ... | i , lt , refl , refl = skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt)
-
-spin-tab : ∀ {A} p p* → Side {A} (λ N → just (spinRows (3 + N) p ⊣ false)) (SpinB.Bd {A} p) p → Side {IE A} (λ N → just (spinRows (3 + N) p* ⊣ false)) (SpinB.Bd {IE A} p*) p*
-         → ∀ {Sp} → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) (SpinB.Bd {A} p) (SpinB.Bd {IE A} p*) p p*
+spin-tab : ∀ {A} p p* → Side {A} (λ N → just (spinRows (3 + N) p ⊣ false)) p → Side {IE A} (λ N → just (spinRows (3 + N) p* ⊣ false)) p*
+         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel {A} Sp (λ N → just (spinRows (3 + N) p ⊣ false)) (λ N → just (spinRows (3 + N) p* ⊣ false)) (λ _ → _≡ p) (λ _ → _≡ p*) p p*
 spin-tab p p* = SpinTab.rel′ p p*
 
 -- THE SPIN'S ORDER FACTS: each tick a step of the subscription's burst,
--- imaged at the same step, and its hang the next.
-spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S*
-           → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* S S* {Sp})
-spin-order {A = A} Ψ ρ p p* S S* {Sp} = burst-rest p p* Ψ ρ (spin-tab p p* S S*) (λ N x → rows N x) (λ _ ()) pairs
+-- imaged at the same step.
+spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S* {Sp} le
+           → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* S S* {Sp} le)
+spin-order {A = A} Ψ ρ p p* S S* {Sp} le = burst-rest p p* Ψ ρ (spin-tab p p* S S* le) (λ N x → rows N x) (λ _ ())
   where
     open SpinTab {A} p p* using (P; φ′; φ-ix)
 
     rows : ∀ N {k e} → TR (P N) k e → Both p p* k (φ′ N k)
     rows N x with sp→ x
     ... | i , _ , refl , _ = subst (Both p p* (p ⊕ [ ix i ])) (sym (φ-ix {N} i)) (both (at-ix i))
-
-    pairs : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (λ _ → ⊥)) (φ′ N) (OwnPut (TR (P N)) (λ _ _ → ⊥)) (SpinB.Bd {A} p N) (SpinB.Bd {IE A} p* N)
-              (λ z z* → Both p p* z z* × (∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ z))
-    pairs N = record
-      { to   = λ { (refl , refl) → p* ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , here′ , Inter.plain-free }
-      ; from = λ { (refl , refl) → p ⊕ [ ix (3 + N) ] , free , (refl , refl) , (λ {k} → btw {k}) , ((λ { (_ , ()) }) , (λ { (_ , ()) })) , here′ , Inter.elab-free } }
-      where
-        before : ∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ (p ⊕ [ ix (3 + N) ])
-        before (_ , x , _) with sp→ x
-        ... | _ , lt , refl , _ = ix-asc p lt
-
-        here′ : Both p p* (p ⊕ [ ix (3 + N) ]) (p* ⊕ [ ix (3 + N) ]) × (∀ {y} → Own (TR (P N)) (λ _ → ⊥) y → y ≺ (p ⊕ [ ix (3 + N) ]))
-        here′ = both (at-ix (3 + N)) , λ {y} → before {y}
-
-        btw : ∀ {k} → Own (TR (P N)) (λ _ → ⊥) k → (k ≺ (p ⊕ [ ix (3 + N) ]) → φ′ N k ≺ (p* ⊕ [ ix (3 + N) ])) × (φ′ N k ≺ (p* ⊕ [ ix (3 + N) ]) → k ≺ (p ⊕ [ ix (3 + N) ]))
-        btw {k} o@(_ , x , _) with sp→ x
-        ... | i , lt , refl , _ = (λ _ → subst (_≺ (p* ⊕ [ ix (3 + N) ])) (sym (φ-ix {N} i)) (ix-asc p* lt)) , (λ _ → ix-asc p lt)

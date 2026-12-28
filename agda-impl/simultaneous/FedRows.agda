@@ -3,8 +3,7 @@
 -- WHAT THE COMBINED SCAN READS (`Fed.src-to`), listed at any cut: the
 -- watch's rows, and each branch's, a hot's row read one `sub` down, until
 -- every branch has ended; then the hand-off and the end, under the last
--- branch's end.  A row before that is read whatever lies around it
--- (`Fed.src-fr`).
+-- branch's end.
 --
 -- The three hots' rows all lie past every position of the scan's own
 -- subscription (`stat`), so no branch is subscribed past its hot's end.

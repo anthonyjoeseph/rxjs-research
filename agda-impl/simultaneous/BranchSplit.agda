@@ -55,7 +55,7 @@ open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; lan
 open import simultaneous.FlatLanes using (Tg; brTag; tagged; BProj; keep; drop)
 import simultaneous.FlatLanes as FL
 open import simultaneous.DenRows using (module Cat)
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.PosUnder using (sub-between)
 open import denotation.Prefixes using (prefixes; self-∈)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Input; going)

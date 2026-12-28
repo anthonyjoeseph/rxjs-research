@@ -20,7 +20,7 @@ import Relation.Nullary as Nl
 open import denotation.Position using (Pos; _∙_; _⊕_; sub)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin)
 open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; Disj; _⊑_; ⊑-snoc; ⊑-inside; ⊑-refl; ∙-inj)
-open import denotation.Laws.Hush using (mono)
+open import denotation.Laws.Ticks using (w-mono)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; Mark; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd;
   outerDone; laneDone; subscribed; completed)
 open import Data.Sum using (_⊎_)
@@ -140,12 +140,12 @@ mutual
   own-clear : ∀ {H p h y} → Disj H p → H h → Nl.¬ (h ⊑ p) → W (λ _ → ⊥) p y → h ⊑ y → ⊥
   own-clear dj hh nh (step {x} {l} x′ pl) hy with ⊑-snoc x hy
   ... | inj₁ hx   = own-clear⁼ dj hh nh x′ hx
-  ... | inj₂ refl = dj hh (mono (step x′ pl)) (⊑-inside {x ⊕ [ l ]} (⊑-refl (x ⊕ [ l ])))
-  own-clear dj hh nh (timer t x′ lt pl) hy = dj hh (mono (timer t x′ lt pl)) (⊑-inside (root-⊑ hy))
+  ... | inj₂ refl = dj hh (w-mono (λ ()) (step x′ pl)) (⊑-inside {x ⊕ [ l ]} (⊑-refl (x ⊕ [ l ])))
+  own-clear dj hh nh (timer t x′ lt pl) hy = dj hh (w-mono (λ ()) (timer t x′ lt pl)) (⊑-inside (root-⊑ hy))
   own-clear dj hh nh (join (inj₁ ()) x′ lt) hy
   own-clear dj hh nh (join {h′} {e} (inj₂ w′) x′ lt) hy with ⊑-snoc h′ hy
   ... | inj₁ hx   = own-clear dj hh nh w′ hx
-  ... | inj₂ refl = dj hh (mono (join (inj₂ w′) x′ lt)) (⊑-inside {h′ ⊕ [ sub e ]} (⊑-refl (h′ ⊕ [ sub e ])))
+  ... | inj₂ refl = dj hh (w-mono (λ ()) (join (inj₂ w′) x′ lt)) (⊑-inside {h′ ⊕ [ sub e ]} (⊑-refl (h′ ⊕ [ sub e ])))
 
   own-clear⁼ : ∀ {H p h y} → Disj H p → H h → Nl.¬ (h ⊑ p) → W⁼ (λ _ → ⊥) p y → h ⊑ y → ⊥
   own-clear⁼ dj hh nh here    hy = nh hy

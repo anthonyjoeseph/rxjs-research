@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A COLD'S STEP MAKES FEW ROWS (`cold-step-few`).  Each row of the
+-- A COLD'S STEP MAKES FEW ROWS (`step-few`).  Each row of the
 -- elaborated cold lies under its subscription, or in an instant fired by
 -- a timer made under it or under such an instant (`Fresh`), at one of a
 -- few paths (`Place`).  A begin is rendered under a value the scan reads
@@ -43,7 +43,7 @@ open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elabora
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.CombSent using (assoc³)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Instants using (instant-⊑)
 open import simultaneous.Instants using (past-tick)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; phase; concatˢ)

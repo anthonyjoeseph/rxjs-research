@@ -16,7 +16,7 @@
 -- asks the row live.
 module simultaneous.MergeEach where
 
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (false; _∧_; if_then_else_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -39,7 +39,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox)
-open import simultaneous.HorizonJoin using (module MergeJ)
+open import simultaneous.JoinLanes using (module MergeJ)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
@@ -54,13 +54,14 @@ open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; values
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
 open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
 open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.Cut using (Cut)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
-open import simultaneous.LaneEndSched using (tr-in; module Share)
+open import simultaneous.LaneEndSched using (module Share)
+open import simultaneous.ListTR using (tr-in)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
@@ -73,19 +74,6 @@ outAt-f {m = just Lx} {y} fn ne = false-if λ h →
   let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
       (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
   in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
-
--- Two tables alike at a row test a value there alike.
-out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
-          → TabRows.outAt m y ≡ TabRows.outAt m′ y
-out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y in eq′
-... | true  | true  = refl
-... | false | false = refl
-... | true  | false = ⊥-elim (tf (trans (sym (outAt-t {m = m′} (to (proj₂ (outAt-E m eq))))) eq′))
-  where tf : true ≡ false → ⊥
-        tf ()
-... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
-  where tf : true ≡ false → ⊥
-        tf ()
 
 -- A rejoined row: a row past the subscription one `sub` down, a pin as a
 -- skip.
@@ -186,8 +174,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
-  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Held Os Ls Lc lv public
+  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Held Os Ls lv public
 
     module RO = Rel (Out.rel Os)
     module CO (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = Corr (RO.corr N)

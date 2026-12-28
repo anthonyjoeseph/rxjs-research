@@ -3,43 +3,37 @@
 -- A COMPOUND'S CUT IS ITS OPERATOR OVER ITS PARTS' CUTS.  A merge's cut
 -- is the join of its outer's cut and its lanes' (`merge-tr→`,
 -- `merge-tr←`, and the switch's and exhaust's likewise), a connect's the connect of its source's and its body's
--- (`conn-tr→`, `conn-tr←`), a defer's its marker and its body's
--- (`defer-tr→`, `defer-tr←`).  Each is the listing's exactness read
+-- (`conn-tr→`, `conn-tr←`).  Each is the listing's exactness read
 -- against the parts' own tables as denotations (`simultaneous.ListTR`):
 -- a listed table, truncated, holds the same rows.
 module simultaneous.CutParts where
 
 open import Data.Empty using (⊥)
 open import Data.List using (_∷_; [_])
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (ℕ; suc; _+_)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect; defer)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; skip; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining; module Connecting; module ExhaustOn)
+open import denotation.EmissionSet using (EmissionSet; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining;
+  module Connecting; module ExhaustOn)
 import denotation.EmissionSet as ES
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; bind; rows; short; _⊣_)
-open import denotation.Laws.Modulus using (⟨_⟩; upto)
-open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (Tag; module Cuts)
+open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact using (conn-exact; truncate-exact)
 open import quickcheck.Tabled.Exact.Base using (Exactly; sound; complete; bind⁻)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; UncutEnv; Uncut)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (self-exact; ent; laneD; merge-tr; sw-tr; ex-tr; bounded-tr)
-open import simultaneous.HorizonTree using (Cut; srcL; bodyρ; bodyU)
-open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module CcJ)
+open import simultaneous.Cut using (Cut; srcL; bodyρ; bodyU)
+open import simultaneous.JoinLanes using (module MergeJ; module JoinJ; module CcJ)
 
 ------------------------------------------------------------------------
 -- Tables
@@ -150,6 +144,14 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
     lt← : ∀ {q a k e} → Lc q a k e → Lt q a k e
     lt← {q} {a} l = ent (3 + N) n (f a) (uρ N) (q ⊕ [ ix 1 ]) (proj₁ l) , proj₂ l
 
+  -- An exhaust runs the same values over either.
+  ex-run→ : ∀ {q} → ExhaustOn.Run Lt (Cut n s ρ p N) q → ExhaustOn.Run (At (λ a q′ → Cut n (f a) ρ q′ N)) (Cut n s ρ p N) q
+  ex-run→ = cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e})
+
+  ex-run← : ∀ {q} → ExhaustOn.Run (At (λ a q′ → Cut n (f a) ρ q′ N)) (Cut n s ρ p N) q → ExhaustOn.Run Lt (Cut n s ρ p N) q
+  ex-run← = cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e})
+
+  private
     module Cg = JoinCong {L = Lt} {L′ = Lc}
       {o = Cut n s ρ p N} {o′ = Cut n s ρ p N} {Over = Ended (Cut n s ρ p N)} {Over′ = Ended (Cut n s ρ p N)}
       (λ _ _ → ⊥) (λ _ → ⊤) (λ _ → ⊤) (λ _ _ → ⊥) (λ _ → ⊥) lt→ lt←
@@ -164,8 +166,7 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
       {o = Cut n s ρ p N} {o′ = Cut n s ρ p N} {Over = Ended (Cut n s ρ p N)} {Over′ = Ended (Cut n s ρ p N)}
       (λ _ _ → ⊥) (ExhaustOn.Run Lt (Cut n s ρ p N)) (ExhaustOn.Run Lc (Cut n s ρ p N)) (λ _ _ → ⊥) (λ _ → ⊥) lt→ lt←
       (λ x → x) (λ x → x) (λ x → x) (λ x → x)
-      (cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}))
-      (cur-cong (Cut n s ρ p N) (λ {q} {a} {k} {e} → lt← {q} {a} {k} {e}) (λ {q} {a} {k} {e} → lt→ {q} {a} {k} {e}))
+      ex-run→ ex-run←
 
   -- The switch: every lane runs, each cut where the next value arrives.
   SwJ : ℕ → EmissionSet B
@@ -250,51 +251,3 @@ module _ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {ρ 
     ... | (l , eq , u) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} (trans (sym (listC-is (3 + N) n (connect s b) (ρ N) p)) eq)
     ...   | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
     ...     | (βl , eβ , refl) = _ , eq , complete (P.exact σl βl eσ eβ u) (P.Cg.from σl βl eσ eβ j)
-
-------------------------------------------------------------------------
--- A defer's cut
-
--- A marker row, then a body's.
-Marked : ∀ {A : Set} → Pos → EmissionSet A → EmissionSet A
-Marked q t y e = (y ≡ q × e ≡ skip) ⊎ t y e
-
-private
-  mk-to : ∀ {A : Set} q {m : Maybe (Tb.Listed A)} {y e} → TR (bind m λ b → just (((q , skip) ∷ rows b) ⊣ short b)) y e → Marked q (TR m) y e
-  mk-to q {just b}  (_ , refl , here refl) = inj₁ (refl , refl)
-  mk-to q {just b}  (_ , refl , there x)   = inj₂ (b , refl , x)
-  mk-to q {nothing} (_ , () , _)
-
-  mk-from : ∀ {A : Set} q {m : Maybe (Tb.Listed A)} → Σ (Tb.Listed A) (λ L → m ≡ just L)
-          → ∀ {y e} → Marked q (TR m) y e → TR (bind m λ b → just (((q , skip) ∷ rows b) ⊣ short b)) y e
-  mk-from q (L , refl) (inj₁ (refl , refl)) = _ , refl , here refl
-  mk-from q (L , refl) (inj₂ (_ , refl , x)) = _ , refl , there x
-
--- A marker leading no boundary moves nothing.
-module MarkB {A : Set} (q : Pos) (c : ℕ → EmissionSet A) (Bd : ℕ → Pos → Tag → Set) (B : Cuts.Bounded c Bd)
-  (apart : ∀ {N b g} → Bd N b g → ¬ q ⊑ b) where
-
-  private
-    module B = Cuts.Bounded B
-
-  bounded : Cuts.Bounded (λ N → Marked q (c N)) Bd
-  bounded = record
-    { gap = λ { bd (inj₁ (refl , refl)) → apart bd ; bd (inj₂ x) → B.gap bd x }
-    ; held-in = B.held-in ; held-under = B.held-under
-    ; fwd = λ {N} {k} cl {N′} le → ⟨ (λ {y} {e} yk →
-          (λ { (inj₁ m) → inj₁ m ; (inj₂ x) → inj₂ (proj₁ (upto (B.fwd {N} {k} cl le) {y} {e} yk) x) })
-        , (λ { (inj₁ m) → inj₁ m ; (inj₂ x) → inj₂ (proj₂ (upto (B.fwd {N} {k} cl le) {y} {e} yk) x) })) ⟩
-    ; fwd-pin = λ {N} {r} {k} cl hc {N′} le {y} yk →
-          (λ { (inj₁ (_ , ())) ; (inj₂ x) → inj₂ (proj₁ (B.fwd-pin {N} {r} {k} cl hc le yk) x) })
-        , (λ { (inj₁ (_ , ())) ; (inj₂ x) → inj₂ (proj₂ (B.fwd-pin {N} {r} {k} cl hc le yk) x) }) }
-
-module _ {Γ A} n (l : Later Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p where
-
-  -- A DEFER'S TABLE is its marker, then its body's, one label down.
-  opaque
-    defer-tr→ : ∀ {N y e} → Cut (suc n) (defer l) ρ p N y e → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e
-    defer-tr→ {N} x = mk-to (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (tr-≡ (listC-is (3 + N) (suc n) (defer l) (ρ N) p) x)
-
-    defer-tr← : ∀ {N y e} → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e → Cut (suc n) (defer l) ρ p N y e
-    defer-tr← {N} x =
-      let ok = listC-ok (3 + N) n (Later.force l) (uρ N) (p ⊕ [ ix 1 ])
-      in tr-≡ (sym (listC-is (3 + N) (suc n) (defer l) (ρ N) p)) (mk-from (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (proj₁ ok , proj₁ (proj₂ ok)) x)

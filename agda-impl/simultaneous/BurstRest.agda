@@ -1,8 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- A LEAF OF ONE BURST: its rows are steps of its subscription's own
--- burst, each imaged at the same step, and its boundaries steps past
--- them.  Its timers none, every order fact is a leaf's (`leaf-rest`); an
+-- burst, each imaged at the same step.  Its timers none, every order fact is a leaf's (`leaf-rest`); an
 -- `of` is one (`of-order`).
 module simultaneous.BurstRest where
 
@@ -12,7 +11,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Product using (_,_; proj₁)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -24,10 +23,8 @@ open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import denotation.Simultaneity using (effect-tick)
 import quickcheck.Tabled as Tb
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest)
@@ -55,22 +52,18 @@ module _ (p p* : Pos) where
   closed (both at-last)   _ base        ck _ = ≺-irrefl {p ⊕ [ last ]} ck
   closed _ (both {a} _) (next mk h _)   _  q = <-irrefl (trans (sym (effect-tick p [ a ])) (cong tick q)) (≤-<-trans (proj₁ (mk-tick mk)) h)
 
-  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} (R : Rel Sp P Q H H* p p*)
+  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} (R : Rel Sp P Q H H* p p*)
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Both k (Rel.φ R N k))
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
-    → (∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Rel.Late R N)) (Rel.φ R N) (OwnPut (TR (P N)) (Rel.Put R N)) (Rel.Bd R N) (Rel.Bd* R N)
-                                 (λ z z* → Both z z* × (∀ {y} → Own (TR (P N)) (Rel.Late R N) y → y ≺ z)))
     → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ R
-  burst-rest Ψ ρ {P = P} R rows np bc = leaf-rest Ψ ρ [] R (λ N x _ _ → both-rw (rows N x)) np (λ N x y → closed (rows N x) (rows N y))
-    (λ N → Inter.weakenX _ _ _ _ _ (λ { {z} (bz , lt) → both-rw bz , λ { {y} o@(_ , x , _) →
-      mkPast (λ { refl → ≺-irrefl {y} (lt o) }) (closed bz (rows N x)) } }) (bc N))
+  burst-rest Ψ ρ {P = P} R rows np = leaf-rest Ψ ρ [] R (λ N x _ _ → both-rw (rows N x)) np (λ N x y → closed (rows N x) (rows N y))
 
 -- THE `of`'S ORDER FACTS: each row a step of the subscription's burst,
--- imaged at the same step; no boundary.
+-- imaged at the same step.
 of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S*
          → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* S S* {Sp})
 of-order xs v vals Ψ ρ p p* S S* = burst-rest p p* Ψ ρ (of-tab xs v vals p p* S S*)
-  (λ { _ (_ , refl , m) → rows m }) (λ _ ()) (λ _ → record { to = λ () ; from = λ () })
+  (λ { _ (_ , refl , m) → rows m }) (λ _ ())
   where
     rows : ∀ {k e} → (k , e) ∈ W p 0 xs → Both p p* k (p* ⊕ [ lastL k ])
     rows m with step p 0 xs m

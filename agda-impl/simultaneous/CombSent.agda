@@ -29,7 +29,7 @@ open import denotation.EmissionSet using (Den; EmissionSet; enter; DenEnv; ⟦_�
   Ended; After; LaneOf; _≺_; _≼_; map-end; hot; coldAt; Rejoin; shown; ended; late; module Op; module TakeWhile; module Merge; module Bounded; module Values)
 open import denotation.Events using (ofᴱ; <ᵖ-part; <ᵖ-apart)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-refl; ≺→≼; ≺-ext; ≼-split; ≺-absurd)
-open import denotation.Laws.Truth using () renaming (past to ix≺last)
+open import denotation.Laws.Instants using () renaming (past to ix≺last)
 open import simultaneous.BranchSplit using (OwnOf; idx; of-own)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.SchedGood using (module SchedGood)

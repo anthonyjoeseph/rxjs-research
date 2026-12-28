@@ -43,16 +43,14 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
-open import simultaneous.Horizon using (T-not; not-T)
+open import simultaneous.PosUnder using (T-not; not-T)
 open import simultaneous.TableKit using (Rows; TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
-open import simultaneous.TablePos using (asRow; Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ;
-  twin-sym)
+open import simultaneous.TablePos using (Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym)
 open import simultaneous.TableRows using (part-≺; proper⊆)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
 open import simultaneous.TableDen using (admits-step; tab-at)
-open import simultaneous.TableFair using (ord-meet)
 open import simultaneous.TableEnv using (RestAt; Out; Heard; heard-in; lw*; rel-pre)
 open import simultaneous.TableHot using (annZs; endZs; reader*; module ConnEnv)
 open import simultaneous.TableFlat using (module TabRows)
@@ -61,9 +59,8 @@ open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnPos using (if-t→; if-t←; end-by)
 open import simultaneous.ConnFair using (module ConnFair)
-open import simultaneous.ConnHangs using (home-by; meet-swap)
 open import simultaneous.ConnPast using (module ConnPas)
-open import simultaneous.ConnStable using (module ConnStab)
+open import simultaneous.ConnEcho using (module ConnEch)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
@@ -98,8 +95,8 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; Bp; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
-  open ConnPas cx using (RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
-  open ConnStab cx using (r*; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
+  open ConnPas cx using (Alive; RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
+  open ConnEch cx using (r*; put-home←; past-body; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image
@@ -254,12 +251,12 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   nin-img : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → ¬ T (inside r* (φσ N j))
   nin-img {N} {j} x un nl nins = nin-ext {Rel.φ RS N j} (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (past-r* (Rel.after-φ RS x un nl))
-    (λ i → T-not nins (home-by p* p (meet-swap (ord-meet {asRow} (tw 0 (λ ())))) (meet-swap (ord-meet {asRow} (tw 2 (λ ())))) i))
+    (λ i → T-not nins (put-home← (past-body x) (ah 0 (λ ())) (ah 2 (λ ())) i))
     where
-      tw : ∀ i → ¬ i ≡ 1 → Twin (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) j (Rel.φ RS N j)
-      tw i ne = RestAt.twin RR N (ct-sib-fair N ne) x un nl
+      ah : ∀ i → ¬ i ≡ 1 → Ahead j (Rel.φ RS N j) (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+      ah i ne = let (o , _ , _ , c , d , e′) = twin-sym (RestAt.twin RR N (ct-sib-fair N ne) x un nl) in o , d , e′ , c
 
-  echo-own : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → CB.Al N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row N (j ⊕ [ ix 0 ]) skip
+  echo-own : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Alive N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row N (j ⊕ [ ix 0 ]) skip
   echo-own {N} {j} x un nl al₀ nins with φσ-row x un nl
   ... | (_ , y , uy) = ct-conn← (Connecting.echo x al₀ un nins) , tt , (λ l → nl (proj₁ (ct-late-echo→ x l)))
     , (skip , subst (λ z → TR (Q N) z skip) (sym (ct-φc-echo x))
@@ -312,7 +309,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   body-put-on x ((l , e′ , y , pl) , hm) = (l , e′ , ct-conn*← (Connecting.body y) , if-t← (body-true x) (pl , (_ , y))) , homed-body hm
 
   -- A late source skip, past the burst while the body is alive.
-  late-put-on : ∀ {N j} ⦃ _ : OkAt Sp N ⦄ → σc N j skip → Rel.Late RS N j → CB.Al N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Corr.PutAt (Rel.corr RS N) j → PutOn N (j ⊕ [ ix 0 ])
+  late-put-on : ∀ {N j} ⦃ _ : OkAt Sp N ⦄ → σc N j skip → Rel.Late RS N j → Alive N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Corr.PutAt (Rel.corr RS N) j → PutOn N (j ⊕ [ ix 0 ])
   late-put-on {N} {j} x lt al₀ nins ((l , e* , y , pl) , hm) with ann-row y (λ yc → σ-put-before x pl yc)
   ... | (_ , ya , uy) = (l₀ ⊕ [ ix 0 ] , skip , ct-conn*← (Connecting.echo ya (proj₁ (alive-put x tt ps) al₀) uy (not-T nin₀)) , echo-re x (ct-conn← (Connecting.echo x al₀ tt nins)) ps)
       , homed-src x hm (λ {c} xc cj → ⊥-elim (≺-absurd {c} {j} cj (al₀ xc)))

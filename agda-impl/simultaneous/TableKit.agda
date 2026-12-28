@@ -38,12 +38,6 @@ ev f (pin r) = pin r
 Sh : ∀ {X : Set} → EmissionSet X → EmissionSet ⊤
 Sh {X} a y e = Σ (Ev X) λ e₀ → a y e₀ × e ≡ ev (λ _ → tt) e₀
 
--- Agreement between runs carries to runs holding the same rows.
-ag-≃ : ∀ {X : Set} {a a′ b b′ : EmissionSet X} {q}
-     → (∀ {k e} → a k e → a′ k e) → (∀ {k e} → a′ k e → a k e) → (∀ {k e} → b k e → b′ k e) → (∀ {k e} → b′ k e → b k e)
-     → AgreeTo q a b → AgreeTo q a′ b′
-ag-≃ f f′ g g′ ⟨ a ⟩ = ⟨ (λ {y} {e} yq → (λ x → g (proj₁ (a {y} {e} yq) (f′ x))) , (λ x → f (proj₂ (a {y} {e} yq) (g′ x)))) ⟩
-
 -- Two runs are truncated before they differ: agreeing below a value of
 -- the first where the scope agrees (`G`), the second holding a row at or
 -- past it, the second holds it.

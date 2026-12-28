@@ -170,10 +170,6 @@ module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   ------------------------------------------------------------------------
   -- The schedule
 
-  -- The cold's lane is subscribed at once, at `c₀`.
-  cold-sub : Sub 0 (C₀ ⊕ [ ix 0 ]) c₀ true
-  cold-sub = nth₀ , room (s≤s z≤n)
-
   cold-sub→ : ∀ {i q s} → Sub i q s true → s ≡ c₀
   cold-sub→ (nt , st) with nth-inv nt
   cold-sub→ (nt , room _)              | nv₀ = refl

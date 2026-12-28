@@ -43,7 +43,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ; Ren; Tab)
 open import simultaneous.TableDen using (Admits; tab-at; tab-func; admits-at; admits-row; HotsLive)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*)
-open import simultaneous.TableCorr using (OkAt; okAt)
+open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableFlat using (module Flat; module TabRows; lastWith)
 
 -- The last pick satisfies its test, is there when a member does, is
@@ -155,15 +155,6 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   vals-∋ : ∀ N {q a} → TR (S N) q (out a) → Σ (ValAt N) λ v → v ∈ valsAt N × ValAt.q v ≡ q
   vals-∋ N x = vals-∋′ N (S N) refl x
 
-  -- A value lies where the source has one, and only there.
-  mg-is-val : ∀ N {q a} → TR (S N) q (out a) → isVal N q ≡ true
-  mg-is-val N {q} xo = let (v , v∈ , vq) = vals-∋ N xo in any⁺ {p = λ v′ → does (ValAt.q v′ ≟ᵖ q)} v∈ (dec-true (ValAt.q v ≟ᵖ q) vq)
-
-  mg-not-val : ∀ N {k e} → TR (S N) k e → (∀ {a} → ¬ e ≡ out a) → isVal N k ≡ false
-  mg-not-val N {k} x ne = false-if λ h →
-    let (v , _ , hv) = any⁻ {p = λ v′ → does (ValAt.q v′ ≟ᵖ k)} {valsAt N} h
-    in ne (sym (tab-func n s uρ (lw env) ad (subst (λ z → TR (S N) z (out (ValAt.a v))) (≟-true hv) (ValAt.row v)) x))
-
   -- The source's value at a row is the one it lists last there.
   pick : ∀ N {q a} → TR (S N) q (out a) → Σ (ValAt N) λ v → valAtPos N q ≡ just v
   pick N {q} xo = let (v , v∈ , vq) = vals-∋ N xo in lastWith-some (λ v′ → does (ValAt.q v′ ≟ᵖ q)) (valsAt N) v∈ (dec-true (ValAt.q v ≟ᵖ q) vq)
@@ -186,8 +177,8 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ... | inj₁ eq = ix10 (⊕-injʳ (ValAt.q v) q eq)
   ... | inj₂ w  = IO.under N (ValAt.row v) xo plain-ix w (⊑-refl q)
 
-  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Parts Os Ls Lc lv public
+  module Held {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
+    open Parts Os Ls lv public
 
     -- The lane a value runs, whichever joiner runs it.
     RC : ∀ N {q a} → TR (S N) q (out a) → LaneRec N
@@ -196,10 +187,6 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A value's lane is related where the source is.
     rc-ok : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : TR (S N) q (out a)) → OkAt (LaneRec.Sl (RC N xo)) N
     rc-ok N xo = LaneRec.ok (RC N xo)
-
-    -- And at a shallower cut showing the same value's lane.
-    rc-ok< : ∀ {N N′} ⦃ _ : OkAt Sp N ⦄ {q a a′} (xo′ : TR (S N′) q (out a′)) → TR (S N) q (out a) → st* N q ≡ st* N′ q → OkAt (LaneRec.Sl (RC N′ xo′)) N
-    rc-ok< ⦃ o ⦄ {a = a} xo′ xo eq = okAt (o , (a , xo) , eq)
 
     -- A JOINER'S TABLE OVER ITS LANES, whatever lanes it lists: no lane
     -- holds an outer row or a value's marker, or ends just above one, and

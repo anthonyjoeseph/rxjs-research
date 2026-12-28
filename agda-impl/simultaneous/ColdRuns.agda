@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; s
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≼-split)
 open import denotation.Laws.Worlds using (⊑-inside)
-open import denotation.Laws.Truth using (instant-⊑)
+open import denotation.Laws.Instants using (instant-⊑)
 open import simultaneous.HeldComb using (ev; ShutRun; ShutEndRun)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;

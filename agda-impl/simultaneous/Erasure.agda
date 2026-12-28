@@ -51,8 +51,8 @@ open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
 open import simultaneous.Reaching using (module Reaching; visible-unpinned)
-open import simultaneous.Approximants using (VE; single-values)
-open import simultaneous.CoreErase using (VX; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
+open import simultaneous.Overrun using (FiniteInstants)
+open import simultaneous.CoreErase using (VE; single-values; VX; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
 open Values using (Nth; Next; first; next)
@@ -221,7 +221,7 @@ data LastRel {A : Set} (o : SObs [] A) : Maybe Pos → Maybe Pos → Set where
   none : LastRel o nothing nothing
   both : ∀ {j k k′ a b} → Nth (VX o) j k a → Live (elaborated o) k → Nth (VE o) j k′ b → Live (events o) k′ → LastRel o (just k) (just k′)
 
-module Erasing {A : Set} (o : SObs [] A) where
+module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   private
     X = elaborated o
     E = events o
@@ -251,9 +251,9 @@ module Erasing {A : Set} (o : SObs [] A) where
     -- The heads of two runs' values of one index.
     head-eq : ∀ {i q q′ n n′ a b} → Nth (VX o) i q a → Live X q → Rank X q n → Nth (VE o) i q′ b → Live E q′ → Rank E q′ n′
             → (n , a) ≡ (n′ , b)
-    head-eq nx lx rx ne le re with erase-x o nx lx
+    head-eq nx lx rx ne le re with erase-x o fin nx lx
     ... | k′ , ne′ , _ with NE.nth-fun ne′ ne
-    ...   | refl = cong₂ _,_ (instant-rank (erase-rank o nx lx ne le rx) re refl) (same-val ne′ ne)
+    ...   | refl = cong₂ _,_ (instant-rank (erase-rank o fin nx lx ne le rx) re refl) (same-val ne′ ne)
 
     -- Two runs' values to one index: one stamped list, the last values of one index.
     core : ∀ {i L L′} → SEnum valuesOf X i L → SEnum [_] E i L′ → length L ≡ length L′
@@ -268,17 +268,17 @@ module Erasing {A : Set} (o : SObs [] A) where
     -- Two runs' values to one index, unstamped.
     vmatch : ∀ {i xs ys} → Enum valuesOf X i xs → Enum [_] E i ys → length xs ≡ length ys → L.map proj₂ xs ≡ L.map proj₂ ys
     vmatch [] [] _ = refl
-    vmatch ((nx , lx) ∷ ex) ((ne , le) ∷ ee) len with erase-x o nx lx
+    vmatch ((nx , lx) ∷ ex) ((ne , le) ∷ ee) len with erase-x o fin nx lx
     ... | k′ , ne′ , _ with NE.nth-fun ne′ ne
     ...   | refl = cong₂ _∷_ (same-val ne′ ne) (vmatch ex ee (suc-injective len))
 
     settled-x : ∀ {l l′} → LastRel o l l′ → Settled valuesOf X l → Settled [_] E l′
     settled-x none               _  = tt
-    settled-x (both nx lx ne le) lf = erase-left o nx lx ne le lf
+    settled-x (both nx lx ne le) lf = erase-left o fin nx lx ne le lf
 
     over-e : ∀ {l l′} → LastRel o l l′ → Over [_] E l′ → Over valuesOf X l
     over-e none               _  = tt
-    over-e (both nx lx ne le) ov = from (erase-over o nx lx ne le) ov
+    over-e (both nx lx ne le) ov = from (erase-over o fin nx lx ne le) ov
 
     settles-x : ∀ ov {rx rs′} → LastRel o (L.last (L.map proj₁ (carried valuesOf rx))) (L.last (L.map proj₁ (carried [_] rs′)))
               → Settles valuesOf X rx ov → Settles [_] E rs′ ov
@@ -300,7 +300,7 @@ module Erasing {A : Set} (o : SObs [] A) where
          → Σ _ λ rs′ → Met (ranked E) rs′ × length (picks [_] (unrank rs′)) ≡ length (xs ++ [ (k , a) ])
     to-e xs {k} {a} en =
       let nx , lx = enum-snoc xs en
-          k′ , ne , le = erase-x o nx lx
+          k′ , ne , le = erase-x o fin nx lx
           rs₀ , mE = RE.reach (e-row (NE.nth-val ne)) le tt
           rs′ , mr′ , eq = proj₁ (ranks-e o) mE
           en′ : Enum [_] E 0 (picks [_] rs₀ ++ [ (k′ , a) ])
@@ -316,12 +316,12 @@ module Erasing {A : Set} (o : SObs [] A) where
          → Σ _ λ rx → Met (ranked X) rx × length (picks valuesOf (unrank rx)) ≡ length (ys ++ [ (k′ , a) ])
     to-x ys {k′} {a} en =
       let ne , le = enum-snoc ys en
-          k , nx , lx = erase-e o ne le
-      in fin nx lx (NX.nth-val nx)
+          k , nx , lx = erase-e o fin ne le
+      in upto nx lx (NX.nth-val nx)
       where
-        fin : ∀ {k} → Nth (VX o) (0 + length ys) k a → Live X k → V valuesOf X k (out a)
+        upto : ∀ {k} → Nth (VX o) (0 + length ys) k a → Live X k → V valuesOf X k (out a)
             → Σ _ λ rx → Met (ranked X) rx × length (picks valuesOf (unrank rx)) ≡ length (ys ++ [ (k′ , a) ])
-        fin {k} nx lx (vrow {x = x} r fx) =
+        upto {k} nx lx (vrow {x = x} r fx) =
           let rs₀ , mX = RX.reach r lx tt
               rx , mr , eq = proj₁ (ranks-x o) mX
               tail : picks valuesOf [ (k , out x) ] ≡ [ (k , a) ]
@@ -411,13 +411,13 @@ module Erasing {A : Set} (o : SObs [] A) where
         bound-x : ∀ {ps} → ps ≡ [] ⊎ Σ _ (λ ps₀ → Σ _ λ p → ps ≡ ps₀ ++ [ p ]) → Enum valuesOf X 0 ps → length ps ≤ length (picks [_] ys)
         bound-x (inj₁ refl) _ = z≤n
         bound-x (inj₂ (ps₀ , (k , a) , refl)) en with enum-snoc ps₀ en
-        ... | nx , lx with erase-x o nx lx
+        ... | nx , lx with erase-x o fin nx lx
         ...   | _ , ne , le = subst (_≤ _) (trans (sym (+-comm (length ps₀) 1)) (sym (length-++ ps₀))) (EE.beyond ys me ne le)
 
         bound-e : ∀ {ps} → ps ≡ [] ⊎ Σ _ (λ ps₀ → Σ _ λ p → ps ≡ ps₀ ++ [ p ]) → Enum [_] E 0 ps → length ps ≤ length (picks valuesOf xs)
         bound-e (inj₁ refl) _ = z≤n
         bound-e (inj₂ (ps₀ , (k , a) , refl)) en with enum-snoc ps₀ en
-        ... | ne , le with erase-e o ne le
+        ... | ne , le with erase-e o fin ne le
         ...   | _ , nx , lx = subst (_≤ _) (trans (sym (+-comm (length ps₀) 1)) (sym (length-++ ps₀))) (EX.beyond xs mx nx lx)
 
     end-picks : ∀ {B C : Set} (f : B → List C) xs c → picks f (xs ++ [ (c , end) ]) ≡ picks f xs
@@ -429,7 +429,7 @@ module Erasing {A : Set} (o : SObs [] A) where
   dir₃ : ∀ {rx} → Met X rx → Ends rx → Σ _ λ rs′ → Met E rs′ × Ends rs′ × vals rx ≡ values rs′
   dir₃ mx₀ en =
     let xs , c , eq , xc , lc = ended mx₀ en
-        c′ , ec′ , lc′ = to (erase-end o) (c , xc , lc)
+        c′ , ec′ , lc′ = to (erase-end o fin) (c , xc , lc)
         ys , me = RE.reach ec′ lc′ tt
         mx = subst (Met X) eq mx₀
     in ys ++ [ (c′ , end) ] , me , ends-at ys c′ ,
@@ -441,7 +441,7 @@ module Erasing {A : Set} (o : SObs [] A) where
   dir₄ : ∀ {rs′} → Met E rs′ → Ends rs′ → Σ _ λ rx → Met X rx × Ends rx × values rs′ ≡ vals rx
   dir₄ me₀ en =
     let ys , c′ , eq , ec′ , lc′ = ended me₀ en
-        c , xc , lc = from (erase-end o) (c′ , ec′ , lc′)
+        c , xc , lc = from (erase-end o fin) (c′ , ec′ , lc′)
         xs , mx = RX.reach xc lc tt
         me = subst (Met E) eq me₀
     in xs ++ [ (c , end) ] , mx , ends-at xs c ,
@@ -452,6 +452,6 @@ module Erasing {A : Set} (o : SObs [] A) where
 
 -- THE ERASURE: the elaborated run, marks dropped, is the plain run stamp
 -- for stamp, value by value.
-erases : ∀ {A} (o : SObs [] A) → Erases (elaborated o) (events o)
-erases o = (λ {rx} {ov} → dir₁ {rx} {ov}) , (λ {rs′} {ov} → dir₂ {rs′} {ov}) , (λ {rx} → dir₃ {rx}) , (λ {rs′} → dir₄ {rs′})
-  where open Erasing o
+erases : ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → Erases (elaborated o) (events o)
+erases o fin = (λ {rx} {ov} → dir₁ {rx} {ov}) , (λ {rs′} {ov} → dir₂ {rs′} {ov}) , (λ {rx} → dir₃ {rx}) , (λ {rs′} → dir₄ {rs′})
+  where open Erasing o fin

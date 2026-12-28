@@ -4,7 +4,7 @@
 -- by stopping routes it finds no connect in scope holding, or keeping a
 -- state already empty, at the same instant, sending no begin.  So a run
 -- that has begun an instant and ends with its counters empty and live
--- passes a last such drop, past which it sends no begin (`last-drop`).
+-- passes a last such drop, past which it sends no begin.
 module simultaneous.FlatDrop where
 
 open import Data.Bool using (true; false; _∧_; _∨_; if_then_else_)

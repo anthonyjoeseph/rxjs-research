@@ -26,7 +26,7 @@ open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
-open import simultaneous.HorizonJoin using (module JoinS)
+open import simultaneous.JoinLanes using (module JoinS)
 open import simultaneous.CutParts using (cc-tr→; cc-tr←; module JoinCong)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.MergeHeld using (module MergeHeld)
@@ -44,11 +44,11 @@ module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
 
-  module Join {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Join {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
-    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
+    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
+    open ConcatSched.Sched n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
       using (cc-lane-at*; cc-lane-of*; cc-hand→*; cc-hand*←; cc-put-unhanded; cc-runs→; cc-runs←)
 
     -- THE BOUNDED MERGE'S SEATING.

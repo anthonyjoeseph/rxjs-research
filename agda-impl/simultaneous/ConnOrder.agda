@@ -1,10 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE CONNECT'S ORDER FACTS (`conn-order`): its rows' (`ConnRows`), and
--- its partners' pairs.  A boundary of the source's is seen from the
--- body as from any part of the source's scope; a body's, from the
--- source's rows' first children; and the connect itself, partnered with
--- the elaborated one, cuts its own rows as its second child would.
+-- THE CONNECT'S ORDER FACTS (`conn-order`), its rows' (`ConnRows`): a
+-- pair before the connect is before its source and its body, so it cuts
+-- the source's hot alike, and the body's rows.
 module simultaneous.ConnOrder where
 
 open import Data.List using ([]; _∷_; [_]; _++_)
@@ -13,40 +11,35 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl; subst; sym)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
-open import denotation.Laws.Worlds using (⊑-≼; ⊑-snoc⁺)
+open import denotation.Laws.Worlds using (⊑-≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
-open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.TablePos using (asRoot; Order; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down)
+open import simultaneous.TablePos using (Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (AlignedAt)
-open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root; clears; puts)
+open import simultaneous.TableFair using (Parts)
 open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
-open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
+open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
-open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
-open import simultaneous.SibFair using (sib-fair)
-open import simultaneous.OwnSib using (past-behind)
+open import simultaneous.CutAlike using (pl-dn; lvl-placed)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnPos using (if-t→)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
-open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 open import simultaneous.ConnRows using (module ConnRow)
 
@@ -59,11 +52,9 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnRec cx using (ct-rel; ct-owes)
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good)
-  open ConnPas cx
-    using (RB; RR; zs*; Fair₀; row₁; from-body; src-seen; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnStab cx using (img-⊑)
+  open ConnRec cx using (ct-rel)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (zs)
+  open ConnPas cx using (RB; RR; zs*)
   open ConnCor cx using (OwnC; bodyC; echoC; own-c)
   open ConnRow cx
 
@@ -164,89 +155,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
       past (echoP {j} {l₀ = l₀} sx ps) lt′ = past-echo N {j} {l₀ = l₀} {k} sx ps bx (shown-un sh) nlb lt′
 
   ----------------------------------------------------------------------
-  -- A partner's pair, fair to the connect's rows
-
-  Bd₀ : ℕ → Pos → Pos → Set₁
-  Bd₀ N z z* = BdFair (maps env) ρ N p p* (TR (P N)) (φ′ N) (Late′ N) z z*
-
-  ZC : ℕ → Pos → Pos → Set₁
-  ZC N z z* = EnvCut (maps env) ρ N z z* × Bd₀ N z z*
-
-  Below : ℕ → Pos → Pos → Set₁
-  Below N z z* = ∀ {y m} → OwnC N y m → ∀ l ls l* ls* → Fair₀ N (y ⊕ˡ (l ∷ ls)) (m ⊕ˡ (l* ∷ ls*)) asRoot z z*
-
-  -- A SOURCE BOUNDARY'S.
-  src-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Below N z z*
-  src-below N sX (bodyC x un nl) l ls l* ls* = fair-wk (seen-under N x un nl (src-seen N sX) l ls l* ls*)
-  src-below N {z} {z*} (mkSrcX _ bf) (echoC {j} x un nl) l ls l* ls* =
-    subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ l ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ l* ∷ ls*))
-      (BdFair.below bf (_ , x , un , nl) (ix 0) (l ∷ ls) (sub (reader* p*)) (ez N j ++ ix 0 ∷ l* ∷ ls*))
-
-  src-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Bd₀ N z z*
-  src-bd N sX@(mkSrcX _ bf) = bdFair
-    (λ (_ , x , un , nl) → src-below N sX (own-c x un nl))
-    (λ F H → BdFair.ords bf (to-src F) H)
-    (λ G → BdFair.apart bf (src-good N G))
-
-  σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
-  σZ N _ _ _ sX@(mkSrcX ec _) = ec , src-bd N sX
-
-  -- A BODY BOUNDARY'S.
-  body-bd-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → Below N z z*
-  body-bd-below N (mkBodyX _ bf _ _) (bodyC x un nl) l ls l* ls* = fair-wk (BdFair.below bf (_ , x , un , nl) l ls l* ls*)
-  body-bd-below N (mkBodyX _ bf _ _) (echoC x un nl) l ls l* ls* = fair-wk (BdFair.apart bf (echo-good N x un nl (l ∷ ls) (l* ∷ ls*)))
-
-  body-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → Bd₀ N z z*
-  body-bd N bX@(mkBodyX _ bf _ _) = bdFair
-    (λ (_ , x , un , nl) → body-bd-below N bX (own-c x un nl))
-    (λ F H → BdFair.ords bf (fair-up N F) λ { (here refl) S → SrcHang.ords S F H ; (there i) → H i })
-    (λ G → fair-wk (BdFair.apart bf (body-good N G)))
-
-  βZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → BodyX N z z* → ZC N z z*
-  βZ N bX@(mkBodyX ec _ _ _) = proj₂ ec , body-bd N bX
-
-  ----------------------------------------------------------------------
-  -- The connect's own pair, before each of its rows, over the row or not
-
-  c-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {y m} → OwnC N y m → p ≺ y × p* ≺ m
-  c-after N (bodyC {k} x un nl) =
-    ≺-≼-≺ {p} {A0} {k} (≺-ext p []) (Rel.after Rb x) , ≺-≼-≺ {p*} {A0*} {Rel.φ Rb N k} (≺-ext p* []) (Rel.after-φ Rb x un nl)
-  c-after N (echoC {j} x un nl) = src-after x ,
-    ≺-≼-≺ {p*} {φσ N j} {φσ N j ⊕ [ ix 0 ]}
-      (≺-≼-≺ {p*} {Rel.φ RS N j} {φσ N j}
-        (≺-≼-≺ {p*} {A1*} {Rel.φ RS N j} (≺-trans {p*} {p* ⊕ [ ix 1 ]} {A1*} (≺-ext p* []) (≺-ext (p* ⊕ [ ix 1 ]) [])) (Rel.after-φ RS x un nl))
-        (⊑-≼ (img-⊑ N j)))
-      (⊑-≼ (⊑-snoc⁺ (φσ N j)))
-
-  p-behind : ∀ N ⦃ _ : OkAt Sp N ⦄ {y m} → OwnC N y m → Order asRoot p p* y m
-  p-behind N {y} {m} o = past-behind {p} {p*} {y} {m}
-    (o-twin N (ct-sib-fair N {2} (λ ())) (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {2} (λ ()) [] []) o) (proj₁ (c-after N o)) (proj₂ (c-after N o))
-
-  p-below : ∀ N ⦃ _ : OkAt Sp N ⦄ → Below N p p*
-  p-below N {y} {m} o l ls l* ls* =
-    seat-root (seat-of lk N) (proj₁ (lk N)) (ord-down {asRoot} {p} {p*} {y} {m} (l ∷ ls) (l* ∷ ls*) (p-behind N o))
-      (λ {c} {x} {x*} F → ord-down {c} {x} {x*} {y} {m} (l ∷ ls) (l* ∷ ls*) (c-twin N F o))
-
-  pZ : ∀ N ⦃ _ : OkAt Sp N ⦄ → ZC N p p*
-  pZ N = env-cut (maps env) ρ N (λ i → al i N) (puts (clears (seat-of lk N)) refl) , bdFair
-    (λ (_ , x , un , nl) → p-below N (own-c x un nl))
-    (λ {b} F _ → ord-meet {b} (fair-ord F)) (λ G → fair-rt (back G))
-
-  ----------------------------------------------------------------------
   -- The record
-
-  c-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P N)) (Late′ N)) (φ′ N) (OwnPut (TR (P N)) (Put′ N)) (ct-bd N) (ct-bd* N) (ZC N)
-  c-bcorr-env N = SubX.restrict
-    (λ { (e , x , un , nl) → inj₁ (e , ct-conn→ x , un , nl) })
-    (λ { ((e , x) , pl) → inj₁ ((e , ct-conn→ x) , pl) })
-    (λ bd → bd) (λ bd → bd) (λ bd → bd) (λ bd → bd)
-    (CX.PairX.conn-corrX N (SrcX N) (SE.SrcSees N) (ct-src-bcorr N) (BodyX N) (ct-body-pins N) (ZC N)
-      (λ {z} {z*} → body-cut {N} {z} {z*}) (βZ N) (σZ N) (pZ N)
-      (ct-owes N)
-      (λ {b} {g} {y} {e} → ct-gap-src {N} {b} {g} {y} {e}) (λ {b} {g} {y} {e} → ct-gap-src* {N} {b} {g} {y} {e})
-      (λ {b} {q} {y} {e} → ct-held-src {N} {b} {q} {y} {e}) (λ {b} {q} {y} {e} → ct-held-src* {N} {b} {q} {y} {e})
-      (λ {b} {q} {y} {e} → ct-held-body {N} {b} {q} {y} {e})
-      (λ {z} {z*} → ct-body-src {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put {N} {z} {z*}) (λ {z} {z*} → ct-body-src-put← {N} {z} {z*}))
 
   own-parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K K′ : Pos → Set} → (∀ {j} → K (j ⊕ [ ix 0 ]) → K′ j) → BParts N w w* K → EParts N w w* K′
             → Parts (maps env) ρ ct-rel N w w* K
@@ -259,7 +168,6 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     { linked     = λ N x un nl → o-linked N (own-c x un nl)
     ; cuts       = c-cuts
     ; seen       = c-seen
-    ; bcorr-env  = c-bcorr-env
     ; apart      = λ N x x′ un un′ nl nl′ → o-apart N (own-c x un nl) (own-c x′ un′ nl′)
     ; put-apart  = λ N x pl x′ un nl → p-apart N (put-c x pl) (own-c x′ un nl)
     ; put-past   = c-put-past
@@ -267,8 +175,6 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     ; put-ahead  = λ N F x pl → p-ahead N F (put-c x pl)
     ; put-twin   = λ N x nw pl x′ un nl → p-twin N (put-c x pl) (λ (e , bx , un₀ , nl₀) → nw (e , ct-conn← (Connecting.body bx) , un₀ , (λ lt → nl₀ (if-t→ (body-true bx) lt))))
         (λ { refl → nw (_ , x′ , un , nl) }) (own-c x′ un nl)
-    ; put-to     = λ N ec F x pl → p-to N ec F (put-c x pl)
-    ; put-from   = λ N wd ec F x pl → p-from N wd ec F (put-c x pl)
     ; pin-fair   = c-pin-fair
     ; pin-own    = λ N {y} xy un nl → c-pin-own N (own-c xy un nl) (ct-after-φ xy un nl)
     ; fair-below = λ N x un nl l ls l* ls* → own-parts N (λ ne → ne) (below-body N (own-c x un nl) l ls l* ls*) (below-echo N (own-c x un nl) l ls l* ls*)

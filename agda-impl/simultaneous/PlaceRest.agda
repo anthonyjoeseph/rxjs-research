@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A TABLE RELABELLED IN PLACE KEEPS ITS ORDER FACTS (`in-place`).  A map
+-- A TABLE RELABELLED IN PLACE KEEPS ITS ORDER FACTS (`rest`).  A map
 -- and a scan emit at each of their source's rows and nowhere else, a
--- value for a value, along the source's own map, placements, late rows
--- and boundaries; and an order fact reads a row's position and kind,
+-- value for a value, along the source's own map, placements and
+-- late rows; and an order fact reads a row's position and kind,
 -- never its value.
 module simultaneous.PlaceRest where
 
@@ -24,11 +24,10 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; pin; Unpinned; EmissionSet; _≺_; module Scan)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
-open import simultaneous.Horizon using (Tag)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableDen using (Maps; AlignedAt)
-open import simultaneous.TableFair using (Fair; Parts; BdFair; bdFair; EnvCut; Seated)
+open import simultaneous.TableFair using (Fair; Parts; Seated)
 open import simultaneous.TableKit using (TR; ev)
 open import simultaneous.TableMap using (map-tab; tr-map→; tr-pin←; un→; un←)
 open import simultaneous.TableScan using (scan-tab; module ScanTab; tr-scan→; scan-src)
@@ -49,7 +48,7 @@ record Over {A B : Set} (t : Ev A → Set) (e : Ev B) : Set where
     un←′ : Unpinned e₀ → Unpinned e
     sh   : T (shownᵇ e) → T (shownᵇ e₀)
 
-module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set}
+module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set}
   {P′ : ℕ → Maybe (Tb.Listed B)} {Q′ : ℕ → Maybe (Tb.Listed (IE B))} {p p* Sp}
   (R : Rel Sp P Q H H* p p*) (R′ : Rel Sp P′ Q′ H H* p p*) (Rs : Rest Ψ ρ R)
   (φ= : Rel.φ R′ ≡ Rel.φ R)
@@ -73,11 +72,6 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
   own : ∀ N {k} → Own (TR (P′ N)) (R′.Late N) k → Own (TR (P N)) (R.Late N) k
   own N (_ , x , un , nl) = let r = ro N x in _ , Over.row r , Over.un→′ r un , up nl
 
-  bd-fair : ∀ N {z z*} → BdFair Ψ ρ N p p* (TR (P N)) (R.φ N) (R.Late N) z z* → BdFair Ψ ρ N p p* (TR (P′ N)) (R′.φ N) (R′.Late N) z z*
-  bd-fair N {z} {z*} bf = bdFair
-    (λ {y} o l ls l* ls* → subst (λ v → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot z z*) (eq N y) (BdFair.below bf (own N o) l ls l* ls*))
-    (BdFair.ords bf) (BdFair.apart bf)
-
   parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K : Pos → Set} → Parts Ψ ρ R N w w* K → Parts Ψ ρ R′ N w w* K
   parts N {w} {w*} (f₁ , f₂) =
       (λ {k} zs zs* x un nl kk → let r = ro N x in subst (λ v → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (v ⊕ˡ zs*)) (eq N k) (f₁ zs zs* (Over.row r) (Over.un→′ r un) (up nl) kk))
@@ -91,10 +85,6 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
         (λ {k} x un nl → let r = ro N x in subst (Lvl z z* k) (eq N k) (cut S (Over.row r) (Over.un→′ r un) (up nl)))
         (λ x (pl , _ , y) → cut-put S (Over.row (ro N x)) (put→ pl , ro* N y))
         (λ {k} {_} {v} {ys} x e → subst (λ m → Σ Pos λ v* → Σ _ λ ys* → z* ≡ m ⊕ˡ (_ ∷ ys*)) (eq N k) (lane S {k} {_} {v} {ys} (Over.row (ro N x)) e))
-    ; bcorr-env = λ N → subst (λ f → Inter.BCorrX (Own (TR (P′ N)) (R′.Late N)) (f N) (OwnPut (TR (P′ N)) (R′.Put N)) (R′.Bd N) (R′.Bd* N)
-                                       (λ z z* → EnvCut Ψ ρ N z z* × BdFair Ψ ρ N p p* (TR (P′ N)) (R′.φ N) (R′.Late N) z z*)) (sym φ=)
-        (SubX.restrict (own N) (λ ((_ , x) , pl) → (_ , Over.row (ro N x)) , put→ pl) (λ b → b) (λ b → b) (λ b → b) (λ b → b)
-          (Inter.weakenX _ _ _ _ _ (λ (ec , bf) → ec , bd-fair N bf) (RA.bcorr-env N)))
     ; apart = λ N {k} {k′} x x′ un un′ nl nl′ ne → let r = ro N x ; r′ = ro N x′ in subst₂ (λ u v → ¬ u ⊑ v) (eq N k) (eq N k′)
         (RA.apart N (Over.row r) (Over.row r′) (Over.un→′ r un) (Over.un→′ r′ un′) (up nl) (up nl′) ne)
     ; put-apart = λ N {k} {e} {l} {k′} x pl x′ un nl lt → let r′ = ro N x′ in subst (λ v → ¬ l ⊑ v ⊎ l ≡ v) (eq N k′)
@@ -106,8 +96,6 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
     ; put-twin = λ N {k} {l = l} {k′} x nw pl x′ un nl → let r = ro N x ; r′ = ro N x′ in subst (Aside k l k′) (eq N k′)
         (RA.put-twin N (Over.row r) (λ (_ , x₁ , u₁ , nl₁) → nw (_ , x , Over.un←′ r (subst Unpinned (R.func {N} x₁ (Over.row r)) u₁) , λ lt → nl₁ (late→ lt)))
           (put→ pl) (Over.row r′) (Over.un→′ r′ un) (up nl))
-    ; put-to = λ N ec F x pl lt → RA.put-to N ec F (Over.row (ro N x)) (put→ pl) lt
-    ; put-from = λ N wd ec F x pl lt → RA.put-from N wd ec F (Over.row (ro N x)) (put→ pl) lt
     ; pin-fair = λ N F x pl y lt → RA.pin-fair N F (pn N x) (put→ pl) (pn* N y) lt
     ; pin-own = λ N {y} x un nl {p′ = p′} xk pl yl lt → let r = ro N x in
         RA.pin-own N (Over.row r) (Over.un→′ r un) (up nl) (pn N xk) (put→ pl) (pn* N yl) (subst (_≺ p′) (sym (eq N y)) lt)

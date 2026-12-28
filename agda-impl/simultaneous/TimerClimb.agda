@@ -25,7 +25,7 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; cascade; fired; _▸_; instant)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; _≺_; _≼_; Proper)
 open import denotation.Read using (Visible)

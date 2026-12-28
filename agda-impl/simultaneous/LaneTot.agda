@@ -34,7 +34,7 @@ open import denotation.EmissionSet using (out; enter; _≼_; _≺_)
 open import denotation.Read using (Run) renaming (_∷_ to _∷ᴿ_)
 open import denotation.Laws.Worlds using (⊑-≼; InvAt; _⊑_; inside-⊑; ⊑-snoc; ⊕-assoc; ⊕-injˡ)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼)
-open import simultaneous.Horizon using (past-sub)
+open import simultaneous.PosUnder using (past-sub)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB; outerB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;

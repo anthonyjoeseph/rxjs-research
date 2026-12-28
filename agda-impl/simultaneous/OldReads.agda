@@ -32,7 +32,7 @@ open import quickcheck.Tabled using (hotOf)
 open import simultaneous.CutAlike using (lvl-twin)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnOld using (module ConnOld)
-open import simultaneous.HorizonCorr using (Own)
+open import simultaneous.OwnRows using (Own)
 open import simultaneous.HotOff using (Lone; OffHot)
 open import simultaneous.HotReads using (InLane; fair-clears; module Reader; module Reading)
 open import simultaneous.Listing using (UncutEnv)
@@ -40,10 +40,11 @@ open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; l
 open import simultaneous.PosPinch using (pinch; pinch-put; pl-ahead; up-as; up-tw)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono)
+open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; under-w)
+open import denotation.Laws.Ticks using (w-mono)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; free;
-  good; hangs; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
+  good; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊑-cmp;
@@ -52,7 +53,7 @@ open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut
 -- What is abroad with a hot fewer.
 abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
           → Abroad Ψ (λ N′ → t N′ ∷ ρ N′) N w w* → Abroad (λ i → Ψ (there i)) ρ N w w*
-abroad-wk A = mkAbroad (λ i h → fair-wk (hangs A (there i) h)) (λ i c e e* → fair-wk (makers A (there i) c e e*))
+abroad-wk A = mkAbroad (λ i c e e* → fair-wk (makers A (there i) c e e*))
   (λ i c j {h} {x} {ys} {x*} {ys*} l e e* → fair-wk (readers A (there i) c (there j) {h} {x} {ys} {x*} {ys*} l e e*))
 
 module OldReads {Γ A} n (s : Obs Timeline Γ A)

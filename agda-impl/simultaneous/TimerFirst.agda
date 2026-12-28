@@ -26,7 +26,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; out; end; skip; pin;
 open import denotation.Read using (Run; Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-split; ≺-≼-≺)
 open import denotation.Laws.Worlds using (InvAt)
-open import denotation.Laws.Truth using (instant-⊕)
+open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)

@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE SWITCH'S CORE: its joiner and hangs, for `simultaneous.TableJoin`.
+-- THE SWITCH'S CORE: its joiner and how it closes, for `simultaneous.TableJoin`.
 module simultaneous.TableSwitch where
 
 open import Data.Bool using (T)
@@ -25,10 +25,10 @@ open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Un
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import adequacy.SubOne using (below-or-under)
 open import simultaneous.PosDown using (as-ah)
-open import simultaneous.HorizonJoin using (module JoinJ)
+open import simultaneous.JoinLanes using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
 open import simultaneous.LaneEndSched using (laneX)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≼-split)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Readings using (instantOf)
 import quickcheck.Tabled as Tb
@@ -49,7 +49,6 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinMerge using (module JoinMerge)
-open import simultaneous.JoinSettle using (module JoinSettle)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 
@@ -66,11 +65,11 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- shown only before the next value's row; its correspondence is the
   -- merge's assembly over every lane, a lane cut off where the next
   -- value arrives (`MergeCorr.Joiners.Joiner`).
-  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+  module SwitchTab {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+    open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
-    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
 
     SOff SOff* : ℕ → Pos → Pos → Set
     SOff  N = Superseded (B.oM N)
@@ -89,7 +88,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     sw-done*? N c = done-dec (λ _ → ⊤) (λ q → SOff* N q c) (λ _ → yes tt) (λ q → sup? (listC (3 + N) n eachS (ρ*c N) c₁) q c)
                       (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
 
-    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
+    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
 
     -- A value superseded before a row is so in the elaboration before the
     -- row's image, or any row every value orders against as its image
@@ -219,27 +218,17 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; on← = λ N xo _ → sw-on← N xo ; seat-runs = λ { _ _ _ _ _ () } ; lead-on = λ N xo _ → sw-lead-on N xo }
 
     -- The switch's end, at its outer's end and at a lane's, the image's.
-    module SD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
+    module SD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo)
 
-    swH : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
-    swH = record
-      { bd→ = λ N b → b ; bd← = λ N b → b ; bd*→ = λ N b → b ; bd*← = λ N b → b
-      ; off*-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) lt → q′ , a′ , x , l₁ , ≺-trans {q′} {k} {k′} l₂ lt }
-      ; cut→ = λ N xo bt nj nj* → JoinMerge.Base.sup→ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ N xo bt nj nj*
-      ; cut← = λ N xo bt nj nj* → JoinMerge.Base.sup← n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ N xo bt nj nj*
-      ; done-src = λ N {c} → SD.done-src N {c}
-      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo) N {q} {a} {c} }
+    swCl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) swJ
+    swCl = record
+      { done-src = λ N {c} → SD.done-src N {c}
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk swJ (λ N {q} {a} {c} vo → sw-off→ N {q} {a} {c} vo) (λ N {q} {a} {c} vo → sw-off← N {q} {a} {c} vo) N {q} {a} {c}
+      ; seats = λ { N (xo* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk swJ N xo* in q , a , xo , ea , es , (xo , refl) } }
 
-    -- Every lane runs, cut off where the next value arrives.
-    swS : JoinSettle.Plain.Supersedes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ
-    swS = record
-      { run = λ _ _ → tt ; run* = λ _ _ → tt ; off→ = λ c → c ; off← = λ c → c ; off*→ = λ c → c ; off*← = λ c → c
-      ; off? = λ N q k → sup? (listC (3 + N) n s (ρ N) p) q k }
+    -- Over an abstract record: the concrete one exhausts the heap.
+    switch-by = λ (Cl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) swJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk swJ Cl
 
-    -- Over abstract hangs: the concrete ones exhaust the heap.
-    switch-by = λ (H : JoinMerge.Base.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H
-      (JoinSettle.Plain.On.sup-settles n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk swJ H swS)
-
-  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  switch-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* switchᶠ Os
-  switch-joined Os Ls Lc al lk = SwitchTab.switch-by Os Ls Lc al lk (SwitchTab.swH Os Ls Lc al lk)
+  switch-joined Os Ls al lk = SwitchTab.switch-by Os Ls al lk (SwitchTab.swCl Os Ls al lk)

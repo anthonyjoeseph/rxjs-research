@@ -4,7 +4,7 @@
 -- the subscription, at the step of its index, then the end at the last
 -- step; the elaborated `of` lists each value carried, at the same steps.
 -- Each row is imaged on the elaborated row of its step; nothing is put
--- late.  No cut lists more of it than another, so every agreement holds.
+-- late, and no cut overruns.
 -- `empty` lists what `of []` does.
 module simultaneous.TableOf where
 
@@ -36,8 +36,6 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (walkN)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.HorizonCorr using (none-corr)
 open import simultaneous.TableCorr using (Side; Corr; Rel)
 open import simultaneous.TableKit using (TR; M; ev; m-val; m-ee)
 open import simultaneous.SpinKit using (lastL; lastL-⊕)
@@ -87,9 +85,9 @@ shift q q* (at-ix i) at-last   _  = Equivalence.from T-≡ (<ᵖ-part q* [] [] r
 shift q q* at-last   (at-ix j) lt = ⊥-elim (≺-absurd {q ⊕ [ last ]} {q ⊕ [ ix j ]} lt (Equivalence.from T-≡ (<ᵖ-part q [] [] refl)))
 shift q q* at-last   at-last   lt = ⊥-elim (≺-irrefl {q ⊕ [ last ]} lt)
 
--- A leaf hangs nowhere.
-None : ℕ → Pos → Tag → Set
-None _ _ _ = ⊥
+-- A leaf overruns nowhere.
+None : ℕ → Pos → Set
+None _ _ = ⊥
 
 ------------------------------------------------------------------------
 -- The record
@@ -155,15 +153,14 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
       ... | a , sa , refl | b , sb , refl =
         subst₂ (λ c d → (p* ⊕ [ c ]) ≺ (p* ⊕ [ d ])) (sym (lastL-⊕ p a)) (sym (lastL-⊕ p b)) (shift p p* sa sb lt)
 
-  rel′ : Side P None p → Side Q None p* → ∀ {Sp} → Rel Sp P Q None None p p*
+  rel′ : Side P p → Side Q p* → ∀ {Sp} → Rel Sp P Q None None p p*
   rel′ S S* = record
     { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
     ; side = S ; side* = S*
-    ; bcorr = λ _ → none-corr
-    ; stable = record { pull = λ _ x _ _ _ → x , (λ ()) , refl ; put-pull = λ _ _ () ; pin-pull = λ _ _ () }
+    ; over = λ _ ()
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*
-       → Side (λ _ → just (W p 0 xs ⊣ false)) None p → Side (λ _ → just (W p* 0 (map v xs) ⊣ false)) None p*
+       → Side (λ _ → just (W p 0 xs ⊣ false)) p → Side (λ _ → just (W p* 0 (map v xs) ⊣ false)) p*
        → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) None None p p*
 of-tab xs v vals p p* = OfTab.rel′ xs v vals p p*

@@ -17,12 +17,13 @@ open import Relation.Nullary using (¬_)
 open import Data.Bool.Properties using (T-≡)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊕-injʳ)
 open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _∙_; instant; path)
-open import simultaneous.Horizon using (past-child)
+open import simultaneous.PosUnder using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; ⊑ˡ-up; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up; ord-ext; ord-back; other)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub;
+  apart-ext; lt-up; ord-ext; ord-back; other)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against
@@ -32,16 +33,6 @@ past-ext {o} {b} l []         nb = (λ lt → past-child l lt nb) , λ lt → �
 past-ext {o} {b} l (l′ ∷ ls) nb =
   let (fw , bw) = past-ext {o ⊕ [ l ]} {b} l′ ls (λ h → nb (⊑-trans (⊑-snoc⁺ o) h))
   in (λ lt → fw (past-child l lt nb)) , (λ lt → ≺-trans {o} {o ⊕ [ l ]} {b} (≺-ext o []) (bw lt))
-
--- Apart from a position, a row and any descendant order alike against
--- it.
-ext⇔ : ∀ {o b} ls → ¬ o ⊑ b → (o ≺ b → (o ⊕ˡ ls) ≺ b) × ((o ⊕ˡ ls) ≺ b → o ≺ b)
-ext⇔ []       _  = (λ lt → lt) , (λ lt → lt)
-ext⇔ {o} {b} (l ∷ ls) nb = past-ext {o} {b} l ls nb
-
--- Down a walk, before a pair and not over it.
-past-dn : ∀ {l z*} ws → l ≺ z* × ¬ l ⊑ z* → (l ⊕ˡ ws) ≺ z* × ¬ (l ⊕ˡ ws) ⊑ z*
-past-dn {l} {z*} ws (lt , off) = proj₁ (ext⇔ ws off) lt , λ u → off (⊑ˡ-up {l} {z*} ws u)
 
 -- A walk ended by a label starts with one.
 cons-of : ∀ (as : List Label) b bs → Σ Label λ h → Σ (List Label) λ t → as L.++ (b ∷ bs) ≡ h ∷ t
@@ -176,24 +167,6 @@ as-ext {u} {u*} {y} {y*} us us* ys ys* (o , a , b , c , d) =
   mk⇔ (λ h → ord-ext us* ys* c (Equivalence.to o (ord-back us ys a b h)))
       (λ h → ord-ext us ys a (Equivalence.from o (ord-back us* ys* c d h)))
   , apart-ext us ys a b , apart-ext ys us b a , apart-ext us* ys* c d , apart-ext ys* us* d c
-
--- One side before the other, neither over the other, is cut alike.
-as-to : ∀ {u u* y y*} → Aside u u* y y* → u ≺ y → u* ≺ y* × ¬ u* ⊑ y*
-as-to (o , _ , _ , c , _) lt = Equivalence.to o lt , c
-
-as-from : ∀ {u u* y y*} → Aside u u* y y* → u* ≺ y* → u ≺ y × ¬ u ⊑ y
-as-from (o , a , _) lt = Equivalence.from o lt , a
-
--- What a creator's pair lies behind is ordered against it alike.
-bh-btw : ∀ {u u* y y*} → Behind u u* y y* → (y ≺ u → y* ≺ u*) × (y* ≺ u* → y ≺ u)
-bh-btw {u} {u*} {y} {y*} (o , _ , b , d) = side {u} {u*} {y} {y*} (Equivalence.from o) d , side {u*} {u} {y*} {y} (Equivalence.to o) b
-  where
-    side : ∀ {u u* y y*} → (u* ≺ y* → u ≺ y) → ¬ y* ⊑ u* → y ≺ u → y* ≺ u*
-    side {u} {u*} {y} {y*} b d lt with ≼-or-≻ u* y*
-    ... | inj₂ h = h
-    ... | inj₁ le with ≼-split {u*} {y*} le
-    ...   | inj₁ h    = ⊥-elim (≺-absurd {y} {u} lt (b h))
-    ...   | inj₂ refl = ⊥-elim (d (⊑-refl y*))
 
 -- Two orderings chained.
 chain : ∀ {k z w w′ z*} → (k ≺ z → w ≺ z*) × (w ≺ z* → k ≺ z) → (w ≺ z* → w′ ≺ z*) × (w′ ≺ z* → w ≺ z*)

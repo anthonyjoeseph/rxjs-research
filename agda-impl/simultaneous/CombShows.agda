@@ -11,7 +11,7 @@
 -- connect's burst pins none of them.
 module simultaneous.CombShows where
 
-open import Data.Bool using (T; not; false)
+open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
 open import Data.List using (List; []; _∷_; [_]; length; lookup)
@@ -40,7 +40,7 @@ open import simultaneous.CombImage using (echoEv)
 open import simultaneous.CombRows using (module Comb)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.FedRows using (Scope; hb; mp-to)
-open import simultaneous.HorizonTree using (bodyρ; bodyU)
+open import simultaneous.Cut using (bodyρ; bodyU)
 open import simultaneous.HotSeat using (Seat; module HotFacts)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.ListTR using (map-tr)
@@ -48,7 +48,7 @@ open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; den-cons)
-open import simultaneous.TreeBounded using (listHot; admits-body)
+open import simultaneous.ListHot using (listHot; admits-body)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
@@ -294,5 +294,5 @@ module Showing {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
       ... | (skip , _ , ())
       ... | (pin _ , _ , ())
 
-  open Scanned n op tk (bodyU n o uρ c₂) (den-cons (listHot false n o uρ D c₂ ad)) c₂ (admits-body false n o uρ D c₂ ad) N
+  open Scanned n op tk (bodyU n o uρ c₂) (den-cons (listHot n o uρ D c₂ ad)) c₂ (admits-body n o uρ D c₂ ad) N
     seats Fa.I Fa.row Fa.hears (conn-tr← n o (combined op tk) uρ c₂) (conn-tr→ n o (combined op tk) uρ c₂) public
