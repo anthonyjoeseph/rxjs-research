@@ -95,9 +95,6 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
   E₀ : Cutoff → Pos → Den ⊤
   E₀ m s = hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ])))
 
-  ShL : Cutoff → Pos → EmissionSet (IE B)
-  ShL m s = ShH m s (E₀ m s)
-
   zL : Pos → Pos
   zL s = zOf (laneAt s)
 

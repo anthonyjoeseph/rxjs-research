@@ -101,11 +101,6 @@ routing-stable {laneDone _} h = ⊥-elim (h λ ())
 routing-stable {burstEnd}   h = ⊥-elim (h λ ())
 routing-stable {outerDone}  h = ⊥-elim (h λ ())
 
--- A run's first rows make a run.
-run-init : ∀ {X : Set} {t : ES.EmissionSet X} {c} xs {ys} → Run t c (xs ++ ys) → Run t c xs
-run-init []       _          = Run.[]
-run-init (_ ∷ xs) (r Run.∷ run) = r Run.∷ run-init xs run
-
 -- A run's rows come in order.
 run-before : ∀ {X : Set} {t : ES.EmissionSet X} {c} xs {q e ys k e′} → Run t c (xs ++ (q , e) ∷ ys) → (k , e′) ∈ xs → k ES.≺ q
 run-before (_ ∷ xs) (_ Run.∷ run) (here refl) = run-after run (∈-++⁺ʳ xs (here refl))

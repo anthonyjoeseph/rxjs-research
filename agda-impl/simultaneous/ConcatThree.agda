@@ -12,8 +12,6 @@ module simultaneous.ConcatThree where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
@@ -121,13 +119,6 @@ module Of3 (F : Pos) where
   ...   | refl = n₁
   nth-c n | r₂ with nth-inj n nth₂
   ...   | refl = n₂
-
-  ofin : ∀ {k e′} → O k e′ → k ∈ (q₀ ∷ q₁ ∷ q₂ ∷ qL ∷ [])
-  ofin x with o-row x
-  ... | r₀ = here refl
-  ... | r₁ = there (here refl)
-  ... | r₂ = there (there (here refl))
-  ... | rL = there (there (there (here refl)))
 
 -- THE FRAME'S FIRST LANE, a one-value `of`, ends before the second value
 -- arrives, so the second lane starts at once, whatever it reads.

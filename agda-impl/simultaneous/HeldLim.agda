@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.EmissionSet using (end; EmissionSet; Few; _≺_; _≼_)
+open import denotation.EmissionSet using (end; EmissionSet; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; cursor; After; Visible)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼; ≼-refl; ≺-trans; ≺-≼-≺)
 open import denotation.Laws.Instants using (few-ag)
@@ -72,10 +72,6 @@ module _ {X : Set} {t : EmissionSet X} where
   -- The run up to a row it meets.
   pre-at : ∀ {c} r₁ {y e} r₂ → Run t c (r₁ ++ (y , e) ∷ r₂) → Run t c (r₁ ++ [ (y , e) ])
   pre-at r₁ {y} {e} r₂ rn = run-prefix (r₁ ++ [ (y , e) ]) (subst (Run t _) (sym (++-assoc r₁ [ (y , e) ] r₂)) rn)
-
-  last-few : ∀ {c} r₁ {y e} → Run t c (r₁ ++ [ (y , e) ]) → Few t y
-  last-few []       ((sn , _) ∷ _) = proj₂ sn
-  last-few (_ ∷ r₁) (_ ∷ rn)       = last-few r₁ rn
 
 module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : Pos → EmissionSet (IE A)) (cs : List Pos)
                (agree : ∀ q → AgreeTo q t (c q)) (H : ∀ q → Held (c q) cs) where

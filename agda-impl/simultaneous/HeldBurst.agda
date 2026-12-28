@@ -16,7 +16,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Properties using (reverse-++; reverse-involutive)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just)
@@ -28,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; switchᶠ; connected; of)
-open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_; _∙_)
+open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Den; DenEnv; hot; enter; out; end; Superseded; _≺_; at-out; on-out; module Op)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-absurd)
@@ -55,13 +54,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 ------------------------------------------------------------------------
 -- Positions and instants
-
--- A position's parent.
-up1 : Pos → Pos
-up1 (i ∙ ls) = i ∙ L.reverse (L.drop 1 (L.reverse ls))
-
-up1-⊕ : ∀ x l → up1 (x ⊕ [ l ]) ≡ x
-up1-⊕ (i ∙ ls) l = cong (i ∙_) (trans (cong (λ zs → L.reverse (L.drop 1 zs)) (reverse-++ ls [ l ])) (reverse-involutive ls))
 
 under-inst : ∀ {x y} → Under x y → instantOf y ≡ instantOf x
 under-inst {x} (ys , refl) = inst-⊕ x ys

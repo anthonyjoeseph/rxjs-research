@@ -40,7 +40,7 @@ open import denotation.EmissionSet using (Ev; out; skip; pin; end; EmissionSet; 
   module Op; module TakeWhile; module Merge; module Bounded; module Values)
 open import denotation.Read using (Run; Least; After; Visible; cursor)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-split; reach-few; ≺→≼; ≺-≼-≺; ≼-refl; ≺-irrefl)
-open import denotation.Laws.Worlds using (⊑-refl; _⊑_; Lawful; ⊕-assoc)
+open import denotation.Laws.Worlds using (Lawful; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; of-reach)
 open import denotation.Laws.Count using (em)
 import denotation.Laws.Join as LJ
@@ -104,10 +104,6 @@ module Spots (P : Pos) (i : ℕ) where
 Step : Pos → Pos → Set
 Step z y = y ≡ z ⊎ y ≡ z ⊕ [ ix 0 ]
 
-step-⊑ : ∀ {z y} → Step z y → z ⊑ y
-step-⊑ {z} (inj₁ refl) = ⊑-refl z
-step-⊑     (inj₂ refl) = [ ix 0 ] , refl
-
 -- A row one step down from one before `v` is no later than `v`.
 step-≼ : ∀ {k z v} → Step k z → k ≺ v → z ≼ v
 step-≼ {k} {v = v} (inj₁ refl) kv    = ≺→≼ {k} {v} kv
@@ -145,10 +141,6 @@ same-K hush _ = kskip
 data Moved {X : Set} (k : Pos) (e : Ev X) : Pos → Ev X → Set where
   kept   : ∀ {e′} → Same e e′ → Moved k e k e′
   handed : e ≡ end → Moved k e (k ⊕ [ ix 0 ]) skip
-
-moved-step : ∀ {X k z} {e e′ : Ev X} → Moved k e z e′ → Step k z
-moved-step (kept _)   = inj₁ refl
-moved-step (handed _) = inj₂ refl
 
 -- Which rows the source meets of a branch, and which it does not.
 data BView {B : Set} (b : Branch) : Ev (Maybe (Input B)) → Set where
