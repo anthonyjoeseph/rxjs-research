@@ -24,6 +24,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _∙_; path; ti
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; _≺_; at-end)
 open import denotation.Laws.Worlds using (⊕-injˡ; W; step; timer; join)
+open import denotation.Laws.Ticks using (w-tick⁼)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
