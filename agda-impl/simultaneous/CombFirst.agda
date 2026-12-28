@@ -40,7 +40,7 @@ open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value;
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; BEx; lv-out; lv-end; Opened; ev-undone; eh-u; Bound; Rows; Outside)
 open import simultaneous.HeldFirst using (IH; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up; before-grow; ann-hot-vis; End; end-hot; exI-at)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; ev)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
@@ -52,7 +52,6 @@ open import simultaneous.PosUnder using (past-sub)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneChain using (module Chains)
 open import simultaneous.LaneRooted using (module Roots)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Reach using (module Reached)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.LiveRuns using (pre-noend)
@@ -77,7 +76,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]
-empty-row (cut K _) _ q (at-end , _) = refl
+empty-row (upto _ _) _ q (at-end , _) = refl
 
 -- A row moved by `sh`.
 mv : ∀ {X : Set} → (Pos → Pos) → Pos × Ev X → Pos × Ev X

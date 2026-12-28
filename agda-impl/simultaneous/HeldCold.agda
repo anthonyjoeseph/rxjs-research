@@ -2,6 +2,7 @@
 
 module simultaneous.HeldCold where
 
+open import denotation.Laws.Cut using (cutev)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -13,10 +14,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Tree using (cold; empty; of; map; scan; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; cascade)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; enter; ⟦_⟧; DenEnv; approx)
+open import denotation.EmissionSet using (EmissionSet; Den; enter; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early; PlacedD; Adm; Shown; s-value; s-done; s-end)
-open import simultaneous.LaneLocal using (inv-ev; emptyE; of-outer; shown-vis; Fit)
+open import simultaneous.LaneLocal using (emptyE; of-outer; shown-vis; Fit)
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; plain-last; Plain; ⊑-snoc; ⊑-snoc⁺; ⊑-trans;
   ⊕-identityʳ; W⁼; w-up; ⊕-assoc; ∙-inj; ⊑-refl; ⊑-cmp)
 open import Data.List.Relation.Unary.All using (All)
@@ -29,7 +30,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst)
-open import denotation.Laws using (inv-⟦⟧; inv-approx)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Ok; InvD; Real)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
@@ -43,7 +44,7 @@ open import Data.Unit using (tt)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import denotation.Laws.Worlds using (⊑-inside)
@@ -223,34 +224,34 @@ of-step p ys x with of-idx p 0 ys x
 ... | inj₂ refl           = last , plain-last , [] , refl
 
 own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
-own-empty (cut K n) ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+own-empty (upto K n) ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 
 own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
-own-of (cut K n) ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
+own-of (upto K n) ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
 
 own-held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (empty {A = A})) env)
-own-held-empty (cut K n) ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
+own-held-empty (upto K n) ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 
 own-held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (of xs)) env)
-own-held-of (cut K n) ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
+own-held-of (upto K n) ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
 
 held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
-held-empty (cut K n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
-                          (λ env cs g eh p ok fr ep → Fit.placed (emptyE (cut K n) env (fresh-adm eh) p ok fr ep))
+held-empty (upto K n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
+                          (λ env cs g eh p ok fr ep → Fit.placed (emptyE (upto K n) env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (Op.empty) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
                           (λ env cs g eh S p ok fr ep bd own cl → λ { (at-end , _) → own _ tt (inj₁ (step here plain-last)) })
-                          (λ env cs g eh → own-empty (cut K n) ρ env cs eh)
-                          (λ env cs g eh → own-held-empty (cut K n) ρ env cs eh)
+                          (λ env cs g eh → own-empty (upto K n) ρ env cs eh)
+                          (λ env cs g eh → own-held-empty (upto K n) ρ env cs eh)
                           (λ env cs g eh p ok fr ep → λ { (() , _) })
 
 held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
-held-of (cut K n) ρ xs = ih
+held-of (upto K n) ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
-  (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (cut K n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
-  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (cut K n) (ofˢ xs) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
+  (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer (upto K n) _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
+  (λ env cs g eh p ok fr ep → Quiet.first (enter (ev (upto K n) (ofˢ xs) env) p) p cs ep (λ (x , _) _ → of-below p 0 _ x) (λ (x , _) → of-mark p xs x) eh)
   (λ env cs g eh S p ok fr ep bd own cl (x , _) → of-sends S p xs own x)
-  (λ env cs g eh → own-of (cut K n) ρ xs env cs eh)
-  (λ env cs g eh → own-held-of (cut K n) ρ xs env cs eh)
+  (λ env cs g eh → own-of (upto K n) ρ xs env cs eh)
+  (λ env cs g eh → own-held-of (upto K n) ρ xs env cs eh)
   (λ env cs g eh p ok fr ep (x , _) → ⊥-elim (of-mark p xs x))
 
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
@@ -456,15 +457,15 @@ sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.left t _ _ ,
 
 sends-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s → IH m ρ s
            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (takeWhile i p s)) env)
-sends-take (cut K n) ρ i p s hs env cs g eh = sends-take-den i p (cutev K n (elab ρ s) env) eh (inv-good K n (elab ρ s) env g) (IH.sends hs env cs g eh)
+sends-take (upto K n) ρ i p s hs env cs g eh = sends-take-den i p (cutev K n (elab ρ s) env) eh (inv-ev (upto K n) (elab ρ s) env g) (IH.sends hs env cs g eh)
 
 sends-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s
           → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (map f s)) env)
-sends-map (cut K n) ρ f s hs env cs g eh = sends-map-den f (cutev K n (elab ρ s) env) eh (IH.sends hs env cs g eh)
+sends-map (upto K n) ρ f s hs env cs g eh = sends-map-den f (cutev K n (elab ρ s) env) eh (IH.sends hs env cs g eh)
 
 sends-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s → IH m ρ s
            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (scan f z s)) env)
-sends-scan (cut K n) ρ f z s hs env cs g eh = sends-scan-den f (z , marked begin) (cutev K n (elab ρ s) env) eh (IH.sends hs env cs g eh)
+sends-scan (upto K n) ρ f z s hs env cs g eh = sends-scan-den f (z , marked begin) (cutev K n (elab ρ s) env) eh (IH.sends hs env cs g eh)
 
 placed-take-den : ∀ {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F} → Adm H F → PlacedD H F d
                 → PlacedD H F (Op.takeWhile incl (passes kp) d)

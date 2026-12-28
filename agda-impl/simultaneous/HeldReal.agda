@@ -25,7 +25,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; nameOf; nm; cnt; Ex)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; Shows; ok-step; _⊑_; InvAt; ⊕-injˡ; ok-in; ⊑-cmp; ⊑-refl; ⊑-inside; ⊕-assoc) renaming (W to Wld)
-open import simultaneous.LaneLocal using (inv-ev; Fit)
+open import simultaneous.LaneLocal using (Fit)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst)
@@ -49,7 +49,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; holds; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; run-row; inv-past)
+open import simultaneous.HeldComb using (inv-ev; ev; outRows; init; from; past; run-row; inv-past)
 open import simultaneous.FlatSim using (NoCB; tot)
 open import simultaneous.HeldComb using (exact-past; inv-at; ev; run-row)
 open import Relation.Nullary.Decidable using (decidable-stable)

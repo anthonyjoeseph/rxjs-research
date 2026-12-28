@@ -27,7 +27,7 @@ open import Tree using (Obs; FlatOp; mergeᶠ; scan)
 open import denotation.Position using (Pos; Label; _∙_; ix; root; _≟ᵖ_; _⊕_)
 open import denotation.Events using (Timeline; fresh; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; skip; pin; end; Few; Reach; Dep; InE; on-out;
-  _≺_; _≼_; module Op; module Scan; module Merge; ⟦_⟧)
+  _≺_; _≼_; module Op; module Scan; module Merge)
 open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-ext; ≺-trans; reach-via; entered-reach; entered-few)
 open import denotation.Laws.BoundedInv using (first-child)
 open import denotation.Laws.Fold using (fold)
@@ -35,9 +35,8 @@ open import denotation.Laws.Shows using (∈-stable)
 open import denotation.Laws.Worlds using (InvAt; GoodEnv; Ok; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (ev; init)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; init)
 open import simultaneous.LaneLayers using (acc-row)
-open import simultaneous.LaneLocal using (inv-ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; each)
 
@@ -208,5 +207,5 @@ module SrcFew {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos)
 -- source read at any subscription.
 few-src : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
         → ∀ {w} → Few (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) w → Few (enter (ev m s ρ) P) w
-few-src (cut K n) op s ρ P g ok =
-  SrcFew.src-few op (ev (cut K n) s ρ) P (InvAt.func (inv-ev (cut K n) (scan (react op) init s) ρ g P ok))
+few-src (upto K n) op s ρ P g ok =
+  SrcFew.src-few op (ev (upto K n) s ρ) P (InvAt.func (inv-ev (upto K n) (scan (react op) init s) ρ g P ok))

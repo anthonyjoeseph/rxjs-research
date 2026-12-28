@@ -70,6 +70,7 @@ open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isL
 open import denotation.Simultaneity using (ℕ-lt)
 open import simultaneous.Routed using (Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; c-stop; c-over; c-done; name-inst)
 open import simultaneous.Protocol using (Async; stamps-at; NameOk; sub-one)
+open import simultaneous.HeldComb using (upto)
 open import simultaneous.Closing using (last-at; Releases; now; wait; one≢[]; released-pending; after-++; row-of; split-at; module Open;
   cursor-≽; Covers; Dry; module Pass; few-past; maxᵖ; max-∈; max-≽; last-row; none-held; flush-settles; good-run)
 

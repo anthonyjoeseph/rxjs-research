@@ -150,6 +150,11 @@ FirstRows : ∀ {A} → ℕ → Timeline A → Pos → EmissionSet A
 FirstRows N (fixed m) p = Deep (InE (start p m)) depth N
 FirstRows N (fresh f) p = InE (start p (timelineAt (fresh f) p))
 
+-- Each is the stream's own.
+first-in : ∀ {A} N (c : Timeline A) {p y e} → FirstRows N c p y e → InE (start p (timelineAt c p)) y e
+first-in N (fixed m) (x , _) = x
+first-in N (fresh f) x       = x
+
 coldN : ∀ {A} → ℕ → Timeline A → Den A
 coldN N c = coldAt (FirstRows N c)
 

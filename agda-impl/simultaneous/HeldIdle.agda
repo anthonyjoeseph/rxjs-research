@@ -30,7 +30,7 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Tree using (Obs; FlatOp; mergeᶠ; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; Den; module Op; ⟦_⟧)
+open import denotation.EmissionSet using (enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; Den; module Op)
 open import denotation.Read using (After; Visible; cursor; _∷_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ⊑-≼; InvAt; ⊕-assoc; ⊕-identityʳ; _⊑_)
 open import denotation.Laws.Modulus using (≺→≼; ≼-≺-≺)
@@ -42,12 +42,11 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldIn using (IdleIn; Upto; ++-split)
-open import simultaneous.HeldComb using (ev; outRows; init; from; past; lay; lay-in; from-++; run-row)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; outRows; init; from; past; lay; lay-in; from-++; run-row)
 open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.FlatSim using (react-sent; routed)
 open import simultaneous.CombRun using (comb-run; each-scan)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.Layers using (snoc-view; module ScanLayer; module EachLayer; scanRows; run-tail; cursor-snoc)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -119,8 +118,8 @@ comb-fwd op d P IS ISc {rx} mx with ScanLayer.in-go (react op) init d P (InvAt.f
 
 comb-in : ∀ m {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P → GoodEnv ρ → Ok (Hots ρ) P
         → ∀ {rx} → Met (enter (ev m s ρ) P) rx → Met (enter (ev m (each proj₂ (scan (react op) init s)) ρ) P) (outRows op init rx)
-comb-in (cut K n) op s ρ P g ok =
-  comb-fwd op (ev (cut K n) s ρ) P (inv-ev (cut K n) s ρ g P ok) (inv-ev (cut K n) (scan (react op) init s) ρ g P ok)
+comb-in (upto K n) op s ρ P g ok =
+  comb-fwd op (ev (upto K n) s ρ) P (inv-ev (upto K n) s ρ g P ok) (inv-ev (upto K n) (scan (react op) init s) ρ g P ok)
 
 -- TWO ROWS OF ONE STEP'S OUTPUT: what lies between them is of its instant.
 same-lay : ∀ {B} q (xs : List (IE B)) {y e z e′ w} → (y , e) ∈ lay q 0 xs → (z , e′) ∈ lay q 0 xs → y ≺ w → w ≼ z

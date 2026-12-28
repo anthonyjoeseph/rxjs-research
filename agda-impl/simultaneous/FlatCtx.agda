@@ -32,7 +32,7 @@ open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (Cutoff; ev)
 open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
 open import Data.Sum using ([_,_]′)
@@ -49,7 +49,7 @@ record FlatCtx : Set₁ where
   no-eta-equality
   constructor flatCtx
   field
-    m   : Cut
+    m   : Cutoff
     {Γ Δ} : List Set
     {A B} : Set
     ρ   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ

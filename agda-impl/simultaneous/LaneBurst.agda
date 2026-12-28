@@ -35,7 +35,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-
 open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join; Real; real-init; world-after; _⊑_; ⊑-snoc; ⊑-snoc⁺;
   ⊑-trans; ⊑-unit; Hots; GoodEnv; Ok; InvAt)
 open import denotation.Read using (Visible)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.DenRows using (bounded-out; hot-out)
 open import simultaneous.LaneEndSched using (of-one)
 open import simultaneous.ElabUndone using (tell-back)
@@ -90,14 +90,14 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The lane part's third piece shows no `burstEnd`.
   pc2-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark burstEnd) n)) → ⊥
-  pc2-be (cut K _) h h′ s (r , _) with of-one s _ r
+  pc2-be (upto _ _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
   -- The lane's inner ends only past a failing value.
   tend-no : ∀ m s {c} → enter (S.MM ρ′ o ρ g m) s c end → ¬ TakeWhile.Failed true undone (enter (S.MM ρ′ o ρ g m) s) c → ⊥
   tend-no m s = inner-end ρ′ o ρ m s
 
-  module Past (m : Cut) (s : Pos) (oks : Ok (Hots ρ) s)
+  module Past (m : Cutoff) (s : Pos) (oks : Ok (Hots ρ) s)
               (hb : ∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (S.H₁ ρ′ o ρ g m (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y
                       (out (instEmit (mark burstEnd) n)) → ⊥)
               (cold : ∀ {h} → Hots ρ h → s ⊑ h → ⊥) where

@@ -59,6 +59,7 @@ open import simultaneous.Readings using (instantOf; parent; parent-snoc)
 open import simultaneous.Relations using (stamp₀; Before; Rank; Left; Over; Exits)
 open import simultaneous.Sends using (Wrap; w-done)
 open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.HeldComb using (upto)
 open import simultaneous.TopRows using (frame-first; failing; scan-row; module Top)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; wrapped; restamp)
@@ -329,7 +330,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
         ... | ()
 
         go : Tops y x₀ → Σ Pos λ q → Σ (IE A) λ x₁ → y ≡ shift q × S q (out x₁) × valuesOf x₁ ≡ a ∷ []
-        go (cut _ na _ _) = ⊥-elim (no-mark (proj₂ (failing na)))
+        go (upto _ na _ _) = ⊥-elim (no-mark (proj₂ (failing na)))
         go (kept t _ _) with side t
         ... | told _ e = ⊥-elim (no-mark e)
         ... | main t′ with core t′

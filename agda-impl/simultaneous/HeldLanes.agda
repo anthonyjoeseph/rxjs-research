@@ -34,7 +34,7 @@ open import Relation.Nullary using (yes; no)
 open import denotation.Laws.HotBelow using (under-hot)
 open import simultaneous.EachRow using (each-row; each-at; each-end; each-before; each-ended)
 open import denotation.EmissionSet using (LaneOf)
-open import simultaneous.LaneLocal using (inv-ev; Fit)
+open import simultaneous.LaneLocal using (Fit)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
@@ -60,7 +60,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; init; from; past)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; init; from; past)
 open import simultaneous.HeldComb using (ev)
 open import Relation.Nullary using (¬_)
 import Relation.Nullary as Nl
@@ -123,12 +123,12 @@ module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (
 lane-take : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
           → ∀ {k a} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
           → Σ Pos λ w → k ≡ w ⊕ [ ix 0 ] × enter (ev m (takeWhile true keep o) ρ) s (w ⊕ [ last ]) end
-lane-take (cut K n) keep o ρ g s ok = take-fail keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
+lane-take (upto K n) keep o ρ g s ok = take-fail keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 lane-once : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
           → ∀ {k k′ a a′} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
           → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′) → T (not (keep a′)) → k ≡ k′
-lane-once (cut K n) keep o ρ g s ok = take-once keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
+lane-once (upto K n) keep o ρ g s ok = take-once keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 -- No lane mark is read above a flatMap.
 lane-routing : ∀ {mk} → mk ≡ laneStart ⊎ Σ ℕ (λ kd → mk ≡ laneDone kd) → Routing mk → ⊥

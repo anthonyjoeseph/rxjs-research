@@ -35,7 +35,7 @@ open import denotation.Laws.Worlds using (notT)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Count using (reach-down)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.DenRows using (conn-out; merge-out; map-out′; scan-out; bounded-out; hot-out; each-one)
 open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (tell-undone; tell-back)
@@ -544,14 +544,14 @@ module Core {B : Set} (Π : LanePieces B) where
 
 -- Either meaning of an operator is the operator over its children's.
 ev-tw : ∀ m {Γ A} i p (T : Obs Timeline Γ A) (ρ : DenEnv Γ) → ev m (takeWhile i p T) ρ ≡ Op.takeWhile i p (ev m T ρ)
-ev-tw (cut K _) i p T ρ = refl
+ev-tw (upto _ _) i p T ρ = refl
 
 ev-fm : ∀ m {Γ A X} op (F : X → Obs Timeline Γ A) (S : Obs Timeline Γ X) (ρ : DenEnv Γ)
       → ev m (flatMap op F S) ρ ≡ Op.flatMap op (λ a → ev m (F a) ρ) (ev m S ρ)
-ev-fm (cut K _) op F S ρ = refl
+ev-fm (upto _ _) op F S ρ = refl
 
 ev-of : ∀ m {Γ A} (xs : List A) (ρ : DenEnv Γ) → ev m (of xs) ρ ≡ Op.of xs
-ev-of (cut K _) xs ρ = refl
+ev-of (upto _ _) xs ρ = refl
 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
@@ -559,60 +559,60 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   Sh k = flatMap (mergeᶠ (just 1)) (laneSrc ρ′ o k) (of (true ∷ false ∷ []))
 
   pc0 : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked laneStart))
-  pc0 (cut K _) h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
+  pc0 (upto _ _) h h′ s = at-out , of-reach s 0 (marked laneStart ∷ []) {s ⊕ [ ix 0 ]} {out (marked laneStart)}
 
   pc0-at : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} k 0) (h′ ∷ h ∷ ρ)) s y (out a) → y ≡ s ⊕ [ ix 0 ] × T (undone a)
-  pc0-at (cut K _) lanePart  h h′ s (r , _) with of-one s _ r
+  pc0-at (upto _ _) lanePart  h h′ s (r , _) with of-one s _ r
   ... | refl , refl = refl , tt
-  pc0-at (cut K _) burstPart h h′ s (r , _) with of-one s _ r
+  pc0-at (upto _ _) burstPart h h′ s (r , _) with of-one s _ r
   ... | refl , refl = refl , tt
 
   pc1 : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} k 1) (h′ ∷ h ∷ ρ)) s y (out a) → enter h′ s y (out a)
-  pc1 (cut K _) lanePart  h h′ s r = r
-  pc1 (cut K _) burstPart h h′ s r = r
+  pc1 (upto _ _) lanePart  h h′ s r = r
+  pc1 (upto _ _) burstPart h h′ s r = r
 
   pc2 : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} burstPart 2) (h′ ∷ h ∷ ρ)) s y (out a) → ⊥
-  pc2 (cut K _) h h′ s (() , _)
+  pc2 (upto _ _) h h′ s (() , _)
 
   sh-b : ∀ m (h : Den ⊤) p {y a} → enter (ev m (Sh burstPart) (h ∷ ρ)) p y (out a) → ⊥
   sh-b m h p r with bounded-out 1 (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ [])) p (sh-at m r)
     where
       sh-at : ∀ m {y a} → enter (ev m (Sh burstPart) (h ∷ ρ)) p y (out a)
             → enter (Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ []))) p y (out a)
-      sh-at (cut K _) r = r
+      sh-at (upto _ _) r = r
   ... | _ , _ , _ , _ , (at-out , _) , _ , (l , _) = blk m l
     where
       blk : ∀ m {s y a} → enter (ev m (laneSrc ρ′ o burstPart true) (h ∷ ρ)) s y (out a) → ⊥
-      blk (cut K _) {s} l with each-one (λ _ → []) h s l
+      blk (upto _ _) {s} l with each-one (λ _ → []) h s l
       ... | _ , _ , _ , ()
   ... | _ , _ , _ , _ , (on-out at-out , _) , _ , (l , _) = emp m l
     where
       emp : ∀ m {s y a} → enter (ev m (laneSrc ρ′ o burstPart false) (h ∷ ρ)) s y (out a) → ⊥
-      emp (cut K _) (() , _)
+      emp (upto _ _) (() , _)
   ... | _ , _ , _ , _ , (on-out (on-out ()) , _) , _ , _
 
   pc0-b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
-  pc0-b (cut K _) h h′ s (r , _) with of-one s _ r
+  pc0-b (upto _ _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
   pc2-l : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
-  pc2-l (cut K _) h h′ s (r , _) with of-one s _ r
+  pc2-l (upto _ _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
   pc0-rows : ∀ m k (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} k 0) (h′ ∷ h ∷ ρ)) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]
-  pc0-rows (cut K _) lanePart  h h′ s (r , _) = one-rows s _ r
-  pc0-rows (cut K _) burstPart h h′ s (r , _) = one-rows s _ r
+  pc0-rows (upto _ _) lanePart  h h′ s (r , _) = one-rows s _ r
+  pc0-rows (upto _ _) burstPart h h′ s (r , _) = one-rows s _ r
 
   pc0-ls : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y (out a) → a ≡ marked laneStart
-  pc0-ls (cut K _) h h′ s (r , _) = proj₂ (of-one s _ r)
+  pc0-ls (upto _ _) h h′ s (r , _) = proj₂ (of-one s _ r)
 
   pc0-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y a} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out a) → a ≡ marked burstEnd
-  pc0-be (cut K _) h h′ s (r , _) = proj₂ (of-one s _ r)
+  pc0-be (upto _ _) h h′ s (r , _) = proj₂ (of-one s _ r)
 
   sh-past : ∀ m k (h : Den ⊤) p {y e} → enter (ev m (Sh k) (h ∷ ρ)) p y e → p ≺ y
-  sh-past (cut K _) k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
+  sh-past (upto _ _) k h p (r , _) = join-past {p = p} (of-after p (true ∷ false ∷ [])) (λ _ → bd-lane-past) (λ ()) r
 
-  pieces : Cut → LanePieces B
+  pieces : Cutoff → LanePieces B
   LanePieces.SH       (pieces m) = λ k h → ev m (Sh k) (h ∷ ρ)
   LanePieces.PC       (pieces m) = λ k j h h′ → ev m (piece k j) (h′ ∷ h ∷ ρ)
   LanePieces.pc0      (pieces m) = pc0 m
@@ -627,7 +627,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   LanePieces.pc0-be   (pieces m) = pc0-be m
   LanePieces.sh-past  (pieces m) = sh-past m
 
-  module C (m : Cut) = Core (pieces m)
+  module C (m : Cutoff) = Core (pieces m)
 
   -- The elaborated lane IS the core's, paid once: each reading below
   -- moves along it, rather than re-converting its whole denotation.
@@ -637,10 +637,10 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The blocker's hot, as the elaboration builds it, is the core's.
   h₁-eq : ∀ m P → hot (Proper (enter (ev m empty ρ) (P ⊕ [ ix 1 ]))) ≡ C.H₁ m P
-  h₁-eq (cut K _) P = refl
+  h₁-eq (upto _ _) P = refl
 
   sv-eq : ∀ m → (λ k → ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ) ≡ C.Sv m
-  sv-eq (cut K _) = refl
+  sv-eq (upto _ _) = refl
 
   mm-eq : ∀ m → ev m MMo ρ ≡ C.MM m
   mm-eq m = trans (ev-fm m (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) ρ)
@@ -668,7 +668,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- none.
   lane-start-at : ∀ m s → (∀ {y n} → enter (ev m (Sh lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
                 → ∀ {y n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out (instEmit (mark laneStart) n)) → y ≡ C.startAt m s
-  lane-start-at (cut K k) s hn {y} {n} r = C.start-at (cut K k) s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq (cut K k)) r)
+  lane-start-at (upto K k) s hn {y} {n} r = C.start-at (upto K k) s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq (upto K k)) r)
 
   -- A LANE SHOWS ITS `laneStart`, below its subscription's first child.
   lane-start-row : ∀ m s → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)

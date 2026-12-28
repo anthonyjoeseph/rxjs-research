@@ -6,6 +6,7 @@
 -- and so for a held binder's row (`own-conn-h`).
 module simultaneous.ConnOwn where
 
+open import denotation.Laws.Cut using (cutev)
 open import Data.List using (_∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -15,13 +16,13 @@ open import Data.Maybe using (just; nothing)
 open import Tree using (Obs; connect)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; Ev)
-open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
+open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; Ev)
+open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Early)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; ev)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun)
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldBase using (EnvHeld; Leaves; lv-out; lv-end)
@@ -47,7 +48,7 @@ own-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y �
             → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
             → Own eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) r)
          → Own eh (enter (ev m (connect A′ B′) env) p) r
-own-conn (cut K m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecting.body xy , rr) nx κ =
+own-conn (upto K m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js E w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
@@ -55,12 +56,12 @@ own-conn (cut K m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connect
     S = cutev K m′ A′ env
     F : _ → _
     F h = cutev K m′ B′ (h ∷ env)
-    Is = inv-approx m′ A′ env g
+    Is = inv-ev (upto K m′) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-ev (upto K m′) B′ (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (cut K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev (upto K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
 own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
            (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
@@ -69,7 +70,7 @@ own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y 
             → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
             → OwnH eh (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) r)
          → OwnH eh (enter (ev m (connect A′ B′) env) p) r
-own-conn-h (cut K m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
+own-conn-h (upto K m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Connecting.body xy , rr) nx κ =
   k L ok′ (early-inst [ ix 0 ] ep) Js E hr w lt hy ry lv xy nx
     λ (yb , xb , yby , ybh , kp) → κ ( yb , ConnRun.lift S F Is IF p ok sh (Connecting.body xy , rr) (leaves-vis lv) xb yby , yby , ybh
                                      , λ rs₁ rs₂ mt → kp rs₁ rs₂ (ConnRun.back S F Is IF p ok sh mt))
@@ -77,9 +78,9 @@ own-conn-h (cut K m′) eh A′ B′ env g p ok ep r k Js E hr w lt hy ry lv (Co
     S = cutev K m′ A′ env
     F : _ → _
     F h = cutev K m′ B′ (h ∷ env)
-    Is = inv-approx m′ A′ env g
+    Is = inv-ev (upto K m′) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-approx m′ B′ (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-ev (upto K m′) B′ (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (cut K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev (upto K m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)

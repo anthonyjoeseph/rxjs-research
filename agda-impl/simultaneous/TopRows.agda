@@ -56,6 +56,7 @@ open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldTrigger using (≺-part; module Two)
+open import simultaneous.HeldComb using (upto)
 open import simultaneous.HeldWrap using (completing-closed; module Closing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)
@@ -265,7 +266,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   ... | _ , t , same-mark _ = go t
     where
       go : ∀ {k n} → Tops k (instEmit (mark subscribed) n) → k ≡ m₁
-      go (cut _ () _ _)
+      go (upto _ () _ _)
       go (kept z _ _) with side z
       ... | told eq _ = eq
       ... | main w with core w
@@ -279,7 +280,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
     where
       go : ∀ {n} → Tops k x₀ → Tops kc (instEmit (mark completed) n) → k ≺ kc
       go _ (kept _ () _)
-      go (cut _ nk _ _) (cut _ _ _ _) with failing nk
+      go (upto _ nk _ _) (upto _ _ _ _) with failing nk
       ... | _ , refl = ⊥-elim (no sm nx)
         where
           no : ∀ {x : IE A} {n} → Same {A} {A} x (instEmit (mark completed) n) → (∀ {m} → x ≢ instEmit (mark completed) m) → ⊥
@@ -305,7 +306,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   ... | _ , t , same-mark _ = go t
     where
       go : ∀ {k n} → Tops k (instEmit (mark begin) n) → instant k ≢ frame
-      go (cut _ () _ _)
+      go (upto _ () _ _)
       go (kept z _ _) with side z
       ... | main w = begin-async w
       ... | told _ ()

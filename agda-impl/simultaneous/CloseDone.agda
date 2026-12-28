@@ -22,7 +22,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; module Op; _≺_)
 open import denotation.Laws.Worlds using (Lawful)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.CombSent using (Clo)
 open import simultaneous.CatDone using (module CatDone)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
@@ -42,7 +42,7 @@ closing-quiet (instEmit (value _) _) (here refl) (_ , ())
 closing-quiet (instEmit (value _) _) (there ())
 closing-quiet (instEmit (mark _) _)  ()
 
-module CloseDone (m : Cut) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (L : Lawful t) (s : Pos)
+module CloseDone (m : Cutoff) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (L : Lawful t) (s : Pos)
                  (past : ∀ zs {k e} → t k e → (s ⊕ zs) ≺ k) where
 
   ρ : DenEnv (IE A ∷ Δ)
@@ -53,13 +53,13 @@ module CloseDone (m : Cut) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (
 
   private
     closer-op′ : ∀ m′ → ev m′ (closer {Δ} {A} {B}) ρ ≡ Op.flatMap (mergeᶠ (just 1)) (λ b → ev m′ (Clo {Δ} {A} {B} b) ρ) (Op.of (true ∷ false ∷ []))
-    closer-op′ (cut K _) = refl
+    closer-op′ (upto _ _) = refl
 
     first-op′ : ∀ m′ → ev m′ (Clo {Δ} {A} {B} true) ρ ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (closing {A} {B} x)) (hot t)
-    first-op′ (cut K _) = refl
+    first-op′ (upto _ _) = refl
 
     second-op′ : ∀ m′ → ev m′ (Clo {Δ} {A} {B} false) ρ ≡ Op.of (marked {B} outerDone ∷ [])
-    second-op′ (cut K _) = refl
+    second-op′ (upto _ _) = refl
 
   first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.of (closing {A} {B} x)) (hot t)
   first-op = first-op′ m

@@ -38,7 +38,8 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-idx; ine-pin)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
-open import simultaneous.HeldComb using (ev)
+open import denotation.Laws.Cut using (coldN; first-in)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Readings using (rootOf)
@@ -582,11 +583,11 @@ module Core {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den 
 
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
-  map-cold : ∀ {A} (c : Timeline A) s {y e} → enter (Op.map val (Op.cold c)) s y e → Place One s y × Tickless e
-  map-cold c s (map-out (x , _) , _)  = cold-pl c s x , tt
-  map-cold c s (map-skip (x , _) , _) = cold-pl c s x , tt
-  map-cold c s (map-pin (x , _) , _)  = cold-pl c s x , tt
-  map-cold c s (map-end (x , _) , _)  = cold-pl c s x , tt
+  map-cold : ∀ {A} N (c : Timeline A) s {y e} → enter (Op.map val (coldN N c)) s y e → Place One s y × Tickless e
+  map-cold N c s (map-out (x , _) , _)  = cold-pl c s (first-in N c x) , tt
+  map-cold N c s (map-skip (x , _) , _) = cold-pl c s (first-in N c x) , tt
+  map-cold N c s (map-pin (x , _) , _)  = cold-pl c s (first-in N c x) , tt
+  map-cold N c s (map-end (x , _) , _)  = cold-pl c s (first-in N c x) , tt
 
   cd-rows : ∀ {A} s {y e} → enter (Op.of (cdone {A} ∷ [])) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e
   cd-rows s (at-out , _)          = inj₁ refl , tt
@@ -597,35 +598,35 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   tk-rows s (on-out at-end , _)   = (_ , refl) , tt
 
   fc-true : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (map val (cold c)) env) s y e → Place One s y × Tickless e
-  fc-true (cut K _) c s r = map-cold c s r
+  fc-true (upto N _) c s r = map-cold N c s r
 
   fc-false : ∀ m {A} s {y e} → enter (ev m (of (cdone {A} ∷ [])) env) s y e → (y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]) × Tickless e
-  fc-false (cut K _) s r = cd-rows s r
+  fc-false (upto _ _) s r = cd-rows s r
 
   fm-true : ∀ m {A} (c : Timeline A) s {y e} → enter (ev m (concatˢ (map val (cold c)) (of (cdone ∷ []))) env) s y e
           → enter (Op.flatMap (mergeᶠ (just 1)) (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env) (Op.of (true ∷ false ∷ []))) s y e
-  fm-true (cut K _) c s r = r
+  fm-true (upto _ _) c s r = r
 
   fm-false : ∀ m {A} s {y e} → enter (ev m (of (tick {A} ∷ [])) env) s y e → s ⊑ y × Ticks e
-  fm-false (cut K _) s r = tk-rows s r
+  fm-false (upto _ _) s r = tk-rows s r
 
   render-in : ∀ m {A} (x : Bool × Tag A) s {y e} → enter (ev m (render x) env) s y e → Rendered s y
-  render-in (cut K _) (false , val a) s (r , _) = one-in s _ r
-  render-in (cut K _) (true , val a)  s r       = rv-in a s r
-  render-in (cut K _) (true , cdone)  s r       = cd-in s r
-  render-in (cut K _) (false , cdone) s r       = em-in s r
-  render-in (cut K _) (false , tick)  s r       = em-in s r
-  render-in (cut K _) (true , tick)   s r       = em-in s r
+  render-in (upto _ _) (false , val a) s (r , _) = one-in s _ r
+  render-in (upto _ _) (true , val a)  s r       = rv-in a s r
+  render-in (upto _ _) (true , cdone)  s r       = cd-in s r
+  render-in (upto _ _) (false , cdone) s r       = em-in s r
+  render-in (upto _ _) (false , tick)  s r       = em-in s r
+  render-in (upto _ _) (true , tick)   s r       = em-in s r
 
   render-begin : ∀ m {A} (x : Bool × Tag A) s {y n} → enter (ev m (render x) env) s y (out (instEmit (mark begin) n)) → Late x
-  render-begin (cut K _) (false , val a) s (on-out () , _)
-  render-begin (cut K _) (true , val a)  s _ = tt
-  render-begin (cut K _) (true , cdone)  s _ = tt
-  render-begin (cut K _) (false , cdone) s (() , _)
-  render-begin (cut K _) (false , tick)  s (() , _)
-  render-begin (cut K _) (true , tick)   s (() , _)
+  render-begin (upto _ _) (false , val a) s (on-out () , _)
+  render-begin (upto _ _) (true , val a)  s _ = tt
+  render-begin (upto _ _) (true , cdone)  s _ = tt
+  render-begin (upto _ _) (false , cdone) s (() , _)
+  render-begin (upto _ _) (false , tick)  s (() , _)
+  render-begin (upto _ _) (true , tick)   s (() , _)
 
-  module Cold (m : Cut) {A : Set} (c : Timeline A) =
+  module Cold (m : Cutoff) {A : Set} (c : Timeline A) =
     Core (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env)
          (λ b → ev m (if b then concatˢ (map val (cold c)) (of (cdone ∷ [])) else of (tick ∷ [])) env)
          (λ x → ev m (render x) env)

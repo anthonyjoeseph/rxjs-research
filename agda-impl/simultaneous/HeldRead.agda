@@ -44,7 +44,7 @@ open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-≼-≺; ≼-trans; ≺-ext)
 open import simultaneous.Layers using (from≺)
-open import simultaneous.LaneLocal using (inv-ev; of-ix)
+open import simultaneous.LaneLocal using (of-ix)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup) renaming ([] to []ᵉ; _∷_ to _∷ᵉ_)
@@ -65,7 +65,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; nameOf)
 open import simultaneous.Relabel using (Same)
 open import simultaneous.HeldTake using (name-ext)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; ev)
 open import simultaneous.HeldBase using (Bound; Ann; s₀; Src; sbOf)
 import Relation.Nullary as Nl
 
@@ -147,19 +147,19 @@ Fm : ∀ m {Θ X} → DenEnv Θ → Den (Maybe (IE X)) → Den (Maybe (IE X))
 Fm m env h = Op.flatMap (mergeᶠ (just 1)) (Gm m env h) (Op.of (true ∷ false ∷ []))
 
 ev-cn : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (CnO s) env ≡ Op.connect (Op.map just (ev m s env)) (Fm m env)
-ev-cn (cut K _) s env = refl
+ev-cn (upto _ _) s env = refl
 
 ev-body : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → ev m (concatˢ (connected (here refl)) (of (nothing ∷ []))) (h ∷ᵉ env) ≡ Fm m env h
-ev-body (cut K _) env h = refl
+ev-body (upto _ _) env h = refl
 
 ev-mj : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (map just s) env ≡ Op.map just (ev m s env)
-ev-mj (cut K _) s env = refl
+ev-mj (upto _ _) s env = refl
 
 ev-g₀ : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → Gm m env h true ≡ h
-ev-g₀ (cut K _) env h = refl
+ev-g₀ (upto _ _) env h = refl
 
 ev-g₁ : ∀ m {Θ X} (env : DenEnv Θ) (h : Den (Maybe (IE X))) → Gm m env h false ≡ Op.of (nothing ∷ [])
-ev-g₁ (cut K _) env h = refl
+ev-g₁ (upto _ _) env h = refl
 
 -- A source row wrapped and moved under a reader at `s`.
 mv : ∀ {X} → Pos → Pos × Ev (IE X) → Pos × Ev (Maybe (IE X))
@@ -330,7 +330,7 @@ z₀ : ∀ {X} → Routes × AIE X
 z₀ = (root , 0) , ((root , 0) , nothing)
 
 ev-ann : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (annotate s) env ≡ Op.map proj₂ (Op.scan annStep z₀ (ev m (CnO s) env))
-ev-ann (cut K _) s env = refl
+ev-ann (upto _ _) s env = refl
 
 ann-snd : ∀ {X} (st : Routes × AIE X) x → proj₂ (annStep st x) ≡ (proj₁ st , x)
 ann-snd st (just _) = refl

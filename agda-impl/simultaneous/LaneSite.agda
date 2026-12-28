@@ -39,11 +39,10 @@ open import denotation.Laws.Count using (reach-down)
 open import denotation.Laws.Connect using (module Apart)
 open import denotation.Laws.JoinInv using (module Kids)
 open import denotation.Laws using (good-cons)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; hot-out; map-out′)
 open import simultaneous.ElabUndone using (tell-back; tell-done)
 open import simultaneous.Layers using (to≺; from≺)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
@@ -515,9 +514,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   open LaneStart using (Sh; lane-eq; sv-eq)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
-  pc0b (cut K _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
+  pc0b (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module S (m : Cut) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
+  module S (m : Cutoff) = Site (LaneStart.pieces ρ′ o ρ m) (pc0b m)
 
   -- Each part's connect, and the lane part's frame, as the elaboration
   -- builds them.
@@ -525,9 +524,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   inv-sv m k = subst (λ f → InvD (Hots ρ) (f k)) (sv-eq ρ′ o ρ m) (inv-ev m (shareˢ (laneSrc ρ′ o k) (counted (framed k))) ρ g)
 
   inv-fr : ∀ m {h h′} → GoodEnv (h′ ∷ h ∷ ρ) → InvD (Hots (h′ ∷ h ∷ ρ)) (S.Fr m lanePart h h′)
-  inv-fr (cut K n) g′ = inv-ev (cut K n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
+  inv-fr (upto K n) g′ = inv-ev (upto K n) (framed lanePart) (_ ∷ _ ∷ ρ) g′
 
-  module Inv (m : Cut) (s : Pos) (oks : Ok (Hots ρ) s) where
+  module Inv (m : Cutoff) (s : Pos) (oks : Ok (Hots ρ) s) where
     open S m
     open At s using (K; Kb; P; Pb; FB; okK; okKb; OS; FrE; SvE; SbE)
 

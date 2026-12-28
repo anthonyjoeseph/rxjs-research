@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneStart)
 open import simultaneous.LaneLayers using (few-row; few-tr; map-few; scan-few; join-few)
@@ -46,18 +46,18 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
 
   -- The lane part's first two pieces, read through the elaboration.
   p0→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (marked laneStart ∷ [])) s y e
-  p0→ (cut K _) h h′ s r = r
+  p0→ (upto _ _) h h′ s r = r
 
   p0← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (Op.of (marked laneStart ∷ [])) s y e → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y e
-  p0← (cut K _) h h′ s r = r
+  p0← (upto _ _) h h′ s r = r
 
   p1→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 1) (h′ ∷ h ∷ ρ)) s y e → enter h′ s y e
-  p1→ (cut K _) h h′ s r = r
+  p1→ (upto _ _) h h′ s r = r
 
   p1← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter h′ s y e → enter (ev m (piece {B = B} lanePart 1) (h′ ∷ h ∷ ρ)) s y e
-  p1← (cut K _) h h′ s r = r
+  p1← (upto _ _) h h′ s r = r
 
-  module At (m : Cut) where
+  module At (m : Cutoff) where
     open C ρ′ o ρ m using (MM; Sv; Ct; Sc; Fr; H₁; H₂; Bp)
 
     ShE : Pos → EmissionSet (IE B)
@@ -175,34 +175,34 @@ module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ �
   -- THE LANE AS THE ELABORATION BUILDS IT: its share at the lane `s`, the
   -- frame's read of it, and the parts' merge.
   -- The share under the hot `h` of the lane's blocker.
-  ShH : Cut → Pos → Den ⊤ → EmissionSet (IE B)
+  ShH : Cutoff → Pos → Den ⊤ → EmissionSet (IE B)
   ShH m s h = enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 
   -- The blocker's hot, as the elaboration builds it.
-  E₀ : Cut → Pos → Den ⊤
+  E₀ : Cutoff → Pos → Den ⊤
   E₀ m s = hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ])))
 
-  ShL : Cut → Pos → EmissionSet (IE B)
+  ShL : Cutoff → Pos → EmissionSet (IE B)
   ShL m s = ShH m s (E₀ m s)
 
   BL zL : Pos → Pos
   BL s = (laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
   zL s = (BL s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
 
-  RdH : Cut → Pos → Den ⊤ → EmissionSet (IE B)
+  RdH : Cutoff → Pos → Den ⊤ → EmissionSet (IE B)
   RdH m s h = enter (hot (Proper (ShH m s h))) (zL s)
 
-  RdL : Cut → Pos → EmissionSet (IE B)
+  RdL : Cutoff → Pos → EmissionSet (IE B)
   RdL m s = RdH m s (E₀ m s)
 
-  MML : Cut → Pos → EmissionSet (IE B)
+  MML : Cutoff → Pos → EmissionSet (IE B)
   MML m s = enter (ev m (flatMap (mergeᶠ nothing) (λ k → shareˢ (laneSrc ρ′ o k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ []))) ρ) s
 
-  RPH RFH : Cut → Pos → Den ⊤ → Set
+  RPH RFH : Cutoff → Pos → Den ⊤ → Set
   RPH m s h = ∀ {y e c} → RdH m s h y e → RdH m s h c end → y ≼ c
   RFH m s h = ∀ {y e} → RdH m s h y e → Few (RdH m s h) y
 
-  RP RF : Cut → Pos → Set
+  RP RF : Cutoff → Pos → Set
   RP m s = RPH m s (E₀ m s)
   RF m s = RFH m s (E₀ m s)
 

@@ -33,7 +33,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Fold using (fold)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.CombSent using (reach-below)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
@@ -138,9 +138,9 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- The lane part's third piece shows its `laneDone` before it ends.
   pc2-done : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y end
            → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out ld) × (s ⊕ [ ix 0 ]) ≺ y
-  pc2-done (cut K _) h h′ s e = (at-out , of-reach s 0 (ld ∷ []) {s ⊕ [ ix 0 ]} {out ld}) , one-done s ld e
+  pc2-done (upto _ _) h h′ s e = (at-out , of-reach s 0 (ld ∷ []) {s ⊕ [ ix 0 ]} {out ld}) , one-done s ld e
 
-  module _ (m : Cut) where
+  module _ (m : Cutoff) where
     open C ρ′ o ρ m using (MM; Sv; Ct; Sc; Fr; H₁; H₂; Bp)
 
     -- THE COUNTED STREAM SHOWS ITS `laneDone` BEFORE IT ENDS: it ends

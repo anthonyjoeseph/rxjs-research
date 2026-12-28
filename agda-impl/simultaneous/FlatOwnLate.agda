@@ -40,7 +40,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.FlatKeep using (module OwnKeep)
 open import simultaneous.FlatDrop using (Drop; last-drop′) renaming (Dropped to Unheld)
 open import simultaneous.HeldShut using (module CombShut)
-open import simultaneous.HeldComb using (past)
+open import simultaneous.HeldComb using (upto; past)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatOwn using (module OwnComb)
 open import simultaneous.FlatOwnEnd using (module OwnEnd)
@@ -119,7 +119,7 @@ mutual
 
 -- An empty source's one row lies a plain step below its subscription.
 empty-pos : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → h ≡ q ⊕ [ last ]
-empty-pos (cut K _) _ q (at-end , _) = refl
+empty-pos (upto _ _) _ q (at-end , _) = refl
 
 module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; trig; Γ) renaming (c to cₕ))
                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where

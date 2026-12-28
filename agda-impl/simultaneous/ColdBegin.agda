@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Simultaneity using (reflⁱ)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.CombSent using (assoc³)
@@ -266,19 +266,19 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   fm-backs : ∀ m {A} (c : Timeline A) s {y e}
            → enter (Op.flatMap (mergeᶠ (just 1)) (λ b → ev m (if b then map val (cold c) else of (cdone ∷ [])) env) (Op.of (true ∷ false ∷ []))) s y e
            → enter (ev m (concatˢ (map val (cold c)) (of (cdone ∷ []))) env) s y e
-  fm-backs (cut K _) c s r = r
+  fm-backs (upto _ _) c s r = r
 
   fc-cds : ∀ m {A} s → enter (ev m (of (cdone {A} ∷ [])) env) s (s ⊕ [ ix 0 ]) (out cdone)
-  fc-cds (cut K _) s = at-out , of-reach s 0 (cdone ∷ []) {s ⊕ [ ix 0 ]} {out cdone}
+  fc-cds (upto _ _) s = at-out , of-reach s 0 (cdone ∷ []) {s ⊕ [ ix 0 ]} {out cdone}
 
   r-vbs : ∀ m {A} (a : A) s {y v} → enter (ev m (render (true , val a)) env) s y (out v)
         → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
-  r-vbs (cut K _) a s r = rv-beg a s r
+  r-vbs (upto _ _) a s r = rv-beg a s r
 
   r-cds : ∀ m {A} s → enter (ev m (render (true , cdone {A})) env) s (s ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
-  r-cds (cut K _) s = cd-beg s
+  r-cds (upto _ _) s = cd-beg s
 
-  module BeginsOf (m : Cut) {A : Set} (c : Timeline A) =
+  module BeginsOf (m : Cutoff) {A : Set} (c : Timeline A) =
     Begins (parts env m c) (fm-backs m c) (fc-cds m) (r-vbs m) (r-cds m)
 
 ------------------------------------------------------------------------
@@ -287,15 +287,15 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 cold-vb : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e i a}
         → enter (ev m (coldˢ c) env) p (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 1 ∷ [])) (out (instEmit (value a) (cascade T e (ix i) ∙ [ ix 1 ])))
         → enter (ev m (coldˢ c) env) p (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ [])) (out (instEmit (mark begin) (cascade T e (ix i) ∙ [ ix 1 ])))
-cold-vb (cut K n) c env p x = BeginsOf.At.vb env (cut K n) c p x
+cold-vb (upto K n) c env p x = BeginsOf.At.vb env (upto K n) c p x
 
 cold-ob : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e i}
         → enter (ev m (coldˢ c) env) p (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])) (out (instEmit (mark over) (cascade T e (ix i) ∙ [ ix 1 ])))
         → enter (ev m (coldˢ c) env) p (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ [])) (out (instEmit (mark begin) (cascade T e (ix i) ∙ [ ix 1 ])))
-cold-ob (cut K n) c env p x = BeginsOf.At.ob env (cut K n) c p x
+cold-ob (upto K n) c env p x = BeginsOf.At.ob env (upto K n) c p x
 
 cold-eb : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e} → Fresh p (cascade T e last)
         → enter (ev m (coldˢ c) env) p (cascade T e last ∙ (ix 1 ∷ last ∷ [])) end
         → ¬ ¬ enter (ev m (coldˢ c) env) p (cascade T e last ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ []))
                 (out (instEmit (mark begin) (cascade T e last ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ []))))
-cold-eb (cut K n) c env p f x = BeginsOf.At.eb env (cut K n) c p f x
+cold-eb (upto K n) c env p f x = BeginsOf.At.eb env (upto K n) c p f x

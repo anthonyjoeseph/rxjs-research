@@ -2,6 +2,7 @@
 
 module simultaneous.HeldConnEv where
 
+open import denotation.Laws.Cut using (cutev)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -13,7 +14,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; FlatOp; mergeᶠ; empty; of; map; takeWhile; flatMap; connect; connected)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; ⟦_⟧; DenEnv; approx; Few)
+open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv; Few)
 open import simultaneous.SObs using (Part)
 open import simultaneous.Routed using (Held; Early; Placed)
 open import denotation.Laws.Worlds using (here)
@@ -26,11 +27,10 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Shows)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (held-conn; early-inst)
-open import denotation.Laws using (inv-⟦⟧; inv-approx; good-cons)
+open import denotation.Laws using (good-cons)
 open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Shows using (k-shows)
-open import denotation.Laws.ShowsEv using (sk-⟦⟧; sk-approx)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (valuesOf)
@@ -47,7 +47,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; FlatOp; mergeᶠ; empty; of; map; takeWhile; flatMap; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; ⟦_⟧; DenEnv; approx; Few)
+open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv; Few)
 open import simultaneous.SObs using (lone; Part; module Elaborate)
 open import simultaneous.Routed using (Held; Early; Placed)
 open import denotation.Laws.Worlds using (here)
@@ -60,17 +60,17 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Shows)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (held-conn; early-inst)
-open import denotation.Laws using (inv-⟦⟧; inv-approx; good-cons)
+open import denotation.Laws using (good-cons)
 open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Shows using (k-shows)
-open import denotation.Laws.ShowsEv using (sk-⟦⟧; sk-approx)
+open import denotation.Laws.ShowsEv using (sk-cutev)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import simultaneous.InstEmit using (valuesOf)
 open import Data.Product using (_×_; _,_)
 open import Data.Unit using (⊤)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 import Relation.Nullary as Nl
 open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
 open import denotation.EmissionSet using (out)
@@ -94,7 +94,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; empty; of; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; ⟦_⟧; DenEnv; approx)
+open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Held; Early)
 open import denotation.Laws.Worlds using (here)
@@ -105,7 +105,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst)
-open import denotation.Laws using (inv-⟦⟧; inv-approx)
+open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Ok; InvD; Lawful; _∪ʰ_)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
@@ -142,7 +142,7 @@ widen b = record
 -- it finds few rows there, for every size of the reach.
 shows-ev : ∀ m {Δ X} (A′ : Obs Timeline Δ X) (env : DenEnv Δ) → GoodEnv env → ∀ p → Ok (Hots env) p
          → Shows (enter (ev m A′ env) p)
-shows-ev (cut K k) A′ env g p ok = k-shows λ n → sk-cutev n K k A′ env g p ok
+shows-ev (upto K k) A′ env g p ok = k-shows λ n → sk-cutev n K k A′ env g p ok
 
 -- A connect shows its body, read over its source made hot.
 conn-ev : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) cs → GoodEnv env
@@ -152,13 +152,13 @@ conn-ev : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ 
            → HeldIn (Few (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
                     (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])) ((p ⊕ [ ix 0 ]) ∷ p ∷ cs))
         → Held (enter (ev m (connect A′ B′) env) p) (p ∷ cs)
-conn-ev (cut K n) A′ B′ env cs g p ok ep k =
-  held-conn (cutev K n A′ env) (λ h → cutev K n B′ (h ∷ env)) Is IF p ok cs (shows-ev (cut K n) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok))
+conn-ev (upto K n) A′ B′ env cs g p ok ep k =
+  held-conn (cutev K n A′ env) (λ h → cutev K n B′ (h ∷ env)) Is IF p ok cs (shows-ev (upto K n) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok))
     (k L ok′ (early-inst [ ix 0 ] ep))
   where
-    Is = inv-good K n A′ env g
+    Is = inv-ev (upto K n) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
-    IF L = inv-good K n B′ (hot _ ∷ env) (good-cons L g)
+    IF L = inv-ev (upto K n) B′ (hot _ ∷ env) (good-cons L g)
     L = src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
     ok′ = body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok
 
@@ -169,13 +169,13 @@ placed-conn : ∀ m {Δ X B} (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X 
                → Ok (Hots env ∪ʰ Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) (p ⊕ [ ix 0 ])
                → Placed G (enter (ev m B′ (hot (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ]))) ∷ env)) (p ⊕ [ ix 0 ])))
             → Placed F (enter (ev m (connect A′ B′) env) p)
-placed-conn (cut K n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
+placed-conn (upto K n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
   gf (k (src-lawful {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok)
         (body-ok {s = cutev K n A′ env} {F = λ h → cutev K n B′ (h ∷ env)} Is IF p ok) x sh)
   where
-    Is = inv-good K n A′ env g
+    Is = inv-ev (upto K n) A′ env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (cutev K n B′ (hot t ∷ env))
-    IF L = inv-good K n B′ (hot _ ∷ env) (good-cons L g)
+    IF L = inv-ev (upto K n) B′ (hot _ ∷ env) (good-cons L g)
 
 -- A FLATMAP'S SCAN HOLDS, read past the connects that share its outer:
 -- the trigger at `p ⊕ [ ix 1 ]`, the outer as its lane, the closer,
@@ -185,10 +185,10 @@ placed-conn (cut K n) A′ B′ env g gf p ok k (Connecting.body x , _) sh =
 -- meaning and every approximant.
 ev-none : ∀ m {Γ X} (s : Obs Timeline Γ (Maybe X)) (env : DenEnv Γ) P {q}
         → enter (ev m (takeWhile false going s) env) P q (out nothing) → ⊥
-ev-none (cut K n) s env P (TakeWhile.pass _ () _ , _)
-ev-none (cut K n) s env P (TakeWhile.fail _ _ _ () , _)
+ev-none (upto K n) s env P (TakeWhile.pass _ () _ , _)
+ev-none (upto K n) s env P (TakeWhile.fail _ _ _ () , _)
 
-module FlatHots (m : Cut) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
+module FlatHots (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (p : Pos) where
 
   g : A → Part → Bool → Obs Timeline (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)

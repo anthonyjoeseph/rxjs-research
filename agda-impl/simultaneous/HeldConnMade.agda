@@ -3,6 +3,7 @@
 module simultaneous.HeldConnMade where
 
 
+open import denotation.Laws.Cut using (cutev)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -16,10 +17,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Tree using (Obs; map; connect)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; sub)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; ⟦_⟧; approx)
+open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Routed using (Early; Placed; PlacedD; Adm; Shown; s-value; s-end)
-open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans)
 open import denotation.EmissionSet using (_≺_)
 open import Data.Sum using (inj₂; _⊎_)
@@ -28,7 +28,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
-open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
+open import denotation.Laws using (good-cons)
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥)
@@ -38,7 +38,7 @@ open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
@@ -139,7 +139,7 @@ open import simultaneous.HeldConnBind using (AnnAt; ann-der; open-wide; open-nar
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
-module ConnBind (m : Cut) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
+module ConnBind (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
                 (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
                 (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
 
@@ -729,20 +729,20 @@ conn-exI p nx (pastI e) = nx e
 first-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
               → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connect s b)) env)
-first-connect (cut K n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
+first-connect (upto K n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
   IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
     λ (w , xw , wy , wE , iw) → k (w , up wy xw , wy , wE , iw)
   where
-    open ConnBind (cut K n) ρ s hs env cs g eh p ok fr ep
+    open ConnBind (upto K n) ρ s hs env cs g eh p ok fr ep
     S = cutev K n (annotate (elab ρ s)) env
     F : _ → _
     F h = cutev K n (elab (ext ρ) b) (h ∷ env)
-    Is = inv-good K n (annotate (elab ρ s)) env g
+    Is = inv-ev (upto K n) (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-good K n (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    IF L′ = inv-ev (upto K n) (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
-    sh = shows-ev (cut K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
+    sh = shows-ev (upto K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
     up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
        → enter (Op.connect S F) p w (out (instEmit (mark begin) n′))
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
@@ -751,7 +751,7 @@ first-connect (cut K n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecti
 -- one: a listed subscription stays listed, and one under the connect's
 -- with no older binder row under it lies over the body's world only
 -- through the connect's own, which the body lists.
-module UnlConn (m : Cut) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+module UnlConn (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                (hs : IH m ρ s) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
                (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
@@ -782,17 +782,17 @@ module UnlConn (m : Cut) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
 unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
                  → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connect s b)) env)
-  UnlConn.unl-body (cut K n) ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
+  UnlConn.unl-body (upto K n) ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
   where
     S = cutev K n (annotate (elab ρ s)) env
     F : _ → _
     F h = cutev K n (elab (ext ρ) b) (h ∷ env)
-    Is = inv-good K n (annotate (elab ρ s)) env g
+    Is = inv-ev (upto K n) (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
-    IF L′ = inv-good K n (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
-    L : Lawful (Proper (AnnAt (cut K n) ρ s env p))
+    IF L′ = inv-ev (upto K n) (elab (ext ρ) b) (hot _ ∷ env) (good-cons L′ g)
+    L : Lawful (Proper (AnnAt (upto K n) ρ s env p))
     L = src-lawful {s = S} {F = F} Is IF p ok
-    ok₀ : Ok (Hots (hot (Proper (AnnAt (cut K n) ρ s env p)) ∷ env)) (p ⊕ [ ix 0 ])
+    ok₀ : Ok (Hots (hot (Proper (AnnAt (upto K n) ρ s env p)) ∷ env)) (p ⊕ [ ix 0 ])
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
 
 -- A CONNECT SENDS ROWS OF EVERY SORT its source and body send, its body

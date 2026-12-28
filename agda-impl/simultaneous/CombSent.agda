@@ -25,19 +25,19 @@ open import Relation.Nullary using (¬_)
 open import Tree using (mergeᶠ; takeWhile; flatMap; of; map; connected)
 open import denotation.Position using (Pos; Path; Label; root; _≟ᵖ_; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Den; EmissionSet; enter; DenEnv; ⟦_⟧; approx; out; end; Reach; InE; at-out; on-out;
+open import denotation.EmissionSet using (Den; EmissionSet; enter; DenEnv; ⟦_⟧; out; end; Reach; InE; at-out; on-out;
   Ended; After; LaneOf; _≺_; _≼_; map-end; hot; coldAt; Rejoin; shown; ended; late; module Op; module TakeWhile; module Merge; module Bounded; module Values)
 open import denotation.Events using (ofᴱ; <ᵖ-part; <ᵖ-apart)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-refl; ≺→≼; ≺-ext; ≼-split; ≺-absurd)
 open import denotation.Laws.Instants using () renaming (past to ix≺last)
 open import simultaneous.BranchSplit using (OwnOf; idx; of-own)
-open import denotation.Laws.Cut using (ix-asc)
+open import denotation.Laws.Cut using (cutev; ix-asc)
 open import denotation.Laws.SchedGood using (module SchedGood)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; Lawful; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; of-mem; each-one; nth-row; module Cat)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; outerDone)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
@@ -79,23 +79,23 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
 
   -- A branch reads a hot, under every approximant as under the meaning.
   branch-ev : ∀ m b {s q y} → enter (ev m (branch {A = A} {B} b) env) s q y → enter (⟦ branch b ⟧ env) s q y
-  branch-ev (cut K n) outerB r = r
-  branch-ev (cut K n) laneB  r = r
-  branch-ev (cut K n) closeB r = r
+  branch-ev (upto K n) outerB r = r
+  branch-ev (upto K n) laneB  r = r
+  branch-ev (upto K n) closeB r = r
 
   -- A branch's row the source sends is the branch's, at the same row.
   sent-branch : ∀ m P {q b y} → enter (ev m Src env) P q (out (just (inj₁ (b , y))))
               → Σ Pos λ s → enter (⟦ branch b ⟧ env) s q (out y)
-  sent-branch (cut K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
+  sent-branch (upto K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
   ... | _ , true , _ , l , _ with map-out′ _ (cutev K n tk env) _ l
   ...   | _ , _ , ()
-  sent-branch (cut K n) P r | _ , false , _ , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
+  sent-branch (upto K n) P r | _ , false , _ , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
   ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
   ...   | here ()
   ...   | there ()
-  sent-branch (cut K n) P r | _ , false , _ , l , _ | inj₁ l′ with merge-out (λ b → cutev K n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
+  sent-branch (upto K n) P r | _ , false , _ , l , _ | inj₁ l′ with merge-out (λ b → cutev K n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
   ... | _ , b′ , _ , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (cutev K n (branch b′) env) _ l″
-  ...   | _ , l‴ , refl = _ , branch-ev (cut K n) b′ l‴
+  ...   | _ , l‴ , refl = _ , branch-ev (upto K n) b′ l‴
 
   -- THE CLOSER'S BRANCH IS SUBSCRIBED AT ONE PLACE: the second of the
   -- source's parts, the first of its concat, the third of its branches.
@@ -103,67 +103,67 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
   closeAt P = ((((((P ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) ⊕ [ ix 1 ])
 
   close-sub : ∀ m P {q y} → enter (ev m Src env) P q (out (just (inj₁ (closeB , y)))) → enter (⟦ branch closeB ⟧ env) (closeAt P) q (out y)
-  close-sub (cut K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
+  close-sub (upto K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
   ... | _ , true , _ , l , _ with map-out′ _ (cutev K n tk env) _ l
   ...   | _ , _ , ()
-  close-sub (cut K n) P r | _ , false , (on-out at-out , _) , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
+  close-sub (upto K n) P r | _ , false , (on-out at-out , _) , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
   ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
   ...   | here ()
   ...   | there ()
-  close-sub (cut K n) P r | _ , false , (on-out at-out , _) , l , _ | inj₁ l′
+  close-sub (upto K n) P r | _ , false , (on-out at-out , _) , l , _ | inj₁ l′
     with merge-out (λ b → cutev K n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
   ... | _ , b′ , ob , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (cutev K n (branch b′) env) _ l″
   ...   | _ , l‴ , refl with ob
-  ...     | (on-out (on-out at-out) , _) = branch-ev (cut K n) closeB l‴
-  close-sub (cut K n) P r | _ , false , (on-out (on-out ()) , _) , _ , _
+  ...     | (on-out (on-out at-out) , _) = branch-ev (upto K n) closeB l‴
+  close-sub (upto K n) P r | _ , false , (on-out (on-out ()) , _) , _ , _
 
   -- A tracker's row the source sends is the trackers', at the same row.
   sent-track : ∀ m P {q x} → enter (ev m Src env) P q (out (just (inj₂ x))) → enter (ev m tk env) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q (out x)
-  sent-track (cut K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
+  sent-track (upto K n) P r with merge-out (λ a → cutev K n (fed tk a) env) (Op.of (true ∷ false ∷ [])) P (take-at going (cutev K n Fed env) P r)
   ... | _ , true , oq , l , _ with tf-true oq
   ...   | refl with map-out′ _ (cutev K n tk env) _ l
   ...     | _ , l′ , refl = l′
-  sent-track (cut K n) P r | _ , false , _ , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
+  sent-track (upto K n) P r | _ , false , _ , l , _ with Cat.cat-out (λ c → cutev K n (Cat-of c) env) _ l
   ... | inj₂ (_ , l′) with of-mem _ 0 (nothing ∷ []) (proj₁ l′)
   ...   | here ()
   ...   | there ()
-  sent-track (cut K n) P r | _ , false , _ , l , _ | inj₁ l′ with merge-out (λ b → cutev K n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
+  sent-track (upto K n) P r | _ , false , _ , l , _ | inj₁ l′ with merge-out (λ b → cutev K n (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ [])) _ l′
   ... | _ , b′ , _ , l″ , _ with map-out′ (λ e → just (inj₁ (b′ , e))) (cutev K n (branch b′) env) _ l″
   ...   | _ , _ , ()
 
   -- THE SOURCE AS OPERATORS, level by level, under every approximant as
   -- under the meaning: nothing under it is deferred.
   src-op : ∀ m → ev m Src env ≡ Op.takeWhile false going (Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env) (Op.of (true ∷ false ∷ [])))
-  src-op (cut K n) = refl
+  src-op (upto K n) = refl
 
   fed-op : ∀ m → ev m Fed env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (fed tk b) env) (Op.of (true ∷ false ∷ []))
-  fed-op (cut K n) = refl
+  fed-op (upto K n) = refl
 
   own-op : ∀ m → ev m (fed tk false) env ≡ Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (Cat-of c) env) (Op.of (true ∷ false ∷ []))
-  own-op (cut K n) = refl
+  own-op (upto K n) = refl
 
   cat-op : ∀ m → ev m (Cat-of true) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (Tag b) env) (Op.of (outerB ∷ laneB ∷ closeB ∷ []))
-  cat-op (cut K n) = refl
+  cat-op (upto K n) = refl
 
   tag-op : ∀ m → ev m (Tag laneB) env ≡ Op.map (λ e → just (inj₁ (laneB , e))) (lookup env (here refl))
-  tag-op (cut K n) = refl
+  tag-op (upto K n) = refl
 
   tag-outer : ∀ m → ev m (Tag outerB) env ≡ Op.map (λ e → just (inj₁ (outerB , e))) (Op.map opening (lookup env (there (there (here refl)))))
-  tag-outer (cut K n) = refl
+  tag-outer (upto K n) = refl
 
   -- The trackers send no branch's row.
   no-track : ∀ m {s k x} → enter (ev m (fed tk true) env) s k (out (just (inj₁ x))) → ⊥
-  no-track (cut K n) r with map-out′ _ (cutev K n tk env) _ r
+  no-track (upto K n) r with map-out′ _ (cutev K n tk env) _ r
   ... | _ , _ , ()
 
   -- The closing item is `nothing`.
   no-close : ∀ m {s k y} → enter (ev m (Cat-of false) env) s k (out (just y)) → ⊥
-  no-close (cut K n) {s} r with of-mem s 0 (nothing ∷ []) (proj₁ r)
+  no-close (upto K n) {s} r with of-mem s 0 (nothing ∷ []) (proj₁ r)
   ... | there ()
 
   -- A branch's tagged row names that branch.
   tag-branch : ∀ m b {s k b′ x} → enter (ev m (Tag b) env) s k (out (just (inj₁ (b′ , x)))) → b ≡ b′
-  tag-branch (cut K n) b r with map-out′ (λ e → just (inj₁ (b , e))) (cutev K n (branch b) env) _ r
+  tag-branch (upto K n) b r with map-out′ (λ e → just (inj₁ (b , e))) (cutev K n (branch b) env) _ r
   ... | _ , _ , refl = refl
 
 -- A hot an environment holds has its rows among the environment's hots.
@@ -186,12 +186,12 @@ closing-value : ∀ {B} {a n} → Closing {B} (instEmit (value a) n) → ⊥
 closing-value ()
 
 closer-marks : ∀ m {Δ A B} (env : DenEnv (IE A ∷ Δ)) s {q x} → enter (ev m (closer {Δ} {A} {B}) env) s q (out x) → Closing x
-closer-marks (cut K n) env s r with Cat.cat-out _ s r
+closer-marks (upto K n) env s r with Cat.cat-out _ s r
 ... | inj₁ l with each-one closing (lookup env (here refl)) _ l
 ...   | _ , instEmit (value _) _ , _ , here refl = c-close
 ...   | _ , instEmit (value _) _ , _ , there ()
 ...   | _ , instEmit (mark _) _ , _ , ()
-closer-marks (cut K n) env s r | inj₂ (_ , l) with of-mem _ 0 (marked outerDone ∷ []) (proj₁ l)
+closer-marks (upto K n) env s r | inj₂ (_ , l) with of-mem _ 0 (marked outerDone ∷ []) (proj₁ l)
 ... | here refl = c-done
 ... | there ()
 
@@ -377,7 +377,7 @@ Clo b = if b then each closing (connected (here refl)) else of (marked outerDone
 closer-good : ∀ m {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) → Lawful t → (Good : Pos → Set)
             → (∀ {c} → Good c → ∀ zs → Good (c ⊕ zs)) → (∀ {c} → t c end → Good c)
             → ∀ s → Good s → ∀ {c} → enter (ev m (closer {Δ} {A} {B}) (hot t All.∷ env)) s c end → Good c
-closer-good (cut K n) {Δ} {A} {B} t env L Good ext t-end s gs x =
+closer-good (upto K n) {Δ} {A} {B} t env L Good ext t-end s gs x =
   CatGood.cat-end (λ b → cutev K n (Clo {Δ} {A} {B} b) (hot t All.∷ env)) Good ext s lane gs x
   where
     lane : ∀ a {s c} → Good s → _ → enter (cutev K n (Clo {Δ} {A} {B} a) (hot t All.∷ env)) s c end → Good c
@@ -529,7 +529,7 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
 
   -- Where the scan's source ends, under every approximant as under the meaning.
   src-where : ∀ m P {c} → enter (ev m (Src tk env) env) P c end → Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env) c
-  src-where (cut K n) P x = where-map (λ b → branch-ev tk env (cut K n) b)
+  src-where (upto K n) P x = where-map (λ b → branch-ev tk env (upto K n) b)
     (SrcEnd.src-end (λ a → cutev K n (fed tk a) env) (λ a → cutev K n (Cat-of tk env a) env) (λ b → cutev K n (Tag tk env b) env)
       (λ b → cutev K n (branch b) env) (cutev K n tk env) P refl refl refl refl (λ _ → refl) x)
 
@@ -539,6 +539,6 @@ module _ {Δ A B} (tk : E (IE B ∷ IE B ∷ IE A ∷ Δ) (ℕ × Routes)) (env 
            → Σ Pos λ q → c ≡ q ⊕ [ last ]
              × ¬ TakeWhile.Failed false going (enter (Op.flatMap (mergeᶠ nothing) (λ a → ev m (fed tk a) env) (Op.of (true ∷ false ∷ []))) P) q
              × Where P (λ b → ⟦ branch {A = A} {B} b ⟧ env) q
-  src-stop (cut K n) P x with SrcEnd.src-stop (λ a → cutev K n (fed tk a) env) (λ a → cutev K n (Cat-of tk env a) env) (λ b → cutev K n (Tag tk env b) env)
+  src-stop (upto K n) P x with SrcEnd.src-stop (λ a → cutev K n (fed tk a) env) (λ a → cutev K n (Cat-of tk env a) env) (λ b → cutev K n (Tag tk env b) env)
       (λ b → cutev K n (branch b) env) (cutev K n tk env) P refl refl refl refl (λ _ → refl) x
-  ... | q , e , nf , w = q , e , nf , where-map (λ b → branch-ev tk env (cut K n) b) w
+  ... | q , e , nf , w = q , e , nf , where-map (λ b → branch-ev tk env (upto K n) b) w

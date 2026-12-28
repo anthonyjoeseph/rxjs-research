@@ -41,7 +41,6 @@ open import denotation.EmissionSet using (module Merge; module Scan; Ended; _≺
 open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-≼-≺; ≼-trans)
 open import simultaneous.Layers using (from≺)
-open import simultaneous.LaneLocal using (inv-ev)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup) renaming ([] to []ᵉ; _∷_ to _∷ᵉ_)
@@ -80,7 +79,7 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relabel using (same-mark; same-value)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import simultaneous.HeldTake using (name-ext; ex-ext)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; ev)
 open import simultaneous.HeldBase using (Bound; Ann; Gap; EnvHeld; Fresh; module OffAt; apart-all; AShown; a-value; a-end; ann-ev)
 open import simultaneous.HeldFirst using (ann-hot; fresh-adm)
 open import simultaneous.HeldRead using (read-at; read-end-at; Joined)
@@ -876,4 +875,4 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
 
 placed-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                  → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ (connected i)) env)
-placed-connected (cut K n) ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
+placed-connected (upto K n) ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh

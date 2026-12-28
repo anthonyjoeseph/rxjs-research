@@ -26,9 +26,10 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; DenEnv; ⟦_⟧; approx)
-open import denotation.Laws.Reads using (Reads; approx-reads; sem-reads)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; DenEnv)
+open import denotation.Laws.Reads using (Reads; cutev-reads)
+open import denotation.Laws.Cut using (cutev; inv-cutev)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; InvD; Hots; GoodEnv)
 open import simultaneous.HeldIn using (Upto; ++-split)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
 open import simultaneous.SObs using (Flat; flat; lone; module Elaborate)
@@ -60,13 +61,22 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ------------------------------------------------------------------------
 -- What the scan lays out
 
--- The meaning, or its n-th approximant.
-ev : Cut → ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
-ev (cut K n) o ρ = cutev K n o ρ
+-- A program cut at `K` rows a leaf and `n` `defer`s deep.  Every fact of
+-- `Held` is proved of the cuts, whose rows can be listed, and read off
+-- them for the program.
+data Cutoff : Set where
+  upto : ℕ → ℕ → Cutoff
 
--- Either reads each former by its operator.
+ev : Cutoff → ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
+ev (upto K n) o ρ = cutev K n o ρ
+
+-- It is lawful.
+inv-ev : ∀ m {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (ev m o ρ)
+inv-ev (upto K n) o ρ g = inv-cutev K n o ρ λ i → proj₁ (g i)
+
+-- It reads each former by its operator.
 ev-reads : ∀ m → Reads (ev m)
-ev-reads (cut K n) = approx-reads n
+ev-reads (upto K n) = cutev-reads K n
 
 -- The scan's first state: nothing counted, no output.
 init : ∀ {B} → Out B

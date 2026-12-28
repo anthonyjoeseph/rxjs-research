@@ -39,13 +39,12 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Routed using (Ex; Sync; nameOf)
 open import simultaneous.FlatLanes using (Tg)
 open import simultaneous.LaneSplit using (Ln)
-open import simultaneous.HeldComb using (ev; init; past)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; init; past)
 open import simultaneous.FlatHeld using (LD)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneChain using (module Chains)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.InstEmit using (valuesOf)
 open import denotation.Laws.Worlds using (ok-step)
 open import Data.List.Membership.Propositional.Properties using (∈-∃++)
@@ -120,7 +119,7 @@ module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (
 lane-first : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ s → Ok (Hots ρ) s
            → ∀ {k k′ a a′} → enter (ev m (takeWhile true keep o) ρ) s k (out a) → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′)
            → Tᵇ (not (keep a′)) → k ≡ k′ ⊎ (k ≺ k′ × ¬ k ⊑ k′)
-lane-first (cut K n) keep o ρ g s ok = take-first keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
+lane-first (upto K n) keep o ρ g s ok = take-first keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 -- A ROW BEFORE A POSITION IT DOES NOT SIT UNDER LEADS EVERY ROW ABOVE
 -- THAT POSITION, one label down.

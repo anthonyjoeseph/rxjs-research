@@ -25,7 +25,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; out; end; 
   module Op; module Joining; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Routed using (nm)
@@ -129,9 +129,9 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 
   r-vos : ∀ m {A} (a : A) s {y v} → enter (ev m (render (true , val a)) env) s y (out v)
         → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out (instEmit (mark over) s))
-  r-vos (cut K _) a s r = rv-over a s r
+  r-vos (upto _ _) a s r = rv-over a s r
 
-  module ClosesOf (m : Cut) {A : Set} (c : Timeline A) =
+  module ClosesOf (m : Cutoff) {A : Set} (c : Timeline A) =
     Closes (parts env m c) (r-vos m)
 
 ------------------------------------------------------------------------
@@ -140,12 +140,12 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 cold-label : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e l}
            → enter (ev m (coldˢ c) env) p (B⁰ (cascade T e l)) (out (instEmit (mark begin) (nm (cascade T e l ∙ []))))
            → (Σ ℕ λ i → l ≡ ix i) ⊎ l ≡ last
-cold-label (cut K n) c env p x = ClosesOf.At.label env (cut K n) c p x
+cold-label (upto K n) c env p x = ClosesOf.At.label env (upto K n) c p x
 
 cold-vclose : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e i}
             → enter (ev m (coldˢ c) env) p (B⁰ (cascade T e (ix i))) (out (instEmit (mark begin) (cascade T e (ix i) ∙ [ ix 1 ])))
             → enter (ev m (coldˢ c) env) p (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])) (out (instEmit (mark over) (cascade T e (ix i) ∙ [ ix 1 ])))
-cold-vclose (cut K n) c env p x = ClosesOf.At.vclose env (cut K n) c p x
+cold-vclose (upto K n) c env p x = ClosesOf.At.vclose env (upto K n) c p x
 
 -- A step begun closes in its instant: a value step with its over, a
 -- completion with the cold's end.

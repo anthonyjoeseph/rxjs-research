@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-refl; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Instants using (instant-⊑)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Instants using (≺-instant; instant-≺; btw)
@@ -355,20 +355,20 @@ em-end s = at-end , (s ⊕ [ last ]) ∷ [] , λ { at-end _ _ → here refl }
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
   fc-fins : ∀ m {A} s → enter (ev m (of (cdone {A} ∷ [])) env) s (s ⊕ [ last ]) end
-  fc-fins (cut K _) s = of-end-row s 0 (cdone ∷ []) , of-reach s 0 (cdone ∷ []) {s ⊕ [ last ]} {end}
+  fc-fins (upto _ _) s = of-end-row s 0 (cdone ∷ []) , of-reach s 0 (cdone ∷ []) {s ⊕ [ last ]} {end}
 
   fm-fins : ∀ m {A} s → enter (ev m (of (tick {A} ∷ [])) env) s (s ⊕ [ last ]) end
-  fm-fins (cut K _) s = of-end-row s 0 (tick ∷ []) , of-reach s 0 (tick ∷ []) {s ⊕ [ last ]} {end}
+  fm-fins (upto _ _) s = of-end-row s 0 (tick ∷ []) , of-reach s 0 (tick ∷ []) {s ⊕ [ last ]} {end}
 
   r-ends : ∀ m {A} (x : Bool × Tag A) s → enter (ev m (render x) env) s (s ⊕ [ last ]) end
-  r-ends (cut K _) (false , val a) s = of-end-row s 0 (_ ∷ []) , of-reach s 0 (_ ∷ []) {s ⊕ [ last ]} {end}
-  r-ends (cut K _) (true , val a)  s = rv-end a s
-  r-ends (cut K _) (true , cdone)  s = cd-end s
-  r-ends (cut K _) (false , cdone) s = em-end s
-  r-ends (cut K _) (false , tick)  s = em-end s
-  r-ends (cut K _) (true , tick)   s = em-end s
+  r-ends (upto _ _) (false , val a) s = of-end-row s 0 (_ ∷ []) , of-reach s 0 (_ ∷ []) {s ⊕ [ last ]} {end}
+  r-ends (upto _ _) (true , val a)  s = rv-end a s
+  r-ends (upto _ _) (true , cdone)  s = cd-end s
+  r-ends (upto _ _) (false , cdone) s = em-end s
+  r-ends (upto _ _) (false , tick)  s = em-end s
+  r-ends (upto _ _) (true , tick)   s = em-end s
 
-  module EndsOf (m : Cut) {A : Set} (c : Timeline A) =
+  module EndsOf (m : Cutoff) {A : Set} (c : Timeline A) =
     Ends (parts env m c) (fm-backs env m c) (fc-fins m) (fm-fins m) (r-ends m)
 
 ------------------------------------------------------------------------
@@ -379,4 +379,4 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
 cold-cdclose : ∀ m {Δ A} (c : Timeline A) (env : DenEnv Δ) p {T e}
              → enter (ev m (coldˢ c) env) p (B⁰ (cascade T e last)) (out (instEmit (mark begin) (cascade T e last ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ []))))
              → enter (ev m (coldˢ c) env) p (cascade T e last ∙ (ix 1 ∷ last ∷ [])) end
-cold-cdclose (cut K n) c env p x = EndsOf.At.cdclose env (cut K n) c p x
+cold-cdclose (upto K n) c env p x = EndsOf.At.cdclose env (upto K n) c p x

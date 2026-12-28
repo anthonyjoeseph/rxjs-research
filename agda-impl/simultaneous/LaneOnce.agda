@@ -32,10 +32,10 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneStart; valuesOf)
 open import simultaneous.Routed using (Held; Early)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; ev)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.DenRows using (bounded-out; each-one)
-open import simultaneous.LaneLocal using (inv-ev; EndsEarly; held-fit; module FlatFit; module LaneReal; each-vals; of-outer;
+open import simultaneous.LaneLocal using (EndsEarly; held-fit; module FlatFit; module LaneReal; each-vals; of-outer;
   empty-ends; Outer)
 open import simultaneous.RealView using (module View)
 open import simultaneous.Routed using (HeldD; Routing; Placed; PlacedD; Adm; adm-∪)
@@ -49,12 +49,12 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- An `of`'s first value, at its first child.
 of-first : ∀ m {Γ X} (y : X) ys (ρ : DenEnv Γ) p → enter (ev m (of (y ∷ ys)) ρ) p (p ⊕ [ ix 0 ]) (out y)
-of-first (cut K _) y ys ρ p = at-out , of-reach p 0 (y ∷ ys) {p ⊕ [ ix 0 ]} {out y}
+of-first (upto _ _) y ys ρ p = at-out , of-reach p 0 (y ∷ ys) {p ⊕ [ ix 0 ]} {out y}
 
 -- A bounded flatMap, read through its parts.
 flat-at : ∀ m {Γ X Y} op (g : X → Obs Timeline Γ Y) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p {y e}
         → enter (ev m (flatMap op g o) ρ) p y e → enter (Op.flatMap op (λ c → ev m (g c) ρ) (ev m o ρ)) p y e
-flat-at (cut K _) op g o ρ p r = r
+flat-at (upto _ _) op g o ρ p r = r
 
 -- WHERE A FLATMAP'S LANES STAND: the operator and its body, the two
 -- outer shares and their scope, and what holds of each body's program
@@ -63,7 +63,7 @@ flat-at (cut K _) op g o ρ p r = r
 record LaneCtx : Set₁ where
   no-eta-equality
   field
-    m    : Cut
+    m    : Cutoff
     {Γ Θ} : List Set
     {A B} : Set
     Fr   : Pos → Set
@@ -197,7 +197,7 @@ module LaneOnce (Λ : LaneCtx) where
     dQ = ev m (of (true ∷ false ∷ [])) env′
 
     blk : ∀ m′ {s′ y b} → enter (ev m′ (x a lanePart true) env′) s′ y (out b) → ⊥
-    blk (cut K _) {s′} l with each-one (λ _ → []) (hot tS) s′ l
+    blk (upto _ _) {s′} l with each-one (λ _ → []) (hot tS) s′ l
     ... | _ , _ , _ , ()
 
     share-mark : ∀ {mk} → (Routing mk → ⊥) → ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out (instEmit (mark mk) n)) → ⊥

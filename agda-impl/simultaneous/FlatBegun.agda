@@ -31,7 +31,7 @@ open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.SObs using (Flat)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.HeldComb using (past; init; outRows; lay; laid-in; laid)
+open import simultaneous.HeldComb using (inv-ev; upto; Cutoff; past; init; outRows; lay; laid-in; laid)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldIdle using (comb-in)
@@ -67,7 +67,6 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.PosUnder using (past-sub)
 open import Data.Unit using (tt)
 open import simultaneous.HeldComb using (ev; ev-reads)
-open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Reads using (module Reads; row-is)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun; rootOf-ext)
 open import simultaneous.FlatPlaced using (module ScanSent; comb-view)
@@ -233,7 +232,7 @@ end-there t E = record { K = End.K E ; ends = End.ends E ; clear = End.clear E ;
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.
-module TrigFirst (m : Cut) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigFirst (m : Cutoff) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -334,7 +333,7 @@ sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
               → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                 ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
               → Sort.Fit S y (shape e)
-sends-trigger (cut K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (cut K n) ρ s env cs p g ok ep eh fr sd
+sends-trigger (upto K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (upto K n) ρ s env cs p g ok ep eh fr sd
 
 first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -343,7 +342,7 @@ first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
               → FirstBegun eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                      ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                               ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
-first-trigger (cut K n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (cut K n) ρ s env cs p g ok ep eh fr fd
+first-trigger (upto K n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (upto K n) ρ s env cs p g ok ep eh fr fd
 
 -- THE TRIGGER BEGINS ONLY WHERE ITS SOURCE DOES, below its subscription.
 unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
@@ -353,7 +352,7 @@ unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
                  → UnlistedAt eh (enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                         ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                                  ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
-unlisted-trigger (cut K n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (cut K n) ρ s env cs p g ok ep eh fr ud
+unlisted-trigger (upto K n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (upto K n) ρ s env cs p g ok ep eh fr ud
 
 echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
@@ -364,7 +363,7 @@ echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
              → ∀ {y e} → enter (ev m (flatMap (mergeᶠ (just 1)) (λ c → srcLane ρ s c) (of (true ∷ false ∷ []))) (hot σ₀ ∷ env))
                                ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y e
              → h ⊑ y → FitsS k (shape e)
-echo-trigger (cut K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (cut K n) ρ s env cs p g ok ep eh fr sd
+echo-trigger (upto K n) ρ s env cs p g ok ep eh fr sd = TrigFirst.echo (upto K n) ρ s env cs p g ok ep eh fr sd
 
 ------------------------------------------------------------------------
 -- The scan

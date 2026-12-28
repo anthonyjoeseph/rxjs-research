@@ -32,7 +32,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≼-split; ≺-irrefl)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (ix-asc)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneStart; laneDone)
@@ -61,12 +61,12 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
 
   -- The lane part's third piece, read through the elaboration.
   p2→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (ld ∷ [])) s y e
-  p2→ (cut K _) h h′ s r = r
+  p2→ (upto _ _) h h′ s r = r
 
   p2← : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (Op.of (ld ∷ [])) s y e → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y e
-  p2← (cut K _) h h′ s r = r
+  p2← (upto _ _) h h′ s r = r
 
-  module _ (m : Cut) where
+  module _ (m : Cutoff) where
     open C ρ′ o ρ m using (MM; Fr; H₁; H₂; Bp)
     open Lift.At ρ′ o ρ m using (ShE; FrE; module Up)
 

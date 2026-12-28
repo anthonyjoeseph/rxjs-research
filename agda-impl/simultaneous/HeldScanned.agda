@@ -21,7 +21,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Early; valued; Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; nameOf; nm;
   Valued; opos; cnt)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; inside-⊑; ⊑-inside; _⊑_)
-open import simultaneous.LaneLocal using (inv-ev; late-ext)
+open import simultaneous.LaneLocal using (late-ext)
 open import simultaneous.CombRun using (comb-run)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; Where) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
@@ -40,7 +40,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
-open import simultaneous.HeldComb using (ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
+open import simultaneous.HeldComb using (inv-ev; Cutoff; ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
 open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)
 open import simultaneous.FlatSim using (react-sent; passed; routed; minted)
 open import simultaneous.Reach using (module Reached)
@@ -117,7 +117,7 @@ run-before (_ ∷ xs) (_ Run.∷ run) (there i)   = run-before xs run i
 -- THE SCANNED STREAM HOLDS WHAT ITS SOURCE PROMISES: a row it shows is
 -- one a run met of the source lays out, a step's output, which is what
 -- the step read or a stop, or the source's end.
-module Scanned (m : Cut) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs (g : GoodEnv ρ) (ok : Ok (Hots ρ) P)
+module Scanned (m : Cutoff) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B))) (ρ : DenEnv Γ) P cs (g : GoodEnv ρ) (ok : Ok (Hots ρ) P)
                {D : Pos → Set} (dn : ∀ {k y} → k ≼ y → D y → D k) (ci : CombIn D op (enter (ev m s ρ) P) cs) where
   M = enter (ev m s ρ) P
   S = enter (ev m (each proj₂ (scan (react op) init s)) ρ) P

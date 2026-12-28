@@ -33,7 +33,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; 
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Instants using (Finite)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.HeldComb using (ev)
+open import simultaneous.HeldComb using (upto; Cutoff; ev)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (burstEnd)
 open import simultaneous.LaneLayers using (Under; few-row; few-tr; map-few; scan-few; under-ext; under-refl; under-trans; under-⊕)
@@ -135,28 +135,28 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ �
   -- The burst part's share and pieces, read through the elaboration.
   sh→ : ∀ m (h : Den ⊤) p {y e} → enter (ev m (Sh ρ′ o ρ burstPart) (h ∷ ρ)) p y e
       → enter (Op.flatMap (mergeᶠ (just 1)) (λ c → ev m (laneSrc ρ′ o burstPart c) (h ∷ ρ)) (Op.of (true ∷ false ∷ []))) p y e
-  sh→ (cut K _) h p r = r
+  sh→ (upto _ _) h p r = r
 
   blk→ : ∀ m (h : Den ⊤) s {y e} → enter (ev m (laneSrc ρ′ o burstPart true) (h ∷ ρ)) s y e
        → enter (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of {IE B} []) h) s y e
-  blk→ (cut K _) h s r = r
+  blk→ (upto _ _) h s r = r
 
   emp→ : ∀ m (h : Den ⊤) s {y e} → enter (ev m (laneSrc ρ′ o burstPart false) (h ∷ ρ)) s y e → enter (Op.empty {IE B}) s y e
-  emp→ (cut K _) h s r = r
+  emp→ (upto _ _) h s r = r
 
   pb0→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (marked burstEnd ∷ [])) s y e
-  pb0→ (cut K _) h h′ s r = r
+  pb0→ (upto _ _) h h′ s r = r
 
   pb1→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 1) (h′ ∷ h ∷ ρ)) s y e → enter h′ s y e
-  pb1→ (cut K _) h h′ s r = r
+  pb1→ (upto _ _) h h′ s r = r
 
   pb2→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} burstPart 2) (h′ ∷ h ∷ ρ)) s y e → enter (Op.empty {IE B}) s y e
-  pb2→ (cut K _) h h′ s r = r
+  pb2→ (upto _ _) h h′ s r = r
 
   pcb : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))
-  pcb (cut K _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
+  pcb (upto _ _) h h′ s = at-out , of-reach s 0 (marked burstEnd ∷ []) {s ⊕ [ ix 0 ]} {out (marked burstEnd)}
 
-  module _ (m : Cut) where
+  module _ (m : Cutoff) where
     open C ρ′ o ρ m using (Sv; Ct; Sc; Fr; H₁; H₂; Bp; module Frame)
 
     -- The burst part's share, over a finite hot: its blocker's rows, and

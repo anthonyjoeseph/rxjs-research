@@ -31,7 +31,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; sto
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev; past)
+open import simultaneous.HeldComb using (upto; ev; past)
 open import simultaneous.FlatLanes using (BProj; module BProj; keep; drop; tagged; brTag)
 open import denotation.Read using (Run)
 open import simultaneous.Layers using (from≺; snoc≢[]; run-after) renaming (run-row to run-row∈)
@@ -129,7 +129,7 @@ name-fold (v ∷ vs) c e bg = name-fold vs (count c v) (nf-step c v e (λ { refl
 
 -- An empty source's one row ends it where it is subscribed.
 empty-at : ∀ m′ {Δ′} (ρ′ : DenEnv Δ′) q {h e} → enter (ev m′ (empty {A = ⊤}) ρ′) q h e → rootOf h ≡ rootOf q
-empty-at (cut K _) _ q (at-end , _) = rootOf-ext q [ last ]
+empty-at (upto _ _) _ q (at-end , _) = rootOf-ext q [ last ]
 
 -- A count's holding is decidable, so stable.
 cnt-stable : (c : Routes) (n : Pos) → ¬ ¬ (Σ ℕ λ k → c ≡ (n , suc k)) → Σ ℕ λ k → c ≡ (n , suc k)

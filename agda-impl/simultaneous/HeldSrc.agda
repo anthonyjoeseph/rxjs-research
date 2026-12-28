@@ -23,7 +23,7 @@ open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued
 open import denotation.Laws.Worlds using (Hots; GoodEnv; ⊕-assoc; Ok; Lawful; Shows; ⊑-snoc; ⊕-identityʳ; ⊑-inside; ok-step; ok-in;
   _⊑_; InvAt; InvD; world-after; W; ⊑-≼; pinby-silent; ⊑-trans; ⊑-refl; ⊑-snoc⁺)
 open import simultaneous.InvReads using (inv-evʳ; watch-r)
-open import simultaneous.LaneLocal using (inv-ev; Fit; proper-fit; held-fit; module LaneReal; late-ext)
+open import simultaneous.LaneLocal using (Fit; proper-fit; held-fit; module LaneReal; late-ext)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import simultaneous.DenRows using (map-out′; hot-out)
@@ -57,7 +57,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
-open import simultaneous.HeldComb using (ev; init; from; past)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; init; from; past)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.HeldComb using (ev)
 open import Data.Bool.Properties using (T-≡)
@@ -312,10 +312,10 @@ module CombSrc (Φ : FlatCtx) where
     (σ₁-after r)
 
   tag-close : ∀ m′ → ev m′ (Tag tk env′ closeB) env′ ≡ Op.map (Tg closeB) (hot σ₂)
-  tag-close (cut K _) = refl
+  tag-close (upto _ _) = refl
 
   cat-nothing : ∀ m′ → ev m′ (Cat-of tk env′ false) env′ ≡ Op.of (nothing ∷ [])
-  cat-nothing (cut K _) = refl
+  cat-nothing (upto _ _) = refl
 
   -- A row of the source's reading is one the scan's source meets.
   toM : ∀ {q′ e′} → SrcOf (λ b → ev m (fed tk b) env′) P q′ e′ → M q′ e′

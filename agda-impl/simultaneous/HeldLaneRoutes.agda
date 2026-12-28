@@ -65,7 +65,6 @@ open import denotation.Position using (last)
 open import denotation.EmissionSet using (module Op; module TakeWhile)
 open import denotation.Laws.Worlds using (world-after; ok-step)
 open import simultaneous.HeldTake using (module TakeBack)
-open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.LaneLayers using (done-of)
 open import simultaneous.LaneInnerEnd using (inner-ends)
 open import simultaneous.TakeKit using (ix<last)
@@ -74,7 +73,7 @@ open import simultaneous.Relations using (Met; outs; outs-++; values)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.Routed using (Held; nameOf; nm; cnt)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.HeldComb using (ev; init; past)
+open import simultaneous.HeldComb using (inv-ev; upto; ev; init; past)
 open import simultaneous.FlatLanes using (BProj; Tg; brTag; end-last; tagged; bproj-end) renaming (keep to bkeep; drop to bdrop)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -151,7 +150,7 @@ lane-end : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv
          → enter (ev m (takeWhile true keep o) ρ) s c end
          → (Σ Pos λ w → Σ X λ a → c ≡ w ⊕ [ last ] × enter (ev m (takeWhile true keep o) ρ) s (w ⊕ [ ix 0 ]) (out a) × T (not (keep a)))
            ⊎ (enter (ev m o ρ) s c end × ¬ TakeWhile.Failed true keep (enter (ev m o ρ) s) c)
-lane-end (cut K n) keep o ρ g s ok = take-end keep (ev (cut K n) o ρ) s (inv-ev (cut K n) o ρ g s ok)
+lane-end (upto K n) keep o ρ g s ok = take-end keep (ev (upto K n) o ρ) s (inv-ev (upto K n) o ρ g s ok)
 
 -- A TAKE'S ROWS ALL LIE BY ITS FAILING VALUE: none passes after it, and
 -- it fails once.
@@ -175,7 +174,7 @@ take-before keep d s (TakeWhile.fail {q = f} x _ nf _ , _) nk (TakeWhile.fail {q
 lane-before : ∀ m {Γ X} (keep : X → Bool) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) (s : Pos) → ∀ {k a k′ a′}
             → enter (ev m (takeWhile true keep o) ρ) s k (out a) → T (not (keep a))
             → enter (ev m (takeWhile true keep o) ρ) s k′ (out a′) → k′ ≼ k
-lane-before (cut K n) keep o ρ s = take-before keep (ev (cut K n) o ρ) s
+lane-before (upto K n) keep o ρ s = take-before keep (ev (upto K n) o ρ) s
 
 -- A position at or one subscription above another precedes it.
 next-≼ : ∀ {w q} J → w ≡ q ⊎ q ≡ w ⊕ [ sub J ] → w ≼ q

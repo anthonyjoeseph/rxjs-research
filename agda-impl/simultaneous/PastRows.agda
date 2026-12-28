@@ -161,7 +161,7 @@ mutual
   cut-placed K n o {ρ} E p = subst (λ d → PastRows p (enter d p)) (sym (capprox-is K n o ρ)) (step-placed K n o E p)
 
   step-placed : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρ : DenEnv Γ} → EnvPlaced ρ → ∀ p → PastRows p (enter (Step K n o ρ) p)
-  step-placed K n (cold c)          E p = leaf-placed (λ {k} x → ≺→≼ {p} {k} (past-start p (timelineAt c p) x)) (λ { ((x , _) , _) → x })
+  step-placed K n (cold c)          E p = leaf-placed (λ {k} x → ≺→≼ {p} {k} (past-start p (timelineAt c p) x)) (λ x → first-in K c (proj₁ x))
   step-placed K n empty             E p = leaf-placed (λ { at-end → up {p} {p} _ (≼-refl {p}) }) proj₁
   step-placed K n (of xs)           E p = leaf-placed (of-after p 0 xs) proj₁
   step-placed K n (map f s)         E p = placed-sub (≼-refl {p}) proj₁ (map-placed (cut-placed K n s E p))

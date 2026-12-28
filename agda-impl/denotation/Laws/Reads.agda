@@ -1,8 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- AN EVALUATOR, BY THE EQUATIONS ITS FORMERS SATISFY.  The meaning, its
--- approximants and their cuts read every former but `cold` and `defer`
--- alike.  A fact proved over any evaluator that `Reads` holds of each of
+-- AN EVALUATOR, BY THE EQUATIONS ITS FORMERS SATISFY.  The cuts of a
+-- program, open and sealed, read every former but `cold` and `defer` alike.  A fact proved over any evaluator that `Reads` holds of each of
 -- them, and a program under a variable evaluator cannot run.
 module denotation.Laws.Reads where
 
@@ -14,8 +13,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 
 open import Tree using (Obs; empty; of; map; scan; takeWhile; flatMap; connect; connected)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Den; DenEnv; enter; module Op; approx; ⟦_⟧)
-open import denotation.Laws.Cut using (capprox; capprox-is)
+open import denotation.EmissionSet using (Den; DenEnv; enter; module Op)
+open import denotation.Laws.Cut using (cutev; capprox; capprox-is)
 
 Eval : Set₁
 Eval = ∀ {Γ A} → Obs Timeline Γ A → DenEnv Γ → Den A
@@ -42,13 +41,8 @@ record Reads (𝓔 : Eval) : Set₁ where
 row-is : ∀ {X} {d d′ : Den X} {p k e} → d ≡ d′ → enter d p k e → enter d′ p k e
 row-is {p = p} {k} {e} eq = subst (λ w → enter w p k e) eq
 
-approx-reads : ∀ n → Reads (approx n)
-approx-reads n = record
-  { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
-  ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
-
-sem-reads : Reads ⟦_⟧
-sem-reads = record
+cutev-reads : ∀ N n → Reads (cutev N n)
+cutev-reads N n = record
   { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
   ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
 
