@@ -8,6 +8,7 @@ module simultaneous.Held where
 open import simultaneous.CutEnv using (GoodHot)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import Data.Bool using (true; false)
+open import Data.Maybe using (just)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -106,7 +107,7 @@ module Flat (m : Cutoff) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X 
   open FlatHots m ρ op f s env p using (trig; real; c; p₀; p₀₀; P; env₀; env′; σ₀; σ₁; σ₂; σ₃)
 
   private
-    module Src = IH (hs (λ i → there (ρ i)))
+    module Src = IH (hs {⊤ ∷ Δ} (λ i → there (ρ i)))
 
     hn : EnvHeld (λ i → there (ρ i)) env₀ cs
     hn = eh-there σ₀ eh
