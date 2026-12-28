@@ -6,6 +6,7 @@
 -- carries its end's route down to the cut, where the take ends.
 module simultaneous.HeldWrap where
 
+open import simultaneous.HeldScan using (Relabels)
 open import denotation.Laws using (inv-cons)
 open import Data.Bool using (Bool; true; T; not; if_then_else_)
 open import Data.List using ([]; _∷_; _++_; [_])
