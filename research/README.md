@@ -357,3 +357,58 @@ lines are.
 Not migrated: `Ahead` in place of `bcorr` would shorten the root and the
 kept operators, which are already short, and leave the re-implemented
 ones as they are.
+
+## 8. What a reusable theorem can carry
+
+Asked: order is owed by hand; is there another theorem that carries most
+of the termination argument for any elaboration?
+
+**Time is free: `scratch/Confined.agda`**, checked, over the real `Corr`.
+Every live elaborated row before a plain row's image lies in the
+subscription's instant, or in the instant of the image of a plain row at
+or before that one. It reads `place`, `mono`, `inst` and that an instant
+is an interval; no hang, no cut. So an elaboration whose rows correspond
+cannot be late by an instant: where finitely many plain rows precede a
+row, the elaborated rows before its image lie in finitely many instants.
+
+**What is left is inside one instant**, and it is the unsubscribing of a
+synchronous burst. Section 7's pair differs only because its source is
+synchronous. On a timer the same two programs agree:
+
+```ts
+const ticker = new Observable((s) => { let i = 0; const id = setInterval(() => s.next(i++), 5); return () => clearInterval(id); });
+ticker.pipe(takeWhile((v) => v < 2)).subscribe(log);
+// source 0, next 0, source 1, next 1, source 2, complete, unsubscribed
+ticker.pipe(connect((h) => h), takeWhile((v) => v < 2)).subscribe(log);
+// source 0, next 0, source 1, next 1, source 2, complete, unsubscribed
+```
+
+A leaf that emits by timer is unsubscribed before its next emission
+whichever way the unsubscribe reaches it. One that emits in its subscribe
+burst, a `defer` loop and a frame that never yields are stopped only by
+what the operators around them do mid-burst, and that is the
+elaboration's own.
+
+Not checked: that a cut's hang before a settled row's image is then a
+synchronous one. It needs a hang to become a row of its own instant at a
+deeper cut, which `NextRow` proves of a timer, a connect and a hot, not
+of every program.
+
+**Tried and dead this round.**
+
+- A step-by-step simulation on the shared engine. The engine runs the
+  least-keyed mark, keyed by position, so matching the two machines' next
+  steps is the same order between streams, asked of pending marks.
+- The limit, with no cuts. A row of an emission set exists only past
+  finitely many earlier rows, so there the rows' correspondence is the
+  termination argument and nothing is left over; but section 3 stands, an
+  image is constructive only in a cut.
+- A cut whose leaves diverge instead of going quiet, so that a settled
+  row is a row and a hang needs no name. Its tables are infinite.
+- The lazy elaboration of section 1 still shares a flatMap's source, so
+  it is not the plain tree under value rewriting.
+
+**What it comes to.** `Corr` already carries the asynchronous part.
+`bcorr` is needed for synchronous bursts cut mid-way and for nothing
+else, yet every operator proves it of every hang, because a hang's kind
+is not in the statement.
