@@ -11,6 +11,7 @@
 module simultaneous.CoreErase where
 
 open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
