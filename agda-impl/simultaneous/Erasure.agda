@@ -317,11 +317,11 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
     to-x ys {k′} {a} en =
       let ne , le = enum-snoc ys en
           k , nx , lx = erase-e o fin ne le
-      in fin nx lx (NX.nth-val nx)
+      in upto nx lx (NX.nth-val nx)
       where
-        fin : ∀ {k} → Nth (VX o) (0 + length ys) k a → Live X k → V valuesOf X k (out a)
+        upto : ∀ {k} → Nth (VX o) (0 + length ys) k a → Live X k → V valuesOf X k (out a)
             → Σ _ λ rx → Met (ranked X) rx × length (picks valuesOf (unrank rx)) ≡ length (ys ++ [ (k′ , a) ])
-        fin {k} nx lx (vrow {x = x} r fx) =
+        upto {k} nx lx (vrow {x = x} r fx) =
           let rs₀ , mX = RX.reach r lx tt
               rx , mr , eq = proj₁ (ranks-x o) mX
               tail : picks valuesOf [ (k , out x) ] ≡ [ (k , a) ]
