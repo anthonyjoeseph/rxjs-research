@@ -23,11 +23,11 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; Path; Label; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-down; <ᵖ-apart)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Reach; Proper; Rejoin; shown; heard; ended; late; hot; Bare; Unpinned;
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Proper; Rejoin; shown; heard; ended; late; hot; Bare;
   enter; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺-ext; entered-few)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; full)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺-ext)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Idle; cnt; nameOf; nm; opos; exI-ext)
@@ -46,7 +46,7 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
                (flat  : ∀ {y e l ys e′} → S y e → S (y ⊕ (l ∷ ys)) e′ → ⊥)
                (func  : ∀ {y e e′} → S y e → S y e′ → e ≡ e′)
                (after : ∀ {y e} → S y e → sb ≺ y)
-               (few-vis : ∀ {y e} → S y e → Visible e → Few S y)
+               (fS : ∀ {w} → Few S w)
                (proper-vis : ∀ {c y e} → S c end → S y e → Visible e → y ≼ c) where
 
   σ : EmissionSet A
@@ -99,17 +99,17 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
   src-vis (ended x _)   _  = _ , refl , x
   src-vis (late x c≼)   _  = ⊥-elim (c≼ (after (proj₁ x)))
 
-  -- Where the source's rows before a row are listed, the reading's are.
-  reach-from : ∀ {k e₀} (ls : List Pos) → (∀ {j e} → S j e → j ≺ k → j ∈ ls) → S k e₀ → ∀ {e′} → Reach (Rejoin sb σ) (shift k) e′
-  reach-from ls cov sk = L.map shift ls , λ y lt _ → pick y lt
+  -- Few source rows lie before any position, so few of the reading's do.
+  raw-few : ∀ {w} → Few (Rejoin sb σ) w
+  raw-few {w} = L.map shift (proj₁ (fS {w})) , pick
     where
-      pick : ∀ {y e} → Rejoin sb σ y e → y ≺ shift _ → y ∈ L.map shift ls
+      pick : ∀ {y e} → Rejoin sb σ y e → y ≺ w → y ∈ L.map shift (proj₁ (fS {w}))
       pick y lt with src y
-      ... | j , refl , _ , sj = ∈-map⁺ shift (cov sj (reflect sj sk lt))
+      ... | j , refl , _ , sj = ∈-map⁺ shift (proj₂ (fS {w}) sj (≺-trans {j} {shift j} {w} (≺-ext j {sub sb} []) lt))
 
   lift-vis : ∀ {k e} → S k e → Visible e → Rd (shift k) e
-  lift-vis {e = out x} sk v = shown (sk , λ sc → proper-vis sc sk v) tt (after sk) , reach-from (proj₁ (few-vis sk v)) (proj₂ (few-vis sk v)) sk {out x}
-  lift-vis {e = end}   sk v = ended (sk , λ sc → proper-vis sc sk v) (after sk) , reach-from (proj₁ (few-vis sk v)) (proj₂ (few-vis sk v)) sk {end}
+  lift-vis {e = out x} sk v = shown (sk , λ sc → proper-vis sc sk v) tt (after sk) , proj₁ raw-few , λ y lt _ → proj₂ raw-few y lt
+  lift-vis {e = end}   sk v = ended (sk , λ sc → proper-vis sc sk v) (after sk) , proj₁ raw-few , λ y lt _ → proj₂ raw-few y lt
   lift-vis {e = skip}  _ ()
   lift-vis {e = pin _} _ ()
 
@@ -169,14 +169,8 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
   rd-nopin : ∀ {k r} → Rd k (pin r) → ⊥
   rd-nopin {r = r} (shown _ b _ , _) = bare-pin {pin r} b refl
 
-  rd-few : ∀ {q e} → Rd q e → Few Rd q
-  rd-few {e = e} x = entered-few (hot σ) sb (full (un e x)) x
-    where
-      un : ∀ {q} e → Rd q e → Unpinned e
-      un (out _) _ = tt
-      un skip    _ = tt
-      un end     _ = tt
-      un (pin _) x = ⊥-elim (rd-nopin x)
+  rd-few : ∀ {w} → Few Rd w
+  rd-few {w} = proj₁ (raw-few {w}) , λ y → proj₂ (raw-few {w}) (proj₁ y)
 
   -- The reading's rows lie past whatever the source's do.
   rd-past : ∀ {v} → (∀ {y e} → S y e → v ≺ y) → ∀ {k e} → Rd k e → v ≺ k
@@ -212,7 +206,7 @@ module HotRun {A : Set} (S : EmissionSet A) (sb : Pos)
   run-back {c} cu (((((x , _) , _) , _) , vi , ac , lf) ∷ run) with src-vis x vi
   ... | k , refl , σk with run-back (some (proj₁ σk)) run
   ...   | rs , run′ , refl =
-    (k , _) ∷ rs , (((σk , few-vis (proj₁ σk) vi) , vi , aft-back cu (proj₁ σk) ac , least) ∷ run′) , refl
+    (k , _) ∷ rs , (((σk , fS) , vi , aft-back cu (proj₁ σk) ac , least) ∷ run′) , refl
     where
       least : ∀ {k₂ e₂} → S k₂ e₂ → Visible e₂ → After c k₂ → k ≼ k₂
       least s₂ v₂ a₂ lt = lf (lift-vis s₂ v₂) v₂ (aft-fwd cu s₂ a₂) (down s₂ (proj₁ σk) lt)
@@ -229,9 +223,9 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
                (flat  : ∀ {y e l ys e′} → S y e → S (y ⊕ (l ∷ ys)) e′ → ⊥)
                (func  : ∀ {y e e′} → S y e → S y e′ → e ≡ e′)
                (after : ∀ {y e} → S y e → sb ≺ y)
-               (few-vis : ∀ {y e} → S y e → Visible e → Few S y)
+               (fS : ∀ {w} → Few S w)
                (proper-vis : ∀ {c y e} → S c end → S y e → Visible e → y ≼ c) where
-  open HotRun S sb flat func after few-vis proper-vis public
+  open HotRun S sb flat func after fS proper-vis public
 
   ev-same : ∀ {e : Ev (IE A)} → Visible e → EvSame e e
   ev-same {out x} _ = ev-out (same-refl x)

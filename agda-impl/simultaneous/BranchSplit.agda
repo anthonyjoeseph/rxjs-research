@@ -637,7 +637,7 @@ module BranchSplit {A B : Set} (σ : EmissionSet (IE A)) (Lσ : Lawful σ) (P : 
       -- met it first.
       gap : ∀ {cM cσ q a rx₂} → Inv cM cσ → Run M′ cM ((q , out a) ∷ rx₂) → brTag b (out a) ≡ nothing
           → After cσ q × (∀ {y x} → σ y (out x) → After cσ y → q ≼ y)
-      gap {cM} {cσ} {q} {a} iv (((mq , _) , _ , aft , lst) Run.∷ _) nl = after-cσ cσ iv aft , least
+      gap {cM} {cσ} {q} {a} iv ((((mq , _) , _) , _ , aft , lst) Run.∷ _) nl = after-cσ cσ iv aft , least
         where
           least : ∀ {y x} → σ y (out x) → After cσ y → q ≼ y
           least {y} {x} ry ay yq = shown ry mq J≼ λ { (_ , _ , m′ , _ , _ , ev) → met (ev refl) m′ }

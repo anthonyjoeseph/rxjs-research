@@ -9,18 +9,16 @@
 module simultaneous.ConcatTwo where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; ix; last; instant; _⊕_)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; enter; out; end; at-out; on-out; at-end; _≺_; _≼_; After; Truncate; module Op; module Values; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; enter; out; end; at-out; on-out; at-end; _≺_; _≼_; After; module Op;
+  module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-refl; ≺→≼; ≺-irrefl; ≼-or-≻)
 open import denotation.Laws.Worlds using (⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)

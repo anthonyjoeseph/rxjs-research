@@ -6,49 +6,34 @@
 -- one `sub` below it, a value as its routes and a silent row silent.
 module simultaneous.TrackShows where
 
-open import simultaneous.CutEnv using (Finite; fin-each; of-ok; full; fin-rejoin; fin-sub)
-open import denotation.Laws.Worlds using (ok-step; ok-in)
+open import denotation.Laws.Instants using (Finite)
+open import simultaneous.CutEnv using (fin-each; of-ok; full; fin-rejoin; fin-sub)
 open import Tree using (of)
 open import simultaneous.HeldMap using (module MapRun)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (lookup)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Bool.Properties using (T-≡)
 open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Nat.Properties using (+-suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; [_,_]′)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; map; connected; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-down)
-open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; Ev; out; skip; pin; end; Few;
-  Truncate; Rejoin; shown; heard; ended; Bare; Work; LaneOf; MapT; map-out; map-skip; map-pin;
-  map-end; module Merge; at-out; on-out; _≺_; _≼_)
-open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻)
+open import denotation.Events using (Timeline; fresh)
+open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; out; Truncate; shown; Work;
+  module Merge; at-out; on-out; _≺_)
 open import simultaneous.CutEnv using (GoodEnv; inv-ev; upto; Cutoff; ev)
-open import denotation.Laws.Worlds using (Hots; Ok; Lawful; InvAt; InvD; world-after)
-open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach)
-open import denotation.Laws.Shows using (k-shows; shows-k)
-open import denotation.Laws.ShowsOps using (sk-of; sk-mapT)
-open import denotation.Laws.Lift using (few-lift; few-below)
-open import denotation.Laws.Rejoined using (row-reach)
-open import denotation.Laws.Count using (em)
-open import denotation.Up using (up; up-⊕)
-import denotation.Laws.ShowsJoin as SJ
+open import denotation.Laws.Worlds using (Hots; Ok; InvAt; world-after)
+open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.HeldConnEv using (shows-ev)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; trackers) renaming (past to routes-past)
 

@@ -50,7 +50,6 @@ open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
 open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Beside)
 open import simultaneous.HeldTrigger using (≺-part; module Two)
-open import simultaneous.CutEnv using (upto)
 open import simultaneous.HeldWrap using (completing-closed; same-restamp; module Closing)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)
@@ -147,7 +146,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
   Is : InvD (Hots []ᵉ) D
   Is = inv-⟦⟧ s []ᵉ (λ ())
 
-  open Closing D sb₀ Is (tt , λ ()) fs using (S; IS; few-vis; proper-vis; module HR; module CC) public
+  open Closing D sb₀ Is (tt , λ ()) fs using (S; IS; proper-vis; module HR; module CC) public
   module B = Beside s (λ {w} {c} → completing-closed s sb₀ (tt , λ ()) fs {w} {c})
   open B using (C; R; m₁; m₂; base) public
   open LoneLayer (completing s) (marked subscribed) using (F)
@@ -260,7 +259,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
   ... | _ , t , same-mark _ = go t
     where
       go : ∀ {k n} → Tops k (instEmit (mark subscribed) n) → k ≡ m₁
-      go (upto _ () _ _)
+      go (cut _ () _ _)
       go (kept z _ _) with side z
       ... | told eq _ = eq
       ... | main w with core w
@@ -274,7 +273,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
     where
       go : ∀ {n} → Tops k x₀ → Tops kc (instEmit (mark completed) n) → k ≺ kc
       go _ (kept _ () _)
-      go (upto _ nk _ _) (upto _ _ _ _) with failing nk
+      go (cut _ nk _ _) (cut _ _ _ _) with failing nk
       ... | _ , refl = ⊥-elim (no sm nx)
         where
           no : ∀ {x : IE A} {n} → Same {A} {A} x (instEmit (mark completed) n) → (∀ {m} → x ≢ instEmit (mark completed) m) → ⊥
@@ -300,7 +299,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
   ... | _ , t , same-mark _ = go t
     where
       go : ∀ {k n} → Tops k (instEmit (mark begin) n) → instant k ≢ frame
-      go (upto _ () _ _)
+      go (cut _ () _ _)
       go (kept z _ _) with side z
       ... | main w = begin-async w
       ... | told _ ()

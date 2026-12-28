@@ -22,12 +22,12 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst; trans)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den; hot; enter; Proper; Few; _≺_; _≼_; ⟦_⟧; module Op;
+open import denotation.EmissionSet using (EmissionSet; out; end; Den; hot; enter; Proper; Few; _≺_; _≼_; ⟦_⟧; module Op;
   module Connect; module Connecting)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-trans; entered-few)
+open import denotation.Laws.Modulus using (≺-trans)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
+open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; _∪ʰ_; ok-step; world-after; ⊕-assoc)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -112,17 +112,11 @@ module Closing {A : Set} (D : Den (IE A)) {H : Pos → Set} (p : Pos) (I : InvD 
   e₁≺r : e₁ ≺ r
   e₁≺r = subst (_≺ r) (sym (⊕-assoc p [ ix 0 ] [ last ])) (≺-part p [ last ] [] refl)
 
-  few-vis : ∀ {y e} → S y e → Visible e → Few S y
-  few-vis {q} {out x} y _ = entered-few D r (λ {k} {e′} → full {IE A} {q} {out x} tt {k} {e′}) y
-  few-vis {q} {end}   y _ = entered-few D r (λ {k} {e′} → full {IE A} {q} {end} tt {k} {e′}) y
-  few-vis {e = skip}  _ ()
-  few-vis {e = pin _} _ ()
-
   proper-vis : ∀ {c y e} → S c end → S y e → Visible e → y ≼ c
   proper-vis sc sy v cy with InvAt.quiet IS sc sy cy
   ... | _ , refl , _ = v
 
-  module HR = HotRead S sb (InvAt.flat IS) (InvAt.func IS) (λ {y} y′ → ≺-trans {sb} {r} {y} sb≺r (aft y′)) few-vis proper-vis
+  module HR = HotRead S sb (InvAt.flat IS) (InvAt.func IS) (λ {y} y′ → ≺-trans {sb} {r} {y} sb≺r (aft y′)) fs proper-vis
 
   module CC = CatClose G P root HR.rd-proper HR.rd-func HR.rd-few (HR.rd-past {e₁} λ y → ≺-trans {e₁} {r} {_} e₁≺r (aft y)) HR.rd-nopin
                 (of-row₁ _) (of-val₁ _) (of-end₁ _)

@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Tree using (mergeᶠ; switchᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_; _∙_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; out; end; Few; _≼_; skip; pin; _≺_)
+open import denotation.EmissionSet using (hot; enter; out; end; _≼_; skip; pin; _≺_)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -43,9 +43,7 @@ open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-why; queue-free; bounded?; finished-from; thru-split; past-dead; start-dead;
   burst-clears; find-ld; past-app)
 open import simultaneous.TakeCut using (inst-⊕)
-import denotation.Laws.ShowsJoin as SJ
-open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; entered-few)
-open import simultaneous.HeldConnEv using (shows-ev)
+open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≺-absurd; ≼-refl)
 open import simultaneous.FlatLanes using (end-last; past-within; co; bproj-end; Within; within; brTag; BProj; Tg; tagged) renaming (keep to bkeep; drop to bdrop)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 

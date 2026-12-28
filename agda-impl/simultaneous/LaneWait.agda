@@ -11,7 +11,6 @@ module simultaneous.LaneWait where
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
 open import Data.List.Relation.Unary.Any using (Any; here; there; any?) renaming (map to any-map)
 open import Data.Unit using (tt)
 import Data.List as L
@@ -24,14 +23,14 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 import Data.Sum as Sum
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst)
-open import Relation.Nullary using (¬_; yes; no; Dec)
+open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable using (decidable-stable)
 
-open import Tree using (switchᶠ; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import Tree using (switchᶠ)
+open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (out; end; skip; pin; Few; _≼_; _≺_; hot)
-open import Data.Empty using (⊥; ⊥-elim)
+open import denotation.EmissionSet using (out; end; skip; pin; _≼_; _≺_)
+open import Data.Empty using (⊥)
 open import denotation.Laws.Worlds using (⊕-injˡ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≺-irrefl)
 open import denotation.Laws.Count using (em)
@@ -40,17 +39,13 @@ open import simultaneous.HeldLanes using (bproj-mem)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-snoc; pinby-vis) renaming (run-row to run-row∈)
 open import simultaneous.HeldLim using (run-below)
 import simultaneous.LaneStart as LaneStart
-open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; valuesOf)
-open import denotation.EmissionSet using (Superseded; Work)
+open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart)
+open import denotation.EmissionSet using (Superseded)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB)
-open import denotation.Laws.Worlds using (ok-step)
 open import simultaneous.Relations using (Met)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.Routed using (nameOf; nm)
-open import simultaneous.HeldConnEv using (shows-ev)
-open import denotation.Laws.Shows using (few-reach; ∈-stable)
-open import simultaneous.CutEnv using (inv-ev; ev)
 open import simultaneous.FlatLanes using (BProj; Tg; brTag; end-last; tagged; bproj-end) renaming (keep to bkeep; drop to bdrop)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc; named-at)
@@ -180,7 +175,7 @@ module LaneWait (Φ : FlatCtx) where
       shown (yd , kd , n , ld , yd≺y) = yd , instEmit (mark (laneDone kd)) n , σd , after-of pr run σd unmet , yd≺y
         where
           σd : σ₃ yd (out (instEmit (mark (laneDone kd)) n))
-          σd = σ₃-before xo* rn* ld nc* yd≺y ry end-pin
+          σd = σ₃-before xo* rn* ld nc* yd≺y ry
           unmet : (yd ⊕ [ sub LS.J ] , out (Tg laneB (instEmit (mark (laneDone kd)) n))) ∈ rx₁ → ⊥
           unmet i = [ (λ eq → nd (done-in eq xo* ld i))
                     , (λ (op≡ , qq*) → cut-met op≡ rx₁ mt si xo* qq* ld i nc) ]′ rel

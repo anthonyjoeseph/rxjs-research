@@ -38,8 +38,8 @@ open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ⊕-identityʳ; full
 open import denotation.Laws.Modulus using (entered-few; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻; ≺-irrefl; ≼-refl; ≼-trans; ≼-split; ≺-absurd)
 open import denotation.Laws.Instants using (step≼; next≺)
 open import denotation.Laws.Fold using (latest)
-open import denotation.EmissionSet using (Reach; Dep; module Switch)
-open import denotation.Laws.Count using (em; reach-down; child)
+open import denotation.EmissionSet using (Reach; module Switch)
+open import denotation.Laws.Count using (em; child)
 open import simultaneous.RealView using (module View; real-to; join-in; cutat-up; lane-at; lane-at₂; lane-fwd; lane-one; kill-cut)
 open import adequacy.LaneEnd using (join-end; done-over)
 open import adequacy.Settle using (done-use)
@@ -376,13 +376,6 @@ module LaneRoutes (Φ : FlatCtx) where
     join-R (join-in op fL RO xo rn l (λ c → nc (cutat-up op fL RO {q} {k} {y} ky c)) tt)
     , λ {c} ce → ≺→≼ {k} {c} (≺-≼-≺ {k} {y} {c} ky (proj₂ σy ce))
 
-  -- No end, nor value, is a timer.
-  end-pin : ∀ {r} → end {IE B} ≡ pin r → ⊥
-  end-pin ()
-
-  out-pin : ∀ {v : IE B} {r} → out v ≡ pin r → ⊥
-  out-pin ()
-
   -- Two rows of one lane, in order, keep it under the lanes' tag: the
   -- earlier is not above the later, one subscription's rows lying flat.
   lane-J : ∀ {q a y₀ y e₀ e} → RO q (out a) → RV.Lane op q a y₀ e₀ → RV.Lane op q a y e → y₀ ≺ y
@@ -416,15 +409,15 @@ module LaneRoutes (Φ : FlatCtx) where
     -- A RUNNING LANE'S ROW BEFORE ANY ROW THE LANES' RUN HOLDS, never cut
     -- by it, is in that run.
     catch-by : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {q a k b y e} → RO q (out a) → RV.Runs op q
-             → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → (y , e) ∈ rs → (∀ {r} → e ≡ pin r → ⊥) → k ≺ y
+             → RV.Lane op q a k (out b) → ¬ RV.CutAt op q y → (y , e) ∈ rs → k ≺ y
              → (k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx
-    catch-by {rx} {rs} pr run {k = k} {b = b} {y = y} xo rn lk nc j np ky =
+    catch-by {rx} {rs} pr run {k = k} {b = b} {y = y} xo rn lk nc j ky =
       [ (λ af → ⊥-elim (≺-absurd {k} {y} ky (run-below run af j)))
       , (λ (e″ , i₀) → bproj-in pr (subst (λ e₀ → (k , e₀) ∈ rs) (InvAt.func I₃ (proj₁ (proj₁ (run-row∈ run i₀))) (proj₁ σk)) i₀)) ]′
       (aft-or-in run σk tt j)
       where
         σk : σ₃ k (out b)
-        σk = σ₃-before xo rn lk nc ky (proj₁ (run-row∈ run j)) np
+        σk = σ₃-before xo rn lk nc ky (proj₁ (run-row∈ run j))
 
     -- A LANE'S ROW BEFORE A ROW OF IT THE LANES' RUN HOLDS IS IN THAT RUN.
     catch-run : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {q a y v k b} → RO q (out a)
@@ -436,7 +429,7 @@ module LaneRoutes (Φ : FlatCtx) where
       in go (emit-one (a , y , xo , refl , l) (a″ , y , xo″ , refl , l″)) rn nc xo″
       where
         go : ∀ {q″ a″} → q ≡ q″ → RV.Runs op q″ → ¬ RV.CutAt op q″ y → RO q″ (out a″) → (k ⊕ [ sub LS.J ] , out (Ln b)) ∈ rx
-        go refl rn nc _ = catch-by pr run xo rn lk nc j out-pin ky
+        go refl rn nc _ = catch-by pr run xo rn lk nc j ky
 
     -- A LANE'S ROW BEFORE A ROW OF IT THE RUN MET IS MET BEFORE THAT ROW:
     -- the lanes show it, never cut between, and their run met it first.

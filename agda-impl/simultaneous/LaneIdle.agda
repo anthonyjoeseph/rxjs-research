@@ -15,8 +15,7 @@ import Data.List as L
 open import Data.List.Properties using (∷ʳ-injective; ++-assoc)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Relation.Unary.Any using (here; there; any?)
-open import Relation.Nullary.Decidable using (decidable-stable)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
@@ -30,9 +29,9 @@ open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; instant; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-self)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; out; end; pin; Few; _≺_; _≼_; After; shown; module Op; module Bounded; module Merge; Ended)
-open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≼-antisym)
-open import denotation.Laws.Worlds.Leaves using (ine-pin)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; out; end; pin; Few; _≺_; _≼_; After; shown;
+  module Op; module Bounded; Ended)
+open import denotation.Laws.Modulus using (≼-split; ≼-refl; ≼-antisym)
 open import denotation.Read using ([]; _∷_; Run)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Hots; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
@@ -55,16 +54,12 @@ open import simultaneous.LaneOnce using (LaneCtx; module LaneOnce)
 open import simultaneous.RealView using (module View)
 open import simultaneous.IdleThin using (module Thin)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
-open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.ColdIdle using (mid)
 open import simultaneous.LaneDoneRow using (done-row)
 open import simultaneous.LaneVis using (lane-vis; lane-ld; hot-lab; sh-u)
 open import simultaneous.LaneUp using (module Lift)
-open import simultaneous.LaneSite using (between-under)
-open import simultaneous.LaneLayers using (under-⊕; under-refl)
-open import denotation.Up using (up; up-⊕)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
-open import simultaneous.HeldHot using (module HotRead; em)
+open import simultaneous.HeldHot using (module HotRead)
 open import simultaneous.ElabUndone using (Undone; tell-back; tell-undone)
 open import simultaneous.CombSent using (assoc³)
 open import simultaneous.HeldTrigger using (≺-part; Blocked; blk; module Spots; module Cat₀; module Cat)
@@ -84,7 +79,7 @@ import simultaneous.LaneBurst as LaneBurst
 open import denotation.Laws.Instants using (instant-⊕; past)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; ≺-ext)
 open import denotation.Position using (sub; last)
-open import denotation.EmissionSet using (shown; ended; late; _≼_; skip; Dep)
+open import denotation.EmissionSet using (shown; ended; late; _≼_; skip)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; laneˢ; undone; counted; framed; shareˢ; count; laneStep)
 
@@ -188,8 +183,8 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     sh-aft : ∀ {y e} → Sh y e → Q ≺ y
     sh-aft y = world-after (InvAt.world Ish y) (InvAt.real Ish y)
 
-    sh-few : ∀ {y e} → Sh y e → Visible e → Few Sh y
-    sh-few _ _ = few (fin-ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′ (proj₂ g′) Q)
+    sh-few : ∀ {w} → Few Sh w
+    sh-few = few (fin-ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′ (proj₂ g′) Q)
 
     sh-proper : ∀ {c y e} → Sh c end → Sh y e → Visible e → y ≼ c
     sh-proper sc sy v cy with InvAt.quiet Ish sc sy cy
@@ -325,7 +320,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
 
       open Thin undone Sh (Prog s′) Ish (λ uc uy v cy → pinby-vis v (InvAt.quiet Ip uc uy cy)) (Held.idle Hp)
              (λ x → inj₁ (sh-vis rn x))
-             (λ { {e = out _} x _ → enter-few (ev m (elab ρ₄ (f a)) env′) s′ x tt ; {e = end} x _ → enter-few (ev m (elab ρ₄ (f a)) env′) s′ x tt })
+             (few (fin-ev m (elab ρ₄ (f a)) env′ (proj₂ g′) s′))
              (λ x k → k (sh-shown rn x)) (sh-late rn) public
 
     -- THE SHARE IS IDLE, where its program runs.
@@ -353,7 +348,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     -- THE MERGE IS IDLE UP TO ITS `laneDone`.
     merged-idle : IdleTo undone Mg
     merged-idle = Thin.idle undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
-                    (HR.idle-hot sh-idle) (rows-vis) (λ x _ → HR.rd-few x) (rows-shown) rows-late
+                    (HR.idle-hot sh-idle) (rows-vis) HR.rd-few (rows-shown) rows-late
 
     -- A carried value of the merge is the reading's: the frame's marks
     -- are carried by nothing.
@@ -386,7 +381,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     mg-counts : Counts Mg (λ y → Sync s y ⊎ Ex cs y) (λ y → rootOf y ≡ rootOf s ⊎ ExI cs y)
     mg-counts =
       Thin.counts undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
-        (HR.idle-hot sh-idle) rows-vis (λ x _ → HR.rd-few x) rows-shown rows-late rows-carried
+        (HR.idle-hot sh-idle) rows-vis HR.rd-few rows-shown rows-late rows-carried
         (counts-at HR.Sh (λ { {y = y} refl → name-ext y [ sub z ] }) (λ { refl ex → ex-move ex }) (λ { refl ex → exI-move ex }) HR.back
           (ST.counts C0.s₁ (proj₂ prog-runs) (λ x _ → sh-vis (proj₂ prog-runs) x) (counts-held (ST.Hp C0.s₁ (proj₂ prog-runs)))))
 
@@ -503,7 +498,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
       c , pc , cE , [ inj₁ , (λ eq → inj₂ (subst (Sync s) (sym eq) (sync-ext {s} {Q} [ last ] sQ))) ]′ at
 
     module MT = Thin undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
-                  (HR.idle-hot sh-idle) rows-vis (λ x _ → HR.rd-few x) rows-shown rows-late
+                  (HR.idle-hot sh-idle) rows-vis HR.rd-few rows-shown rows-late
     module PT = ST C0.s₁ (proj₂ prog-runs)
 
     -- The program's rows lie at or before its end.
@@ -580,7 +575,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
                                              (≼-split {q} {E} (sh-proper se sq vq))
 
         msE : Met Sh (rs₀ ++ [ (E , end) ])
-        msE = run-++ ms ((((se , λ ce → sh-proper ce se tt) , sh-few se tt) , tt , aftE (cursor nothing rs₀) lastS , lstE) ∷ [])
+        msE = run-++ ms ((((se , λ ce → sh-proper ce se tt) , sh-few) , tt , aftE (cursor nothing rs₀) lastS , lstE) ∷ [])
 
         -- The share's run, thinned: the program's.
         rp : List (Pos × Ev (IE B))
@@ -623,7 +618,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
                                              (≼-split {q} {c} (pv pc pq vq))
 
         mpE : Met (Prog C0.s₁) (rp ++ [ (c , end) ])
-        mpE = run-++ mp ((((pc , λ ce → pv ce pc tt) , enter-few (ev m (elab ρ₄ (f a)) env′) C0.s₁ pc tt) , tt
+        mpE = run-++ mp ((((pc , λ ce → pv ce pc tt) , few (fin-ev m (elab ρ₄ (f a)) env′ (proj₂ g′) C0.s₁)) , tt
                 , aftC (cursor nothing rp) (last-met mp) , lstC) ∷ [])
 
     -- The chain counts as it goes.

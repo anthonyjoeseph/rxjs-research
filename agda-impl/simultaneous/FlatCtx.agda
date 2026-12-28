@@ -25,7 +25,6 @@ open import denotation.Laws.Worlds using (Hots; Ok; Lawful)
 open import simultaneous.CombSent using (src-op; own-op; cat-op; tag-op; no-track; no-close; tag-branch; Cat-of; Tag; sent-branch; Closing; closing-mark; closing-value; closer-marks; closer-good; src-where; src-stop; Where; Under; AllEnded) renaming (under to w-under; past to w-past)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
-import denotation.Laws.ShowsJoin as SJ
 open import simultaneous.HeldBase using (EnvHeld; Fresh)
 open import simultaneous.HeldFirst using (IH)
 open import simultaneous.HeldConnEv using (module FlatHots)

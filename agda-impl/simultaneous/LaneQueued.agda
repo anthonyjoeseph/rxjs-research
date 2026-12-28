@@ -140,7 +140,7 @@ module Queued (Φ : FlatCtx) where
   open CombLanes Φ
     using (Row; RO; module RV; sub-at; fL; done-ends; no-end; Own; LaneMark; DoneMark; act; ro-row; ro-at; J≺ro; met-open; OpenMark; open-one; start-live; ro-func; lane-done-own; lane-burst-own; lane-fresh-own; lane-mark; lane-row; σ₃-lane)
   open LaneRoutes Φ
-    using (lane-end-done; St; LaneEmit; done-told; next-idle; own-snoc; lane-rows; cnt-lane; module QL; catch-by; in-prefix; out-pin)
+    using (lane-end-done; St; LaneEmit; done-told; next-idle; own-snoc; lane-rows; cnt-lane; module QL; catch-by; in-prefix)
   open LaneHold Φ
     using (OvBefore; Live?; lanes-at; lanes-floor; done-live)
   open Lanes {B} op Own (LaneMark laneStart) DoneMark act LaneEmit using (oc-total; OC; oc-in)
@@ -302,7 +302,7 @@ module Queued (Φ : FlatCtx) where
         bd = proj₂ (CH.bounded op xo l nq)
     in in-prefix rx₁ mt
          (catch-by pr run (CH.Base.x₀ B₀) (CH.runs-of op bd (CH.Base.l₀ B₀)) ld₀ (CH.uncut-of op bd)
-           (subst (λ w → (w , out v) ∈ rs) (sym (⊕-injˡ y y′ e′)) j) out-pin y₀y)
+           (subst (λ w → (w , out v) ∈ rs) (sym (⊕-injˡ y y′ e′)) j) y₀y)
          jy
     where
       open Target T

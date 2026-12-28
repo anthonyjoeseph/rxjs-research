@@ -241,7 +241,7 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   proper-vis sc sy v cy with InvAt.quiet Iσ sc sy cy
   ... | _ , refl , _ = v
 
-  module HR = HotRun σ sb (InvAt.flat Iσ) (InvAt.func Iσ) (λ {y} y′ → ≺-trans {sb} {r₁} {y} sb≺r (aft y′)) (λ _ _ → fσ) proper-vis
+  module HR = HotRun σ sb (InvAt.flat Iσ) (InvAt.func Iσ) (λ {y} y′ → ≺-trans {sb} {r₁} {y} sb≺r (aft y′)) fσ proper-vis
 
   G : Bool → Den (Maybe (IE X))
   G = Gm m env (hot (Proper σ))
@@ -261,7 +261,7 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   module CT = CatRuns G P₀ nothing
     (λ x y → HR.rd-proper (to x) (to y))
     (λ x y → HR.rd-func (to x) (to y))
-    (λ x → proj₁ (HR.rd-few (to x)) , λ y lt → proj₂ (HR.rd-few (to x)) (to y) lt)
+    (λ {w} → proj₁ (HR.rd-few {w}) , λ y lt → proj₂ (HR.rd-few {w}) (to y) lt)
     (λ x → HR.rd-past {e₁} (λ {y} y′ → ≺-trans {e₁} {r₁} {y} e₁≺r (aft y′)) (to x))
     (λ x → HR.rd-nopin (to x))
     (λ x → of-row₁ nothing (of₁ x))

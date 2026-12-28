@@ -13,7 +13,7 @@ open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 
@@ -83,7 +83,7 @@ of-end₁ x s = on-out at-end , of-reach s 0 (x ∷ []) {s ⊕ [ last ]} {end}
 module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
              (proper : ∀ {q e c} → R q e → R c end → q ≼ c)
              (func   : ∀ {q e e′} → R q e → R q e′ → e ≡ e′)
-             (r-few  : ∀ {q e} → R q e → Few R q) where
+             (r-few  : ∀ {w} → Few R w) where
 
   hpos mpos fpos : Pos → Pos
   hpos c = c ⊕ [ ix 0 ]
@@ -137,51 +137,19 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
   ----------------------------------------------------------------------
   -- Few
 
-  few-RU : ∀ {q} → (∀ {c} → R c end → q ≺ c) → Few R q → Few U q
-  few-RU {q} qc (ks , h) = ks , pick
+  -- Each row of the closed stream is a row of the reading, or lies under
+  -- its end.
+  few-U : ∀ {w} → Few U w
+  few-U {w} = ks ++ L.map hpos ks ++ L.map mpos ks ++ L.map fpos ks , pick
     where
-      pick : ∀ {k e} → U k e → k ≺ q → k ∈ ks
-      pick (src y _)   lt = h y lt
-      pick (hnd {c} y) lt = ⊥-elim (≺-absurd {q} {hpos c} (≺-trans {q} {c} {hpos c} (qc y) (c≺h c)) lt)
-      pick (mk {c} y)  lt = ⊥-elim (≺-absurd {q} {mpos c} (≺-trans {q} {c} {mpos c} (qc y) (c≺m c)) lt)
-      pick (fin {c} y) lt =
-        ⊥-elim (≺-absurd {q} {fpos c} (≺-trans {q} {c} {fpos c} (qc y) (≺-trans {c} {mpos c} {fpos c} (c≺m c) (m≺f c))) lt)
+      ks : List Pos
+      ks = proj₁ (r-few {w})
 
-  few-UR : ∀ {w} → (∀ {c} → R c end → w ≼ c) → Few U w → Few R w
-  few-UR {w} wc (ks , h) = ks , pick
-    where
-      pick : ∀ {k e} → R k e → k ≺ w → k ∈ ks
-      pick {e = e} y lt with end? e
-      ... | inj₁ refl = ⊥-elim (wc y lt)
-      ... | inj₂ ne   = h (src y ne) lt
-
-  -- Before the end, through a position past it.
-  few-end-UR : ∀ {cb} → R cb end → ∀ {w} → cb ≺ w → Few U w → Few R cb
-  few-end-UR {cb} yc {w} cw (ks , h) = ks , pick
-    where
-      pick : ∀ {k e} → R k e → k ≺ cb → k ∈ ks
-      pick {k} {e} y lt with end? e
-      ... | inj₁ refl = ⊥-elim (≺-irrefl {k} (subst (k ≺_) (sym (uniq y yc)) lt))
-      ... | inj₂ ne   = h (src y ne) (≺-trans {k} {cb} {w} lt cw)
-
-  -- Up to the closing end, the reading's rows and the closing ones.
-  few-end : ∀ {c} → R c end → ∀ {w} → w ≼ fpos c → Few U w
-  few-end {c} yc {w} wf = mpos c ∷ hpos c ∷ proj₁ (r-few yc) , pick
-    where
-      pick : ∀ {k e} → U k e → k ≺ w → k ∈ (mpos c ∷ hpos c ∷ proj₁ (r-few yc))
-      pick (src y ne) _ = there (there (proj₂ (r-few yc) y (before y ne yc)))
-      pick (hnd y) _ with uniq y yc
-      ... | refl = there (here refl)
-      pick (mk y) _ with uniq y yc
-      ... | refl = here refl
-      pick (fin y) lt with uniq y yc
-      ... | refl = ⊥-elim (wf lt)
-
-  few-U : ∀ {k e} → U k e → Few U k
-  few-U (src y ne)  = few-RU (before y ne) (r-few y)
-  few-U (hnd {c} y) = few-end y (≺→≼ {hpos c} {fpos c} (≺-trans {hpos c} {mpos c} {fpos c} (h≺m c) (m≺f c)))
-  few-U (mk {c} y)  = few-end y (≺→≼ {mpos c} {fpos c} (m≺f c))
-  few-U (fin {c} y) = few-end y (≼-refl {fpos c})
+      pick : ∀ {k e} → U k e → k ≺ w → k ∈ (ks ++ L.map hpos ks ++ L.map mpos ks ++ L.map fpos ks)
+      pick (src y _)   lt = ∈-++⁺ˡ (proj₂ (r-few {w}) y lt)
+      pick (hnd {c} y) lt = ∈-++⁺ʳ ks (∈-++⁺ˡ (∈-map⁺ hpos (proj₂ (r-few {w}) y (≺-trans {c} {hpos c} {w} (c≺h c) lt))))
+      pick (mk {c} y)  lt = ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map hpos ks) (∈-++⁺ˡ (∈-map⁺ mpos (proj₂ (r-few {w}) y (≺-trans {c} {mpos c} {w} (c≺m c) lt)))))
+      pick (fin {c} y) lt = ∈-++⁺ʳ ks (∈-++⁺ʳ (L.map hpos ks) (∈-++⁺ʳ (L.map mpos ks) (∈-map⁺ fpos (proj₂ (r-few {w}) y (≺-trans {c} {fpos c} {w} (c≺f c) lt)))))
 
   ----------------------------------------------------------------------
   -- Runs
@@ -191,7 +159,7 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
   Pre c = ∀ {c′} → R c′ end → After c c′
 
   step-src : ∀ {c q e} → R q e → (e ≡ end → ⊥) → Seen U q e × Visible e × Least U c q → Seen R q e × Visible e × Least R c q
-  step-src {c} y ne ((_ , fw) , vi , a , l) = ((y , proper y) , few-UR (proper y) fw) , vi , a , least
+  step-src {c} y ne (_ , vi , a , l) = ((y , proper y) , r-few) , vi , a , least
     where
       least : ∀ {k e′} → R k e′ → Visible e′ → After c k → _ ≼ k
       least {e′ = e′} y′ v ak with end? e′
@@ -200,7 +168,7 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
 
   step-mk : ∀ {c cb} → Pre c → R cb end → Seen U (mpos cb) (out mk₀) × Visible (out mk₀) × Least U c (mpos cb)
           → Seen R cb end × Visible (end {B}) × Least R c cb
-  step-mk {c} {cb} pc yc ((_ , fw) , _ , _ , l) = ((yc , end≼ yc) , few-end-UR yc (c≺m cb) fw) , tt , pc yc , least
+  step-mk {c} {cb} pc yc (_ , _ , _ , l) = ((yc , end≼ yc) , r-few) , tt , pc yc , least
     where
       least : ∀ {k e′} → R k e′ → Visible e′ → After c k → cb ≼ k
       least {k} {e′} y′ v ak with end? e′
@@ -257,7 +225,7 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
 module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
              (proper : ∀ {q e c} → R q e → R c end → q ≼ c)
              (func   : ∀ {q e e′} → R q e → R q e′ → e ≡ e′)
-             (r-few  : ∀ {q e} → R q e → Few R q) where
+             (r-few  : ∀ {w} → Few R w) where
 
   mk₀ : IE A
   mk₀ = instEmit (mark completed) n₀
@@ -375,13 +343,13 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
     Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
     idle : Idle U
-    idle m ne {w} F aw lw = idl (shape₀ m) ne aw lw
+    idle m ne {w} aw lw = idl (shape₀ m) ne aw lw
       where
         idl : ∀ {rs} → Shape nothing rs → (∀ {c} → (c , end) ∈ rs → ⊥) → After (cursor nothing rs) w
             → (∀ {y e} → U y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Goal rs w
         idl {rs} (open′ run pr) ne aw lw =
           decidable-stable ((proj₂ (cnt rs) ≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em {Σ Pos λ c → R c end} λ
-            { (inj₂ none) → ng (Held.idle H run ne (few-UR (λ y → ⊥-elim (none (_ , y))) F) aw (lw-none none))
+            { (inj₂ none) → ng (Held.idle H run ne aw (lw-none none))
             ; (inj₁ (cb , yc)) → ng (ended cb yc (≼-or-≻ w cb)) }
           where
             lw-none : ¬ Σ Pos (λ c → R c end) → ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → w ≼ y
@@ -390,13 +358,13 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
             ... | inj₂ ne′  = lw (src y ne′) v a
 
             ended : ∀ cb → R cb end → w ≼ cb ⊎ cb ≺ w → Goal rs w
-            ended cb yc (inj₁ wc) = Held.idle H run ne (few-UR (λ y → subst (w ≼_) (uniq yc y) wc) F) aw lw-at
+            ended cb yc (inj₁ wc) = Held.idle H run ne aw lw-at
               where
                 lw-at : ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → w ≼ y
                 lw-at {e = e} y v a with end? e
                 ... | inj₁ refl = subst (w ≼_) (uniq yc y) wc
                 ... | inj₂ ne′  = lw (src y ne′) v a
-            ended cb yc (inj₂ cw) with Held.idle H run ne (few-end-UR yc cw F) (pr yc) lw-cb
+            ended cb yc (inj₂ cw) with Held.idle H run ne (pr yc) lw-cb
               where
                 lw-cb : ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → cb ≼ y
                 lw-cb {y} {e} y′ v a with end? e
@@ -448,7 +416,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
 module CatRuns {B : Set} (G : Bool → Den B) (P : Pos) (mk₀ : B)
                 (proper : ∀ {q e c} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) c end → q ≼ c)
                 (func   : ∀ {q e e′} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e′ → e ≡ e′)
-                (r-few  : ∀ {q e} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → Few (enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) q)
+                (r-few  : ∀ {w} → Few (enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) w)
                 (r-late : ∀ {k e} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e → (P ⊕ [ last ]) ≺ k)
                 (r-nopin : ∀ {k r} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k (pin r) → ⊥)
                 (of-row : ∀ {s y e} → enter (G false) s y e
@@ -592,12 +560,12 @@ module CatRuns {B : Set} (G : Bool → Den B) (P : Pos) (mk₀ : B)
   classify (Bd.rhand () _)
 
   reach-U : ∀ {k e} → U k e → Reach Bd.JoinT k e
-  reach-U u = base ++ proj₁ (few-U u) , λ j lt _ → cover j lt
+  reach-U {k} _ = base ++ proj₁ (few-U {k}) , λ j lt _ → cover j lt
     where
-      cover : ∀ {k′ e′} → Bd.JoinT k′ e′ → _ → k′ ∈ (base ++ proj₁ (few-U u))
+      cover : ∀ {k′ e′} → Bd.JoinT k′ e′ → k′ ≺ k → k′ ∈ (base ++ proj₁ (few-U {k}))
       cover j lt with classify j
       ... | inj₁ m        = ∈-++⁺ˡ m
-      ... | inj₂ (_ , u′) = ∈-++⁺ʳ base (proj₂ (few-U u) u′ lt)
+      ... | inj₂ (_ , u′) = ∈-++⁺ʳ base (proj₂ (few-U {k}) u′ lt)
 
   -- The closed stream's rows are the concat's.
   lift : ∀ {k e} → U k e → C k e
@@ -653,7 +621,7 @@ module CatRuns {B : Set} (G : Bool → Den B) (P : Pos) (mk₀ : B)
 module CatClose {A : Set} (G : Bool → Den (IE A)) (P n₀ : Pos)
                 (proper : ∀ {q e c} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) c end → q ≼ c)
                 (func   : ∀ {q e e′} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e′ → e ≡ e′)
-                (r-few  : ∀ {q e} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q e → Few (enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) q)
+                (r-few  : ∀ {w} → Few (enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) w)
                 (r-late : ∀ {k e} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e → (P ⊕ [ last ]) ≺ k)
                 (r-nopin : ∀ {k r} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k (pin r) → ⊥)
                 (of-row : ∀ {s y e} → enter (G false) s y e

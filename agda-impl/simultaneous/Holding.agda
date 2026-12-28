@@ -305,9 +305,9 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
       zero≢suc ()
 
   -- Idle past the run, the count's name is the next row's.
-  idle-at : ∀ {w} → Few X w → After (cursor nothing r) w → (∀ {y e} → X y e → Visible e → After (cursor nothing r) y → w ≼ y)
+  idle-at : ∀ {w} → After (cursor nothing r) w → (∀ {y e} → X y e → Visible e → After (cursor nothing r) y → w ≼ y)
           → Late true → instantOf w ≡ instantOf q
-  idle-at {w} F aw all lte = [ (λ z → ⊥-elim (routed lte z)) , (λ e → name-inst {w} {q} (trans (sym e) cnt-name)) ]′ (Held.idle (held o fin) mr no-end F aw all)
+  idle-at {w} aw all lte = [ (λ z → ⊥-elim (routed lte z)) , (λ e → name-inst {w} {q} (trans (sym e) cnt-name)) ]′ (Held.idle (held o fin) mr no-end aw all)
 
   -- In the burst, `q` is the frame's.
   q-frame : Late false → instantOf q ≡ frame
@@ -373,7 +373,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
         past (yes ck) = late (Batching.late (proj₁ (after bstart (values r)))) refl
           where
             late : ∀ b → Late b → ⊥
-            late true  lte = nk (idle-at F (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lte)
+            late true  lte = nk (idle-at (aft ck) (λ {y} xy vy ay yk → cov xy vy (≺→≼ {y} {k} yk) ay) lte)
             late false lf = hold′ (closer lf (λ kf → nk (trans kf (sym (q-frame lf)))) F)
               where
                 hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
@@ -386,7 +386,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
     gone (dry dr few) = late (Batching.late (proj₁ (after bstart (values r)))) refl
       where
         late : ∀ b → Late b → ⊥
-        late true  lte = beyond-other c q (idle-at (few {beyond c q}) (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lte)
+        late true  lte = beyond-other c q (idle-at (aft (beyond-after c q)) (λ xy vy ay → ⊥-elim (dr xy vy ay)) lte)
         late false lf = hold′ (closer lf (λ bf → beyond-other c q (trans bf (sym (q-frame lf)))) (few {beyond c q}))
           where
             hold′ : (Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)) → ⊥
@@ -647,10 +647,10 @@ batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o fin xb)
                 zero≢suc ()
 
                 idle : Run X (cursor nothing rx) [ (k , out (instEmit (mark Marks.begin) n′)) ] → instantOf q′ ≡ instantOf k
-                idle ((((_ , _) , F) , _ , aft , lst) ∷ []) =
+                idle ((_ , _ , aft , lst) ∷ []) =
                   [ (λ z → ⊥-elim (zero≢suc (trans (sym z) (cong proj₂ (proj₂ (Open.held-open o fin mrx pend lte))))))
                   , (λ e → named-k (trans (sym e) (trans (sym (count-name r₀ (values rx))) (sym pl)))) ]′
-                  (Held.idle (held o fin) mrx noend F aft lst)
+                  (Held.idle (held o fin) mrx noend aft lst)
 
 
 -- THE BATCHER KEEPS THE INSTANTS: every row of it lies in an instant a

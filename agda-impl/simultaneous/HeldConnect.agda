@@ -127,7 +127,7 @@ module ConnRun {A B : Set} {H : Pos → Set} (s : Den A) (F : Den A → Den B)
   -- Every run met of the connect is met of its body.
   back : ∀ {c rs} → Run C c rs → Run β c rs
   back [] = []
-  back ((((body y , pr) , _) , vi , aft , lst) ∷ run) =
+  back (((((body y , _) , pr) , _) , vi , aft , lst) ∷ run) =
     (((y , λ ce → pr (lift ce)) , entered-few (F (hot (Proper σ))) (p ⊕ [ ix 0 ]) (vis-dep vi) y) , vi , aft ,
       λ xk vk ak → lst (lift xk) vk ak) ∷ back run
   back (((((burst _ _ , _) , _) , _) , () , _) ∷ _)

@@ -6,7 +6,8 @@
 module simultaneous.HeldLanes where
 
 
-open import simultaneous.CutEnv using (Finite; few; full; fin-join)
+open import denotation.Laws.Instants using (Finite)
+open import simultaneous.CutEnv using (few; full; fin-join)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Properties using (++-assoc)
@@ -20,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (hot; enter; DenEnv; module Op; Ev; out; end; Few; _≼_; EmissionSet; _≺_)
+open import denotation.EmissionSet using (hot; enter; DenEnv; module Op; Ev; out; end; _≼_; EmissionSet; _≺_)
 open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -46,17 +47,15 @@ open import simultaneous.InstEmit using (begin; completed; instEmit; value; mark
 open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (⊤; tt)
 open import simultaneous.TakeCut using (inst-⊕)
-import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Count using (reach-down)
 import simultaneous.LaneLayers as LaneLayers
 import simultaneous.LaneStart as LaneStart
-open import denotation.Laws.Modulus using (entered-few; T-not; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; ≺-absurd)
+open import denotation.Laws.Modulus using (T-not; ≺-irrefl; ≼-split; ≺→≼; ≺-≼-≺; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; ≺-absurd)
 open import denotation.Events using (<ᵖ-part; <ᵖ-between)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence; _|>′_)
 open import simultaneous.HeldBase using (Fresh; ev-undone; eh-u)
 open import simultaneous.HeldFirst using (IH)
-open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.FlatLanes using (end-last; past-within; co; bproj-end; Within; within; brTag; BProj; Tg; tagged) renaming (keep to bkeep; drop to bdrop)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 
@@ -68,7 +67,6 @@ import Relation.Nullary as Nl
 open import Data.Sum using (_⊎_; [_,_]′; inj₁; inj₂)
 open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to run-row∈)
 open import simultaneous.Readings using (instantOf; rootOf)
-open import simultaneous.Instants using (_≺ⁱ_; triⁱ; transⁱ; instant-≺)
 open import denotation.Read using (Visible; After; cursor; Run; loud) renaming (_∷_ to _∷ᴿ_)
 open import Data.Bool using (Bool; T; not; true)
 import denotation.Read as Run

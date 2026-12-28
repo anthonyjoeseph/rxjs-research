@@ -69,7 +69,7 @@ module Thinned {X : Set} (u : EmissionSet (IE X)) where
 module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos → Set} {q₁ : Pos} (It : InvAt H q₁ t)
             (proper-vis : ∀ {c y e} → u c end → u y e → Visible e → y ≼ c) (iu : Idle u)
             (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))
-            (u-few : ∀ {q e} → u q e → Visible e → Few u q)
+            (u-few : ∀ {w} → Few u w)
             (lift-vis : ∀ {q v} → u q (out v) → ¬ ¬ t q (out v))
             (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
 
@@ -111,7 +111,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
     run [] [] i2 i1 = [] , i2 , i1
     run {c} {c′} ((((x , _) , _) , vi , ac , lst) ∷ r) (kp {q} y th) i2 i1 =
       let (r′ , j2 , j1) = run r th (λ a → a) (λ _ a → a)
-      in (((y , λ ce → proper-vis ce y vi) , u-few y vi) , vi , i2 ac , lu) ∷ r′ , j2 , j1
+      in (((y , λ ce → proper-vis ce y vi) , u-few) , vi , i2 ac , lu) ∷ r′ , j2 , j1
       where
         lu : ∀ {k e′} → u k e′ → Visible e′ → After c′ k → q ≼ k
         lu {e′ = out _} uk vk ak = λ kq → lift-vis uk λ tk → lst tk vk (i1 uk ak) kq
