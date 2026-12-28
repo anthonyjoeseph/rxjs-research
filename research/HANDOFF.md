@@ -288,7 +288,8 @@ leaves last.
   `JoinGenJoin.j-bcorr`, `CombRest.bcorrX`, `CombTab.cb-mid`,
   `CombTab.cb-bcorr`, `TableClose.cz-bcorr`, `TableShare.sr-bcorr`,
   `TableShare.sr-bcorr-env`, `TableDefer.defer-bcorr`,
-  `TableTake.take-bcorr`, `TableCold` `pairs`, `ConnReader.rd-bcorr`.
+  `TableTake.take-bcorr`, `TableCold` `pairs`, `ConnReader.rd-bcorr`, `ConnReader.rd-bcorr-env`,
+  `HotHangs.Reads.reader-bcorr`.
 - `BdFair`, `EnvCut` (`TableFair.agda`) and the `RestAt` fields that
   only feed them, if `make wiring` then reports them unreachable. Verify
   per `CLAUDE.md` DELETION before removing: other `RestAt` fields
