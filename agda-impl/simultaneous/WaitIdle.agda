@@ -411,6 +411,8 @@ module CombWait (Φ : FlatCtx) where
   -- THE SCAN'S COUNT IS IDLE AT A WAIT ON ITS SOURCE, past which the run
   -- has met rows the source's past already laid out.
   idle-wait : ∀ rx {w} → Wait rx w → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
-  idle-wait rx W with flat-wait rx W
-  ... | inj₁ z = inj₁ (trans (exact-past op rx (met-nocb (Wait.met W))) z)
-  ... | inj₂ a = inj₂ (trans (inv-at (inv-past op rx)) a)
+  idle-wait rx {w} W = at (flat-wait rx W)
+    where
+      at : tot (St rx) ≡ 0 ⊎ Flat.at (St rx) ≡ nameOf w → proj₂ (cnt (outRows op init rx)) ≡ 0 ⊎ proj₁ (cnt (outRows op init rx)) ≡ nameOf w
+      at (inj₁ z) = inj₁ (trans (exact-past op rx (met-nocb (Wait.met W))) z)
+      at (inj₂ a) = inj₂ (trans (inv-at (inv-past op rx)) a)

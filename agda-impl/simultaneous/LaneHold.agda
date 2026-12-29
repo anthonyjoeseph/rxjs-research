@@ -142,9 +142,11 @@ module LaneHold (Φ : FlatCtx) where
       0≢suc ()
 
       name : proj₁ (cnt (lane-rows oc)) ≡ nameOf y
-      name with at-row (lane-named-own xo) (lane-idle-own xo) (lane-rows oc) rn
-      ... | inj₂ e = e
-      ... | inj₁ z = ⊥-elim (0≢suc (trans (sym z) (proj₂ (lane-exact xo rn (lane-rows oc) [] refl))))
+      name = at (at-row (lane-named-own xo) (lane-idle-own xo) (lane-rows oc) rn)
+        where
+          at : proj₂ (cnt (lane-rows oc)) ≡ 0 ⊎ proj₁ (cnt (lane-rows oc)) ≡ nameOf y → proj₁ (cnt (lane-rows oc)) ≡ nameOf y
+          at (inj₂ e) = e
+          at (inj₁ z) = ⊥-elim (0≢suc (trans (sym z) (proj₂ (lane-exact xo rn (lane-rows oc) [] refl))))
 
   done-live : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q kd n} → LaneEmit q x (instEmit (mark (laneDone kd)) n) → AC.Live [] xs q
   done-live xs mt le = live-of xs mt le (done-started xs mt le)

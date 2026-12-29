@@ -488,8 +488,10 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
 
     -- The merge's begins name their instants, as the program's do.
     mg-named : ∀ {y n} → Mg y (out (instEmit (mark begin) n)) → n ≡ nameOf y
-    mg-named r with HR.src-vis (proj₁ (MT.begun r)) tt
-    ... | k , refl , σk = trans (Held.named PT.Hp (PT.begun (proj₁ σk))) (sym (name-ext k [ sub z ]))
+    mg-named r = let (_ , eq , σk) = HR.src-vis (proj₁ (MT.begun r)) tt in at eq (Held.named PT.Hp (PT.begun (proj₁ σk)))
+      where
+        at : ∀ {k y n} → y ≡ HR.shift k → n ≡ nameOf k → n ≡ nameOf y
+        at {k} eq e = trans e (trans (sym (name-ext k [ sub z ])) (cong nameOf (sym eq)))
 
     -- The program's rows lie at or before its end.
 
