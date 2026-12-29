@@ -10,7 +10,6 @@ open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -24,10 +23,10 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
 open import denotation.Laws.Worlds using (⊑-≼)
 open import quickcheck.Tabled using (proper)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
+open import simultaneous.TableCorr using (Rel; module Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ)
-open import simultaneous.TableDen using (AlignedAt)
+open import simultaneous.TableDen using (Aligned)
 open import simultaneous.TableFair using (Parts)
 open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
 open import simultaneous.TableHot using (module ConnEnv)
@@ -61,9 +60,9 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   -- Each shown row, a body row, cutting the hots as the body's does; and
   -- a pair before the connect cutting its rows alike
 
-  c-cuts : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → T (shownᵇ e) → AlignedAt (maps env) ρ N k (φ′ N k)
-  c-cuts N x sh with ct-conn→ x
-  ... | Connecting.body bx      = subst (AlignedAt (maps env) ρ N _) (sym (ct-φc-body bx)) (λ i → RestAt.cuts RB N bx sh (there i))
+  c-cuts : ∀ {k e} → TR P k e → T (shownᵇ e) → Aligned (maps env) ρ k (φ′ k)
+  c-cuts x sh with ct-conn→ x
+  ... | Connecting.body bx      = subst (Aligned (maps env) ρ _) (sym (ct-φc-body bx)) (λ i → RestAt.cuts RB bx sh (there i))
   ... | Connecting.burst _ _    = ⊥-elim sh
   ... | Connecting.echo _ _ _ _ = ⊥-elim sh
   ... | Connecting.kept _ _ _ _ = ⊥-elim sh
@@ -72,7 +71,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   -- so it cuts the source's rows, and so the new hot's, alike; in the
   -- body's scope, before the body, so it cuts the body's rows alike.
 
-  module Seen (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {q q*} (al₀ : AlignedAt (maps env) ρ N q q*) (lv : Lvl q q* p p*) (qp : q ≺ p) where
+  module Seen {q q*} (al₀ : Aligned (maps env) ρ q q*) (lv : Lvl q q* p p*) (qp : q ≺ p) where
     qp* : q* ≺ p*
     qp* = proj₁ lv qp
 
@@ -85,63 +84,63 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     q11* : q* ≺ (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
     q11* = ≺-trans {q*} {p* ⊕ [ ix 1 ]} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} q1* (≺-ext (p* ⊕ [ ix 1 ]) [])
 
-    srcS : Alike (relMap RS N) (σc N) q q*
-    srcS = RestAt.seen RR N al₀ (lvl-sub* (down lv qp qp* [ ix 1 ] [ ix 1 ]) q1* [ ix 1 ]) q1
+    srcS : Alike (relMap RS) σc q q*
+    srcS = RestAt.seen RR al₀ (lvl-sub* (down lv qp qp* [ ix 1 ] [ ix 1 ]) q1* [ ix 1 ]) q1
 
     -- A source row and its image past the pair.
-    qj : ∀ {j e₀} → σc N j e₀ → q ≺ j
+    qj : ∀ {j e₀} → σc j e₀ → q ≺ j
     qj {j} x = ≺-≼-≺ {q} {p ⊕ [ ix 1 ]} {j} q1 (Rel.after RS x)
 
-    qj* : ∀ {j e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → q* ≺ Rel.φ RS N j
-    qj* {j} x un nl = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {Rel.φ RS N j} q11* (Rel.after-φ RS x un nl)
+    qj* : ∀ {j e₀} → σc j e₀ → Unpinned e₀ → ¬ Rel.Late RS j → q* ≺ Rel.φ RS j
+    qj* {j} x un nl = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {Rel.φ RS j} q11* (Rel.after-φ RS x un nl)
 
-    hotS : Alike (srcMap Rs N) (TR (proper (σ N))) q q*
+    hotS : Alike (srcMap Rs) (TR (proper σ)) q q*
     hotS = alike
-      (λ {k} x un nl → lvl-sub* (cut srcS (src-row N x) un nl) (qj* (src-row N x) un nl) (zs N k))
-      (λ { x (l , pr , _ , refl) → pl-sub* (cut-put srcS (src-row N x) pr)
-             (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) (zs* N l) })
-      (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p ⊕ [ ix 1 ]} {k = k} {v = v} {ys = ys} q1 (Rel.after RS (src-row N x)) eq))
+      (λ {k} x un nl → lvl-sub* (cut srcS (src-row x) un nl) (qj* (src-row x) un nl) (zs k))
+      (λ { x (l , pr , _ , refl) → pl-sub* (cut-put srcS (src-row x) pr)
+             (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) (zs* l) })
+      (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p ⊕ [ ix 1 ]} {k = k} {v = v} {ys = ys} q1 (Rel.after RS (src-row x)) eq))
 
-    alB : AlignedAt (Ψ′ Rs) ρ′ N q q*
+    alB : Aligned (Ψ′ Rs) ρ′ q q*
     alB (here refl) = hotS
     alB (there i)   = al₀ i
 
-    bodyS : Alike (relMap Rb N) (βc N) q q*
-    bodyS = RestAt.seen RB N alB (down lv qp qp* [ ix 0 ] [ ix 0 ]) (≺-trans {q} {p} {p ⊕ [ ix 0 ]} qp (≺-ext p []))
+    bodyS : Alike (relMap Rb) βc q q*
+    bodyS = RestAt.seen RB alB (down lv qp qp* [ ix 0 ] [ ix 0 ]) (≺-trans {q} {p} {p ⊕ [ ix 0 ]} qp (≺-ext p []))
 
     -- A source row not late, its first child against its image's.
-    src-lvl : ∀ {j e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → Lvl q q* (j ⊕ [ ix 0 ]) (φσ N j ⊕ [ ix 0 ])
+    src-lvl : ∀ {j e₀} → σc j e₀ → Unpinned e₀ → ¬ Rel.Late RS j → Lvl q q* (j ⊕ [ ix 0 ]) (φσ j ⊕ [ ix 0 ])
     src-lvl {j} x un nl =
-      lvl-sub* (lvl-sub* (lvl-dn* (cut srcS x un nl) (qj x) [ ix 0 ]) (qj* x un nl) (zs N j))
-        (≺-≼-≺ {q*} {Rel.φ RS N j} {φσ N j} (qj* x un nl) (⊑-≼ (⊑-⊕ˡ (Rel.φ RS N j) (zs N j)))) [ ix 0 ]
+      lvl-sub* (lvl-sub* (lvl-dn* (cut srcS x un nl) (qj x) [ ix 0 ]) (qj* x un nl) (zs j))
+        (≺-≼-≺ {q*} {Rel.φ RS j} {φσ j} (qj* x un nl) (⊑-≼ (⊑-⊕ˡ (Rel.φ RS j) (zs j)))) [ ix 0 ]
 
-    c-cut : ∀ {k l} → OwnC N k l → Lvl q q* k l
+    c-cut : ∀ {k l} → OwnC k l → Lvl q q* k l
     c-cut (bodyC x un nl) = cut bodyS x un nl
     c-cut (echoC x un nl) = src-lvl x un nl
 
     -- A source row put on an elaborated source row, both labels down.
-    src-dn : ∀ {j e₀ l} → σc N j e₀ → Rel.Put RS N j l → ∀ {e*} → σe N l e* → ∀ ys → Placed q q* (j ⊕ [ ix 0 ]) (l ⊕ˡ ys)
+    src-dn : ∀ {j e₀ l} → σc j e₀ → Rel.Put RS j l → ∀ {e*} → σe l e* → ∀ ys → Placed q q* (j ⊕ [ ix 0 ]) (l ⊕ˡ ys)
     src-dn {j} {l = l} x pt y ys =
       pl-sub* (pl-dn (cut-put srcS x (pt , _ , y)) (qj x) (ix 0)) (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS y)) ys
 
     -- A source row's put, one label down.
-    src-put : ∀ {j e₀ l′} → σc N j e₀ → Pσ N j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
+    src-put : ∀ {j e₀ l′} → σc j e₀ → Pσ j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
     src-put x (inj₁ (refl , (_ , x′ , u′ , nl′))) = lvl-placed (src-lvl x′ u′ nl′)
     src-put {j} x (inj₂ (inj₁ (_ , _ , l , (pt , _ , y) , _ , refl))) =
-      subst (Placed q q* (j ⊕ [ ix 0 ])) (⊕ˡ-++ l (zs* N l) [ ix 0 ]) (src-dn x pt y (zs* N l ++ [ ix 0 ]))
+      subst (Placed q q* (j ⊕ [ ix 0 ])) (⊕ˡ-++ l (zs* l) [ ix 0 ]) (src-dn x pt y (zs* l ++ [ ix 0 ]))
     src-put x (inj₂ (inj₂ (_ , _ , _ , _ , pt , y , refl))) = src-dn x pt y (ix 0 ∷ ix 0 ∷ [])
 
-    c-put : ∀ {k l} → PutC N k l → Placed q q* k l
+    c-put : ∀ {k l} → PutC k l → Placed q q* k l
     c-put (bodyP x pl y) = cut-put bodyS x (pl , _ , y)
     c-put (echoP sx ps)  = src-put sx ps
 
-  c-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt (maps env) ρ N q q* → Lvl q q* p p* → q ≺ p → Alike (relMap ct-rel N) (TR (P N)) q q*
-  c-seen N al₀ lv qp = alike (λ x un nl → Seen.c-cut N al₀ lv qp (own-c x un nl)) (λ { x (pl , _) → Seen.c-put N al₀ lv qp (put-c x pl) })
+  c-seen : ∀ {q q*} → Aligned (maps env) ρ q q* → Lvl q q* p p* → q ≺ p → Alike (relMap ct-rel) (TR P) q q*
+  c-seen al₀ lv qp = alike (λ x un nl → Seen.c-cut al₀ lv qp (own-c x un nl)) (λ { x (pl , _) → Seen.c-put al₀ lv qp (put-c x pl)})
     (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} qp (Rel.after ct-rel x) eq))
 
   -- A put past every earlier shown row's image: a shown row is the body's.
-  c-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast ct-rel N
-  c-put-past N {k} {e} {k′} {_} {l} x sh nl x′ (pu , _) lt with ct-conn→ x
+  c-put-past : PutPast ct-rel
+  c-put-past {k} {e} {k′} {_} {l} x sh nl x′ (pu , _) lt with ct-conn→ x
   ... | Connecting.burst _ _    = ⊥-elim sh
   ... | Connecting.echo _ _ _ _ = ⊥-elim sh
   ... | Connecting.kept _ _ _ _ = ⊥-elim sh
@@ -149,34 +148,34 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     where
       nlb = λ lb → nl (ct-late-body bx lb)
 
-      past : ∀ {k′ l′} → PutC N k′ l′ → k ≺ k′ → Rel.φ Rb N k ≺ l′
-      past {k₁} {l₁} (bodyP {e = e₁} bx′ pl y) lt′ = RestAt.put-past RB N {k} {e} {k₁} {e₁} {l₁} bx sh nlb bx′ (pl , _ , y) lt′
-      past (echoP {j} {l₀ = l₀} sx ps) lt′ = past-echo N {j} {l₀ = l₀} {k} sx ps bx (shown-un sh) nlb lt′
+      past : ∀ {k′ l′} → PutC k′ l′ → k ≺ k′ → Rel.φ Rb k ≺ l′
+      past {k₁} {l₁} (bodyP {e = e₁} bx′ pl y) lt′ = RestAt.put-past RB {k} {e} {k₁} {e₁} {l₁} bx sh nlb bx′ (pl , _ , y) lt′
+      past (echoP {j} {l₀ = l₀} sx ps) lt′ = past-echo {j} {l₀ = l₀} {k} sx ps bx (shown-un sh) nlb lt′
 
   ----------------------------------------------------------------------
   -- The record
 
-  own-parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K K′ : Pos → Set} → (∀ {j} → K (j ⊕ [ ix 0 ]) → K′ j) → BParts N w w* K → EParts N w w* K′
-            → Parts (maps env) ρ ct-rel N w w* K
-  own-parts N t PB G = (λ zs′ zs″ x un nl k → o-part N t PB G (own-c x un nl) k zs′ zs″) , (λ zs′ zs″ x pl k → p-part N t PB G (put-c x pl) k zs′ zs″)
+  own-parts : ∀ {w w*} {K K′ : Pos → Set} → (∀ {j} → K (j ⊕ [ ix 0 ]) → K′ j) → BParts w w* K → EParts w w* K′
+            → Parts (maps env) ρ ct-rel w w* K
+  own-parts t PB G = (λ zs′ zs″ x un nl k → o-part t PB G (own-c x un nl) k zs′ zs″) , (λ zs′ zs″ x pl k → p-part t PB G (put-c x pl) k zs′ zs″)
 
   -- Typed by the table's own name, not the opened copy: the copy's head
   -- differs, so a caller would compare the two records field by field.
   conn-order : Rest (maps env) ρ (ConnRec.ct-rel cx)
   conn-order = record
-    { linked     = λ N x un nl → o-linked N (own-c x un nl)
+    { linked     = λ x un nl → o-linked (own-c x un nl)
     ; cuts       = c-cuts
     ; seen       = c-seen
-    ; apart      = λ N x x′ un un′ nl nl′ → o-apart N (own-c x un nl) (own-c x′ un′ nl′)
-    ; put-apart  = λ N x pl x′ un nl → p-apart N (put-c x pl) (own-c x′ un nl)
+    ; apart      = λ x x′ un un′ nl nl′ → o-apart (own-c x un nl) (own-c x′ un′ nl′)
+    ; put-apart  = λ x pl x′ un nl → p-apart (put-c x pl) (own-c x′ un nl)
     ; put-past   = c-put-past
-    ; twin       = λ N F x un nl → c-twin N F (own-c x un nl)
-    ; put-ahead  = λ N F x pl → p-ahead N F (put-c x pl)
-    ; put-twin   = λ N x nw pl x′ un nl → p-twin N (put-c x pl) (λ (e , bx , un₀ , nl₀) → nw (e , ct-conn← (Connecting.body bx) , un₀ , (λ lt → nl₀ (if-t→ (body-true bx) lt))))
+    ; twin       = λ F x un nl → c-twin F (own-c x un nl)
+    ; put-ahead  = λ F x pl → p-ahead F (put-c x pl)
+    ; put-twin   = λ x nw pl x′ un nl → p-twin (put-c x pl) (λ (e , bx , un₀ , nl₀) → nw (e , ct-conn← (Connecting.body bx) , un₀ , (λ lt → nl₀ (if-t→ (body-true bx) lt))))
         (λ { refl → nw (_ , x′ , un , nl) }) (own-c x′ un nl)
     ; pin-fair   = c-pin-fair
-    ; pin-own    = λ N {y} xy un nl → c-pin-own N (own-c xy un nl) (ct-after-φ xy un nl)
-    ; fair-below = λ N x un nl l ls l* ls* → own-parts N (λ ne → ne) (below-body N (own-c x un nl) l ls l* ls*) (below-echo N (own-c x un nl) l ls l* ls*)
-    ; fair-apart = λ N G → own-parts N (λ _ → tt) (apart-body N G) (apart-echo N G)
-    ; own-seat   = λ N x un nl → o-seat N (own-c x un nl)
-    ; put-roots  = λ N x un nl x′ pl → p-roots N (own-c x un nl) (put-c x′ pl) refl }
+    ; pin-own    = λ {y} xy un nl → c-pin-own (own-c xy un nl) (ct-after-φ xy un nl)
+    ; fair-below = λ x un nl l ls l* ls* → own-parts (λ ne → ne) (below-body (own-c x un nl) l ls l* ls*) (below-echo (own-c x un nl) l ls l* ls*)
+    ; fair-apart = λ G → own-parts (λ _ → tt) (apart-body G) (apart-echo G)
+    ; own-seat   = λ x un nl → o-seat (own-c x un nl)
+    ; put-roots  = λ x un nl x′ pl → p-roots (own-c x un nl) (put-c x′ pl) refl }

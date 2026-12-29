@@ -46,7 +46,6 @@ open import simultaneous.Cut using (Cut; bodyρ; srcL)
 open import simultaneous.HotSeat using (module Seat)
 open import simultaneous.ListTR using (tr-in; tr-out)
 open import simultaneous.LayerHots using (module LayerHots)
-open import simultaneous.Listing using (listC)
 open import simultaneous.ListTR using (map-tr)
 open import simultaneous.NoPins using (NoPin; watch-np)
 open import simultaneous.Readings using (instantOf)
@@ -61,6 +60,7 @@ open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.ListHot using (listHot)
 open import simultaneous.WatchInst using (watch-in)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; watch)
 
@@ -136,17 +136,17 @@ nth-in : ∀ {Γ X} (Q : ∀ {Y} → Y ∈ L.map AIE Γ → Set) (i : X ∈ L.ma
 nth-in {_ ∷ Γ} Q (here refl) q = fz , q
 nth-in {_ ∷ Γ} Q (there i)   q = let (j , q′) = nth-in {Γ} (λ i → Q (there i)) i q in fs j , q′
 
-module _ {Δ} n {ρ* : ℕ → All Table Δ} (D : DenOf ρ*) (N : ℕ) where
+module _ {Δ} n {ρ* : All Table Δ} (D : DenOf ρ*) where
   -- A hot in scope, joined, is its listing's rows joined.
-  hot-rj : ∀ {X} (i : X ∈ Δ) q {k e} → enter (lookup (den D N) i) q k e → Rejoin q (TR (lookup (ρ* N) i)) k e
-  hot-rj i q y = Equivalence.to (cd-tr (3 + N) n i q)
-    (tr-out (3 + N) n (connected i) (den-ex D N) q (row-is (sym (capprox-is (3 + N) n (connected i) (den D N))) y))
+  hot-rj : ∀ {X} (i : X ∈ Δ) q {k e} → enter (lookup (den D) i) q k e → Rejoin q (TR (lookup ρ* i)) k e
+  hot-rj i q y = Equivalence.to (cd-tr (3 + leaves n) (defers n) i q)
+    (tr-out (3 + leaves n) (defers n) (connected i) (den-ex D) q (row-is (sym (capprox-is (3 + leaves n) (defers n) (connected i) (den D))) y))
 
-  hot-np : ∀ {X} (i : X ∈ Δ) → NoPin (lookup (den D N) i)
+  hot-np : ∀ {X} (i : X ∈ Δ) → NoPin (lookup (den D) i)
   hot-np i q y with hot-rj i q y
   ... | shown _ () _
 
-  hot-within : (P : Instant → Set) → ∀ {X} (i : X ∈ Δ) → Within P (TR (lookup (ρ* N) i)) → ∀ q → P (instantOf q) → Within P (enter (lookup (den D N) i) q)
+  hot-within : (P : Instant → Set) → ∀ {X} (i : X ∈ Δ) → Within P (TR (lookup ρ* i)) → ∀ q → P (instantOf q) → Within P (enter (lookup (den D) i) q)
   hot-within P i h q pq y with hot-rj i q y
   ... | shown {l} x _ _ = under P l (sub q) (h x)
   ... | heard {l} x _   = under P l (sub q) (h x)
@@ -155,30 +155,30 @@ module _ {Δ} n {ρ* : ℕ → All Table Δ} (D : DenOf ρ*) (N : ℕ) where
 
 -- The watch over some hots in scope, mapped: no pin, and every row in its
 -- subscription's instant or a hot's.
-module _ {Γ Δ} n (ρι : Ren Γ Δ) {ρ* : ℕ → All Table Δ} (D : DenOf ρ*) (N : ℕ) (q : Pos)
+module _ {Γ Δ} n (ρι : Ren Γ Δ) {ρ* : All Table Δ} (D : DenOf ρ*) (q : Pos)
   {X : Set} (g : ℕ × _ → X) where
   private
-    row : ∀ {k e} → TR (listC (3 + N) n (Tree.map g (watch Γ ρι)) (ρ* N) q) k e → Σ _ λ e₀ → enter (capprox (3 + N) n (watch Γ ρι) (den D N)) q k e₀ × e ≡ mapEv g e₀
-    row y = let (e₀ , y₀ , eq) = mp-to (Equivalence.to (map-tr (3 + N) n g (watch Γ ρι) q) y) in
-      e₀ , tr-in (3 + N) n (watch Γ ρι) (den-ex D N) q y₀ , eq
+    row : ∀ {k e} → TR (Tab n (Tree.map g (watch Γ ρι)) ρ* q) k e → Σ _ λ e₀ → enter (capprox (3 + leaves n) (defers n) (watch Γ ρι) (den D)) q k e₀ × e ≡ mapEv g e₀
+    row y = let (e₀ , y₀ , eq) = mp-to (Equivalence.to (map-tr (3 + leaves n) (defers n) g (watch Γ ρι) q) y) in
+      e₀ , tr-in (3 + leaves n) (defers n) (watch Γ ρι) (den-ex D) q y₀ , eq
 
-  watch-nopin : ∀ {k r} → ¬ TR (listC (3 + N) n (Tree.map g (watch Γ ρι)) (ρ* N) q) k (pin r)
+  watch-nopin : ∀ {k r} → ¬ TR (Tab n (Tree.map g (watch Γ ρι)) ρ* q) k (pin r)
   watch-nopin y with row y
-  ... | (pin _ , y₀ , _) = watch-np (3 + N) n (den D N) (hot-np n D N) Γ ρι q y₀
+  ... | (pin _ , y₀ , _) = watch-np (3 + leaves n) (defers n) (den D) (hot-np n D) Γ ρι q y₀
   ... | (out _ , _ , ())
   ... | (skip , _ , ())
   ... | (end , _ , ())
 
-  watch-near : ∀ {c} → instantOf q ≡ instantOf c → ∀ {k e} → TR (listC (3 + N) n (Tree.map g (watch Γ ρι)) (ρ* N) q) k e → instantOf k ≡ instantOf c ⊎ Heard ρι ρ* N k
-  watch-near {c} iq y = watch-in In (3 + N) n (den D N) Γ ρι (λ i q pq → hot-within n D N In (ρι i) (λ {h} {e} y → inj₂ (at i y)) q pq) q (inj₁ iq) (proj₁ (proj₂ (row y)))
+  watch-near : ∀ {c} → instantOf q ≡ instantOf c → ∀ {k e} → TR (Tab n (Tree.map g (watch Γ ρι)) ρ* q) k e → instantOf k ≡ instantOf c ⊎ Heard ρι ρ* k
+  watch-near {c} iq y = watch-in In (3 + leaves n) (defers n) (den D) Γ ρι (λ i q pq → hot-within n D In (ρι i) (λ {h} {e} y → inj₂ (at i y)) q pq) q (inj₁ iq) (proj₁ (proj₂ (row y)))
     where
       HotIn : Instant → ∀ {Y} → Y ∈ L.map AIE Γ → Set
-      HotIn x i = Σ Pos λ h → Σ _ λ e → TR (lookup (ρ* N) (ρι i)) h e × instantOf h ≡ x
+      HotIn x i = Σ Pos λ h → Σ _ λ e → TR (lookup ρ* (ρι i)) h e × instantOf h ≡ x
 
       In : Instant → Set
       In x = x ≡ instantOf c ⊎ Σ (Fin (L.length Γ)) λ i → HotIn x (∈-map⁺ AIE (∈-lookup {xs = Γ} i))
 
-      at : ∀ {Y} (i : Y ∈ L.map AIE Γ) {h e} → TR (lookup (ρ* N) (ρι i)) h e → Σ (Fin (L.length Γ)) λ j → HotIn (instantOf h) (∈-map⁺ AIE (∈-lookup {xs = Γ} j))
+      at : ∀ {Y} (i : Y ∈ L.map AIE Γ) {h e} → TR (lookup ρ* (ρι i)) h e → Σ (Fin (L.length Γ)) λ j → HotIn (instantOf h) (∈-map⁺ AIE (∈-lookup {xs = Γ} j))
       at i {h} {e} y = nth-in {Γ} (HotIn (instantOf h)) i (h , e , y , refl)
 
 -- What a record calls heard, renamed.
@@ -211,7 +211,7 @@ module Which (l es a r₀ r₁ c : Pos) (le : (l ⊕ [ sub r₁ ]) ≼ a) (el : 
 -- The scan over the lanes' flatMap
 
 module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) (op : FlatOp) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad*
@@ -232,65 +232,65 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   Rd : Pos
   Rd = c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
-  core-hot : ℕ → Table (IE B)
-  core-hot N = proper (srcL n (core op) ρ*c c₂ N)
+  core-hot : Table (IE B)
+  core-hot = proper (srcL n (core op) ρ*c c₂)
 
-  module Sw (N : ℕ) = Showing {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
+  module Sw = Showing {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ sh-seat cl-seat
 
-  branchEnds : ℕ → Branch → List Pos
-  branchEnds N outerB = ends (sh-tab N)
-  branchEnds N laneB  = ends (core-hot N)
-  branchEnds N closeB = ends (cl-tab N)
+  branchEnds : Branch → List Pos
+  branchEnds outerB = ends sh-tab
+  branchEnds laneB  = ends core-hot
+  branchEnds closeB = ends cl-tab
 
   ----------------------------------------------------------------------
   -- The scan ends at the last of its branches' ends
 
-  module Last (N : ℕ) where
-    module S = Sw N
+  module Last where
+    module S = Sw
 
     HB : Branch → EmissionSet (IE B)
-    HB = hb (bodyρ n (core op) ρ*c c₂ N)
+    HB = hb (bodyρ n (core op) ρ*c c₂)
 
     private
-      sh-end : ∀ {e} → HB outerB e end → (e , end) ∈ (sh-tab N)
+      sh-end : ∀ {e} → HB outerB e end → (e , end) ∈ sh-tab
       sh-end y with mp-to y
       ... | (end , y′ , _)    = y′
       ... | (out _ , _ , ())
       ... | (skip , _ , ())
       ... | (pin _ , _ , ())
 
-      to-ends : ∀ b {e} → HB b e end → e ∈ branchEnds N b
+      to-ends : ∀ b {e} → HB b e end → e ∈ branchEnds b
       to-ends laneB  y = ends⁺ y
       to-ends closeB y = ends⁺ y
       to-ends outerB y = ends⁺ (sh-end y)
 
-      fr-ends : ∀ b {e} → e ∈ branchEnds N b → HB b e end
-      fr-ends laneB  m = ends⁻ {rs = (core-hot N)} m
-      fr-ends closeB m = ends⁻ {rs = (cl-tab N)} m
-      fr-ends outerB m = mp-fr end (ends⁻ {rs = (sh-tab N)} m)
+      fr-ends : ∀ b {e} → e ∈ branchEnds b → HB b e end
+      fr-ends laneB  m = ends⁻ {rs = core-hot} m
+      fr-ends closeB m = ends⁻ {rs = cl-tab} m
+      fr-ends outerB m = mp-fr end (ends⁻ {rs = sh-tab} m)
 
       rb-past : ∀ b {e} → HB b e end → S.rb b ≺ e
       rb-past outerB y = Seat.stat (S.seats outerB) y (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
       rb-past laneB  y = Seat.stat (S.seats laneB) y (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 1 ∷ ix 1 ∷ [])
       rb-past closeB y = Seat.stat (S.seats closeB) y (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ ix 1 ∷ [])
 
-    open LastEnd (λ b e → HB b e end) (branchEnds N) to-ends fr-ends S.rb rb-past (cA ⊕ [ last ])
+    open LastEnd (λ b e → HB b e end) branchEnds to-ends fr-ends S.rb rb-past (cA ⊕ [ last ])
       (λ y → Seat.stat (S.seats laneB) y (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ [])) public
 
     aEnd : Pos
     aEnd = lastOf (cA ⊕ [ last ]) lasts
 
-    a-bend : ∀ {l} → TR (CoreQ op N) l end → S.Bend (aEnd)
+    a-bend : ∀ {l} → TR (CoreQ op) l end → S.Bend (aEnd)
     a-bend {l} y = record { isEnd = from-last yl ; allEnd = alls }
       where
         yl : HB laneB l end
         yl = S.Fa.hears y tt
-        es : Σ Pos λ es → (es , end) ∈ (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ l
-        es = core-end op N y
+        es : Σ Pos λ es → (es , end) ∈ sh-tab × (es ⊕ [ sub c₁ ]) ≼ l
+        es = core-end op y
         alls : ∀ b → Σ Pos λ l → HB b l end × (l ⊕ [ sub (S.rb b) ]) ≼ aEnd
         alls laneB  = l , yl , by-last laneB yl
         alls outerB = proj₁ es , mp-fr end (proj₁ (proj₂ es)) , by-last outerB (mp-fr end (proj₁ (proj₂ es)))
-        alls closeB = cl-end (proj₁ es) , cl-end-fr N (proj₁ (proj₂ es)) , by-last closeB (cl-end-fr N (proj₁ (proj₂ es)))
+        alls closeB = cl-end (proj₁ es) , cl-end-fr (proj₁ (proj₂ es)) , by-last closeB (cl-end-fr (proj₁ (proj₂ es)))
 
     private
       -- The scope the watch reads, the hots in scope past three more.
@@ -299,45 +299,45 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       Dᵇ = den-cons (listHot n (core op) {ρ*c} Dc c₂ ad₂)
 
       w-nopin : ∀ {k r} → ¬ S.Wt k (pin r)
-      w-nopin = watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) ρ*c c₂} Dᵇ N S.watchAt (λ z → just (inj₂ z))
+      w-nopin = watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) ρ*c c₂} Dᵇ S.watchAt (λ z → just (inj₂ z))
 
-      module Fs = Showing.Facts {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
-          (core-off op N) w-nopin aEnd a-bend
+      module Fs = Showing.Facts {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ sh-seat cl-seat
+          (core-off op) w-nopin aEnd a-bend
 
     -- A row of the lanes' flatMap is marked one label down, a pin a pin
     -- still; so a pin there stands for the same pin.
-    pin-at : ∀ {l e r} → TR (CoreQ op N) l e → Cut n (inner op) ρ*c c₂ N (l ⊕ [ ix 0 ]) (pin r) → TR (CoreQ op N) l (pin r)
+    pin-at : ∀ {l e r} → TR (CoreQ op) l e → Cut n (inner op) ρ*c c₂ (l ⊕ [ ix 0 ]) (pin r) → TR (CoreQ op) l (pin r)
     pin-at {e = e} y z = go e y (tab-func n (inner op) Dc ad₂ z (Fs.q-echo y))
       where
-        go : ∀ {l r} e → TR (CoreQ op N) l e → pin r ≡ echoEv e → TR (CoreQ op N) l (pin r)
+        go : ∀ {l r} e → TR (CoreQ op) l e → pin r ≡ echoEv e → TR (CoreQ op) l (pin r)
         go (pin _) y refl = y
 
     -- WHICH END THAT IS: the lanes' flatMap's own, read; or the closer's,
     -- under the outer's end `es`, where the lanes' flatMap ends reading
     -- `es` itself, no other row of its lying there.
-    a-at : ∀ {l} → TR (CoreQ op N) l end
+    a-at : ∀ {l} → TR (CoreQ op) l end
          → aEnd ≡ l ⊕ [ sub (S.rb laneB) ]
-           ⊎ Σ Pos λ es → (es , end) ∈ (sh-tab N) × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
-    a-at {l} y = go (S.Bend.isEnd (a-bend y)) (core-end op N y)
+           ⊎ Σ Pos λ es → (es , end) ∈ sh-tab × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
+    a-at {l} y = go (S.Bend.isEnd (a-bend y)) (core-end op y)
       where
         module At {es} (el : (es ⊕ [ sub c₁ ]) ≼ l) = Which l es aEnd (S.rb outerB) (S.rb laneB) c₁ (Fs.a-past y) el
 
         Res = aEnd ≡ l ⊕ [ sub (S.rb laneB) ]
-              ⊎ Σ Pos λ es → (es , end) ∈ (sh-tab N) × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
+              ⊎ Σ Pos λ es → (es , end) ∈ sh-tab × l ≡ es ⊕ [ sub c₁ ] × aEnd ≡ es ⊕ˡ (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])
 
         r₀ : S.rb outerB ≺ c₁
         r₀ = part-≺ c₂ {ix 0} {ix 1} (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ []) [] refl
 
-        outer : ∀ {l′ es} → HB outerB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb outerB) ] → (es , end) ∈ (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → Res
-        outer h eq ms el with sh-end-uniq N (sh-end h) ms
+        outer : ∀ {l′ es} → HB outerB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb outerB) ] → (es , end) ∈ sh-tab → (es ⊕ [ sub c₁ ]) ≼ l → Res
+        outer h eq ms el with sh-end-uniq (sh-end h) ms
         ... | refl = ⊥-elim (At.last-outer el r₀ eq)
 
-        closer′ : ∀ {l′ es} → HB closeB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb closeB) ] → (es , end) ∈ (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ l → Res
-        closer′ h eq ms el with cl-end-to N h
-        ... | (es , h₀ , refl) with sh-end-uniq N h₀ ms
-        ...   | refl = inj₂ (es , ms , cb-row-under op N y ms (At.last-under el {sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ []} eq) , eq)
+        closer′ : ∀ {l′ es} → HB closeB l′ end → aEnd ≡ l′ ⊕ [ sub (S.rb closeB) ] → (es , end) ∈ sh-tab → (es ⊕ [ sub c₁ ]) ≼ l → Res
+        closer′ h eq ms el with cl-end-to h
+        ... | (es , h₀ , refl) with sh-end-uniq h₀ ms
+        ...   | refl = inj₂ (es , ms , cb-row-under op y ms (At.last-under el {sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ []} eq) , eq)
 
-        go : (Σ Branch λ b → Σ Pos λ l → HB b l end × aEnd ≡ l ⊕ [ sub (S.rb b) ]) → (Σ Pos λ es → (es , end) ∈ (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ l) → Res
+        go : (Σ Branch λ b → Σ Pos λ l → HB b l end × aEnd ≡ l ⊕ [ sub (S.rb b) ]) → (Σ Pos λ es → (es , end) ∈ sh-tab × (es ⊕ [ sub c₁ ]) ≼ l) → Res
         go (outerB , _ , h , eq) (_ , ms , el) = outer h eq ms el
         go (closeB , _ , h , eq) (_ , ms , el) = closer′ h eq ms el
         go (laneB , l′ , h , eq) _ with end-uniq S.Fa.I (S.Fa.row h) y
@@ -345,7 +345,7 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- That end lies in the lanes' flatMap's end's instant, under it or
     -- both under the outer's.
-    a-inst : ∀ {l} → TR (CoreQ op N) l end → instantOf aEnd ≡ instantOf l
+    a-inst : ∀ {l} → TR (CoreQ op) l end → instantOf aEnd ≡ instantOf l
     a-inst {l} y = go (a-at y)
       where
         go : _ → instantOf aEnd ≡ instantOf l
@@ -353,18 +353,18 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         go (inj₂ (es , _ , refl , eq)) = trans (cong instantOf eq) (trans (inst-ˡ es (sub Rd ∷ ix 1 ∷ last ∷ sub (S.rb closeB) ∷ [])) (sym (inst-ˡ es (sub c₁ ∷ []))))
 
     -- THE COMBINED SCAN'S CORRESPONDENCE.
-    comb-corr : ∀ {φ Put Late Hd} → (∀ {m} → Hd m → Heard ρι ρ* N m) → Corr p c₁ φ Put Late Hd (TR (Pd op N)) (TR (CoreQ op N))
-              → Corr p c₂ (Path.image (rB 1) (Pd op N) aEnd φ) (PutC (TR (CoreQ op N)) Put) Late (Heard ρι ρ* N) (TR (Pd op N)) (Cut n (inner op) ρ*c c₂ N)
-    comb-corr hd C = Ca.Go.carried shows S.Fa.I (trans (inst-ˡ c₂ (ix 1 ∷ [])) refl) (heard-in ρι ρ* {N}) (pd-func {op} {N}) quiet
+    comb-corr : ∀ {φ Put Late Hd} → (∀ {m} → Hd m → Heard ρι ρ* m) → Corr p c₁ φ Put Late Hd (TR (Pd op)) (TR (CoreQ op))
+              → Corr p c₂ (Path.image (rB 1) (Pd op) aEnd φ) (PutC (TR (CoreQ op)) Put) Late (Heard ρι ρ*) (TR (Pd op)) (Cut n (inner op) ρ*c c₂)
+    comb-corr hd C = Ca.Go.carried shows S.Fa.I (trans (inst-ˡ c₂ (ix 1 ∷ [])) refl) (heard-in ρι ρ*) (pd-func {op}) quiet
       where
-        module Ca = Carry (Pd op N) (CoreQ op N) p c₁ c₂ (S.rb laneB) aEnd (corr-hd hd C) (Cut n (inner op) ρ*c c₂ N)
-        module Ne = Showing.Facts.Near {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ N (sh-seat N) (cl-seat N)
-          (core-off op N) w-nopin aEnd a-bend
-          (Heard ρι ρ* N) (heard-in ρι ρ* {N})
-          (watch-near n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) ρ*c c₂} Dᵇ N S.watchAt (λ z → just (inj₂ z)) {c₂} (inst-ˡ c₂ (ix 0 ∷ ix 0 ∷ ix 1 ∷ []))) (sh-near op N) (cl-near N)
+        module Ca = Carry (Pd op) (CoreQ op) p c₁ c₂ (S.rb laneB) aEnd (corr-hd hd C) (Cut n (inner op) ρ*c c₂)
+        module Ne = Showing.Facts.Near {A} {B} {⊤ ∷ Δ} n op tk (core op) {ρ*c} Dc c₂ ad₂ sh-seat cl-seat
+          (core-off op) w-nopin aEnd a-bend
+          (Heard ρι ρ*) (heard-in ρι ρ*)
+          (watch-near n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) ρ*c c₂} Dᵇ S.watchAt (λ z → just (inj₂ z)) {c₂} (inst-ˡ c₂ (ix 0 ∷ ix 0 ∷ ix 1 ∷ []))) (sh-near op) cl-near
 
         shows : Ca.Shows
-        shows = record { q-val = Fs.q-val ; q-echo = Fs.q-echo ; q-end = Fs.q-end ; q-shown = Fs.q-shown (cl-marks N) ; q-near = Ne.q-near ; a-past = Fs.a-past ; a-inst = a-inst }
+        shows = record { q-val = Fs.q-val ; q-echo = Fs.q-echo ; q-end = Fs.q-end ; q-shown = Fs.q-shown cl-marks ; q-near = Ne.q-near ; a-past = Fs.a-past ; a-inst = a-inst }
 
-        quiet : ∀ {c k e} → TR (Pd op N) c end → TR (Pd op N) k e → c ≺ k → PinBy c e
-        quiet x y = InvAt.quiet (tab-at n (flatMap op f s) (lw env) ad N) (pd-sub {op} {N} x) (pd-sub {op} {N} y)
+        quiet : ∀ {c k e} → TR (Pd op) c end → TR (Pd op) k e → c ≺ k → PinBy c e
+        quiet x y = InvAt.quiet (tab-at n (flatMap op f s) (lw env) ad) (pd-sub {op} x) (pd-sub {op} y)

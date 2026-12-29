@@ -8,8 +8,8 @@ module simultaneous.ConnApart where
 
 open import Data.List using ([_]; _∷_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Nat using (_+_)
+open import Data.Product using (proj₁; Σ; _×_; _,_)
 open import Data.Empty using (⊥)
 open import Relation.Nullary using (¬_)
 
@@ -22,50 +22,51 @@ open import denotation.Laws.Cut using (capprox; inv-capprox)
 import denotation.Laws.Connect as Cn
 open import quickcheck.Tabled using (Table)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableDen using (HotD; hev; hlist; DenOf; den; den-ex; tab-at; den-ok; Admits; admits-at; den-cons)
+open import simultaneous.TableDen using (HotD; hev; hlist; DenOf; den; den-ex; tab-at; den-ok; Admits; den-cons)
 open import simultaneous.Cut using (Cut)
 open import simultaneous.ListTR using (tr-in)
+open import simultaneous.Budget using (defers; leaves)
 
 -- WHERE THE SOURCE'S WORLD LEADS A BODY ROW, a source row's lane does: the
 -- position leads the source row whose lane the body row lies in.
-conn-through : ∀ {Γ A B} (ρ : ℕ → All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
-               {t : ℕ → Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
-               (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
-               → ∀ {N q y e} → W⁼ (Hots (den D N)) (p ⊕ [ ix 1 ]) q → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → q ⊑ y
-               → Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → TR (t N) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ y
-conn-through ρ D n s b p a hD a′ σrow {N} w x le
-  with Cn.Apart.source-leads (hev hD N) p (admits-at D a N)
-         (λ z → InvAt.world (inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))) (σrow N z))
-         w (inW (InvAt.world (tab-at n b (den-cons hD) a′ N) x)) le
-... | h , v , (e₀ , σh) , qh , hy = h , v , e₀ , hlist hD N σh , qh , hy
+conn-through : ∀ {Γ A B} (ρ : All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+               {t : Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+               (σrow : ∀ {h e} → hev hD h e → enter (capprox (3 + leaves n) (defers n) s (den D)) (p ⊕ [ ix 1 ]) h e)
+               → ∀ {q y e} → W⁼ (Hots (den D)) (p ⊕ [ ix 1 ]) q → Cut n b (t ∷ ρ) (p ⊕ [ ix 0 ]) y e → q ⊑ y
+               → Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → TR t h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ y
+conn-through ρ D n s b p a hD a′ σrow w x le
+  with Cn.Apart.source-leads (hev hD) p (proj₁ a)
+         (λ z → InvAt.world (inv-capprox (3 + leaves n) (defers n) s (den D) (den-ok D) (p ⊕ [ ix 1 ]) (ok-step p (proj₁ a))) (σrow z))
+         w (inW (InvAt.world (tab-at n b (den-cons hD) a′) x)) le
+... | h , v , (e₀ , σh) , qh , hy = h , v , e₀ , hlist hD σh , qh , hy
 
 -- A BODY ROW AND A SOURCE ROW'S FIRST CHILD LIE APART: the body's world
 -- leads no source position, and a source position leads the body only
 -- through a joined source row, which would lie under another's plain
 -- child.
-conn-apart : ∀ {Γ A B} (ρ : ℕ → All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
-           {t : ℕ → Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
-           (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
-           → ∀ {N y e k e₀} → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → Cut n s ρ (p ⊕ [ ix 1 ]) N k e₀
+conn-apart : ∀ {Γ A B} (ρ : All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+           {t : Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+           (σrow : ∀ {h e} → hev hD h e → enter (capprox (3 + leaves n) (defers n) s (den D)) (p ⊕ [ ix 1 ]) h e)
+           → ∀ {y e k e₀} → Cut n b (t ∷ ρ) (p ⊕ [ ix 0 ]) y e → Cut n s ρ (p ⊕ [ ix 1 ]) k e₀
            → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
-conn-apart ρ D n s b p a {t} hD a′ σrow {N} {y} {e} {k} {e₀} x z =
-  (λ le → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw (inW yw) (inW kw₀) le)
-  , (λ le → through (Cn.Apart.source-leads (hev hD N) p (admits-at D a N) σw (inW kw₀) (inW yw) le))
+conn-apart ρ D n s b p a {t} hD a′ σrow {y} {e} {k} {e₀} x z =
+  (λ le → Cn.Apart.body-leads (hev hD) p (proj₁ a) σw (inW yw) (inW kw₀) le)
+  , (λ le → through (Cn.Apart.source-leads (hev hD) p (proj₁ a) σw (inW kw₀) (inW yw) le))
   where
-    I : InvAt (Hots (den D N)) (p ⊕ [ ix 1 ]) (enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]))
-    I = inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))
+    I : InvAt (Hots (den D)) (p ⊕ [ ix 1 ]) (enter (capprox (3 + leaves n) (defers n) s (den D)) (p ⊕ [ ix 1 ]))
+    I = inv-capprox (3 + leaves n) (defers n) s (den D) (den-ok D) (p ⊕ [ ix 1 ]) (ok-step p (proj₁ a))
 
-    σw : ∀ {h e} → hev hD N h e → W (Hots (den D N)) (p ⊕ [ ix 1 ]) h
-    σw z′ = InvAt.world I (σrow N z′)
+    σw : ∀ {h e} → hev hD h e → W (Hots (den D)) (p ⊕ [ ix 1 ]) h
+    σw z′ = InvAt.world I (σrow z′)
 
-    yw : W (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) y
-    yw = InvAt.world (tab-at n b (den-cons hD) a′ N) x
+    yw : W (Hots (den (den-cons hD))) (p ⊕ [ ix 0 ]) y
+    yw = InvAt.world (tab-at n b (den-cons hD) a′) x
 
-    kx : enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) k e₀
-    kx = tr-in (3 + N) n s (den-ex D N) (p ⊕ [ ix 1 ]) z
+    kx : enter (capprox (3 + leaves n) (defers n) s (den D)) (p ⊕ [ ix 1 ]) k e₀
+    kx = tr-in (3 + leaves n) (defers n) s (den-ex D) (p ⊕ [ ix 1 ]) z
 
-    kw₀ : W (Hots (den D N)) (p ⊕ [ ix 1 ]) (k ⊕ [ ix 0 ])
+    kw₀ : W (Hots (den D)) (p ⊕ [ ix 1 ]) (k ⊕ [ ix 0 ])
     kw₀ = step (inW (InvAt.world I kx)) plain-ix
 
-    through : ∀ {w} → Cn.Apart.Through (hev hD N) p (admits-at D a N) σw (k ⊕ [ ix 0 ]) w → ⊥
-    through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow N σh) plain-ix here kh
+    through : ∀ {w} → Cn.Apart.Through (hev hD) p (proj₁ a) σw (k ⊕ [ ix 0 ]) w → ⊥
+    through (_ , _ , (_ , σh) , kh , _) = InvAt.under I kx (σrow σh) plain-ix here kh

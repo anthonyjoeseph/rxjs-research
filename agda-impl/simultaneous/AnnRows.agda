@@ -20,7 +20,7 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -51,6 +51,7 @@ open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.ColdOrder using (down; dn2; part)
 open import simultaneous.TablePos using (after-ok)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; tab-at)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; annStep; Routes)
 
@@ -65,8 +66,8 @@ cd-tr K n i {ρ} p = by-step (connected-is K n i p) (rejoin-exact {l = lookup ρ
 ------------------------------------------------------------------------
 -- The annotation
 
-module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ → All Table Δ}
-  (D : DenOf ρ) (P : Pos) (a : Admits D P) (N : ℕ) where
+module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : All Table Δ}
+  (D : DenOf ρ) (P : Pos) (a : Admits D P) where
 
   -- The annotation's reader, its concat's first lane.
   C₀ R : Pos
@@ -75,7 +76,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
 
   -- The source, one label down.
   S : EmissionSet (IE A)
-  S = Cut n s ρ (P ⊕ [ ix 1 ]) N
+  S = Cut n s ρ (P ⊕ [ ix 1 ])
 
   data AnnRow : Pos → Ev (AIE A) → Set where
     a-v₀  : AnnRow (C₀ ⊕ [ ix 0 ] ⊕ [ ix 0 ]) skip
@@ -95,21 +96,21 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     src : Obs Timeline Δ (Maybe (IE A))
     src = map just s
 
-    module I = InvAt (tab-at n s D (admits-step D a) N)
+    module I = InvAt (tab-at n s D (admits-step D a))
 
     -- The scope the annotation's body reads.
     ρb : All Table (Maybe (IE A) ∷ Δ)
-    ρb = bodyρ n src ρ P N
+    ρb = bodyρ n src ρ P
 
 
     rd : Obs Timeline (Maybe (IE A) ∷ Δ) (Maybe (IE A))
     rd = connected (here refl)
 
-    m-to : ∀ {k e} → Cut n src ρ (P ⊕ [ ix 1 ]) N k e → MapT just S k e
-    m-to = Equivalence.to (map-tr (3 + N) n just s (P ⊕ [ ix 1 ]))
+    m-to : ∀ {k e} → Cut n src ρ (P ⊕ [ ix 1 ]) k e → MapT just S k e
+    m-to = Equivalence.to (map-tr (3 + leaves n) (defers n) just s (P ⊕ [ ix 1 ]))
 
-    m-fr : ∀ {k e} → MapT just S k e → Cut n src ρ (P ⊕ [ ix 1 ]) N k e
-    m-fr = Equivalence.from (map-tr (3 + N) n just s (P ⊕ [ ix 1 ]))
+    m-fr : ∀ {k e} → MapT just S k e → Cut n src ρ (P ⊕ [ ix 1 ]) k e
+    m-fr = Equivalence.from (map-tr (3 + leaves n) (defers n) just s (P ⊕ [ ix 1 ]))
 
     -- Every source row lies past the reader and the outer's end.
     C₀-r : ∀ zs → (P ⊕ [ ix 0 ] ⊕ zs) ≺ (P ⊕ [ ix 1 ])
@@ -117,7 +118,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
       where open import denotation.Laws.Worlds using () renaming (⊕-assoc to assoc)
 
     s-after : ∀ {k e} → S k e → ∀ zs → (P ⊕ [ ix 0 ] ⊕ zs) ≺ k
-    s-after {k} x zs = ≺-≼-≺ {P ⊕ [ ix 0 ] ⊕ zs} {P ⊕ [ ix 1 ]} {k} (C₀-r zs) (after-ok (3 + N) n s (P ⊕ [ ix 1 ]) x)
+    s-after {k} x zs = ≺-≼-≺ {P ⊕ [ ix 0 ] ⊕ zs} {P ⊕ [ ix 1 ]} {k} (C₀-r zs) (after-ok (3 + leaves n) (defers n) s (P ⊕ [ ix 1 ]) x)
 
     R≺ : ∀ {k e} → S k e → R ≺ k
     R≺ {k} x = subst (_≺ k) (sym (assoc C₀ [ ix 0 ] [ ix 1 ])) (s-after x (ix 0 ∷ ix 1 ∷ []))
@@ -132,14 +133,14 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
 
   private
     H : EmissionSet (Maybe (IE A))
-    H = TR (proper (srcL n src ρ P N))
+    H = TR (proper (srcL n src ρ P))
 
     h-to : ∀ {k e} → H k e → MapT just S k e × (∀ {c} → S c end → k ≼ c)
-    h-to {k} x with sound (hot-ex n src ρ P N) x
+    h-to {k} x with sound (hot-ex n src ρ P) x
     ... | (y , pr) = m-to y , λ {c} e → pr (m-fr (map-end e))
 
     h-fr : ∀ {k e} → MapT just S k e → (∀ {c} → S c end → k ≼ c) → H k e
-    h-fr {k} x pr = complete (hot-ex n src ρ P N) (m-fr x , λ e → pr (end⁻ (m-to e)))
+    h-fr {k} x pr = complete (hot-ex n src ρ P) (m-fr x , λ e → pr (end⁻ (m-to e)))
       where
         end⁻ : ∀ {c} → MapT just S c end → S c end
         end⁻ (map-end e) = e
@@ -151,8 +152,8 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     ... | inj₂ lt with I.quiet xc x lt
     ...   | _ , refl , _ = ⊥-elim un
 
-    rd-to : ∀ {k e} → TR (listC (3 + N) n rd ρb R) k e → RdRow k e
-    rd-to x = go (Equivalence.to (cd-tr (3 + N) n (here refl) R) x)
+    rd-to : ∀ {k e} → TR (Tab n rd ρb R) k e → RdRow k e
+    rd-to x = go (Equivalence.to (cd-tr (3 + leaves n) (defers n) (here refl) R) x)
       where
         go : ∀ {k e} → Rejoin R H k e → RdRow k e
         go (shown {e = out _} h _ _) with h-to h
@@ -166,8 +167,8 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
         go (late {c} h le) with h-to h
         ... | map-end y , _ = ⊥-elim (≺-irrefl {R} (≺-≼-≺ {R} {c} {R} (R≺ y) le))
 
-    rd-fr : ∀ {k e} → RdRow k e → TR (listC (3 + N) n rd ρb R) k e
-    rd-fr r = Equivalence.from (cd-tr (3 + N) n (here refl) R) (go r)
+    rd-fr : ∀ {k e} → RdRow k e → TR (Tab n rd ρb R) k e
+    rd-fr r = Equivalence.from (cd-tr (3 + leaves n) (defers n) (here refl) R) (go r)
       where
         go : ∀ {k e} → RdRow k e → Rejoin R H k e
         go (r-out y)    = shown (h-fr (map-out y) (λ {c} → before y tt {c})) tt (R≺ y)
@@ -186,7 +187,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
 
     rd-one : ∀ {c c′} → RdRow c end → RdRow c′ end → c ≡ c′
     rd-one x y with rd-end x | rd-end y
-    ... | (c₀ , e₀ , refl) | (c₁ , e₁ , refl) with end-uniq (tab-at n s D (admits-step D a) N) e₀ e₁
+    ... | (c₀ , e₀ , refl) | (c₁ , e₁ , refl) with end-uniq (tab-at n s D (admits-step D a)) e₀ e₁
     ...   | refl = refl
 
     rd-nopin : ∀ {k r} → RdRow k (pin r) → ⊥
@@ -195,7 +196,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     rd-past : ∀ {k e} → RdRow k e → R ≺ k
     rd-past {k} x = ≺-trans {R} {C₀ ⊕ [ last ]} {k} (part-≺ C₀ {ix 0} {last} (ix 1 ∷ []) [] refl) (rd-after x)
 
-    module C = CatRows (3 + N) n ρb rd nothing C₀ (λ x → rd-past (rd-to x)) (λ x → rd-after (rd-to x)) (λ x y → rd-one (rd-to x) (rd-to y)) (λ x → rd-nopin (rd-to x))
+    module C = CatRows (3 + leaves n) (defers n) ρb rd nothing C₀ (λ x → rd-past (rd-to x)) (λ x → rd-after (rd-to x)) (λ x y → rd-one (rd-to x) (rd-to y)) (λ x → rd-nopin (rd-to x))
 
   -- The connect under the scan.
   data ConRow : Pos → Ev (Maybe (IE A)) → Set where
@@ -224,25 +225,25 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     pin⁻ : ∀ {k r} → MapT just S k (pin r) → S k (pin r)
     pin⁻ (map-pin y) = y
 
-    con-to : ∀ {k e} → TR (listC (3 + N) n con (ρ N) P) k e → ConRow k e
-    con-to x with conn-tr→ n src C.catted {ρ} P {N} x
+    con-to : ∀ {k e} → TR (Tab n con ρ P) k e → ConRow k e
+    con-to x with conn-tr→ n src C.catted {ρ} P x
     ... | Connecting.body y       = c-cat (C.cat-to y)
     ... | Connecting.burst y i    = c-brs (proj₁ (proj₂ (m-row (m-to y)))) i
     ... | Connecting.echo y _ u i = let (_ , y₀ , un) = m-row (m-to y) in c-ech y₀ (un u) i
     ... | Connecting.kept y _ i j = c-kep (pin⁻ (m-to y)) i j
 
     -- The annotation's body ends past every unpinned source row.
-    alive : ∀ {k} → (∀ {c} → S c end → k ≼ c) → ∀ {c} → Cut n C.catted (bodyρ n src ρ P) C₀ N c end → k ≺ c
+    alive : ∀ {k} → (∀ {c} → S c end → k ≼ c) → ∀ {c} → Cut n C.catted (bodyρ n src ρ P) C₀ c end → k ≺ c
     alive {k} le x with C.cat-to x
     ... | C.k-lane _ ()
     ... | C.k-end y with rd-end (rd-to y)
     ...   | (c₀ , e₀ , refl) = ≼-≺-≺ {k} {c₀} {c₀ ⊕ [ sub R ] ⊕ [ ix 1 ] ⊕ [ last ]} (le e₀)
               (≺-trans {c₀} {c₀ ⊕ [ sub R ]} {c₀ ⊕ [ sub R ] ⊕ [ ix 1 ] ⊕ [ last ]} (down c₀ (sub R)) (dn2 (c₀ ⊕ [ sub R ]) (ix 1) last))
 
-    con-fr : ∀ {k e} → ConRow k e → TR (listC (3 + N) n con (ρ N) P) k e
-    con-fr r = conn-tr← n src C.catted {ρ} P {N} (go r)
+    con-fr : ∀ {k e} → ConRow k e → TR (Tab n con ρ P) k e
+    con-fr r = conn-tr← n src C.catted {ρ} P (go r)
       where
-        go : ∀ {k e} → ConRow k e → Connecting.ConnT P (Cut n src ρ (P ⊕ [ ix 1 ]) N) (Cut n C.catted (bodyρ n src ρ P) C₀ N) k e
+        go : ∀ {k e} → ConRow k e → Connecting.ConnT P (Cut n src ρ (P ⊕ [ ix 1 ])) (Cut n C.catted (bodyρ n src ρ P) C₀) k e
         go (c-cat y)     = Connecting.body (C.cat-fr y)
         go (c-brs y i)   = Connecting.burst (m-fr (proj₁ (proj₂ (row-m y)))) i
         go (c-ech {k} y u i) = let (_ , y₀ , un) = row-m y in Connecting.echo (m-fr y₀) (λ {c} → alive {k} (before y u) {c}) (un u) i
@@ -270,7 +271,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     z₀ = (root , 0) , ((root , 0) , nothing)
 
     CT : EmissionSet (Maybe (IE A))
-    CT = TR (listC (3 + N) n con (ρ N) P)
+    CT = TR (Tab n con ρ P)
 
     scanned : Obs Timeline Δ (Routes × AIE A)
     scanned = scan annStep z₀ con
@@ -291,28 +292,28 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     sc-to (map-end (Scan.send x))   = end , x , ae
 
     sc-fr : ∀ {k e₁} → CT k e₁ → Σ (Ev (AIE A)) λ e → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e × AEv e₁ e
-    sc-fr {e₁ = out v} x with NthAny.nth-any {o = listC (3 + N) n con (ρ N) P} self-exact x
+    sc-fr {e₁ = out v} x with NthAny.nth-any {o = Tab n con ρ P} self-exact x
     ...   | (i , nt) with AccOf.acc-of annStep z₀ CT nt
     ...     | (b , A′) = _ , map-out (Scan.sval A′) , subst (λ w → AEv (out v) (out w)) (sym (proj₂ (step-val b v))) av
     sc-fr {e₁ = skip}  x = skip , map-skip (Scan.sstep x) , as
     sc-fr {e₁ = pin _} x = pin _ , map-pin (Scan.spin x) , ap
     sc-fr {e₁ = end}   x = end , map-end (Scan.send x) , ae
 
-    t-to : ∀ {k e} → Cut n (annotate s) ρ P N k e → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e
-    t-to x with Equivalence.to (map-tr (3 + N) n proj₂ scanned P) x
-    ... | map-out y  = map-out (Equivalence.to (scan-tr (3 + N) n annStep z₀ con P) y)
-    ... | map-skip y = map-skip (Equivalence.to (scan-tr (3 + N) n annStep z₀ con P) y)
-    ... | map-pin y  = map-pin (Equivalence.to (scan-tr (3 + N) n annStep z₀ con P) y)
-    ... | map-end y  = map-end (Equivalence.to (scan-tr (3 + N) n annStep z₀ con P) y)
+    t-to : ∀ {k e} → Cut n (annotate s) ρ P k e → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e
+    t-to x with Equivalence.to (map-tr (3 + leaves n) (defers n) proj₂ scanned P) x
+    ... | map-out y  = map-out (Equivalence.to (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+    ... | map-skip y = map-skip (Equivalence.to (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+    ... | map-pin y  = map-pin (Equivalence.to (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+    ... | map-end y  = map-end (Equivalence.to (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
 
-    t-fr : ∀ {k e} → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e → Cut n (annotate s) ρ P N k e
-    t-fr x = Equivalence.from (map-tr (3 + N) n proj₂ scanned P) (go x)
+    t-fr : ∀ {k e} → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e → Cut n (annotate s) ρ P k e
+    t-fr x = Equivalence.from (map-tr (3 + leaves n) (defers n) proj₂ scanned P) (go x)
       where
-        go : ∀ {k e} → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e → MapT proj₂ (TR (listC (3 + N) n scanned (ρ N) P)) k e
-        go (map-out y)  = map-out (Equivalence.from (scan-tr (3 + N) n annStep z₀ con P) y)
-        go (map-skip y) = map-skip (Equivalence.from (scan-tr (3 + N) n annStep z₀ con P) y)
-        go (map-pin y)  = map-pin (Equivalence.from (scan-tr (3 + N) n annStep z₀ con P) y)
-        go (map-end y)  = map-end (Equivalence.from (scan-tr (3 + N) n annStep z₀ con P) y)
+        go : ∀ {k e} → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e → MapT proj₂ (TR (Tab n scanned ρ P)) k e
+        go (map-out y)  = map-out (Equivalence.from (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+        go (map-skip y) = map-skip (Equivalence.from (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+        go (map-pin y)  = map-pin (Equivalence.from (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
+        go (map-end y)  = map-end (Equivalence.from (scan-tr (3 + leaves n) (defers n) annStep z₀ con P) y)
 
     -- A connect row, its value with any routes.
     ann-of : ∀ {k e₁ e} → ConRow k e₁ → AEv e₁ e → AnnRow k e
@@ -337,43 +338,43 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     ann-of (c-kep y i j) ap = a-kep y i j
 
   -- EVERY ANNOTATED ROW IS ONE OF THESE.
-  ann-to : ∀ {k e} → Cut n (annotate s) ρ P N k e → AnnRow k e
+  ann-to : ∀ {k e} → Cut n (annotate s) ρ P k e → AnnRow k e
   ann-to x with sc-to (t-to x)
   ... | (_ , y , v) = ann-of (con-to y) v
 
   private
-    con-ann : ∀ {k e₁} → ConRow k e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
+    con-ann : ∀ {k e₁} → ConRow k e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P k e × AEv e₁ e
     con-ann r with sc-fr (con-fr r)
     ... | (e , y , v) = e , t-fr y , v
 
-    rd-row : ∀ {k e₁} → RdRow k e₁ → Work e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
+    rd-row : ∀ {k e₁} → RdRow k e₁ → Work e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P k e × AEv e₁ e
     rd-row r w = con-ann (c-cat (C.k-lane (rd-fr r) w))
 
   -- AND EACH OF THESE IS ANNOTATED, a value with some routes: a source
   -- value.
-  ann-val : ∀ {l x} → S l (out x) → Σ Routes λ r → Cut n (annotate s) ρ P N (l ⊕ [ sub R ]) (out (r , just x))
+  ann-val : ∀ {l x} → S l (out x) → Σ Routes λ r → Cut n (annotate s) ρ P (l ⊕ [ sub R ]) (out (r , just x))
   ann-val y with rd-row (r-out y) tt
   ... | (_ , z , av) = _ , z
 
   -- A source skip, or a pin before the end.
-  ann-skp : ∀ {l} → S l skip → Cut n (annotate s) ρ P N (l ⊕ [ sub R ]) skip
+  ann-skp : ∀ {l} → S l skip → Cut n (annotate s) ρ P (l ⊕ [ sub R ]) skip
   ann-skp y with rd-row (r-skp y) tt
   ... | (_ , z , as) = z
 
-  ann-pin : ∀ {l r} → S l (pin r) → (∀ {c} → S c end → l ≼ c) → Cut n (annotate s) ρ P N (l ⊕ [ sub R ]) skip
+  ann-pin : ∀ {l r} → S l (pin r) → (∀ {c} → S c end → l ≼ c) → Cut n (annotate s) ρ P (l ⊕ [ sub R ]) skip
   ann-pin y le with rd-row (r-pin y le) tt
   ... | (_ , z , as) = z
 
   -- The source's end.
-  ann-end : ∀ {c} → S c end → Cut n (annotate s) ρ P N (c ⊕ [ sub R ] ⊕ [ ix 1 ] ⊕ [ last ]) end
+  ann-end : ∀ {c} → S c end → Cut n (annotate s) ρ P (c ⊕ [ sub R ] ⊕ [ ix 1 ] ⊕ [ last ]) end
   ann-end y with con-ann (c-cat (C.k-end (rd-fr (r-end y))))
   ... | (_ , z , ae) = z
 
   -- The echoes.
-  ann-brs : ∀ {k e} → S k e → T (inside (P ⊕ [ ix 1 ]) k) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) (pin P)
+  ann-brs : ∀ {k e} → S k e → T (inside (P ⊕ [ ix 1 ]) k) → Cut n (annotate s) ρ P (k ⊕ [ ix 0 ]) (pin P)
   ann-brs y i with con-ann (c-brs y i)
   ... | (_ , z , ap) = z
 
-  ann-kep : ∀ {k r} → S k (pin r) → T (not (inside (P ⊕ [ ix 1 ]) k)) → T (inside r k) → Cut n (annotate s) ρ P N (k ⊕ [ ix 0 ]) (pin r)
+  ann-kep : ∀ {k r} → S k (pin r) → T (not (inside (P ⊕ [ ix 1 ]) k)) → T (inside r k) → Cut n (annotate s) ρ P (k ⊕ [ ix 0 ]) (pin r)
   ann-kep y i j with con-ann (c-kep y i j)
   ... | (_ , z , ap) = z

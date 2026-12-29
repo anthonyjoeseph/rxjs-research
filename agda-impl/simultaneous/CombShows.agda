@@ -44,7 +44,6 @@ open import simultaneous.Cut using (bodyρ)
 open import simultaneous.HotSeat using (Seat; module HotFacts)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.ListTR using (map-tr)
-open import simultaneous.Listing using (listC)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; den-cons)
@@ -53,6 +52,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.WatchInst using (IsMark; Marks; opening-mark; react-mark; react-watch; react-val; mark-hid)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Out; react; combined; fed)
 
@@ -86,23 +86,23 @@ private
 -- The scan over any three hots, its source's listing `K` read by the
 -- lanes' branch and the connect's `Q` handed over as its rows.
 module Scanned {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
-  {ρ : ℕ → All Table (Scope A B Θ)} (D : DenOf ρ) (c₂ : Pos) (ad : Admits D (c₂ ⊕ [ ix 0 ])) (N : ℕ)
-  (seats : ∀ b → Seat (c₂ ⊕ [ ix 0 ]) (hb (ρ N) b)) {K Q : EmissionSet (IE B)} {Hs : Pos → Set} (I : InvAt Hs (c₂ ⊕ [ ix 1 ]) K)
-  (row : ∀ {k e} → hb (ρ N) laneB k e → K k e) (hears : ∀ {k e} → K k e → Unpinned e → hb (ρ N) laneB k e)
-  (mk : ∀ {l e} → Connecting.ConnT c₂ K (TR (listC (3 + N) n (combined op tk) (ρ N) (c₂ ⊕ [ ix 0 ]))) l e → Q l e)
-  (un : ∀ {l e} → Q l e → Connecting.ConnT c₂ K (TR (listC (3 + N) n (combined op tk) (ρ N) (c₂ ⊕ [ ix 0 ]))) l e) where
+  {ρ : All Table (Scope A B Θ)} (D : DenOf ρ) (c₂ : Pos) (ad : Admits D (c₂ ⊕ [ ix 0 ]))
+  (seats : ∀ b → Seat (c₂ ⊕ [ ix 0 ]) (hb ρ b)) {K Q : EmissionSet (IE B)} {Hs : Pos → Set} (I : InvAt Hs (c₂ ⊕ [ ix 1 ]) K)
+  (row : ∀ {k e} → hb ρ laneB k e → K k e) (hears : ∀ {k e} → K k e → Unpinned e → hb ρ laneB k e)
+  (mk : ∀ {l e} → Connecting.ConnT c₂ K (TR (Tab n (combined op tk) ρ (c₂ ⊕ [ ix 0 ]))) l e → Q l e)
+  (un : ∀ {l e} → Q l e → Connecting.ConnT c₂ K (TR (Tab n (combined op tk) ρ (c₂ ⊕ [ ix 0 ]))) l e) where
 
   c₀ c₁ : Pos
   c₀ = c₂ ⊕ [ ix 0 ]
   c₁ = c₂ ⊕ [ ix 1 ]
 
   Sh : EmissionSet (IE A)
-  Sh = TR (lookupA (ρ N) (there (there (here refl))))
+  Sh = TR (lookupA ρ (there (there (here refl))))
 
   Cl : EmissionSet (IE B)
-  Cl = TR (lookupA (ρ N) (there (here refl)))
+  Cl = TR (lookupA ρ (there (here refl)))
 
-  open Comb n op tk D c₀ ad N (λ b → Seat.stat (seats b)) (λ b → Seat.one (seats b)) (λ b → Seat.ord (seats b)) public
+  open Comb n op tk D c₀ ad (λ b → Seat.stat (seats b)) (λ b → Seat.one (seats b)) (λ b → Seat.ord (seats b)) public
 
   module Facts (off : ∀ {l e} → K l e → ¬ c₁ ⊑ l) (np : ∀ {k r} → ¬ Wt k (pin r)) (a : Pos) (a-bend : ∀ {l} → K l end → Bend a) where
     private
@@ -156,13 +156,13 @@ module Scanned {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
       hidden _ _ ms i = no-mark (at-mark ms i)
 
       wt-out : ∀ {k v} → Wt k (out v) → Σ (ℕ × Routes) λ z → v ≡ just (inj₂ z)
-      wt-out y with mp-to (Equivalence.to (map-tr (3 + N) n (λ z → just (inj₂ z)) tk watchAt) y)
+      wt-out y with mp-to (Equivalence.to (map-tr (3 + leaves n) (defers n) (λ z → just (inj₂ z)) tk watchAt) y)
       ... | (out z , _ , refl) = z , refl
       ... | (skip , _ , ())
       ... | (pin _ , _ , ())
       ... | (end , _ , ())
 
-      out-of : ∀ {k e} → hb (ρ N) outerB k (out e) → IsMark e
+      out-of : ∀ {k e} → hb ρ outerB k (out e) → IsMark e
       out-of y with mp-to y
       ... | (out x , _ , refl) = opening-mark x
       ... | (skip , _ , ())
@@ -225,7 +225,7 @@ module Scanned {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
         sh-by : ∀ {k e} → Sh k e → By k
         sh-by y = inj₂ (inj₂ (sh-near y))
 
-        hb-by : ∀ b {k e} → hb (ρ N) b k e → By k
+        hb-by : ∀ b {k e} → hb ρ b k e → By k
         hb-by laneB  y = inj₂ (inj₂ (_ , _ , row y , refl))
         hb-by outerB y = let (_ , y′ , _) = mp-to y in sh-by y′
         hb-by closeB y with cl-near y
@@ -274,12 +274,12 @@ module Scanned {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
 
 -- The scan as the flatMap connects it to a source `o`.
 module Showing {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes)) (o : Obs Timeline (IE B ∷ IE A ∷ Θ) (IE B))
-  {ρ : ℕ → All Table (IE B ∷ IE A ∷ Θ)} (D : DenOf ρ) (c₂ : Pos) (ad : Admits D c₂) (N : ℕ)
-  (shS : Seat (c₂ ⊕ [ ix 0 ]) (TR (lookupA (ρ N) (there (here refl))))) (clS : Seat (c₂ ⊕ [ ix 0 ]) (TR (lookupA (ρ N) (here refl)))) where
+  {ρ : All Table (IE B ∷ IE A ∷ Θ)} (D : DenOf ρ) (c₂ : Pos) (ad : Admits D c₂)
+  (shS : Seat (c₂ ⊕ [ ix 0 ]) (TR (lookupA ρ (there (here refl))))) (clS : Seat (c₂ ⊕ [ ix 0 ]) (TR (lookupA ρ (here refl)))) where
 
-  module Fa = HotFacts n o D c₂ (admits-step D ad) N refl
+  module Fa = HotFacts n o D c₂ (admits-step D ad) refl
 
-  seats : ∀ b → Seat (c₂ ⊕ [ ix 0 ]) (hb (bodyρ n o ρ c₂ N) b)
+  seats : ∀ b → Seat (c₂ ⊕ [ ix 0 ]) (hb (bodyρ n o ρ c₂) b)
   seats laneB  = Fa.seat {c₂ ⊕ [ ix 0 ]} (λ zs → part-≺ c₂ {ix 0} {ix 1} zs [] refl)
   seats closeB = clS
   seats outerB = record
@@ -287,12 +287,12 @@ module Showing {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
     ; one  = λ y y′ → Seat.one shS (sh-end y) (sh-end y′)
     ; ord  = λ y y′ z → let (_ , y₀ , _) = mp-to y in Seat.ord shS y₀ (sh-end y′) z }
     where
-      sh-end : ∀ {k} → hb (bodyρ n o ρ c₂ N) outerB k end → TR (lookupA (ρ N) (there (here refl))) k end
+      sh-end : ∀ {k} → hb (bodyρ n o ρ c₂) outerB k end → TR (lookupA ρ (there (here refl))) k end
       sh-end y with mp-to y
       ... | (end , y′ , _)    = y′
       ... | (out _ , _ , ())
       ... | (skip , _ , ())
       ... | (pin _ , _ , ())
 
-  open Scanned n op tk (den-cons (listHot n o D c₂ ad)) c₂ (admits-body n o D c₂ ad) N
+  open Scanned n op tk (den-cons (listHot n o D c₂ ad)) c₂ (admits-body n o D c₂ ad)
     seats Fa.I Fa.row Fa.hears (conn-tr← n o (combined op tk) {ρ} c₂) (conn-tr→ n o (combined op tk) {ρ} c₂) public

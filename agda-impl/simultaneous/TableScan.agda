@@ -12,7 +12,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_; find; lose)
 open import Data.List.Relation.Unary.Any using (any?; here; there)
-open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -33,7 +32,7 @@ open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys)
+open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←)
 open import simultaneous.ListTR using (self-exact)
@@ -138,47 +137,47 @@ private
 -- The record, scanned
 
 module ScanTab {A B : Set} (f : B → A → B) (z : B)
-  {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
+  {P : Table A} {Q : Table (IE A)} {H H* : Pos → Set} {s s* : Pos} (R : Rel P Q H H* s s*) where
 
   module R = Rel R
 
   z* : B × IE B
   z* = z , marked begin
 
-  S* : ℕ → Table (B × IE B)
-  S* N = Scanned (scanIE f) z* (Q N)
+  S* : Table (B × IE B)
+  S* = Scanned (scanIE f) z* Q
 
-  P′ : ℕ → Table B
-  P′ N = Scanned f z (P N)
+  P′ : Table B
+  P′ = Scanned f z P
 
-  Q′ : ℕ → Table (IE B)
-  Q′ N = Mapped proj₂ (S* N)
+  Q′ : Table (IE B)
+  Q′ = Mapped proj₂ S*
 
-  q′← : ∀ {N y e₁} → ScanT (scanIE f) z* (TR (Q N)) y e₁ → TR (Q′ N) y (ev proj₂ e₁)
-  q′← {N} sc = tr-map← proj₂ (S* N) (tr-scan← (scanIE f) z* (Q N) sc)
+  q′← : ∀ {y e₁} → ScanT (scanIE f) z* (TR Q) y e₁ → TR Q′ y (ev proj₂ e₁)
+  q′← sc = tr-map← proj₂ S* (tr-scan← (scanIE f) z* Q sc)
 
-  q′→ : ∀ {N y e} → TR (Q′ N) y e → Σ (Ev (B × IE B)) λ e₁ → ScanT (scanIE f) z* (TR (Q N)) y e₁ × e ≡ ev proj₂ e₁
-  q′→ {N} y with tr-map→ proj₂ (S* N) y
-  ... | e₁ , y₁ , eq = e₁ , tr-scan→ (scanIE f) z* (Q N) y₁ , eq
+  q′→ : ∀ {y e} → TR Q′ y e → Σ (Ev (B × IE B)) λ e₁ → ScanT (scanIE f) z* (TR Q) y e₁ × e ≡ ev proj₂ e₁
+  q′→ y with tr-map→ proj₂ S* y
+  ... | e₁ , y₁ , eq = e₁ , tr-scan→ (scanIE f) z* Q y₁ , eq
 
   -- One cut.
-  module At (N : ℕ) ⦃ _ : OkAt Sp N ⦄ where
+  module At where
     t : EmissionSet A
-    t = TR (P N)
+    t = TR P
 
     u : EmissionSet (IE A)
-    u = TR (Q N)
+    u = TR Q
 
-    module C = Corr (R.corr N)
+    module C = Corr R.corr
 
     φ : Pos → Pos
-    φ = R.φ N
+    φ = R.φ
 
     fu : ∀ {y e e′} → t y e → t y e′ → e ≡ e′
-    fu {y} {e} {e′} = R.func {N} {y} {e} {e′}
+    fu {y} {e} {e′} = R.func {y} {e} {e′}
 
     fu* : ∀ {y e e′} → u y e → u y e′ → e ≡ e′
-    fu* {y} {e} {e′} = R.func* {N} {y} {e} {e′}
+    fu* {y} {e} {e′} = R.func* {y} {e} {e′}
 
     acc-val : ∀ {q b} → Acc f z t q b → Σ A λ a → t q (out a)
     acc-val = AccF.acc-val f z fu
@@ -187,7 +186,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     acc-func = AccF.acc-func f z fu
 
     -- A value is never late.
-    nl-out : ∀ {k a} → t k (out a) → ¬ R.Late N k
+    nl-out : ∀ {k a} → t k (out a) → ¬ R.Late k
     nl-out x lt with C.late-put lt x
     ... | () , _
 
@@ -296,7 +295,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     acc-at : ∀ {k b} → Acc f z t k b → Σ (IE B) λ x → Acc (scanIE f) z* u (φ k) (b , x) × valuesOf x ≡ b ∷ []
     acc-at {k} {b} ac with acc-val ac
     ... | a , x with img-out x
-    ...   | x₀ , y₀ , rd with fold? (scanIE f) z* (Q N) y₀
+    ...   | x₀ , y₀ , rd with fold? (scanIE f) z* Q y₀
     ...     | w , ac* with shown-w ac* y₀ rd
     ...       | sw with proj₂ (acc*→ ac*) sw
     ...         | _ , k″ , eq , ac″ with φ-inj x (proj₂ (acc-val ac″)) eq
@@ -305,7 +304,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
     -- Every elaborated row is scanned; a scanned row is its child's.
     row-to* : ∀ {y e′} → u y e′ → Σ (Ev (B × IE B)) λ e₁ → ScanT (scanIE f) z* u y e₁
-    row-to* y = let (e₁ , sc , _) = row-to (scanIE f) z* (Q N) y in e₁ , sc
+    row-to* y = let (e₁ , sc , _) = row-to (scanIE f) z* Q y in e₁ , sc
 
     shown-back : ∀ {l e′ e₁} → u l e′ → ScanT (scanIE f) z* u l e₁ → Shown (One valuesOf) (ev proj₂ e₁) → Shown (One valuesOf) e′
     shown-back y (sval ac*) sh with unshown-w ac* (proj₂ sh)
@@ -316,7 +315,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
     -- The scanned image of each plain row.
     Imaged′ : Pos → Ev B → Set
-    Imaged′ k e = Σ (Ev (IE B)) λ e″ → TR (Q′ N) (φ k) e″ × M e e″
+    Imaged′ k e = Σ (Ev (IE B)) λ e″ → TR Q′ (φ k) e″ × M e e″
 
     img-val : ∀ {k b} → Acc f z t k b → Imaged′ k (out b)
     img-val ac = let (x , ac* , rd) = acc-at ac in out x , q′← (sval ac*) , m-val rd
@@ -328,8 +327,8 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     img-end (e′ , y , mt) with proj₁ mt tt
     ... | refl = end , q′← (send y) , m-ee
 
-    img-of : ∀ {k e₀ e} → t k e₀ → Unpinned e₀ → C.Imaged k e₀ → TR (P′ N) k e → Imaged′ k e
-    img-of x₀ u₀ im x with tr-scan→ f z (P N) x
+    img-of : ∀ {k e₀ e} → t k e₀ → Unpinned e₀ → C.Imaged k e₀ → TR P′ k e → Imaged′ k e
+    img-of x₀ u₀ im x with tr-scan→ f z P x
     ... | sval ac   = img-val ac
     ... | sstep xs with fu x₀ xs
     ...   | refl = img-skip im
@@ -338,22 +337,22 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     img-of x₀ u₀ im x | spin xp with fu x₀ xp
     ... | refl = ⊥-elim u₀
 
-    back-row : ∀ {k e} → TR (P′ N) k e → Unpinned e → Σ (Ev A) λ e₀ → t k e₀ × Unpinned e₀
-    back-row x un with tr-scan→ f z (P N) x
+    back-row : ∀ {k e} → TR P′ k e → Unpinned e → Σ (Ev A) λ e₀ → t k e₀ × Unpinned e₀
+    back-row x un with tr-scan→ f z P x
     ... | sval ac = let (_ , x₀) = acc-val ac in _ , x₀ , tt
     ... | sstep x₀ = _ , x₀ , tt
     ... | send x₀  = _ , x₀ , tt
     ... | spin _   = ⊥-elim un
 
-    fwd-row : ∀ {k e₀} → t k e₀ → Unpinned e₀ → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e
-    fwd-row {e₀ = out a} x un = let (b , ac) = fold? f z (P N) x in out b , tr-scan← f z (P N) (sval ac) , tt
-    fwd-row {e₀ = skip}  x un = skip , tr-scan← f z (P N) (sstep x) , tt
-    fwd-row {e₀ = end}   x un = end , tr-scan← f z (P N) (send x) , tt
+    fwd-row : ∀ {k e₀} → t k e₀ → Unpinned e₀ → Σ (Ev B) λ e → TR P′ k e × Unpinned e
+    fwd-row {e₀ = out a} x un = let (b , ac) = fold? f z P x in out b , tr-scan← f z P (sval ac) , tt
+    fwd-row {e₀ = skip}  x un = skip , tr-scan← f z P (sstep x) , tt
+    fwd-row {e₀ = end}   x un = end , tr-scan← f z P (send x) , tt
     fwd-row {e₀ = pin r} x un = ⊥-elim un
 
     Homed′ : Pos → Set
     Homed′ k = instantOf k ≡ instantOf s
-             ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR (P′ N) k₀ e₀ × Unpinned e₀ × ¬ R.Late N k₀ × Imaged′ k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
+             ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR P′ k₀ e₀ × Unpinned e₀ × ¬ R.Late k₀ × Imaged′ k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
 
     homed→ : ∀ {k} → C.Homed k → Homed′ k
     homed→ (inj₁ e) = inj₁ e
@@ -361,19 +360,19 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
       let (e , x′ , un′) = fwd-row x un in inj₂ (k₀ , e , x′ , un′ , nl , img-of x un im x′ , lt , ie)
 
     PutAt′ : Pos → Set
-    PutAt′ k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q′ N) l e′ × R.Put N k l) × Homed′ k
+    PutAt′ k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR Q′ l e′ × R.Put k l) × Homed′ k
 
     put→ : ∀ {k} → C.PutAt k → PutAt′ k
     put→ ((l , e′ , y , pl) , h) = let (e₁ , sc) = row-to* y in (l , ev proj₂ e₁ , q′← sc , pl) , homed→ h
 
     Leads′ : Pos → Set
-    Leads′ k = ∀ {k′ e′} → TR (P′ N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
+    Leads′ k = ∀ {k′ e′} → TR P′ k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
 
     leads→ : ∀ {k} → C.Leads k → Leads′ k
     leads→ ld x′ un′ ie′ = let (_ , x₀ , u₀) = back-row x′ un′ in ld x₀ u₀ ie′
 
-    row→′ : ∀ {k e} → TR (P′ N) k e → Unpinned e → (Imaged′ k e × ¬ R.Late N k) ⊎ (e ≡ skip × R.Late N k × PutAt′ k)
-    row→′ x un with tr-scan→ f z (P N) x
+    row→′ : ∀ {k e} → TR P′ k e → Unpinned e → (Imaged′ k e × ¬ R.Late k) ⊎ (e ≡ skip × R.Late k × PutAt′ k)
+    row→′ x un with tr-scan→ f z P x
     ... | sval ac = inj₁ (img-val ac , nl-out (proj₂ (acc-val ac)))
     ... | sstep xs with C.row→ xs tt
     ...   | inj₁ (im , nl) = inj₁ (img-skip im , nl)
@@ -383,8 +382,8 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     ... | inj₂ (() , _)
     row→′ x un | spin _ = ⊥-elim un
 
-    late-put′ : ∀ {k e} → R.Late N k → TR (P′ N) k e → e ≡ skip × PutAt′ k
-    late-put′ lt x with tr-scan→ f z (P N) x
+    late-put′ : ∀ {k e} → R.Late k → TR P′ k e → e ≡ skip × PutAt′ k
+    late-put′ lt x with tr-scan→ f z P x
     ... | sval ac = ⊥-elim (nl-out (proj₂ (acc-val ac)) lt)
     ... | sstep xs with C.late-put lt xs
     ...   | _ , pa = refl , put→ pa
@@ -394,32 +393,32 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     ... | () , _
 
     PinAt′ : Pos → Pos → Set
-    PinAt′ k p = (Σ Pos λ l → Σ Pos λ p′ → TR (Q′ N) l (pin p′) × R.Put N k l
-                   × (∀ {k₀ b} → TR (P′ N) k₀ (out b) → φ k₀ ≺ p′ → k₀ ≺ p))
+    PinAt′ k p = (Σ Pos λ l → Σ Pos λ p′ → TR Q′ l (pin p′) × R.Put k l
+                   × (∀ {k₀ b} → TR P′ k₀ (out b) → φ k₀ ≺ p′ → k₀ ≺ p))
                × Homed′ k
 
-    pin→′ : ∀ {k p} → TR (P′ N) k (pin p) → PinAt′ k p
-    pin→′ x with tr-scan→ f z (P N) x
+    pin→′ : ∀ {k p} → TR P′ k (pin p) → PinAt′ k p
+    pin→′ x with tr-scan→ f z P x
     ... | spin xp with C.pin→ xp
     ...   | (l , p′ , y , pl , past) , h =
-      (l , p′ , q′← (spin y) , pl , λ x′ lt → past (proj₂ (acc-val (sval-inv f z (tr-scan→ f z (P N) x′)))) lt) , homed→ h
+      (l , p′ , q′← (spin y) , pl , λ x′ lt → past (proj₂ (acc-val (sval-inv f z (tr-scan→ f z P x′)))) lt) , homed→ h
 
-    put-before′ : ∀ {k l k′ e′} → TR (P′ N) k skip → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ φ k′
-    put-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
+    put-before′ : ∀ {k l k′ e′} → TR P′ k skip → R.Put k l → TR P′ k′ e′ → Unpinned e′ → ¬ R.Late k′ → k ≺ k′ → l ≼ φ k′
+    put-before′ x pl x′ un′ nl′ lt with tr-scan→ f z P x
     ... | sstep xs = let (_ , x₀ , u₀) = back-row x′ un′ in C.put-before xs pl x₀ u₀ nl′ lt
 
-    pin-before′ : ∀ {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ φ k′
-    pin-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
+    pin-before′ : ∀ {k p l k′ e′} → TR P′ k (pin p) → R.Put k l → TR P′ k′ e′ → Unpinned e′ → ¬ R.Late k′ → k ≺ k′ → l ≼ φ k′
+    pin-before′ x pl x′ un′ nl′ lt with tr-scan→ f z P x
     ... | spin xp = let (_ , x₀ , u₀) = back-row x′ un′ in C.pin-before xp pl x₀ u₀ nl′ lt
 
-    shown←′ : ∀ {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
-            → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ k × TR (P′ N) k e × Unpinned e × ¬ R.Late N k × M e e′
-    shown←′ y sh with q′→ {N} y
+    shown←′ : ∀ {l e′} → TR Q′ l e′ → Shown (One valuesOf) e′
+            → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ k × TR P′ k e × Unpinned e × ¬ R.Late k × M e e′
+    shown←′ y sh with q′→ y
     ... | out w , sval ac* , refl with proj₂ (acc*→ ac*) (proj₂ sh)
-    ...   | refl , k , eq , ac = k , out (proj₁ w) , eq , tr-scan← f z (P N) (sval ac) , tt , nl-out (proj₂ (acc-val ac)) , m-val (proj₂ sh)
+    ...   | refl , k , eq , ac = k , out (proj₁ w) , eq , tr-scan← f z P (sval ac) , tt , nl-out (proj₂ (acc-val ac)) , m-val (proj₂ sh)
     shown←′ y sh | end , send xe , refl with C.shown← xe tt
     ... | k , e , eq , x , un , nl , mt with ends un mt
-    ...   | refl = k , end , eq , tr-scan← f z (P N) (send x) , tt , nl , m-ee
+    ...   | refl = k , end , eq , tr-scan← f z P (send x) , tt , nl , m-ee
 
     leadsOr : ∀ {k m} → φ k ≼ m ⊎ C.Leads k → φ k ≼ m ⊎ Leads′ k
     leadsOr (inj₁ le) = inj₁ le
@@ -428,31 +427,31 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     row-of* : ∀ {y e₁} → ScanT (scanIE f) z* u y e₁ → Σ (Ev (IE A)) (u y)
     row-of* = row-of (scanIE f) z*
 
-    place′ : ∀ {m e′} → TR (Q′ N) m e′ → Live (TR (Q′ N)) m
-           → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P′ N) k e × Unpinned e × ¬ R.Late N k × Imaged′ k e × (φ k ≼ m ⊎ Leads′ k) × instantOf (φ k) ≡ instantOf m) ⊎ R.Hd N m
-    place′ {m} y lv with q′→ {N} y
+    place′ : ∀ {m e′} → TR Q′ m e′ → Live (TR Q′) m
+           → (instantOf m ≡ instantOf s* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR P′ k e × Unpinned e × ¬ R.Late k × Imaged′ k e × (φ k ≼ m ⊎ Leads′ k) × instantOf (φ k) ≡ instantOf m) ⊎ R.Hd m
+    place′ {m} y lv with q′→ y
     ... | e₁ , sc , _ with C.place (proj₂ (row-of* sc)) (λ xe → lv (q′← (send xe)))
     ...   | inj₂ h = inj₂ h
     ...   | inj₁ (inj₁ e) = inj₁ (inj₁ e)
     ...   | inj₁ (inj₂ (k , e₀ , x , un , nl , im , le , ie)) =
       let (e , x′ , un′) = fwd-row x un in inj₁ (inj₂ (k , e , x′ , un′ , nl , img-of x un im x′ , leadsOr {k} {m} le , ie))
 
-    corr′ : Corr s s* φ (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
+    corr′ : Corr s s* φ R.Put R.Late R.Hd (TR P′) (TR Q′)
     corr′ = record
       { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
       ; mono = λ x x′ un un′ nl nl′ lt → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.mono x₀ x₁ u₀ u₁ nl nl′ lt
       ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.inst x₀ x₁ u₀ u₁ nl nl′
       ; home = λ x un nl → let (_ , x₀ , u₀) = back-row x un in C.home x₀ u₀ nl }
 
-  rel′ : Side P′ s → Side Q′ s* → Rel Sp P′ Q′ H H* s s*
+  rel′ : Side P′ s → Side Q′ s* → Rel P′ Q′ H H* s s*
   rel′ Sd Sd* = record
-    { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = λ N → At.corr′ N
-    ; side = Sd ; side* = Sd* ; over = λ N → R.over N
-    ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.after-φ x₀ u₀ nl }
+    { φ = R.φ ; Put = R.Put ; Late = R.Late ; Hd = R.Hd ; corr = At.corr′
+    ; side = Sd ; side* = Sd* ; over = R.over
+    ; after-φ = λ x un nl → let (_ , x₀ , u₀) = At.back-row x un in R.after-φ x₀ u₀ nl }
 
-scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
-         → Side (λ N → scanRows f z (P N)) s
-         → Side (λ N → Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) (Q N))) s*
-         → Rel Sp (λ N → scanRows f z (P N))
-               (λ N → Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) (Q N))) H H* s s*
+scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s*} → Rel P Q H H* s s*
+         → Side (scanRows f z P) s
+         → Side (Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) Q)) s*
+         → Rel (scanRows f z P)
+               (Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) Q)) H H* s s*
 scan-tab f z R = ScanTab.rel′ f z R

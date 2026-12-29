@@ -91,29 +91,28 @@ in-inst? k₀ k end with instantOf k ≟ⁱ instantOf k₀
 
 
 -- A listed table's end, decided.
-module _ where
-  -- An end row among rows, at or before `c`, holding `P`.
-  endRows? : ∀ {X : Set} (P : Pos → Set) → (∀ k → Dec (P k)) → (rs : List (Tb.Row X)) → ∀ c
-           → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ rs × P c₀ × c₀ ≼ c)
-  endRows? P P? [] c = no (λ { (_ , () , _) })
-  endRows? {X} P P? ((k , e) ∷ rs) c with endRows? P P? rs c
-  ... | yes (c₀ , m , pc , le) = yes (c₀ , there m , pc , le)
-  ... | no nr = hd e (P? k) (T? (c <ᵖ k))
-    where
-      hd : ∀ (e′ : Ev X) → Dec (P k) → Dec (c ≺ k) → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ ((k , e′) ∷ rs) × P c₀ × c₀ ≼ c)
-      hd end (yes pk) (no nck) = yes (k , here refl , pk , nck)
-      hd end (no npk) _ = no (λ { (_ , here refl , pk , _) → npk pk ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
-      hd end (yes _) (yes ck) = no (λ { (_ , here refl , _ , le) → le ck ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
-      hd (out _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
-      hd skip    _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
-      hd (pin _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+-- An end row among rows, at or before `c`, holding `P`.
+endRows? : ∀ {X : Set} (P : Pos → Set) → (∀ k → Dec (P k)) → (rs : List (Tb.Row X)) → ∀ c
+         → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ rs × P c₀ × c₀ ≼ c)
+endRows? P P? [] c = no (λ { (_ , () , _) })
+endRows? {X} P P? ((k , e) ∷ rs) c with endRows? P P? rs c
+... | yes (c₀ , m , pc , le) = yes (c₀ , there m , pc , le)
+... | no nr = hd e (P? k) (T? (c <ᵖ k))
+  where
+    hd : ∀ (e′ : Ev X) → Dec (P k) → Dec (c ≺ k) → Dec (Σ Pos λ c₀ → (c₀ , end) ∈ ((k , e′) ∷ rs) × P c₀ × c₀ ≼ c)
+    hd end (yes pk) (no nck) = yes (k , here refl , pk , nck)
+    hd end (no npk) _ = no (λ { (_ , here refl , pk , _) → npk pk ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+    hd end (yes _) (yes ck) = no (λ { (_ , here refl , _ , le) → le ck ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+    hd (out _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+    hd skip    _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
+    hd (pin _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
 
-  -- An end of a listed table, at or before `c`, holding `P`.
-  endedP? : ∀ {X : Set} (m : Table X) (P : Pos → Set) → (∀ k → Dec (P k)) → ∀ c
-          → Dec (Σ Pos λ c₀ → (TR m c₀ end × P c₀) × c₀ ≼ c)
-  endedP? L P P? c with endRows? P P? L c
-  ... | yes (c₀ , m , pc , le) = yes (c₀ , (m , pc) , le)
-  ... | no nr = no (λ { (c₀ , (m , pc) , le) → nr (c₀ , m , pc , le) })
+-- An end of a listed table, at or before `c`, holding `P`.
+endedP? : ∀ {X : Set} (m : Table X) (P : Pos → Set) → (∀ k → Dec (P k)) → ∀ c
+        → Dec (Σ Pos λ c₀ → (TR m c₀ end × P c₀) × c₀ ≼ c)
+endedP? L P P? c with endRows? P P? L c
+... | yes (c₀ , m , pc , le) = yes (c₀ , (m , pc) , le)
+... | no nr = no (λ { (c₀ , (m , pc) , le) → nr (c₀ , m , pc , le) })
 
 
 module PlaceBy {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late : Pos → Set)

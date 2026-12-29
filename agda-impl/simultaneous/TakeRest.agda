@@ -18,7 +18,6 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -36,9 +35,9 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.PosUnder using (past-child)
 open import simultaneous.OwnRows using (Own)
-open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
+open import simultaneous.TableCorr using (Side; Rel; module Rel)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableDen using (Maps; AlignedAt; alignedAt-⊕)
+open import simultaneous.TableDen using (Maps; Aligned; aligned-⊕)
 open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ; shownᵇ; asRow; asPut; asRead; asRoot; ns-ix; NoSub; lane-up; ψ)
 open import simultaneous.PosDown using (down; pl-sub*; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -76,7 +75,7 @@ lab-sub (inj₂ refl) ()
 -- TWO ROWS UNDER ONE VALUE, one seen from whatever subscribes under the
 -- other: ordered by their labels on both sides, in one instant, under the
 -- same lanes and creators, which each sees as the other does.
-module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
+module _ {Γ} {Ψ : Maps Γ} {ρ : All Table Γ} where
 
   sib-twin : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Twin (o ⊕ [ l ]) (o* ⊕ [ l ]) (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
   sib-twin {o} {o*} {l} {l′} a b ne =
@@ -84,8 +83,8 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
     , mk⇔ (λ _ → trans (inst-⊕ o* _) (sym (inst-⊕ o* _))) (λ _ → trans (inst-⊕ o _) (sym (inst-⊕ o _)))
     , two-off o ne , two-off o (λ e → ne (sym e)) , two-off o* ne , two-off o* (λ e → ne (sym e))
 
-  sibling : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Linked o o* → (∀ m ms m* ms* → Seated Ψ ρ N (o ⊕ˡ (m ∷ ms)) (o* ⊕ˡ (m* ∷ ms*)))
-          → ∀ zs zs* → Fair Ψ ρ N ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRow (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
+  sibling : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Linked o o* → (∀ m ms m* ms* → Seated Ψ ρ (o ⊕ˡ (m ∷ ms)) (o* ⊕ˡ (m* ∷ ms*)))
+          → ∀ zs zs* → Fair Ψ ρ ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRow (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
   sibling {o} {o*} {l} {l′} a b ne lk st zs zs* =
     fair (ord-down {asRow} {o ⊕ [ l′ ]} {o* ⊕ [ l′ ]} {o ⊕ [ l ]} {o* ⊕ [ l ]} zs zs* (sib-twin {o} {o*} b a (λ e → ne (sym e))))
       (linked-l* (linked-r* lk [ l′ ]) [ l′ ]) (clears s′) (seat-lanes s′) rf
@@ -94,14 +93,14 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
       s  = st l zs l zs*
       s′ = st l′ [] l′ []
 
-      rf : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → o ⊕ [ l′ ] ≡ h ⊕ˡ (sub x ∷ ys) → o* ⊕ [ l′ ] ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*)
-         → Fair Ψ ρ N ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRead x x*
-      rf i {h} {x} {ys} {x*} {ys*} lv e e* with lane-up o [ l′ ] {h} {x} {ys} (lab-ns b) e | lane-up o* [ l′ ] {ψ (Ψ i N) h} {x*} {ys*} (lab-ns b) e*
+      rf : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ i h → o ⊕ [ l′ ] ≡ h ⊕ˡ (sub x ∷ ys) → o* ⊕ [ l′ ] ≡ ψ (Ψ i) h ⊕ˡ (sub x* ∷ ys*)
+         → Fair Ψ ρ ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRead x x*
+      rf i {h} {x} {ys} {x*} {ys*} lv e e* with lane-up o [ l′ ] {h} {x} {ys} (lab-ns b) e | lane-up o* [ l′ ] {ψ (Ψ i) h} {x*} {ys*} (lab-ns b) e*
       ... | ws , w | ws* , w* = seat-at s i {h} {x} {ws ++ (l ∷ zs)} {x*} {ws* ++ (l ∷ zs*)} lv
-                                  (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i N) h} {x*} {ws*} (l ∷ zs*) w*)
+                                  (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i) h} {x*} {ws*} (l ∷ zs*) w*)
 
-module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {p p* Sp}
-  (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) p) (S* : Side (Taken i (passes q) Q) p*) (Rs : Rest Ψ ρ R) where
+module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : All Table Γ} {P : Table A} {Q : Table (IE A)} {H H* : Pos → Set} {p p*}
+  (R : Rel P Q H H* p p*) (S : Side (Taken i q P) p) (S* : Side (Taken i (passes q) Q) p*) (Rs : Rest Ψ ρ R) where
 
   module Tt = TakeRows i q R
   open Tt using (φ′; old; new; module K₀; from; from*)
@@ -111,76 +110,76 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
 
   -- WHERE A LIVE ROW COMES FROM: a kept row's own, a made one's failing
   -- value, its image down the same walk.
-  data Base (N : ℕ) (k : Pos) (e : Ev A) : Pos → List Label → Set where
-    kept : TR (P N) k e → Unpinned e → ¬ R.Late N k → ¬ K₀.W.Failed N k → K₀.O.NoFail N k → φ′ N k ≡ R.φ N k → Base N k e k []
-    made : ∀ {o a l} → TR (P N) o (out a) → T (not (q a)) → ¬ K₀.W.Failed N o → Lab l → k ≡ o ⊕ [ l ] → φ′ N k ≡ R.φ N o ⊕ [ l ] → Base N k e o [ l ]
+  data Base (k : Pos) (e : Ev A) : Pos → List Label → Set where
+    kept : TR P k e → Unpinned e → ¬ R.Late k → ¬ K₀.W.Failed k → K₀.O.NoFail k → φ′ k ≡ R.φ k → Base k e k []
+    made : ∀ {o a l} → TR P o (out a) → T (not (q a)) → ¬ K₀.W.Failed o → Lab l → k ≡ o ⊕ [ l ] → φ′ k ≡ R.φ o ⊕ [ l ] → Base k e o [ l ]
 
-  base : ∀ N {k e} → TR (Tt.P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → Σ Pos λ b → Σ (List Label) (Base N k e b)
-  base N x un nl with K₀.O.kind N (from {N} x) un
-  ... | K₀.O.kept xk nF nf = _ , [] , kept xk un (K₀.nl-kept N xk nl) nF nf (old N xk)
-  ... | K₀.O.made xo nk nF (l , refl , m) = _ , [ l ] , made xo nk nF (K₀.Tp.made-lab N m) refl (new N xo nk (K₀.Tp.made-lab N m))
+  base : ∀ {k e} → TR Tt.P′ k e → Unpinned e → ¬ K₀.Late′ k → Σ Pos λ b → Σ (List Label) (Base k e b)
+  base x un nl with K₀.O.kind (from x) un
+  ... | K₀.O.kept xk nF nf = _ , [] , kept xk un (K₀.nl-kept xk nl) nF nf (old xk)
+  ... | K₀.O.made xo nk nF (l , refl , m) = _ , [ l ] , made xo nk nF (K₀.Tp.made-lab m) refl (new xo nk (K₀.Tp.made-lab m))
 
-  record Live′ (N : ℕ) (k b : Pos) (zs : List Label) : Set where
+  record Live′ (k b : Pos) (zs : List Label) : Set where
     constructor live
     field
       {ev} : Ev A
-      row  : TR (P N) b ev
+      row  : TR P b ev
       un   : Unpinned ev
-      nl   : ¬ R.Late N b
+      nl   : ¬ R.Late b
       eq   : k ≡ b ⊕ˡ zs
-      eq*  : φ′ N k ≡ R.φ N b ⊕ˡ zs
+      eq*  : φ′ k ≡ R.φ b ⊕ˡ zs
 
-  nl-out : ∀ N ⦃ _ : OkAt Sp N ⦄ {o a} → TR (P N) o (out a) → ¬ R.Late N o
-  nl-out N = TakeTab.K.nl-out i q R N
+  nl-out : ∀ {o a} → TR P o (out a) → ¬ R.Late o
+  nl-out = TakeTab.K.nl-out i q R
 
-  lv : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e b zs} → Base N k e b zs → Live′ N k b zs
-  lv N (kept x un nl _ _ eq*)       = live x un nl refl eq*
-  lv N (made x _ _ _ eq eq*)      = live x tt (nl-out N x) eq eq*
+  lv : ∀ {k e b zs} → Base k e b zs → Live′ k b zs
+  lv (kept x un nl _ _ eq*)       = live x un nl refl eq*
+  lv (made x _ _ _ eq eq*)      = live x tt (nl-out x) eq eq*
 
   -- A fact of the row a live one comes from, down its walk.
-  at : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} (F : Pos → Pos → Set₁) → TR (Tt.P′ N) k e → Unpinned e → ¬ K₀.Late′ N k
-     → (∀ {b e₀} zs → TR (P N) b e₀ → Unpinned e₀ → ¬ R.Late N b → F (b ⊕ˡ zs) (R.φ N b ⊕ˡ zs)) → F k (φ′ N k)
-  at N F x un nl f with base N x un nl
-  ... | b , zs , B with lv N B
+  at : ∀ {k e} (F : Pos → Pos → Set₁) → TR Tt.P′ k e → Unpinned e → ¬ K₀.Late′ k
+     → (∀ {b e₀} zs → TR P b e₀ → Unpinned e₀ → ¬ R.Late b → F (b ⊕ˡ zs) (R.φ b ⊕ˡ zs)) → F k (φ′ k)
+  at F x un nl f with base x un nl
+  ... | b , zs , B with lv B
   ...   | live y un′ nl′ eq eq* = subst₂ F (sym eq) (sym eq*) (f zs y un′ nl′)
 
   -- One row's event.
-  one : ∀ {N k e e′} → TR (P N) k e → TR (P N) k e′ → e ≡ e′
-  one {N} = R.func {N}
+  one : ∀ {k e e′} → TR P k e → TR P k e′ → e ≡ e′
+  one = R.func
 
   -- A take's row at a source row is that row.
-  self-row : ∀ {N k e e₀} → TR (Tt.P′ N) k e → TR (P N) k e₀ → TR (P N) k e
-  self-row {N} x x₀ with K₀.O.from N (from {N} x)
+  self-row : ∀ {k e e₀} → TR Tt.P′ k e → TR P k e₀ → TR P k e
+  self-row x x₀ with K₀.O.from (from x)
   ... | K₀.O.self x′ _ = x′
-  ... | K₀.O.new xo _ _ (_ , refl , _) = ⊥-elim (R.flat {N} xo x₀)
+  ... | K₀.O.new xo _ _ (_ , refl , _) = ⊥-elim (R.flat xo x₀)
 
-  self-pin : ∀ {N k r} → TR (Tt.P′ N) k (pin r) → TR (P N) k (pin r) × ¬ K₀.W.Failed N r
-  self-pin {N} x with from {N} x
+  self-pin : ∀ {k r} → TR Tt.P′ k (pin r) → TR P k (pin r) × ¬ K₀.W.Failed r
+  self-pin x with from x
   ... | K₀.W.left xk nF _ = xk , nF
 
-  self-pin* : ∀ {N l r} → TR (Tt.Q′ N) l (pin r) → TR (Q N) l (pin r)
-  self-pin* {N} y with from* {N} y
+  self-pin* : ∀ {l r} → TR Tt.Q′ l (pin r) → TR Q l (pin r)
+  self-pin* y with from* y
   ... | K₀.W*.left yl _ _ = yl
 
-  put-row : ∀ {N k l} → K₀.Put′ N k l → Σ (Ev A) (TR (P N) k)
+  put-row : ∀ {k l} → K₀.Put′ k l → Σ (Ev A) (TR P k)
   put-row (K₀.stays x _ _ _ _ _)    = _ , x
   put-row (K₀.moves x _ _ _ _ _ _)  = _ , x
   put-row (K₀.outlives x _ _ _ _ _) = _ , x
 
   -- A placement, down a walk from its source's.
-  record Down (N : ℕ) (k l : Pos) : Set where
+  record Down (k l : Pos) : Set where
     constructor dn
     field
       {l₀}  : Pos
       ws    : List Label
       {e₀}  : Ev A
       {e*}  : Ev (IE A)
-      row   : TR (P N) k e₀
-      put   : R.Put N k l₀
-      row*  : TR (Q N) l₀ e*
+      row   : TR P k e₀
+      put   : R.Put k l₀
+      row*  : TR Q l₀ e*
       walk  : l ≡ l₀ ⊕ˡ ws
 
-  put-dn : ∀ {N k l} → K₀.Put′ N k l → Down N k l
+  put-dn : ∀ {k l} → K₀.Put′ k l → Down k l
   put-dn (K₀.stays x _ pl y _ _)       = dn [] x pl y refl
   put-dn (K₀.moves x _ pl y _ _ eq)    = dn [ lab i ] x pl y eq
   put-dn (K₀.outlives x _ _ pl y _)    = dn [] x pl y refl
@@ -194,236 +193,236 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
 
   -- A row before one under a failing value, and not that value, lies
   -- before the value.
-  before-base : ∀ {N k e o a l} → TR (P N) k e → TR (P N) o (out a) → ¬ k ≡ o → k ≺ (o ⊕ [ l ]) → k ≺ o
-  before-base {N} {k} {o = o} {l = l} x xo ne lt with ≼-or-≻ o k
+  before-base : ∀ {k e o a l} → TR P k e → TR P o (out a) → ¬ k ≡ o → k ≺ (o ⊕ [ l ]) → k ≺ o
+  before-base {k} {o = o} {l = l} x xo ne lt with ≼-or-≻ o k
   ... | inj₂ h = h
   ... | inj₁ le with ≼-split {o} {k} le
   ...   | inj₂ refl = ⊥-elim (ne refl)
   ...   | inj₁ ok   = ⊥-elim (≺-absurd {k} {o ⊕ [ l ]} lt (past-child l ok (flat-off xo x (λ e → ne (sym e)))))
     where
-      flat-off : ∀ {y y′ e e′} → TR (P N) y e → TR (P N) y′ e′ → ¬ y ≡ y′ → ¬ y ⊑ y′
+      flat-off : ∀ {y y′ e e′} → TR P y e → TR P y′ e′ → ¬ y ≡ y′ → ¬ y ⊑ y′
       flat-off {y} z z′ n ([] , eq)     = n (sym (trans eq (⊕-identityʳ y)))
-      flat-off     z z′ n (_ ∷ _ , refl) = R.flat {N} z z′
+      flat-off     z z′ n (_ ∷ _ , refl) = R.flat z z′
 
-  apart′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k k′ e e′} → TR (Tt.P′ N) k e → TR (Tt.P′ N) k′ e′ → Unpinned e → Unpinned e′ → ¬ K₀.Late′ N k → ¬ K₀.Late′ N k′ → ¬ k ≡ k′
-         → ¬ φ′ N k ⊑ φ′ N k′
-  apart′ N {k} {k′} x x′ un un′ nl nl′ ne = go (base N x un nl) (base N x′ un′ nl′)
+  apart′ : ∀ {k k′ e e′} → TR Tt.P′ k e → TR Tt.P′ k′ e′ → Unpinned e → Unpinned e′ → ¬ K₀.Late′ k → ¬ K₀.Late′ k′ → ¬ k ≡ k′
+         → ¬ φ′ k ⊑ φ′ k′
+  apart′ {k} {k′} x x′ un un′ nl nl′ ne = go (base x un nl) (base x′ un′ nl′)
     where
-      go : (Σ Pos λ b → Σ (List Label) (Base N k _ b)) → (Σ Pos λ b → Σ (List Label) (Base N k′ _ b)) → ¬ φ′ N k ⊑ φ′ N k′
+      go : (Σ Pos λ b → Σ (List Label) (Base k _ b)) → (Σ Pos λ b → Σ (List Label) (Base k′ _ b)) → ¬ φ′ k ⊑ φ′ k′
       go (b , zs , B) (b′ , zs′ , B′) = by (pos≟ b b′)
         where
-          V  = lv N B
-          V′ = lv N B′
-          by : Dec (b ≡ b′) → ¬ φ′ N k ⊑ φ′ N k′
+          V  = lv B
+          V′ = lv B′
+          by : Dec (b ≡ b′) → ¬ φ′ k ⊑ φ′ k′
           by (no nb) = subst₂ (λ u v → ¬ u ⊑ v) (sym (Live′.eq* V)) (sym (Live′.eq* V′))
-            (apart-ext zs zs′ (RA.apart N (Live′.row V) (Live′.row V′) (Live′.un V) (Live′.un V′) (Live′.nl V) (Live′.nl V′) nb)
-              (RA.apart N (Live′.row V′) (Live′.row V) (Live′.un V′) (Live′.un V) (Live′.nl V′) (Live′.nl V) (λ e → nb (sym e))))
+            (apart-ext zs zs′ (RA.apart (Live′.row V) (Live′.row V′) (Live′.un V) (Live′.un V′) (Live′.nl V) (Live′.nl V′) nb)
+              (RA.apart (Live′.row V′) (Live′.row V) (Live′.un V′) (Live′.un V) (Live′.nl V′) (Live′.nl V) (λ e → nb (sym e))))
           by (yes refl) = same B B′
             where
-              same : ∀ {zs zs′} → Base N k _ b zs → Base N k′ _ b zs′ → ¬ φ′ N k ⊑ φ′ N k′
+              same : ∀ {zs zs′} → Base k _ b zs → Base k′ _ b zs′ → ¬ φ′ k ⊑ φ′ k′
               same (kept _ _ _ _ _ _) (kept _ _ _ _ _ _) = ⊥-elim (ne refl)
               same (kept _ _ _ _ nf _) (made xo nk _ _ _ _) = ⊥-elim (T-no nk (nf xo))
               same (made xo nk _ _ _ _) (kept _ _ _ _ nf _) = ⊥-elim (T-no nk (nf xo))
-              same (made _ _ _ a refl eq) (made _ _ _ a′ refl eq′) = subst₂ (λ u v → ¬ u ⊑ v) (sym eq) (sym eq′) (two-off (R.φ N b) (row-≡ a a′ ne))
+              same (made _ _ _ a refl eq) (made _ _ _ a′ refl eq′) = subst₂ (λ u v → ¬ u ⊑ v) (sym eq) (sym eq′) (two-off (R.φ b) (row-≡ a a′ ne))
 
   -- A PLACEMENT AGAINST A LATER ROW'S IMAGE: on it, or not over it.
-  put-apart′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Tt.P′ N) k e → K₀.Put′ N k l → TR (Tt.P′ N) k′ e′ → Unpinned e′ → ¬ K₀.Late′ N k′ → k ≺ k′
-             → ¬ l ⊑ φ′ N k′ ⊎ l ≡ φ′ N k′
-  put-apart′ N {k} {e} {l} {k′} x pu x′ un nl lt with base N x′ un nl
+  put-apart′ : ∀ {k e l k′ e′} → TR Tt.P′ k e → K₀.Put′ k l → TR Tt.P′ k′ e′ → Unpinned e′ → ¬ K₀.Late′ k′ → k ≺ k′
+             → ¬ l ⊑ φ′ k′ ⊎ l ≡ φ′ k′
+  put-apart′ {k} {e} {l} {k′} x pu x′ un nl lt with base x′ un nl
   ... | b , _ , kept xb un′ nl′ _ _ eq* = subst (λ v → ¬ l ⊑ v ⊎ l ≡ v) (sym eq*) (on pu)
     where
-      on : K₀.Put′ N k l → ¬ l ⊑ R.φ N b ⊎ l ≡ R.φ N b
-      on (K₀.stays y _ pl _ _ _)    = RA.put-apart N y pl xb un′ nl′ lt
-      on (K₀.outlives y _ _ pl _ _) = RA.put-apart N y pl xb un′ nl′ lt
-      on (K₀.moves {y = y₀} y _ pl _ _ _ refl) with RA.put-apart N y pl xb un′ nl′ lt
+      on : K₀.Put′ k l → ¬ l ⊑ R.φ b ⊎ l ≡ R.φ b
+      on (K₀.stays y _ pl _ _ _)    = RA.put-apart y pl xb un′ nl′ lt
+      on (K₀.outlives y _ _ pl _ _) = RA.put-apart y pl xb un′ nl′ lt
+      on (K₀.moves {y = y₀} y _ pl _ _ _ refl) with RA.put-apart y pl xb un′ nl′ lt
       ... | inj₁ na = inj₁ (λ h → na (up-⊑ h))
         where
-          up-⊑ : (y₀ ⊕ [ lab i ]) ⊑ R.φ N b → y₀ ⊑ R.φ N b
+          up-⊑ : (y₀ ⊕ [ lab i ]) ⊑ R.φ b → y₀ ⊑ R.φ b
           up-⊑ = ⊑ˡ-up [ lab i ]
       ... | inj₂ refl = inj₁ (lt-up (≺-ext y₀ []))
   ... | b , _ , made {l = l₀} xb nk nFb a refl eq* = subst (λ v → ¬ l ⊑ v ⊎ l ≡ v) (sym eq*) (on (proj₂ (put-row pu)) pu)
     where
       -- a placement's row is no failing value
-      nb : ∀ {e₀} → TR (P N) k e₀ → ¬ k ≡ b
-      nb xk refl with K₀.O.from N (from {N} x)
-      ... | K₀.O.self x₀ ok = T-no nk (ok (one {N} x₀ xb))
-      ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat {N} xo xk
+      nb : ∀ {e₀} → TR P k e₀ → ¬ k ≡ b
+      nb xk refl with K₀.O.from (from x)
+      ... | K₀.O.self x₀ ok = T-no nk (ok (one x₀ xb))
+      ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat xo xk
 
       -- not over the value's image: so on the row's, or not over it
-      off : ¬ l ⊑ R.φ N b → ¬ l ⊑ (R.φ N b ⊕ [ l₀ ]) ⊎ l ≡ R.φ N b ⊕ [ l₀ ]
-      off na with pos≟ l (R.φ N b ⊕ [ l₀ ])
+      off : ¬ l ⊑ R.φ b → ¬ l ⊑ (R.φ b ⊕ [ l₀ ]) ⊎ l ≡ R.φ b ⊕ [ l₀ ]
+      off na with pos≟ l (R.φ b ⊕ [ l₀ ])
       ... | yes eq = inj₂ eq
-      ... | no ne  = inj₁ λ h → split (⊑-snoc (R.φ N b) h) ne
+      ... | no ne  = inj₁ λ h → split (⊑-snoc (R.φ b) h) ne
         where
-          split : l ⊑ R.φ N b ⊎ l ≡ R.φ N b ⊕ [ l₀ ] → ¬ l ≡ R.φ N b ⊕ [ l₀ ] → ⊥
+          split : l ⊑ R.φ b ⊎ l ≡ R.φ b ⊕ [ l₀ ] → ¬ l ≡ R.φ b ⊕ [ l₀ ] → ⊥
           split (inj₁ h)  _  = na h
           split (inj₂ eq) ne = ne eq
 
       -- the value's image fails too
-      fails : Σ _ λ x₁ → TR (Q N) (R.φ N b) (out x₁) × T (not (passes q x₁))
-      fails = let (x₁ , y , rd) = TakeTab.K.img-out i q R N xb in x₁ , y , TakeTab.K.nk* i q R N rd nk
+      fails : Σ _ λ x₁ → TR Q (R.φ b) (out x₁) × T (not (passes q x₁))
+      fails = let (x₁ , y , rd) = TakeTab.K.img-out i q R xb in x₁ , y , TakeTab.K.nk* i q R rd nk
 
-      on : ∀ {e₀} → TR (P N) k e₀ → K₀.Put′ N k l → ¬ l ⊑ (R.φ N b ⊕ [ l₀ ]) ⊎ l ≡ R.φ N b ⊕ [ l₀ ]
-      on xk pu₀ with before-base {N} xk xb (nb xk) lt
-      on xk (K₀.stays y _ pl yl _ ok) | kb with RA.put-apart N y pl xb tt (nl-out N xb) kb
+      on : ∀ {e₀} → TR P k e₀ → K₀.Put′ k l → ¬ l ⊑ (R.φ b ⊕ [ l₀ ]) ⊎ l ≡ R.φ b ⊕ [ l₀ ]
+      on xk pu₀ with before-base xk xb (nb xk) lt
+      on xk (K₀.stays y _ pl yl _ ok) | kb with RA.put-apart y pl xb tt (nl-out xb) kb
       ... | inj₁ na   = off na
-      ... | inj₂ refl = let (_ , yb , nk*) = fails in ⊥-elim (T-no nk* (ok (R.func* {N} yl yb)))
+      ... | inj₂ refl = let (_ , yb , nk*) = fails in ⊥-elim (T-no nk* (ok (R.func* yl yb)))
       on xk (K₀.outlives y _ (f , a₁ , xf , nkf , fk) pl yl _) | kb = ⊥-elim (nFb (f , a₁ , xf , nkf , ≺-trans {f} {k} {b} fk kb))
-      on xk (K₀.moves {y = y₀} y _ pl _ _ _ refl) | kb with RA.put-apart N y pl xb tt (nl-out N xb) kb
+      on xk (K₀.moves {y = y₀} y _ pl _ _ _ refl) | kb with RA.put-apart y pl xb tt (nl-out xb) kb
       ... | inj₁ na   = off (λ h → na (⊑ˡ-up [ lab i ] h))
       ... | inj₂ refl = off (lt-up (≺-ext y₀ []))
 
   -- A placement lies past every earlier shown row's image.
-  put-past′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
-  put-past′ N {k} {e} {k′} {_} {l} x sh nl x′ (pu , _ , _) lt with base N x (shown-un sh) nl
+  put-past′ : PutPast R′
+  put-past′ {k} {e} {k′} {_} {l} x sh nl x′ (pu , _ , _) lt with base x (shown-un sh) nl
   ... | b , _ , kept xb _ nlb _ _ eq* = subst (_≺ l) (sym eq*) (on (put-dn pu))
     where
-      on : Down N k′ l → R.φ N b ≺ l
-      on (dn {l₀} ws y pl yl refl) = subst (λ v → R.φ N b ≺ v) refl (≺-≼-≺ {R.φ N b} {l₀} {l₀ ⊕ˡ ws} (RA.put-past N xb sh nlb y (pl , _ , yl) lt) (≼-ˡ l₀ ws))
+      on : Down k′ l → R.φ b ≺ l
+      on (dn {l₀} ws y pl yl refl) = subst (λ v → R.φ b ≺ v) refl (≺-≼-≺ {R.φ b} {l₀} {l₀ ⊕ˡ ws} (RA.put-past xb sh nlb y (pl , _ , yl) lt) (≼-ˡ l₀ ws))
   ... | b , _ , made {a = a} {l = l₁} xb nk nFb lb refl eq* = subst (_≺ l) (sym eq*) (on pu)
     where
       bk : b ≺ k′
       bk = ≺-trans {b} {b ⊕ [ l₁ ]} {k′} (≺-ext b []) lt
 
-      F : K₀.W.Failed N k′
+      F : K₀.W.Failed k′
       F = b , a , xb , nk , bk
 
-      on : K₀.Put′ N k′ l → (R.φ N b ⊕ [ l₁ ]) ≺ l
+      on : K₀.Put′ k′ l → (R.φ b ⊕ [ l₁ ]) ≺ l
       on (K₀.stays _ nF _ _ _ _)    = ⊥-elim (nF F)
       on (K₀.moves _ nF _ _ _ _ _)  = ⊥-elim (nF F)
-      on (K₀.outlives y _ _ pl yl _) = past-child l₁ bl (flat-ap R (proj₂ (img-row R N xb tt)) yl bl)
+      on (K₀.outlives y _ _ pl yl _) = past-child l₁ bl (flat-ap R (proj₂ (img-row R xb tt)) yl bl)
         where
-          bl : R.φ N b ≺ l
-          bl = RA.put-past N xb tt (nl-out N xb) y (pl , _ , yl) bk
+          bl : R.φ b ≺ l
+          bl = RA.put-past xb tt (nl-out xb) y (pl , _ , yl) bk
 
   -- A take's live row at a source's row the take holds is the source's.
-  own-up : ∀ {N k e} → TR (Tt.P′ N) k e → Own (TR (P N)) (R.Late N) k → Own (TR (Tt.P′ N)) (K₀.Late′ N) k
-  own-up {N} {k} x (e₁ , x₁ , un , nl) = _ , x , subst Unpinned (one {N} x₁ (self-row {N} x x₁)) un , K₀.nl-up N nl
+  own-up : ∀ {k e} → TR Tt.P′ k e → Own (TR P) R.Late k → Own (TR Tt.P′) K₀.Late′ k
+  own-up {k} x (e₁ , x₁ , un , nl) = _ , x , subst Unpinned (one x₁ (self-row x x₁)) un , K₀.nl-up nl
 
   ----------------------------------------------------------------------
   -- Seen from below a row, and from another part
 
-  own-seat′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tt.P′ N) y e → Unpinned e → ¬ K₀.Late′ N y → ∀ l ls l* ls* → Seated Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*))
-  own-seat′ N x un nl = at N (λ y y* → ∀ l ls l* ls* → Seated Ψ ρ N (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*))) x un nl
-    λ zs xb un′ nl′ → walk₂ (Seated Ψ ρ N) zs zs refl refl (RA.own-seat N xb un′ nl′)
+  own-seat′ : ∀ {y e} → TR Tt.P′ y e → Unpinned e → ¬ K₀.Late′ y → ∀ l ls l* ls* → Seated Ψ ρ (y ⊕ˡ (l ∷ ls)) (φ′ y ⊕ˡ (l* ∷ ls*))
+  own-seat′ x un nl = at (λ y y* → ∀ l ls l* ls* → Seated Ψ ρ (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*))) x un nl
+    λ zs xb un′ nl′ → walk₂ (Seated Ψ ρ) zs zs refl refl (RA.own-seat xb un′ nl′)
 
   -- The source's pairs a subscription sees are the take's, down a walk,
   -- but for the row it lies under.
-  parts : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} {K K′ : Pos → Set}
-        → (∀ {k b e zs} → Base N k e b zs → K′ k → (∀ us us* → Fair Ψ ρ N w w* asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)) ⊎ K b)
-        → (∀ {k e l} → TR (Tt.P′ N) k e → K₀.Put′ N k l → K′ k → K k)
-        → Parts Ψ ρ R N w w* K → Parts Ψ ρ R′ N w w* K′
-  parts N {w} {w*} {K} {K′} kr kp (f₁ , f₂) = g₁ , g₂
+  parts : ∀ {w w*} {K K′ : Pos → Set}
+        → (∀ {k b e zs} → Base k e b zs → K′ k → (∀ us us* → Fair Ψ ρ w w* asRow (k ⊕ˡ us) (φ′ k ⊕ˡ us*)) ⊎ K b)
+        → (∀ {k e l} → TR Tt.P′ k e → K₀.Put′ k l → K′ k → K k)
+        → Parts Ψ ρ R w w* K → Parts Ψ ρ R′ w w* K′
+  parts {w} {w*} {K} {K′} kr kp (f₁ , f₂) = g₁ , g₂
     where
-      g₁ : ∀ {k e} us us* → TR (Tt.P′ N) k e → Unpinned e → ¬ K₀.Late′ N k → K′ k → Fair Ψ ρ N w w* asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)
-      g₁ {k} us us* x un nl kk with base N x un nl
+      g₁ : ∀ {k e} us us* → TR Tt.P′ k e → Unpinned e → ¬ K₀.Late′ k → K′ k → Fair Ψ ρ w w* asRow (k ⊕ˡ us) (φ′ k ⊕ˡ us*)
+      g₁ {k} us us* x un nl kk with base x un nl
       ... | b , zs , B with kr B kk
       ...   | inj₁ F  = F us us*
-      ...   | inj₂ kb with lv N B
-      ...     | live xb un′ nl′ eq eq* = subst₂ (Fair Ψ ρ N w w* asRow) (trans (⊕ˡ-++ b zs us) (cong (_⊕ˡ us) (sym eq))) (trans (⊕ˡ-++ (R.φ N b) zs us*) (cong (_⊕ˡ us*) (sym eq*)))
+      ...   | inj₂ kb with lv B
+      ...     | live xb un′ nl′ eq eq* = subst₂ (Fair Ψ ρ w w* asRow) (trans (⊕ˡ-++ b zs us) (cong (_⊕ˡ us) (sym eq))) (trans (⊕ˡ-++ (R.φ b) zs us*) (cong (_⊕ˡ us*) (sym eq*)))
                                           (f₁ (zs ++ us) (zs ++ us*) xb un′ nl′ kb)
 
-      g₂ : ∀ {k e l} us us* → TR (Tt.P′ N) k e → K₀.Put′ N k l → K′ k → Fair Ψ ρ N w w* asPut (k ⊕ˡ us) (l ⊕ˡ us*)
+      g₂ : ∀ {k e l} us us* → TR Tt.P′ k e → K₀.Put′ k l → K′ k → Fair Ψ ρ w w* asPut (k ⊕ˡ us) (l ⊕ˡ us*)
       g₂ {k} us us* x pu kk with put-dn pu
-      ... | dn {l₀} ws y pl _ refl = subst (Fair Ψ ρ N w w* asPut (k ⊕ˡ us)) (⊕ˡ-++ l₀ ws us*) (f₂ us (ws ++ us*) y pl (kp x pu kk))
+      ... | dn {l₀} ws y pl _ refl = subst (Fair Ψ ρ w w* asPut (k ⊕ˡ us)) (⊕ˡ-++ l₀ ws us*) (f₂ us (ws ++ us*) y pl (kp x pu kk))
 
-  fair-below′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tt.P′ N) y e → Unpinned e → ¬ K₀.Late′ N y → ∀ l ls l* ls*
-              → Parts Ψ ρ R′ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-  fair-below′ N {y} x un nl l ls l* ls* with base N x un nl
-  ... | b , _ , kept xb un′ nl′ _ nf eq* = subst (λ v → Parts Ψ ρ R′ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (sym eq*)
-      (parts N rows (λ _ _ ne → ne) (RA.fair-below N xb un′ nl′ l ls l* ls*))
+  fair-below′ : ∀ {y e} → TR Tt.P′ y e → Unpinned e → ¬ K₀.Late′ y → ∀ l ls l* ls*
+              → Parts Ψ ρ R′ (y ⊕ˡ (l ∷ ls)) (φ′ y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
+  fair-below′ {y} x un nl l ls l* ls* with base x un nl
+  ... | b , _ , kept xb un′ nl′ _ nf eq* = subst (λ v → Parts Ψ ρ R′ (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (sym eq*)
+      (parts rows (λ _ _ ne → ne) (RA.fair-below xb un′ nl′ l ls l* ls*))
     where
-      rows : ∀ {k b₁ e₁ zs w w*} → Base N k e₁ b₁ zs → ¬ k ≡ y → (∀ us us* → Fair Ψ ρ N w w* asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ y
+      rows : ∀ {k b₁ e₁ zs w w*} → Base k e₁ b₁ zs → ¬ k ≡ y → (∀ us us* → Fair Ψ ρ w w* asRow (k ⊕ˡ us) (φ′ k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ y
       rows (kept _ _ _ _ _ _) ne     = inj₂ ne
       rows (made xo nk _ _ _ _) ne   = inj₂ λ { refl → T-no nk (nf xo) }
-  ... | b , _ , made {l = l₁} xb nk _ lb refl eq* = subst (λ v → Parts Ψ ρ R′ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (sym eq*)
-      (parts N rows (λ {k} x₁ pu _ → λ { refl → puts x₁ (proj₂ (put-row pu)) }) (RA.fair-below N xb tt (nl-out N xb) l₁ (l ∷ ls) l₁ (l* ∷ ls*)))
+  ... | b , _ , made {l = l₁} xb nk _ lb refl eq* = subst (λ v → Parts Ψ ρ R′ (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (sym eq*)
+      (parts rows (λ {k} x₁ pu _ → λ { refl → puts x₁ (proj₂ (put-row pu)) }) (RA.fair-below xb tt (nl-out xb) l₁ (l ∷ ls) l₁ (l* ∷ ls*)))
     where
-      puts : ∀ {e₁ e₂} → TR (Tt.P′ N) b e₁ → TR (P N) b e₂ → ⊥
-      puts x₁ y₁ with K₀.O.from N (from {N} x₁)
-      ... | K₀.O.self x₀ ok = T-no nk (ok (one {N} x₀ xb))
-      ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat {N} xo y₁
+      puts : ∀ {e₁ e₂} → TR Tt.P′ b e₁ → TR P b e₂ → ⊥
+      puts x₁ y₁ with K₀.O.from (from x₁)
+      ... | K₀.O.self x₀ ok = T-no nk (ok (one x₀ xb))
+      ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat xo y₁
 
-      rows : ∀ {k b₁ e₁ zs} → Base N k e₁ b₁ zs → ¬ k ≡ y
-           → (∀ us us* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) ((R.φ N b ⊕ [ l₁ ]) ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ b
+      rows : ∀ {k b₁ e₁ zs} → Base k e₁ b₁ zs → ¬ k ≡ y
+           → (∀ us us* → Fair Ψ ρ (y ⊕ˡ (l ∷ ls)) ((R.φ b ⊕ [ l₁ ]) ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ us) (φ′ k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ b
       rows (kept _ _ _ _ nf _) ne = inj₂ λ { refl → T-no nk (nf xb) }
       rows {k} {b₁} (made {l = l₂} xo _ _ lb₂ refl eq₂) ne with pos≟ b₁ b
       ... | no nb    = inj₂ nb
-      ... | yes refl = inj₁ λ us us* → subst (λ v → Fair Ψ ρ N _ _ asRow (k ⊕ˡ us) (v ⊕ˡ us*)) (sym eq₂)
-                         (fair-ext {u = b ⊕ [ l₂ ]} {R.φ N b ⊕ [ l₂ ]} us us*
-                           (sibling {o = b} {R.φ N b} lb lb₂ (λ e → ne (cong (λ z → b ⊕ [ z ]) (sym e))) (RA.linked N xb tt (nl-out N xb)) (RA.own-seat N xb tt (nl-out N xb)) (l ∷ ls) (l* ∷ ls*)))
+      ... | yes refl = inj₁ λ us us* → subst (λ v → Fair Ψ ρ _ _ asRow (k ⊕ˡ us) (v ⊕ˡ us*)) (sym eq₂)
+                         (fair-ext {u = b ⊕ [ l₂ ]} {R.φ b ⊕ [ l₂ ]} us us*
+                           (sibling {o = b} {R.φ b} lb lb₂ (λ e → ne (cong (λ z → b ⊕ [ z ]) (sym e))) (RA.linked xb tt (nl-out xb)) (RA.own-seat xb tt (nl-out xb)) (l ∷ ls) (l* ∷ ls*)))
 
   ----------------------------------------------------------------------
   -- All of it
 
   rest : Rest Ψ ρ R′
   rest = record
-    { linked = λ N {k} x un nl → at₀ N Linked x un nl λ zs xb un′ nl′ → linked-l* (linked-r* (RA.linked N xb un′ nl′) zs) zs
+    { linked = λ {k} x un nl → at₀ Linked x un nl λ zs xb un′ nl′ → linked-l* (linked-r* (RA.linked xb un′ nl′) zs) zs
     ; cuts = cuts′
-    ; seen = λ N {z} {z*} al ct zp → let S = RA.seen N al ct zp in alike
-        (λ x un nl → at₀ N (Lvl z z*) x un nl λ {b} zs xb un′ nl′ →
-          down (cut S xb un′ nl′) (≺-≼-≺ {z} {p} {b} zp (R.after {N} xb)) (≺-≼-≺ {z*} {p*} {R.φ N b} (proj₁ ct zp) (R.after-φ xb un′ nl′)) zs zs)
-        (λ x (pu , _) → seen-put N ct zp S (put-dn pu))
-        (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} zp (Rel.after R′ {N} x) eq))
+    ; seen = λ {z} {z*} al ct zp → let S = RA.seen al ct zp in alike
+        (λ x un nl → at₀ (Lvl z z*) x un nl λ {b} zs xb un′ nl′ →
+          down (cut S xb un′ nl′) (≺-≼-≺ {z} {p} {b} zp (R.after xb)) (≺-≼-≺ {z*} {p*} {R.φ b} (proj₁ ct zp) (R.after-φ xb un′ nl′)) zs zs)
+        (λ x (pu , _) → seen-put ct zp S (put-dn pu))
+        (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p} {k = k} {v = v} {ys = ys} zp (Rel.after R′ x) eq))
     ; apart = apart′ ; put-apart = put-apart′ ; put-past = put-past′
-    ; twin = λ N {b} {u} {u*} F x un nl → at₀ N (Order b u u*) x un nl λ zs xb un′ nl′ → ord-down {b} {u} {u*} zs zs (RA.twin N F xb un′ nl′)
-    ; put-ahead = λ N {u} {u*} F {k} x pu → ahead N F (put-dn pu)
+    ; twin = λ {b} {u} {u*} F x un nl → at₀ (Order b u u*) x un nl λ zs xb un′ nl′ → ord-down {b} {u} {u*} zs zs (RA.twin F xb un′ nl′)
+    ; put-ahead = λ {u} {u*} F {k} x pu → ahead F (put-dn pu)
     ; put-twin = put-twin′
-    ; pin-fair = λ N F {k} {r} {l} x pu y lt → RA.pin-fair N F (proj₁ (self-pin {N} x)) (pin-put pu (self-pin* {N} y)) (self-pin* {N} y) lt
+    ; pin-fair = λ F {k} {r} {l} x pu y lt → RA.pin-fair F (proj₁ (self-pin x)) (pin-put pu (self-pin* y)) (self-pin* y) lt
     ; pin-own = pin-own′
     ; fair-below = fair-below′
-    ; fair-apart = λ N G → parts N (λ _ _ → inj₂ tt) (λ _ _ _ → tt) (RA.fair-apart N G)
+    ; fair-apart = λ G → parts (λ _ _ → inj₂ tt) (λ _ _ _ → tt) (RA.fair-apart G)
     ; own-seat = own-seat′
     ; put-roots = put-roots′ }
     where
-      at₀ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} (F : Pos → Pos → Set) → TR (Tt.P′ N) k e → Unpinned e → ¬ K₀.Late′ N k
-          → (∀ {b e₀} zs → TR (P N) b e₀ → Unpinned e₀ → ¬ R.Late N b → F (b ⊕ˡ zs) (R.φ N b ⊕ˡ zs)) → F k (φ′ N k)
-      at₀ N F x un nl f with base N x un nl
-      ... | b , zs , B with lv N B
+      at₀ : ∀ {k e} (F : Pos → Pos → Set) → TR Tt.P′ k e → Unpinned e → ¬ K₀.Late′ k
+          → (∀ {b e₀} zs → TR P b e₀ → Unpinned e₀ → ¬ R.Late b → F (b ⊕ˡ zs) (R.φ b ⊕ˡ zs)) → F k (φ′ k)
+      at₀ F x un nl f with base x un nl
+      ... | b , zs , B with lv B
       ...   | live y un′ nl′ eq eq* = subst₂ F (sym eq) (sym eq*) (f zs y un′ nl′)
 
-      cuts′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (Tt.P′ N) k e → T (shownᵇ e) → AlignedAt Ψ ρ N k (φ′ N k)
-      cuts′ N {k} x sh with K₀.O.kind N (from {N} x) (shown-un sh)
-      ... | K₀.O.kept xk _ _ = subst (AlignedAt Ψ ρ N k) (sym (old N xk)) (RA.cuts N xk sh)
-      ... | K₀.O.made {o} xo nk _ (l , refl , m) = subst (AlignedAt Ψ ρ N k) (sym (new N xo nk (K₀.Tp.made-lab N m)))
-                                                    (alignedAt-⊕ {Ψ = Ψ} {ρ} (RA.cuts N xo tt) l l (lab-sub (K₀.Tp.made-lab N m)))
+      cuts′ : ∀ {k e} → TR Tt.P′ k e → T (shownᵇ e) → Aligned Ψ ρ k (φ′ k)
+      cuts′ {k} x sh with K₀.O.kind (from x) (shown-un sh)
+      ... | K₀.O.kept xk _ _ = subst (Aligned Ψ ρ k) (sym (old xk)) (RA.cuts xk sh)
+      ... | K₀.O.made {o} xo nk _ (l , refl , m) = subst (Aligned Ψ ρ k) (sym (new xo nk (K₀.Tp.made-lab m)))
+                                                    (aligned-⊕ {Ψ = Ψ} {ρ} (RA.cuts xo tt) l l (lab-sub (K₀.Tp.made-lab m)))
 
-      seen-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* k l} → Lvl z z* p p* → z ≺ p → _ → Down N k l → Placed z z* k l
-      seen-put N {z} {z*} ct zp S (dn {l₀} ws y pl yl refl) = pl-sub* (cut-put S y (pl , _ , yl)) (≺-≼-≺ {z*} {p*} {l₀} (proj₁ ct zp) (R.after* {N} yl)) ws
+      seen-put : ∀ {z z* k l} → Lvl z z* p p* → z ≺ p → _ → Down k l → Placed z z* k l
+      seen-put {z} {z*} ct zp S (dn {l₀} ws y pl yl refl) = pl-sub* (cut-put S y (pl , _ , yl)) (≺-≼-≺ {z*} {p*} {l₀} (proj₁ ct zp) (R.after* yl)) ws
 
-      ahead : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* k l} → Fair Ψ ρ N p p* asRow u u* → Down N k l → Aside k l u u*
-      ahead N {u} {u*} {k} F (dn {l₀} ws y pl _ refl) = as-ext {k} {l₀} {u} {u*} [] ws [] [] (RA.put-ahead N F y pl)
+      ahead : ∀ {u u* k l} → Fair Ψ ρ p p* asRow u u* → Down k l → Aside k l u u*
+      ahead {u} {u*} {k} F (dn {l₀} ws y pl _ refl) = as-ext {k} {l₀} {u} {u*} [] ws [] [] (RA.put-ahead F y pl)
 
-      put-twin′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e l k′ e′} → TR (Tt.P′ N) k e → ¬ Own (TR (Tt.P′ N)) (K₀.Late′ N) k → K₀.Put′ N k l → TR (Tt.P′ N) k′ e′ → Unpinned e′ → ¬ K₀.Late′ N k′
-                → Aside k l k′ (φ′ N k′)
-      put-twin′ N {k} x nw pu x′ un nl with put-dn pu
-      ... | dn {l₀} ws y pl _ refl = at₀ N (Aside k (l₀ ⊕ˡ ws)) x′ un nl λ {b} zs xb un′ nl′ →
-        as-ext {k} {l₀} {b} {R.φ N b} [] ws zs zs (RA.put-twin N y (λ o → nw (own-up {N} x o)) pl xb un′ nl′)
+      put-twin′ : ∀ {k e l k′ e′} → TR Tt.P′ k e → ¬ Own (TR Tt.P′) K₀.Late′ k → K₀.Put′ k l → TR Tt.P′ k′ e′ → Unpinned e′ → ¬ K₀.Late′ k′
+                → Aside k l k′ (φ′ k′)
+      put-twin′ {k} x nw pu x′ un nl with put-dn pu
+      ... | dn {l₀} ws y pl _ refl = at₀ (Aside k (l₀ ⊕ˡ ws)) x′ un nl λ {b} zs xb un′ nl′ →
+        as-ext {k} {l₀} {b} {R.φ b} [] ws zs zs (RA.put-twin y (λ o → nw (own-up x o)) pl xb un′ nl′)
 
       -- A placement holding a pin is the source's own.
-      pin-put : ∀ {N k l r} → K₀.Put′ N k l → TR (Q N) l (pin r) → R.Put N k l
+      pin-put : ∀ {k l r} → K₀.Put′ k l → TR Q l (pin r) → R.Put k l
       pin-put (K₀.stays _ _ pl _ _ _)       _ = pl
       pin-put (K₀.outlives _ _ _ pl _ _)    _ = pl
-      pin-put {N} (K₀.moves _ _ _ yr _ _ refl) y = ⊥-elim (R.flat* {N} yr y)
+      pin-put (K₀.moves _ _ _ yr _ _ refl) y = ⊥-elim (R.flat* yr y)
 
-      pin-own′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e} → TR (Tt.P′ N) y e → Unpinned e → ¬ K₀.Late′ N y → ∀ {k r l p′} → TR (Tt.P′ N) k (pin r) → K₀.Put′ N k l → TR (Tt.Q′ N) l (pin p′)
-               → φ′ N y ≺ p′ → y ≺ r
-      pin-own′ N x un nl {k} {r} {l} {p′} xk pu yl lt with base N x un nl
-      ... | b , _ , kept xb un′ nl′ _ _ eq* = RA.pin-own N xb un′ nl′ (proj₁ (self-pin {N} xk)) (pin-put pu (self-pin* {N} yl)) (self-pin* {N} yl) (subst (_≺ p′) eq* lt)
-      ... | b , _ , made {l = l₁} xb nk _ _ refl eq* = ⊥-elim (proj₂ (self-pin {N} xk) (b , _ , xb , nk ,
-              RA.pin-own N xb tt (nl-out N xb) (proj₁ (self-pin {N} xk)) (pin-put pu (self-pin* {N} yl)) (self-pin* {N} yl)
-                (≺-trans {R.φ N b} {R.φ N b ⊕ [ l₁ ]} {p′} (≺-ext (R.φ N b) []) (subst (_≺ p′) eq* lt))))
+      pin-own′ : ∀ {y e} → TR Tt.P′ y e → Unpinned e → ¬ K₀.Late′ y → ∀ {k r l p′} → TR Tt.P′ k (pin r) → K₀.Put′ k l → TR Tt.Q′ l (pin p′)
+               → φ′ y ≺ p′ → y ≺ r
+      pin-own′ x un nl {k} {r} {l} {p′} xk pu yl lt with base x un nl
+      ... | b , _ , kept xb un′ nl′ _ _ eq* = RA.pin-own xb un′ nl′ (proj₁ (self-pin xk)) (pin-put pu (self-pin* yl)) (self-pin* yl) (subst (_≺ p′) eq* lt)
+      ... | b , _ , made {l = l₁} xb nk _ _ refl eq* = ⊥-elim (proj₂ (self-pin xk) (b , _ , xb , nk ,
+              RA.pin-own xb tt (nl-out xb) (proj₁ (self-pin xk)) (pin-put pu (self-pin* yl)) (self-pin* yl)
+                (≺-trans {R.φ b} {R.φ b ⊕ [ l₁ ]} {p′} (≺-ext (R.φ b) []) (subst (_≺ p′) eq* lt))))
 
-      put-roots′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e e′ m} → TR (Tt.P′ N) y e → Unpinned e → ¬ K₀.Late′ N y → TR (Tt.P′ N) y e′ → K₀.Put′ N y m → ∀ l ls l* ls*
-                 → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
-      put-roots′ N x un nl x′ pu l ls l* ls* iy im with base N x un nl | put-dn pu
-      ... | b , _ , made xb _ _ _ refl _ | dn _ y _ _ _ = ⊥-elim (R.flat {N} xb y)
+      put-roots′ : ∀ {y e e′ m} → TR Tt.P′ y e → Unpinned e → ¬ K₀.Late′ y → TR Tt.P′ y e′ → K₀.Put′ y m → ∀ l ls l* ls*
+                 → ∀ {t c r r*} → instantOf y ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair Ψ ρ (y ⊕ˡ (l ∷ ls)) (φ′ y ⊕ˡ (l* ∷ ls*)) asRoot r r*
+      put-roots′ x un nl x′ pu l ls l* ls* iy im with base x un nl | put-dn pu
+      ... | b , _ , made xb _ _ _ refl _ | dn _ y _ _ _ = ⊥-elim (R.flat xb y)
       ... | b , _ , kept xb un′ nl′ _ _ eq* | dn {l₀} ws y pl _ refl =
-        subst (λ v → Fair Ψ ρ N (b ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot _ _) (sym eq*) (RA.put-roots N xb un′ nl′ y pl l ls l* ls* iy (trans (sym (inst-ˡ l₀ ws)) im))
+        subst (λ v → Fair Ψ ρ (b ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) asRoot _ _) (sym eq*) (RA.put-roots xb un′ nl′ y pl l ls l* ls* iy (trans (sym (inst-ˡ l₀ ws)) im))
 
 -- THE TAKE KEEPS ITS SOURCE'S ORDER FACTS.
 opaque
   unfolding take-tab
-  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
+  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : All Table Γ} {P Q H H* s s*} (R : Rel P Q H H* s s*) S S*
              → Rest Ψ ρ R → Rest Ψ ρ (take-tab i q R S S*)
   take-order i q R S S* Rs = TakeRests.rest i q R S S* Rs

@@ -83,25 +83,25 @@ shift q q* at-last   (at-ix j) lt = ⊥-elim (≺-absurd {q ⊕ [ last ]} {q ⊕
 shift q q* at-last   at-last   lt = ⊥-elim (≺-irrefl {q ⊕ [ last ]} lt)
 
 -- A leaf overruns nowhere.
-None : ℕ → Pos → Set
-None _ _ = ⊥
+None : Pos → Set
+None _ = ⊥
 
 ------------------------------------------------------------------------
 -- The record
 
 module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf (v x) ≡ x ∷ []) (p p* : Pos) where
 
-  P : ℕ → Table A
-  P _ = W p 0 xs
+  P : Table A
+  P = W p 0 xs
 
-  Q : ℕ → Table (IE A)
-  Q _ = W p* 0 (map v xs)
+  Q : Table (IE A)
+  Q = W p* 0 (map v xs)
 
-  φ′ : ℕ → Pos → Pos
-  φ′ _ k = p* ⊕ [ lastL k ]
+  φ′ : Pos → Pos
+  φ′ k = p* ⊕ [ lastL k ]
 
-  Put′ : ℕ → Pos → Pos → Set
-  Put′ _ _ _ = ⊥
+  Put′ : Pos → Pos → Set
+  Put′ _ _ = ⊥
 
   m-v : ∀ (e : Ev A) → M e (ev v e)
   m-v (out a) = m-val (vals a)
@@ -126,8 +126,8 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
   same {q = q} {i} {ys} m with step q i ys m
   ... | a , _ , refl = inst-⊕ q [ a ]
 
-  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
-  corr′ N = record
+  corr′ : Corr p p* φ′ Put′ (λ _ → ⊥) (λ _ → ⊥) (TR P) (TR Q)
+  corr′ = record
     { row→ = λ { {e = e} m _ → inj₁ ((ev v e , fwd 0 xs m , m-v e) , (λ ())) }
     ; late-put = λ ()
     ; pin→ = λ { m → ⊥-elim (no-pin p 0 xs m) }
@@ -140,24 +140,24 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
         mk⇔ (λ _ → trans (same m) (sym (same m′))) (λ _ → trans (inst-⊕ p* [ lastL k ]) (sym (inst-⊕ p* [ lastL k′ ]))) }
     ; home = λ { {k} m _ _ → mk⇔ (λ _ → same m) (λ _ → inst-⊕ p* [ lastL k ]) } }
     where
-      shown←′ : ∀ {l e′} → TR (Q N) l e′ → Shown (One valuesOf) e′
-              → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ N k × TR (P N) k e × Unpinned e × ¬ ⊥ × M e e′
+      shown←′ : ∀ {l e′} → TR Q l e′ → Shown (One valuesOf) e′
+              → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ k × TR P k e × Unpinned e × ¬ ⊥ × M e e′
       shown←′ m _ with bwd 0 xs m
       ... | k , e , m′ , eq , refl = k , e , eq , m′ , unp p 0 xs m′ , (λ ()) , m-v e
 
-      mono′ : ∀ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
+      mono′ : ∀ {k k′ e e′} → TR P k e → TR P k′ e′ → Unpinned e → Unpinned e′ → k ≺ k′ → φ′ k ≺ φ′ k′
       mono′ m m′ _ _ lt with step p 0 xs m | step p 0 xs m′
       ... | a , sa , refl | b , sb , refl =
         subst₂ (λ c d → (p* ⊕ [ c ]) ≺ (p* ⊕ [ d ])) (sym (lastL-⊕ p a)) (sym (lastL-⊕ p b)) (shift p p* sa sb lt)
 
-  rel′ : Side P p → Side Q p* → ∀ {Sp} → Rel Sp P Q None None p p*
+  rel′ : Side P p → Side Q p* → Rel P Q None None p p*
   rel′ S S* = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
+    { φ = φ′ ; Put = Put′ ; Late = λ _ → ⊥ ; Hd = λ _ → ⊥ ; corr = corr′
     ; side = S ; side* = S*
-    ; over = λ _ ()
-    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
+    ; over = λ ()
+    ; after-φ = λ {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*
-       → Side (λ _ → W p 0 xs) p → Side (λ _ → W p* 0 (map v xs)) p*
-       → ∀ {Sp} → Rel {A} Sp (λ _ → W p 0 xs) (λ _ → W p* 0 (map v xs)) None None p p*
+       → Side (W p 0 xs) p → Side (W p* 0 (map v xs)) p*
+       → Rel {A} (W p 0 xs) (W p* 0 (map v xs)) None None p p*
 of-tab xs v vals p p* = OfTab.rel′ xs v vals p p*

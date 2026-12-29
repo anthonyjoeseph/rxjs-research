@@ -46,12 +46,13 @@ open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (≺-ˡ; _⊕ˡ_; inst-ˡ)
-open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
+open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-step)
 open import simultaneous.ListHot using (listHot; admits-body)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
 open import simultaneous.ElabUndone using (Undone; tell-undone)
 open import simultaneous.InstEmit using (begin; laneStart; laneDone; valuesOf)
+open import simultaneous.Budget using (defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
 
@@ -98,10 +99,10 @@ pairs-is : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) xs (ρ : DenEnv Γ)
 pairs-is K n = Reads.pair-is (capprox-reads K n) (mergeᶠ (just 1))
 
 -- A connect's hot, read before truncation.
-hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) c N p {q e}
-       → Rejoin p (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ]))) q e
-       → enter (ES.hot (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ])))) p q e
-hot-in n o D c N p = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]))) p)
+hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : All Table Γ} (D : DenOf ρ) c p {q e}
+       → Rejoin p (Proper (enter (capprox (3 + leaves n) (defers n) o (den D)) (c ⊕ [ ix 1 ]))) q e
+       → enter (ES.hot (Proper (enter (capprox (3 + leaves n) (defers n) o (den D)) (c ⊕ [ ix 1 ])))) p q e
+hot-in n o D c p = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + leaves n) (defers n) o (den-ex D) (c ⊕ [ ix 1 ]))) p)
 
 -- Whether a list holds an end at `k`.
 isEnd : ∀ {X : Set} (e : Ev X) → Dec (e ≡ end)
@@ -163,10 +164,10 @@ of-one p x (on-out ())
 -- is queued behind it
 
 module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ) B) (fb : F true ≡ blockˢ)
-             {ρ : ℕ → All Table Θ} (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where
+             {ρ : All Table Θ} (D : DenOf ρ) (c : Pos) (ac : Admits D c) where
 
   K : ℕ
-  K = 3 + N
+  K = 3 + leaves n
 
   Sh : Obs Timeline (⊤ ∷ Θ) B
   Sh = flatMap (mergeᶠ (just 1)) F (of (true ∷ false ∷ []))
@@ -179,7 +180,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   Xp = T′ ⊕ [ ix 1 ]
 
   ρ₀ : DenEnv Θ
-  ρ₀ = den D N
+  ρ₀ = den D
 
   h₁ = listHot n (empty {A = ⊤}) D c ac
   D₁ = den-cons h₁
@@ -187,34 +188,34 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   a₁ : Admits D₁ (c ⊕ [ ix 0 ])
   a₁ = admits-body n (empty {A = ⊤}) D c ac
 
-  trig : ℕ → Table ⊤
-  trig N′ = proper (listC (3 + N′) n (empty {A = ⊤}) (ρ N′) L₁)
+  trig : Table ⊤
+  trig = proper (listC (3 + leaves n) (defers n) (empty {A = ⊤}) ρ L₁)
 
-  ℓ₁ : ℕ → All Table (⊤ ∷ Θ)
-  ℓ₁ N′ = trig N′ ∷ ρ N′
+  ℓ₁ : All Table (⊤ ∷ Θ)
+  ℓ₁ = trig ∷ ρ
 
-  ρ₁ = den D₁ N
+  ρ₁ = den D₁
 
   σ₁ : EmissionSet ⊤
-  σ₁ = enter (capprox K n (empty {A = ⊤}) ρ₀) L₁
+  σ₁ = enter (capprox K (defers n) (empty {A = ⊤}) ρ₀) L₁
 
   σ₂ : EmissionSet B
-  σ₂ = enter (capprox K n Sh ρ₁) S
+  σ₂ = enter (capprox K (defers n) Sh ρ₁) S
 
   -- The trigger, an `empty`; the share, a concat of its children.
-  σ₁-is : capprox K n (empty {A = ⊤}) ρ₀ ≡ Op.empty
-  σ₁-is = capprox-is K n empty ρ₀
+  σ₁-is : capprox K (defers n) (empty {A = ⊤}) ρ₀ ≡ Op.empty
+  σ₁-is = capprox-is K (defers n) empty ρ₀
 
   shD : Den B
-  shD = Op.flatMap (mergeᶠ (just 1)) (λ b → capprox K n (F b) ρ₁) (Op.of (true ∷ false ∷ []))
+  shD = Op.flatMap (mergeᶠ (just 1)) (λ b → capprox K (defers n) (F b) ρ₁) (Op.of (true ∷ false ∷ []))
 
-  Sh-is : capprox K n Sh ρ₁ ≡ shD
-  Sh-is = pairs-is K n F (true ∷ false ∷ []) ρ₁
+  Sh-is : capprox K (defers n) Sh ρ₁ ≡ shD
+  Sh-is = pairs-is K (defers n) F (true ∷ false ∷ []) ρ₁
 
   -- The trigger: its end only.
   opaque
     σ₁-end : σ₁ (L₁ ⊕ [ last ]) end
-    σ₁-end = raw-in K n (empty {A = ⊤}) tt σ₁-is (den-ex D N) L₁ at-end
+    σ₁-end = raw-in K (defers n) (empty {A = ⊤}) tt σ₁-is (den-ex D) L₁ at-end
 
   opaque
     σ₁-end⁻ : ∀ {c′} → σ₁ c′ end → c′ ≡ L₁ ⊕ [ last ]
@@ -229,7 +230,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   bq-L₁ = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
 
   r₁-end : enter (ES.hot (Proper σ₁)) bq T′ end
-  r₁-end = hot-in n (empty {A = ⊤}) D c N bq (ended H₁-end bq-L₁)
+  r₁-end = hot-in n (empty {A = ⊤}) D c bq (ended H₁-end bq-L₁)
 
   -- The trigger, joined anywhere, holds its end only.
   opaque
@@ -251,14 +252,14 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   Os : EmissionSet Bool
   Os = enter (Op.of (true ∷ false ∷ [])) S
 
-  module Bs = Bounded 1 (λ b → capprox K n (F b) ρ₁) Os
+  module Bs = Bounded 1 (λ b → capprox K (defers n) (F b) ρ₁) Os
   open Nths Os using () renaming (nth-inj to nth-injS; nth-val to nth-valS) public
 
   aS : Admits D₁ S
   aS = admits-step D₁ a₁
 
-  okS = admits-at D₁ aS N
-  module BS = BoundedI okS 1 (λ b → capprox K n (F b) ρ₁) (λ b → inv-capprox K n (F b) ρ₁ (den-ok D₁ N))
+  okS = proj₁ aS
+  module BS = BoundedI okS 1 (λ b → capprox K (defers n) (F b) ρ₁) (λ b → inv-capprox K (defers n) (F b) ρ₁ (den-ok D₁))
     (of-inv (true ∷ false ∷ []) S okS)
 
   opaque
@@ -296,13 +297,13 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   abq : Admits D₁ bq
   abq = admits-ix D₁ 1 (admits-ix D₁ 0 aS)
 
-  Iblk : InvAt _ bq (enter (capprox K n (F true) ρ₁) bq)
-  Iblk = inv-capprox K n (F true) ρ₁ (den-ok D₁ N) bq (admits-at D₁ abq N)
+  Iblk : InvAt _ bq (enter (capprox K (defers n) (F true) ρ₁) bq)
+  Iblk = inv-capprox K (defers n) (F true) ρ₁ (den-ok D₁) bq (proj₁ abq)
 
   opaque
-    blk-end : enter (capprox K n (F true) ρ₁) bq T′ end
-    blk-end = subst (λ o′ → enter (capprox K n o′ ρ₁) bq T′ end) (sym fb)
-      (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (block-is K n ρ₁) (den-ex D₁ N) bq
+    blk-end : enter (capprox K (defers n) (F true) ρ₁) bq T′ end
+    blk-end = subst (λ o′ → enter (capprox K (defers n) o′ ρ₁) bq T′ end) (sym fb)
+      (raw-in K (defers n) (blockˢ {X = B}) tt {ℓ₁} (block-is K (defers n) ρ₁) (den-ex D₁) bq
         (Joining.oend r₁-end ((T′ , r₁-end , ≼-refl {T′}) , λ hq _ _ _ → ⊥-elim (hot-no hq))))
 
   bq-T : bq ≺ T′
@@ -341,10 +342,10 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- The child's rows, but its end, are the share's.
   opaque
-    share-row : ∀ {k e} → enter (capprox K n (F false) ρ₁) Xp k e → Xp ≺ k → Work e → σ₂ k e
-    share-row r lt w = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
+    share-row : ∀ {k e} → enter (capprox K (defers n) (F false) ρ₁) Xp k e → Xp ≺ k → Work e → σ₂ k e
+    share-row r lt w = raw-in K (defers n) Sh tt {ℓ₁} Sh-is (den-ex D₁) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
 
-  share-out : ∀ {k y} → enter (capprox K n (F false) ρ₁) Xp k (out y) → Xp ≺ k → σ₂ k (out y)
+  share-out : ∀ {k y} → enter (capprox K (defers n) (F false) ρ₁) Xp k (out y) → Xp ≺ k → σ₂ k (out y)
   share-out r lt = share-row r lt tt
 
   -- The share ends only once the child has: an end of the share is done,
@@ -357,20 +358,20 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   opaque
     child-lane : ∀ {c′} → (Σ Pos λ c₂ → Bs.Lane (S ⊕ [ ix 1 ]) false c₂ end × c₂ ≼ c′)
-               → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+               → Σ Pos λ c₀ → enter (capprox K (defers n) (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
     child-lane (c₂ , (i , s , sb , (xe , lt)) , le) with nth-injS (proj₁ sb) nS₁
     ... | refl with BS.sub-fun sb sbX
     ...   | (_ , _ , refl) = c₂ , xe , lt , le
 
-  child-ended : ∀ {c′} → Bs.Done c′ → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+  child-ended : ∀ {c′} → Bs.Done c′ → Σ Pos λ c₀ → enter (capprox K (defers n) (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
   child-ended {c′} ((c₀ , oe , le) , ln) =
     child-lane {c′} (ln os₁ (1 , false , nS₁) (≺-≼-≺ {S ⊕ [ ix 1 ]} {c₀} {c′} (subst ((S ⊕ [ ix 1 ]) ≺_) (sym (os-end⁻ oe)) S1-Sl) le) (λ ()))
 
   opaque
-    share-end⁻ : ∀ {c′} → σ₂ c′ end → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+    share-end⁻ : ∀ {c′} → σ₂ c′ end → Σ Pos λ c₀ → enter (capprox K (defers n) (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
     share-end⁻ r = go (row-is Sh-is r)
       where
-        go : ∀ {c′} → enter shD S c′ end → Σ Pos λ c₀ → enter (capprox K n (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
+        go : ∀ {c′} → enter shD S c′ end → Σ Pos λ c₀ → enter (capprox K (defers n) (F false) ρ₁) Xp c₀ end × Xp ≺ c₀ × c₀ ≼ c′
         go (Joining.oend _ d , _)          = child-ended d
         go (Joining.lend _ _ _ _ _ d , _)  = child-ended d
         go (Joining.lane _ _ _ _ () , _)
@@ -379,15 +380,15 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- The blocker sends no value, so the share's values are the child's.
   opaque
-    no-blk : ∀ {s′ k y} → enter (capprox K n (F true) ρ₁) s′ k (out y) → ⊥
-    no-blk {s′} {k} {y} r with each-one (λ _ → []) (lookup ρ₁ (here refl)) s′ (row-is (block-is K n ρ₁) (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k (out y)) fb r))
+    no-blk : ∀ {s′ k y} → enter (capprox K (defers n) (F true) ρ₁) s′ k (out y) → ⊥
+    no-blk {s′} {k} {y} r with each-one (λ _ → []) (lookup ρ₁ (here refl)) s′ (row-is (block-is K (defers n) ρ₁) (subst (λ o′ → enter (capprox K (defers n) o′ ρ₁) s′ k (out y)) fb r))
     ... | _ , _ , _ , ()
 
   opaque
-    share-val⁻ : ∀ {k y} → σ₂ k (out y) → enter (capprox K n (F false) ρ₁) Xp k (out y)
+    share-val⁻ : ∀ {k y} → σ₂ k (out y) → enter (capprox K (defers n) (F false) ρ₁) Xp k (out y)
     share-val⁻ r = go (row-is Sh-is r)
       where
-        go : ∀ {k y} → enter shD S k (out y) → enter (capprox K n (F false) ρ₁) Xp k (out y)
+        go : ∀ {k y} → enter shD S k (out y) → enter (capprox K (defers n) (F false) ρ₁) Xp k (out y)
         go (Joining.lane (at-out , _) _ (_ , _ , _ , (r , _)) _ _ , _) = ⊥-elim (no-blk r)
         go (Joining.lane (on-out at-out , _) _ (i , s , sb , (r , _)) _ _ , _) with nth-injS (proj₁ sb) nS₁
         ... | refl with BS.sub-fun sb sbX
@@ -397,8 +398,8 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
   -- The blocker shows no work: the trigger it reads holds none.
   opaque
-    blk-work : ∀ {s′ k e} → enter (capprox K n (F true) ρ₁) s′ k e → Work e → ⊥
-    blk-work {s′} {k} {e} r = go (row-is (block-is K n ρ₁) (subst (λ o′ → enter (capprox K n o′ ρ₁) s′ k e) fb r))
+    blk-work : ∀ {s′ k e} → enter (capprox K (defers n) (F true) ρ₁) s′ k e → Work e → ⊥
+    blk-work {s′} {k} {e} r = go (row-is (block-is K (defers n) ρ₁) (subst (λ o′ → enter (capprox K (defers n) o′ ρ₁) s′ k e) fb r))
       where
         go : enter (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of []) (lookup ρ₁ (here refl))) s′ k e → Work e → ⊥
         go (Joining.val oq , _)                _ = hot-no oq
@@ -426,24 +427,24 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   os-inst (on-out (on-out at-end) , _) = iS [ last ]
 
   opaque
-    blk-inst : ∀ {i s c′} → Bs.Sub i (S ⊕ [ ix 0 ]) s true → enter (capprox K n (F true) ρ₁) s c′ end → instantOf c′ ≡ instantOf c
+    blk-inst : ∀ {i s c′} → Bs.Sub i (S ⊕ [ ix 0 ]) s true → enter (capprox K (defers n) (F true) ρ₁) s c′ end → instantOf c′ ≡ instantOf c
     blk-inst sb r with nth-injS (proj₁ sb) nS₀
     ... | refl with BS.sub-fun sb sbS₀
     ...   | (_ , _ , refl) = trans (cong instantOf (end-uniq Iblk r blk-end)) (inst-ˡ c (ix 1 ∷ last ∷ sub bq ∷ []))
 
   -- A row of the child, or at or just past the child's end.
   ChildAt : Pos → Ev B → Set
-  ChildAt k e = Σ Pos λ c₀ → Σ (Ev B) λ e₀ → enter (capprox K n (F false) ρ₁) Xp c₀ e₀ × Xp ≺ c₀ × instantOf c₀ ≡ instantOf k
+  ChildAt k e = Σ Pos λ c₀ → Σ (Ev B) λ e₀ → enter (capprox K (defers n) (F false) ρ₁) Xp c₀ e₀ × Xp ≺ c₀ × instantOf c₀ ≡ instantOf k
                 × (k ≡ c₀ × e₀ ≡ e ⊎ e₀ ≡ end)
 
   opaque
-    child-row : ∀ {i s k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s k e → s ≺ k → ChildAt k e
+    child-row : ∀ {i s k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K (defers n) (F false) ρ₁) s k e → s ≺ k → ChildAt k e
     child-row {k = k} {e} sb r lt with nth-injS (proj₁ sb) nS₁
     ... | refl with BS.sub-fun sb sbX
     ...   | (_ , _ , refl) = k , e , r , lt , refl , inj₁ (refl , refl)
 
   opaque
-    child-end : ∀ {i s c′ k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K n (F false) ρ₁) s c′ end → s ≺ c′
+    child-end : ∀ {i s c′ k e} → Bs.Sub i (S ⊕ [ ix 1 ]) s false → enter (capprox K (defers n) (F false) ρ₁) s c′ end → s ≺ c′
               → instantOf c′ ≡ instantOf k → ChildAt k e
     child-end {c′ = c′} sb r lt ie with nth-injS (proj₁ sb) nS₁
     ... | refl with BS.sub-fun sb sbX
@@ -483,7 +484,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
         go (Joining.rhand () _ , _)
 
   -- The share ends where the child does.
-  module ShareEnd {e : Pos} (xe : enter (capprox K n (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where
+  module ShareEnd {e : Pos} (xe : enter (capprox K (defers n) (F false) ρ₁) Xp e end) (lx : Xp ≺ e) where
 
     T-e : T′ ≺ e
     T-e = ≺-trans {T′} {Xp} {e} T-X lx
@@ -507,7 +508,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
     opaque
       share-end : σ₂ e end
-      share-end = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) S
+      share-end = raw-in K (defers n) Sh tt {ℓ₁} Sh-is (den-ex D₁) S
         (Joining.lend os₁ (1 , false , nS₁) (1 , Xp , sbX , (xe , lx)) (λ ()) hand-no
           ((S ⊕ [ last ] , os-end , ≺→≼ {S ⊕ [ last ]} {e} (≺-trans {S ⊕ [ last ]} {T′} {e} Sl-T T-e)) ,
            λ { (at-out , _) _ _ _ → T′ , (0 , bq , sbS₀ , (blk-end , bq-T)) , ≺→≼ {T′} {e} T-e
@@ -518,11 +519,11 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 -- The lane
 
 module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
-              {ρ : ℕ → All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
-              (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
+              {ρ : All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st)
+              (ux : ∀ h → Undone (capprox (3 + leaves n) (defers n) (elab ρ′ o) (h ∷ den D))) where
 
   K : ℕ
-  K = 3 + N
+  K = 3 + leaves n
 
   -- The two parts' children: the blocker, then the elaborated lane in
   -- the lane part only.
@@ -551,40 +552,40 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   ld = marked (laneDone 0)
 
   ρ₀ : DenEnv Θ
-  ρ₀ = den D N
+  ρ₀ = den D
 
   -- The blocker sends nothing.
   opaque
-    blk-u : ∀ {Γ} (ρ : DenEnv (⊤ ∷ Γ)) → Undone (capprox K n (blockˢ {X = IE B}) ρ)
-    blk-u ρ p r with each-one (λ _ → []) (lookup ρ (here refl)) p (row-is (block-is K n ρ) r)
+    blk-u : ∀ {Γ} (ρ : DenEnv (⊤ ∷ Γ)) → Undone (capprox K (defers n) (blockˢ {X = IE B}) ρ)
+    blk-u ρ p r with each-one (λ _ → []) (lookup ρ (here refl)) p (row-is (block-is K (defers n) ρ) r)
     ... | _ , _ , _ , ()
 
   -- No child of a part ends a lane.
   opaque
-    ux′ : ∀ k c h → Undone (capprox K n (x k c) (h ∷ ρ₀))
+    ux′ : ∀ k c h → Undone (capprox K (defers n) (x k c) (h ∷ ρ₀))
     ux′ k         true  h = blk-u (h ∷ ρ₀)
     ux′ lanePart  false h = ux h
-    ux′ burstPart false h p r = ⊥-elim (empty-out p (row-is (capprox-is K n empty (h ∷ ρ₀)) r))
+    ux′ burstPart false h p r = ⊥-elim (empty-out p (row-is (capprox-is K (defers n) empty (h ∷ ρ₀)) r))
 
   -- No child of the burst part sends a value.
   opaque
-    burst-v : ∀ c h {p v a} → enter (capprox K n (x burstPart c) (h ∷ ρ₀)) p v (out a) → ⊥
-    burst-v true  h {p} r with each-one (λ _ → []) h p (row-is (block-is K n (h ∷ ρ₀)) r)
+    burst-v : ∀ c h {p v a} → enter (capprox K (defers n) (x burstPart c) (h ∷ ρ₀)) p v (out a) → ⊥
+    burst-v true  h {p} r with each-one (λ _ → []) h p (row-is (block-is K (defers n) (h ∷ ρ₀)) r)
     ... | _ , _ , _ , ()
-    burst-v false h {p} r = empty-out p (row-is (capprox-is K n empty (h ∷ ρ₀)) r)
+    burst-v false h {p} r = empty-out p (row-is (capprox-is K (defers n) empty (h ∷ ρ₀)) r)
 
   ----------------------------------------------------------------------
   -- Every lane, wherever subscribed: what ends the take
 
   module Peel (k : Part) (P : Pos) where
     σ₁P : EmissionSet ⊤
-    σ₁P = enter (capprox K n (empty {A = ⊤}) ρ₀) (P ⊕ [ ix 1 ])
+    σ₁P = enter (capprox K (defers n) (empty {A = ⊤}) ρ₀) (P ⊕ [ ix 1 ])
 
     ρ₁P : DenEnv (⊤ ∷ Θ)
     ρ₁P = ES.hot (Proper σ₁P) ∷ ρ₀
 
     σ₂P : EmissionSet (IE B)
-    σ₂P = enter (capprox K n (Sh k) ρ₁P) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
+    σ₂P = enter (capprox K (defers n) (Sh k) ρ₁P) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ])
 
     ρ₂P : DenEnv (IE B ∷ ⊤ ∷ Θ)
     ρ₂P = ES.hot (Proper σ₂P) ∷ ρ₁P
@@ -593,31 +594,31 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     BP = (P ⊕ [ ix 0 ]) ⊕ [ ix 0 ]
 
     FrP : EmissionSet (IE B)
-    FrP = enter (capprox K n (framed k) ρ₂P) BP
+    FrP = enter (capprox K (defers n) (framed k) ρ₂P) BP
 
     -- What the lane passes is what its scan read, told.
     Told : Pos → IE B → Set
     Told q a = Σ (Routes × IE B) λ s₀ → Σ (IE B) λ a₀ → FrP q (out a₀) × a ≡ proj₂ (laneStep s₀ a₀)
 
     opaque
-      peel-v : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
-      peel-v r = go (row-is (capprox-is K n (shareˢ (x k) (counted (framed k))) ρ₀) r)
+      peel-v : ∀ {q a} → enter (capprox K (defers n) (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
+      peel-v r = go (row-is (capprox-is K (defers n) (shareˢ (x k) (counted (framed k))) ρ₀) r)
         where
-          inner : ∀ {q a} → enter (capprox K n (counted (framed k)) ρ₂P) BP q (out a) → Told q a
+          inner : ∀ {q a} → enter (capprox K (defers n) (counted (framed k)) ρ₂P) BP q (out a) → Told q a
           inner r =
-            map-out′ proj₂ (capprox K n (scan laneStep z₀ (framed k)) ρ₂P) BP (row-is (capprox-is K n (counted (framed k)) ρ₂P) r) |>′ λ (y , sv , ya) →
-            scan-out laneStep z₀ (capprox K n (framed k) ρ₂P) BP (row-is (capprox-is K n (scan laneStep z₀ (framed k)) ρ₂P) sv) |>′ λ (s₀ , a₀ , fa , eq) →
+            map-out′ proj₂ (capprox K (defers n) (scan laneStep z₀ (framed k)) ρ₂P) BP (row-is (capprox-is K (defers n) (counted (framed k)) ρ₂P) r) |>′ λ (y , sv , ya) →
+            scan-out laneStep z₀ (capprox K (defers n) (framed k) ρ₂P) BP (row-is (capprox-is K (defers n) (scan laneStep z₀ (framed k)) ρ₂P) sv) |>′ λ (s₀ , a₀ , fa , eq) →
             s₀ , a₀ , fa , trans ya (cong proj₂ eq)
 
-          go : ∀ {q a} → enter (Step K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
-          go (ES.Connecting.body r , _) with row-is (capprox-is K n (connect (Sh k) (counted (framed k))) ρ₁P) r
+          go : ∀ {q a} → enter (Step K (defers n) (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → Told q a
+          go (ES.Connecting.body r , _) with row-is (capprox-is K (defers n) (connect (Sh k) (counted (framed k))) ρ₁P) r
           ... | (ES.Connecting.body r′ , _) = inner r′
 
     -- What the lane ends the take with is what its scan read.
     peel-at : ∀ {q a} → Told q a → T (not (undone a)) → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
     peel-at (s₀ , a₀ , fa , eq) nu = a₀ , fa , subst (λ b → T (not b)) (tell-undone (proj₁ s₀) a₀) (subst (λ z → T (not (undone z))) eq nu)
 
-    peel : ∀ {q a} → enter (capprox K n (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
+    peel : ∀ {q a} → enter (capprox K (defers n) (shareˢ (x k) (counted (framed k))) ρ₀) P q (out a) → T (not (undone a))
          → Σ (IE B) λ a₀ → FrP q (out a₀) × T (not (undone a₀))
     peel l = peel-at (peel-v l)
 
@@ -626,35 +627,35 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
       h₂-u : ∀ {s v a} → enter (ES.hot (Proper σ₂P)) s v (out a) → T (undone a)
       h₂-u r =
         let (_ , (σq , _) , _ , _) = hot-out r
-            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K n (x k) (true ∷ false ∷ []) ρ₁P) σq)
+            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K (defers n) (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K (defers n) (x k) (true ∷ false ∷ []) ρ₁P) σq)
         in ux′ k c (ES.hot (Proper σ₁P)) _ l
 
-    module Bp = Bounded 1 (λ j → capprox K n (piece k j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP)
+    module Bp = Bounded 1 (λ j → capprox K (defers n) (piece k j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP)
 
     -- The first part sends a start mark.
     opaque
-      piece0 : ∀ k′ {s v a} → enter (capprox K n (piece k′ 0) ρ₂P) s v (out a) → T (not (undone a)) → ⊥
-      piece0 lanePart  r nu with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 0) ρ₂P) r))
+      piece0 : ∀ k′ {s v a} → enter (capprox K (defers n) (piece k′ 0) ρ₂P) s v (out a) → T (not (undone a)) → ⊥
+      piece0 lanePart  r nu with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece lanePart 0) ρ₂P) r))
       ... | _ , refl = nu
-      piece0 burstPart r nu with of-one _ _ (proj₁ (row-is (capprox-is K n (piece burstPart 0) ρ₂P) r))
+      piece0 burstPart r nu with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece burstPart 0) ρ₂P) r))
       ... | _ , refl = nu
 
     -- The second part reads the share.
     opaque
-      piece1 : ∀ k′ {s v a} → enter (capprox K n (piece k′ 1) ρ₂P) s v (out a) → T (undone a)
-      piece1 lanePart  l = h₂-u (row-is (capprox-is K n (piece lanePart 1) ρ₂P) l)
-      piece1 burstPart l = h₂-u (row-is (capprox-is K n (piece burstPart 1) ρ₂P) l)
+      piece1 : ∀ k′ {s v a} → enter (capprox K (defers n) (piece k′ 1) ρ₂P) s v (out a) → T (undone a)
+      piece1 lanePart  l = h₂-u (row-is (capprox-is K (defers n) (piece lanePart 1) ρ₂P) l)
+      piece1 burstPart l = h₂-u (row-is (capprox-is K (defers n) (piece burstPart 1) ρ₂P) l)
 
     -- The third part ends the lane, in the lane part only.
     opaque
-      piece2 : ∀ k′ {i s v a} → Bounded.Sub 1 (λ j → capprox K n (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i (BP ⊕ [ ix 2 ]) s 2
-             → enter (capprox K n (piece k′ 2) ρ₂P) s v (out a)
-             → k′ ≡ lanePart × Σ ℕ λ i′ → Σ Pos λ s′ → Bounded.Sub 1 (λ j → capprox K n (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i′ (BP ⊕ [ ix 2 ]) s′ 2 × v ≡ s′ ⊕ [ ix 0 ]
-      piece2 lanePart  sb r with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 2) ρ₂P) r))
+      piece2 : ∀ k′ {i s v a} → Bounded.Sub 1 (λ j → capprox K (defers n) (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i (BP ⊕ [ ix 2 ]) s 2
+             → enter (capprox K (defers n) (piece k′ 2) ρ₂P) s v (out a)
+             → k′ ≡ lanePart × Σ ℕ λ i′ → Σ Pos λ s′ → Bounded.Sub 1 (λ j → capprox K (defers n) (piece k′ j) ρ₂P) (enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP) i′ (BP ⊕ [ ix 2 ]) s′ 2 × v ≡ s′ ⊕ [ ix 0 ]
+      piece2 lanePart  sb r with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece lanePart 2) ρ₂P) r))
       ... | refl , _ = refl , _ , _ , sb , refl
-      piece2 burstPart sb r = ⊥-elim (empty-out _ (row-is (capprox-is K n (piece burstPart 2) ρ₂P) r))
+      piece2 burstPart sb r = ⊥-elim (empty-out _ (row-is (capprox-is K (defers n) (piece burstPart 2) ρ₂P) r))
 
-    fr-j : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K n (piece k j) ρ₂P) s v (out a)
+    fr-j : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K (defers n) (piece k j) ρ₂P) s v (out a)
          → T (not (undone a)) → k ≡ lanePart × Σ ℕ λ i′ → Σ Pos λ s′ → Bp.Sub i′ (BP ⊕ [ ix 2 ]) s′ 2 × v ≡ s′ ⊕ [ ix 0 ]
     fr-j (at-out , _)                     sb l nu = ⊥-elim (piece0 k l nu)
     fr-j (on-out at-out , _)              sb l nu = ⊥-elim (notT _ nu (piece1 k l))
@@ -663,31 +664,31 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
     -- The burst part's share sends no value.
     opaque
-      burst-h : ∀ {s v a} → k ≡ burstPart → enter (capprox K n (piece k 1) ρ₂P) s v (out a) → ⊥
+      burst-h : ∀ {s v a} → k ≡ burstPart → enter (capprox K (defers n) (piece k 1) ρ₂P) s v (out a) → ⊥
       burst-h refl r =
-        let (_ , (σq , _) , _ , _) = hot-out (row-is (capprox-is K n (piece burstPart 1) ρ₂P) r)
-            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K n (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K n (x k) (true ∷ false ∷ []) ρ₁P) σq)
+        let (_ , (σq , _) , _ , _) = hot-out (row-is (capprox-is K (defers n) (piece burstPart 1) ρ₂P) r)
+            (_ , c , _ , _ , _ , _ , (l , _)) = bounded-out 1 (λ c → capprox K (defers n) (x k c) ρ₁P) (Op.of (true ∷ false ∷ [])) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (row-is (pairs-is K (defers n) (x k) (true ∷ false ∷ []) ρ₁P) σq)
         in burst-v c (ES.hot (Proper σ₁P)) l
 
     -- The first and third parts send marks.
     opaque
-      piece0-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 0) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
-      piece0-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 0) ρ₂P) r))
+      piece0-v : ∀ k′ {s v a} → enter (capprox K (defers n) (piece k′ 0) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
+      piece0-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece lanePart 0) ρ₂P) r))
       ... | _ , refl = nm refl
-      piece0-v burstPart r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece burstPart 0) ρ₂P) r))
+      piece0-v burstPart r nm with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece burstPart 0) ρ₂P) r))
       ... | _ , refl = nm refl
 
     opaque
-      piece2-v : ∀ k′ {s v a} → enter (capprox K n (piece k′ 2) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
-      piece2-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K n (piece lanePart 2) ρ₂P) r))
+      piece2-v : ∀ k′ {s v a} → enter (capprox K (defers n) (piece k′ 2) ρ₂P) s v (out a) → ¬ valuesOf a ≡ [] → ⊥
+      piece2-v lanePart  r nm with of-one _ _ (proj₁ (row-is (capprox-is K (defers n) (piece lanePart 2) ρ₂P) r))
       ... | _ , refl = nm refl
-      piece2-v burstPart r _ = empty-out _ (row-is (capprox-is K n (piece burstPart 2) ρ₂P) r)
+      piece2-v burstPart r _ = empty-out _ (row-is (capprox-is K (defers n) (piece burstPart 2) ρ₂P) r)
 
     -- What the scan reads that is a value: the second part's, the share's.
     Read : Pos → IE B → Set
-    Read v a = Σ ℕ λ i → Σ Pos λ s → Bp.Sub i (BP ⊕ [ ix 1 ]) s 1 × enter (capprox K n (piece k 1) ρ₂P) s v (out a)
+    Read v a = Σ ℕ λ i → Σ Pos λ s → Bp.Sub i (BP ⊕ [ ix 1 ]) s 1 × enter (capprox K (defers n) (piece k 1) ρ₂P) s v (out a)
 
-    fr-jv : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K n (piece k j) ρ₂P) s v (out a)
+    fr-jv : ∀ {q j i s v a} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP q (out j) → Bp.Sub i q s j → enter (capprox K (defers n) (piece k j) ρ₂P) s v (out a)
           → ¬ valuesOf a ≡ [] → Read v a
     fr-jv (at-out , _)                     _  l nm = ⊥-elim (piece0-v k l nm)
     fr-jv (on-out at-out , _)              sb l _  = _ , _ , sb , l
@@ -697,7 +698,7 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
     opaque
       fr-v : ∀ {v a} → FrP v (out a) → ¬ valuesOf a ≡ [] → Read v a
       fr-v r nm =
-        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K n (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
+        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K (defers n) (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K (defers n) (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
         in fr-jv oq sb l nm
 
     -- What the scan reads that ends a lane: the third part's mark.
@@ -705,7 +706,7 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
       fr-back : ∀ {v a₀} → FrP v (out a₀) → T (not (undone a₀))
               → k ≡ lanePart × Σ ℕ λ i → Σ Pos λ s → Bp.Sub i (BP ⊕ [ ix 2 ]) s 2 × v ≡ s ⊕ [ ix 0 ]
       fr-back r nu =
-        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K n (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K n (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
+        let (_ , _ , _ , _ , oq , sb , (l , _)) = bounded-out 1 (λ j → capprox K (defers n) (piece k j) ρ₂P) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) BP (row-is (pairs-is K (defers n) (piece k) (0 ∷ 1 ∷ 2 ∷ []) ρ₂P) r)
         in fr-j oq sb l nu
 
   ----------------------------------------------------------------------
@@ -720,7 +721,7 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   aL : Admits D L
   aL = admits-ix D 1 (admits-ix D 0 ad)
 
-  open Share n (x lanePart) refl D L aL N public hiding (K; ρ₀; Sh)
+  open Share n (x lanePart) refl D L aL public hiding (K; ρ₀; Sh)
 
   h₂ = listHot n (Sh lanePart) {ℓ₁} D₁ B₀ a₁
   D₂ = den-cons h₂
@@ -728,10 +729,10 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   a₂ : Admits D₂ Bc
   a₂ = admits-body n (Sh lanePart) {ℓ₁} D₁ B₀ a₁
 
-  ℓ₂ : ℕ → All Table (IE B ∷ ⊤ ∷ Θ)
-  ℓ₂ N′ = proper (listC (3 + N′) n (Sh lanePart) (ℓ₁ N′) S) ∷ ℓ₁ N′
+  ℓ₂ : All Table (IE B ∷ ⊤ ∷ Θ)
+  ℓ₂ = proper (listC (3 + leaves n) (defers n) (Sh lanePart) ℓ₁ S) ∷ ℓ₁
 
-  ρ₂ = den D₂ N
+  ρ₂ = den D₂
 
   -- Orders.
   R-T : R ≺ T′
@@ -754,7 +755,7 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
 
   -- The framed parts and their schedule.
   Fj : ℕ → Den (IE B)
-  Fj j = capprox K n (piece lanePart j) ρ₂
+  Fj j = capprox K (defers n) (piece lanePart j) ρ₂
 
   Ob : EmissionSet ℕ
   Ob = enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) Bc
@@ -763,8 +764,8 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   open Values Ob using (Nth; Next)
   open Nths Ob using (nth-inj)
 
-  okB = admits-at D₂ a₂ N
-  module BI = BoundedI okB 1 Fj (λ j → inv-capprox K n (piece lanePart j) ρ₂ (den-ok D₂ N)) (of-inv (0 ∷ 1 ∷ 2 ∷ []) Bc okB)
+  okB = proj₁ a₂
+  module BI = BoundedI okB 1 Fj (λ j → inv-capprox K (defers n) (piece lanePart j) ρ₂ (den-ok D₂)) (of-inv (0 ∷ 1 ∷ 2 ∷ []) Bc okB)
 
   opaque
     ob₀ : Ob (Bc ⊕ [ ix 0 ]) (out 0)
@@ -818,7 +819,7 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   opaque
     l₀-end : Bd.Ends 0 [] c₀
     l₀-end = Bc ⊕ [ ix 0 ] , 0 , s₀ , nth₀ , Bd.room (s≤s z≤n)
-           , (row-is (sym (capprox-is K n (piece lanePart 0) ρ₂)) (of-ent (marked laneStart ∷ []) s₀ (on-out at-end)) , ≺-ext s₀ [])
+           , (row-is (sym (capprox-is K (defers n) (piece lanePart 0) ρ₂)) (of-ent (marked laneStart ∷ []) s₀ (on-out at-end)) , ≺-ext s₀ [])
 
   fr₁ : Bd.Starts 1 (Bc ⊕ [ ix 1 ]) (Bd.Sched 1) R
   fr₁ = Bd.freed (s≤s z≤n) (inj₁ (c₀ , l₀-end , c₀-B1))

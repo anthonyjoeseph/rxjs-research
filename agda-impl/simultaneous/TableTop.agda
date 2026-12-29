@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE PROGRAM'S OWN RECORD (`Top`): its tables and its elaboration's at
--- every cut, corresponding, with what a closed program adds.  The
+-- THE PROGRAM'S OWN RECORD (`Top`): its table and its elaboration's
+-- at one cut, corresponding, with what a closed program adds.  The
 -- elaboration is subscribed where the top's plumbing subscribes it
 -- (`core₀`); the plumbing itself is no table's concern, since it keeps
 -- the core's instants and shows its rows in order (`simultaneous.CoreRows`).
@@ -9,7 +9,6 @@ module simultaneous.TableTop where
 
 open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
-open import Data.Nat using (ℕ; _+_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
@@ -19,21 +18,20 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned)
 open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC)
-open import simultaneous.Overrun using (Over)
-open import simultaneous.TableCorr using (Rel; module Rel; Every)
+open import simultaneous.TableCorr using (Rel; module Rel)
 open import simultaneous.TableKit using (TR)
+open import simultaneous.Budget using (Budget; Run; Tab)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 ------------------------------------------------------------------------
--- The tables of one closed program and its elaboration
+-- The tables of a closed program and its elaboration
 
-Plain : ∀ {A} → ℕ → Obs Timeline [] A → ℕ → Table A
-Plain n o N = listC (3 + N) n o [] root
+Plain : ∀ {A} → Budget → Obs Timeline [] A → Table A
+Plain n o = Tab n o [] root
 
-At : ∀ {A} → ℕ → Obs Timeline [] (IE A) → Pos → ℕ → Table (IE A)
-At n e p N = listC (3 + N) n e [] p
+At : ∀ {A} → Budget → Obs Timeline [] (IE A) → Pos → Table (IE A)
+At n e p = Tab n e [] p
 
 -- Where the top subscribes the program: the completing connect's source,
 -- in the merge's first lane.
@@ -42,9 +40,9 @@ core₀ = root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 
 -- THE RECORD: the program's at the root, hearing nothing, no hot in
 -- scope, each row's image at the row's tick.
-record Top {A} (n : ℕ) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) (p : Pos) : Set₁ where
+record Top {A} (n : Budget) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) (p : Pos) : Set₁ where
   constructor topOf
   field
-    rel   : Rel Every (Plain n o) (At n e p) (λ N → Over (3 + N) n o [] root) (λ N → Over (3 + N) n e [] p) root p
-    deaf  : ∀ {N m} → ¬ Rel.Hd rel N m
-    ticks : ∀ {N k e} → TR (Plain n o N) k e → Unpinned e → ¬ Rel.Late rel N k → tick (Rel.φ rel N k) ≡ tick k
+    rel   : Rel (Plain n o) (At n e p) (Run n o [] root) (Run n e [] p) root p
+    deaf  : ∀ {m} → ¬ Rel.Hd rel m
+    ticks : ∀ {k e} → TR (Plain n o) k e → Unpinned e → ¬ Rel.Late rel k → tick (Rel.φ rel k) ≡ tick k

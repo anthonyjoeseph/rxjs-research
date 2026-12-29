@@ -12,7 +12,6 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; [_,_]′)
 open import Data.Empty using (⊥)
@@ -32,12 +31,11 @@ open import simultaneous.JoinLanes using (module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←; ex-run→; ex-run←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC)
-open import simultaneous.TableCorr using (OkAt; Corr; nl-ev)
+open import simultaneous.TableCorr using (Corr; nl-ev)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
-open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (done-dec)
@@ -52,6 +50,7 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.JoinMerge using (module JoinMerge)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
+open import simultaneous.Budget using (Run; Tab)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
@@ -119,7 +118,7 @@ run-dec : ∀ {X Y : Set} (m : Table X) (L : X → Pos → Table Y) q
 run-dec O L q = RunOn.run? O L q
 
 module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad*
@@ -128,30 +127,30 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- THE EXHAUST: every value's lane subscribed under its row, run only
   -- when the last run has ended; its correspondence is the merge's
   -- assembly over every lane, a lane running as its run says.
-  module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
+  module ExhaustTab (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*) where
+    open Parts Os Ls
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls using (lane-corr; lZs; lφ-ˡ)
 
     module B = MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
 
-    module XO  (N : ℕ) = ExhaustOn (At (λ a q → B.LM a q N)) (B.oM N)
-    module XO* (N : ℕ) = ExhaustOn (At (λ a q → B.LM* a q N)) (B.oM* N)
+    module XO = ExhaustOn (At (λ a q → B.LM a q)) B.oM
+    module XO* = ExhaustOn (At (λ a q → B.LM* a q)) B.oM*
 
-    XRun XRun* : ℕ → Pos → Set
-    XRun  N = ExhaustOn.Run (At (λ a q → B.LM a q N)) (B.oM N)
-    XRun* N = ExhaustOn.Run (At (λ a q → B.LM* a q N)) (B.oM* N)
+    XRun XRun* : Pos → Set
+    XRun = ExhaustOn.Run (At (λ a q → B.LM a q)) B.oM
+    XRun* = ExhaustOn.Run (At (λ a q → B.LM* a q)) B.oM*
 
-    module XJ  = JoinJ B.oM B.LM XRun (λ _ _ _ → ⊥)
-    module XJ* = JoinJ B.oM* B.LM* XRun* (λ _ _ _ → ⊥)
+    module XJ  = JoinJ B.oM B.LM XRun (λ _ _ → ⊥)
+    module XJ* = JoinJ B.oM* B.LM* XRun* (λ _ _ → ⊥)
 
     -- The exhaust's end decided on both sides: its run is.
-    ex-done? : ∀ N c → Dec (XJ.J.Done N c)
-    ex-done? N c = done-dec (XRun N) (λ _ → ⊥) (run-dec (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q)) (λ _ → no (λ ()))
-                     (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
+    ex-done? : ∀ c → Dec (XJ.J.Done c)
+    ex-done? c = done-dec XRun (λ _ → ⊥) (run-dec (Tab n s ρ p) (λ a q → Tab n (f a) ρ q)) (λ _ → no (λ ()))
+                     (Tab n s ρ p) (λ a q → Tab n (f a) ρ q) c
 
-    ex-done*? : ∀ N c → Dec (XJ*.J.Done N c)
-    ex-done*? N c = done-dec (XRun* N) (λ _ → ⊥) (run-dec (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q)) (λ _ → no (λ ()))
-                      (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    ex-done*? : ∀ c → Dec (XJ*.J.Done c)
+    ex-done*? c = done-dec XRun* (λ _ → ⊥) (run-dec (Tab n eachS ρ*c c₁) (λ a q → Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c q)) (λ _ → no (λ ()))
+                      (Tab n eachS ρ*c c₁) (λ a q → Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c q) c
 
     ----------------------------------------------------------------------
     -- A VALUE'S LANE RUNS EXACTLY WHERE ITS ELABORATION'S DOES.  The
@@ -166,197 +165,197 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     module PO = MergeSeats.PartsOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
 
     -- A run's last value lies before the next value.
-    ne-last : ∀ N {q₁ q q₂} → XO.Cur N q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
-    ne-last N {q₁} {q} {q₂} cr lt eq = ≺-irrefl {q} (subst (q ≺_) eq (≼-≺-≺ {q} {q₁} {q₂} (cur-le cr) lt))
+    ne-last : ∀ {q₁ q q₂} → XO.Cur q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
+    ne-last {q₁} {q} {q₂} cr lt eq = ≺-irrefl {q} (subst (q ≺_) eq (≼-≺-≺ {q} {q₁} {q₂} (cur-le cr) lt))
 
-    next→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ a₁ q₂ a₂} → B.oM N q₁ (out a₁) → B.oM N q₂ (out a₂)
-          → ES.Values.Next (B.oM N) q₁ q₂ → ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂)
-    next→ N xo₁ xo₂ nx x* lt* lt₂ with B.mg-val← N x*
-    ... | _ , _ , xk , refl = nx xk (Equivalence.from (PO.val≺ N xo₁ xk) lt*) (Equivalence.from (PO.val≺ N xk xo₂) lt₂)
+    next→ : ∀ {q₁ a₁ q₂ a₂} → B.oM q₁ (out a₁) → B.oM q₂ (out a₂)
+          → ES.Values.Next B.oM q₁ q₂ → ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂)
+    next→ xo₁ xo₂ nx x* lt* lt₂ with B.mg-val← x*
+    ... | _ , _ , xk , refl = nx xk (Equivalence.from (PO.val≺ xo₁ xk) lt*) (Equivalence.from (PO.val≺ xk xo₂) lt₂)
 
-    next← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ a₁ q₂ a₂} → B.oM N q₁ (out a₁) → B.oM N q₂ (out a₂)
-          → ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂) → ES.Values.Next (B.oM N) q₁ q₂
-    next← N xo₁ xo₂ nx* xk lt lt₂ = nx* (B.each-row xk) (Equivalence.to (PO.val≺ N xo₁ xk) lt) (Equivalence.to (PO.val≺ N xk xo₂) lt₂)
+    next← : ∀ {q₁ a₁ q₂ a₂} → B.oM q₁ (out a₁) → B.oM q₂ (out a₂)
+          → ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂) → ES.Values.Next B.oM q₁ q₂
+    next← xo₁ xo₂ nx* xk lt lt₂ = nx* (B.each-row xk) (Equivalence.to (PO.val≺ xo₁ xk) lt) (Equivalence.to (PO.val≺ xk xo₂) lt₂)
 
     -- A lane's end against another value, as their images.
-    end< : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c q₂ a₂} (xo : B.oM N q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N c end → B.oM N q₂ (out a₂) → ¬ q₂ ≡ q
-         → (c ≺ q₂ ⇔ B.lφ (B.RC N xo) c ≺ B.val* N q₂)
-    end< N xo y xo₂ ne = PO.row< N xo y tt (nl-ev (lane-corr (B.RC N xo) ⦃ B.rc-ok N xo ⦄) y (λ ())) xo₂ ne
+    end< : ∀ {q a c q₂ a₂} (xo : B.oM q (out a)) → B.LM a (q ⊕ [ ix 1 ]) c end → B.oM q₂ (out a₂) → ¬ q₂ ≡ q
+         → (c ≺ q₂ ⇔ B.lφ (B.RC xo) c ≺ B.val* q₂)
+    end< xo y xo₂ ne = PO.row< xo y tt (nl-ev (lane-corr (B.RC xo)) y (λ ())) xo₂ ne
 
     -- A lane's end is its image's.
-    end→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : B.oM N q (out a)) → At (λ a′ q′ → B.LM a′ q′ N) q a c end
-         → At (λ a′ q′ → B.LM* a′ q′ N) (B.val* N q) a (B.lφ (B.RC N xo) c) end
-    end→ N {q} {a} {c} xo (y , _) =
-      subst (λ z → B.LM* a z N (B.lφ (B.RC N xo) c) end) sv y* , subst (_≺ B.lφ (B.RC N xo) c) sv (B.Joins.lane-past* B.mergeJ N xo y*)
+    end→ : ∀ {q a c} (xo : B.oM q (out a)) → At (λ a′ q′ → B.LM a′ q′) q a c end
+         → At (λ a′ q′ → B.LM* a′ q′) (B.val* q) a (B.lφ (B.RC xo) c) end
+    end→ {q} {a} {c} xo (y , _) =
+      subst (λ z → B.LM* a z (B.lφ (B.RC xo) c) end) sv y* , subst (_≺ B.lφ (B.RC xo) c) sv (B.Joins.lane-past* B.mergeJ xo y*)
       where
         sv = B.st*-val xo
-        y* = B.Joins.lane-end* B.mergeJ N xo y
+        y* = B.Joins.lane-end* B.mergeJ xo y
 
-    end← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c*} (xo : B.oM N q (out a)) → At (λ a′ q′ → B.LM* a′ q′ N) (B.val* N q) a c* end
-         → Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′ N) q a c end × c* ≡ B.lφ (B.RC N xo) c
-    end← N {q} {a} xo (y* , _) = go (Corr.shown← (lane-corr (B.RC N xo) ⦃ B.rc-ok N xo ⦄) (PO.lane-of-val* N xo y*) tt)
+    end← : ∀ {q a c*} (xo : B.oM q (out a)) → At (λ a′ q′ → B.LM* a′ q′) (B.val* q) a c* end
+         → Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′) q a c end × c* ≡ B.lφ (B.RC xo) c
+    end← {q} {a} xo (y* , _) = go (Corr.shown← (lane-corr (B.RC xo)) (PO.lane-of-val* xo y*) tt)
       where
-        go : ∀ {c*} → Σ Pos (λ k → Σ (Ev B) λ e → c* ≡ B.lφ (B.RC N xo) k × B.LM a (q ⊕ [ ix 1 ]) N k e × Unpinned e × ¬ B.RL (B.RC N xo) k × Matches e end)
-           → Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′ N) q a c end × c* ≡ B.lφ (B.RC N xo) c
-        go (k , e , eq , yk , un , _ , m) = k , (yk′ , B.Joins.lane-past B.mergeJ N xo yk′) , eq
-          where yk′ = subst (B.LM a (q ⊕ [ ix 1 ]) N k) (ends un m) yk
+        go : ∀ {c*} → Σ Pos (λ k → Σ (Ev B) λ e → c* ≡ B.lφ (B.RC xo) k × B.LM a (q ⊕ [ ix 1 ]) k e × Unpinned e × ¬ B.RL (B.RC xo) k × Matches e end)
+           → Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′) q a c end × c* ≡ B.lφ (B.RC xo) c
+        go (k , e , eq , yk , un , _ , m) = k , (yk′ , B.Joins.lane-past B.mergeJ xo yk′) , eq
+          where yk′ = subst (B.LM a (q ⊕ [ ix 1 ]) k) (ends un m) yk
 
     -- The plain run carried to the elaboration's, arm by arm.
-    c0 : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → B.oM N q (out a) → (∀ {k b} → B.oM N k (out b) → q ≼ k) → XO*.Cur N (B.val* N q) (B.val* N q)
-    c0 N {q} {a} xo mn = XO*.cur₀ {N} {B.val* N q} {a} (B.each-row xo) first*
+    c0 : ∀ {q a} → B.oM q (out a) → (∀ {k b} → B.oM k (out b) → q ≼ k) → XO*.Cur (B.val* q) (B.val* q)
+    c0 {q} {a} xo mn = XO*.cur₀ {B.val* q} {a} (B.each-row xo) first*
       where
-        first* : ∀ {k* b} → B.oM* N k* (out b) → B.val* N q ≼ k*
-        first* x* lt* with B.mg-val← N x*
-        ... | k , _ , xk , refl = mn xk (Equivalence.from (PO.val≺ N xk xo) lt*)
+        first* : ∀ {k* b} → B.oM* k* (out b) → B.val* q ≼ k*
+        first* x* lt* with B.mg-val← x*
+        ... | k , _ , xk , refl = mn xk (Equivalence.from (PO.val≺ xk xo) lt*)
 
-    crun : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ a₁ q a c q₂ a₂} → XO*.Cur N (B.val* N q₁) (B.val* N q) → B.oM N q₁ (out a₁)
-         → (xo : B.oM N q (out a)) → At (λ a′ q′ → B.LM a′ q′ N) q a c end → c ≺ q₂ → B.oM N q₂ (out a₂) → q₁ ≺ q₂
-         → ES.Values.Next (B.oM N) q₁ q₂ → ¬ q₂ ≡ q → XO*.Cur N (B.val* N q₂) (B.val* N q₂)
-    crun N {q₁} {a₁} {q} {a} {c} {q₂} {a₂} cr* xo₁ xo l lt xo₂ lt₁₂ nx ne =
-      XO*.run {N} {B.val* N q₁} {B.val* N q} {a} {B.lφ (B.RC N xo) c} {B.val* N q₂} {a₂} cr* x1 r1 r2 x2 r3 r4
+    crun : ∀ {q₁ a₁ q a c q₂ a₂} → XO*.Cur (B.val* q₁) (B.val* q) → B.oM q₁ (out a₁)
+         → (xo : B.oM q (out a)) → At (λ a′ q′ → B.LM a′ q′) q a c end → c ≺ q₂ → B.oM q₂ (out a₂) → q₁ ≺ q₂
+         → ES.Values.Next B.oM q₁ q₂ → ¬ q₂ ≡ q → XO*.Cur (B.val* q₂) (B.val* q₂)
+    crun {q₁} {a₁} {q} {a} {c} {q₂} {a₂} cr* xo₁ xo l lt xo₂ lt₁₂ nx ne =
+      XO*.run {B.val* q₁} {B.val* q} {a} {B.lφ (B.RC xo) c} {B.val* q₂} {a₂} cr* x1 r1 r2 x2 r3 r4
       where
-        x1 : B.oM* N (B.val* N q) (out a)
+        x1 : B.oM* (B.val* q) (out a)
         x1 = B.each-row xo
-        x2 : B.oM* N (B.val* N q₂) (out a₂)
+        x2 : B.oM* (B.val* q₂) (out a₂)
         x2 = B.each-row xo₂
-        r1 : At (λ a′ q′ → B.LM* a′ q′ N) (B.val* N q) a (B.lφ (B.RC N xo) c) end
-        r1 = end→ N xo l
-        r2 : B.lφ (B.RC N xo) c ≺ B.val* N q₂
-        r2 = Equivalence.to (end< N xo (proj₁ l) xo₂ ne) lt
-        r3 : B.val* N q₁ ≺ B.val* N q₂
-        r3 = Equivalence.to (PO.val≺ N xo₁ xo₂) lt₁₂
-        r4 : ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂)
-        r4 = next→ N xo₁ xo₂ nx
+        r1 : At (λ a′ q′ → B.LM* a′ q′) (B.val* q) a (B.lφ (B.RC xo) c) end
+        r1 = end→ xo l
+        r2 : B.lφ (B.RC xo) c ≺ B.val* q₂
+        r2 = Equivalence.to (end< xo (proj₁ l) xo₂ ne) lt
+        r3 : B.val* q₁ ≺ B.val* q₂
+        r3 = Equivalence.to (PO.val≺ xo₁ xo₂) lt₁₂
+        r4 : ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂)
+        r4 = next→ xo₁ xo₂ nx
 
-    cdrop : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ a₁ q a q₂ a₂} → XO*.Cur N (B.val* N q₁) (B.val* N q) → B.oM N q₁ (out a₁)
-          → (xo : B.oM N q (out a)) → (∀ {c} → At (λ a′ q′ → B.LM a′ q′ N) q a c end → q₂ ≼ c) → B.oM N q₂ (out a₂) → q₁ ≺ q₂
-          → ES.Values.Next (B.oM N) q₁ q₂ → ¬ q₂ ≡ q → XO*.Cur N (B.val* N q₂) (B.val* N q)
-    cdrop N {q₁} {a₁} {q} {a} {q₂} {a₂} cr* xo₁ xo all xo₂ lt₁₂ nx ne =
-      XO*.drop {N} {B.val* N q₁} {B.val* N q} {a} {B.val* N q₂} {a₂} cr* x1 all* x2 r3 r4
+    cdrop : ∀ {q₁ a₁ q a q₂ a₂} → XO*.Cur (B.val* q₁) (B.val* q) → B.oM q₁ (out a₁)
+          → (xo : B.oM q (out a)) → (∀ {c} → At (λ a′ q′ → B.LM a′ q′) q a c end → q₂ ≼ c) → B.oM q₂ (out a₂) → q₁ ≺ q₂
+          → ES.Values.Next B.oM q₁ q₂ → ¬ q₂ ≡ q → XO*.Cur (B.val* q₂) (B.val* q)
+    cdrop {q₁} {a₁} {q} {a} {q₂} {a₂} cr* xo₁ xo all xo₂ lt₁₂ nx ne =
+      XO*.drop {B.val* q₁} {B.val* q} {a} {B.val* q₂} {a₂} cr* x1 all* x2 r3 r4
       where
-        x1 : B.oM* N (B.val* N q) (out a)
+        x1 : B.oM* (B.val* q) (out a)
         x1 = B.each-row xo
-        x2 : B.oM* N (B.val* N q₂) (out a₂)
+        x2 : B.oM* (B.val* q₂) (out a₂)
         x2 = B.each-row xo₂
-        r3 : B.val* N q₁ ≺ B.val* N q₂
-        r3 = Equivalence.to (PO.val≺ N xo₁ xo₂) lt₁₂
-        r4 : ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂)
-        r4 = next→ N xo₁ xo₂ nx
-        back : ∀ {c} → At (λ a′ q′ → B.LM a′ q′ N) q a c end → B.lφ (B.RC N xo) c ≺ B.val* N q₂ → c ≺ q₂
-        back l lt* = Equivalence.from (end< N xo (proj₁ l) xo₂ ne) lt*
-        from-end : ∀ {c*} → (Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′ N) q a c end × c* ≡ B.lφ (B.RC N xo) c) → B.val* N q₂ ≼ c*
-        from-end (c , l , eq) lt* = all l (back l (subst (_≺ B.val* N q₂) eq lt*))
-        all* : ∀ {c*} → At (λ a′ q′ → B.LM* a′ q′ N) (B.val* N q) a c* end → B.val* N q₂ ≼ c*
-        all* l* = from-end (end← N xo l*)
+        r3 : B.val* q₁ ≺ B.val* q₂
+        r3 = Equivalence.to (PO.val≺ xo₁ xo₂) lt₁₂
+        r4 : ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂)
+        r4 = next→ xo₁ xo₂ nx
+        back : ∀ {c} → At (λ a′ q′ → B.LM a′ q′) q a c end → B.lφ (B.RC xo) c ≺ B.val* q₂ → c ≺ q₂
+        back l lt* = Equivalence.from (end< xo (proj₁ l) xo₂ ne) lt*
+        from-end : ∀ {c*} → (Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′) q a c end × c* ≡ B.lφ (B.RC xo) c) → B.val* q₂ ≼ c*
+        from-end (c , l , eq) lt* = all l (back l (subst (_≺ B.val* q₂) eq lt*))
+        all* : ∀ {c*} → At (λ a′ q′ → B.LM* a′ q′) (B.val* q) a c* end → B.val* q₂ ≼ c*
+        all* l* = from-end (end← xo l*)
 
-    cur→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ q} → XO.Cur N q₁ q → XO*.Cur N (B.val* N q₁) (B.val* N q)
-    cur→ N (ExhaustOn.cur₀ xo mn) = c0 N xo mn
-    cur→ N (ExhaustOn.run cr xo l lt xo₂ lt₁₂ nx) =
-      crun N (cur→ N cr) (proj₂ (cur-val cr)) xo l lt xo₂ lt₁₂ nx (ne-last N cr lt₁₂)
-    cur→ N (ExhaustOn.drop cr xo all xo₂ lt₁₂ nx) =
-      cdrop N (cur→ N cr) (proj₂ (cur-val cr)) xo all xo₂ lt₁₂ nx (ne-last N cr lt₁₂)
+    cur→ : ∀ {q₁ q} → XO.Cur q₁ q → XO*.Cur (B.val* q₁) (B.val* q)
+    cur→ (ExhaustOn.cur₀ xo mn) = c0 xo mn
+    cur→ (ExhaustOn.run cr xo l lt xo₂ lt₁₂ nx) =
+      crun (cur→ cr) (proj₂ (cur-val cr)) xo l lt xo₂ lt₁₂ nx (ne-last cr lt₁₂)
+    cur→ (ExhaustOn.drop cr xo all xo₂ lt₁₂ nx) =
+      cdrop (cur→ cr) (proj₂ (cur-val cr)) xo all xo₂ lt₁₂ nx (ne-last cr lt₁₂)
 
-    ex-runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → B.oM N q (out a) → XRun N q → XRun* N (B.val* N q)
-    ex-runs→ N _ r = cur→ N r
+    ex-runs→ : ∀ {q a} → B.oM q (out a) → XRun q → XRun* (B.val* q)
+    ex-runs→ _ r = cur→ r
 
     -- The elaboration's run carried back, arm by arm: a plain run whose
     -- two values' images are the elaboration's.
-    Back : ℕ → Pos → Pos → Set
-    Back N q₁* q* = Σ Pos λ q₁ → Σ Pos λ q → XO.Cur N q₁ q × q₁* ≡ B.val* N q₁ × q* ≡ B.val* N q
+    Back : Pos → Pos → Set
+    Back q₁* q* = Σ Pos λ q₁ → Σ Pos λ q → XO.Cur q₁ q × q₁* ≡ B.val* q₁ × q* ≡ B.val* q
 
-    b0 : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁*} → (∀ {k b} → B.oM* N k (out b) → q₁* ≼ k)
-       → (Σ Pos λ q → Σ A λ a → B.oM N q (out a) × q₁* ≡ B.val* N q) → Back N q₁* q₁*
-    b0 N mn* (q , a , xo , refl) = q , q , XO.cur₀ {N} {q} {a} xo first , refl , refl
+    b0 : ∀ {q₁*} → (∀ {k b} → B.oM* k (out b) → q₁* ≼ k)
+       → (Σ Pos λ q → Σ A λ a → B.oM q (out a) × q₁* ≡ B.val* q) → Back q₁* q₁*
+    b0 mn* (q , a , xo , refl) = q , q , XO.cur₀ {q} {a} xo first , refl , refl
       where
-        first : ∀ {k b} → B.oM N k (out b) → q ≼ k
-        first xk lt = mn* (B.each-row xk) (Equivalence.to (PO.val≺ N xk xo) lt)
+        first : ∀ {k b} → B.oM k (out b) → q ≼ k
+        first xk lt = mn* (B.each-row xk) (Equivalence.to (PO.val≺ xk xo) lt)
 
-    brun‴ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ q a c* q₂ a₂} → XO.Cur N q₁ q → (xo : B.oM N q (out a))
-          → (Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′ N) q a c end × c* ≡ B.lφ (B.RC N xo) c) → c* ≺ B.val* N q₂ → B.oM N q₂ (out a₂)
-          → B.val* N q₁ ≺ B.val* N q₂ → ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂) → Back N (B.val* N q₂) (B.val* N q₂)
-    brun‴ N {q₁} {q} {a} {_} {q₂} {a₂} cr xo (c , l , refl) lt* xo₂ lt₁₂* nx* =
-      q₂ , q₂ , XO.run {N} {q₁} {q} {a} {c} {q₂} {a₂} cr xo l lt xo₂ lt₁₂ nx , refl , refl
+    brun‴ : ∀ {q₁ q a c* q₂ a₂} → XO.Cur q₁ q → (xo : B.oM q (out a))
+          → (Σ Pos λ c → At (λ a′ q′ → B.LM a′ q′) q a c end × c* ≡ B.lφ (B.RC xo) c) → c* ≺ B.val* q₂ → B.oM q₂ (out a₂)
+          → B.val* q₁ ≺ B.val* q₂ → ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂) → Back (B.val* q₂) (B.val* q₂)
+    brun‴ {q₁} {q} {a} {_} {q₂} {a₂} cr xo (c , l , refl) lt* xo₂ lt₁₂* nx* =
+      q₂ , q₂ , XO.run {q₁} {q} {a} {c} {q₂} {a₂} cr xo l lt xo₂ lt₁₂ nx , refl , refl
       where
-        xo₁ : B.oM N q₁ (out (proj₁ (cur-val cr)))
+        xo₁ : B.oM q₁ (out (proj₁ (cur-val cr)))
         xo₁ = proj₂ (cur-val cr)
         lt₁₂ : q₁ ≺ q₂
-        lt₁₂ = Equivalence.from (PO.val≺ N xo₁ xo₂) lt₁₂*
+        lt₁₂ = Equivalence.from (PO.val≺ xo₁ xo₂) lt₁₂*
         lt : c ≺ q₂
-        lt = Equivalence.from (end< N xo (proj₁ l) xo₂ (ne-last N cr lt₁₂)) lt*
-        nx : ES.Values.Next (B.oM N) q₁ q₂
-        nx = next← N xo₁ xo₂ nx*
+        lt = Equivalence.from (end< xo (proj₁ l) xo₂ (ne-last cr lt₁₂)) lt*
+        nx : ES.Values.Next B.oM q₁ q₂
+        nx = next← xo₁ xo₂ nx*
 
-    brun″ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ q a a′ c* q₂ a₂} → XO.Cur N q₁ q → B.oM N q (out a′) → a ≡ a′
-          → At (λ a″ q′ → B.LM* a″ q′ N) (B.val* N q) a c* end → c* ≺ B.val* N q₂ → B.oM N q₂ (out a₂)
-          → B.val* N q₁ ≺ B.val* N q₂ → ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂) → Back N (B.val* N q₂) (B.val* N q₂)
-    brun″ N cr xo refl l* lt* xo₂ lt₁₂* nx* = brun‴ N cr xo (end← N xo l*) lt* xo₂ lt₁₂* nx*
+    brun″ : ∀ {q₁ q a a′ c* q₂ a₂} → XO.Cur q₁ q → B.oM q (out a′) → a ≡ a′
+          → At (λ a″ q′ → B.LM* a″ q′) (B.val* q) a c* end → c* ≺ B.val* q₂ → B.oM q₂ (out a₂)
+          → B.val* q₁ ≺ B.val* q₂ → ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂) → Back (B.val* q₂) (B.val* q₂)
+    brun″ cr xo refl l* lt* xo₂ lt₁₂* nx* = brun‴ cr xo (end← xo l*) lt* xo₂ lt₁₂* nx*
 
-    brun : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁* q* a c* q₂*} → Back N q₁* q* → B.oM* N q* (out a)
-         → At (λ a′ q′ → B.LM* a′ q′ N) q* a c* end → c* ≺ q₂* → (Σ Pos λ q₂ → Σ A λ a₂ → B.oM N q₂ (out a₂) × q₂* ≡ B.val* N q₂)
-         → q₁* ≺ q₂* → ES.Values.Next (B.oM* N) q₁* q₂* → Back N q₂* q₂*
-    brun N (_ , _ , cr , refl , refl) x* l* lt* (_ , _ , xo₂ , refl) lt₁₂* nx* =
-      brun″ N cr (proj₂ (cur-last cr)) (B.each-func x* (B.each-row (proj₂ (cur-last cr)))) l* lt* xo₂ lt₁₂* nx*
+    brun : ∀ {q₁* q* a c* q₂*} → Back q₁* q* → B.oM* q* (out a)
+         → At (λ a′ q′ → B.LM* a′ q′) q* a c* end → c* ≺ q₂* → (Σ Pos λ q₂ → Σ A λ a₂ → B.oM q₂ (out a₂) × q₂* ≡ B.val* q₂)
+         → q₁* ≺ q₂* → ES.Values.Next B.oM* q₁* q₂* → Back q₂* q₂*
+    brun (_ , _ , cr , refl , refl) x* l* lt* (_ , _ , xo₂ , refl) lt₁₂* nx* =
+      brun″ cr (proj₂ (cur-last cr)) (B.each-func x* (B.each-row (proj₂ (cur-last cr)))) l* lt* xo₂ lt₁₂* nx*
 
-    bdrop″ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁ q a a′ q₂ a₂} → XO.Cur N q₁ q → B.oM N q (out a′) → a ≡ a′
-           → (∀ {c*} → At (λ a″ q′ → B.LM* a″ q′ N) (B.val* N q) a c* end → B.val* N q₂ ≼ c*) → B.oM N q₂ (out a₂)
-           → B.val* N q₁ ≺ B.val* N q₂ → ES.Values.Next (B.oM* N) (B.val* N q₁) (B.val* N q₂) → Back N (B.val* N q₂) (B.val* N q)
-    bdrop″ N {q₁} {q} {a} {_} {q₂} {a₂} cr xo refl all* xo₂ lt₁₂* nx* =
-      q₂ , q , XO.drop {N} {q₁} {q} {a} {q₂} {a₂} cr xo all xo₂ lt₁₂ nx , refl , refl
+    bdrop″ : ∀ {q₁ q a a′ q₂ a₂} → XO.Cur q₁ q → B.oM q (out a′) → a ≡ a′
+           → (∀ {c*} → At (λ a″ q′ → B.LM* a″ q′) (B.val* q) a c* end → B.val* q₂ ≼ c*) → B.oM q₂ (out a₂)
+           → B.val* q₁ ≺ B.val* q₂ → ES.Values.Next B.oM* (B.val* q₁) (B.val* q₂) → Back (B.val* q₂) (B.val* q)
+    bdrop″ {q₁} {q} {a} {_} {q₂} {a₂} cr xo refl all* xo₂ lt₁₂* nx* =
+      q₂ , q , XO.drop {q₁} {q} {a} {q₂} {a₂} cr xo all xo₂ lt₁₂ nx , refl , refl
       where
-        xo₁ : B.oM N q₁ (out (proj₁ (cur-val cr)))
+        xo₁ : B.oM q₁ (out (proj₁ (cur-val cr)))
         xo₁ = proj₂ (cur-val cr)
         lt₁₂ : q₁ ≺ q₂
-        lt₁₂ = Equivalence.from (PO.val≺ N xo₁ xo₂) lt₁₂*
-        nx : ES.Values.Next (B.oM N) q₁ q₂
-        nx = next← N xo₁ xo₂ nx*
-        all : ∀ {c} → At (λ a′ q′ → B.LM a′ q′ N) q a c end → q₂ ≼ c
-        all l lt = all* (end→ N xo l) (Equivalence.to (end< N xo (proj₁ l) xo₂ (ne-last N cr lt₁₂)) lt)
+        lt₁₂ = Equivalence.from (PO.val≺ xo₁ xo₂) lt₁₂*
+        nx : ES.Values.Next B.oM q₁ q₂
+        nx = next← xo₁ xo₂ nx*
+        all : ∀ {c} → At (λ a′ q′ → B.LM a′ q′) q a c end → q₂ ≼ c
+        all l lt = all* (end→ xo l) (Equivalence.to (end< xo (proj₁ l) xo₂ (ne-last cr lt₁₂)) lt)
 
-    bdrop : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁* q* a q₂*} → Back N q₁* q* → B.oM* N q* (out a)
-          → (∀ {c*} → At (λ a′ q′ → B.LM* a′ q′ N) q* a c* end → q₂* ≼ c*) → (Σ Pos λ q₂ → Σ A λ a₂ → B.oM N q₂ (out a₂) × q₂* ≡ B.val* N q₂)
-          → q₁* ≺ q₂* → ES.Values.Next (B.oM* N) q₁* q₂* → Back N q₂* q*
-    bdrop N (_ , _ , cr , refl , refl) x* all* (_ , _ , xo₂ , refl) lt₁₂* nx* =
-      bdrop″ N cr (proj₂ (cur-last cr)) (B.each-func x* (B.each-row (proj₂ (cur-last cr)))) all* xo₂ lt₁₂* nx*
+    bdrop : ∀ {q₁* q* a q₂*} → Back q₁* q* → B.oM* q* (out a)
+          → (∀ {c*} → At (λ a′ q′ → B.LM* a′ q′) q* a c* end → q₂* ≼ c*) → (Σ Pos λ q₂ → Σ A λ a₂ → B.oM q₂ (out a₂) × q₂* ≡ B.val* q₂)
+          → q₁* ≺ q₂* → ES.Values.Next B.oM* q₁* q₂* → Back q₂* q*
+    bdrop (_ , _ , cr , refl , refl) x* all* (_ , _ , xo₂ , refl) lt₁₂* nx* =
+      bdrop″ cr (proj₂ (cur-last cr)) (B.each-func x* (B.each-row (proj₂ (cur-last cr)))) all* xo₂ lt₁₂* nx*
 
-    cur← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q₁* q*} → XO*.Cur N q₁* q* → Back N q₁* q*
-    cur← N (ExhaustOn.cur₀ x* mn*) = b0 N mn* (B.mg-val← N x*)
-    cur← N (ExhaustOn.run cr* x* l* lt* x₂* lt₁₂* nx*) = brun N (cur← N cr*) x* l* lt* (B.mg-val← N x₂*) lt₁₂* nx*
-    cur← N (ExhaustOn.drop cr* x* all* x₂* lt₁₂* nx*) = bdrop N (cur← N cr*) x* all* (B.mg-val← N x₂*) lt₁₂* nx*
+    cur← : ∀ {q₁* q*} → XO*.Cur q₁* q* → Back q₁* q*
+    cur← (ExhaustOn.cur₀ x* mn*) = b0 mn* (B.mg-val← x*)
+    cur← (ExhaustOn.run cr* x* l* lt* x₂* lt₁₂* nx*) = brun (cur← cr*) x* l* lt* (B.mg-val← x₂*) lt₁₂* nx*
+    cur← (ExhaustOn.drop cr* x* all* x₂* lt₁₂* nx*) = bdrop (cur← cr*) x* all* (B.mg-val← x₂*) lt₁₂* nx*
 
-    runs-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → B.oM N q (out a) → Back N (B.val* N q) (B.val* N q) → XRun N q
-    runs-back N xo (_ , _ , cr , e₁ , e′) =
-      subst₂ (XO.Cur N) (sym (PO.val-inj N xo (proj₂ (cur-val cr)) e₁)) (sym (PO.val-inj N xo (proj₂ (cur-last cr)) e′)) cr
+    runs-back : ∀ {q a} → B.oM q (out a) → Back (B.val* q) (B.val* q) → XRun q
+    runs-back xo (_ , _ , cr , e₁ , e′) =
+      subst₂ XO.Cur (sym (PO.val-inj xo (proj₂ (cur-val cr)) e₁)) (sym (PO.val-inj xo (proj₂ (cur-last cr)) e′)) cr
 
-    ex-runs← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → B.oM N q (out a) → XRun* N (B.val* N q) → XRun N q
-    ex-runs← N xo r* = runs-back N xo (cur← N r*)
+    ex-runs← : ∀ {q a} → B.oM q (out a) → XRun* (B.val* q) → XRun q
+    ex-runs← xo r* = runs-back xo (cur← r*)
 
     exJ : B.Joiner
     exJ = record
-      { op = exhaustᶠ ; Runs = XRun ; Off = λ _ _ _ → ⊥ ; Runs* = XRun* ; Off* = λ _ _ _ → ⊥
-      ; tr→ = λ {N} x → ex-tr→ n f s {ρ} p {N} x
-      ; tr← = λ {N} j → ex-tr← n f s {ρ} p {N} j
-      ; tr*→ = λ {N} y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} y
-      ; tr*← = λ {N} j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} j
+      { op = exhaustᶠ ; Runs = XRun ; Off = λ _ _ → ⊥ ; Runs* = XRun* ; Off* = λ _ _ → ⊥
+      ; tr→ = λ x → ex-tr→ n f s {ρ} p x
+      ; tr← = λ j → ex-tr← n f s {ρ} p j
+      ; tr*→ = λ y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ y
+      ; tr*← = λ j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ j
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
-      ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
-      ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ { _ _ _ _ _ () }
-      ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
+      ; off-up = λ { () } ; left-on = λ _ _ _ _ → inj₁ (λ ())
+      ; left-on* = λ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ () }
+      ; seat-runs = λ { _ _ _ _ () }
+      ; lead-on = λ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
-    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
+    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ ()) (λ _ _ ())
 
     exCl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) exJ
     exCl = record
-      { done-src = λ N {c} → XD.done-src N {c}
-      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c}
-      ; seats = λ { N (xo* , r* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ N xo* in q , a , xo , ea , es , (xo ,
-                  ex-run← n f s {ρ} p {N} (ex-runs← N xo (subst (XRun* N) eq (ex-run→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} r*))) , refl) } }
+      { done-src = λ {c} → XD.done-src {c}
+      ; done-lane = λ {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ ()) (λ _ _ ()) {q} {a} {c}
+      ; seats = λ { (xo* , r* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ xo* in q , a , xo , ea , es , (xo ,
+                  ex-run← n f s {ρ} p (ex-runs← xo (subst XRun* eq (ex-run→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ r*))) , refl)} }
 
     -- Over an abstract record: the concrete one exhausts the heap.
     exhaust-by = λ (Cl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) exJ) → JoinPlain.PlainBy.joined n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ Cl
 
-  exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  exhaust-joined : ∀ (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*)
                → JoinGenJoin.Joined n f s ρ ρι ρ* env p p* ad ad* exhaustᶠ Os
   exhaust-joined Os Ls al lk = ExhaustTab.exhaust-by Os Ls al lk (ExhaustTab.exCl Os Ls al lk)

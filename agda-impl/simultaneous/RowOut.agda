@@ -8,7 +8,6 @@ open import Data.Bool using (T)
 open import Data.Empty using (⊥)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (refl)
@@ -22,17 +21,17 @@ open import denotation.Laws.Modulus using (≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
 open import quickcheck.Tabled using (Table)
 open import simultaneous.TableDen using (DenOf; Admits; den; drow; tab-at)
-open import denotation.Laws.Ticks using (w-mono; w-mono⁼)
+open import denotation.Laws.Ticks using (w-mono⁼)
 open import simultaneous.TableEnv using (World; hot-at)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Tab)
+open import simultaneous.Budget using (Tab)
 
-pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → Admits D p
-        → ∀ {N q a k r} → TR (Tab n o ρ p N) q (out a) → TR (Tab n o ρ p N) k (pin r) → q ≺ r → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
-pin-out n o {ρ} D {p} ad {N} {q} {a} {k} {r} xo xk lt {y} w₀ le = go (InvAt.pinned I xk)
+pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : All Table Γ} (D : DenOf ρ) {p} → Admits D p
+        → ∀ {q a k r} → TR (Tab n o ρ p) q (out a) → TR (Tab n o ρ p) k (pin r) → q ≺ r → ∀ {y} → World ρ (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
+pin-out n o {ρ} D {p} ad {q} {a} {k} {r} xo xk lt {y} w₀ le = go (InvAt.pinned I xk)
   where
-    I = tab-at n o D ad N
-    H = Hots (den D N)
+    I = tab-at n o D ad
+    H = Hots (den D)
 
     w : W⁼ H (q ⊕ [ ix 1 ]) y
     w = w-mono⁼ (hot-at ρ (λ i r′ → drow D i r′)) w₀
@@ -47,4 +46,4 @@ pin-out n o {ρ} D {p} ad {N} {q} {a} {k} {r} xo xk lt {y} w₀ le = go (InvAt.p
 
     go : W⁼ H p r × T (inside r k) → ⊥
     go (here , _)    = ≺-absurd {p} {q} (world-after (InvAt.world I xo) (InvAt.real I xo)) lt
-    go (inW ww , rk) = leads {p = p} (λ hh v → proj₂ (proj₁ ad) (N , hh) (w-mono (λ h → N , h) v)) ww (out-of rk) (not-over rk) w le
+    go (inW ww , rk) = leads {p = p} (λ hh v → proj₂ (proj₁ ad) hh v) ww (out-of rk) (not-over rk) w le

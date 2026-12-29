@@ -21,7 +21,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
-open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -40,11 +39,11 @@ open import simultaneous.Attribution using (Live; Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
+open import simultaneous.TableCorr using (Rel; Corr; nl-ev)
 open import simultaneous.PosUnder using (T-not; not-T)
 open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
-open import simultaneous.TablePos using (Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym)
+open import simultaneous.TablePos using (Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym)
 open import simultaneous.TableRows using (part-≺; proper⊆)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.InsideInst using (inside-inst; sw-inst-in; left-inst)
@@ -59,6 +58,7 @@ open import simultaneous.ConnPos using (if-t→; if-t←; end-by)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnEcho using (module ConnEch)
+open import simultaneous.Budget using (Tab)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
 
@@ -99,57 +99,57 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- The connect's own rows, by part, each at its image
 
-  data OwnC (N : ℕ) : Pos → Pos → Set where
-    bodyC : ∀ {k e} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → OwnC N k (Rel.φ Rb N k)
-    echoC : ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → OwnC N (j ⊕ [ ix 0 ]) (φσ N j ⊕ [ ix 0 ])
+  data OwnC : Pos → Pos → Set where
+    bodyC : ∀ {k e} → βc k e → Unpinned e → ¬ Rel.Late Rb k → OwnC k (Rel.φ Rb k)
+    echoC : ∀ {j e} → σc j e → Unpinned e → ¬ Rel.Late RS j → OwnC (j ⊕ [ ix 0 ]) (φσ j ⊕ [ ix 0 ])
 
-  own-c : ∀ {N k e} → TR (P N) k e → Unpinned e → ¬ Late′ N k → OwnC N k (φ′ N k)
-  own-c {N} {k} x un nl with ct-conn→ x
-  ... | Connecting.body bx          = subst (OwnC N k) (sym (ct-φc-body bx)) (bodyC bx un (λ l → nl (ct-late-body bx l)))
+  own-c : ∀ {k e} → TR P k e → Unpinned e → ¬ Late′ k → OwnC k (φ′ k)
+  own-c {k} x un nl with ct-conn→ x
+  ... | Connecting.body bx          = subst (OwnC k) (sym (ct-φc-body bx)) (bodyC bx un (λ l → nl (ct-late-body bx l)))
   ... | Connecting.burst _ _        = ⊥-elim un
   ... | Connecting.kept _ _ _ _     = ⊥-elim un
-  ... | Connecting.echo {j} sx _ u₀ nin = subst (OwnC N (j ⊕ [ ix 0 ])) (sym (ct-φc-echo sx)) (echoC sx u₀ (λ l → nl (ct-late-echo sx nin l)))
+  ... | Connecting.echo {j} sx _ u₀ nin = subst (OwnC (j ⊕ [ ix 0 ])) (sym (ct-φc-echo sx)) (echoC sx u₀ (λ l → nl (ct-late-echo sx nin l)))
 
   -- A source row's first child, seen from the body, and where it is put.
-  echo-body : ∀ {N j e k e₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → βc N k e₀ → Unpinned e₀ → ¬ Rel.Late Rb N k
-            → Twin (j ⊕ [ ix 0 ]) (φσ N j ⊕ [ ix 0 ]) k (Rel.φ Rb N k)
-  echo-body {N} x un nl bx un₀ nl₀ = RestAt.twin RB N (row₁ N (from-body N) x un nl tt [] []) bx un₀ nl₀
+  echo-body : ∀ {j e k e₀} → σc j e → Unpinned e → ¬ Rel.Late RS j → βc k e₀ → Unpinned e₀ → ¬ Rel.Late Rb k
+            → Twin (j ⊕ [ ix 0 ]) (φσ j ⊕ [ ix 0 ]) k (Rel.φ Rb k)
+  echo-body x un nl bx un₀ nl₀ = RestAt.twin RB (row₁ from-body x un nl tt [] []) bx un₀ nl₀
 
-  put-body : ∀ {N j e l₀ k e₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → βc N k e₀ → Unpinned e₀ → ¬ Rel.Late Rb N k
-           → Ahead (j ⊕ [ ix 0 ]) (l₀ ⊕ [ ix 0 ]) k (Rel.φ Rb N k)
-  put-body {N} x ps bx un₀ nl₀ = RestAt.twin RB N (put₁ N (from-body N) ps tt [] []) bx un₀ nl₀
+  put-body : ∀ {j e l₀ k e₀} → σc j e → Pσ j l₀ → βc k e₀ → Unpinned e₀ → ¬ Rel.Late Rb k
+           → Ahead (j ⊕ [ ix 0 ]) (l₀ ⊕ [ ix 0 ]) k (Rel.φ Rb k)
+  put-body x ps bx un₀ nl₀ = RestAt.twin RB (put₁ from-body ps tt [] []) bx un₀ nl₀
 
   -- Two source rows, one label down.
-  src-ne : ∀ {N j j′ e e′} → σc N j e → σc N j′ e′ → j ≺ j′ → ¬ j ⊑ j′
+  src-ne : ∀ {j j′ e e′} → σc j e → σc j′ e′ → j ≺ j′ → ¬ j ⊑ j′
   src-ne {j = j} x x′ lt = rel-pre RS x x′ (λ { refl → ≺-irrefl {j} lt })
 
-  src-back : ∀ {N j j′ e e′} → σc N j e → σc N j′ e′ → (j ⊕ [ ix 0 ]) ≺ (j′ ⊕ [ ix 0 ]) → j ≺ j′
+  src-back : ∀ {j j′ e e′} → σc j e → σc j′ e′ → (j ⊕ [ ix 0 ]) ≺ (j′ ⊕ [ ix 0 ]) → j ≺ j′
   src-back {j = j} {j′} x x′ lt with j ≟ᵖ j′
   ... | yes refl = ⊥-elim (≺-irrefl {j ⊕ [ ix 0 ]} lt)
   ... | no ne    = ord-back [ ix 0 ] [ ix 0 ] (rel-pre RS x x′ ne) (rel-pre RS x′ x (λ e → ne (sym e))) lt
 
   -- A position before a row's image, not over it: down both, before it.
-  img-past : ∀ N {l j′} us → ¬ l ⊑ Rel.φ RS N j′ → l ≺ Rel.φ RS N j′ → (l ⊕ˡ us ⊕ [ ix 0 ]) ≺ (φσ N j′ ⊕ [ ix 0 ])
-  img-past N {l} {j′} us na lt =
-    ord-ext [ ix 0 ] [ ix 0 ] (apart-ext us zz na (λ u → ≺-irrefl {l} (≺-≼-≺ {l} {Rel.φ RS N j′} {l} lt (⊑-≼ u)))) (ord-ext us zz na lt)
-    where zz = annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j′
+  img-past : ∀ {l j′} us → ¬ l ⊑ Rel.φ RS j′ → l ≺ Rel.φ RS j′ → (l ⊕ˡ us ⊕ [ ix 0 ]) ≺ (φσ j′ ⊕ [ ix 0 ])
+  img-past {l} {j′} us na lt =
+    ord-ext [ ix 0 ] [ ix 0 ] (apart-ext us zz na (λ u → ≺-irrefl {l} (≺-≼-≺ {l} {Rel.φ RS j′} {l} lt (⊑-≼ u)))) (ord-ext us zz na lt)
+    where zz = annZs (Tab n s ρ (p ⊕ [ ix 1 ])) p* j′
 
-  img-mono : ∀ {N j j′ e e′} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → σc N j′ e′ → Unpinned e′ → ¬ Rel.Late RS N j′ → j ≺ j′
-           → (φσ N j ⊕ [ ix 0 ]) ≺ (φσ N j′ ⊕ [ ix 0 ])
-  img-mono {N} {j} {j′} x un nl x′ un′ nl′ lt =
-    img-past N {Rel.φ RS N j} {j′} (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (RestAt.apart RR N x x′ un un′ nl nl′ (λ { refl → ≺-irrefl {j} lt }))
-      (Corr.mono (Rel.corr RS N) x x′ un un′ nl nl′ lt)
+  img-mono : ∀ {j j′ e e′} → σc j e → Unpinned e → ¬ Rel.Late RS j → σc j′ e′ → Unpinned e′ → ¬ Rel.Late RS j′ → j ≺ j′
+           → (φσ j ⊕ [ ix 0 ]) ≺ (φσ j′ ⊕ [ ix 0 ])
+  img-mono {j} {j′} x un nl x′ un′ nl′ lt =
+    img-past {Rel.φ RS j} {j′} (annZs (Tab n s ρ (p ⊕ [ ix 1 ])) p* j) (RestAt.apart RR x x′ un un′ nl nl′ (λ { refl → ≺-irrefl {j} lt }))
+      (Corr.mono (Rel.corr RS) x x′ un un′ nl nl′ lt)
 
   -- THE IMAGES KEEP THE ORDER.
-  c-mono : ∀ {N k k′ l l′} ⦃ _ : OkAt Sp N ⦄ → OwnC N k l → OwnC N k′ l′ → k ≺ k′ → l ≺ l′
-  c-mono {N} (bodyC x un nl) (bodyC x′ un′ nl′) lt = Corr.mono (Rel.corr Rb N) x x′ un un′ nl nl′ lt
+  c-mono : ∀ {k k′ l l′} → OwnC k l → OwnC k′ l′ → k ≺ k′ → l ≺ l′
+  c-mono (bodyC x un nl) (bodyC x′ un′ nl′) lt = Corr.mono (Rel.corr Rb) x x′ un un′ nl nl′ lt
   c-mono (bodyC x un nl) (echoC x′ un′ nl′) lt = Equivalence.to (proj₁ (twin-sym (echo-body x′ un′ nl′ x un nl))) lt
   c-mono (echoC x un nl) (bodyC x′ un′ nl′) lt = Equivalence.to (proj₁ (echo-body x un nl x′ un′ nl′)) lt
   c-mono (echoC x un nl) (echoC x′ un′ nl′) lt = img-mono x un nl x′ un′ nl′ (src-back x x′ lt)
 
   -- An image's instant is the source's image's.
-  inst-img : ∀ N j → instantOf (φσ N j ⊕ [ ix 0 ]) ≡ instantOf (Rel.φ RS N j)
-  inst-img N j = trans (inst-⊕ (φσ N j) [ ix 0 ]) (inst-ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j))
+  inst-img : ∀ j → instantOf (φσ j ⊕ [ ix 0 ]) ≡ instantOf (Rel.φ RS j)
+  inst-img j = trans (inst-⊕ (φσ j) [ ix 0 ]) (inst-ˡ (Rel.φ RS j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ])) p* j))
 
   ⇔-by : ∀ {i i′ j j′ u u′ v v′ : Instant} → i ≡ u → i′ ≡ u′ → j ≡ v → j′ ≡ v′ → (u ≡ u′ ⇔ v ≡ v′) → (i ≡ i′ ⇔ j ≡ j′)
   ⇔-by refl refl refl refl e = e
@@ -158,12 +158,12 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   ⇔-sym e = mk⇔ (Equivalence.from e) (Equivalence.to e)
 
   -- AND THE INSTANTS.
-  c-inst : ∀ {N k k′ l l′} ⦃ _ : OkAt Sp N ⦄ → OwnC N k l → OwnC N k′ l′ → (instantOf l ≡ instantOf l′ ⇔ instantOf k ≡ instantOf k′)
-  c-inst {N} (bodyC x un nl) (bodyC x′ un′ nl′) = Corr.inst (Rel.corr Rb N) x x′ un un′ nl nl′
+  c-inst : ∀ {k k′ l l′} → OwnC k l → OwnC k′ l′ → (instantOf l ≡ instantOf l′ ⇔ instantOf k ≡ instantOf k′)
+  c-inst (bodyC x un nl) (bodyC x′ un′ nl′) = Corr.inst (Rel.corr Rb) x x′ un un′ nl nl′
   c-inst (bodyC x un nl) (echoC x′ un′ nl′) = ⇔-sym (proj₁ (proj₂ (twin-sym (echo-body x′ un′ nl′ x un nl))))
   c-inst (echoC x un nl) (bodyC x′ un′ nl′) = ⇔-sym (proj₁ (proj₂ (echo-body x un nl x′ un′ nl′)))
-  c-inst {N} (echoC {j} x un nl) (echoC {j′} x′ un′ nl′) =
-    ⇔-by (inst-img N j) (inst-img N j′) (inst-⊕ j [ ix 0 ]) (inst-⊕ j′ [ ix 0 ]) (Corr.inst (Rel.corr RS N) x x′ un un′ nl nl′)
+  c-inst (echoC {j} x un nl) (echoC {j′} x′ un′ nl′) =
+    ⇔-by (inst-img j) (inst-img j′) (inst-⊕ j [ ix 0 ]) (inst-⊕ j′ [ ix 0 ]) (Corr.inst (Rel.corr RS) x x′ un un′ nl nl′)
 
   inst-p : ∀ i → instantOf (p ⊕ [ ix i ]) ≡ instantOf p
   inst-p i = inst-⊕ p [ ix i ]
@@ -171,57 +171,57 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   inst-q* : instantOf (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≡ instantOf p*
   inst-q* = trans (inst-⊕ (p* ⊕ [ ix 1 ]) [ ix 1 ]) (inst-⊕ p* [ ix 1 ])
 
-  c-home : ∀ {N k l} ⦃ _ : OkAt Sp N ⦄ → OwnC N k l → (instantOf l ≡ instantOf p* ⇔ instantOf k ≡ instantOf p)
-  c-home {N} (bodyC x un nl)     = ⇔-by refl (sym (inst-⊕ p* [ ix 0 ])) refl (sym (inst-p 0)) (Corr.home (Rel.corr Rb N) x un nl)
-  c-home {N} (echoC {j} x un nl) = ⇔-by (inst-img N j) (sym inst-q*) (inst-⊕ j [ ix 0 ]) (sym (inst-p 1)) (Corr.home (Rel.corr RS N) x un nl)
+  c-home : ∀ {k l} → OwnC k l → (instantOf l ≡ instantOf p* ⇔ instantOf k ≡ instantOf p)
+  c-home (bodyC x un nl)     = ⇔-by refl (sym (inst-⊕ p* [ ix 0 ])) refl (sym (inst-p 0)) (Corr.home (Rel.corr Rb) x un nl)
+  c-home (echoC {j} x un nl) = ⇔-by (inst-img j) (sym inst-q*) (inst-⊕ j [ ix 0 ]) (sym (inst-p 1)) (Corr.home (Rel.corr RS) x un nl)
 
   ----------------------------------------------------------------------
   -- Placements before later images
 
-  no-skip : ∀ {N j q} ⦃ _ : OkAt Sp N ⦄ → σc N j (pin q) → ¬ Rel.Late RS N j
-  no-skip {N} x lt with Corr.late-put (Rel.corr RS N) lt x
+  no-skip : ∀ {j q} → σc j (pin q) → ¬ Rel.Late RS j
+  no-skip x lt with Corr.late-put (Rel.corr RS) lt x
   ... | () , _
 
   -- A source row put before a later row's image, one label down each.
-  pσ-before : ∀ {N j l₀ j′ e′} ⦃ _ : OkAt Sp N ⦄ → Pσ N j l₀ → σc N j′ e′ → Unpinned e′ → ¬ Rel.Late RS N j′ → j ≺ j′
-            → (l₀ ⊕ [ ix 0 ]) ≼ (φσ N j′ ⊕ [ ix 0 ])
-  pσ-before {N} {j} {j′ = j′} (inj₁ (refl , (_ , x , un , nl))) x′ un′ nl′ lt =
-    ≺→≼ {φσ N j ⊕ [ ix 0 ]} {φσ N j′ ⊕ [ ix 0 ]} (img-mono x un nl x′ un′ nl′ lt)
-  pσ-before {N} {j} {j′ = j′} (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl))) x′ un′ nl′ lt with RestAt.put-apart RR N x pl x′ un′ nl′ lt
-  ... | inj₁ na = ≺→≼ {l ⊕ˡ zs* N l ⊕ [ ix 0 ]} {φσ N j′ ⊕ [ ix 0 ]} (img-past N {l} {j′} (zs* N l) na (strict (≼-split {l} {Rel.φ RS N j′} (Corr.put-before (Rel.corr RS N) x pl x′ un′ nl′ lt))))
+  pσ-before : ∀ {j l₀ j′ e′} → Pσ j l₀ → σc j′ e′ → Unpinned e′ → ¬ Rel.Late RS j′ → j ≺ j′
+            → (l₀ ⊕ [ ix 0 ]) ≼ (φσ j′ ⊕ [ ix 0 ])
+  pσ-before {j} {j′ = j′} (inj₁ (refl , (_ , x , un , nl))) x′ un′ nl′ lt =
+    ≺→≼ {φσ j ⊕ [ ix 0 ]} {φσ j′ ⊕ [ ix 0 ]} (img-mono x un nl x′ un′ nl′ lt)
+  pσ-before {j} {j′ = j′} (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl))) x′ un′ nl′ lt with RestAt.put-apart RR x pl x′ un′ nl′ lt
+  ... | inj₁ na = ≺→≼ {l ⊕ˡ zs* l ⊕ [ ix 0 ]} {φσ j′ ⊕ [ ix 0 ]} (img-past {l} {j′} (zs* l) na (strict (≼-split {l} {Rel.φ RS j′} (Corr.put-before (Rel.corr RS) x pl x′ un′ nl′ lt))))
     where
-      strict : l ≺ Rel.φ RS N j′ ⊎ l ≡ Rel.φ RS N j′ → l ≺ Rel.φ RS N j′
+      strict : l ≺ Rel.φ RS j′ ⊎ l ≡ Rel.φ RS j′ → l ≺ Rel.φ RS j′
       strict (inj₁ h)  = h
       strict (inj₂ eq) = ⊥-elim (na (subst (l ⊑_) eq (⊑-refl l)))
-  ... | inj₂ refl with Corr.row→ (Rel.corr RS N) x′ un′
+  ... | inj₂ refl with Corr.row→ (Rel.corr RS) x′ un′
   ...   | inj₂ (_ , lt′ , _)       = ⊥-elim (nl′ lt′)
   ...   | inj₁ ((_ , y′ , m) , _) =
-    subst (λ zs → (l ⊕ˡ zs* N l ⊕ [ ix 0 ]) ≼ (l ⊕ˡ zs ⊕ [ ix 0 ])) (sym (annZs-img x′ y′ un′ m)) (≼-refl {l ⊕ˡ zs* N l ⊕ [ ix 0 ]})
-  pσ-before {N} {j} {j′ = j′} (inj₂ (inj₂ (_ , x , l , _ , pl , _ , refl))) x′ un′ nl′ lt with RestAt.put-apart RR N x pl x′ un′ nl′ lt
-  ... | inj₁ na = ≺→≼ {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′ ⊕ [ ix 0 ]} (img-past N {l} {j′} [ ix 0 ] na (strict (≼-split {l} {Rel.φ RS N j′} (Corr.pin-before (Rel.corr RS N) x pl x′ un′ nl′ lt))))
+    subst (λ zs → (l ⊕ˡ zs* l ⊕ [ ix 0 ]) ≼ (l ⊕ˡ zs ⊕ [ ix 0 ])) (sym (annZs-img x′ y′ un′ m)) (≼-refl {l ⊕ˡ zs* l ⊕ [ ix 0 ]})
+  pσ-before {j} {j′ = j′} (inj₂ (inj₂ (_ , x , l , _ , pl , _ , refl))) x′ un′ nl′ lt with RestAt.put-apart RR x pl x′ un′ nl′ lt
+  ... | inj₁ na = ≺→≼ {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ j′ ⊕ [ ix 0 ]} (img-past {l} {j′} [ ix 0 ] na (strict (≼-split {l} {Rel.φ RS j′} (Corr.pin-before (Rel.corr RS) x pl x′ un′ nl′ lt))))
     where
-      strict : l ≺ Rel.φ RS N j′ ⊎ l ≡ Rel.φ RS N j′ → l ≺ Rel.φ RS N j′
+      strict : l ≺ Rel.φ RS j′ ⊎ l ≡ Rel.φ RS j′ → l ≺ Rel.φ RS j′
       strict (inj₁ h)  = h
       strict (inj₂ eq) = ⊥-elim (na (subst (l ⊑_) eq (⊑-refl l)))
-  ... | inj₂ refl = ≺→≼ {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′ ⊕ [ ix 0 ]}
-                      (≺-trans {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ N j′} {φσ N j′ ⊕ [ ix 0 ]} (part-≺ l {ix 0} {sub (reader* p*)} [ ix 0 ] (endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ]) N) j′)) refl) (≺-ext (φσ N j′) []))
+  ... | inj₂ refl = ≺→≼ {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ j′ ⊕ [ ix 0 ]}
+                      (≺-trans {l ⊕ [ ix 0 ] ⊕ [ ix 0 ]} {φσ j′} {φσ j′ ⊕ [ ix 0 ]} (part-≺ l {ix 0} {sub (reader* p*)} [ ix 0 ] (endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ])) j′)) refl) (≺-ext (φσ j′) []))
 
   -- EVERY CONNECT ROW NOT IMAGED IS PUT NO LATER THAN ANY LATER IMAGE.
   Mute : ∀ {X : Set} → Ev X → Set
   Mute e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
 
-  body-before : ∀ {N k e l k′ l′} ⦃ _ : OkAt Sp N ⦄ → βc N k e → Mute e → Rel.Put Rb N k l → OwnC N k′ l′ → k ≺ k′ → l ≼ l′
-  body-before {N} bx (inj₁ refl)       pb (bodyC x′ un′ nl′) lt = Corr.put-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
-  body-before {N} bx (inj₂ (_ , refl)) pb (bodyC x′ un′ nl′) lt = Corr.pin-before (Rel.corr Rb N) bx pb x′ un′ nl′ lt
-  body-before {N} {l = l} bx _ pb (echoC {j′} x′ un′ nl′) lt = ≺→≼ {l} {φσ N j′ ⊕ [ ix 0 ]}
-    (Equivalence.to (proj₁ (RestAt.put-ahead RB N (row₁ N (from-body N) x′ un′ nl′ tt [] []) bx pb)) lt)
+  body-before : ∀ {k e l k′ l′} → βc k e → Mute e → Rel.Put Rb k l → OwnC k′ l′ → k ≺ k′ → l ≼ l′
+  body-before bx (inj₁ refl)       pb (bodyC x′ un′ nl′) lt = Corr.put-before (Rel.corr Rb) bx pb x′ un′ nl′ lt
+  body-before bx (inj₂ (_ , refl)) pb (bodyC x′ un′ nl′) lt = Corr.pin-before (Rel.corr Rb) bx pb x′ un′ nl′ lt
+  body-before {l = l} bx _ pb (echoC {j′} x′ un′ nl′) lt = ≺→≼ {l} {φσ j′ ⊕ [ ix 0 ]}
+    (Equivalence.to (proj₁ (RestAt.put-ahead RB (row₁ from-body x′ un′ nl′ tt [] []) bx pb)) lt)
 
-  src-before : ∀ {N j e₀ l₀ k′ l′} ⦃ _ : OkAt Sp N ⦄ → σc N j e₀ → Pσ N j l₀ → OwnC N k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → (l₀ ⊕ [ ix 0 ]) ≼ l′
+  src-before : ∀ {j e₀ l₀ k′ l′} → σc j e₀ → Pσ j l₀ → OwnC k′ l′ → (j ⊕ [ ix 0 ]) ≺ k′ → (l₀ ⊕ [ ix 0 ]) ≼ l′
   src-before {l₀ = l₀} {l′ = l′} sx ps (bodyC x′ un′ nl′) lt = ≺→≼ {l₀ ⊕ [ ix 0 ]} {l′} (Equivalence.to (proj₁ (put-body sx ps x′ un′ nl′)) lt)
   src-before sx ps (echoC x′ un′ nl′) lt = pσ-before ps x′ un′ nl′ (src-back sx x′ lt)
 
-  c-before : ∀ {N k e l k′ l′} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Mute e → Put′ N k l → OwnC N k′ l′ → k ≺ k′ → l ≼ l′
-  c-before {N} {l′ = l′} x mu pu o lt with ct-conn→ x
+  c-before : ∀ {k e l k′ l′} → TR P k e → Mute e → Put′ k l → OwnC k′ l′ → k ≺ k′ → l ≼ l′
+  c-before {l′ = l′} x mu pu o lt with ct-conn→ x
   ... | Connecting.body bx        = body-before bx mu (proj₁ (if-t→ (body-true bx) pu)) o lt
   ... | Connecting.burst sx _     = let (_ , ps , eq) = echo-un sx pu in subst (_≼ l′) (sym eq) (src-before sx ps o lt)
   ... | Connecting.echo sx _ _ _  = let (_ , ps , eq) = echo-un sx pu in subst (_≼ l′) (sym eq) (src-before sx ps o lt)
@@ -230,13 +230,13 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- Each own row on its image
 
-  Imaged Row : ℕ → Pos → Ev B → Set
-  Imaged N k e = Σ (Ev (IE B)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′
-  Row N k e    = TR (P N) k e × Unpinned e × ¬ Late′ N k × Imaged N k e
+  Imaged Row : Pos → Ev B → Set
+  Imaged k e = Σ (Ev (IE B)) λ e′ → TR Q (φ′ k) e′ × M e e′
+  Row k e    = TR P k e × Unpinned e × ¬ Late′ k × Imaged k e
 
-  body-own : ∀ {N k e e′} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → βc* N (Rel.φ Rb N k) e′ → M e e′ → Row N k e
-  body-own {N} x un nl y m = ct-conn← (Connecting.body x) , un , (λ l → nl (if-t→ (body-true x) l))
-                           , (_ , subst (λ z → TR (Q N) z _) (sym (ct-φc-body x)) (ct-conn*← (Connecting.body y)) , m)
+  body-own : ∀ {k e e′} → βc k e → Unpinned e → ¬ Rel.Late Rb k → βc* (Rel.φ Rb k) e′ → M e e′ → Row k e
+  body-own x un nl y m = ct-conn← (Connecting.body x) , un , (λ l → nl (if-t→ (body-true x) l))
+                           , (_ , subst (λ z → TR Q z _) (sym (ct-φc-body x)) (ct-conn*← (Connecting.body y)) , m)
 
   -- Not in the burst, nor is anything under it.
   nin-ext : ∀ {l} zs → r* ≺ l → ¬ T (inside r* l) → ¬ T (inside r* (l ⊕ˡ zs))
@@ -247,29 +247,29 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   past-r* : ∀ {l} → (r* ⊕ [ ix 1 ]) ≼ l → r* ≺ l
   past-r* {l} le = ≺-≼-≺ {r*} {r* ⊕ [ ix 1 ]} {l} (≺-ext r* []) le
 
-  nin-img : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → ¬ T (inside r* (φσ N j))
-  nin-img {N} {j} x un nl nins = nin-ext {Rel.φ RS N j} (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j) (past-r* (Rel.after-φ RS x un nl))
+  nin-img : ∀ {j e} → σc j e → Unpinned e → ¬ Rel.Late RS j → T (not (inside (p ⊕ [ ix 1 ]) j)) → ¬ T (inside r* (φσ j))
+  nin-img {j} x un nl nins = nin-ext {Rel.φ RS j} (annZs (Tab n s ρ (p ⊕ [ ix 1 ])) p* j) (past-r* (Rel.after-φ RS x un nl))
     (λ i → T-not nins (put-home← (past-body x) (ah 0 (λ ())) (ah 2 (λ ())) i))
     where
-      ah : ∀ i → ¬ i ≡ 1 → Ahead j (Rel.φ RS N j) (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
-      ah i ne = let (o , _ , _ , c , d , e′) = twin-sym (RestAt.twin RR N (ct-sib-fair N ne) x un nl) in o , d , e′ , c
+      ah : ∀ i → ¬ i ≡ 1 → Ahead j (Rel.φ RS j) (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
+      ah i ne = let (o , _ , _ , c , d , e′) = twin-sym (RestAt.twin RR (ct-sib-fair ne) x un nl) in o , d , e′ , c
 
-  echo-own : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Alive N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row N (j ⊕ [ ix 0 ]) skip
-  echo-own {N} {j} x un nl al₀ nins with φσ-row x un nl
+  echo-own : ∀ {j e} → σc j e → Unpinned e → ¬ Rel.Late RS j → Alive j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Row (j ⊕ [ ix 0 ]) skip
+  echo-own {j} x un nl al₀ nins with φσ-row x un nl
   ... | (_ , y , uy) = ct-conn← (Connecting.echo x al₀ un nins) , tt , (λ l → nl (proj₁ (ct-late-echo→ x l)))
-    , (skip , subst (λ z → TR (Q N) z skip) (sym (ct-φc-echo x))
-                (ct-conn*← (Connecting.echo y (proj₁ (alive-put {l = φσ N j} x un (inj₁ (refl , (_ , x , un , nl)))) al₀) uy (not-T (nin-img x un nl nins)))) , m-ss {B})
+    , (skip , subst (λ z → TR Q z skip) (sym (ct-φc-echo x))
+                (ct-conn*← (Connecting.echo y (proj₁ (alive-put {l = φσ j} x un (inj₁ (refl , (_ , x , un , nl)))) al₀) uy (not-T (nin-img x un nl nins)))) , m-ss {B})
 
   ----------------------------------------------------------------------
   -- Homed in the subscription's instant or an own row's
 
-  Homed : ℕ → Pos → Set
-  Homed N k = instantOf k ≡ instantOf p ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR (P N) k₀ e₀ × Unpinned e₀ × ¬ Late′ N k₀ × Imaged N k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
+  Homed : Pos → Set
+  Homed k = instantOf k ≡ instantOf p ⊎ Σ Pos λ k₀ → Σ (Ev B) λ e₀ → TR P k₀ e₀ × Unpinned e₀ × ¬ Late′ k₀ × Imaged k₀ e₀ × k₀ ≺ k × instantOf k₀ ≡ instantOf k
 
-  homed : ∀ {N k k₀ e₀} → Row N k₀ e₀ → k₀ ≺ k → instantOf k₀ ≡ instantOf k → Homed N k
+  homed : ∀ {k k₀ e₀} → Row k₀ e₀ → k₀ ≺ k → instantOf k₀ ≡ instantOf k → Homed k
   homed (x , un , nl , im) lt eq = inj₂ (_ , _ , x , un , nl , im , lt , eq)
 
-  homed-body : ∀ {N k} ⦃ _ : OkAt Sp N ⦄ → Corr.Homed (Rel.corr Rb N) k → Homed N k
+  homed-body : ∀ {k} → Corr.Homed (Rel.corr Rb) k → Homed k
   homed-body (inj₁ eq) = inj₁ (trans eq (inst-p 0))
   homed-body (inj₂ (_ , _ , x , un , nl , (_ , y , m) , lt , eq)) = homed (body-own x un nl y m) lt eq
 
@@ -278,19 +278,19 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   -- The body's end, between a source row and its first child where it is
   -- not past them.
-  end-row : ∀ {N c} ⦃ _ : OkAt Sp N ⦄ → βc N c end → Row N c end
+  end-row : ∀ {c} → βc c end → Row c end
   end-row xc = let (nl , y) = ct-end→ xc in body-own xc tt nl y ((λ _ → refl) , (λ ne → ⊥-elim (ne tt)))
 
-  end-ne : ∀ {N j c e} → σc N j e → βc N c end → c ≼ j → c ≺ j
+  end-ne : ∀ {j c e} → σc j e → βc c end → c ≼ j → c ≺ j
   end-ne {j = j} {c} x xc cj with ≼-split {c} {j} cj
   ... | inj₁ lt   = lt
   ... | inj₂ refl = ⊥-elim (proj₁ (ct-apart-bs xc x) (⊑-snoc⁺ c))
 
-  homed-src : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Corr.Homed (Rel.corr RS N) j → (∀ {c} → βc N c end → c ≺ j → instantOf c ≡ instantOf j) → Homed N (j ⊕ [ ix 0 ])
-  homed-src {N} {j} x (inj₁ eq) _ = inj₁ (trans (inst-⊕ j [ ix 0 ]) (trans eq (inst-p 1)))
-  homed-src {N} {j} x (inj₂ (k₀ , e₀ , x₀ , un , nl , _ , lt , eq)) aw with T? (inside (p ⊕ [ ix 1 ]) k₀)
+  homed-src : ∀ {j e} → σc j e → Corr.Homed (Rel.corr RS) j → (∀ {c} → βc c end → c ≺ j → instantOf c ≡ instantOf j) → Homed (j ⊕ [ ix 0 ])
+  homed-src {j} x (inj₁ eq) _ = inj₁ (trans (inst-⊕ j [ ix 0 ]) (trans eq (inst-p 1)))
+  homed-src {j} x (inj₂ (k₀ , e₀ , x₀ , un , nl , _ , lt , eq)) aw with T? (inside (p ⊕ [ ix 1 ]) k₀)
   ... | yes i = inj₁ (trans (inst-⊕ j [ ix 0 ]) (trans (sym eq) (in-burst {k₀} i)))
-  ... | no ni with end-by (Bp N) k₀
+  ... | no ni with end-by Bp k₀
   ...   | inj₂ al₀ = homed (echo-own x₀ un nl al₀ (not-T ni)) (ord-ext [ ix 0 ] [ ix 0 ] (src-ne x₀ x lt) lt) (trans (inst-⊕ k₀ [ ix 0 ]) (trans eq (sym (inst-⊕ j [ ix 0 ]))))
   ...   | inj₁ (c , xc , ck) = homed (end-row xc) (≺-trans {c} {j} {j ⊕ [ ix 0 ]} cj (≺-ext j [])) (trans (aw xc cj) (sym (inst-⊕ j [ ix 0 ])))
     where
@@ -300,115 +300,115 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- TR and pins put
 
-  PutOn : ℕ → Pos → Set
-  PutOn N k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q N) l e′ × Put′ N k l) × Homed N k
+  PutOn : Pos → Set
+  PutOn k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR Q l e′ × Put′ k l) × Homed k
 
-  body-put-on : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → βc N k e → Corr.PutAt (Rel.corr Rb N) k → PutOn N k
+  body-put-on : ∀ {k e} → βc k e → Corr.PutAt (Rel.corr Rb) k → PutOn k
   body-put-on x ((l , e′ , y , pl) , hm) = (l , e′ , ct-conn*← (Connecting.body y) , if-t← (body-true x) (pl , (_ , y))) , homed-body hm
 
   -- A late source skip, past the burst while the body is alive.
-  late-put-on : ∀ {N j} ⦃ _ : OkAt Sp N ⦄ → σc N j skip → Rel.Late RS N j → Alive N j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Corr.PutAt (Rel.corr RS N) j → PutOn N (j ⊕ [ ix 0 ])
-  late-put-on {N} {j} x lt al₀ nins ((l , e* , y , pl) , hm) with ann-row y (λ yc → σ-put-before x pl yc)
+  late-put-on : ∀ {j} → σc j skip → Rel.Late RS j → Alive j → T (not (inside (p ⊕ [ ix 1 ]) j)) → Corr.PutAt (Rel.corr RS) j → PutOn (j ⊕ [ ix 0 ])
+  late-put-on {j} x lt al₀ nins ((l , e* , y , pl) , hm) with ann-row y (λ yc → σ-put-before x pl yc)
   ... | (_ , ya , uy) = (l₀ ⊕ [ ix 0 ] , skip , ct-conn*← (Connecting.echo ya (proj₁ (alive-put x tt ps) al₀) uy (not-T nin₀)) , echo-re x (ct-conn← (Connecting.echo x al₀ tt nins)) ps)
       , homed-src x hm (λ {c} xc cj → ⊥-elim (≺-absurd {c} {j} cj (al₀ xc)))
     where
-      l₀ = l ⊕ˡ zs* N l
+      l₀ = l ⊕ˡ zs* l
 
-      ps : Pσ N j l₀
+      ps : Pσ j l₀
       ps = inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ _ _ → lt) , refl))
 
       nin₀ : ¬ T (inside r* l₀)
-      nin₀ = nin-ext {l} (zs* N l) (past-r* (Rel.after* RS y)) (nin-put x pl nins)
+      nin₀ = nin-ext {l} (zs* l) (past-r* (Rel.after* RS y)) (nin-put x pl nins)
 
-  c-row→ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → (Imaged N k e × ¬ Late′ N k) ⊎ (e ≡ skip × Late′ N k × PutOn N k)
-  c-row→ {N} x un with ct-conn→ x
+  c-row→ : ∀ {k e} → TR P k e → Unpinned e → (Imaged k e × ¬ Late′ k) ⊎ (e ≡ skip × Late′ k × PutOn k)
+  c-row→ x un with ct-conn→ x
   ... | Connecting.burst _ _    = ⊥-elim un
   ... | Connecting.kept _ _ _ _ = ⊥-elim un
-  ... | Connecting.body bx with Corr.row→ (Rel.corr Rb N) bx un
+  ... | Connecting.body bx with Corr.row→ (Rel.corr Rb) bx un
   ...   | inj₁ ((_ , y , m) , nl) = let (_ , _ , nl′ , im) = body-own bx un nl y m in inj₁ (im , nl′)
   ...   | inj₂ (eq , lt , pa)     = inj₂ (eq , ct-late-body bx lt , body-put-on bx pa)
-  c-row→ {N} x un | Connecting.echo sx al₀ u₀ nins with Corr.row→ (Rel.corr RS N) sx u₀
+  c-row→ x un | Connecting.echo sx al₀ u₀ nins with Corr.row→ (Rel.corr RS) sx u₀
   ... | inj₁ (_ , nl)        = let (_ , _ , nl′ , im) = echo-own sx u₀ nl al₀ nins in inj₁ (im , nl′)
   ... | inj₂ (refl , lt , pa) = inj₂ (refl , ct-late-echo sx nins lt , late-put-on sx lt al₀ nins pa)
 
-  c-late-put : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → Late′ N k → TR (P N) k e → e ≡ skip × PutOn N k
-  c-late-put {N} lt x with ct-conn→ x
-  ... | Connecting.body bx = let (eq , pa) = Corr.late-put (Rel.corr Rb N) (if-t→ (body-true bx) lt) bx in eq , body-put-on bx pa
+  c-late-put : ∀ {k e} → Late′ k → TR P k e → e ≡ skip × PutOn k
+  c-late-put lt x with ct-conn→ x
+  ... | Connecting.body bx = let (eq , pa) = Corr.late-put (Rel.corr Rb) (if-t→ (body-true bx) lt) bx in eq , body-put-on bx pa
   ... | Connecting.burst sx ins = ⊥-elim (T-not (proj₂ (ct-late-echo→ sx lt)) ins)
   ... | Connecting.kept sx _ _ _ = ⊥-elim (no-skip sx (proj₁ (ct-late-echo→ sx lt)))
-  ... | Connecting.echo sx al₀ _ nins with Corr.late-put (Rel.corr RS N) (proj₁ (ct-late-echo→ sx lt)) sx
+  ... | Connecting.echo sx al₀ _ nins with Corr.late-put (Rel.corr RS) (proj₁ (ct-late-echo→ sx lt)) sx
   ...   | refl , pa = refl , late-put-on sx (proj₁ (ct-late-echo→ sx lt)) al₀ nins pa
 
   -- Every source row is put.
-  src-put : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Σ Pos λ l₀ → Pσ N j l₀
-  src-put {N} {j} {e} x with unpinned? e
-  src-put {N} {j} {e} x | inj₁ un with Corr.row→ (Rel.corr RS N) x un
-  ... | inj₁ (_ , nl) = φσ N j , inj₁ (refl , (_ , x , un , nl))
+  src-put : ∀ {j e} → σc j e → Σ Pos λ l₀ → Pσ j l₀
+  src-put {j} {e} x with unpinned? e
+  src-put {j} {e} x | inj₁ un with Corr.row→ (Rel.corr RS) x un
+  ... | inj₁ (_ , nl) = φσ j , inj₁ (refl , (_ , x , un , nl))
   ... | inj₂ (refl , lt , ((l , e* , y , pl) , _)) =
-    l ⊕ˡ zs* N l , inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ _ _ → lt) , refl))
+    l ⊕ˡ zs* l , inj₂ (inj₁ (x , lt , l , (pl , e* , y) , (λ _ _ → lt) , refl))
   src-put {e = out _} x | inj₂ pd = ⊥-elim (pd tt)
   src-put {e = skip}  x | inj₂ pd = ⊥-elim (pd tt)
   src-put {e = end}   x | inj₂ pd = ⊥-elim (pd tt)
-  src-put {N} {e = pin _} x | inj₂ _ with Corr.pin→ (Rel.corr RS N) x
+  src-put {e = pin _} x | inj₂ _ with Corr.pin→ (Rel.corr RS) x
   ... | (l , q* , y , pl , _) , _ = l ⊕ [ ix 0 ] , inj₂ (inj₂ (_ , x , l , q* , pl , y , refl))
 
   -- A value of the connect is the body's.
-  val-own : ∀ {N k v} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k (out v) → βc N k (out v) × ¬ Rel.Late Rb N k
-  val-own {N} x with ct-conn→ x
-  ... | Connecting.body bx = bx , nl-ev (Rel.corr Rb N) bx (λ ())
+  val-own : ∀ {k v} → TR P k (out v) → βc k (out v) × ¬ Rel.Late Rb k
+  val-own x with ct-conn→ x
+  ... | Connecting.body bx = bx , nl-ev (Rel.corr Rb) bx (λ ())
 
-  PinOn : ℕ → Pos → Pos → Set
-  PinOn N k q = (Σ Pos λ l → Σ Pos λ q* → TR (Q N) l (pin q*) × Put′ N k l × (∀ {k₀ v} → TR (P N) k₀ (out v) → φ′ N k₀ ≺ q* → k₀ ≺ q)) × Homed N k
+  PinOn : Pos → Pos → Set
+  PinOn k q = (Σ Pos λ l → Σ Pos λ q* → TR Q l (pin q*) × Put′ k l × (∀ {k₀ v} → TR P k₀ (out v) → φ′ k₀ ≺ q* → k₀ ≺ q)) × Homed k
 
-  c-pin→ : ∀ {N k q} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k (pin q) → PinOn N k q
-  c-pin→ {N} {k} {q} x with ct-conn→ x
-  ... | Connecting.body bx with Corr.pin→ (Rel.corr Rb N) bx
+  c-pin→ : ∀ {k q} → TR P k (pin q) → PinOn k q
+  c-pin→ {k} {q} x with ct-conn→ x
+  ... | Connecting.body bx with Corr.pin→ (Rel.corr Rb) bx
   ...   | (l , q* , y , pl , vs) , hm = (l , q* , ct-conn*← (Connecting.body y) , if-t← (body-true bx) (pl , (_ , y)) , vals) , homed-body hm
     where
-      vals : ∀ {k₀ v} → TR (P N) k₀ (out v) → φ′ N k₀ ≺ q* → k₀ ≺ q
+      vals : ∀ {k₀ v} → TR P k₀ (out v) → φ′ k₀ ≺ q* → k₀ ≺ q
       vals x₀ lt = let (b₀ , _) = val-own x₀ in vs b₀ (subst (_≺ q*) (ct-φc-body b₀) lt)
-  c-pin→ {N} {k} {q} x | Connecting.burst {j} sx ins with src-put sx
+  c-pin→ {k} {q} x | Connecting.burst {j} sx ins with src-put sx
   ... | l₀ , ps = (l₀ ⊕ [ ix 0 ] , p* , ct-conn*← (Connecting.burst (proj₂ (pσ-row sx ps)) (burst→ sx ps ins)) , echo-re sx x ps , vals)
       , inj₁ (trans (inst-⊕ j [ ix 0 ]) (in-burst {j} ins))
     where
-      vals : ∀ {k₀ v} → TR (P N) k₀ (out v) → φ′ N k₀ ≺ p* → k₀ ≺ p
+      vals : ∀ {k₀ v} → TR P k₀ (out v) → φ′ k₀ ≺ p* → k₀ ≺ p
       vals {k₀} x₀ lt = let (b₀ , nl₀) = val-own x₀ in
-        ⊥-elim (≺-irrefl {φ′ N k₀} (≺-≼-≺ {φ′ N k₀} {p*} {φ′ N k₀} lt (ct-after-φ x₀ tt (λ l → nl₀ (if-t→ (body-true b₀) l)))))
-  c-pin→ {N} {k} {q} x | Connecting.kept {j} sx al₀ nins ins with Corr.pin→ (Rel.corr RS N) sx
+        ⊥-elim (≺-irrefl {φ′ k₀} (≺-≼-≺ {φ′ k₀} {p*} {φ′ k₀} lt (ct-after-φ x₀ tt (λ l → nl₀ (if-t→ (body-true b₀) l)))))
+  c-pin→ {k} {q} x | Connecting.kept {j} sx al₀ nins ins with Corr.pin→ (Rel.corr RS) sx
   ... | (l , q* , y , pl , _) , hm = (l ⊕ [ ix 0 ] ⊕ [ ix 0 ] , q* , kept-row sx al₀ nins pl y , echo-re sx x (inj₂ (inj₂ (q , sx , l , q* , pl , y , refl))) , vals)
       , homed-src sx hm (λ {c} xc cj → left-inst {q} {c} {j} ins (≺→≼ {q} {c} (al₀ xc)) cj)
     where
-      vals : ∀ {k₀ v} → TR (P N) k₀ (out v) → φ′ N k₀ ≺ q* → k₀ ≺ q
-      vals x₀ lt = let (b₀ , nl₀) = val-own x₀ in pin-past N b₀ tt nl₀ sx pl y (subst (_≺ q*) (ct-φc-body b₀) lt)
+      vals : ∀ {k₀ v} → TR P k₀ (out v) → φ′ k₀ ≺ q* → k₀ ≺ q
+      vals x₀ lt = let (b₀ , nl₀) = val-own x₀ in pin-past b₀ tt nl₀ sx pl y (subst (_≺ q*) (ct-φc-body b₀) lt)
 
-  c-shown← : ∀ {N l e′} ⦃ _ : OkAt Sp N ⦄ → TR (Q N) l e′ → Shown (One valuesOf) e′
-           → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ N k × TR (P N) k e × Unpinned e × ¬ Late′ N k × M e e′
-  c-shown← {N} y sh with ct-conn*→ y
+  c-shown← : ∀ {l e′} → TR Q l e′ → Shown (One valuesOf) e′
+           → Σ Pos λ k → Σ (Ev B) λ e → l ≡ φ′ k × TR P k e × Unpinned e × ¬ Late′ k × M e e′
+  c-shown← y sh with ct-conn*→ y
   ... | Connecting.burst _ _    = ⊥-elim sh
   ... | Connecting.echo _ _ _ _ = ⊥-elim sh
   ... | Connecting.kept _ _ _ _ = ⊥-elim sh
-  ... | Connecting.body by with Corr.shown← (Rel.corr Rb N) by sh
+  ... | Connecting.body by with Corr.shown← (Rel.corr Rb) by sh
   ...   | k , e , eq , x , un , nl , m = k , e , trans eq (sym (ct-φc-body x)) , ct-conn← (Connecting.body x) , un , (λ l → nl (if-t→ (body-true x) l)) , m
 
   ----------------------------------------------------------------------
   -- Every live elaborated row in an own row's instant
 
-  Leads : ℕ → Pos → Set
-  Leads N k = ∀ {k′ e′} → TR (P N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
+  Leads : Pos → Set
+  Leads k = ∀ {k′ e′} → TR P k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k → k ≼ k′
 
-  Placed : ℕ → Pos → Set
-  Placed N m = instantOf m ≡ instantOf p* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR (P N) k e × Unpinned e × ¬ Late′ N k × Imaged N k e × (φ′ N k ≼ m ⊎ Leads N k) × instantOf (φ′ N k) ≡ instantOf m
+  Placed : Pos → Set
+  Placed m = instantOf m ≡ instantOf p* ⊎ Σ Pos λ k → Σ (Ev B) λ e → TR P k e × Unpinned e × ¬ Late′ k × Imaged k e × (φ′ k ≼ m ⊎ Leads k) × instantOf (φ′ k) ≡ instantOf m
 
   -- From any own row of its instant, by the first there.
-  placed : ∀ {N m k e} ⦃ _ : OkAt Sp N ⦄ → Row N k e → instantOf (φ′ N k) ≡ instantOf m → Placed N m
-  placed {N} {m} {k} (x , un , nl , _) im with first? (P N) (instantOf k)
+  placed : ∀ {m k e} → Row k e → instantOf (φ′ k) ≡ instantOf m → Placed m
+  placed {m} {k} (x , un , nl , _) im with first? P (instantOf k)
   ... | inj₂ none = ⊥-elim (none x un refl)
   ... | inj₁ (k₀ , e₀ , x₀ , un₀ , eq₀ , le) = at (c-row→ x₀ un₀)
     where
-      least : ∀ {k′ e′} → TR (P N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k₀ → k₀ ≼ k′
+      least : ∀ {k′ e′} → TR P k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k₀ → k₀ ≼ k′
       least x′ un′ q = le x′ un′ (trans q eq₀)
 
-      at : (Imaged N k₀ e₀ × ¬ Late′ N k₀) ⊎ (e₀ ≡ skip × Late′ N k₀ × PutOn N k₀) → Placed N m
+      at : (Imaged k₀ e₀ × ¬ Late′ k₀) ⊎ (e₀ ≡ skip × Late′ k₀ × PutOn k₀) → Placed m
       at (inj₁ (im₀ , nl₀)) = inj₂ (k₀ , e₀ , x₀ , un₀ , nl₀ , im₀ , inj₂ least , trans (Equivalence.from (c-inst (own-c x₀ un₀ nl₀) (own-c x un nl)) eq₀) im)
       at (inj₂ (_ , _ , _ , inj₁ q)) = inj₁ (trans (sym im) (Equivalence.from (c-home (own-c x un nl)) (trans (sym eq₀) q)))
       at (inj₂ (_ , _ , _ , inj₂ (k₁ , _ , x₁ , un₁ , _ , _ , lt , q))) = ⊥-elim (≺-irrefl {k₁} (≺-≼-≺ {k₁} {k₀} {k₁} lt (least x₁ un₁ q)))
@@ -416,37 +416,37 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
   -- An elaborated source row lies in the source's instants: an own row's,
   -- or, past the end, in the end's, whose burst holds it; or in one a hot
   -- in scope emits in.
-  SrcIn : ℕ → Instant → Set
-  SrcIn N i = i ≡ instantOf p* ⊎ (Σ Pos λ j → Σ (Ev A) λ e → σc N j e × Unpinned e × ¬ Rel.Late RS N j × instantOf (Rel.φ RS N j) ≡ i)
-            ⊎ Σ Pos λ m → Heard ρι ρ* N m × instantOf m ≡ i
+  SrcIn : Instant → Set
+  SrcIn i = i ≡ instantOf p* ⊎ (Σ Pos λ j → Σ (Ev A) λ e → σc j e × Unpinned e × ¬ Rel.Late RS j × instantOf (Rel.φ RS j) ≡ i)
+            ⊎ Σ Pos λ m → Heard ρι ρ* m × instantOf m ≡ i
 
-  elab-in : ∀ {N l e} ⦃ _ : OkAt Sp N ⦄ → σe N l e → SrcIn N (instantOf l)
-  elab-in {N} {l} y with end-by (Tab* n ρι s ρ* (r* ⊕ [ ix 1 ]) N) l
-  ... | inj₂ n′ with Corr.place (Rel.corr RS N) y (λ {c} yc → ≺→≼ {l} {c} (n′ yc))
+  elab-in : ∀ {l e} → σe l e → SrcIn (instantOf l)
+  elab-in {l} y with end-by (Tab* n ρι s ρ* (r* ⊕ [ ix 1 ])) l
+  ... | inj₂ n′ with Corr.place (Rel.corr RS) y (λ {c} yc → ≺→≼ {l} {c} (n′ yc))
   ...   | inj₁ (inj₁ eq) = inj₁ (trans eq inst-q*)
   ...   | inj₁ (inj₂ (j , e , x , un , nl , _ , _ , eq)) = inj₂ (inj₁ (j , e , x , un , nl , eq))
   ...   | inj₂ h = inj₂ (inj₂ (l , Out.hears Rs h , refl))
-  elab-in {N} {l} y | inj₁ (c* , yc , le) with σ-end← yc
+  elab-in {l} y | inj₁ (c* , yc , le) with σ-end← yc
   ... | j , x , nl , refl = inj₂ (inj₁ (j , end , x , tt , nl , same (≼-split {c*} {l} le)))
     where
       same : c* ≺ l ⊎ c* ≡ l → instantOf c* ≡ instantOf l
       same (inj₂ eq) = cong instantOf eq
-      same (inj₁ lt) with InvAt.quiet (tab-at n (elab ρι s) (lw* env) (admits-step (lw* env) (admits-step (lw* env) a*)) N) yc y lt
+      same (inj₁ lt) with InvAt.quiet (tab-at n (elab ρι s) (lw* env) (admits-step (lw* env) (admits-step (lw* env) a*))) yc y lt
       ... | q , refl , qc = left-inst {q} {c*} {l} (Rel.pin-in* RS y) (≺→≼ {q} {c*} qc) lt
 
-  ann-in : ∀ {N l e} ⦃ _ : OkAt Sp N ⦄ → σc* N l e → SrcIn N (instantOf l)
-  ann-in {N} y = at (Ann.ann-to n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) N y)
+  ann-in : ∀ {l e} → σc* l e → SrcIn (instantOf l)
+  ann-in y = at (Ann.ann-to n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) y)
     where
       R* : Pos
       R* = r* ⊕ [ ix 0 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
-      dn : ∀ {l e₀} zs → σe N l e₀ → SrcIn N (instantOf (l ⊕ˡ zs))
-      dn {l} zs y₀ = subst (SrcIn N) (sym (inst-ˡ l zs)) (elab-in y₀)
+      dn : ∀ {l e₀} zs → σe l e₀ → SrcIn (instantOf (l ⊕ˡ zs))
+      dn {l} zs y₀ = subst SrcIn (sym (inst-ˡ l zs)) (elab-in y₀)
 
-      sbs : ∀ zs → SrcIn N (instantOf (p* ⊕ˡ zs))
+      sbs : ∀ zs → SrcIn (instantOf (p* ⊕ˡ zs))
       sbs zs = inj₁ (inst-ˡ p* zs)
 
-      at : ∀ {l e} → Ann.AnnRow n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) N l e → SrcIn N (instantOf l)
+      at : ∀ {l e} → Ann.AnnRow n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) l e → SrcIn (instantOf l)
       at Ann.a-v₀          = sbs (ix 1 ∷ ix 0 ∷ ix 0 ∷ ix 0 ∷ [])
       at Ann.a-v₁          = sbs (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ [])
       at Ann.a-cl          = sbs (ix 1 ∷ ix 0 ∷ last ∷ [])
@@ -461,45 +461,45 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       at (Ann.a-kep y₀ _ _) = dn [ ix 0 ] y₀
 
   -- An elaborated hot's row is its source's.
-  hot-src* : ∀ N {k e} → TR (proper (σ* N)) k e → σc* N k e
-  hot-src* N = proper⊆ (ends (σ* N)) (σ* N)
+  hot-src* : ∀ {k e} → TR (proper σ*) k e → σc* k e
+  hot-src* = proper⊆ (ends σ*) σ*
 
   -- A live row in a source row's instant: by that source row, or by the
   -- body's end before it.
-  src-place : ∀ {N l e m} ⦃ _ : OkAt Sp N ⦄ → σc* N l e → instantOf m ≡ instantOf l → Live (TR (Q N)) m → Placed N m ⊎ Heard ρι ρ* N m
-  src-place {N} {l} {m = m} y ml lv with ann-in y
+  src-place : ∀ {l e m} → σc* l e → instantOf m ≡ instantOf l → Live (TR Q) m → Placed m ⊎ Heard ρι ρ* m
+  src-place {l} {m = m} y ml lv with ann-in y
   ... | inj₁ eq = inj₁ (inj₁ (trans ml eq))
   ... | inj₂ (inj₂ (m₀ , h , eq)) = inj₂ (heard-in ρι ρ* m₀ m (trans eq (sym ml)) h)
   ... | inj₂ (inj₁ (j , e , x , un , nl , eq)) with T? (inside (p ⊕ [ ix 1 ]) j)
-  ...   | yes i = inj₁ (inj₁ (trans ml (trans (sym eq) (trans (Equivalence.from (Corr.home (Rel.corr RS N) x un nl) (inside-inst (p ⊕ [ ix 1 ]) j i)) inst-q*))))
-  ...   | no ni with end-by (Bp N) j
-  ...     | inj₂ al₀ = inj₁ (placed {m = m} (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img N j) (trans eq (sym ml)))))
-  ...     | inj₁ (c , xc , cj) = inj₁ (placed {m = m} (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb N c} {φσ N j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j)))
+  ...   | yes i = inj₁ (inj₁ (trans ml (trans (sym eq) (trans (Equivalence.from (Corr.home (Rel.corr RS) x un nl) (inside-inst (p ⊕ [ ix 1 ]) j i)) inst-q*))))
+  ...   | no ni with end-by Bp j
+  ...     | inj₂ al₀ = inj₁ (placed {m = m} (echo-own x un nl al₀ (not-T ni)) (trans (cong instantOf (ct-φc-echo x)) (trans (inst-img j) (trans eq (sym ml)))))
+  ...     | inj₁ (c , xc , cj) = inj₁ (placed {m = m} (end-row xc) (trans (cong instantOf (ct-φc-body xc)) (sw-inst-in {m} {Rel.φ Rb c} {φσ j} m-j (lv (ct-conn*← (Connecting.body (proj₂ (ct-end→ xc))))) c-j)))
     where
-      m-j : instantOf m ≡ instantOf (φσ N j)
-      m-j = trans ml (trans (sym eq) (sym (inst-ˡ (Rel.φ RS N j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* j))))
+      m-j : instantOf m ≡ instantOf (φσ j)
+      m-j = trans ml (trans (sym eq) (sym (inst-ˡ (Rel.φ RS j) (annZs (Tab n s ρ (p ⊕ [ ix 1 ])) p* j))))
 
-      c-j : Rel.φ Rb N c ≺ φσ N j
+      c-j : Rel.φ Rb c ≺ φσ j
       c-j = proj₁ (body-lvl xc x un nl) (end-ne x xc cj)
 
-  c-place : ∀ {N m e′} ⦃ _ : OkAt Sp N ⦄ → TR (Q N) m e′ → Live (TR (Q N)) m → Placed N m ⊎ Heard ρι ρ* N m
-  c-place {N} {m} y lv with ct-conn*→ y
+  c-place : ∀ {m e′} → TR Q m e′ → Live (TR Q) m → Placed m ⊎ Heard ρι ρ* m
+  c-place {m} y lv with ct-conn*→ y
   ... | Connecting.burst {k} ya _    = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
   ... | Connecting.echo {k} ya _ _ _ = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
   ... | Connecting.kept {k} ya _ _ _ = src-place {l = k} ya (inst-⊕ k [ ix 0 ]) lv
-  ... | Connecting.body by with Corr.place (Rel.corr Rb N) by (λ yc → lv (ct-conn*← (Connecting.body yc)))
+  ... | Connecting.body by with Corr.place (Rel.corr Rb) by (λ yc → lv (ct-conn*← (Connecting.body yc)))
   ...   | inj₁ (inj₁ eq) = inj₁ (inj₁ (trans eq (inst-⊕ p* [ ix 0 ])))
   ...   | inj₁ (inj₂ (_ , _ , x , un , nl , (_ , y₀ , mm) , _ , eq)) = inj₁ (placed {m = m} (body-own x un nl y₀ mm) (trans (cong instantOf (ct-φc-body x)) eq))
   ...   | inj₂ h = heard (Out.hears Ob h)
     where
       -- Heard by the body: from the connect's own hot, a source row; from
       -- an older one, as the connect hears it.
-      heard : Heard (ext ρι) ρ*′ N m → Placed N m ⊎ Heard ρι ρ* N m
-      heard (fzero , h₀ , e₀ , yh , eq) = src-place {l = h₀} (hot-src* N yh) (sym eq) lv
+      heard : Heard (ext ρι) ρ*′ m → Placed m ⊎ Heard ρι ρ* m
+      heard (fzero , h₀ , e₀ , yh , eq) = src-place {l = h₀} (hot-src* yh) (sym eq) lv
       heard (fsuc i , r)                = inj₂ (i , r)
 
-  ct-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P N)) (TR (Q N))
-  ct-corr N = record
+  ct-corr : Corr p p* φ′ Put′ Late′ (Heard ρι ρ*) (TR P) (TR Q)
+  ct-corr = record
     { row→ = λ x un → c-row→ x un ; late-put = λ lt x → c-late-put lt x ; pin→ = λ x → c-pin→ x
     ; put-before = λ x pl x′ un′ nl lt → c-before x (inj₁ refl) pl (own-c x′ un′ nl) lt
     ; pin-before = λ x pl x′ un′ nl lt → c-before x (inj₂ (_ , refl)) pl (own-c x′ un′ nl) lt

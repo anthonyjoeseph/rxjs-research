@@ -12,7 +12,7 @@ open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All) renaming (lookup to lookupA)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Bool using (true; false)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (Equivalence)
@@ -37,30 +37,31 @@ open import simultaneous.TableDen using (DenOf; Admits; admits-row)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.WatchInst using (IsMark)
+open import simultaneous.Budget using (defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; each; closing; closer; marked)
 
-module ClosedRows {A B Θ} n {ρ : ℕ → All Table (IE A ∷ Θ)} (D : DenOf ρ) (C : Pos) (ad : Admits D C) (N : ℕ)
-  (stat : ∀ {k e} → TR (lookupA (ρ N) (here refl)) k e → ∀ zs → (C ⊕ˡ zs) ≺ k)
-  (one : ∀ {c c′} → TR (lookupA (ρ N) (here refl)) c end → TR (lookupA (ρ N) (here refl)) c′ end → c ≡ c′) where
+module ClosedRows {A B Θ} n {ρ : All Table (IE A ∷ Θ)} (D : DenOf ρ) (C : Pos) (ad : Admits D C)
+  (stat : ∀ {k e} → TR (lookupA ρ (here refl)) k e → ∀ zs → (C ⊕ˡ zs) ≺ k)
+  (one : ∀ {c c′} → TR (lookupA ρ (here refl)) c end → TR (lookupA ρ (here refl)) c′ end → c ≡ c′) where
 
   Sh : EmissionSet (IE A)
-  Sh = TR (lookupA (ρ N) (here refl))
+  Sh = TR (lookupA ρ (here refl))
 
   Cl : EmissionSet (IE B)
-  Cl = Cut n (closer {A = A} {B}) ρ C N
+  Cl = Cut n (closer {A = A} {B}) ρ C
 
   private
     R : Pos
     R = C ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
     adR : Admits D R
-    adR = admits-row n (of (true ∷ false ∷ [])) D ad {N} {C ⊕ [ ix 0 ]} (Equivalence.from (of-rows (3 + N) n (true ∷ false ∷ []) C) (oi fz))
+    adR = admits-row n (of (true ∷ false ∷ [])) D ad {C ⊕ [ ix 0 ]} (Equivalence.from (of-rows (3 + leaves n) (defers n) (true ∷ false ∷ []) C) (oi fz))
 
-    module Ea = EachOf n (closing {A} {B}) (connected (here refl)) D R adR N
+    module Ea = EachOf n (closing {A} {B}) (connected (here refl)) D R adR
 
     rd : ∀ {k e} → Ea.O k e → Rd Sh R k e
-    rd x = rj-to (λ y → stat y (ix 0 ∷ ix 1 ∷ [])) (Equivalence.to (cd-tr (3 + N) n (here refl) R) x)
+    rd x = rj-to (λ y → stat y (ix 0 ∷ ix 1 ∷ [])) (Equivalence.to (cd-tr (3 + leaves n) (defers n) (here refl) R) x)
 
     -- A row under a hot's lies past every position under `C`.
     under : ∀ {h e} xs zs → Sh h e → (C ⊕ˡ zs) ≺ (h ⊕ˡ (sub R ∷ xs))
@@ -109,7 +110,7 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Table (IE A ∷ Θ)} (D : DenOf �
     ... | (_ , pin _ , _ , _ , ())
     ... | (_ , end , _ , _ , ())
 
-    module Cat = CatRows (3 + N) n (ρ N) (each closing (connected (here refl))) (marked outerDone) C
+    module Cat = CatRows (3 + leaves n) (defers n) ρ (each closing (connected (here refl))) (marked outerDone) C
       (λ x → ea-past (Ea.ea-to x) (ix 0 ∷ ix 1 ∷ [])) (λ x → ea-past (Ea.ea-to x) (last ∷ []))
       (λ x y → ea-one (Ea.ea-to x) (Ea.ea-to y)) (λ x → ea-nopin (Ea.ea-to x))
 
@@ -156,5 +157,5 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Table (IE A ∷ Θ)} (D : DenOf �
       ... | (h , yh , refl) = h , yh , refl
 
   cl-end-fr : ∀ {h} → Sh h end → Cl (endOf h) end
-  cl-end-fr y = Cat.cat-fr (Cat.k-end (Ea.ea-fr (Ea.e-end (Equivalence.from (cd-tr (3 + N) n (here refl) R)
+  cl-end-fr y = Cat.cat-fr (Cat.k-end (Ea.ea-fr (Ea.e-end (Equivalence.from (cd-tr (3 + leaves n) (defers n) (here refl) R)
     (rj-fr (λ y′ → stat y′ (ix 0 ∷ ix 1 ∷ [])) end y)))))

@@ -8,7 +8,6 @@ module simultaneous.TableJoin where
 
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos)
@@ -31,12 +30,12 @@ open import simultaneous.ConcatCloses using (module ConcatCloses)
 open import simultaneous.ConcatRest using (module ConcatRest)
 
 module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad*
 
-  Joined : FlatOp → ∀ {Sp} → Src Sp → Set₁
+  Joined : FlatOp → Src → Set₁
   Joined = JoinGenJoin.Joined n f s ρ ρι ρ* env p p* ad ad*
 
   -- THE BOUNDED MERGE: a value's lane subscribed under its row when
@@ -46,7 +45,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- subscribes them; a queued lane's record is had from the lane it
   -- waited on, at its end.  Each piece is named in full: a module
   -- application here exhausts the heap.
-  bounded-joined : ∀ k {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  bounded-joined : ∀ k (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*)
                  → Joined (mergeᶠ (just k)) Os
   bounded-joined k Os Ls al lk =
     JoinGenJoin.GenJoin.joined n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
@@ -57,7 +56,7 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       (ConcatRest.Rest.rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
 
   -- EACH JOINER'S CORE WITH ITS ORDER FACTS.
-  flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Os
+  flat-joined : ∀ op (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*) → Joined op Os
   flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ ρι ρ* env p p* ad ad*
   flat-joined (mergeᶠ (just k)) = bounded-joined k
   flat-joined switchᶠ           = Switching.switch-joined n f s ρ ρι ρ* env p p* ad ad*
@@ -66,13 +65,13 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   flat-core : ∀ op → Core op
   flat-core op Os Ls al lk = JoinGenJoin.Joined.rel (flat-joined op Os Ls al lk)
 
-  flat-order : ∀ op {Sp} Os Ls (al : Aligned (maps env) ρ Sp p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls al lk)
+  flat-order : ∀ op Os Ls (al : Aligned (maps env) ρ p p*) lk → RestAt (maps env) ρ p p* (flat-core op Os Ls al lk)
   flat-order op Os Ls al lk = JoinGenJoin.Joined.rest (flat-joined op Os Ls al lk)
 
   -- What it tells of its source's end and pins.
-  flat-src : ∀ op {Sp} (Os : Src Sp) Ls (al : Aligned (maps env) ρ Sp p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls al lk) (Out.rel Os)
+  flat-src : ∀ op (Os : Src) Ls (al : Aligned (maps env) ρ p p*) lk → SrcSeen (maps env) ρ p* (flat-core op Os Ls al lk) (Out.rel Os)
   flat-src op Os Ls al lk = JoinGenJoin.Joined.src (flat-joined op Os Ls al lk)
 
   -- What it calls heard, a hot in scope emits then.
-  flat-core-hears : ∀ op {Sp} Os Ls (al : Aligned (maps env) ρ Sp p p*) lk {N m} → Rel.Hd (flat-core op Os Ls al lk) N m → Heard ρι ρ* N m
+  flat-core-hears : ∀ op Os Ls (al : Aligned (maps env) ρ p p*) lk {m} → Rel.Hd (flat-core op Os Ls al lk) m → Heard ρι ρ* m
   flat-core-hears op Os Ls al lk = JoinGenJoin.Joined.hears (flat-joined op Os Ls al lk)

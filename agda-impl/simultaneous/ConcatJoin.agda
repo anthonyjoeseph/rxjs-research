@@ -36,16 +36,17 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.ConcatSched using (module ConcatSched)
 open import simultaneous.BoundedDone using (bounded-done?)
+open import simultaneous.Budget using (defers; leaves)
 
 module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeHeld n f s ρ ρι ρ* env p p* ad ad*
 
-  module Join {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module Join (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC)
     open ConcatSeat.Seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k
     open ConcatSched.Sched n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k
       using (cc-lane-at*; cc-lane-of*; cc-hand→*; cc-hand*←; cc-put-unhanded; cc-runs→; cc-runs←)
@@ -55,54 +56,54 @@ module ConcatJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     Seating.plain ccSeat = ccPlain
     Seating.RT* ccSeat = RTc*
     Seating.Lane* ccSeat = LaneC*
-    Seating.Hand* ccSeat = λ N → CB*.BN.Queued N
-    Seating.rt*-tab ccSeat = λ N xo y → proj₂ y
-    Seating.rt*-of ccSeat = λ N xo y y′ → proj₁ y , y′
-    Seating.rt-of* ccSeat = λ N xo y y₀ → proj₁ y , y₀
-    Seating.lane-at* ccSeat = λ N xo y → cc-lane-at* N xo (proj₁ y) (proj₂ y)
+    Seating.Hand* ccSeat = CB*.BN.Queued
+    Seating.rt*-tab ccSeat = λ xo y → proj₂ y
+    Seating.rt*-of ccSeat = λ xo y y′ → proj₁ y , y′
+    Seating.rt-of* ccSeat = λ xo y y₀ → proj₁ y , y₀
+    Seating.lane-at* ccSeat = λ xo y → cc-lane-at* xo (proj₁ y) (proj₂ y)
     Seating.lane-of* ccSeat = cc-lane-of*
-    Seating.hand→* ccSeat = λ N xo y h → cc-hand→* N xo (proj₁ y) (proj₂ y) h
-    Seating.hand*← ccSeat = λ N xo y h → cc-hand*← N xo (proj₁ y) (proj₂ y) h
-    Seating.put-unhanded ccSeat = λ N xo y y* pu → cc-put-unhanded N xo (proj₁ y) (proj₂ y) (proj₂ y*) pu
+    Seating.hand→* ccSeat = λ xo y h → cc-hand→* xo (proj₁ y) (proj₂ y) h
+    Seating.hand*← ccSeat = λ xo y h → cc-hand*← xo (proj₁ y) (proj₂ y) h
+    Seating.put-unhanded ccSeat = λ xo y y* pu → cc-put-unhanded xo (proj₁ y) (proj₂ y) (proj₂ y*) pu
 
     ----------------------------------------------------------------------
     -- THE BOUNDED MERGE'S JOINER: a value with an index runs, none is
     -- cut off, a queued lane hands its place on; its rows its listing's,
     -- each lane's read as is.
-    module Cv (N : ℕ) = JoinCong {L = CB.BN.Lane N} {L′ = LaneC N} {o = oM N} {o′ = oM N} {Over = Ended (oM N)} {Over′ = Ended (oM N)}
-      (λ _ _ → ⊥) (CB.BN.Indexed N) (CB.BN.Indexed N) (λ _ _ → ⊥) (CB.BN.Queued N)
+    module Cv = JoinCong {L = CB.BN.Lane} {L′ = LaneC} {o = oM} {o′ = oM} {Over = Ended oM} {Over′ = Ended oM}
+      (λ _ _ → ⊥) CB.BN.Indexed CB.BN.Indexed (λ _ _ → ⊥) CB.BN.Queued
       (λ { (i , s′ , sb , (ly , _) , lt) → i , s′ , sb , ly , lt })
       (λ { {a = a} (i , s′ , sb , ly , lt) → i , s′ , sb , ent ly , lt })
       (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
 
-    module Cv* (N : ℕ) = JoinCong {L = CB*.BN.Lane N} {L′ = LaneC* N} {o = oM* N} {o′ = oM* N} {Over = Ended (oM* N)} {Over′ = Ended (oM* N)}
-      (λ _ _ → ⊥) (CB*.BN.Indexed N) (CB*.BN.Indexed N) (λ _ _ → ⊥) (CB*.BN.Queued N)
+    module Cv* = JoinCong {L = CB*.BN.Lane} {L′ = LaneC*} {o = oM*} {o′ = oM*} {Over = Ended oM*} {Over′ = Ended oM*}
+      (λ _ _ → ⊥) CB*.BN.Indexed CB*.BN.Indexed (λ _ _ → ⊥) CB*.BN.Queued
       (λ { (i , s′ , sb , (ly , _) , lt) → i , s′ , sb , ly , lt })
       (λ { {a = a} (i , s′ , sb , ly , lt) → i , s′ , sb , ent ly , lt })
       (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x) (λ x → x)
 
     -- Its end decided, plain and elaborated.
-    cc-done? : ∀ N c → Dec (JoinS.J.Done oM LaneC (λ N → CB.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB.BN.Queued N) N c)
-    cc-done? N c = bounded-done? (3 + N) n k f s {ρ N} p o-func c
+    cc-done? : ∀ c → Dec (JoinS.J.Done oM LaneC CB.BN.Indexed (λ _ _ → ⊥) CB.BN.Queued c)
+    cc-done? c = bounded-done? (3 + leaves n) (defers n) k f s {ρ} p o-func c
 
-    cc-done*? : ∀ N c → Dec (JoinS.J.Done oM* LaneC* (λ N → CB*.BN.Indexed N) (λ _ _ _ → ⊥) (λ N → CB*.BN.Queued N) N c)
-    cc-done*? N c = bounded-done? (3 + N) n k (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c N} c₁ each-func c
+    cc-done*? : ∀ c → Dec (JoinS.J.Done oM* LaneC* CB*.BN.Indexed (λ _ _ → ⊥) CB*.BN.Queued c)
+    cc-done*? c = bounded-done? (3 + leaves n) (defers n) k (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ each-func c
 
     -- The lane a queued one waited on ran.
-    cc-seat-runs : ∀ N {q a q′ a′} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → CB.BN.Indexed N q
-                 → RTc N xo′ (LaneRec.seat (RCc N xo)) end → CB.BN.Queued N (LaneRec.seat (RCc N xo)) → CB.BN.Indexed N q′
-    cc-seat-runs N xo xo′ _ ((i , _ , (nth , _) , _) , _) _ = i , _ , nth
+    cc-seat-runs : ∀ {q a q′ a′} (xo : oM q (out a)) (xo′ : oM q′ (out a′)) → CB.BN.Indexed q
+                 → RTc xo′ (LaneRec.seat (RCc xo)) end → CB.BN.Queued (LaneRec.seat (RCc xo)) → CB.BN.Indexed q′
+    cc-seat-runs xo xo′ _ ((i , _ , (nth , _) , _) , _) _ = i , _ , nth
 
     ccJ : Seated.Joiner ccSeat
     ccJ = record
-      { op = mergeᶠ (just k) ; Runs = λ N → CB.BN.Indexed N ; Off = λ _ _ _ → ⊥ ; Runs* = λ N → CB*.BN.Indexed N ; Off* = λ _ _ _ → ⊥
-      ; tr→ = λ {N} x → Cv.to N (cc-tr→ n f s {ρ} p {N} k x)
-      ; tr← = λ {N} j → cc-tr← n f s {ρ} p {N} k (Cv.from N j)
-      ; tr*→ = λ {N} y → Cv*.to N (cc-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} k y)
-      ; tr*← = λ {N} j → cc-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} k (Cv*.from N j)
+      { op = mergeᶠ (just k) ; Runs = CB.BN.Indexed ; Off = λ _ _ → ⊥ ; Runs* = CB*.BN.Indexed ; Off* = λ _ _ → ⊥
+      ; tr→ = λ x → Cv.to (cc-tr→ n f s {ρ} p k x)
+      ; tr← = λ j → cc-tr← n f s {ρ} p k (Cv.from j)
+      ; tr*→ = λ y → Cv*.to (cc-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ k y)
+      ; tr*← = λ j → cc-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ k (Cv*.from j)
       ; done? = cc-done? ; done*? = cc-done*?
       ; runs→ = cc-runs→ ; runs← = cc-runs←
-      ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
-      ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
-      ; seat-runs = λ N xo xo′ r y h → cc-seat-runs N xo xo′ r y h , (λ ())
-      ; lead-on = λ _ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }
+      ; off-up = λ { () } ; left-on = λ _ _ _ _ → inj₁ (λ ())
+      ; left-on* = λ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ () }
+      ; seat-runs = λ xo xo′ r y h → cc-seat-runs xo xo′ r y h , (λ ())
+      ; lead-on = λ _ _ _ _ _ _ _ _ _ → inj₁ (λ ()) }

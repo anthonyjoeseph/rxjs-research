@@ -13,7 +13,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
@@ -29,13 +29,13 @@ open import simultaneous.CombRows using (module EachOf)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.FedRows using (rj-fr)
 open import simultaneous.Cut using (Cut)
-open import simultaneous.Listing using (listC)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (inst-ˡ)
 open import simultaneous.TableRows using (unpin)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (each)
 
@@ -50,30 +50,30 @@ among ((q , e) ∷ rs) k with k ≟ᵖ q | among rs k
 row? : ∀ {X : Set} (m : Table X) k → Dec (Σ (Ev X) λ e → TR m k e)
 row? = among
 
-module Step {Γ} {X Y Z : Set} n (op : FlatOp) (F : Y → Obs Timeline Γ Z) (g : X → List Y) (i : X ∈ Γ) {ρ : ℕ → All Table Γ}
-  (D : DenOf ρ) (c : Pos) (ad : Admits D c) (N : ℕ)
-  (past : ∀ {k e} → TR (lookup (ρ N) i) k e → c ≺ k) where
+module Step {Γ} {X Y Z : Set} n (op : FlatOp) (F : Y → Obs Timeline Γ Z) (g : X → List Y) (i : X ∈ Γ) {ρ : All Table Γ}
+  (D : DenOf ρ) (c : Pos) (ad : Admits D c)
+  (past : ∀ {k e} → TR (lookup ρ i) k e → c ≺ k) where
 
   private
     o : Obs Timeline Γ Z
     o = flatMap op F (each g (connected i))
 
-    module Ea = EachOf n g (connected i) D c ad N
+    module Ea = EachOf n g (connected i) D c ad
 
     -- A row of the outer that is a skip is a row; its end gives one.
     module By {Lane : Pos → Y → EmissionSet Z} {Over Runs : Pos → Set} {Cu : Pos → Pos → Set} {Hand : Pos → Set}
-              (← : ∀ {k e} → Joining.JoinT Lane (Cut n (each g (connected i)) ρ c N) (λ _ _ → ⊥) Over Runs Cu Hand k e → Cut n o ρ c N k e) where
-      open Joining Lane (Cut n (each g (connected i)) ρ c N) (λ _ _ → ⊥) Over Runs Cu Hand
+              (← : ∀ {k e} → Joining.JoinT Lane (Cut n (each g (connected i)) ρ c) (λ _ _ → ⊥) Over Runs Cu Hand k e → Cut n o ρ c k e) where
+      open Joining Lane (Cut n (each g (connected i)) ρ c) (λ _ _ → ⊥) Over Runs Cu Hand
 
-      skips : ∀ {k} → Ea.EaRow k skip → Σ (Ev Z) λ e → Cut n o ρ c N k e
+      skips : ∀ {k} → Ea.EaRow k skip → Σ (Ev Z) λ e → Cut n o ρ c k e
       skips y = skip , ← (step (Ea.ea-fr y))
 
-      ends : ∀ {k} → Ea.EaRow k end → Σ (Ev Z) λ e → Cut n o ρ c N k e
-      ends {k} y with row? (listC (3 + N) n o (ρ N) c) k
+      ends : ∀ {k} → Ea.EaRow k end → Σ (Ev Z) λ e → Cut n o ρ c k e
+      ends {k} y with row? (Tab n o ρ c) k
       ... | yes r = r
       ... | no nr = ⊥-elim (nr (skip , ← (opass (Ea.ea-fr y) λ d → nr (end , ← (oend (Ea.ea-fr y) d)))))
 
-    both : ∀ op′ → op′ ≡ op → ∀ {k} → (Ea.EaRow k skip → Σ (Ev Z) λ e → Cut n o ρ c N k e) × (Ea.EaRow k end → Σ (Ev Z) λ e → Cut n o ρ c N k e)
+    both : ∀ op′ → op′ ≡ op → ∀ {k} → (Ea.EaRow k skip → Σ (Ev Z) λ e → Cut n o ρ c k e) × (Ea.EaRow k end → Σ (Ev Z) λ e → Cut n o ρ c k e)
     both (mergeᶠ nothing)  refl = B.skips , B.ends
       where module B = By (merge-tr← n F (each g (connected i)) {ρ} c)
     both (mergeᶠ (just j)) refl = B.skips , B.ends
@@ -83,13 +83,13 @@ module Step {Γ} {X Y Z : Set} n (op : FlatOp) (F : Y → Obs Timeline Γ Z) (g 
     both exhaustᶠ          refl = B.skips , B.ends
       where module B = By (ex-tr← n F (each g (connected i)) {ρ} c)
 
-  hot-core : ∀ {h e} → TR (lookup (ρ N) i) h e → Σ Pos λ l → Σ (Ev Z) λ e₀ → Cut n o ρ c N l e₀ × instantOf l ≡ instantOf h
+  hot-core : ∀ {h e} → TR (lookup ρ i) h e → Σ Pos λ l → Σ (Ev Z) λ e₀ → Cut n o ρ c l e₀ × instantOf l ≡ instantOf h
   hot-core {h} {e} y = go (unpin e) refl
     where
       rd : Ea.O (h ⊕ [ sub c ]) (unpin e)
-      rd = Equivalence.from (cd-tr (3 + N) n i c) (rj-fr past e y)
+      rd = Equivalence.from (cd-tr (3 + leaves n) (defers n) i c) (rj-fr past e y)
 
-      go : ∀ e′ → unpin e ≡ e′ → Σ Pos λ l → Σ (Ev Z) λ e₀ → Cut n o ρ c N l e₀ × instantOf l ≡ instantOf h
+      go : ∀ e′ → unpin e ≡ e′ → Σ Pos λ l → Σ (Ev Z) λ e₀ → Cut n o ρ c l e₀ × instantOf l ≡ instantOf h
       go (out x) eq = let (e₀ , r) = proj₁ (both op refl) (Ea.e-in (subst (Ea.O _) eq rd)) in _ , e₀ , r , inst-ˡ h (sub c ∷ ix 0 ∷ [])
       go skip    eq = let (e₀ , r) = proj₁ (both op refl) (Ea.e-skip (subst (Ea.O _) eq rd)) in _ , e₀ , r , inst-ˡ h (sub c ∷ [])
       go end     eq = let (e₀ , r) = proj₂ (both op refl) (Ea.e-end (subst (Ea.O _) eq rd)) in _ , e₀ , r , inst-ˡ h (sub c ∷ [])

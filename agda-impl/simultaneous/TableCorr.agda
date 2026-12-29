@@ -9,11 +9,10 @@ open import Data.List using (List; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (T)
-open import Data.Nat using (ℕ; _≤_)
+open import Data.Nat using (_≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥)
-open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
@@ -146,60 +145,44 @@ corr-≃ {A} {s} {s*} {φ} {Put} {Late} {Hd} {L} {K} {L*} {K*} to from to* from*
           → (Σ Pos λ l → Σ Pos λ p′ → K* l (pin p′) × Put k l × (∀ {k₀ a} → K k₀ (out a) → φ k₀ ≺ p′ → k₀ ≺ p)) × Homed k
     pinAt ((l , p′ , y , pl , past) , h) = (l , p′ , to* y , pl , λ x lt → past (from x) lt) , homed h
 
--- A CUT A RECORD SPEAKS FOR (`Sp`): one where its subscription is
--- aligned with every hot in scope.  A record's facts about a cut's own
--- correspondence hold there only, each asking for it as an instance.
-record OkAt (Sp : ℕ → Set) (N : ℕ) : Set where
-  constructor okAt
-  field at-ok : Sp N
-open OkAt public
-
--- Every cut: a record with no hot in scope speaks for all.
-Every : ℕ → Set
-Every _ = ⊤
-
-instance
-  every : ∀ {N} → OkAt Every N
-  every = okAt tt
-
 -- EACH ELABORATED OVERRUN IS NO EARLIER THAN A PLAIN ONE.
 Overs : (Pos → Set) → (Pos → Set) → Set
 Overs V V* = ∀ {b*} → V* b* → Σ Pos λ b → V b × tick b ≤ tick b*
 
--- WHAT EVERY TABLE OF CUTS OWES, on either side alone: it is a run's.
+-- WHAT EVERY TABLE OWES, on either side alone: it is a run's.
 -- Of one event per position, none under another's, a pin
 -- inside its connect, every row and every pin's connect at or past the
 -- subscription.  Every program's tables do
 -- (`simultaneous.TableSide.tab-side`), so no former proves it of its own.
-record Side {X : Set} (P : ℕ → Table X) (s : Pos) : Set where
+record Side {X : Set} (P : Table X) (s : Pos) : Set where
   field
-    func      : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
-    flat      : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
-    pin-in    : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
-    after     : ∀ {N k e} → TR (P N) k e → s ≼ k
-    pin-after : ∀ {N l r} → TR (P N) l (pin r) → s ≼ r
+    func      : ∀ {y e e′} → TR P y e → TR P y e′ → e ≡ e′
+    flat      : ∀ {y e l ys e′} → TR P y e → TR P (y ⊕ (l ∷ ys)) e′ → ⊥
+    pin-in    : ∀ {l r} → TR P l (pin r) → T (inside r l)
+    after     : ∀ {k e} → TR P k e → s ≼ k
+    pin-after : ∀ {l r} → TR P l (pin r) → s ≼ r
 
--- A SUBTERM'S CUTS CORRESPOND, each along its own map and late
--- placement, read off the two families of tables, each table a run's
--- (`side`, `side*`), every image at or past the subscription.
+-- A SUBTERM'S CUT CORRESPONDS to its elaboration's, along a map and a
+-- late placement, read off the two tables, each a run's (`side`,
+-- `side*`), every image at or past the subscription.
 --
--- WHERE EACH CUT RUNS OVER is the index (`V`, `V*`,
+-- WHERE THE CUT RUNS OVER is the index (`V`, `V*`,
 -- `simultaneous.Overrun`): the elaborated cut overruns in no instant
 -- before every plain overrun (`over`), so where the plain cut is the
 -- plain program, the elaborated cut is the elaborated one.
 --
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
-record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Table A) (Q : ℕ → Table (IE A)) (V V* : ℕ → Pos → Set) (s s* : Pos) : Set₁ where
+record Rel {A : Set} (P : Table A) (Q : Table (IE A)) (V V* : Pos → Set) (s s* : Pos) : Set₁ where
   field
-    φ       : ℕ → Pos → Pos
-    Put     : ℕ → Pos → Pos → Set
-    Late    : ℕ → Pos → Set
-    Hd      : ℕ → Pos → Set
+    φ       : Pos → Pos
+    Put     : Pos → Pos → Set
+    Late    : Pos → Set
+    Hd      : Pos → Set
     side    : Side P s
     side*   : Side Q s*
-    corr    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (φ N) (Put N) (Late N) (Hd N) (TR (P N)) (TR (Q N))
-    over    : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (V N) (V* N)
-    after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
+    corr    : Corr s s* φ Put Late Hd (TR P) (TR Q)
+    over    : Overs V V*
+    after-φ : ∀ {k e} → TR P k e → Unpinned e → ¬ Late k → s* ≼ φ k
 
   open Side side public
   open Side side* public renaming (func to func*; flat to flat*; pin-in to pin-in*; after to after*; pin-after to pin-after*)

@@ -23,9 +23,8 @@ open import simultaneous.Attribution using (Every; One; Reads)
 open import simultaneous.Attributed using (Attribution)
 open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.TableCold using (link-tick)
-open import simultaneous.TableCorr using (every) renaming (Every to Everyᶜ)
 open import simultaneous.TablePos using (framed)
-open import simultaneous.TableDen using (none; Maps)
+open import simultaneous.TableDen using (none)
 open import simultaneous.TableFair using (seated; mkClears)
 open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt)
 open import simultaneous.RootErasure using (module Erased)
@@ -34,20 +33,18 @@ open import simultaneous.TableTop using (Top; topOf; core₀)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab)
 
--- THE CUTS CORRESPOND at every depth, read off the program's
+-- THE CUT CORRESPONDS, however far it reads, read off the program's
 -- elaboration.
 top : ∀ n {A : Set} (o : SObs [] A) → Top n (plain o) (elab (λ i → i) (plain o)) core₀
-top n o = from-out (rel n o (λ _ → []) (λ i → i) (λ _ → []) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ())) root core₀
-                               ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ _ ()) (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())))
+top n o = topOf (Out.rel O) (λ {m} h → nowhere {m} (Out.hears O {m} h)) λ x un nl → link-tick (RestAt.linked (Out.rest O) x un nl)
   where
-    P = plain o
+    O : Out n (plain o) [] (λ i → i) [] (λ ()) none none root core₀
+    O = rel n o [] (λ i → i) [] (envR (λ ()) none none (λ ()) (λ ()) (λ ())) root core₀
+          ((tt , λ ()) , tt) ((tt , λ ()) , tt) (λ ())
+          (framed refl refl , seated (mkClears (λ _ ()) (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))
 
-    -- No hot in scope, nothing heard.
-    from-out : ∀ {Ψ : Maps []} {p*} → Out n P (λ _ → []) (λ i → i) (λ _ → []) Ψ Everyᶜ none none root p* → Top n P (elab (λ i → i) P) p*
-    from-out O = topOf (Out.rel O) (λ {N} {m} h → nowhere {N} {m} (Out.hears O h)) λ {N} x un nl → link-tick (RestAt.linked (Out.rest O) N ⦃ every ⦄ x un nl)
-      where
-        nowhere : ∀ {N m} → ¬ Heard {Γ = []} {[]} (λ i → i) (λ _ → []) N m
-        nowhere (() , _)
+    nowhere : ∀ {m} → ¬ Heard {Γ = []} {[]} (λ i → i) [] m
+    nowhere (() , _)
 
 -- THE ELABORATION CARRIES THE PLAIN RUN, where every instant is finite:
 -- each unpinned plain row at or before the end is carried by the

@@ -17,7 +17,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-lookup)
 open import Data.List.Relation.Unary.All using (All) renaming (lookup to look)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -35,7 +35,6 @@ open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ)
 open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (DenOf; Admits; tab-at; admits-row)
 open import simultaneous.ListTR using (laneD; ent; merge-tr; scan-tr; self-exact; module NthAny; module AccOf)
@@ -46,18 +45,19 @@ open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.HeldJoin using (jl-in)
 open import simultaneous.HeldRead using (JS; js-join; ann-just; ann-none)
 open import simultaneous.CombRows using (module EachOf)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; each; each₂; reader; joinStep)
 
 ------------------------------------------------------------------------
 -- Two lists from each value, from two lanes of their own
 
-module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {ρ : ℕ → All Table Γ}
-  (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ) where
+module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {ρ : All Table Γ}
+  (D : DenOf ρ) (q : Pos) (ad : Admits D q) where
 
   -- The source.
   O : EmissionSet X
-  O = TR (listC (3 + N) n s (ρ N) q)
+  O = TR (Tab n s ρ q)
 
   data TwRow : Pos → Ev Y → Set where
     t-skip : ∀ {k} → O k skip → TwRow k skip
@@ -68,7 +68,7 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
     t-end  : ∀ {k} → O k end → TwRow k end
 
   private
-    module I = InvAt (tab-at n s D ad N)
+    module I = InvAt (tab-at n s D ad)
 
     pick : X → Bool → List Y
     pick x b = if b then f x else g x
@@ -79,10 +79,10 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
     h : X → Obs Timeline Γ Y
     h x = each (pick x) two
 
-    open Merge (laneD (3 + N) n h (ρ N)) O using (JoinT; Done; val; step; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand)
+    open Merge (laneD (3 + leaves n) (defers n) h ρ) O using (JoinT; Done; val; step; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand)
 
     LaneT : X → Pos → EmissionSet Y
-    LaneT x k = TR (listC (3 + N) n (h x) (ρ N) (k ⊕ [ ix 1 ]))
+    LaneT x k = TR (Tab n (h x) ρ (k ⊕ [ ix 1 ]))
 
     data Inner (x : X) (k : Pos) : Pos → Ev Y → Set where
       i-hid : ∀ {m} zs → m ≡ k ⊕ zs → Inner x k m skip
@@ -90,13 +90,13 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
       i-snd : (i : Fin (length (g x))) → Inner x k (k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ]) (out (lookup (g x) i))
       i-end : Inner x k (k ⊕ [ ix 1 ] ⊕ [ last ]) end
 
-    module In {x k} (xo : O k (out x)) = EachOf n (pick x) two D (k ⊕ [ ix 1 ]) (admits-row n s D ad xo) N
+    module In {x k} (xo : O k (out x)) = EachOf n (pick x) two D (k ⊕ [ ix 1 ]) (admits-row n s D ad xo)
 
-    two→ : ∀ {q′ l b} → TR (listC (3 + N) n two (ρ N) q′) l b → OfRow q′ (true ∷ false ∷ []) l b
-    two→ {q′} = Equivalence.to (of-rows (3 + N) n (true ∷ false ∷ []) q′)
+    two→ : ∀ {q′ l b} → TR (Tab n two ρ q′) l b → OfRow q′ (true ∷ false ∷ []) l b
+    two→ {q′} = Equivalence.to (of-rows (3 + leaves n) (defers n) (true ∷ false ∷ []) q′)
 
-    two← : ∀ {q′ l b} → OfRow q′ (true ∷ false ∷ []) l b → TR (listC (3 + N) n two (ρ N) q′) l b
-    two← {q′} = Equivalence.from (of-rows (3 + N) n (true ∷ false ∷ []) q′)
+    two← : ∀ {q′ l b} → OfRow q′ (true ∷ false ∷ []) l b → TR (Tab n two ρ q′) l b
+    two← {q′} = Equivalence.from (of-rows (3 + leaves n) (defers n) (true ∷ false ∷ []) q′)
 
     in-to : ∀ {x k l e} → O k (out x) → LaneT x k l e → Inner x k l e
     in-to {x} {k} xo y = go (In.ea-to xo y)
@@ -134,7 +134,7 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
     ... | ()
 
     lane-early : ∀ {k x c} → O k (out x) → O c end → (k ⊕ [ ix 1 ] ⊕ [ last ]) ≺ c
-    lane-early xo xc = below-before (tab-at n s D ad N) xo xc (before-end xo xc) (ix 1) last
+    lane-early xo xc = below-before (tab-at n s D ad) xo xc (before-end xo xc) (ix 1) last
 
     ends-by : ∀ {k} → O k end → Done k
     ends-by {k} xc = (k , xc , ≼-refl {k}) , λ {c} {x} xo _ _ _ → c ⊕ [ ix 1 ] ⊕ [ last ] ,
@@ -168,22 +168,22 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
     to′ (rhand () _)
 
     Two : EmissionSet Y
-    Two = TR (listC (3 + N) n (each₂ f g s) (ρ N) q)
+    Two = TR (Tab n (each₂ f g s) ρ q)
 
     fr′ : ∀ {k e} → JoinT k e → Two k e
-    fr′ = Equivalence.from (merge-tr (3 + N) n h s q)
+    fr′ = Equivalence.from (merge-tr (3 + leaves n) (defers n) h s q)
 
-  tw-to : ∀ {k e} → TR (listC (3 + N) n (each₂ f g s) (ρ N) q) k e → TwRow k e
-  tw-to x = to′ (Equivalence.to (merge-tr (3 + N) n h s q) x)
+  tw-to : ∀ {k e} → TR (Tab n (each₂ f g s) ρ q) k e → TwRow k e
+  tw-to x = to′ (Equivalence.to (merge-tr (3 + leaves n) (defers n) h s q) x)
 
-  tw-skip : ∀ {k} → O k skip → TR (listC (3 + N) n (each₂ f g s) (ρ N) q) k skip
+  tw-skip : ∀ {k} → O k skip → TR (Tab n (each₂ f g s) ρ q) k skip
   tw-skip x = fr′ (step x)
 
-  tw-end : ∀ {k} → O k end → TR (listC (3 + N) n (each₂ f g s) (ρ N) q) k end
+  tw-end : ∀ {k} → O k end → TR (Tab n (each₂ f g s) ρ q) k end
   tw-end x = fr′ (oend x (ends-by x))
 
   tw-snd : ∀ {k x} → O k (out x) → (i : Fin (length (g x)))
-         → TR (listC (3 + N) n (each₂ f g s) (ρ N) q) (k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ]) (out (lookup (g x) i))
+         → TR (Tab n (each₂ f g s) ρ q) (k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ]) (out (lookup (g x) i))
   tw-snd {k} {x} xo i = fr′ (lane xo tt (ent (in-snd xo i) , past) (λ ()) tt)
     where
       past : (k ⊕ [ ix 1 ]) ≺ (k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ])
@@ -219,12 +219,12 @@ private
   none : ∀ {X : Set} {l : List X} → l ≡ [] → Fin (length l) → ⊥
   none refl ()
 
-module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Table Γ}
-  (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ) where
+module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : All Table Γ}
+  (D : DenOf ρ) (q : Pos) (ad : Admits D q) where
 
   -- The hot, rejoined.
   Rj : EmissionSet (AIE A)
-  Rj = Rejoin q (TR (look (ρ N) i))
+  Rj = Rejoin q (TR (look ρ i))
 
   data RdRow : Pos → Ev (IE A) → Set where
     r-emit : ∀ {k r x} → Rj k (out (r , just x)) → RdRow (emitAt k) (out x)
@@ -237,24 +237,24 @@ module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Table Γ}
     z₀ = true , ([] , [])
 
     C : EmissionSet (AIE A)
-    C = TR (listC (3 + N) n (connected i) (ρ N) q)
+    C = TR (Tab n (connected i) ρ q)
 
     c→ : ∀ {k e} → C k e → Rj k e
-    c→ = Equivalence.to (cd-tr (3 + N) n i q)
+    c→ = Equivalence.to (cd-tr (3 + leaves n) (defers n) i q)
 
     c← : ∀ {k e} → Rj k e → C k e
-    c← = Equivalence.from (cd-tr (3 + N) n i q)
+    c← = Equivalence.from (cd-tr (3 + leaves n) (defers n) i q)
 
     sc : Obs Timeline Γ (JS A)
     sc = scan joinStep z₀ (connected i)
 
-    module E = EachTwo n (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) sc D q ad N
+    module E = EachTwo n (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) sc D q ad
 
     sc→ : ∀ {k e} → E.O k e → Scan.ScanT joinStep z₀ C k e
-    sc→ = Equivalence.to (scan-tr (3 + N) n joinStep z₀ (connected i) q)
+    sc→ = Equivalence.to (scan-tr (3 + leaves n) (defers n) joinStep z₀ (connected i) q)
 
     sc← : ∀ {k e} → Scan.ScanT joinStep z₀ C k e → E.O k e
-    sc← = Equivalence.from (scan-tr (3 + N) n joinStep z₀ (connected i) q)
+    sc← = Equivalence.from (scan-tr (3 + leaves n) (defers n) joinStep z₀ (connected i) q)
 
     acc-val : ∀ {k b} → Scan.Acc joinStep z₀ C k b → Σ (AIE A) λ a → Σ (JS A) λ st → C k (out a) × b ≡ joinStep st a
     acc-val (Scan.acc₀ {a = a} x _)             = a , z₀ , x , refl
@@ -290,23 +290,23 @@ module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Table Γ}
     ... | Scan.send x = r-end (c→ x)
 
   -- EVERY READER ROW IS ONE OF THESE.
-  rd-to : ∀ {k e} → TR (listC (3 + N) n (reader (connected i)) (ρ N) q) k e → RdRow k e
+  rd-to : ∀ {k e} → TR (Tab n (reader (connected i)) ρ q) k e → RdRow k e
   rd-to y = go (E.tw-to y)
 
   -- AND SHOWN: a value's emit,
-  rd-emit : ∀ {k r x} → Rj k (out (r , just x)) → TR (listC (3 + N) n (reader (connected i)) (ρ N) q) (emitAt k) (out x)
-  rd-emit {k} {r} {x} y with NthAny.nth-any {o = listC (3 + N) n (connected i) (ρ N) q} self-exact (c← y)
+  rd-emit : ∀ {k r x} → Rj k (out (r , just x)) → TR (Tab n (reader (connected i)) ρ q) (emitAt k) (out x)
+  rd-emit {k} {r} {x} y with NthAny.nth-any {o = Tab n (connected i) ρ q} self-exact (c← y)
   ...   | (_ , nt) with AccOf.acc-of joinStep z₀ C nt
   ...     | (b , A′) =
     let is = snd-just b r x
         (iz , yy) = only is (the is) in
-    subst₂ (TR (listC (3 + N) n (reader (connected i)) (ρ N) q)) (trans (cong (λ j → k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix j ]) iz) (at≡ k)) (cong out yy)
+    subst₂ (TR (Tab n (reader (connected i)) ρ q)) (trans (cong (λ j → k ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ] ⊕ [ ix j ]) iz) (at≡ k)) (cong out yy)
       (E.tw-snd (sc← (Scan.sval A′)) (the is))
 
   -- a skip,
-  rd-skip : ∀ {k} → Rj k skip → TR (listC (3 + N) n (reader (connected i)) (ρ N) q) k skip
+  rd-skip : ∀ {k} → Rj k skip → TR (Tab n (reader (connected i)) ρ q) k skip
   rd-skip y = E.tw-skip (sc← (Scan.sstep (c← y)))
 
   -- the end.
-  rd-end : ∀ {k} → Rj k end → TR (listC (3 + N) n (reader (connected i)) (ρ N) q) k end
+  rd-end : ∀ {k} → Rj k end → TR (Tab n (reader (connected i)) ρ q) k end
   rd-end y = E.tw-end (sc← (Scan.send (c← y)))

@@ -10,7 +10,6 @@ open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-cmp)
 open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
@@ -59,9 +58,9 @@ sib-apart {p = p} (rp , dj) {i} {j} ne w = leads dj (step here plain-ix) up (sib
     ...   | refl = ne refl
 
 -- The one seen from the other, any labels further down.
-sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N c c*} → Linked c c* → Seated Ψ ρ N c c*
+sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : All Table Γ} {c c*} → Linked c c* → Seated Ψ ρ c c*
          → ∀ {i j} → ¬ i ≡ j → ∀ (ys ys* : List Label)
-         → Fair Ψ ρ N (c ⊕ [ ix i ] ⊕ˡ ys) (c* ⊕ [ ix i ] ⊕ˡ ys*) asRow (c ⊕ [ ix j ]) (c* ⊕ [ ix j ])
+         → Fair Ψ ρ (c ⊕ [ ix i ] ⊕ˡ ys) (c* ⊕ [ ix i ] ⊕ˡ ys*) asRow (c ⊕ [ ix j ]) (c* ⊕ [ ix j ])
 sib-fair {c = c} {c*} lk st {i} {j} ne ys ys* =
   fair (twin-ext [] [] ys ys* (sib-twin c c* (λ e → ne (sym e)))) (linked-r (linked-l lk (ix j)) (ix j)) (clears sj) (seat-lanes sj)
     (λ k {h} {x} {zs} {x*} {zs*} l e e* →
