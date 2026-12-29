@@ -5,18 +5,16 @@
 module simultaneous.SpinKit where
 
 open import Data.Bool using (false)
-open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻)
 open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _≤_; _<_)
 open import Data.Nat.Properties using (≤-<-trans; <-≤-trans; ≮⇒≥)
 open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import denotation.Position using (Pos; Label; ix; last; _∙_; _⊕_)
 open import denotation.EmissionSet using (Ev; skip; _≼_)
-open import denotation.Laws.Worlds using (⊕-cancelˡ; ⊕-assoc)
 open import denotation.Laws.Cut using (ix-asc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (_⊣_)
@@ -54,11 +52,6 @@ lastL-⊕ (c ∙ x) l = go x
 ix-inj : ∀ {i j} → ix i ≡ ix j → i ≡ j
 ix-inj refl = refl
 
--- Nothing lies under a step.
-step-flat : ∀ q {a b l ys} → (q ⊕ [ a ]) ⊕ (l ∷ ys) ≡ q ⊕ [ b ] → ⊥
-step-flat q {a} {b} {l} {ys} eq with ⊕-cancelˡ q [ b ] (a ∷ l ∷ ys) (trans (sym eq) (⊕-assoc q [ a ] (l ∷ ys)))
-... | ()
-
 -- A shallower spin's ticks, a deeper one's.
 widen : ∀ {X : Set} {M M′ q y} {e : Ev X} → M ≤ M′ → TR (S M q) y e → TR (S M′ q) y e
 widen le x with sp→ x
@@ -68,10 +61,4 @@ widen le x with sp→ x
 shrink : ∀ {X : Set} {M M′ q i y} {e : Ev X} → i < M → y ≼ (q ⊕ [ ix i ]) → TR (S M′ q) y e → TR (S M q) y e
 shrink {q = q} lt yk x with sp→ x
 ... | j , lj , refl , refl = sp← (≤-<-trans (≮⇒≥ (λ ij → yk (ix-asc q ij))) lt)
-
--- No tick lies under another.
-spin-flat : ∀ {X : Set} {M q y l ys} {e e′ : Ev X} → TR (S M q) y e → TR (S M q) (y ⊕ (l ∷ ys)) e′ → ⊥
-spin-flat {q = q} x x′ with sp→ x
-... | i , _ , refl , _ with sp→ x′
-...   | j , _ , eq , _ = step-flat q eq
 

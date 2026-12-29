@@ -508,5 +508,5 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
                    (∈-++⁺ʳ m (subst (λ k → (k , out Hd.xd) ∈ ((Hd.d , out Hd.xd) ∷ Hd.r₂)) dq (here refl)))))
                 (trans at (cong (λ i → nm (i ∙ [])) (trans (sym Hd.d-inst) (cong instantOf dq)))) sp t0
 
-    queue-kept lb kp mb md sy nx mq rx₀ mx bi qi at sp t0 with ∈-∃++ qi
-    ... | r₁ , r₂ , refl = queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ mx bi at sp t0
+    queue-kept lb kp mb md sy nx mq rx₀ mx bi qi at sp t0 =
+      let (r₁ , r₂ , eq) = ∈-∃++ qi in queue-at lb kp mb md sy nx mq rx₀ r₁ r₂ (subst (λ r → Met M (rx₀ ++ r)) eq mx) bi at sp t0

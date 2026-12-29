@@ -17,7 +17,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
@@ -34,8 +34,6 @@ open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relabel using (Same; ev-out; same-mark; same-value; RowsAt; _∷ᵃ_; []ᵃ; cntAt; splitAt; headAt; memAt; carried-same)
 open import simultaneous.HeldTake using (module TakeBack; ++-split′)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using (run-tail)
-open import simultaneous.LiveRuns using (pre-noend)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -86,7 +84,7 @@ module Alike {X : Set} {t u : EmissionSet (IE X)} (to : ∀ {y e} → t y e → 
   run ((((x , pe) , fw) , v , ac , lst) ∷ r) = (((to x , λ ce → pe (from ce)) , few fw) , v , ac , λ k v′ a → lst (from k) v′ a) ∷ run r
 
   idle : Idle u → Idle t
-  idle iu mt ne aw lw = iu (run mt) ne aw λ x v a → lw (from x) v a
+  idle iu mt ne nz no = iu (run mt) ne nz λ (y , e , uy , r) → no (y , e , from uy , r)
 
   counts : ∀ {Y Z} → Counts u Y Z → Counts t Y Z
   counts C = record { cov = λ r₁ m → Counts.cov C r₁ (run m) ; stp = λ r₁ m → Counts.stp C r₁ (run m)
@@ -165,10 +163,3 @@ module TakeCounts {A : Set} {H : Pos → Set} (incl : Bool) (keep : IE A → Boo
     { cov = λ r₁ m c nx → Counts.cov C r₁ (before r₁ m c) c nx
     ; stp = λ r₁ m → Counts.stp C r₁ (before r₁ m c-stop)
     ; sht = λ r₁ r₂ m s → Counts.sht C r₁ r₂ (before (r₁ ++ r₂) m (shuts-carried s)) s }
-
--- AT A ROW, THE RUN MET BEFORE IT IS IDLE: its count holds no route, or
--- routes of the row's instant.
-idle-row : ∀ {A} {t : EmissionSet (IE A)} → Idle t → ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ])
-         → proj₂ (cnt r₁) ≡ 0 ⊎ proj₁ (cnt r₁) ≡ nameOf y
-idle-row I r₁ m with run-tail r₁ m
-... | (_ , _ , ac , lst) ∷ [] = I (run-prefix r₁ m) (pre-noend r₁ m) ac lst

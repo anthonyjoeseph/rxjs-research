@@ -19,14 +19,13 @@
 -- tail of rows in instants already carried, never a value or an end of
 -- its own.
 -- Whether a run has ended past a value is decided by listing its rows
--- (`simultaneous.Listing`): past it, finitely many.
+-- (`simultaneous.Finite`): past it, finitely many.
 module simultaneous.Attributed where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_]; length)
+open import Data.List using (List; []; _∷_; [_]; length)
 open import Data.List.Properties using (∷-injectiveˡ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -48,7 +47,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Before; Left; Exits; Over; Spent)
-open import simultaneous.Listing using (Listing)
+open import simultaneous.Finite using (Listing; listing-few)
 open Equivalence using (to; from)
 open import simultaneous.Attribution using (Live; Single; V; vrow; Shown; Carried; Match; Every; One; Reads)
 
@@ -159,20 +158,9 @@ module Past {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t
   ...     | inj₁ c  = inj₁ c
   ...     | inj₂ absent = inj₂ λ { (here refl) tc → ne (func tk tc) ; (there m) tc → absent m tc }
 
-  -- Past a row with finitely many rows before it, finitely many.
-  bound : ∀ {l} ks → Few t l → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → Few t (top l ks ⊕ [ ix 0 ])
-  bound {l} ks (fs , few) after = fs ++ l ∷ ks , cover
-    where
-      cover : ∀ {r e} → t r e → r ≺ (top l ks ⊕ [ ix 0 ]) → r ∈ fs ++ l ∷ ks
-      cover {r} tr _ with T? (r <ᵖ l)
-      ... | yes rl = ∈-++⁺ˡ (few tr rl)
-      ... | no lr with ≼-split {l} {r} lr
-      ...   | inj₁ lr′ = ∈-++⁺ʳ fs (there (after tr lr′))
-      ...   | inj₂ refl = ∈-++⁺ʳ fs (here refl)
-
-  -- So the run ends or it does not past the row.
-  ends? : ∀ {l} ks → Few t l → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → (Σ Pos λ c → t c end) ⊎ (∀ {c} → t c end → l ≺ c → ⊥)
-  ends? {l} ks fl after with listing (bound ks fl after)
+  -- Past a row with finitely many rows after it, the run ends or it does not.
+  ends? : ∀ {l} ks → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → (Σ Pos λ c → t c end) ⊎ (∀ {c} → t c end → l ≺ c → ⊥)
+  ends? {l} ks after with listing (top l ks ⊕ [ ix 0 ])
   ... | ks′ , has , back with hunt ks′ (λ m → proj₂ (back m))
   ...   | inj₁ c  = inj₁ c
   ...   | inj₂ absent = inj₂ λ {c} tc lc →
@@ -184,11 +172,11 @@ module Past {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t
 -- `t` and `u` are readings: one event at a position, every value and end
 -- reached and at or before every end, finitely many rows before each of
 -- `t`'s unpinned ones, each of those at or before every end, and the
--- rows before any position listed where finitely many precede it.
+-- rows before any position listed.
 module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSet A} {u : EmissionSet X}
                   (funcT : ∀ {y e e′} → t y e → t y e′ → e ≡ e′) (funcU : ∀ {y e e′} → u y e → u y e′ → e ≡ e′)
                   (seenT : ∀ {k e} → t k e → Visible e → Seen t k e) (seenU : ∀ {l e} → u l e → Visible e → Seen u l e)
-                  (fewT : ∀ {k e} → t k e → Unpinned e → Few t k) (liveT′ : ∀ {k e} → t k e → Unpinned e → Live t k)
+                  (liveT′ : ∀ {k e} → t k e → Unpinned e → Live t k)
                   (listT : Listing t) (listU : Listing u)
                   (R : Attribution Every (One f) (Reads f) t u root root) where
   open Attribution R
@@ -418,7 +406,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
       ... | J , m , refl = proj₂ (proj₂ (fwd al lu fu (to iff m)))
 
       bwd′ : ∀ {I} → Before t k I → I ∈ mapWith is g
-      bwd′ b with bwd al (live-ut al) (fewT (proj₁ (proj₂ (img-row al))) (proj₂ (proj₂ (img-row al)))) b
+      bwd′ b with bwd al (live-ut al) (listing-few listT) b
       ... | J , bJ , lJ = subst (_∈ mapWith is g) (lands-fun (L (from iff bJ)) lJ) (∈-mapWith⁺ is g (from iff bJ))
 
   -- A value of `u` is ranked as the row it carries.
@@ -473,14 +461,14 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     exits-ut {k} {l} al ul tk (inj₁ (m , e , ((um , pu) , fu) , lm , inj₁ ne)) with place um pu fu
     ... | inj₁ ef = ⊥-elim (frame-least (subst (instantOf l ≺ⁱ_) ef (≺-instant l m lm (λ eq → ne (sym eq)))))
     ... | inj₂ (k₁ , l₁ , a₁ , el₁) with img-row a₁
-    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , fewT tk₁ up₁) , reflect al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
+    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , listing-few listT) , reflect al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
       where
         lJ : instantOf l ≺ⁱ instantOf l₁
         lJ = subst (instantOf l ≺ⁱ_) (sym el₁) (≺-instant l m lm (λ eq → ne (sym eq)))
 
         ne₁ : instantOf k₁ ≢ instantOf k
         ne₁ eq = irrⁱ (subst (instantOf l ≺ⁱ_) (sym (from (inst al a₁) (sym eq))) lJ)
-    exits-ut al ul tk (inj₂ (ks , sp)) with PU.ends? ks (proj₂ (seenU ul tt)) (λ ur lr → proj₁ (sp ur lr))
+    exits-ut {l = l} al ul tk (inj₂ (ks , sp)) with PU.ends? {l} ks (λ ur lr → proj₁ (sp ur lr))
     ... | inj₁ (c , uc) with end-back uc
     ...   | c′ , _ , tc = inj₁ (c′ , end , seenT tc tt , past-t tk tc , inj₂ refl)
     exits-ut {k} {l} al ul tk (inj₂ (ks , sp)) | inj₂ absent = inj₂ (proj₁ ts , row)
@@ -506,7 +494,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
       where
         kk₀ : instantOf k ≺ⁱ instantOf k₀
         kk₀ = subst (instantOf k ≺ⁱ_) (sym ek) (later {k} {m₁} km₁ ne cond)
-    exits-tu al ul tk (inj₂ (ks , sp)) with PT.ends? ks (proj₂ (seenT tk tt)) (λ tr kr → proj₁ (sp tr kr))
+    exits-tu {k} al ul tk (inj₂ (ks , sp)) with PT.ends? {k} ks (λ tr kr → proj₁ (sp tr kr))
     ... | inj₁ (c , tc) with end-img tc
     ...   | c₁ , ac , uc = inj₁ (c₁ , end , seenU uc tt , img-mono al ac (past-t tk tc) , inj₂ refl)
     exits-tu {k} {l} al ul tk (inj₂ (ks , sp)) | inj₂ absent = inj₂ (proj₁ (spent al (ks , sp) endless) , row)

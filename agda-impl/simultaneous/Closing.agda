@@ -40,14 +40,13 @@ import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; module Elaborate)
 open import simultaneous.Readings using (stamped; instantOf; rootOf)
 open import simultaneous.Instants using (frame-below)
-open import simultaneous.Protocol using (elab-few; count-name; Stamps; stamps-of; carried-name; sub-frame; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
+open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.HeldTop using (held; shut)
+open import simultaneous.HeldTop using (held; shut; elab-listed)
 open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.Routed using (Held; cnt; ExI; atI; pastI; nm; nameOf; c-value; root-inj; r-subscribed)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.Listing using (Listed)
-open import simultaneous.CutLimit using (listed)
+open import simultaneous.Finite using (Listed)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
@@ -504,7 +503,7 @@ module Pass {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   -- before it, past the run, is met as `reach-row` meets a row, the two
   -- runs comparable by `run-det`.
   pass< : ∀ {rs y} → Met X rs → Σ _ λ ext → Met X (rs ++ ext) × Covers< X (rs ++ ext) y
-  pass< {rs} {y} mx = go (listed (elaborate (plain o)) (elab-few o fin))
+  pass< {rs} {y} mx = go (elab-listed o fin y)
     where
       Out = Σ _ λ ext → Met X (rs ++ ext) × Covers< X (rs ++ ext) y
 
@@ -515,7 +514,7 @@ module Pass {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
           pick (inj₁ none) = [] , subst (Met X) (sym (++-identityʳ rs)) mx ,
             λ {k} x v ky a → none (cover x ky) x v (subst (λ c → After c k) (cong (cursor nothing) (++-identityʳ rs)) a)
           pick (inj₂ (u , eu , m , xu , vu , au , all)) =
-            let rs′ , run′ = reach-row o xu vu
+            let rs′ , run′ = reach-row o fin xu vu
             in on rs′ run′ (run-det (λ x _ x′ _ → at-func (elaborate (plain o)) x x′) mx run′)
             where
               on : ∀ rs′ → Met X (rs′ ++ [ (u , eu) ]) → Prefix _≡_ rs (rs′ ++ [ (u , eu) ]) ⊎ Prefix _≡_ (rs′ ++ [ (u , eu) ]) rs → Out
@@ -738,7 +737,7 @@ first-release {A} o fin {rx} {q} mxr pe lv with last-at rx lv
     eqU = trans eqR (sym (trans (++-assoc r₁ [ (k , out w) ] t₂) (++-assoc R₁ ((q , out v) ∷ t₁) ((k , out w) ∷ t₂))))
 
     mk′ : Met X (r₁ ++ (k , out w) ∷ t₂)
-    mk′ = subst (Met X) (trans eqU (++-assoc r₁ [ (k , out w) ] t₂)) (proj₂ (ranks-x o) mxr)
+    mk′ = subst (Met X) (trans eqU (++-assoc r₁ [ (k , out w) ] t₂)) (proj₂ (ranks-x o fin) mxr)
 
     mr₁ : Met X r₁
     mr₁ = run-prefix r₁ mk′
@@ -813,7 +812,7 @@ release-at {A} o fin {rx} {q} mxr pe lv with first-release o fin mxr pe lv
     w = instEmit {A = A} (mark mk) nk
     rk = r₁ ++ [ (k , out w) ]
     mrk : Met X rk
-    mrk = run-prefix rk (subst (Met X) sp (proj₂ (ranks-x o) mxr))
+    mrk = run-prefix rk (subst (Met X) sp (proj₂ (ranks-x o fin) mxr))
     xk : X k (out w)
     xk = row-of o mrk (∈-++⁺ʳ r₁ (here refl))
     xq : X q (out (instEmit (value a) j))
@@ -889,4 +888,4 @@ flush-settles o fin {rx} mxr e = go (lastValue valuesOf rx) refl
     go : ∀ v → lastValue valuesOf rx ≡ v → Settled valuesOf (elaborated o) v
     go nothing  _  = tt
     go (just q) lv = left
-      where open Released o fin (proj₂ (ranks-x o) mxr) (release-at o fin mxr e lv)
+      where open Released o fin (proj₂ (ranks-x o fin) mxr) (release-at o fin mxr e lv)

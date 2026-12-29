@@ -8,6 +8,7 @@
 -- wait is cut in the scan too.
 module simultaneous.LaneWait where
 
+open import simultaneous.OpenRoute using (waits)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
@@ -37,7 +38,7 @@ open import denotation.Laws.Count using (em)
 open import simultaneous.RealView using (join-in)
 open import simultaneous.HeldLanes using (bproj-mem)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-snoc; pinby-vis) renaming (run-row to run-row∈)
-open import simultaneous.HeldLim using (run-below)
+open import simultaneous.LiveRuns using (run-below)
 import simultaneous.LaneStart as LaneStart
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart)
 open import denotation.EmissionSet using (Superseded)
@@ -159,7 +160,7 @@ module LaneWait (Φ : FlatCtx) where
   live-idle rx₁ mt pr lv@((a , xo , _) , _) oc {w} wz af lw =
     let (af′ , lw′) = lane-least rx₁ mt pr xo lv oc wz af lw
     in subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (cnt-lane oc)
-         (lane-idle-own xo (own-run rx₁ mt xo oc) (lane-rows-end oc) af′ lw′)
+         (waits (lane-named-own xo) (lane-idle-own xo) (own-run rx₁ mt xo oc) (lane-rows-end oc) af′ lw′)
 
 
   -- The uncut value standing for a live lane shows its `laneDone`, a row

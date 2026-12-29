@@ -252,17 +252,16 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
         (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′ (closes-same s ce)
         (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
 
--- A relabelling that every row of its source a reader could wait on
--- shows, classically, waits where its source does.
+-- A relabelling that shows, classically, every row told of its source
+-- idles as its source does.
 idle-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
           → (∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ rs′ rs)
           → (∀ {k e} → t k e → Visible e → ¬ ¬ Σ _ λ e′ → t′ k e′ × Visible e′)
           → Idle t → Idle t′
-idle-same {t = t} back fwd I m ne {w} aw later with back m
+idle-same back fwd I m ne nz no with back m
 ... | rs , run , eq =
-  subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (sym (cnt-same eq))
-    (I run (λ ce → ne (end≈ eq ce)) (subst (λ c → After c w) (cursor≈ eq _) aw)
-      λ ty vy ay yw → fwd ty vy λ (_ , t′y , v′) → later t′y v′ (subst (λ c → After c _) (sym (cursor≈ eq _)) ay) yw)
+  I run (λ ce → ne (end≈ eq ce)) (λ z → nz (trans (cong proj₂ (cnt-same eq)) z)) λ (y , _ , ty , vy , ay , ny) → fwd ty vy λ (_ , t′y , v′) →
+    no (y , _ , t′y , v′ , subst (λ c → After c y) (sym (cursor≈ eq _)) ay , trans ny (cong proj₁ (sym (cnt-same eq))))
 
 held-same : ∀ {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)} {cs}
           → (∀ {y x′} → t′ y (out x′) → Σ (IE A) λ x → t y (out x) × Same x′ x)

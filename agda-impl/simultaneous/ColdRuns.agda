@@ -8,6 +8,7 @@
 -- a second begin of it could have opened it (`cold-shut`).
 module simultaneous.ColdRuns where
 
+open import simultaneous.OpenRoute using (values-∈; rise; run-has-ex)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
@@ -16,7 +17,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-∃++)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (nothing)
-open import Data.Nat using (ℕ; zero; suc; _<_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _<_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Product as P
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -27,9 +28,9 @@ open import Relation.Nullary.Decidable using (decidable-stable)
 
 open import denotation.Position using (Pos; Instant; cascade; ix; last; _∙_; _⊕_; _≟ᵖ_; instant; root)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; skip; pin; end; _≺_; _≼_)
-open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≼-split)
+open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; skip; pin; end; _≺_)
+open import denotation.Read using (Run; []; _∷_; Visible; cursor)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import denotation.Laws.Instants using (instant-⊑)
 open import simultaneous.CutEnv using (ev)
@@ -53,15 +54,6 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ------------------------------------------------------------------------
 -- Runs and counts
 
--- A visible row before one met is met, with some row.
-run-has-ex : ∀ {A} {t : EmissionSet A} {c rs v e k ek} → Run t c rs → t v e → Visible e → After c v → v ≼ k → (k , ek) ∈ rs
-           → Σ (Ev A) λ e′ → (v , e′) ∈ rs
-run-has-ex {rs = (q , e₁) ∷ _} {v} ((_ , _ , _ , lst) ∷ run) x vi av vk m with ≼-split {q} {v} (lst x vi av)
-... | inj₂ refl = e₁ , here refl
-... | inj₁ qv with m
-...   | here refl = ⊥-elim (vk qv)
-...   | there m′  = P.map₂ there (run-has-ex run x vi qv vk m′)
-
 -- A row met earlier lies earlier.
 run-order : ∀ {A} {t : EmissionSet A} {c} xs {ys k e y e′} → Run t c (xs ++ ys) → (k , e) ∈ xs → (y , e′) ∈ ys → k ≺ y
 run-order (_ ∷ xs) (_ ∷ run) (here refl) m = run-after run (∈-++⁺ʳ xs m)
@@ -70,13 +62,6 @@ run-order (_ ∷ xs) (_ ∷ run) (there i)   m = run-order xs run i m
 after-in : ∀ {A} {t : EmissionSet A} {c} xs {y e ys k e′} → Run t c (xs ++ (y , e) ∷ ys) → (k , e′) ∈ ys → y ≺ k
 after-in xs run m with run-tail xs run
 ... | _ ∷ run′ = run-after run′ m
-
-values-∈ : ∀ {A} {x : A} rs → x ∈ values rs → Σ Pos λ q → (q , out x) ∈ rs
-values-∈ ((q , out _) ∷ rs) (here refl) = q , here refl
-values-∈ ((q , out _) ∷ rs) (there m)   = P.map₂ there (values-∈ rs m)
-values-∈ ((q , skip) ∷ rs)  m           = P.map₂ there (values-∈ rs m)
-values-∈ ((q , pin _) ∷ rs) m           = P.map₂ there (values-∈ rs m)
-values-∈ ((q , end) ∷ rs)   m           = P.map₂ there (values-∈ rs m)
 
 -- Rows with no mark leave the count as it was.
 quiet-fold : ∀ {A} c (rs : List (Pos × Ev (IE A))) → (∀ {y m n} → (y , out (instEmit (mark m) n)) ∈ rs → ⊥)
@@ -93,34 +78,6 @@ beg-open : ∀ {A} c n → Σ ℕ λ k → count {A} c (instEmit (mark begin) n)
 beg-open (m , k) n with n ≟ᵖ m
 ... | yes refl = k , refl
 ... | no _     = 0 , refl
-
--- An open route was opened by a begin of it, or was open already.
-rise-step : ∀ {A} c (x : IE A) {n} → proj₁ (count c x) ≡ n → 0 < proj₂ (count c x)
-          → x ≡ instEmit (mark begin) n ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
-rise-step (m , k) (instEmit (mark begin) n′) e lt with n′ ≟ᵖ m
-... | yes refl = inj₁ (cong (λ z → instEmit (mark begin) z) e)
-... | no _     = inj₁ (cong (λ z → instEmit (mark begin) z) e)
-rise-step (m , zero)  (instEmit (mark stop) _) e ()
-rise-step (m , suc k) (instEmit (mark stop) _) e lt = inj₂ (e , s≤s z≤n)
-rise-step (m , k) (instEmit (mark over) _)       e ()
-rise-step (m , k) (instEmit (mark outerOpen) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark outerClose) _) e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark laneStart) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark (laneDone _)) _)   e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark burstEnd) _)   e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark outerDone) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark subscribed) _) e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark completed) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (value _) _)         e lt = inj₂ (e , lt)
-
-rise : ∀ {A} c (xs : List (IE A)) {n k} → L.foldl count c xs ≡ (n , suc k)
-     → instEmit (mark begin) n ∈ xs ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
-rise c []       refl = inj₂ (refl , s≤s z≤n)
-rise c (x ∷ xs) eq with rise (count c x) xs eq
-... | inj₁ i        = inj₁ (there i)
-... | inj₂ (e , lt) with rise-step c x e lt
-...   | inj₁ refl = inj₁ (here refl)
-...   | inj₂ r    = inj₂ r
 
 -- A count's name is the one it started under, or a begin's of it.
 name-step : ∀ {A} c (x : IE A) → proj₁ (count c x) ≡ proj₁ c ⊎ x ≡ instEmit (mark begin) (proj₁ (count c x))

@@ -29,8 +29,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import simultaneous.Attributed using (Attribution; module Attributed)
 open import simultaneous.Attribution using (Live; Single; V; vrow; Every; One; Reads)
 open import simultaneous.CoreRows using (module Rows)
-open import simultaneous.CutLimit using (listed; listed-at)
-open import simultaneous.EnterFew using (enter-few)
+open import simultaneous.Finite using (listed)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.Reach using (module Reached)
@@ -39,7 +38,7 @@ open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.TableErasure using (erasing)
 open import simultaneous.TableTop using (core₀)
 open import simultaneous.TopRows using (core-of)
-open import simultaneous.HeldTop using (core-few; core-wrap; core-begin)
+open import simultaneous.HeldTop using (core-finite; events-listed; core-wrap; core-begin)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 open Values using (Nth)
@@ -69,7 +68,7 @@ live-row I {k} tk up {c} tc with ≼-or-≻ k c
 
 module _ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   private
-    module T = Rows (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin)
+    module T = Rows (core-of o) (core-finite o fin) (core-wrap o fin) (core-begin o fin)
 
     IE₀ : InvAt (Hots []) root (events o)
     IE₀ = inv-⟦⟧ (plain o) [] (λ ()) root (tt , λ ())
@@ -83,8 +82,8 @@ module _ {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
     module Er = Attributed {A} {IE A} {valuesOf} single-values {events o} {core o}
       (λ {y} {e} {e′} → InvAt.func IE₀ {y} {e} {e′}) (λ {y} {e} {e′} → InvAt.func IC₀ {y} {e} {e′})
       (λ {k} {e} → Reached.seen (⟦ plain o ⟧ []) root IE₀ {k} {e}) (λ {k} {e} → Reached.seen (⟦ core-of o ⟧ []) core₀ IC₀ {k} {e})
-      (λ {k} {e} → enter-few (⟦ plain o ⟧ []) root {k} {e}) (λ {k} {e} → live-row IE₀ {k} {e})
-      (λ {q} → listed (plain o) {q}) (λ {q} → listed-at (core-of o) core₀ (tt , λ ()) {q}) R
+      (λ {k} {e} → live-row IE₀ {k} {e})
+      (events-listed o fin) (listed (core-of o) core₀ (tt , λ ()) (core-finite o fin)) R
 
     -- The core's row of a value of its.
     row : ∀ {i q a} → Nth T.VS i q a → _

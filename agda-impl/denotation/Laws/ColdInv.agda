@@ -363,12 +363,6 @@ burst-lb {A} = CI.lb-b {A} (λ _ → ⊥) (frame ∙ [])
 cold-reach : ∀ {A} p (m : From A 0) → Real p → ∀ {q e} (x : InE (start p m) q e) → Reach (InE (start p m)) q e
 cold-reach {A} p m rp x = upTo x , λ x′ yq _ → CI.S.pre {A} (λ _ → ⊥) p rp m x x′ yq
 
--- A cold stream from a reachable subscription runs in order: a deeper
--- row lies later.
-cold-asc : ∀ {A} p (m : From A 0) → Real p → ∀ {y y′ e e′} (x : InE (start p m) y e) (x′ : InE (start p m) y′ e′)
-         → depth x < depth x′ → y ≺ y′
-cold-asc {A} p m rp = CI.S.asc {A} (λ _ → ⊥) p rp m
-
 -- The next frame's root, past a reachable burst's end.
 next-real : ∀ τ {t′} r → RealR r → tickᴿ r < τ + t′ → RealR (fired (τ + t′) (r ▸ last))
 next-real τ r rr lt = real-▸ r plain-last rr , subst (_< τ + _) (sym (step-tick r last)) lt

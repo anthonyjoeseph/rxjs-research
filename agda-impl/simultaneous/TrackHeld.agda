@@ -7,6 +7,8 @@
 
 module simultaneous.TrackHeld where
 
+open import simultaneous.HeldHot using (em)
+open import Relation.Nullary.Decidable using (decidable-stable)
 open import denotation.Laws.Instants using (Finite)
 open import simultaneous.CutEnv using (few; full; fin-sub; fin-ev)
 open import simultaneous.HeldMap using (module MapRun)
@@ -47,13 +49,13 @@ open import simultaneous.CombSent using (sent-track; tf-true; tf-false)
 open import simultaneous.HeldBase using (Ann; Bound; EnvHeld)
 open import simultaneous.HeldRead using (Rl; ann-row; ann-just; ann-none; AnnEv)
 open import simultaneous.HeldBase using (Src)
-open import simultaneous.LiveRuns using (pre-noend)
+open import simultaneous.LiveRuns using (run-below; pre-noend)
 open import simultaneous.HeldJoin using (cnt-++)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.HeldSrc using (module CombSrc)
-open import simultaneous.IdleAt using (module SrcLaws; module IdleAt)
-open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row; to≺; from≺; run-tail)
-open import simultaneous.Project using (run-prefix)
+open import simultaneous.SrcLaws using (module SrcLaws)
+open import simultaneous.OpenRoute using (settle; idle-row)
+open import simultaneous.Layers using (cursor-snoc; cursor-in; run-has; run-row; to≺; from≺)
 open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.HeldSrc using (between-inst)
 open import simultaneous.HeldTake using (name-ext)
@@ -474,23 +476,30 @@ module CombTrack (Φ : FlatCtx) where
         wq : w ≺ q
         wq = ≼-≺-≺ {w} {y} {q} (⊑-≼ {w} {y} (zs₀ ++ [ sub J ] , y≡)) yq
 
-        shown : ∀ {k eₖ} → Src b k eₖ → Visible eₖ → w ≺ k → (∀ {c₁} → Src b c₁ end → k ≼ c₁) → k ≺ q
-              → (Σ Path (λ ys′ → q ≡ k ⊕ ys′) → ⊥)
-              → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (Maybe (Input B))) λ e′ → M (k ⊕ zs) e′ × Visible e′
-                           × (Visible e′ → After (cursor nothing rx₁) (k ⊕ zs)))
-        shown sk vk wk _ kq nu h =
-          track-shows Rp srun (zs₀ , ya≡) sk vk wk nf kq nu
-            λ (zs , r′ , mz) → h (zs , _ , mz , tt , λ _ → past-last mz (r′ , refl) (y≺ zs sk wk))
-
-        open IdleAt b srun ne (cursor-snoc nothing pre) (∈-++⁺ʳ pre (here refl)) M (λ z e′ → Visible e′ → After (cursor nothing rx₁) z)
-                    wq (λ r′ v′ a′ → lq r′ v′ (a′ v′)) shown using (goal) public
+        -- A source row still to come lies past `q`, or `q` lies below it, or
+        -- before a row the scan has to come below it.
+        goal : proj₂ (cnt S) ≡ 0 ⊎ proj₁ (cnt S) ≡ nameOf q
+        goal with proj₂ (cnt S) ℕ≟ 0
+        ... | Nl.yes z = inj₁ z
+        ... | Nl.no nz = inj₂ (decidable-stable (proj₁ (cnt S) ≟ᵖ nameOf q) λ ng →
+          let at : ∀ {z} → q ≼ z → nameOf z ≡ proj₁ (cnt S) → ⊥
+              at {z} qz nz′ = ng (sym (settle (Held.named (SrcLaws.HS b)) srun nz {q} {z} (λ {k} i → ≺→≼ {k} {q} (run-below srun aq i)) qz nz′))
+          in Held.idle (SrcLaws.HS b) srun ne nz λ (k , _ , sk , vk , ak , nk) →
+            [ (λ qk → at {k} qk nk)
+            , (λ kq → em {Σ Path λ ys → q ≡ k ⊕ ys} λ
+                { (inj₁ (ys , eq)) → ng (trans (sym nk) (sym (trans (cong nameOf eq) (name-ext k ys))))
+                ; (inj₂ nu) → let wk = subst (λ c → After c k) (cursor-snoc nothing pre) ak in
+                    track-shows Rp srun (zs₀ , ya≡) sk vk wk nf kq nu λ (zs , r′ , mz) →
+                      at {k ⊕ zs} (lq mz tt (past-last mz (r′ , refl) (y≺ zs sk wk))) (trans (name-ext k zs) nk) }) ]′ (≼-or-≻ q k))
+          where
+            aq : After (cursor nothing S) q
+            aq = subst (λ c → After c q) (sym (cursor-snoc nothing pre)) wq
 
       -- A REPORT OF THE SOURCE'S END: the source idles at its end, and the
       -- scan stands in the end's instant, its drop not yet met.
       module End {pre w} (srun : Met (Src b) (pre ++ [ (w , end) ])) (zs₀ : Path) (ya≡ : ya ≡ w ⊕ zs₀) (na : proj₂ a ≡ nothing) where
         src-idle : proj₂ (cnt pre) ≡ 0 ⊎ proj₁ (cnt pre) ≡ nameOf w
-        src-idle with run-tail pre srun
-        ... | (_ , _ , aw , lw) ∷ᴿ _ = Held.idle (SrcLaws.HS b) (run-prefix pre srun) (pre-noend pre srun) aw lw
+        src-idle = idle-row (SrcLaws.HS b) pre srun
 
         y≡ : y ≡ w ⊕ (zs₀ ++ [ sub J ])
         y≡ = trans sits (trans (cong (_⊕ [ sub J ]) ya≡) (⊕-assoc w zs₀ [ sub J ]))

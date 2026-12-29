@@ -26,8 +26,8 @@ open import simultaneous.HeldComb using (past; init; Laid; laid; laid-in)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldRead using (ann-row; AnnEv; ann-just; ev-ann; CnO; z₀; ann-snd)
 open import simultaneous.HeldBase using (Src)
-open import simultaneous.IdleAt using (module SrcLaws)
-open import simultaneous.Counts using (idle-row)
+open import simultaneous.OpenRoute using (idle-row)
+open import simultaneous.SrcLaws using (module SrcLaws)
 open import simultaneous.Layers using (run-row; run-has)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.ScanLive using (holds-at)
@@ -411,7 +411,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
       go _ ann-just mt′ with holds-at {m} {cnt pre} (subst (λ c → holds m c ≡ true) r≡ h)
       ... | pm , nz = [ (λ z → ⊥-elim (nz z))
                       , (λ nw → trans (sym pm) (trans nw (sym (Held.named (SrcLaws.HS b) (proj₁ (run-row mt′ (∈-++⁺ʳ pre (here refl))))))))
-                      ]′ (idle-row (Held.idle (SrcLaws.HS b)) pre mt′)
+                      ]′ (idle-row (SrcLaws.HS b) pre mt′)
 
   -- What the reported binder's index held before its report is of the
   -- begin's instant.

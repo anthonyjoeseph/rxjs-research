@@ -14,7 +14,7 @@ module simultaneous.TopRows where
 
 open import Data.Bool using (true; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using () renaming (here to hd; there to tl)
@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
   module Merge; module Connecting; module Scan)
 open import denotation.Read using (Run; _∷_; Visible) renaming ([] to []ʳ)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW; step; timer; join; _⊑_; ok-step; ⊑-trans; ⊕-identityʳ)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
@@ -44,7 +44,8 @@ open import simultaneous.Relations using (stamp₀)
 open import simultaneous.Sends using (Wrap; w-sub; w-done)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; instant-≺; frame-least; frame-below)
 open import simultaneous.Layers using (at; at-func; seen-at; run-row; run-past-end; scanRows; beside-lone; module ScanLayer; module LoneLayer)
-open import simultaneous.CutLimit using (listed)
+open import simultaneous.Finite using (Finite; Listed; listed; listing-few; wrapped-finite)
+open import simultaneous.TableTop using (core₀)
 open import simultaneous.Relabel using (Same; same-mark)
 open import simultaneous.HeldScan using (module ScanBack)
 open import simultaneous.HeldTake using (module TakeBack)
@@ -136,7 +137,7 @@ scan-row f z s x with reach s (simulated s) []ʳ (seen-at s x tt) tt tt
 ------------------------------------------------------------------------
 -- The top over a core
 
-module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ])) v)
+module Top {A : Set} (s : Obs Timeline [] (IE A)) (fin : Finite s core₀)
            (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
            (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
@@ -146,8 +147,11 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
   Is : InvD (Hots []ᵉ) D
   Is = inv-⟦⟧ s []ᵉ (λ ())
 
+  fs : ∀ {v} → Few (enter D r) v
+  fs = listing-few (listed s core₀ (tt , λ ()) fin)
+
   open Closing D sb₀ Is (tt , λ ()) fs using (S; IS; proper-vis; module HR; module CC) public
-  module B = Beside s (λ {w} {c} → completing-closed s sb₀ (tt , λ ()) fs {w} {c})
+  module B = Beside s (completing-closed s sb₀ (tt , λ ()) fs)
   open B using (C; R; m₁; m₂; base) public
   open LoneLayer (completing s) (marked subscribed) using (F)
   open Two root using (O; o₁)
@@ -324,16 +328,12 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
   Marked   = Σ Pos λ n → X m₁ (out (instEmit (mark subscribed) n))
   Finished = Σ Pos λ k → Σ Pos λ n → X k (out (instEmit (mark completed) n)) × k ≺ m₁
 
-  -- WHERE FEW ROWS LIE BEFORE A ROW PAST THE SUBSCRIBE MARK'S PLACE, the
-  -- mark shows, or the run completed before it.
-  sub-or-done : ∀ {b} → m₁ ≺ b → Few X b → Marked ⊎ Finished
-  sub-or-done {b} mb (ks , few) = at₁ (proj₁ L) (proj₁ (proj₂ L)) (proj₂ (proj₂ L)) (any-done (proj₁ L) λ m → proj₂ (proj₂ (proj₂ L) m))
+  -- The mark shows, or the run completed before its place.
+  sub-or-done : Marked ⊎ Finished
+  sub-or-done = at₁ (proj₁ L) (proj₁ (proj₂ L)) (proj₂ (proj₂ L)) (any-done (proj₁ L) λ m → proj₂ (proj₂ (proj₂ L) m))
     where
-      fK : Few K.Tk m₁
-      fK = ks , λ {k} y lt → few (proj₂ (up-any y)) (≺-trans {k} {m₁} {b} lt mb)
-
-      L : Σ (List Pos) λ ls → (∀ {k e} → K.Tk k e → k ≺ m₁ → k ∈ ls) × (∀ {k} → k ∈ ls → k ≺ m₁ × Σ (Ev (IE A)) (K.Tk k))
-      L = listed (wrapped s) fK
+      L : Listed K.Tk m₁
+      L = listed (wrapped s) root (tt , λ ()) (wrapped-finite s fin) m₁
 
       shown : (Σ (IE A) λ x′ → X m₁ (out x′) × Same x′ (marked subscribed)) → Marked
       shown (_ , x , same-mark _) = _ , x
@@ -368,7 +368,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A)) (fs : ∀ {v} → Few (enter (
           nF : ¬ K.Failed m₁
           nF = clear cover none
           fC : Few C m₁
-          fC = proj₁ fK , λ y lt → proj₂ fK (K.below nF y lt) lt
+          fC = proj₁ L , λ y lt → proj₁ (proj₂ L) (K.below nF y lt) lt
 
   -- THE RUN ENDS ONLY PAST ITS COMPLETION.
   end-done : ∀ {k} → X k end → Σ Pos λ c → Σ Pos λ n → X c (out (instEmit (mark completed) n)) × c ≺ k

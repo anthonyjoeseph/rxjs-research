@@ -6,6 +6,7 @@
 module simultaneous.HeldReal where
 
 
+open import simultaneous.OpenRoute using (settle)
 open import simultaneous.CutEnv using (few; fin-ev; of-ok)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -39,7 +40,7 @@ open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (tt)
 open import simultaneous.FlatPark using (past-park)
 open import simultaneous.ScanLive using (live-last; holds-at; LastIn)
-open import simultaneous.LiveRuns using (pre-noend)
+open import simultaneous.LiveRuns using (run-below; pre-noend)
 open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-why; queue-free; bounded?; finished-from; thru-split; past-dead; start-dead;
   burst-clears; find-ld; past-app)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -433,8 +434,8 @@ module CombReal (Φ : FlatCtx) where
       (z , zy , inj₂ (n , mz , zq)) → ne (cong (λ i → nm (i ∙ [])) (trans (sym zy) (done-met rx₁ mt mz zq nz)))
 
   -- THE SCAN'S OUTER COUNTER IS OF THE SOURCE'S NEXT ROW'S INSTANT, OR
-  -- NONE: it is of the instant the outer last began, which the outer,
-  -- idle, keeps up to its next row, or up to its end.
+  -- NONE: it is of the instant the outer last began, in which the outer has
+  -- a row to come, no earlier than its next value, or its end.
   outer-current : ∀ rx₁ {q a rx₂} → Met M (rx₁ ++ (q , out a) ∷ rx₂)
                 → Flat.outer (proj₁ (past op init rx₁)) ≡ 0 ⊎ Flat.at (proj₁ (past op init rx₁)) ≡ nameOf q
   outer-current rx₁ {q} mt with outer-next rx₁ mt
@@ -442,35 +443,21 @@ module CombReal (Φ : FlatCtx) where
   ...   | inj₁ z = inj₁ z
   ...   | inj₂ (at≡ , k , ck) with Flat.outer (proj₁ (past op init rx₁)) ℕ.≟ 0
   ...     | Nl.yes z = inj₁ z
-  ...     | Nl.no nz = inj₂ (trans at≡ (decidable-stable (proj₁ (cnt rs) ≟ᵖ nameOf q) λ ¬g → ¬g (idle-w λ e → ¬g (idle-y e))))
-    where
-      Cr : Maybe Pos
-      Cr = cursor nothing rs
-
-      at-idle : ∀ {v} → After Cr v → (∀ {y e} → σ₁ y e → Visible e → After Cr y → v ≼ y) → proj₁ (cnt rs) ≡ nameOf v
-      at-idle av lv = [ (λ z → ⊥-elim (ℕP.0≢1+n (trans (sym z) ck))) , (λ n → n) ]′ (outer-idle mr (λ i → bproj-end pr i) av lv)
-
-      -- No outer end before `w`: the outer is idle at `w`.
-      idle-w : (Σ Pos (λ y → σ₁ y end × After Cr y × y ≺ w) → ⊥) → proj₁ (cnt rs) ≡ nameOf q
-      idle-w ne = trans (at-idle af lw) (named-at OS.J wq)
-        where
-          lw : ∀ {y e} → σ₁ y e → Visible e → After Cr y → w ≼ y
-          lw {e = out _} ry _ ay    = outl ry ay
-          lw {e = end}   ry _ ay yw = ne (_ , ry , ay , yw)
-          lw {e = skip}  _  () _
-          lw {e = pin _} _  () _
-
-      -- An outer end before it: the outer is idle at that end.
-      idle-y : Σ Pos (λ y → σ₁ y end × After Cr y × y ≺ w) → proj₁ (cnt rs) ≡ nameOf q
-      idle-y (y , ry , ay , yw) =
-        trans (at-idle ay ly)
-              (outer-end-at rx₁ {y = y} mt ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz)
-        where
-          ly : ∀ {y′ e} → σ₁ y′ e → Visible e → After Cr y′ → y ≼ y′
-          ly {y′} {out _} ry′ _ ay′ = ≺→≼ {y} {y′} (≺-≼-≺ {y} {w} {y′} yw (outl ry′ ay′))
-          ly {e = end}    ry′ _ _   = Lawful.proper L₁ ry′ ry
-          ly {e = skip}   _   () _
-          ly {e = pin _}  _   () _
+  ...     | Nl.no nz = inj₂ (trans at≡ (decidable-stable (proj₁ (cnt rs) ≟ᵖ nameOf q) λ ng →
+    let nz′ : ¬ proj₂ (cnt rs) ≡ 0
+        nz′ z = ℕP.0≢1+n (trans (sym z) ck)
+        -- No earlier than `w`, the row to come has it in its instant.
+        past-w : ∀ {y} → w ≼ y → nameOf y ≡ proj₁ (cnt rs) → ⊥
+        past-w {y} wy ny = ng (trans (sym (settle (λ y → Held.named H₁ (proj₁ y)) mr nz′ {w} {y} (λ {k} i → ≺→≼ {k} {w} (run-below mr af i)) wy ny)) (named-at OS.J wq))
+        come : ∀ {y} e → σ₁ y e → Visible e → After (cursor nothing rs) y → nameOf y ≡ proj₁ (cnt rs) → ⊥
+        come {y} = λ where
+          (out _) ry _ ay ny → past-w {y} (outl ry ay) ny
+          end     ry _ ay ny →
+            [ (λ wy → past-w {y} wy ny)
+            , (λ yw → ng (trans (sym ny) (outer-end-at rx₁ {y = y} mt ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz))) ]′ (≼-or-≻ w y)
+          skip    _ () _ _
+          (pin _) _ () _ _
+    in outer-idle mr (λ i → bproj-end pr i) nz′ λ (y , e , ry , vy , ay , ny) → come e ry vy ay ny))
 
   -- A lane's mark, as the scan's source shows it.
   LnMk : Mark → Pos → Maybe (Input B)

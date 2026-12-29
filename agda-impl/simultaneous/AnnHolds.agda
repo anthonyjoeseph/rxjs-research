@@ -40,7 +40,7 @@ open import simultaneous.Routed using (Held; Routing; Ex; ExI; atI; pastI; exI-r
 open import simultaneous.HeldReader using (sub-exI; ∈-exI)
 open import denotation.Position using (ix; sub)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Counts using (idle-row; s-value; s-done)
+open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (from≺; to≺; run-det; run-tail; run-after; run-row)
 open import simultaneous.HeldComb using (from-++; from)
@@ -49,7 +49,8 @@ open import simultaneous.HeldJoin using (cnt-begin)
 open import simultaneous.HeldBase using (Bound; Ann; Vis; v-value; v-end)
 open import simultaneous.HeldRead using (Rl; ann-row; AnnEv; ann-just; ann-none; module AnnConn)
 open import simultaneous.HeldBase using (Src; s₀; Leaves; lv-out; lv-end; KeptTo)
-open import simultaneous.IdleAt using (module SrcLaws)
+open import simultaneous.OpenRoute using (idle-row)
+open import simultaneous.SrcLaws using (module SrcLaws)
 open import simultaneous.ScanLive using (holds-at)
 open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.ColdRuns using (beg-open)
@@ -190,7 +191,7 @@ module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
         go skip    _ f = same (from-++ r₀ P [ (w , skip) ]) f
         go (pin x) _ f = same (from-++ r₀ P [ (w , pin x) ]) f
         go (out x) eq₁ f with drop (cnt P) x h (trans (sym (cong (holds n) (from-++ r₀ P [ (w , out x) ]))) f)
-        ... | inj₁ (n′ , refl , ne) with idle-row (Held.idle HS) P (run-prefix (P ++ [ (w , out x) ]) (subst (Met (Src b)) (trans eq₁ (sym (++-assoc P _ rest))) mt))
+        ... | inj₁ (n′ , refl , ne) with idle-row HS P (run-prefix (P ++ [ (w , out x) ]) (subst (Met (Src b)) (trans eq₁ (sym (++-assoc P _ rest))) mt))
         ...   | inj₁ z  = proj₂ (holds-at {n} {cnt P} h) z
         ...   | inj₂ nw = ne (trans (Held.named HS (proj₁ (run-row mt (subst (_ ∈_) (sym eq₁) (∈-++⁺ʳ P (here refl))))))
                                     (trans (sym nw) (proj₁ (holds-at {n} {cnt P} h))))

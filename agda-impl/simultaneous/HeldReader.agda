@@ -113,12 +113,13 @@ open import denotation.EmissionSet using (Proper)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldShow using (read-shows)
 open import simultaneous.HeldFirst using (root-inst) renaming (sandwich to inst-sandwich)
-open import simultaneous.IdleAt using (module SrcLaws; module IdleAt; Goal)
+open import simultaneous.SrcLaws using (module SrcLaws)
+open import simultaneous.OpenRoute using (run-has-ex; idle-row)
 open import simultaneous.HeldReadBack using (read-back; read-part; Part; Further; further)
 open import simultaneous.HeldJoin using (begin-name; cnt-++; mem-of; jl-in; Begins)
-open import simultaneous.Layers using (pinby-vis; snoc-view; run-tail; cursor-snoc; cursor-in; pre-∈)
+open import simultaneous.Layers using (pinby-vis; snoc-view; cursor-in; pre-∈)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Routed using (Idle)
+open import simultaneous.Routed using (Idle; ToCome)
 open import denotation.Read using (Run; Least)
 open import denotation.Position using (Path)
 open import denotation.Events using (<ᵖ-between)
@@ -133,7 +134,7 @@ open import simultaneous.HeldMap using (module MapRun)
 open import denotation.EmissionSet using (module Connecting)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Events using (<ᵖ-apart)
-open import simultaneous.ColdRuns using (run-has-ex; run-order)
+open import simultaneous.ColdRuns using (run-order)
 open import denotation.Laws.Modulus using (≼-or-≻)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
@@ -637,134 +638,93 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
   ----------------------------------------------------------------------
   -- Idle
 
-  -- PAST THE JOINS THE READER IDLES WHERE ITS SOURCE DOES: a position
-  -- below a source row past the cursor takes that row's route; one below
-  -- none is past none of the source's rows the reader is not past, since
-  -- each is shown below itself.
+  -- PAST THE JOINS A SOURCE ROW STILL TO COME IS SHOWN BY THE READER,
+  -- below itself.
   module IdleRead {pre y₀ e₀ rs js rs₁′} (run : Met (Src b) (pre ++ (y₀ , e₀) ∷ rs)) (ra : RowsAt Rl rs₁′ ((y₀ , e₀) ∷ rs))
-                  (m : Met T′ (js ++ rs₁′)) (ne′ : ∀ {c} → (c , end) ∈ js ++ rs₁′ → ⊥) {w}
-                  (aw : After (cursor nothing (js ++ rs₁′)) w)
-                  (lw : ∀ {y e} → T′ y e → Visible e → After (cursor nothing (js ++ rs₁′)) y → w ≼ y) where
+                  (m : Met T′ (js ++ rs₁′)) where
 
     S : List (Pos × Ev (IE X))
     S = pre ++ (y₀ , e₀) ∷ rs
 
-    ne : ∀ {c} → (c , end) ∈ S → ⊥
-    ne i = [ pre-noend pre (run-prefix (pre ++ [ (y₀ , e₀) ]) (subst (Met (Src b)) (sym (++-assoc pre [ (y₀ , e₀) ] rs)) run))
-           , (λ j → ne′ (∈-++⁺ʳ js (proj₁ (proj₂ (endAt ra j))))) ]′ (∈-++⁻ pre i)
-
-    I : Idle (Src b)
-    I = Held.idle HS
-
-    module At {c ws e₁} (ec′ : cursor nothing (js ++ rs₁′) ≡ just (c ⊕ ws)) (ec : cursor nothing S ≡ just c)
-              (i₁ : (c , e₁) ∈ (y₀ , e₀) ∷ rs) where
-
-      sc : Src b c e₁
-      sc = proj₁ (run-row run (∈-++⁺ʳ pre i₁))
-
-      vc : Visible e₁
-      vc = proj₂ (run-row run (∈-++⁺ʳ pre i₁))
-
-      -- The reader's row at its cursor.
-      rc-of : nothing ≡ just (c ⊕ ws) ⊎ Σ (Ev (IE X)) (λ e → (c ⊕ ws , e) ∈ js ++ rs₁′) → Σ (Ev (IE X)) λ e → T′ (c ⊕ ws) e
-      rc-of (inj₁ ())
-      rc-of (inj₂ (e , i)) = e , proj₁ (run-row m i)
-
-      rc : Σ (Ev (IE X)) λ e → T′ (c ⊕ ws) e
-      rc = rc-of (cursor-in nothing (js ++ rs₁′) ec′)
-
-      cw : c ≺ w
-      cw = below-≺ c ws (subst (λ x → After x w) ec′ aw)
-
-      -- Past the cursor, a source row and every row below it are past the reader's.
-      aft : ∀ {k e} zs → Src b k e → c ≺ k → After (cursor nothing (js ++ rs₁′)) (k ⊕ zs)
-      aft {k} zs sk ck = subst (λ x → After x (k ⊕ zs)) (sym ec′)
-        (≺-≼-≺ {c ⊕ ws} {k} {k ⊕ zs} (past ws sc sk ck) (⊑-≼ {k} {k ⊕ zs} (zs , refl)))
-
-      shown : ∀ {k e} → Src b k e → Visible e → c ≺ k → (∀ {c₁} → Src b c₁ end → k ≼ c₁) → k ≺ w
-            → (Σ Path (λ ys → w ≡ k ⊕ ys) → ⊥)
-            → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (IE X)) λ e′ → T′ (k ⊕ zs) e′ × Visible e′ × After (cursor nothing (js ++ rs₁′)) (k ⊕ zs))
-      shown {k} sk ve ck _ _ _ h = read-shows b p ng (proj₂ rc) (past ws sc sk ck) sk ve λ (zs , e′ , r , v) → h (zs , e′ , r , v , aft zs sk ck)
-
-      open IdleAt b run ne ec (∈-++⁺ʳ pre i₁) T′ (λ y _ → After (cursor nothing (js ++ rs₁′)) y) cw lw shown using (goal) public
-
-    goal : Goal S w
-    goal = at (cur-run js pre ra)
+    shows : ToCome (Src b) S (proj₁ (cnt S)) → Nl.¬ Nl.¬ ToCome T′ (js ++ rs₁′) (proj₁ (cnt S))
+    shows (y , e , sy , vy , ay , ny) no = at (cur-run js pre ra)
       where
         at : Σ Pos (λ c′ → Σ Pos λ c → cursor nothing (js ++ rs₁′) ≡ just c′ × cursor nothing S ≡ just c × Rl c′ c
-                    × Σ (Ev (IE X)) λ e₁ → (c , e₁) ∈ (y₀ , e₀) ∷ rs) → Goal S w
-        at (_ , c , ec′ , ec , (ws , refl) , e₁ , i₁) = At.goal {c} {ws} {e₁} ec′ ec i₁
+                    × Σ (Ev (IE X)) λ e₁ → (c , e₁) ∈ (y₀ , e₀) ∷ rs) → ⊥
+        at (_ , c , ec′ , ec , (ws , refl) , e₁ , i₁) = row (cursor-in nothing (js ++ rs₁′) ec′)
+          where
+            cy : (c ⊕ ws) ≺ y
+            cy = past ws (proj₁ (run-row run (∈-++⁺ʳ pre i₁))) sy (subst (λ x → After x y) ec ay)
+
+            -- The reader's row at its cursor.
+            row : nothing ≡ just (c ⊕ ws) ⊎ Σ (Ev (IE X)) (λ e → (c ⊕ ws , e) ∈ js ++ rs₁′) → ⊥
+            row (inj₁ ())
+            row (inj₂ (_ , i)) = read-shows b p ng (proj₁ (run-row m i)) cy sy vy λ (zs , e′ , r , v) →
+              no (y ⊕ zs , e′ , r , v ,
+                  subst (λ x → After x (y ⊕ zs)) (sym ec′) (≺-≼-≺ {c ⊕ ws} {y} {y ⊕ zs} cy (⊑-≼ {y} {y ⊕ zs} (zs , refl))) ,
+                  trans (name-ext y zs) ny)
 
   -- PAST THE JOINS, the source's route; holding nothing, a count of none.
-  read-goal : ∀ {rs′ pre y₀ e₀ rs js rs₁′ w} → rs′ ≡ js ++ rs₁′ → Met (Src b) (pre ++ (y₀ , e₀) ∷ rs)
+  read-idle : ∀ {pre y₀ e₀ rs js rs₁′} → Met (Src b) (pre ++ (y₀ , e₀) ∷ rs)
             → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀) → RowsAt Rl rs₁′ ((y₀ , e₀) ∷ rs)
-            → Met T′ rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥) → After (cursor nothing rs′) w
-            → (∀ {y e} → T′ y e → Visible e → After (cursor nothing rs′) y → w ≼ y) → Goal rs′ w
-  read-goal {pre = pre} {y₀} {e₀} {rs} {js} {rs₁′} {w} refl run jeq ra m ne′ aw lw =
+            → Met T′ (js ++ rs₁′) → (∀ {c} → (c , end) ∈ js ++ rs₁′ → ⊥) → Nl.¬ proj₂ (cnt (js ++ rs₁′)) ≡ 0
+            → Nl.¬ Nl.¬ ToCome T′ (js ++ rs₁′) (proj₁ (cnt (js ++ rs₁′)))
+  read-idle {pre} {y₀} {e₀} {rs} {js} {rs₁′} run jeq ra m ne′ nz no =
     sim-case (Past.sim-split Rl (Src b) {pre} jeq {r₂ = []} (sym (++-identityʳ _)) ra (λ ()))
     where
-      sim-case : Sim (cnt (js ++ rs₁′)) (cnt (pre ++ (y₀ , e₀) ∷ rs)) (values (js ++ rs₁′)) → Goal (js ++ rs₁′) w
-      sim-case (inj₁ ceq)         = subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (sym ceq) (IdleRead.goal run ra m ne′ aw lw)
-      sim-case (inj₂ (z , _ , _)) = inj₁ z
+      ne : ∀ {c} → (c , end) ∈ pre ++ (y₀ , e₀) ∷ rs → ⊥
+      ne i = [ pre-noend pre (run-prefix (pre ++ [ (y₀ , e₀) ]) (subst (Met (Src b)) (sym (++-assoc pre [ (y₀ , e₀) ] rs)) run))
+             , (λ j → ne′ (∈-++⁺ʳ js (proj₁ (proj₂ (endAt ra j))))) ]′ (∈-++⁻ pre i)
+
+      sim-case : Sim (cnt (js ++ rs₁′)) (cnt (pre ++ (y₀ , e₀) ∷ rs)) (values (js ++ rs₁′)) → ⊥
+      sim-case (inj₁ ceq)         = Held.idle HS run ne (λ z → nz (trans (cong proj₂ ceq) z)) λ t →
+        IdleRead.shows run ra m t λ t′ → no (subst (ToCome T′ (js ++ rs₁′)) (sym (cong proj₁ ceq)) t′)
+      sim-case (inj₂ (z , _ , _)) = nz z
 
   -- A run of joins alone names the source's route at the row they join,
-  -- which the source's idle names: the position lies below that row.
+  -- which the source's idle names.
   name-of : ∀ (ys : List (Pos × Ev (IE X))) q {e} x n → e ≡ out x → x ≡ instEmit (mark begin) n → proj₁ (cnt (ys ++ [ (q , e) ])) ≡ n
   name-of ys q _ n refl refl = trans (cong proj₁ (cnt-++ ys [ (q , out (instEmit (mark begin) n)) ])) (begin-name {A = X} (cnt ys) n)
 
-  part-goal : ∀ {rs′ ys q e w} → rs′ ≡ ys ++ [ (q , e) ] → Met T′ rs′ → Begins rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥)
-            → After (cursor nothing rs′) w → (∀ {y e′} → T′ y e′ → Visible e′ → After (cursor nothing rs′) y → w ≼ y) → Goal rs′ w
-  part-goal {rs′} {ys} {q} {e} {w} eq m bs ne′ aw lw = [ from-part , from-further ]′ (read-part b p ng m bs qi)
+  -- ON JOINS ALONE, the reader has a row still to come below the source's
+  -- row they join.
+  part-idle : ∀ {rs′ ys q e} → rs′ ≡ ys ++ [ (q , e) ] → Met T′ rs′ → Begins rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥)
+            → Nl.¬ proj₂ (cnt rs′) ≡ 0 → Nl.¬ Nl.¬ ToCome T′ rs′ (proj₁ (cnt rs′))
+  part-idle {rs′} {ys} {q} {e} eq m bs ne′ nz no = [ from-part , from-further ]′ (read-part b p ng m bs qi)
     where
       qi : (q , e) ∈ rs′
       qi = subst ((q , e) ∈_) (sym eq) (∈-++⁺ʳ ys (here refl))
 
-      from-further : Further b rs′ → Goal rs′ w
-      from-further (further eq′ run jeq _ ra) = read-goal eq′ run jeq ra m ne′ aw lw
+      from-further : Further b rs′ → ⊥
+      from-further (further refl run jeq _ ra) = read-idle run jeq ra m ne′ nz no
 
-      from-part : Part b p rs′ → Goal rs′ w
-      from-part (sc₁ , w₁ , e₁ , S₀ , js , mS , jeq , pr , rl , u , e′ , ru , vu , au , rlu) =
-        [ (λ z → ⊥-elim (zero-suc (trans (sym z) (proj₂ (proj₂ ji)))))
-        , (λ nq → inj₂ (trans nm (trans nq (sym nw)))) ]′
-          (Held.idle HS (run-prefix sc₁ mS) ne₁ (proj₁ hd) (proj₂ hd))
+      from-part : Part b p rs′ → ⊥
+      from-part (sc₁ , w₁ , e₁ , S₀ , js , mS , jeq , pr , rl , u , e′ , ru , vu , au , (zs , u≡)) =
+        [ (λ z → zero-suc (trans (sym z) (proj₂ (proj₂ ji))))
+        , (λ nq → no (u , e′ , ru , vu , au , trans (cong nameOf u≡) (trans (name-ext w₁ zs) (sym (trans nm′ nq))))) ]′
+          (idle-row HS sc₁ (run-prefix (sc₁ ++ [ (w₁ , e₁) ]) (subst (Met (Src b)) (sym (++-assoc sc₁ [ (w₁ , e₁) ] S₀)) mS)))
         where
-          hd = run-head (run-tail sc₁ mS)
-
-          ne₁ : ∀ {c} → (c , end) ∈ sc₁ → ⊥
-          ne₁ = pre-noend sc₁ (run-prefix (sc₁ ++ [ (w₁ , e₁) ]) (subst (Met (Src b)) (sym (++-assoc sc₁ [ (w₁ , e₁) ] S₀)) mS))
-
           mo = mem-of jeq (pre-∈ pr qi)
           ji = jl-in (cnt sc₁) e₁ (proj₂ (proj₂ mo))
 
-          nm : proj₁ (cnt rs′) ≡ proj₁ (cnt sc₁)
-          nm = subst (λ r → proj₁ (cnt r) ≡ proj₁ (cnt sc₁)) (sym eq) (name-of ys q (proj₁ mo) (proj₁ (cnt sc₁)) (proj₁ (proj₂ mo)) (proj₁ ji))
-
-          rq = rl qi
-          sw = sandwich w₁ (proj₁ rq) (proj₁ rlu)
-                 (subst (_≺ w) (proj₂ rq) (subst (λ x → After x w) (trans (cong (cursor nothing) eq) (cursor-snoc nothing ys)) aw))
-                 (subst (w ≼_) (proj₂ rlu) (lw ru vu au))
-
-          nw : nameOf w ≡ nameOf w₁
-          nw = trans (cong nameOf (proj₂ sw)) (name-ext w₁ (proj₁ sw))
-
-  part-any : ∀ {rs′ w} → (rs′ ≡ [] ⊎ Σ _ λ ys → Σ _ λ y → rs′ ≡ ys ++ [ y ]) → Met T′ rs′ → Begins rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥)
-           → After (cursor nothing rs′) w → (∀ {y e} → T′ y e → Visible e → After (cursor nothing rs′) y → w ≼ y) → Goal rs′ w
-  part-any {w = w} (inj₁ eq)                  _ _ _   _  _  = subst (λ r → Goal r w) (sym eq) (inj₁ refl)
-  part-any         (inj₂ (ys , (q , e) , eq)) m h ne′ aw lw = part-goal eq m h ne′ aw lw
-
-  late-goal : ∀ {rs′ : List (Pos × Ev (IE X))} {w} → (∀ {y e} → (y , e) ∈ rs′ → e ≡ end × Ex (p ∷ cs) y) → (∀ {c} → (c , end) ∈ rs′ → ⊥) → Goal rs′ w
-  late-goal {[]}           _ _  = inj₁ refl
-  late-goal {(y , e) ∷ _} h ne′ = ⊥-elim (ne′ (here (cong (y ,_) (sym (proj₁ (h (here refl)))))))
+          nm′ : proj₁ (cnt rs′) ≡ proj₁ (cnt sc₁)
+          nm′ = subst (λ r → proj₁ (cnt r) ≡ proj₁ (cnt sc₁)) (sym eq) (name-of ys q (proj₁ mo) (proj₁ (cnt sc₁)) (proj₁ (proj₂ mo)) (proj₁ ji))
 
   -- THE READER IDLES AS ITS SOURCE DOES: past its joins on the source's
   -- route, and on joins alone on the route the source idles at the row
   -- they join.
   idle : Idle T′
-  idle {rs′} m ne′ {w} aw lw with read-back b p ng m
-  ... | inj₂ ((_ , ei) , _)     = ⊥-elim (ne′ ei)
-  ... | inj₁ (j-late h)          = late-goal {rs′} {w} h ne′
-  ... | inj₁ (j-part h)          = part-any (snoc-view rs′) m h ne′ aw lw
-  ... | inj₁ (j-read run jeq _ ra) = read-goal refl run jeq ra m ne′ aw lw
+  idle {rs′} m ne′ nz no with read-back b p ng m
+  ... | inj₂ ((_ , ei) , _)     = ne′ ei
+  ... | inj₁ (j-read run jeq _ ra) = read-idle run jeq ra m ne′ nz no
+  ... | inj₁ (j-late h)          = late-row rs′ refl h
+    where
+      late-row : ∀ rs → rs ≡ rs′ → (∀ {y e} → (y , e) ∈ rs′ → e ≡ end × Ex (p ∷ cs) y) → ⊥
+      late-row []            refl _ = nz refl
+      late-row ((y , e) ∷ _) refl h = ne′ (here (cong (y ,_) (sym (proj₁ (h (here refl))))))
+  ... | inj₁ (j-part h)          with snoc-view rs′
+  ...   | inj₁ refl                  = nz refl
+  ...   | inj₂ (ys , (q , e) , eq)   = part-idle eq m h ne′ nz no
 
   held : Held T′ (p ∷ cs)
   held = record

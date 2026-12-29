@@ -8,6 +8,7 @@
 -- source's (`HeldJoin`).
 module simultaneous.HeldRead where
 
+open import simultaneous.OpenRoute using (idle-row)
 open import simultaneous.CutEnv using (few; fin-ev; inv-under)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (++-assoc)
@@ -24,9 +25,7 @@ open import denotation.Laws.Worlds using (⊕-assoc)
 open import denotation.Read using (_∷_; [])
 open import simultaneous.Routed using (cnt)
 open import simultaneous.DenRows using (merge-out; hot-out; of-mem; scan-out)
-open import simultaneous.Layers using (run-row; run-tail)
-open import simultaneous.LiveRuns using (pre-noend)
-open import simultaneous.Project using (run-prefix)
+open import simultaneous.Layers using (run-row)
 open import simultaneous.HeldJoin using (jl; jl-in; zero-suc; cnt-begin)
 open import simultaneous.Shut using (r₀)
 open import Data.Nat using (ℕ; suc)
@@ -475,10 +474,8 @@ Joined {X} b p q₁ y =
 -- idles there.
 join-name : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) pre {w e r} → Met (Src b) (pre ++ [ (w , e) ]) → r ≡ cnt pre
           → ∀ {x} → x ∈ jl r e → x ≡ instEmit (mark begin) (proj₁ r) × proj₁ r ≡ nameOf w
-join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji | run-tail pre run
-... | xb , j , pk | (_ , _ , aft , lst) ∷ [] with Held.idle (held-src b) (run-prefix pre run) (pre-noend pre run) aft lst
-...   | inj₁ z  = ⊥-elim (zero-suc (trans (sym z) pk))
-...   | inj₂ nw = xb , nw
+join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji
+... | xb , j , pk = xb , [ (λ z → ⊥-elim (zero-suc (trans (sym z) pk))) , (λ nw → nw) ]′ (idle-row (held-src b) pre run)
 
 -- WHERE A READER ROW LIES: below its subscription's join on an annotated
 -- row past it, which carries the row's value, or a join's begin.

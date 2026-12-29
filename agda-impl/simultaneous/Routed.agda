@@ -37,13 +37,13 @@ import Data.List as L
 open import Data.List.Relation.Unary.Any using (Any)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₂)
+open import Data.Sum using (inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; sub; inside; _⊕_; cascade; _∙_; frame; instant)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Den; enter; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Den; enter; _≺_)
 open import denotation.Read using (Visible; After; cursor)
 open import Data.Maybe using (nothing)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -179,13 +179,14 @@ data Routing : Mark → Set where
   r-subscribed : Routing subscribed
   r-completed  : Routing completed
 
--- IDLE BETWEEN ROWS: wherever a run met, not ended, has nothing told of
--- before a position, the count holds no route or routes of that position's
--- instant: a route never waits past its instant for a row.
+-- A row still to come in the instant named `n`: visible, past the rows met.
+ToCome : ∀ {A} → EmissionSet (IE A) → List (Pos × Ev (IE A)) → Pos → Set
+ToCome {A} t rs n = Σ Pos λ y → Σ (Ev (IE A)) λ e → t y e × Visible e × After (cursor nothing rs) y × nameOf y ≡ n
+
+-- AN OPEN ROUTE'S INSTANT IS NOT OVER: while a run met, not ended, counts
+-- a route, a row of the route's instant is still to come.
 Idle : ∀ {A} → EmissionSet (IE A) → Set
-Idle t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w} → After (cursor nothing rs) w
-       → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-       → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
+Idle t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ¬ proj₂ (cnt rs) ≡ 0 → ¬ ¬ ToCome t rs (proj₁ (cnt rs))
 
 -- A stop finds a route to stop even inside an exempt burst: no route is
 -- stopped twice.

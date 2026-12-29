@@ -18,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 open import Tree using (Obs; map; connect)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; sub)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv)
+open import denotation.EmissionSet using (Den; EmissionSet; hot; enter; Proper; DenEnv)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.Routed using (Early; Placed; PlacedD; Adm; Shown; s-value; s-end)
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; ⊑-snoc⁺; ⊑-trans)
@@ -53,7 +53,7 @@ import denotation.Read as Run
 
 open import simultaneous.ElabUnsub using (ev-unsub)
 open import simultaneous.HeldBase using (AShown; a-value; a-end; Gap; Ann; Bound; EnvHeld; Fresh; OffSrc; module OffAt; ev-undone; eh-u; eh-s; apart-at)
-open import simultaneous.HeldFirst using (IH; ih; fresh-adm; ann-hot; ann-hot-end; under-root; SendsD)
+open import simultaneous.HeldFirst using (FirstBegun; IH; ih; fresh-adm; ann-hot; ann-hot-end; under-root; SendsD)
 open import simultaneous.HeldConnEv using (widen; conn-ev; placed-conn)
 open import simultaneous.HeldRead using (ann-row; ann-end; module AnnConn; ann-just)
 open import simultaneous.HeldBase using (s₀; Src)
@@ -728,17 +728,24 @@ first-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈
               → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
               → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connect s b)) env)
 first-connect (upto K n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
-  IH.first (hb _) _ (p ∷ cs) (good-cons (good-proper (upto K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) g) eh′ (p ⊕ [ ix 0 ]) (ok-body (upto K n) (annotate (elab ρ s)) env g p ok) fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
-    λ (w , xw , wy , wE , iw) → k (w , ConnRun.lift S F Is IF p ok fσ xw , wy , wE , iw)
+  in-body (good-proper (upto K n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)) (ok-body (upto K n) (annotate (elab ρ s)) env g p ok)
+    (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
+    λ (w , xw , wy , wE , iw) → k (w , up xw , wy , wE , iw)
   where
     open ConnBind (upto K n) ρ s hs env cs g eh p ok fr ep
     S = cutev K n (annotate (elab ρ s)) env
-    F : _ → _
+    F : Den (AIE _) → Den _
     F h = cutev K n (elab (ext ρ) b) (h ∷ env)
     Is = inv-ev (upto K n) (annotate (elab ρ s)) env g
     IF : ∀ {t} → Lawful t → InvD (Hots env ∪ʰ t) (F (hot t))
     IF L′ = inv-under (upto K n) (elab (ext ρ) b) env g L′
     fσ = few (fin-ev (upto K n) (annotate (elab ρ s)) env (proj₂ g) (p ⊕ [ ix 1 ]))
+    in-body : GoodHot σ → Ok (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ]) → Early (p ⊕ [ ix 0 ])
+            → FirstBegun eh′ (enter (ev (upto K n) (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ])
+    in-body Lw ok₀ ep₀ = IH.first (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀
+    -- A row of the body is the connect's.
+    up : ∀ {w e} → enter (F (hot σ)) (p ⊕ [ ix 0 ]) w e → enter (cutev K n (elab ρ (connect s b)) env) p w e
+    up = ConnRun.lift S F Is IF p ok fσ
 
 -- A CONNECT'S BEGIN IS ITS BODY'S, under the binders widened by the new
 -- one: a listed subscription stays listed, and one under the connect's

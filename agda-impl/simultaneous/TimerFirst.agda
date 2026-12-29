@@ -39,7 +39,7 @@ open import simultaneous.HeldRead using (ann-row; ann-end; AnnEv; ann-just; ann-
 open import simultaneous.HeldBase using (Src; s₀)
 open import simultaneous.HeldBack using (src-ann; src-ann-end; ann-proper; module AnnRun)
 open import simultaneous.HeldRead using (module AnnConn)
-open import simultaneous.IdleAt using (module SrcLaws)
+open import simultaneous.SrcLaws using (module SrcLaws)
 open import simultaneous.AnnHolds using (ext≼)
 open import simultaneous.ColdRuns using (after-in)
 open import simultaneous.HeldScanned using (run-before)

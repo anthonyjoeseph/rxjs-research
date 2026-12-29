@@ -13,15 +13,13 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (_≟_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
-open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; Path; Label; sub; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh; <ᵖ-down; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Proper; Rejoin; shown; heard; ended; late; hot; Bare;
   enter; _≺_; _≼_)
@@ -30,7 +28,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (Held; Idle; cnt; nameOf; nm; opos; exI-ext)
+open import simultaneous.Routed using (Held; Idle; nm; opos; exI-ext)
 open import simultaneous.Relabel using (EvSame; ev-out; ev-end; RowsAt; []ᵃ; _∷ᵃ_; cntAt; endAt; held-move)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl)
 open import simultaneous.HeldTake using (ex-ext)
@@ -248,57 +246,13 @@ module HotRead {A : Set} (S : EmissionSet (IE A)) (sb : Pos)
   ----------------------------------------------------------------------
   -- Idle
 
-  Goal : List (Pos × Ev (IE A)) → Pos → Set
-  Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-
-  module IdleAt (I : Idle S) {rs} (run : Met S rs) (ne : ∀ {c} → (c , end) ∈ rs → ⊥) {w} where
-
-    -- A row of the source met, after the cursor, that the position lies under.
-    Under : Maybe Pos → Set
-    Under c = Σ Pos λ y → Σ _ λ e → S y e × Visible e × After c y × Σ Label λ l → Σ Path λ zs → w ≡ y ⊕ (l ∷ zs)
-
-    aft-in : ∀ {c} → Cur c → After (shiftM c) w → After c w
-    aft-in none      _ = tt
-    aft-in (some {y} _) a = ≺-trans {y} {shift y} {w} (≺-ext y {sub sb} []) a
-
-    goal : ∀ {c} → c ≡ cursor nothing rs → Last c rs → After (shiftM c) w
-         → (∀ {y e} → Rd y e → Visible e → After (shiftM c) y → w ≼ y) → Goal rs w
-    goal {c} refl lc aw lw =
-      decidable-stable ((proj₂ (cnt rs) ≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em {Under c} λ
-        { (inj₁ (y , e , sy , vy , ay , l , zs , eq)) → ng (under y sy vy ay l zs eq)
-        ; (inj₂ nu) → ng (clear nu) }
-      where
-        cu = last-cur lc
-
-        -- The position under a row met after the cursor: that row's route.
-        under : ∀ y {e} → S y e → Visible e → After c y → ∀ l zs → w ≡ y ⊕ (l ∷ zs) → Goal rs w
-        under y {e} sy vy ay l zs refl
-          with I run ne ay
-                 (λ {y₂} s₂ v₂ a₂ lt → lw (lift-vis s₂ v₂) v₂ (aft-fwd cu s₂ a₂)
-                                          (≺-trans {shift y₂} {y} {w} (past [ sub sb ] s₂ sy lt) (≺-ext y {l} zs)))
-        ... | inj₁ z  = inj₁ z
-        ... | inj₂ nq = inj₂ (trans nq (cong nm (sym (rootOf-ext y (l ∷ zs)))))
-
-        -- Under no row met after the cursor: the source's own route.
-        clear : ¬ Under c → Goal rs w
-        clear nu = I run ne (aft-in cu aw) not-past
-          where
-            not-past : ∀ {y e} → S y e → Visible e → After c y → w ≼ y
-            not-past {y} sy vy ay yw = em {Σ Path λ ys → w ≡ y ⊕ ys} λ
-              { (inj₁ ([] , eq))     → ≺-irrefl {y} (subst (y ≺_) (trans eq (⊕-identityʳ y)) yw)
-              ; (inj₁ (l ∷ zs , eq)) → nu (y , _ , sy , vy , ay , l , zs , eq)
-              ; (inj₂ np) → lw (lift-vis sy vy) vy (aft-fwd cu sy ay)
-                               (to≺ (shift y) w (<ᵖ-apart y w [ sub sb ] (from≺ y w yw) λ ys eq → np (ys , eq))) }
-
+  -- The source's row still to come is the reading's, moved.
   idle-hot : Idle S → Idle Rd
-  idle-hot I {rs′} m ne′ {w} aw lw with back m
+  idle-hot I m ne nz no with back m
   ... | rs , run , eq =
-    subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (sym (cntAt eq))
-      (IdleAt.goal I run ne refl (last-met run) (subst (λ c → After c w) (cursor-at eq nothing) aw)
-         (λ {y} r v a → lw r v (subst (λ c → After c y) (sym (cursor-at eq nothing)) a)))
-    where
-      ne : ∀ {c} → (c , end) ∈ rs → ⊥
-      ne bc = ne′ (proj₁ (proj₂ (endAt eq bc)))
+    I run (λ bc → ne (proj₁ (proj₂ (endAt eq bc)))) (λ z → nz (trans (cong proj₂ (cntAt eq)) z)) λ (y , e , sy , vy , ay , ny) →
+      no (shift y , e , lift-vis sy vy , vy , subst (λ c → After c (shift y)) (sym (cursor-at eq nothing)) (aft-fwd (last-cur (last-met run)) sy ay) ,
+          trans (cong nm (rootOf-ext y _)) (trans ny (cong proj₁ (sym (cntAt eq)))))
 
   ----------------------------------------------------------------------
   -- The reading holds
