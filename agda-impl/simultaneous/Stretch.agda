@@ -27,7 +27,7 @@ open import denotation.Laws.Fold using (latest)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using (cursor-snoc; after-≺)
 open import simultaneous.Reach using (module Reached)
-open import simultaneous.HeldLim using (run-below; upto-last)
+open import simultaneous.LiveRuns using (run-below; upto-last)
 
 module Stretched {A : Set} {H : Pos → Set} (d : Den A) (p : Pos) (IS : InvAt H p (enter d p)) where
   open Reached d p IS using (S; reach)

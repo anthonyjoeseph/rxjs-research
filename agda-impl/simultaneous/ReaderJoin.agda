@@ -11,6 +11,7 @@
 module simultaneous.ReaderJoin where
 
 import Data.List as L
+open import simultaneous.OpenRoute using (run-has-ex; values-∈; rise)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ; ∈-++⁻; ∈-∃++)
@@ -53,7 +54,7 @@ open import simultaneous.HeldBack using (ARows; []ᴬ; _∷ᴬ_; ann-gap; ann-ru
 open import simultaneous.HeldReadBack using (module Back)
 open import simultaneous.Layers using (module ScanLayer; scanRows; run-row; run-++; cursor-snoc; pinby-vis; before-last)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.ColdRuns using (rise; values-∈; run-has-ex; run-order; after-in; name-by; beg-open)
+open import simultaneous.ColdRuns using (run-order; after-in; name-by; beg-open)
 open import simultaneous.HeldJoin using (cnt-++)
 open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldConnect using (rootOf-ext)

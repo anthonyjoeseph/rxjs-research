@@ -7,9 +7,9 @@
 -- met of the merge is one of the program's with the mark's row dropped.
 --
 -- IDLE ONLY BEFORE THE COMPLETION: past the program's end the merge never
--- ends, so a reader there waits on nothing the program shows.  Before the
--- completion's first effect the program has not ended (`closed`), so every
--- row of the program a reader waits on is one the merge shows.
+-- ends, so it has nothing to come there.  The program ends in its
+-- completion's instant (`closed`), so where the program's end is all it
+-- has to come, the completion lies in the open route's instant.
 module simultaneous.HeldBeside where
 
 open import Data.Bool using (true; false)
@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Relations using (Met; values)
-open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
+open import simultaneous.Routed using (nm; Shut; ShutEnd; Closes; cl-end; cl-done; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.HeldTo using (HeldTo; IdleTo)
@@ -65,8 +65,8 @@ beside : ∀ {A} → Obs Timeline [] (IE A) → Den (IE A)
 beside s = ⟦ besideˢ s ⟧ []ᵉ
 
 module Beside {A : Set} (s : Obs Timeline [] (IE A))
-              (closed : ∀ {w c} → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end → c ≺ w
-                      → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) sb₀ f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w) where
+              (closed : ∀ {c} → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end
+                      → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) sb₀ f (out (instEmit (mark completed) n)) × rootOf f ≡ rootOf c) where
 
   mkS : IE A
   mkS = marked subscribed
@@ -411,15 +411,12 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
           ny = off-m₁ (proj₁ ry) (proj₂ ry) (off ce)
 
       idle : IdleTo unfinished C
-      idle {rs} m ne {w} unf aw later with back m (λ a → a) (λ _ a → a)
-      ... | run′ , B , G =
-        subst (λ r → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf w) (cnt≡ m) (H.idle run′ (λ ce → ne (thin-⊆ ce)) (B aw) later′)
+      idle {rs} m ne nz κ with back m (λ a → a) (λ _ a → a)
+      ... | run′ , B , G = H.idle run′ (λ ce → ne (thin-⊆ ce)) (λ z → nz (trans (cong proj₂ (sym (cnt≡ m))) z)) λ (y , e , sy , vy , ay , ny) → come e sy vy ay ny
         where
-          later′ : ∀ {y e} → R y e → Visible e → After (cursor nothing (thin rs)) y → w ≼ y
-          later′ {e = out _} y _ a = later (liftR y (λ ())) tt (G y a)
-          later′ {y} {e = end} yc _ _ with ≼-or-≻ w y
-          ... | inj₁ le = le
-          ... | inj₂ yw with closed yc yw
-          ...   | f , n , x , fw = ⊥-elim (unf (liftR x (λ ())) tt fw)
-          later′ {e = skip}  _ () _
-          later′ {e = pin _} _ () _
+          come : ∀ {y} e → R y e → Visible e → After (cursor nothing (thin rs)) y → nameOf y ≡ proj₁ (cnt (thin rs)) → ⊥
+          come {y} (out _) sy _ ay ny = κ (inj₁ (y , _ , liftR sy (λ ()) , tt , G sy ay , trans ny (cong proj₁ (cnt≡ m))))
+          come {y} end     sy _ _  ny with closed sy
+          ... | f , n , x , fy = κ (inj₂ (f , _ , liftR x (λ ()) , tt , trans (cong nm fy) (trans ny (cong proj₁ (cnt≡ m)))))
+          come skip    _ () _ _
+          come (pin _) _ () _ _

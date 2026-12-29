@@ -7,6 +7,7 @@
 -- the merge is idle up to that cut (`TakeIdle`).
 module simultaneous.LaneIdle where
 
+open import simultaneous.OpenRoute using (mid)
 open import simultaneous.CutEnv using (few; fin-ev; full; fin-join)
 open import Data.Bool using (true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -48,13 +49,12 @@ open import simultaneous.CutEnv using (inv-ev; upto; ev)
 open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldTake using (module TakeIdle; module TakeBack)
-open import simultaneous.HeldTo using (IdleTo; Unfailed)
+open import simultaneous.HeldTo using (IdleTo; Failing)
 open import simultaneous.LaneLocal using (held-fit; module FlatFit; module LaneReal; undone-done; done; of-outer)
 open import simultaneous.LaneOnce using (LaneCtx; module LaneOnce)
 open import simultaneous.RealView using (module View)
 open import simultaneous.IdleThin using (module Thin)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
-open import simultaneous.ColdIdle using (mid)
 open import simultaneous.LaneDoneRow using (done-row)
 open import simultaneous.LaneVis using (lane-vis; lane-ld; hot-lab; sh-u)
 open import simultaneous.LaneUp using (module Lift)
@@ -298,17 +298,6 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
         module E2 = Two.End fc (enter dQ Q) Q true false (λ {y} {e} r → of-to m (true ∷ false ∷ []) env′ Q {y} {e} r) (λ {y} {e} r → of-from m (true ∷ false ∷ []) env′ Q {y} {e} r)
           {c₀} {c} {s′} e₀ u₀ St (uc , world-after (InvAt.world Ip uc) (InvAt.real Ip uc))
 
-    -- PAST THE PROGRAM'S END, SHORT OF THE SHARE'S, A READER IS IN THE
-    -- END'S INSTANT: the share ends there.
-    sh-late : ∀ {s′} → Runs s′ → ∀ {c} → Prog s′ c end → ∀ {w} → c ≺ w → Unfailed undone Sh w
-            → (∀ {c′} → Sh c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)
-    sh-late rn {c} uc {w} cw _ wE k =
-      let (E , se , ie) = share-ends rn uc in k (mid c c w E (≼-refl {c}) cw (wE se) (sym ie))
-
-    -- The share's values end no lane.
-    sh-unf : ∀ {s′} → Runs s′ → ∀ {w} → Unfailed undone Sh w
-    sh-unf {s′} rn x nk _ = notT _ nk (pu a s′ (sh-vis rn x))
-
     -- THE SHARE IS ITS PROGRAM'S ROWS, the blocker's dropped, where the
     -- program runs.
     module ST (s′ : Pos) (rn : Runs s′) where
@@ -321,11 +310,13 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
       open Thin undone Sh (Prog s′) Ish (λ uc uy v cy → pinby-vis v (InvAt.quiet Ip uc uy cy)) (Held.idle Hp)
              (λ x → inj₁ (sh-vis rn x))
              (few (fin-ev m (elab ρ₄ (f a)) env′ (proj₂ g′) s′))
-             (λ x k → k (sh-shown rn x)) (sh-late rn) public
+             (λ x k → k (sh-shown rn x))
+             (λ uc k → let (E , se , ie) = share-ends rn uc in k (inj₁ (E , se , cong (λ i → nm (i ∙ [])) ie))) public
 
-    -- THE SHARE IS IDLE, where its program runs.
+    -- THE SHARE IS IDLE, where its program runs: its values end no lane.
     sh-idle : Idle Sh
-    sh-idle mt ne aw lw = ST.idle (proj₁ prog-runs) (proj₂ prog-runs) mt ne (sh-unf (proj₂ prog-runs)) aw lw
+    sh-idle mt ne nz no = ST.idle (proj₁ prog-runs) (proj₂ prog-runs) mt ne nz
+      [ no , (λ (_ , _ , x , nk , _) → notT _ nk (pu a (proj₁ prog-runs) (sh-vis (proj₂ prog-runs) x))) ]′
 
     -- The reading's end is the share's, moved.
     rd-end : ∀ {c} → HR.Rd c end → Σ Pos λ E → Sh E end × instant c ≡ instant E
@@ -333,17 +324,12 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     rd-end (ended {c} tc _ , _) = c , proj₁ tc , instant-⊕ c [ sub z ]
     rd-end (late {c} tc cz , _) = ⊥-elim (≺-irrefl {z} (≺-≼-≺ {z} {c} {z} (≺-trans {z} {Q} {c} z≺Q (sh-aft (proj₁ tc))) cz))
 
-    -- A READER PAST THE READING'S END, BEFORE ANY CUT, IS IN THE END'S
-    -- INSTANT: the share's end runs the `laneDone` there.
-    rows-late : ∀ {c} → HR.Rd c end → ∀ {w} → c ≺ w → Unfailed undone Mg w → (∀ {c′} → Mg c′ end → w ≼ c′)
-              → ¬ ¬ (instant w ≡ instant c)
-    rows-late {c} rc {w} cw unf _ k with rd-end rc | instant w ≟ⁱ instant c
-    ... | _ | yes eq = k eq
-    ... | E , se , ic | no ne = share-done se λ (f′ , v , x , nk , if) →
-      unf x nk (before {f′ ⊕ [ ix 0 ]} (trans (instant-⊕ f′ [ ix 0 ]) (trans if (sym ic))))
-      where
-        before : ∀ {y} → instant y ≡ instant c → y ≺ w
-        before {y} iy = instant-≺ y w (subst (_≺ⁱ instant w) (sym iy) (≺-instant c w cw λ e → ne (sym e)))
+    -- THE READING'S END IS SHOWN BY A CUT IN ITS INSTANT: the share's end
+    -- runs the `laneDone` there.
+    rows-late : ∀ {c} → HR.Rd c end → ¬ ¬ ((Σ Pos λ E → Mg E end × nameOf E ≡ nameOf c) ⊎ Failing undone Mg (nameOf c))
+    rows-late {c} rc k with rd-end rc
+    ... | E , se , ic = share-done se λ (f′ , v , x , nk , if) →
+      k (inj₂ (f′ ⊕ [ ix 0 ] , v , x , nk , cong (λ i → nm (i ∙ [])) (trans (instant-⊕ f′ [ ix 0 ]) (trans if (sym ic)))))
 
     -- THE MERGE IS IDLE UP TO ITS `laneDone`.
     merged-idle : IdleTo undone Mg
@@ -500,6 +486,11 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     module MT = Thin undone Mg HR.Rd (inv-ev m (merged a) env₂ g₂ s ok) (λ rc ry _ → HR.rd-proper ry rc)
                   (HR.idle-hot sh-idle) rows-vis HR.rd-few rows-shown rows-late
     module PT = ST C0.s₁ (proj₂ prog-runs)
+
+    -- The merge's begins name their instants, as the program's do.
+    mg-named : ∀ {y n} → Mg y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+    mg-named r with HR.src-vis (proj₁ (MT.begun r)) tt
+    ... | k , refl , σk = trans (Held.named PT.Hp (PT.begun (proj₁ σk))) (sym (name-ext k [ sub z ]))
 
     -- The program's rows lie at or before its end.
 
@@ -732,7 +723,13 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
   idle-at : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → Idle (enter (fL a) s)
   idle-at a s ok fs es = subst (λ d → Idle (enter d s)) (sym (ev-take m undone (merged a) env₂)) TI.idle
     where
-      module TI = TakeIdle true undone (ev m (merged a) env₂) s (inv-ev m (merged a) env₂ g₂ s ok) (Rows.merged-idle a s ok fs es) silent
+      module TI = TakeIdle true undone (ev m (merged a) env₂) s (inv-ev m (merged a) env₂ g₂ s ok) (Rows.mg-named a s ok fs es) (Rows.merged-idle a s ok fs es) silent
+
+  -- Its begins name their instants: a begin fails no lane, so it is the merge's.
+  named-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → ∀ {y n} → enter (fL a) s y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named-sub a s ok fs es {y} {n} r with Rows.TB.kind a s ok fs es (proj₁ (subst (λ d → enter d s y (out (instEmit (mark begin) n))) (ev-take m undone (merged a) env₂) r)) tt
+  ... | Rows.TB.kept x _ _                  = Rows.mg-named a s ok fs es x
+  ... | Rows.TB.made _ nk _ (_ , refl , at0 _) = ⊥-elim nk
 
   -- A LANE'S ROWS ARE ITS VALUE'S PAST ONE ADMISSIBLE, FRESH, EARLY
   -- SUBSCRIPTION, and those are all the lane's.
@@ -763,10 +760,14 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
 
   -- A LANE IS IDLE ON ITS OWN.
   lane-idle : ∀ op′ p → Ok (Hots env₂) p → Fr p → Early p → ∀ {q a} → enter dR p q (out a) → Idle (View.Lane fL (enter dR p) op′ q a)
-  lane-idle op′ p ok fp ep xo {[]} _ _ _ _ = inj₁ refl
+  lane-idle op′ p ok fp ep xo {[]} _ _ nz _ = nz refl
   lane-idle op′ p ok fp ep xo {_ ∷ _} mt@((((r , _) , _) , _) ∷ _) =
     let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo r
     in Alike.idle to from (idle-at _ s oks fs es) mt
+
+  lane-named : ∀ op′ p → Ok (Hots env₂) p → Fr p → Early p → ∀ {q a} → enter dR p q (out a)
+             → ∀ {y n} → View.Lane fL (enter dR p) op′ q a y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  lane-named op′ p ok fp ep {a = a} xo r = let (s , oks , fs , es , to , _) = lane-sub op′ p ok fp ep xo r in named-sub a s oks fs es (to r)
 
   -- A lane's subscription read off its row is the one its rows lie past.
   sub-is : ∀ op′ p (ok : Ok (Hots env₂) p) (fp : Fr p) (ep : Early p) {q a k e} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a k e)

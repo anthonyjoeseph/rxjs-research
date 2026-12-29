@@ -4,13 +4,12 @@
 -- (`Thin.idle`).  Every visible row of the stream is the program's, or a
 -- value moving no route at a place the program holds nothing; and the
 -- program's values are, classically, the stream's.  A run met of the stream, thinned of its silent
--- values, is then a run of the program with the same count.
---
--- Past the program's end the program waits on nothing, so a reader there
--- reads the program's count at that end, which names its instant: a
--- reader past the end with no cut before it and the stream's own end not before it is in that instant.
+-- values, is then a run of the program with the same count; and a row the
+-- program still has to come is the stream's, the program's end shown by
+-- the stream's own end or by a failing row in its instant (`late`).
 module simultaneous.IdleThin where
 
+open import simultaneous.OpenRoute using (aft-or-in)
 open import Data.Bool using (Bool)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -42,7 +41,7 @@ open import simultaneous.Readings using (rootOf)
 open import simultaneous.InstEmit using (instEmit; mark; stop; begin)
 open import simultaneous.Counts using (Counts; Shuts; shuts-carried)
 open import simultaneous.LiveRuns using (pre-noend)
-open import simultaneous.HeldTo using (Unfailed; IdleTo)
+open import simultaneous.HeldTo using (Failing; IdleTo)
 open import simultaneous.Layers using (after-≺; Last; last-met; run-row)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count)
@@ -71,7 +70,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
             (vis : ∀ {q v} → t q (out v) → u q (out v) ⊎ ((∀ r → count r v ≡ r) × (∀ {e′} → u q e′ → ⊥)))
             (u-few : ∀ {w} → Few u w)
             (lift-vis : ∀ {q v} → u q (out v) → ¬ ¬ t q (out v))
-            (late : ∀ {c} → u c end → ∀ {w} → c ≺ w → Unfailed keep t w → (∀ {c′} → t c′ end → w ≼ c′) → ¬ ¬ (instant w ≡ instant c)) where
+            (late : ∀ {c} → u c end → ¬ ¬ ((Σ Pos λ E → t E end × nameOf E ≡ nameOf c) ⊎ Failing keep t (nameOf c))) where
 
   open Thinned {X} u public
 
@@ -204,70 +203,21 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
               (kept th₁ bq (begun (proj₁ (run-row m (∈-++⁺ˡ (∈-++⁺ˡ bq)))))))
             iq nx
 
-  Goal : List Row → Pos → Set
-  Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-
-  module Main {rs rs′} (mt : Met t rs) (th : Thin rs rs′) (ne : ∀ {c} → (c , end) ∈ rs → ⊥) {w : Pos} (unf : Unfailed keep t w)
-              (aw : After (cursor nothing rs) w) (lw : ∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-              (ng : Goal rs w → ⊥) where
-
-    R : Run u nothing rs′ × (∀ {y} → After (cursor nothing rs) y → After (cursor nothing rs′) y)
-                          × (∀ {k v} → u k (out v) → After (cursor nothing rs′) k → After (cursor nothing rs) k)
-    R = run {nothing} {nothing} mt th (λ _ → tt) (λ _ _ → tt)
-
-    mu : Met u rs′
-    mu = proj₁ R
-
-    j1 : ∀ {k v} → u k (out v) → After (cursor nothing rs′) k → After (cursor nothing rs) k
-    j1 = proj₂ (proj₂ R)
-
-    ne′ : ∀ {c} → (c , end) ∈ rs′ → ⊥
-    ne′ i = ne (ends th i)
-
-    E : cnt rs ≡ cnt rs′
-    E = fold th r₀
-
-    back : ∀ {z} → Goal rs′ z → nameOf z ≡ nameOf w → Goal rs w
-    back (inj₁ e) _  = inj₁ (trans (cong proj₂ E) e)
-    back (inj₂ e) nz = inj₂ (trans (cong proj₁ E) (trans e nz))
-
-    -- Past the program's end: its count there, of its instant.
-    from-late : ∀ {c} → u c end → c ≺ w → After (cursor nothing rs′) c → instant w ≡ instant c → ⊥
-    from-late {c} uc cw ac ic =
-      ng (back {c} (iu mu ne′ ac lc) (cong (λ j → nm (j ∙ [])) (sym ic)))
-      where
-        lc : ∀ {y e} → u y e → Visible e → After (cursor nothing rs′) y → c ≼ y
-        lc {y} {e = out _} uy vy ay = λ yc → lift-vis uy λ ty → ≺→≼ {c} {y} (≺-≼-≺ {c} {w} {y} cw (lw ty vy (j1 uy ay))) yc
-        lc {e = end}   uy _  _  = proper-vis uy uc tt
-        lc {e = skip}  _  () _
-        lc {e = pin _} _  () _
-
-    -- The stream's end lies past the run's cursor: nothing but a pin follows it.
-    tend : ∀ {c′} → t c′ end → w ≼ c′
-    tend {c′} tc = lw tc tt (aft (cursor nothing rs) (last-met mt))
-      where
-        aft : ∀ c → Last t c rs → After c c′
-        aft nothing  _ = tt
-        aft (just y) (e , i , ty , vy) with ≼-or-≻ c′ y
-        ... | inj₂ yc = yc
-        ... | inj₁ cy with ≼-split {c′} {y} cy
-        ...   | inj₁ lt with InvAt.quiet It tc ty lt
-        ...     | _ , refl , _ = ⊥-elim vy
-        aft (just y) (e , i , ty , vy) | inj₁ cy | inj₂ refl with InvAt.func It tc ty
-        ... | refl = ⊥-elim (ne i)
-
-    lu : ∀ {y e} → u y e → Visible e → After (cursor nothing rs′) y → w ≼ y
-    lu {e = out _} uy vy ay = λ yw → lift-vis uy λ ty → lw ty vy (j1 uy ay) yw
-    lu {y} {e = end} uy _ ay with ≼-or-≻ w y
-    ... | inj₁ le = le
-    ... | inj₂ yw = ⊥-elim (late uy yw unf tend λ ic → from-late uy yw ay ic)
-    lu {e = skip}  _  () _
-    lu {e = pin _} _  () _
-
-    absurd : ⊥
-    absurd = ng (back {w} (iu mu ne′ (proj₁ (proj₂ R) aw) lu) refl)
-
+  -- The program's row still to come is the stream's; its end is the
+  -- stream's end, not met, or a failing row.
   opaque
     idle : IdleTo keep t
-    idle {rs} mt ne {w} unf aw lw with thin mt ne
-    ... | rs′ , th = decidable-stable ((proj₂ (cnt rs) ≟ⁿ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → Main.absurd mt th ne unf aw lw ng
+    idle {rs} mt ne nz no with thin mt ne
+    ... | rs′ , th with run {nothing} {nothing} mt th (λ _ → tt) (λ _ _ → tt)
+    ...   | mu , _ , j1 = iu mu (λ i → ne (ends th i)) (λ z → nz (trans (cong proj₂ E) z)) λ (y , e , uy , vy , ay , ny) → come e uy vy ay (trans ny (sym (cong proj₁ E)))
+      where
+        E : cnt rs ≡ cnt rs′
+        E = fold th r₀
+        come : ∀ {y} e → u y e → Visible e → After (cursor nothing rs′) y → nameOf y ≡ proj₁ (cnt rs) → ⊥
+        come {y} (out v) uy vy ay ny = lift-vis uy λ ty → no (inj₁ (y , out v , ty , vy , j1 uy ay , ny))
+        come end uy _ _ ny = late uy λ where
+          (inj₁ (c , tc , nc)) → [ (λ ac → no (inj₁ (c , end , tc , tt , ac , trans nc ny)))
+                                 , (λ (e′ , i) → ne (subst (λ z → (c , z) ∈ rs) (InvAt.func It (proj₁ (run-row mt i)) tc) i)) ]′ (aft-or-in mt tc tt)
+          (inj₂ (f , a , tf , nk , nf)) → no (inj₂ (f , a , tf , nk , trans nf ny))
+        come skip    _ () _ _
+        come (pin _) _ () _ _

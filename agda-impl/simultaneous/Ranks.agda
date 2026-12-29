@@ -46,7 +46,6 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Overrun using (FiniteInstants)
 open import simultaneous.Reaching using (visible-unpinned)
-open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
 open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
 open import simultaneous.Readings using (instantOf; stamped; closed)
@@ -54,8 +53,8 @@ open import simultaneous.Relations using (Met; values; ranked; Rank; Before; sta
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
 open import simultaneous.Protocol using (named; carried-name)
 open import simultaneous.Routed using (nm; c-value)
-open import simultaneous.Listing using (Listed; Listing)
-open import simultaneous.CutLimit using (listed)
+open import simultaneous.Finite using (Listed; Listing; listing-few)
+open import simultaneous.HeldTop using (events-listed; elab-listed; batched-listed)
 import simultaneous.Spec as Spec
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)
@@ -259,10 +258,10 @@ unrank-visible {e = out _} v = v
 unrank-visible {e = end}   v = v
 
 -- A reading whose visible rows are few, its covers listed, has its ranks.
-module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e → Few t q) (listing : Listing t) where
+module _ {A : Set} {t : EmissionSet A} (listing : Listing t) where
   private
     lift : ∀ {q e} → t q e → Visible e → Σ _ λ e′ → ranked t q e′ × unrankᴱ e′ ≡ e × Visible e′
-    lift {e = out a} r v = out (proj₁ (rank-of (listing (few r v))) , a) , (r , proj₂ (rank-of (listing (few r v)))) , refl , tt
+    lift {q} {out a} r v = out (proj₁ (rank-of (listing q)) , a) , (r , proj₂ (rank-of (listing q))) , refl , tt
     lift {e = end}   r v = end , r , refl , tt
 
     up : ∀ {c rs} → Run t c rs → Σ _ λ rs′ → Run (ranked t) c rs′ × unrank rs′ ≡ rs
@@ -275,7 +274,7 @@ module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e 
     down : ∀ {c rs} → Run (ranked t) c rs → Run t c (unrank rs)
     down [] = []
     down {rs = (q , e) ∷ _} ((((r , ends) , _) , v , aft , least) ∷ rn) =
-      (((ranked→ {t = t} {q} {e} r , ends) , few (ranked→ {t = t} {q} {e} r) (unrank-visible {e = e} v)) , unrank-visible {e = e} v , aft ,
+      (((ranked→ {t = t} {q} {e} r , ends) , listing-few listing) , unrank-visible {e = e} v , aft ,
        λ x vx a kq → least (proj₁ (proj₂ (lift x vx))) (proj₂ (proj₂ (proj₂ (lift x vx)))) a kq) ∷ down rn
 
   ranks : Ranks t
@@ -284,14 +283,14 @@ module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e 
 ------------------------------------------------------------------------
 -- The elaborated run's names agree with its ranks
 
-ranks-e : ∀ {A} (o : SObs [] A) → Ranks (events o)
-ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) {q})
+ranks-e : ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → Ranks (events o)
+ranks-e o fin = ranks (events-listed o fin)
 
-ranks-x : ∀ {A} (o : SObs [] A) → Ranks (elaborated o)
-ranks-x o = ranks (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) {q})
+ranks-x : ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → Ranks (elaborated o)
+ranks-x o fin = ranks (elab-listed o fin)
 
-ranks-b : ∀ {A} (o : SObs [] A) → Ranks (batched o)
-ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (batchedObs o) {q})
+ranks-b : ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → Ranks (batched o)
+ranks-b o fin = ranks (batched-listed o fin)
 
 -- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
 -- last begin, or the root through the subscribe burst.

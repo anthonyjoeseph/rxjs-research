@@ -6,6 +6,7 @@
 -- carries its end's route down to the cut, where the take ends.
 module simultaneous.HeldWrap where
 
+open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldScan using (Relabels)
 open import denotation.Laws using (inv-cons)
 open import Data.Bool using (Bool; true; T; not; if_then_else_)
@@ -156,14 +157,12 @@ held-completing s p cs ok fs h = held-conn D closing Is IF p ok cs fs (held-clos
     IF L = inv-⟦⟧ closerˢ (hot _ ∷ᵉ []ᵉ) (inv-cons L (λ ()))
 
 
--- A COMPLETED PROGRAM ENDS ONLY PAST ITS MARK: where it has ended by `w`,
--- its completion's first effect lies before `w` too.
-completing-closed : ∀ {A} (s : Obs Timeline [] (IE A)) p → Ok (Hots []ᵉ) p → (∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (p ⊕ [ ix 1 ])) v) → ∀ {w c}
-                  → enter (⟦ completing s ⟧ []ᵉ) p c end → c ≺ w
-                  → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) p f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w
-completing-closed s p ok fs {w} {c} (Connecting.body y , _) cw =
-  let (f , x , fc) = CC.closes y
-  in f , root , CR.lift x , ≺-trans {f ⊕ [ ix 0 ]} {c} {w} fc cw
+-- A COMPLETED PROGRAM ENDS IN ITS MARK'S INSTANT.
+completing-closed : ∀ {A} (s : Obs Timeline [] (IE A)) p → Ok (Hots []ᵉ) p → (∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (p ⊕ [ ix 1 ])) v) → ∀ {c}
+                  → enter (⟦ completing s ⟧ []ᵉ) p c end
+                  → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) p f (out (instEmit (mark completed) n)) × rootOf f ≡ rootOf c
+completing-closed s p ok fs (Connecting.body y , _) =
+  let (f , x , fc) = CC.closes y in f , root , CR.lift x , fc
   where
     D = ⟦ s ⟧ []ᵉ
     Is = inv-⟦⟧ s []ᵉ (λ ())
@@ -184,7 +183,7 @@ completing-closed s p ok fs {w} {c} (Connecting.body y , _) cw =
 held-merged : ∀ {A} (s : Obs Timeline [] (IE A)) → (∀ {v} → Few (enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ])) v)
             → Held (enter (⟦ completing s ⟧ []ᵉ) sb₀) (sb₀ ∷ [])
             → HeldTo unfinished (enter (beside s) root) (root ∷ [])
-held-merged s fs = Beside.held s (λ {w} {c} → completing-closed s sb₀ (tt , λ ()) fs {w} {c})
+held-merged s fs = Beside.held s (completing-closed s sb₀ (tt , λ ()) fs)
 
 -- THE WRAPPED PROGRAM HOLDS where the program does, subscribed where the
 -- wrapping subscribes it with few of its rows before any position.

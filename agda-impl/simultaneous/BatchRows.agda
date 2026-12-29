@@ -32,7 +32,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Relations using (Met; values; Ends)
-open import simultaneous.CutLimit using (listed)
+open import simultaneous.Finite using (Listing)
 open import simultaneous.Layers using (at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
 open import simultaneous.TopRows using (scan-row)
 
@@ -54,8 +54,6 @@ scan-has f z s {e = skip}  x = _ , ScanLayer.toSc f z (⟦ s ⟧ []ᴬ) root (at
 scan-has f z s {e = end}   x = _ , ScanLayer.toSc f z (⟦ s ⟧ []ᴬ) root (at-func s) (Scan.send x)
 scan-has f z s {e = pin _} x = _ , ScanLayer.toSc f z (⟦ s ⟧ []ᴬ) root (at-func s) (Scan.spin x)
 
-scan-few : ∀ {A B : Set} (f : B → A → B) z (s : Obs Timeline [] A) {q} → Few (at s) q → Few (at (scan f z s)) q
-scan-few f z s (ks , h) = ks , λ x lt → h (proj₂ (scan-src f z s x)) lt
 
 -- The scan's last value is its source's, folded in.
 scan-snoc : ∀ {A B : Set} (f : B → A → B) {t : EmissionSet A} {c} b rx ys {q v} → Run t c rx → scanRows f b rx ≡ ys ++ [ (q , out v) ]
@@ -151,9 +149,9 @@ module EachRows {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   in-hung (k ∷ ks) h {r = r} (here refl) x m = ∈-++⁺ˡ (subst (λ e → r ∈ rowsOf k e) (fu x (proj₂ (h (here refl)))) m)
   in-hung (k ∷ ks) h (there i) x m = ∈-++⁺ʳ (rowsOf k (proj₁ (h (here refl)))) (in-hung ks (λ i → h (there i)) i x m)
 
-  module _ {b e₀} (x₀ : S b e₀) (F : Few S b) where
+  module _ {b e₀} (x₀ : S b e₀) (listing : Listing S) where
     private
-      L = listed s F
+      L = listing b
       ls = proj₁ L
 
       KS : List Pos

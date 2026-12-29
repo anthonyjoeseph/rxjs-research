@@ -12,6 +12,8 @@
 -- first failure, under it, so named for its instant.
 module simultaneous.HeldTake where
 
+open import simultaneous.LiveRuns using (upto-last; run-below)
+open import simultaneous.OpenRoute using (settle)
 open import simultaneous.Relabel using (++-split)
 open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -27,7 +29,7 @@ open import Data.List.Relation.Unary.Any using (here; there) renaming (map to an
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc) renaming (_≟_ to _≟ⁿ_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂) renaming (map to ⊎-map)
+open import Data.Sum using ([_,_]′; _⊎_; inj₁; inj₂) renaming (map to ⊎-map)
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -50,7 +52,7 @@ open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-done; ex-exI; H
   Valued; opos)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst)
 open import denotation.Laws.Worlds using (Ok)
-open import simultaneous.HeldTo using (Unfailed; IdleTo; HeldTo; held-to)
+open import simultaneous.HeldTo using (IdleTo; HeldTo; held-to)
 open import simultaneous.Layers using (cursor-snoc; after-≺)
 open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape; module Run to Shape)
 
@@ -92,7 +94,7 @@ module TakeBack {A : Set} {H : Pos → Set} (incl : Bool) (keep : A → Bool) (d
   Shape.pin-in R x = proj₂ (InvAt.pinned iv x)
 
   open TakeWhile incl keep S public
-  open Take incl keep public using (Made; at0; atl)
+  open Take incl keep public using (Made; at0; atl; dec-keep)
   open Take.One incl keep R public using (NoFail; Kind; kept; made; kind; keep-row; nofail<; failed-≼; first-uniq)
 
   up : ∀ {y e} → TakeT y e → Tk y e
@@ -249,64 +251,48 @@ data Inert {X : Set} : IE X → Set where
 -- whose instant its source holds a route of, early ones.
 -- A TAKE'S IDLENESS needs of its source only its idleness up to the
 -- first failure, and that the failing value moves no route: so a take
--- cut at a frame mark is idle as well as one cut at a value.
+-- cut at a frame mark is idle as well as one cut at a value.  A row the
+-- source still has to come is the take's, or a failure lies no later:
+-- then so does the take's end, under the first failure.
 module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H : Pos → Set}
-                (p : Pos) (iv : InvAt H p (enter d p)) (hidle : IdleTo keep (enter d p))
-                (silent : ∀ {x} → T (not (keep x)) → ∀ r → count r x ≡ r) where
+                (p : Pos) (iv : InvAt H p (enter d p)) (named : ∀ {y n} → enter d p y (out (instEmit (mark begin) n)) → n ≡ nameOf y)
+                (hidle : IdleTo keep (enter d p)) (silent : ∀ {x} → T (not (keep x)) → ∀ r → count r x ≡ r) where
 
   open TakeBack {H = H} incl keep d p iv
-
-  Row : Set
-  Row = Pos × Ev (IE X)
 
   snoc-out : ∀ {a} → T (not (keep a)) → ∀ xs y → cnt (xs ++ [ (y , out a) ]) ≡ cnt xs
   snoc-out {a} nk xs y =
     trans (cong (L.foldl count r₀) (values-++ xs [ (y , out a) ])) (trans (foldl-++ count r₀ (values xs) [ a ]) (silent nk _))
 
+  Fails≼ : Pos → Set
+  Fails≼ y = Σ Pos λ f → Σ (IE X) λ a → S f (out a) × T (not (keep a)) × f ≼ y
 
-  unf : ∀ {w} → ¬ Failed w → Unfailed keep S w
-  unf {w} nF {f} {a} x nk fw = nF (f , a , x , nk , ≺-trans {f} {f ⊕ [ ix 0 ]} {w} (≺-ext f {ix 0} []) fw)
-
-  unf₀ : ∀ {f a} → S f (out a) → ¬ Failed f → Unfailed keep S (f ⊕ [ ix 0 ])
-  unf₀ {f} fx nF {g} {b} x nk gf with below-or-under g f (ix 0) (≺-trans {g} {g ⊕ [ ix 0 ]} {f ⊕ [ ix 0 ]} (≺-ext g {ix 0} []) gf)
-  ... | inj₂ (l′ , ls , refl) = InvAt.flat iv fx x
-  ... | inj₁ gf′ with ≼-split {g} {f} gf′
-  ...   | inj₁ lt   = nF (g , b , x , nk , lt)
-  ...   | inj₂ refl = ≺-irrefl {g ⊕ [ ix 0 ]} gf
-
-  Goal : List Row → Pos → Set
-  Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-
-  idle-clean : ∀ {rs} → Met S rs → Cur (cursor nothing rs) → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w}
-             → After (cursor nothing rs) w → (∀ {y e} → Tk y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Goal rs w
-  idle-clean {rs} m cu ne {w} aw lw =
-    decidable-stable ((proj₂ (cnt rs) ≟ⁿ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em λ
-      { (inj₂ nF) → ng (hidle m ne (unf nF) aw (λ x v ay yw → lw (below nF x yw) v ay yw))
-      ; (inj₁ (f₀ , a₀ , x₀ , nk₀ , f₀w)) → min-fail x₀ nk₀ λ (f , b , xf , nkf , nFf , ff₀) →
-          let fw′ = ≼-≺-≺ {f} {f₀} {w} ff₀ f₀w
-              stp = lw (up (stop xf nkf nFf)) tt (after-≺ (cursor nothing rs) (cur-before cu xf nkf) (≺-ext f []))
-          in ng (⊎-map (λ z → z) (λ e → trans e (sym (under-of {f} {w} fw′ stp)))
-                  (hidle m ne (unf nFf) (cur-before cu xf nkf) λ {y} x v ay yf → lw (below nFf x yf) v ay (≺-trans {y} {f} {w} yf fw′))) }
-
-  idle-v : ∀ {rs₀ f a} → Met S (rs₀ ++ [ (f , out a) ]) → S f (out a)
-         → T (not (keep a)) → ¬ Failed f
-         → (∀ {c} → (c , end) ∈ rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ] → ⊥) → ∀ {w}
-         → After (cursor nothing (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ])) w
-         → (∀ {y e} → Tk y e → Visible e → After (cursor nothing (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ])) y → w ≼ y)
-         → Goal (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ]) w
-  idle-v {rs₀} {f} {a} run fx nk nF ne {w} aw lw =
-    ⊎-map (λ z → trans (cong proj₂ E) z) (λ e → trans (cong proj₁ E) (trans e (trans (name-ext f [ ix 0 ]) (sym nmw))))
-      (hidle run ne′ (unf₀ fx nF) aft0 least0)
+  idle : Idle Tk
+  idle {rs} m ne nz no with back c-none m
+  ... | inj₁ (m′ , cu) = hidle m′ ne nz λ where
+      (inj₁ (y , e , sy , vy , ay , ny)) → em {Fails≼ y} λ where
+        (inj₁ (f , a , xf , nk , fy)) → at-cut {f} {a} {y} xf nk fy ny
+        (inj₂ nf) → no (y , e , up (keep-row sy (λ (f , a , xf , nk , fy) → nf (f , a , xf , nk , ≺→≼ {f} {y} fy))
+                                             (λ {a} xy → [ (λ k → k) , (λ nk → ⊥-elim (nf (y , a , xy , nk , ≼-refl {y}))) ]′ (dec-keep a))) , vy , ay , ny)
+      (inj₂ (g , b , xg , nk , ng)) → at-cut {g} {b} {g} xg nk (≼-refl {g}) ng
+    where
+      -- A failure no later than a row of the open route's instant: the take's end is to come in it.
+      at-cut : ∀ {f₀ a₀ y} → S f₀ (out a₀) → T (not (keep a₀)) → f₀ ≼ y → nameOf y ≡ proj₁ (cnt rs) → ⊥
+      at-cut {f₀} {_} {y} x₀ nk₀ f₀y ny = min-fail x₀ nk₀ λ (f , b , xf , nkf , nFf , ff₀) →
+        let cf = cur-before cu xf nkf in
+        no (f ⊕ [ last ] , end , up (stop xf nkf nFf) , tt , after-≺ (cursor nothing rs) cf (≺-ext f []) ,
+            trans (name-ext f [ last ]) (settle named m′ nz {f} {y} (λ {k} i → ≺→≼ {k} {f} (run-below m′ cf i)) (≼-trans {f} {f₀} {y} ff₀ f₀y) ny))
+  ... | inj₂ (cut {rs₀} refl run fx nk nF (tl-ve _) _) = ⊥-elim (ne (∈-++⁺ʳ rs₀ (there (here refl))))
+  ... | inj₂ (cut {rs₀} refl run fx nk nF tl-e _)      = ⊥-elim (ne (∈-++⁺ʳ rs₀ (here refl)))
+  ... | inj₂ (cut {rs₀} {f = f} {a} refl run fx nk nF (tl-v _) _) = hidle run ne′ nz′ λ where
+      (inj₁ (y , _ , _ , _ , ay , ny))  → under {y} (≺→≼ {f} {y} (subst (λ c → After c y) (cursor-snoc nothing rs₀) ay)) ny
+      (inj₂ (g , b , xg , nkg , ng))    → under {g} (λ gf → nF (g , b , xg , nkg , gf)) ng
     where
       E : cnt (rs₀ ++ [ (f ⊕ [ ix 0 ] , out a) ]) ≡ cnt (rs₀ ++ [ (f , out a) ])
       E = trans (snoc-out nk rs₀ _) (sym (snoc-out nk rs₀ f))
 
-      aw′ : (f ⊕ [ ix 0 ]) ≺ w
-      aw′ = subst (λ c → After c w) (cursor-snoc nothing rs₀) aw
-
-      nmw : nameOf w ≡ nameOf f
-      nmw = under-of {f} {w} (≺-trans {f} {f ⊕ [ ix 0 ]} {w} (≺-ext f []) aw′)
-              (lw (up (stop fx nk nF)) tt (subst (λ c → After c (f ⊕ [ last ])) (sym (cursor-snoc nothing rs₀)) (ix<last f)))
+      nz′ : ¬ proj₂ (cnt (rs₀ ++ [ (f , out a) ])) ≡ 0
+      nz′ z = nz (trans (cong proj₂ E) z)
 
       ne′ : ∀ {c} → (c , end) ∈ rs₀ ++ [ (f , out a) ] → ⊥
       ne′ x with ∈-++⁻ rs₀ x
@@ -314,23 +300,9 @@ module TakeIdle {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) 
       ... | inj₂ (here ())
       ... | inj₂ (there ())
 
-      aft0 : After (cursor nothing (rs₀ ++ [ (f , out a) ])) (f ⊕ [ ix 0 ])
-      aft0 = subst (λ c → After c (f ⊕ [ ix 0 ])) (sym (cursor-snoc nothing rs₀)) (≺-ext f [])
-
-      least0 : ∀ {y e} → S y e → Visible e → After (cursor nothing (rs₀ ++ [ (f , out a) ])) y → (f ⊕ [ ix 0 ]) ≼ y
-      least0 {y} x _ ay = ≺→≼ {f ⊕ [ ix 0 ]} {y} (apart R [ ix 0 ] fx x (subst (λ c → After c y) (cursor-snoc nothing rs₀) ay))
-
-  idle-cut : ∀ {rs} → Cut nothing rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w}
-           → After (cursor nothing rs) w → (∀ {y e} → Tk y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Goal rs w
-  idle-cut (cut {rs₀} refl run fx nk nF (tl-ve _) _) ne _ _ = ⊥-elim (ne (∈-++⁺ʳ rs₀ (there (here refl))))
-  idle-cut (cut {rs₀} refl run fx nk nF tl-e _)     ne _ _ = ⊥-elim (ne (∈-++⁺ʳ rs₀ (here refl)))
-  idle-cut (cut {rs₀} refl run fx nk nF (tl-v _) _) ne aw lw = idle-v run fx nk nF ne aw lw
-
-  idle : Idle Tk
-  idle m ne aw lw with back c-none m
-  ... | inj₁ (m′ , cu) = idle-clean m′ cu ne aw lw
-  ... | inj₂ ct        = idle-cut ct ne aw lw
-
+      under : ∀ {y} → f ≼ y → nameOf y ≡ proj₁ (cnt (rs₀ ++ [ (f , out a) ])) → ⊥
+      under {y} fy ny = no (f ⊕ [ last ] , end , up (stop fx nk nF) , tt , subst (λ c → After c (f ⊕ [ last ])) (sym (cursor-snoc nothing rs₀)) (ix<last f) ,
+        trans (name-ext f [ last ]) (trans (settle named run nz′ {f} {y} (upto-last rs₀ run) fy ny) (sym (cong proj₁ E))))
 
 inert-silent : ∀ {X : Set} {a : IE X} → Inert a → ∀ r → count r a ≡ r
 inert-silent i-value _ = refl
@@ -345,7 +317,7 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
 
   open TakeBack {H = H} incl keep d p iv
   module HS = HeldTo h
-  open TakeIdle incl keep d p iv HS.idle (λ nk → inert-silent (fails nk)) using (idle)
+  open TakeIdle incl keep d p iv HS.named HS.idle (λ nk → inert-silent (fails nk)) using (idle)
 
   Row : Set
   Row = Pos × Ev (IE X)

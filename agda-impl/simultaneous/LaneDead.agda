@@ -9,6 +9,7 @@
 module simultaneous.LaneDead where
 
 import Data.List as L
+open import simultaneous.OpenRoute using (values-∈)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -92,7 +93,6 @@ open import Data.Maybe using (nothing)
 open import simultaneous.LaneHelp using (cnt-stable; bproj-++; bproj-det; open-begin; nm-count; nonnil; name-fold; begin-nm;
   run-in-order)
 open import simultaneous.HeldFirst using (sandwich; root-inst; exI-at; ann-hot-end)
-open import simultaneous.ColdRuns using (values-∈)
 open import simultaneous.Shut using (r₀)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)

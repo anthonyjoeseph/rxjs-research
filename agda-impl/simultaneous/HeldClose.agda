@@ -7,6 +7,7 @@
 -- count the closed stream reaches the reading reached at its end.
 module simultaneous.HeldClose where
 
+open import simultaneous.OpenRoute using (idle-row)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -20,7 +21,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Tree using (mergeᶠ)
 open import Data.Nat using (ℕ; zero; suc; _≟_; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using ([_,_]′; _⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
@@ -37,7 +38,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; exI-ext; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
+open import simultaneous.Routed using (nm; Shut; ShutEnd; Closes; cl-end; exI-ext; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl; rows-refl)
 open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
 open import simultaneous.HeldComb using (from-++)
@@ -296,12 +297,12 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ...   | inj₂ (here ())
         ...   | inj₂ (there x) = λ _ → no-out tl x
 
+    root-f : ∀ c → rootOf (fpos c) ≡ rootOf c
+    root-f c = trans (rootOf-ext (c ⊕ [ ix 1 ]) [ last ]) (rootOf-ext c [ ix 1 ])
+
     shut-end′ : ShutEnd cs U
     shut-end′ m = she (shape₀ m)
       where
-        root-f : ∀ c → rootOf (fpos c) ≡ rootOf c
-        root-f c = trans (rootOf-ext (c ⊕ [ ix 1 ]) [ last ]) (rootOf-ext c [ ix 1 ])
-
         exI-f : ∀ {c} → ExI cs c → ExI cs (fpos c)
         exI-f x = exI-ext [ last ] (exI-ext [ ix 1 ] x)
 
@@ -339,57 +340,21 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
                             (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ r) (cong proj₁ (cc r)) x) (here refl) cl-end
                             (trans (sym ry) rt) (λ x′ → nx (ex x′))
 
-    Goal : List (Pos × Ev (IE A)) → Pos → Set
-    Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-
     idle : Idle U
-    idle m ne {w} aw lw = idl (shape₀ m) ne aw lw
+    idle m ne nz no with shape₀ m
+    ... | open′ {rs} run pr = Held.idle H run ne nz λ (y , e , ry , vy , ay , ny) → come (end? e) ry vy ay ny
       where
-        idl : ∀ {rs} → Shape nothing rs → (∀ {c} → (c , end) ∈ rs → ⊥) → After (cursor nothing rs) w
-            → (∀ {y e} → U y e → Visible e → After (cursor nothing rs) y → w ≼ y) → Goal rs w
-        idl {rs} (open′ run pr) ne aw lw =
-          decidable-stable ((proj₂ (cnt rs) ≟ 0) ⊎-dec (proj₁ (cnt rs) ≟ᵖ nameOf w)) λ ng → em {Σ Pos λ c → R c end} λ
-            { (inj₂ none) → ng (Held.idle H run ne aw (lw-none none))
-            ; (inj₁ (cb , yc)) → ng (ended cb yc (≼-or-≻ w cb)) }
-          where
-            lw-none : ¬ Σ Pos (λ c → R c end) → ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → w ≼ y
-            lw-none none {e = e} y v a with end? e
-            ... | inj₁ refl = ⊥-elim (none (_ , y))
-            ... | inj₂ ne′  = lw (src y ne′) v a
-
-            ended : ∀ cb → R cb end → w ≼ cb ⊎ cb ≺ w → Goal rs w
-            ended cb yc (inj₁ wc) = Held.idle H run ne aw lw-at
-              where
-                lw-at : ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → w ≼ y
-                lw-at {e = e} y v a with end? e
-                ... | inj₁ refl = subst (w ≼_) (uniq yc y) wc
-                ... | inj₂ ne′  = lw (src y ne′) v a
-            ended cb yc (inj₂ cw) with Held.idle H run ne (pr yc) lw-cb
-              where
-                lw-cb : ∀ {y e} → R y e → Visible e → After (cursor nothing rs) y → cb ≼ y
-                lw-cb {y} {e} y′ v a with end? e
-                ... | inj₁ refl = end≼ yc y′
-                ... | inj₂ ne′  = ≺→≼ {cb} {y} (≺-≼-≺ {cb} {w} {y} cw (lw (src y′ ne′) v a))
-            ... | inj₁ z  = inj₁ z
-            ... | inj₂ nq = inj₂ (trans nq (sym (under-of {cb} {w} cw
-                                    (≼-trans {w} {mpos cb} {cb ⊕ [ last ]} (lw (mk yc) tt (after-≺ (cursor nothing rs) (pr yc) (c≺m cb))) (m≼L cb)))))
-        idl (shut {cb} {r} {t} run yc tl) ne aw lw with tl
-        ... | t-fin = ⊥-elim (ne (∈-++⁺ʳ r (there (here refl))))
-        ... | t-none with run-tail r run
-        ...   | (_ , _ , acb , lcb) ∷ [] with Held.idle H (run-prefix r run) (λ x → ne (∈-++⁺ˡ x)) acb lcb
-        ...     | inj₁ z  = inj₁ (trans (cong proj₂ (cnt-mk r (mpos cb))) z)
-        ...     | inj₂ nq = inj₂ (trans (cong proj₁ (cnt-mk r (mpos cb))) (trans nq (sym (under-of {cb} {w} cw wL))))
-          where
-            aw′ : mpos cb ≺ w
-            aw′ = subst (λ c → After c w) (cursor-snoc nothing r) aw
-
-            cw : cb ≺ w
-            cw = ≺-trans {cb} {mpos cb} {w} (c≺m cb) aw′
-
-            wL : w ≼ (cb ⊕ [ last ])
-            wL = ≼-trans {w} {fpos cb} {cb ⊕ [ last ]}
-                   (lw (fin yc) tt (subst (λ c → After c (fpos cb)) (sym (cursor-snoc nothing r)) (m≺f cb)))
-                   (≺→≼ {fpos cb} {cb ⊕ [ last ]} (f≺L cb))
+        -- The source's end still to come is shown by its mark.
+        come : ∀ {y e} → e ≡ end ⊎ (e ≡ end → ⊥) → R y e → Visible e → After (cursor nothing rs) y → nameOf y ≡ proj₁ (cnt rs) → ⊥
+        come {y} (inj₁ refl) ry _  ay ny =
+          no (mpos y , _ , mk ry , tt , after-≺ (cursor nothing rs) ay (c≺m y) ,
+              trans (cong nm (trans (rootOf-ext (y ⊕ [ ix 1 ]) [ ix 0 ]) (rootOf-ext y [ ix 1 ]))) ny)
+        come {y} (inj₂ ne′) ry vy ay ny = no (y , _ , src ry ne′ , vy , ay , ny)
+    ... | shut {cb} {r} run yc t-fin  = ne (∈-++⁺ʳ r (there (here refl)))
+    ... | shut {cb} {r} run yc t-none =
+      [ (λ z → nz (trans (cong proj₂ (cnt-mk r (mpos cb))) z))
+      , (λ nq → no (fpos cb , end , fin yc , tt , subst (λ c → After c (fpos cb)) (sym (cursor-snoc nothing r)) (m≺f cb) ,
+                    trans (cong nm (root-f cb)) (sym (trans (cong proj₁ (cnt-mk r (mpos cb))) nq)))) ]′ (idle-row H r run)
 
     held : Held U cs
     held = record
@@ -610,12 +575,11 @@ module CatRuns {B : Set} (G : Bool → Den B) (P : Pos) (mk₀ : B)
   back ((((y , pr) , fw) , vi , ac , lf) ∷ run) =
     (((vis y vi , λ ce → pr (lift ce)) , (proj₁ fw , λ y′ lt → proj₂ fw (lift y′) lt)) , vi , ac , λ y′ v a → lf (lift y′) v a) ∷ back run
 
-  -- The concat ends only past its mark's first effect.
-  closes : ∀ {c} → C c end → Σ Pos λ f → C f (out mk₀) × (f ⊕ [ ix 0 ]) ≺ c
+  -- The concat ends in its mark's instant.
+  closes : ∀ {c} → C c end → Σ Pos λ f → C f (out mk₀) × rootOf f ≡ rootOf c
   closes y with end-row y
   ... | src _ ne = ⊥-elim (ne refl)
-  ... | fin {c₀} yc = mpos c₀ , lift (mk yc) ,
-          subst (_≺ fpos c₀) (sym (⊕-assoc (c₀ ⊕ [ ix 1 ]) [ ix 0 ] [ ix 0 ])) (≺-part (c₀ ⊕ [ ix 1 ]) [ ix 0 ] [] refl)
+  ... | fin {c₀} yc = mpos c₀ , lift (mk yc) , trans (rootOf-ext (c₀ ⊕ [ ix 1 ]) [ ix 0 ]) (sym (rootOf-ext (c₀ ⊕ [ ix 1 ]) [ last ]))
 
 -- Closed by a completion mark.
 module CatClose {A : Set} (G : Bool → Den (IE A)) (P n₀ : Pos)

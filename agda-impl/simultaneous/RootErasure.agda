@@ -50,6 +50,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (Spent)
 open import simultaneous.Attribution using (Live; Every; One; Reads; Shown)
 open import simultaneous.Attributed using (Attribution; Into)
+open import simultaneous.Finite using (listed; listing-few)
 open import simultaneous.Overrun using (Over; After; FiniteInstants)
 open import simultaneous.OverrunAgree using (closed-cut)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys)
@@ -124,7 +125,7 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
 
   -- Finitely many rows precede any position.
   few : ∀ {l} → Few u l
-  few {l} = keys (At (cut (tick l)) Q core₀ (cut (tick l))) , λ {r} y lt → in-keys (uI (tick-≺ {r} {l} lt) y)
+  few = listing-few (listed Q core₀ (tt , λ ()) λ T → cut T , later-over fin top T)
 
   ------------------------------------------------------------------------
   -- Images

@@ -12,7 +12,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; �
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Maybe using (just)
-open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
@@ -24,6 +24,8 @@ open import denotation.Laws.Instants using (few-ag)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Routed using (Shut; ShutEnd; Held; Idle)
+open import simultaneous.LiveRuns using (upto-last; run-below)
+open import simultaneous.OpenRoute using (opened; cur; horizon)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -47,27 +49,6 @@ module _ {X : Set} {t t′ : EmissionSet X} {Q : Pos} (ag : AgreeTo Q t t′) wh
       least′ {k} x v a kq = least (proj₂ (upto ag {k} (under kq)) x) v a kq
 
 module _ {X : Set} {t : EmissionSet X} where
-
-  -- Each row met lies past the cursor it was met from.
-  run-past : ∀ {q rs} → Run t (just q) rs → ∀ {k e} → (k , e) ∈ rs → q ≺ k
-  run-past ((_ , _ , af , _) ∷ _)  (here refl) = af
-  run-past {q} ((_ , _ , af , _) ∷ rn) {k} (there m) = ≺-trans {q} {_} {k} af (run-past rn m)
-
-  -- What lies past where a run stands lies past each row it met.
-  cursor-past : ∀ {q rs w} → Run t (just q) rs → After (cursor (just q) rs) w → q ≺ w
-  cursor-past []                           a = a
-  cursor-past {q} {w = w} ((_ , _ , af , _) ∷ rn) a = ≺-trans {q} {_} {w} af (cursor-past rn a)
-
-  run-below : ∀ {c rs w} → Run t c rs → After (cursor c rs) w → ∀ {k e} → (k , e) ∈ rs → k ≺ w
-  run-below (_ ∷ rn) a (here refl) = cursor-past rn a
-  run-below (_ ∷ rn) a (there m)   = run-below rn a m
-
-  -- A run ending at `y` lies no later than `y`.
-  upto-last : ∀ {c} r₁ {y e} → Run t c (r₁ ++ [ (y , e) ]) → ∀ {k e′} → (k , e′) ∈ r₁ ++ [ (y , e) ] → k ≼ y
-  upto-last []      {y} _  (here refl) = ≼-refl {y}
-  upto-last []      _        (there ())
-  upto-last (_ ∷ r₁) {y} (_ ∷ rn) (here refl) = ≺→≼ {_} {y} (run-past rn (∈-++⁺ʳ r₁ (here refl)))
-  upto-last (_ ∷ r₁) (_ ∷ rn) (there m)   = upto-last r₁ rn m
 
   -- The run up to a row it meets.
   pre-at : ∀ {c} r₁ {y e} r₂ → Run t c (r₁ ++ (y , e) ∷ r₂) → Run t c (r₁ ++ [ (y , e) ])
@@ -107,6 +88,8 @@ module LimHeld {A : Set} (t : EmissionSet (IE A)) (c : Pos → EmissionSet (IE A
       ... | a , b , refl = Held.shut-end (H _) (subst (Met (c _)) (++-assoc r₁ a _) (lift (r₁ ++ a) (pre-at (r₁ ++ a) b (subst (Met t) (sym (++-assoc r₁ a _)) mt)))) r₁ (a ++ [ _ ]) refl z bq (∈-++⁺ʳ a (here refl)) ce ry
 
       idle : Idle t
-      idle mt ne {w} aw least =
-        Held.idle (H w) (run-ag (agree w) mt (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m))) ne aw
-          λ {y} x v a yw → least (proj₂ (upto (agree w) {y} (≺→≼ {y} {w} yw)) x) v a yw
+      idle {rs} mt ne nz no with opened (λ x → Held.named (H _) (row x)) mt nz
+      ... | b , bm , nb with cur rs mt bm
+      ...   | c , ec , _ with horizon c b
+      ...     | w , cw , _ , later = Held.idle (H w) (run-ag (agree w) mt (λ {k} m → ≺→≼ {k} {w} (run-below mt (subst (λ z → After z w) (sym ec) cw) m))) ne nz
+        λ (y , e , ty , vy , ay , ny) → no (y , e , proj₂ (upto (agree w) {y} (≺→≼ {y} {w} (later {y} (trans ny (sym nb))))) ty , vy , ay , ny)

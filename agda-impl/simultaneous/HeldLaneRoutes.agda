@@ -47,9 +47,9 @@ open import adequacy.Settle using (done-use)
 open import simultaneous.LaneSite using (FoldOf; f-none; f-step; fold-map; Sited; lane-site)
 open import simultaneous.HeldLanes using (lane-past; bproj-mem; bproj-memʰ; open-cut; open-routing)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-snoc; pinby-vis) renaming (run-row to run-row∈)
-open import simultaneous.HeldLim using (run-below)
+open import simultaneous.LiveRuns using (run-below)
 import simultaneous.LaneStart as LaneStart
-open import simultaneous.ColdIdle using (aft-or-in)
+open import simultaneous.OpenRoute using (aft-or-in; waits)
 open import simultaneous.CombSent using (src-op; closing-mark)
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; begin; burstEnd; outerOpen; valuesOf)
 open import simultaneous.Project using (run-prefix)
@@ -415,7 +415,7 @@ module LaneRoutes (Φ : FlatCtx) where
     catch-by {rx} {rs} pr run {k = k} {b = b} {y = y} xo rn lk nc j ky =
       [ (λ af → ⊥-elim (≺-absurd {k} {y} ky (run-below run af j)))
       , (λ (e″ , i₀) → bproj-in pr (subst (λ e₀ → (k , e₀) ∈ rs) (InvAt.func I₃ (proj₁ (proj₁ (run-row∈ run i₀))) (proj₁ σk)) i₀)) ]′
-      (aft-or-in run σk tt j)
+      (aft-or-in run σk tt)
       where
         σk : σ₃ k (out b)
         σk = σ₃-before xo rn lk nc ky (proj₁ (run-row∈ run j))
@@ -539,7 +539,7 @@ module LaneRoutes (Φ : FlatCtx) where
     let (af , lt) = next-row r mt xo oc refl l
     in subst (λ c → proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf (y ⊕ [ sub LS.J ])) (cnt-lane oc)
          (Sum.map₂ (λ e → trans e (cong nm (sym (rootOf-ext y [ sub LS.J ]))))
-           (lane-idle-own xo (own-run r mt xo oc) (lane-rows-end oc) af lt))
+           (waits (lane-named-own xo) (lane-idle-own xo) (own-run r mt xo oc) (lane-rows-end oc) af lt))
 
   -- A LANE'S UNDONE EMIT, NO PIECE'S MARK, IS MET PAST ITS `laneStart`:
   -- the lane shows the mark before it, never cut between, so the lanes
@@ -806,8 +806,7 @@ module LaneRoutes (Φ : FlatCtx) where
   -- A LANE ROW THE SCAN NEVER MET LIES PAST THE LANES' RUN.
   after-of : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {k b} → σ₃ k (out b)
            → ((k ⊕ [ sub LS.J ] , out (Tg laneB b)) ∈ rx → ⊥) → After (cursor nothing rs) k
-  after-of {rs = []}    pr run σk nm = tt
-  after-of {rs = _ ∷ _} pr run σk nm with aft-or-in run σk tt (here refl)
+  after-of pr run σk nm with aft-or-in run σk tt
   ... | inj₁ a = a
   ... | inj₂ (e′ , i) with InvAt.func I₃ (proj₁ σk) (proj₁ (proj₁ (run-row∈ run i)))
   ...   | refl = ⊥-elim (nm (bproj-in pr i))
@@ -937,8 +936,7 @@ module LaneRoutes (Φ : FlatCtx) where
 
   -- The lanes' end lies past their run.
   end-after : ∀ {rx rs} → BProj laneB (λ x → x) LS.J rx rs → Met σ₃ rs → ∀ {c} → σ₃ c end → After (cursor nothing rs) c
-  end-after {rs = []}    pr run σc = tt
-  end-after {rs = _ ∷ _} pr run σc with aft-or-in run σc tt (here refl)
+  end-after pr run σc with aft-or-in run σc tt
   ... | inj₁ a = a
   ... | inj₂ (e′ , i) with InvAt.func I₃ (proj₁ σc) (proj₁ (proj₁ (run-row∈ run i)))
   ...   | refl = ⊥-elim (bproj-end pr i)

@@ -40,9 +40,8 @@ open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; 
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Instants using (frame-below)
 open import simultaneous.Reaching using (reach-row)
-open import simultaneous.HeldTop using (held; core-few; core-wrap; core-begin)
+open import simultaneous.HeldTop using (held; core-finite; core-wrap; core-begin)
 open import simultaneous.Overrun using (FiniteInstants)
-open import simultaneous.CoreRows using (module Rows)
 open import simultaneous.TopRows using (core-of; frame-first; module Top)
 open import simultaneous.HeldConnect using (⊑-≼)
 open import simultaneous.Readings using (instantOf; stamped)
@@ -299,8 +298,7 @@ name-instant (cascade t e (sub _) ∙ _)  = refl
 -- mark sits in the frame, at most once, before every row of a later
 -- instant but the completion, and every value precedes the completion.
 module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
-  open Top (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
-  open Rows (core-of o) (core-few o fin) (core-wrap o fin) (core-begin o fin) using () renaming (few-x to elab-few) public
+  open Top (core-of o) (core-finite o fin) (core-wrap o fin) (core-begin o fin) using (sub-at; sub-or-done; before-done; frame-m₁; begin-late; end-done; module B)
 
   sub-frame : ∀ {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf k ≡ frame
   sub-frame y = cong instantOf (sub-at y)
@@ -319,7 +317,7 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
   sub-before : ∀ {k x} → elaborated o k (out x) → (∀ {m} → x ≢ instEmit (mark Marks.completed) m) → Async k
              → Σ Pos λ ks → Σ Pos λ m → elaborated o ks (out (instEmit (mark Marks.subscribed) m)) × ks ≺ k
-  sub-before {k} {x} y nd as = at (sub-or-done {k} mk elab-few)
+  sub-before {k} {x} y nd as = at (sub-or-done)
     where
       mk : B.m₁ ≺ k
       mk = frame-first {B.m₁} {k} refl as
@@ -343,14 +341,14 @@ module _ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b
                → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
-  frame-closes {b = b} v fr as with sub-or-done {b} (frame-first {B.m₁} {b} refl as) elab-few
+  frame-closes {b = b} v fr as with sub-or-done
   ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
   ... | inj₂ (c , n , z , cm) = c , _ , n , z , inj₂ refl , before-done v (λ ()) z , frame-below {c} {B.m₁} cm refl
 
 -- Every emit met is stamped with the last begin before it.
-stamp-at : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x)
+stamp-at : ∀ {A} (o : SObs [] A) → FiniteInstants (plain o) → ∀ {k x} → elaborated o k (out x)
          → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]) × NameOk (lastBegin root (values rs)) x
-stamp-at o {k} {x} xk = at (reach-row o xk tt)
+stamp-at o fin {k} {x} xk = at (reach-row o fin xk tt)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]))
        → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]) × NameOk (lastBegin root (values rs)) x
@@ -380,7 +378,7 @@ carried-ok c-done  e = e
 -- A carried emit is named for its row's instant: the frame's by its
 -- begins, any other by the route the count holds open.
 carried-name : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k x} → elaborated o k (out x) → Carried (out x) → InstEmit.instant x ≡ nameOf k
-carried-name o fin {k} {x} xk c = at (stamp-at o xk) (instantOf k ≟ⁱ frame)
+carried-name o fin {k} {x} xk c = at (stamp-at o fin xk) (instantOf k ≟ⁱ frame)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out x) ]) × NameOk (lastBegin root (values rs)) x)
        → Dec (instantOf k ≡ frame) → InstEmit.instant x ≡ nameOf k
@@ -393,7 +391,7 @@ carried-named o fin {k} xk c = trans (cong instantOf (carried-name o fin xk c)) 
 
 -- The subscribe mark is the frame's, named for the root.
 sub-named : ∀ {A} (o : SObs [] A) (fin : FiniteInstants (plain o)) {k n} → elaborated o k (out (instEmit (mark Marks.subscribed) n)) → instantOf n ≡ instantOf k
-sub-named {A} o fin {k} {n} xk = at (stamp-at o xk)
+sub-named {A} o fin {k} {n} xk = at (stamp-at o fin xk)
   where
     at : (Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , out (instEmit (mark Marks.subscribed) n)) ])
                      × NameOk (lastBegin root (values rs)) (instEmit {A = A} (mark Marks.subscribed) n))

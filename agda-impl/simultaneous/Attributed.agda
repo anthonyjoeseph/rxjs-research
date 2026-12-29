@@ -48,7 +48,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Before; Left; Exits; Over; Spent)
-open import simultaneous.Listing using (Listing)
+open import simultaneous.Finite using (Listing; listing-few)
 open Equivalence using (to; from)
 open import simultaneous.Attribution using (Live; Single; V; vrow; Shown; Carried; Match; Every; One; Reads)
 
@@ -159,20 +159,9 @@ module Past {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t
   ...     | inj₁ c  = inj₁ c
   ...     | inj₂ absent = inj₂ λ { (here refl) tc → ne (func tk tc) ; (there m) tc → absent m tc }
 
-  -- Past a row with finitely many rows before it, finitely many.
-  bound : ∀ {l} ks → Few t l → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → Few t (top l ks ⊕ [ ix 0 ])
-  bound {l} ks (fs , few) after = fs ++ l ∷ ks , cover
-    where
-      cover : ∀ {r e} → t r e → r ≺ (top l ks ⊕ [ ix 0 ]) → r ∈ fs ++ l ∷ ks
-      cover {r} tr _ with T? (r <ᵖ l)
-      ... | yes rl = ∈-++⁺ˡ (few tr rl)
-      ... | no lr with ≼-split {l} {r} lr
-      ...   | inj₁ lr′ = ∈-++⁺ʳ fs (there (after tr lr′))
-      ...   | inj₂ refl = ∈-++⁺ʳ fs (here refl)
-
-  -- So the run ends or it does not past the row.
-  ends? : ∀ {l} ks → Few t l → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → (Σ Pos λ c → t c end) ⊎ (∀ {c} → t c end → l ≺ c → ⊥)
-  ends? {l} ks fl after with listing (bound ks fl after)
+  -- Past a row with finitely many rows after it, the run ends or it does not.
+  ends? : ∀ {l} ks → (∀ {r e} → t r e → l ≺ r → r ∈ ks) → (Σ Pos λ c → t c end) ⊎ (∀ {c} → t c end → l ≺ c → ⊥)
+  ends? {l} ks after with listing (top l ks ⊕ [ ix 0 ])
   ... | ks′ , has , back with hunt ks′ (λ m → proj₂ (back m))
   ...   | inj₁ c  = inj₁ c
   ...   | inj₂ absent = inj₂ λ {c} tc lc →
@@ -188,7 +177,7 @@ module Past {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t
 module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSet A} {u : EmissionSet X}
                   (funcT : ∀ {y e e′} → t y e → t y e′ → e ≡ e′) (funcU : ∀ {y e e′} → u y e → u y e′ → e ≡ e′)
                   (seenT : ∀ {k e} → t k e → Visible e → Seen t k e) (seenU : ∀ {l e} → u l e → Visible e → Seen u l e)
-                  (fewT : ∀ {k e} → t k e → Unpinned e → Few t k) (liveT′ : ∀ {k e} → t k e → Unpinned e → Live t k)
+                  (liveT′ : ∀ {k e} → t k e → Unpinned e → Live t k)
                   (listT : Listing t) (listU : Listing u)
                   (R : Attribution Every (One f) (Reads f) t u root root) where
   open Attribution R
@@ -418,7 +407,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
       ... | J , m , refl = proj₂ (proj₂ (fwd al lu fu (to iff m)))
 
       bwd′ : ∀ {I} → Before t k I → I ∈ mapWith is g
-      bwd′ b with bwd al (live-ut al) (fewT (proj₁ (proj₂ (img-row al))) (proj₂ (proj₂ (img-row al)))) b
+      bwd′ b with bwd al (live-ut al) (listing-few listT) b
       ... | J , bJ , lJ = subst (_∈ mapWith is g) (lands-fun (L (from iff bJ)) lJ) (∈-mapWith⁺ is g (from iff bJ))
 
   -- A value of `u` is ranked as the row it carries.
@@ -473,7 +462,7 @@ module Attributed {A X : Set} {f : X → List A} (sv : Single f) {t : EmissionSe
     exits-ut {k} {l} al ul tk (inj₁ (m , e , ((um , pu) , fu) , lm , inj₁ ne)) with place um pu fu
     ... | inj₁ ef = ⊥-elim (frame-least (subst (instantOf l ≺ⁱ_) ef (≺-instant l m lm (λ eq → ne (sym eq)))))
     ... | inj₂ (k₁ , l₁ , a₁ , el₁) with img-row a₁
-    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , fewT tk₁ up₁) , reflect al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
+    ...   | e₁ , tk₁ , up₁ = inj₁ (k₁ , e₁ , ((tk₁ , liveT′ tk₁ up₁) , listing-few listT) , reflect al a₁ (instant-≺ l l₁ lJ) , inj₁ ne₁)
       where
         lJ : instantOf l ≺ⁱ instantOf l₁
         lJ = subst (instantOf l ≺ⁱ_) (sym el₁) (≺-instant l m lm (λ eq → ne (sym eq)))

@@ -703,6 +703,9 @@ module CombLanes (Φ : FlatCtx) where
   lane-idle-own : ∀ {q a} → RO q (out a) → Idle (RV.Lane op q a)
   lane-idle-own = LI.lane-idle op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
+  lane-named-own : ∀ {q a} → RO q (out a) → ∀ {y n} → RV.Lane op q a y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  lane-named-own = LI.lane-named op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
+
   -- A lane's subscription, read off one of its rows.
   sub-at : ∀ {Q a y e} → RO Q (out a) → RV.Lane op Q a y e → Pos
   sub-at xo l = proj₁ (lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL

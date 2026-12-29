@@ -45,8 +45,7 @@ open import simultaneous.Readings using (stamped)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
-open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.CutLimit using (listed)
+open import simultaneous.HeldTop using (events-listed; elab-listed)
 open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
@@ -237,8 +236,8 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
 
     module EX = Enumerate {IE A} {A} {valuesOf} single-values {X} funcX
     module EE = Enumerate {A} {A} {[_]} svE {E} funcE
-    module RX = Reaching {IE A} {X} funcX (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) {q})
-    module RE = Reaching {A} {E} funcE (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) {q})
+    module RX = Reaching {IE A} {X} funcX (elab-listed o fin)
+    module RE = Reaching {A} {E} funcE (events-listed o fin)
     module NX = Nths (VX o)
     module NE = Nths (VE o)
 
@@ -302,7 +301,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
       let nx , lx = enum-snoc xs en
           k′ , ne , le = erase-x o fin nx lx
           rs₀ , mE = RE.reach (e-row (NE.nth-val ne)) le tt
-          rs′ , mr′ , eq = proj₁ (ranks-e o) mE
+          rs′ , mr′ , eq = proj₁ (ranks-e o fin) mE
           en′ : Enum [_] E 0 (picks [_] rs₀ ++ [ (k′ , a) ])
           en′ = subst (Enum [_] E 0) (picks-++ [_] rs₀ [ (k′ , out a) ]) (proj₁ (EE.run-enum mE))
           idx : length (picks [_] rs₀) ≡ length xs
@@ -323,7 +322,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
             → Σ _ λ rx → Met (ranked X) rx × length (picks valuesOf (unrank rx)) ≡ length (ys ++ [ (k′ , a) ])
         upto {k} nx lx (vrow {x = x} r fx) =
           let rs₀ , mX = RX.reach r lx tt
-              rx , mr , eq = proj₁ (ranks-x o) mX
+              rx , mr , eq = proj₁ (ranks-x o fin) mX
               tail : picks valuesOf [ (k , out x) ] ≡ [ (k , a) ]
               tail = trans (++-identityʳ (L.map (k ,_) (valuesOf x))) (cong (L.map (k ,_)) fx)
               en′ : Enum valuesOf X 0 (picks valuesOf rs₀ ++ [ (k , a) ])
@@ -341,7 +340,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   dir₁ {rx} {ov} mr cl = finish (snoc-view (picks valuesOf (unrank rx)))
     where
       ex : Enum valuesOf X 0 (picks valuesOf (unrank rx))
-      ex = proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o) {rx} mr))
+      ex = proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o fin) {rx} mr))
 
       sx : SEnum valuesOf X 0 (carried valuesOf rx)
       sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr ex
@@ -352,7 +351,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
         rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (core sx se len)) cl , proj₁ (core sx se len)
         where
           se : SEnum [_] E 0 (carried [_] rs′)
-          se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ (proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o) {rs′} mr′)))
+          se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ (proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o fin) {rs′} mr′)))
 
       finish : picks valuesOf (unrank rx) ≡ [] ⊎ Σ _ (λ xs → Σ _ λ p → picks valuesOf (unrank rx) ≡ xs ++ [ p ])
              → Σ _ λ rs′ → Met (ranked E) rs′ × Settles [_] E rs′ ov × stampedᴮ rx ≡ stampedᴰ rs′
@@ -369,7 +368,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
   dir₂ {rs′} {ov} mr′ cl = finish (snoc-view (picks [_] (unrank rs′)))
     where
       ee : Enum [_] E 0 (picks [_] (unrank rs′))
-      ee = proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o) {rs′} mr′))
+      ee = proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o fin) {rs′} mr′))
 
       se : SEnum [_] E 0 (carried [_] rs′)
       se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ ee
@@ -380,7 +379,7 @@ module Erasing {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) where
         rx , mr , closes-e ov {rx} {rs′} (proj₂ (core sx se len)) cl , sym (proj₁ (core sx se len))
         where
           sx : SEnum valuesOf X 0 (carried valuesOf rx)
-          sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr (proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o) {rx} mr)))
+          sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr (proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o fin) {rx} mr)))
 
       finish : picks [_] (unrank rs′) ≡ [] ⊎ Σ _ (λ ys → Σ _ λ p → picks [_] (unrank rs′) ≡ ys ++ [ p ])
              → Σ _ λ rx → Met (ranked X) rx × Closes valuesOf X rx ov × stampedᴰ rs′ ≡ stampedᴮ rx

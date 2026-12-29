@@ -4,10 +4,10 @@
 -- opened by a step's begin, and the step's closing row (a value step's
 -- over, a completion's end) lies in the begin's instant.  That row is
 -- not yet met: a met over would have shut the route, and the run has met
--- no end.  So whatever the run waits before lies between the begin and
--- that row, in the step's instant, under its name (`idle`).
+-- no end.  So it is still to come (`idle`).
 module simultaneous.ColdIdle where
 
+open import simultaneous.OpenRoute using (aft-or-in; rise; values-∈; run-has-ex)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
 import Data.List as L
@@ -40,36 +40,12 @@ open import simultaneous.ColdBegin using (same-≺)
 open import simultaneous.ColdEnd using (aft?)
 open import simultaneous.ColdClose using (cold-close)
 open import simultaneous.Instants using (btw)
-open import simultaneous.ColdRuns using (run-has-ex; after-in; values-∈; rise; B⁰; not-now; beg-name)
+open import simultaneous.ColdRuns using (after-in; B⁰; not-now; beg-name)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count; coldˢ)
 
 ------------------------------------------------------------------------
 -- Runs
-
--- The cursor past a run holding a row: a row of it, at or past that row.
-cur : ∀ {A} {t : EmissionSet A} {c} rs {q e} → Run t c rs → (q , e) ∈ rs
-    → Σ Pos λ c′ → cursor c rs ≡ just c′ × q ≼ c′ × Σ (Ev A) λ e′ → (c′ , e′) ∈ rs
-cur []                       []        ()
-cur ((q , e) ∷ [])           (_ ∷ [])  (here refl) = q , refl , ≼-refl {q} , e , here refl
-cur ((q , e) ∷ ((r , f) ∷ rs)) (_ ∷ run) (here refl) with cur ((r , f) ∷ rs) run (here refl)
-... | c′ , ec , rc , e′ , m = c′ , ec , ≺→≼ {q} {c′} (≺-≼-≺ {q} {r} {c′} (run-after run (here refl)) rc) , e′ , there m
-cur (_ ∷ rs)                 (_ ∷ run) (there i) with cur rs run i
-... | c′ , ec , rc , e′ , m = c′ , ec , rc , e′ , there m
-
--- A row of a run holding a row is past its cursor, or met.
-aft-or-in : ∀ {A} {t : EmissionSet A} {rs y e q eq} → Run t nothing rs → t y e → Visible e → (q , eq) ∈ rs
-          → After (cursor nothing rs) y ⊎ Σ (Ev A) λ e′ → (y , e′) ∈ rs
-aft-or-in {rs = rs} {y} mt x vi qm with cur rs mt qm
-... | c′ , ec , _ , _ , m with aft? c′ y
-...   | inj₁ h  = inj₁ (subst (λ z → After z y) (sym ec) h)
-...   | inj₂ yc = inj₂ (run-has-ex mt x vi tt yc m)
-
--- Past a met row and before a row of its instant, only that instant.
-mid : ∀ q c w y → q ≼ c → c ≺ w → w ≼ y → instant q ≡ instant y → instant w ≡ instant q
-mid q c w y qc cw wy eq with ≼-split {w} {y} wy
-... | inj₂ refl = sym eq
-... | inj₁ wy′  = btw q w y (≼-≺-≺ {q} {c} {w} qc cw) wy′ eq
 
 -- Past an over, a route open was begun after it.
 reopen : ∀ {A} (a : List (Pos × Ev (IE A))) {y m b n k} → cnt (a ++ (y , out (instEmit (mark over) m)) ∷ b) ≡ (n , suc k)
@@ -108,37 +84,31 @@ module Idles {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t
   at-end (step-over _)  ()
   at-end (step-end _)   refl f = refl
 
-  -- What the run waits before, past a met row and before an unmet row of its instant, is of that instant.
-  near : ∀ {rs q eq w y} → Met t rs → (q , eq) ∈ rs → After (cursor nothing rs) w → w ≼ y → instant q ≡ instant y
-       → nm (instant q ∙ []) ≡ nameOf w
-  near {rs} {q} {_} {w} {y} mt qm aw wy iy with cur rs mt qm
-  ... | c′ , ec , qc , _ = cong (λ z → nm (z ∙ [])) (sym (mid q c′ w y qc (subst (λ z → After z w) ec aw) wy iy))
-
   idle : Idle t
-  idle {rs} mt ne {w} aw low with cnt rs in ec
-  ... | (n , zero)  = inj₁ refl
+  idle {rs} mt ne nz no with cnt rs in ec
+  ... | (n , zero)  = nz refl
   ... | (n , suc k) with rise r₀ (values rs) ec
   ...   | inj₂ (_ , ())
   ...   | inj₁ bi with values-∈ rs bi
   ...     | q , qm with row (proj₁ (run-row mt qm)) (proj₂ (run-row mt qm))
   ...       | step-begin {T} {e} {l} fK with close (proj₁ (run-row mt qm))
-  ...         | inj₂ (refl , xe) with aft-or-in mt xe tt qm
-  ...           | inj₁ ay = inj₂ (near {y = cascade T e last ∙ (ix 1 ∷ last ∷ [])} mt qm aw (low xe tt ay) refl)
+  ...         | inj₂ (refl , xe) with aft-or-in mt xe tt
+  ...           | inj₁ ay = no (_ , end , xe , tt , ay , refl)
   ...           | inj₂ (e′ , ym) =
-    ⊥-elim (ne (subst (λ z → (_ , z) ∈ rs) (at-end (row (proj₁ (run-row mt ym)) (proj₂ (run-row mt ym))) refl fK) ym))
-  idle {rs} mt ne {w} aw low | (n , suc k) | inj₁ bi | q , qm | step-begin {T} {e} {l} fK | inj₁ (i , refl , xo)
-    with aft-or-in mt xo tt qm
-  ... | inj₁ ay = inj₂ (near {y = cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])} mt qm aw (low xo tt ay) refl)
+    ne (subst (λ z → (_ , z) ∈ rs) (at-end (row (proj₁ (run-row mt ym)) (proj₂ (run-row mt ym))) refl fK) ym)
+  idle {rs} mt ne nz no | (n , suc k) | inj₁ bi | q , qm | step-begin {T} {e} {l} fK | inj₁ (i , refl , xo)
+    with aft-or-in mt xo tt
+  ... | inj₁ ay = no (_ , _ , xo , tt , ay , refl)
   ... | inj₂ (e′ , ym) with at-over (row (proj₁ (run-row mt ym)) (proj₂ (run-row mt ym))) refl fK
   ...   | refl with ∈-∃++ ym
   ...     | a , b , refl with values-∈ b (reopen a ec)
   ...       | q′ , qm′ with beg-name (row (proj₁ (run-row mt (∈-++⁺ʳ a (there qm′)))) (proj₂ (run-row mt (∈-++⁺ʳ a (there qm′)))))
-  ...         | K′ , refl , eqK , _ = ⊥-elim (
+  ...         | K′ , refl , eqK , _ =
     ≺-absurd {B⁰ K′} {cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])}
       (subst (λ z → B⁰ z ≺ (cascade T e (ix i) ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ [])))
              (trans (sym (nm-inst (cascade T e (ix i)))) (trans (cong instant eqK) (nm-inst K′)))
              (same-≺ (cascade T e (ix i)) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ []) tt))
-      (after-in a mt qm′))
+      (after-in a mt qm′)
 
 ------------------------------------------------------------------------
 -- The cold
