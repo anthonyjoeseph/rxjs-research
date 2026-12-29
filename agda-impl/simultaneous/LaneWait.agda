@@ -8,6 +8,7 @@
 -- wait is cut in the scan too.
 module simultaneous.LaneWait where
 
+open import simultaneous.OpenRoute using (waits)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)

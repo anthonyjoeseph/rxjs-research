@@ -34,7 +34,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Reach; Dep; Work; Den; enter; ⟦_⟧; _≺_; _≼_;
   at-out; on-out; at-skip; on-skip; module Merge)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
-open import denotation.Laws.Modulus using (≼-split; ≼-or-≻)
+open import denotation.Laws.Modulus using (≼-split)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-up; world-after)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)

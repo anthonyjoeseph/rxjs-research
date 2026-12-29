@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≢_; _≡_; refl; sym
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable using (decidable-stable)
 
-open import denotation.Position using (frame; cascade; last; _≟ⁱ_; lt; isLt; lexi; Instant; Pos; _∙_; _≟ᵖ_; instant; root)
+open import denotation.Position using (frame; cascade; last; lt; isLt; lexi; Instant; Pos; _∙_; _≟ᵖ_; instant; root)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
@@ -37,7 +37,7 @@ open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; sto
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.Routed using (Held; Idle; ToCome; cnt; nm; nameOf; name-inst)
+open import simultaneous.Routed using (Held; Idle; cnt; nm; nameOf; name-inst)
 open import simultaneous.Instants using (btw)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (run-tail; run-after; run-row)
@@ -186,14 +186,12 @@ module _ {A : Set} {t : EmissionSet (IE A)} (named : ∀ {y n} → t y (out (ins
   ... | no nz = inj₂ (decidable-stable (proj₁ (cnt rs) ≟ᵖ nameOf w) λ ng → idle mt ne nz λ (y , e , ty , vy , ay , ny) →
     ng (sym (settle mt nz {w} {y} (λ {k} m → ≺→≼ {k} {w} (run-below mt aw m)) (lw ty vy ay) ny)))
 
-held-waits : ∀ {A} {t : EmissionSet (IE A)} {cs} → Held t cs → ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → ∀ {w}
-           → After (cursor nothing rs) w → (∀ {y e} → t y e → Visible e → After (cursor nothing rs) y → w ≼ y)
-           → proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
-held-waits H = waits (Held.named H) (Held.idle H)
+  -- AT A ROW, THE RUN MET BEFORE IT IS IDLE: its count holds no route, or
+  -- routes of the row's instant.
+  at-row : Idle t → ∀ r₁ {y e} → Met t (r₁ ++ [ (y , e) ]) → proj₂ (cnt r₁) ≡ 0 ⊎ proj₁ (cnt r₁) ≡ nameOf y
+  at-row idle r₁ m with run-tail r₁ m
+  ... | (_ , _ , ac , lst) ∷ [] = waits idle (run-prefix r₁ m) (pre-noend r₁ m) ac lst
 
--- AT A ROW, THE RUN MET BEFORE IT IS IDLE: its count holds no route, or
--- routes of the row's instant.
 idle-row : ∀ {A} {t : EmissionSet (IE A)} {cs} → Held t cs → ∀ r₁ {y e} → Met t (r₁ ++ [ (y , e) ])
          → proj₂ (cnt r₁) ≡ 0 ⊎ proj₁ (cnt r₁) ≡ nameOf y
-idle-row H r₁ m with run-tail r₁ m
-... | (_ , _ , ac , lst) ∷ [] = held-waits H (run-prefix r₁ m) (pre-noend r₁ m) ac lst
+idle-row H = at-row (Held.named H) (Held.idle H)

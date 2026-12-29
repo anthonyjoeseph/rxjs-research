@@ -17,7 +17,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
@@ -34,8 +34,6 @@ open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relabel using (Same; ev-out; same-mark; same-value; RowsAt; _∷ᵃ_; []ᵃ; cntAt; splitAt; headAt; memAt; carried-same)
 open import simultaneous.HeldTake using (module TakeBack; ++-split′)
 open import simultaneous.Project using (run-prefix)
-open import simultaneous.Layers using (run-tail)
-open import simultaneous.LiveRuns using (pre-noend)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 

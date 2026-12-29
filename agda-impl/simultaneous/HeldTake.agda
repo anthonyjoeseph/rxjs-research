@@ -31,7 +31,6 @@ open import Data.Nat using (ℕ; suc) renaming (_≟_ to _≟ⁿ_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′; _⊎_; inj₁; inj₂) renaming (map to ⊎-map)
 open import Relation.Nullary using (¬_)
-open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
@@ -39,10 +38,10 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; enter; module Op; module TakeWhile; Unpinned;
   Seen; Few; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; Least; cursor)
-open import denotation.Laws.Modulus using (T-not; few-ind; reach-few; entered-reach; ≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans;
-  ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (T-not; few-ind; reach-few; entered-reach; ≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-or-≻;
+  ≼-split; ≺-ext)
 open import denotation.Laws.Worlds using (InvD; InvAt; _⊑_; ⊑-trans; ⊑-inside; inside-⊑)
-open import adequacy.SubOne using (take-reach; below-or-under)
+open import adequacy.SubOne using (take-reach)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (rootOf)
@@ -229,14 +228,6 @@ sync-ext {c} {y} zs (ins , rt) =
 
 ex-ext : ∀ {cs y} zs → Ex cs y → Ex cs (y ⊕ zs)
 ex-ext {y = y} zs = any-map (λ {c} → sync-ext {c} {y} zs)
-
--- Past a position and at or before its last child: under it.
-under-of : ∀ {f w} → f ≺ w → w ≼ (f ⊕ [ last ]) → nameOf w ≡ nameOf f
-under-of {f} {w} fw wl with ≼-split {w} {f ⊕ [ last ]} wl
-... | inj₂ refl = name-ext f [ last ]
-... | inj₁ lt with below-or-under w f last lt
-...   | inj₁ wf                = ⊥-elim (wf fw)
-...   | inj₂ (l′ , ls , refl) = name-ext f (l′ ∷ ls)
 
 ------------------------------------------------------------------------
 -- Held through a take

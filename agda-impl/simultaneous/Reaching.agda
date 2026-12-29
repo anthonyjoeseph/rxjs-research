@@ -20,7 +20,7 @@ open import Relation.Nullary using (Dec; yes; no)
 
 open import denotation.Position using (Pos; root; _<ᵖ_; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; ⟦_⟧)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; Visible; _∷_; [])
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; few-ind)
@@ -34,10 +34,6 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.Reach using (module Reached)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
-
-visible-unpinned : ∀ {A} {e : Ev A} → Visible e → Unpinned e
-visible-unpinned {e = out _} _ = tt
-visible-unpinned {e = end}   _ = tt
 
 module Reaching {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e → t y e′ → e ≡ e′)
                 (listing : Listing t) where

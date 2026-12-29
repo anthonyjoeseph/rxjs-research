@@ -7,7 +7,7 @@ open import Data.Empty using (⊥)
 open import Data.List using ([]; _∷_; [_])
 open import Relation.Binary.PropositionalEquality using (_≡_; trans; subst)
 
-open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
+open import denotation.Position using (ix; _⊕_; _≟ᵖ_)
 open import denotation.EmissionSet using (Den; end; _≺_; _≼_)
 open import denotation.Events using (<ᵖ-apart)
 open import denotation.Read using (Visible)

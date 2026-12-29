@@ -6,21 +6,15 @@
 module simultaneous.ProperIdle where
 
 open import Data.List using ([]; _∷_)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just; nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Empty using (⊥)
-open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
+open import Data.Product using (_,_; proj₂)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import denotation.Events using (Timeline; fresh)
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.EmissionSet using (Ev; end; EmissionSet; Proper; Few; Silent; _≺_)
-open import denotation.Read using (Run; Visible; cursor; loud)
+open import denotation.EmissionSet using (end; EmissionSet; Proper; Few; Silent; _≺_)
+open import denotation.Read using (Run; Visible; loud)
 import denotation.Read as R
-open import denotation.Laws.Modulus using (≺-trans; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-trans)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Routed using (Idle)
 

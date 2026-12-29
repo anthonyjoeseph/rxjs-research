@@ -7,7 +7,8 @@
 -- past it, which `Held.idle` refutes.
 module simultaneous.Holding where
 
-open import Data.Bool using (Bool; true; false; T)
+open import simultaneous.OpenRoute using (idle-row; beyond-other; beyond)
+open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 import Data.List as L
@@ -24,18 +25,18 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 import Data.Sum
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
-open import Data.Nat using (ℕ; suc; s≤s; _≟_)
+open import Data.Nat using (suc; _≟_)
 import Data.List.Relation.Binary.Pointwise as Pointwise
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans; subst; subst₂)
 
 open import Tree using (scan)
-open import denotation.Position using (Path; Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
+open import denotation.Position using (Path; Pos; root; frame; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
+open import denotation.Laws.Modulus using (≼-or-≻; ≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
 open import denotation.Laws.Instants using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
@@ -64,10 +65,7 @@ open import simultaneous.Batcher using (released; after; released-++; stamped-pr
   closed-snoc)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
-open import Data.Nat using (_+_; _<_)
-open import Data.Nat.Properties using (m≤m+n; m≤n+m; <-irrefl)
-open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isLt; lexi)
-open import denotation.Simultaneity using (ℕ-lt)
+open import denotation.Position using (_≟ⁱ_)
 open import simultaneous.Routed using (Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; c-stop; c-over; c-done; name-inst)
 open import simultaneous.Protocol using (Async; stamps-at; NameOk; sub-one)
 open import simultaneous.Closing using (last-at; Releases; now; wait; one≢[]; released-pending; after-++; row-of; split-at;
@@ -283,7 +281,7 @@ module Past {A : Set} (o : SObs [] A) (fin : FiniteInstants (plain o)) {rx q} (m
 
   -- Past the burst, the reader has a row to come in `q`'s instant.
   comes : Late true → (∀ {y e} → X y e → Visible e → After (cursor nothing r) y → instantOf y ≡ instantOf q → ⊥) → ⊥
-  comes lte no = Held.idle (held o fin) mr no-end (routed lte) λ (y , e , xy , vy , ay , ny) → no xy vy ay (name-inst {y} {q} (trans ny cnt-name))
+  comes lte nil = Held.idle (held o fin) mr no-end (routed lte) λ (y , e , xy , vy , ay , ny) → nil xy vy ay (name-inst {y} {q} (trans ny cnt-name))
 
   -- In the burst, `q` is the frame's.
   q-frame : Late false → instantOf q ≡ frame

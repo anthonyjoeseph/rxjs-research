@@ -16,6 +16,7 @@ open import Data.List using (List; []; _∷_; [_]; filter) renaming (map to mapL
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻; ∈-filter⁺; ∈-filter⁻)
 open import Data.List.Relation.Unary.All using ([])
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ; _+_; s≤s)
 import Data.Nat.Properties as ℕP
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -25,8 +26,8 @@ open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import Tree using (Obs; cold)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; tick; _⊕_)
+open import Tree using (Obs; cold; of; connected)
+open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; tick)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Few; _≺_; enter; ⟦_⟧; at-out; on-out; at-skip; on-skip)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼)
@@ -35,6 +36,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
 open import quickcheck.Tabled.Exact using ([])
+open import simultaneous.InstEmit using (completed)
 open import simultaneous.Listing using (listC-ok; listC-exact)
 open import simultaneous.ListTR using (of2; o₀; o₁)
 open import simultaneous.Overrun using (Over; After; outer; lane; source; body)
@@ -44,7 +46,7 @@ open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableTop using (core₀)
 
 open Equivalence using (to)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; wrapped; batchSimultaneous)
+open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; concatˢ; marked; wrapped; batchSimultaneous)
 
 ------------------------------------------------------------------------
 -- Listed rows
@@ -110,7 +112,7 @@ private
   ... | o₁ = ⊥-elim (lone-over n _ v)
   ... | o₀ with v
   ...   | source w = w
-  ...   | body _ w = ⊥-elim (still (3 + n) n _ _ _ (tt , λ { true → tt ; false → tt }) w)
+  ...   | body _ w = ⊥-elim (still (3 + n) n (concatˢ (connected (here refl)) (of (marked completed ∷ []))) _ _ (tt , λ { true → tt ; false → tt }) w)
 
 wrapped-finite : ∀ {A} (s : Obs Timeline [] (IE A)) → Finite s core₀ → Finite (wrapped s) root
 wrapped-finite s fin T = proj₁ (fin T) , λ v → proj₂ (fin T) (wrap-over (proj₁ (fin T)) s v)

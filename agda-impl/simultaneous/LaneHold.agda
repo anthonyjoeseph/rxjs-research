@@ -39,7 +39,8 @@ open import simultaneous.Routed using (Ex; Sync; Carried; cnt; nameOf; nm)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.Layers using (run-tail; run-after) renaming (run-row to run-row∈)
-open import simultaneous.Counts using (Counts; pre; idle-row)
+open import simultaneous.Counts using (Counts; pre)
+open import simultaneous.OpenRoute using (at-row)
 open import simultaneous.LaneEpoch using (module Lanes)
 open import simultaneous.LaneFloor using (module Floor)
 open import simultaneous.FlatLanes using (Tg)
@@ -141,7 +142,7 @@ module LaneHold (Φ : FlatCtx) where
       0≢suc ()
 
       name : proj₁ (cnt (lane-rows oc)) ≡ nameOf y
-      name with idle-row (lane-idle-own xo) (lane-rows oc) rn
+      name with at-row (lane-named-own xo) (lane-idle-own xo) (lane-rows oc) rn
       ... | inj₂ e = e
       ... | inj₁ z = ⊥-elim (0≢suc (trans (sym z) (proj₂ (lane-exact xo rn (lane-rows oc) [] refl))))
 

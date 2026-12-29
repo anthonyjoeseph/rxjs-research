@@ -14,7 +14,7 @@ module simultaneous.TopRows where
 
 open import Data.Bool using (true; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using () renaming (here to hd; there to tl)
@@ -32,7 +32,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
   module Merge; module Connecting; module Scan)
 open import denotation.Read using (Run; _∷_; Visible) renaming ([] to []ʳ)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-ext; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW; step; timer; join; _⊑_; ok-step; ⊑-trans; ⊕-identityʳ)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)

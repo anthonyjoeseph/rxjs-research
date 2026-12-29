@@ -6,6 +6,7 @@
 module simultaneous.HeldReal where
 
 
+open import simultaneous.OpenRoute using (settle)
 open import simultaneous.CutEnv using (few; fin-ev; of-ok)
 open import simultaneous.FlatCtx using (FlatCtx)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -39,7 +40,7 @@ open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (tt)
 open import simultaneous.FlatPark using (past-park)
 open import simultaneous.ScanLive using (live-last; holds-at; LastIn)
-open import simultaneous.LiveRuns using (pre-noend)
+open import simultaneous.LiveRuns using (run-below; pre-noend)
 open import simultaneous.FlatHeld using (LD; Thru; thru-head; held-onset; onset-why; queue-free; bounded?; finished-from; thru-split; past-dead; start-dead;
   burst-clears; find-ld; past-app)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -449,12 +450,13 @@ module CombReal (Φ : FlatCtx) where
         past-w : ∀ {y} → w ≼ y → nameOf y ≡ proj₁ (cnt rs) → ⊥
         past-w {y} wy ny = ng (trans (sym (settle (λ y → Held.named H₁ (proj₁ y)) mr nz′ {w} {y} (λ {k} i → ≺→≼ {k} {w} (run-below mr af i)) wy ny)) (named-at OS.J wq))
         come : ∀ {y} e → σ₁ y e → Visible e → After (cursor nothing rs) y → nameOf y ≡ proj₁ (cnt rs) → ⊥
-        come {y} (out _) ry _ ay ny = past-w {y} (outl ry ay) ny
-        come {y} end     ry _ ay ny =
-          [ (λ wy → past-w {y} wy ny)
-          , (λ yw → ng (trans (sym ny) (outer-end-at rx₁ {y = y} mt ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz))) ]′ (≼-or-≻ w y)
-        come skip    _ () _ _
-        come (pin _) _ () _ _
+        come {y} = λ where
+          (out _) ry _ ay ny → past-w {y} (outl ry ay) ny
+          end     ry _ ay ny →
+            [ (λ wy → past-w {y} wy ny)
+            , (λ yw → ng (trans (sym ny) (outer-end-at rx₁ {y = y} mt ry (≺-≼-≺ {y} {w} {q} yw (next-≼ OS.J wq)) nz))) ]′ (≼-or-≻ w y)
+          skip    _ () _ _
+          (pin _) _ () _ _
     in outer-idle mr (λ i → bproj-end pr i) nz′ λ (y , e , ry , vy , ay , ny) → come e ry vy ay ny))
 
   -- A lane's mark, as the scan's source shows it.

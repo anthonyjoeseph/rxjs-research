@@ -7,7 +7,7 @@
 -- the merge is idle up to that cut (`TakeIdle`).
 module simultaneous.LaneIdle where
 
-open import simultaneous.OpenRoute using (mid)
+open import simultaneous.OpenRoute using (at-row)
 open import simultaneous.CutEnv using (few; fin-ev; full; fin-join)
 open import Data.Bool using (true; false; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -24,24 +24,23 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (tt)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
-open import Relation.Nullary using (¬_; yes; no)
-open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; flatMap; takeWhile)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; instant; _⊕_)
+open import denotation.Position using (_∙_; Pos; root; _≟ᵖ_; ix; instant; _⊕_)
 open import denotation.Events using (Timeline; fresh; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; out; end; pin; Few; _≺_; _≼_; After; shown;
   module Op; module Bounded; Ended)
-open import denotation.Laws.Modulus using (≼-split; ≼-refl; ≼-antisym)
+open import denotation.Laws.Modulus using (≼-split; ≼-antisym)
 open import denotation.Read using ([]; _∷_; Run)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Hots; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd; begin)
 open import simultaneous.Relations using (Met)
-open import simultaneous.Routed using (exI-root; Held; Early; Idle; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end;
+open import simultaneous.Routed using (nm; exI-root; Held; Early; Idle; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end;
   cnt; nameOf)
-open import simultaneous.Counts using (idle-row; Counts; module Alike; counts-held; counts-at; module TakeCounts)
+open import simultaneous.Counts using (Counts; module Alike; counts-held; counts-at; module TakeCounts)
 open import simultaneous.HeldTake using (name-ext; sync-ext; ex-ext)
 open import simultaneous.HeldDefer using (sync-up)
 open import simultaneous.RealView using (lane-at)
@@ -315,8 +314,8 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
 
     -- THE SHARE IS IDLE, where its program runs: its values end no lane.
     sh-idle : Idle Sh
-    sh-idle mt ne nz no = ST.idle (proj₁ prog-runs) (proj₂ prog-runs) mt ne nz
-      [ no , (λ (_ , _ , x , nk , _) → notT _ nk (pu a (proj₁ prog-runs) (sh-vis (proj₂ prog-runs) x))) ]′
+    sh-idle mt ne nz nof = ST.idle (proj₁ prog-runs) (proj₂ prog-runs) mt ne nz
+      [ nof , (λ (_ , _ , x , nk , _) → notT _ nk (pu a (proj₁ prog-runs) (sh-vis (proj₂ prog-runs) x))) ]′
 
     -- The reading's end is the share's, moved.
     rd-end : ∀ {c} → HR.Rd c end → Σ Pos λ E → Sh E end × instant c ≡ instant E
@@ -329,7 +328,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
     rows-late : ∀ {c} → HR.Rd c end → ¬ ¬ ((Σ Pos λ E → Mg E end × nameOf E ≡ nameOf c) ⊎ Failing undone Mg (nameOf c))
     rows-late {c} rc k with rd-end rc
     ... | E , se , ic = share-done se λ (f′ , v , x , nk , if) →
-      k (inj₂ (f′ ⊕ [ ix 0 ] , v , x , nk , cong (λ i → nm (i ∙ [])) (trans (instant-⊕ f′ [ ix 0 ]) (trans if (sym ic)))))
+      k (inj₂ (f′ , v , x , nk , cong (λ i → nm (i ∙ [])) (trans if (sym ic))))
 
     -- THE MERGE IS IDLE UP TO ITS `laneDone`.
     merged-idle : IdleTo undone Mg
@@ -729,7 +728,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
   named-sub : ∀ a s → Ok (Hots env₂) s → Fr s → Early s → ∀ {y n} → enter (fL a) s y (out (instEmit (mark begin) n)) → n ≡ nameOf y
   named-sub a s ok fs es {y} {n} r with Rows.TB.kind a s ok fs es (proj₁ (subst (λ d → enter d s y (out (instEmit (mark begin) n))) (ev-take m undone (merged a) env₂) r)) tt
   ... | Rows.TB.kept x _ _                  = Rows.mg-named a s ok fs es x
-  ... | Rows.TB.made _ nk _ (_ , refl , at0 _) = ⊥-elim nk
+  ... | Rows.TB.made _ nk _ (_ , refl , Rows.TB.at0 _) = ⊥-elim nk
 
   -- A LANE'S ROWS ARE ITS VALUE'S PAST ONE ADMISSIBLE, FRESH, EARLY
   -- SUBSCRIPTION, and those are all the lane's.
@@ -792,7 +791,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
       P = stable (Rows.ld-count a s ok fs es r₁ mt ns nx)
 
       name : proj₁ (cnt r₁) ≡ nameOf y
-      name = [ (λ z → ⊥-elim (zero≢suc (trans (sym z) (proj₂ P)))) , (λ eq → eq) ]′ (idle-row (idle-at a s ok fs es) r₁ mt)
+      name = [ (λ z → ⊥-elim (zero≢suc (trans (sym z) (proj₂ P)))) , (λ eq → eq) ]′ (at-row (named-sub a s ok fs es) (idle-at a s ok fs es) r₁ mt)
         where zero≢suc : ∀ {j} → 0 ≡ suc j → ⊥
               zero≢suc ()
 

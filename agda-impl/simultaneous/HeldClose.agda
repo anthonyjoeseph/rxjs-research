@@ -19,19 +19,18 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 
 open import Tree using (mergeᶠ)
-open import Data.Nat using (ℕ; zero; suc; _≟_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′; _⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
-open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Seen; Den; enter; Reach; Ended; at-out; on-out; at-end; _≺_; _≼_; module Op; module Bounded)
 open import denotation.Read using (Run; []; _∷_; Visible; After; Least; cursor)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-antisym; ≼-or-≻; ≼-split; ≺-ext; ≺-≼-≺; ≼-trans)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-antisym; ≼-split; ≺-ext)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -40,14 +39,12 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Routed using (nm; Shut; ShutEnd; Closes; cl-end; exI-ext; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
 open import simultaneous.HeldConnect using (rootOf-ext; early-inst; same-refl; rows-refl)
-open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; under-of; past-end)
+open import simultaneous.HeldTake using (++-split′; ex-ext; name-ext; past-end)
 open import simultaneous.HeldComb using (from-++)
-open import simultaneous.HeldHot using (em)
 open import simultaneous.HeldTrigger using (≺-part; start-0; module Two)
 open import simultaneous.CombSent using (of-two)
 open import simultaneous.Relabel using (held-same)
-open import simultaneous.Layers using (after-≺; run-tail; cursor-snoc)
-open import simultaneous.Project using (run-prefix)
+open import simultaneous.Layers using (after-≺; cursor-snoc)
 open import simultaneous.TakeKit using (ix<last)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -114,14 +111,8 @@ module CloseRuns {B : Set} (R : EmissionSet B) (mk₀ : B)
   c≺m : ∀ c → c ≺ mpos c
   c≺m c = ≺-trans {c} {hpos c} {mpos c} (c≺h c) (h≺m c)
 
-  f≺L : ∀ c → fpos c ≺ (c ⊕ [ last ])
-  f≺L c = subst (_≺ (c ⊕ [ last ])) (sym (⊕-assoc c [ ix 1 ] [ last ])) (≺-part c [ last ] [] refl)
-
   c≺f : ∀ c → c ≺ fpos c
   c≺f c = ≺-trans {c} {mpos c} {fpos c} (c≺m c) (m≺f c)
-
-  m≼L : ∀ c → mpos c ≼ (c ⊕ [ last ])
-  m≼L c = ≺→≼ {mpos c} {c ⊕ [ last ]} (≺-trans {mpos c} {fpos c} {c ⊕ [ last ]} (m≺f c) (f≺L c))
 
   uniq : ∀ {c c′} → R c end → R c′ end → c ≡ c′
   uniq y y′ = ≼-antisym (proper y y′) (proper y′ y)

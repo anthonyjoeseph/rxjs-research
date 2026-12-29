@@ -3,15 +3,15 @@
 -- A FINITE CUT, LISTED EXACTLY.  A program cut at `N` rows a leaf is
 -- finite, and its listing (`listC`, the oracle's `listT` with the cut
 -- leaves) is never cut short, so holds exactly its rows (`listC-exact`).
--- Where a run or a meaning agrees with a cut, its rows are listed too
--- (`simultaneous.CutLimit`, `simultaneous.OverrunAgree`).
+-- Where a meaning agrees with a cut, its rows are listed too
+-- (`simultaneous.Finite`).
 module simultaneous.Listing where
 
 open import Data.Bool using (Bool; true; false; _∨_; if_then_else_)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; _++_; [_]; length; applyUpTo; filter) renaming (map to mapL)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻; ∈-map⁺; ∈-map⁻; ∈-filter⁺; ∈-filter⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup) renaming (map to all-map)
 import Data.List.Relation.Unary.All.Properties as AllP
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -21,16 +21,14 @@ open import Data.Nat using (ℕ; zero; suc; _<_; z≤n; s≤s)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as Ev
 open import denotation.Events using (Events; Timeline; fixed; fresh; timelineAt; start; ofᴱ)
-open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
+open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.EmissionSet
-  using (out; skip; end; EmissionSet; _≺_; Few; InE; at-out; at-skip; at-end; on-out; on-skip; enter;
-  After; DenEnv; Spin; spin; Den; hot; coldAt; Rejoin)
-open import denotation.Laws.Modulus using (AgreeTo; ≺→≼; upto)
+  using (out; skip; end; EmissionSet; InE; at-out; at-skip; at-end; on-out; on-skip; enter; After;
+  DenEnv; Spin; spin; Den; hot; coldAt; Rejoin)
 open import denotation.Laws.ColdInv using (depth)
 open import denotation.Laws.Cut using (Deep; spinIx; capprox; Step; capprox-is)
 open import adequacy.Cursor using (JoinF)
@@ -45,17 +43,6 @@ open import quickcheck.Tabled.Exact.Scan using (scan-exact)
 open import quickcheck.Tabled.Exact.Switch using (switch-exact)
 open import quickcheck.Tabled.Exact.Exhaust using (exhaust-exact)
 open import quickcheck.Tabled.Exact.Bounded using (bounded-exact)
-
-------------------------------------------------------------------------
--- Listed rows
-
--- The rows before `q`, every one and nothing else.
-Listed : ∀ {A} → EmissionSet A → Pos → Set
-Listed t q = Σ (List Pos) λ ks → (∀ {k e} → t k e → k ≺ q → k ∈ ks) × (∀ {k} → k ∈ ks → k ≺ q × Σ _ (t k))
-
--- Wherever finitely many rows precede, they are listed.
-Listing : ∀ {A} → EmissionSet A → Set
-Listing t = ∀ {q} → Few t q → Listed t q
 
 ------------------------------------------------------------------------
 -- The cut leaves, listed
@@ -456,27 +443,3 @@ opaque
   listC-ok N n       (connected i)     u p = _ , refl , uncut-lookup u i
   listC-ok N zero    (defer l)         u p = _ , refl , refl
   listC-ok N (suc n) (defer l)         u p = bind-gets (listC-ok N n (Later.force l) u (p ⊕ [ ix 1 ])) λ b ub → _ , refl , ub
-
-------------------------------------------------------------------------
--- A reading's rows, listed
-
--- An exact table lists its rows before any position.
-listed-exact : ∀ {A} {L : Tb.Listed A} {t : EmissionSet A} → Exact L t → ∀ q → Listed t q
-listed-exact {L = L} {t} ex q = ks , cover , back
-  where
-    ks : List Pos
-    ks = filter (λ k → T? (k <ᵖ q)) (mapL proj₁ (rows L))
-
-    cover : ∀ {k e} → t k e → k ≺ q → k ∈ ks
-    cover x kq = ∈-filter⁺ (λ k → T? (k <ᵖ q)) (∈-map⁺ proj₁ (complete ex x)) kq
-
-    back : ∀ {k} → k ∈ ks → k ≺ q × Σ _ (t k)
-    back mk with ∈-filter⁻ (λ k → T? (k <ᵖ q)) {xs = mapL proj₁ (rows L)} mk
-    ... | mk′ , kq with ∈-map⁻ proj₁ mk′
-    ...   | (k , e) , mr , refl = kq , e , sound ex mr
-
--- Listed rows carry across an agreement up to the cut.
-listed-ag : ∀ {A} {t t′ : EmissionSet A} {q} → AgreeTo q t t′ → Listed t′ q → Listed t q
-listed-ag {q = q} ag (ks , cover , back) =
-  ks , (λ {k} x kq → cover (proj₁ (upto ag {k} (≺→≼ {k} {q} kq)) x) kq)
-     , λ {k} mk → proj₁ (back mk) , proj₁ (proj₂ (back mk)) , proj₂ (upto ag {k} (≺→≼ {k} {q} (proj₁ (back mk)))) (proj₂ (proj₂ (back mk)))
