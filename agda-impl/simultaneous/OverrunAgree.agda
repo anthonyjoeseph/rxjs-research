@@ -19,7 +19,6 @@ open import Data.Nat using (zero; suc; _<_; _≤_)
 import Data.Nat.Properties as ℕP
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (Obs; FlatOp; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
@@ -35,11 +34,10 @@ open import denotation.Laws.Connect using (module Apart) renaming (lawful to src
 open import denotation.Laws.ConnectNe using (proper-ag)
 open import denotation.Laws.Cut using (capprox; capprox-is; Step; inv-cut; spinN; spinN-inv)
 open import denotation.Laws.Join using (module Join; module BOk)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import quickcheck.Tabled.Exact using (EnvRel; []; _∷_; truncate-exact; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-exact)
 open import simultaneous.ListTR using (laneD; self-exact; tr-in; tr-out)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Overrun using (Over; After; Seat; outer; lane; source; body)
@@ -47,17 +45,16 @@ open import simultaneous.Overrun using (Over; After; Seat; outer; lane; source; 
 ------------------------------------------------------------------------
 -- A cut's own rows, listed and entered
 
-same-exact : ∀ {A Q} {l : Tb.Listed A} {t t′ : EmissionSet A} → Exact l t → Exact l t′ → AgreeTo Q t t′
+same-exact : ∀ {A Q} {l : Table A} {t t′ : EmissionSet A} → Exact l t → Exact l t′ → AgreeTo Q t t′
 same-exact e e′ = ⟨ (λ _ → (λ x → sound e′ (complete e x)) , (λ x → sound e (complete e′ x))) ⟩
 
-module _ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρC : DenEnv Γ} (ex : EnvRel ρL ρC) (uρ : UncutEnv ρL) {Q} where
+module _ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Table Γ} {ρC : DenEnv Γ} (ex : EnvRel ρL ρC) {Q} where
   listed-ag : ∀ p → AgreeTo Q (enter (capprox K n o ρC) p) (TR (listC K n o ρL p))
-  listed-ag p = ⟨ (λ _ → tr-out K n o ex uρ p , tr-in K n o ex uρ p) ⟩
+  listed-ag p = ⟨ (λ _ → tr-out K n o ex p , tr-in K n o ex p) ⟩
 
-module _ {Γ A B} K n (f : A → Obs Timeline Γ B) {ρL : All Tb.Listed Γ} {ρC : DenEnv Γ} (ex : EnvRel ρL ρC) (uρ : UncutEnv ρL) {Q} where
+module _ {Γ A B} K n (f : A → Obs Timeline Γ B) {ρL : All Table Γ} {ρC : DenEnv Γ} (ex : EnvRel ρL ρC) {Q} where
   lane-ag : ∀ a s → AgreeTo Q (enter (capprox K n (f a) ρC) s) (enter (laneD K n f ρL a) s)
-  lane-ag a s with listC-ok K n (f a) uρ s
-  ... | l , eq , ul = same-exact (listC-exact K n (f a) ex s eq ul) (truncate-exact (self-exact eq) ul)
+  lane-ag a s = same-exact (listC-exact K n (f a) ex s) (truncate-exact self-exact)
 
 ------------------------------------------------------------------------
 -- Scopes agreeing
@@ -120,19 +117,19 @@ module Body {Γ A Q H} {ρC ρD : DenEnv Γ} (S : Scope Q H ρC ρD) K n (s : Ob
 ------------------------------------------------------------------------
 -- The agreement
 
-agree : ∀ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρC ρD : DenEnv Γ} → EnvRel ρL ρC → UncutEnv ρL
+agree : ∀ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Table Γ} {ρC ρD : DenEnv Γ} → EnvRel ρL ρC
       → ∀ {Q H} → Scope Q H ρC ρD → ∀ p → Ok H p → After (Over K n o ρL p) (tick Q)
       → AgreeTo Q (enter (capprox K n o ρC) p) (enter (⟦ o ⟧ ρD) p)
 
 -- One former, over its parts.
-agree-step : ∀ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρC ρD : DenEnv Γ} → EnvRel ρL ρC → UncutEnv ρL
+agree-step : ∀ {Γ A} K n (o : Obs Timeline Γ A) {ρL : All Table Γ} {ρC ρD : DenEnv Γ} → EnvRel ρL ρC
            → ∀ {Q H} → Scope Q H ρC ρD → ∀ p → Ok H p → After (Over K n o ρL p) (tick Q)
            → AgreeTo Q (enter (Step K n o ρC) p) (enter (⟦ o ⟧ ρD) p)
 
-agree K n o {ρC = ρC} {ρD} ex u {Q} S p ok cl = subst (λ d → AgreeTo Q (enter d p) (enter (⟦ o ⟧ ρD) p)) (sym (capprox-is K n o ρC)) (agree-step K n o ex u S p ok cl)
+agree K n o {ρC = ρC} {ρD} ex {Q} S p ok cl = subst (λ d → AgreeTo Q (enter d p) (enter (⟦ o ⟧ ρD) p)) (sym (capprox-is K n o ρC)) (agree-step K n o ex S p ok cl)
 
 -- A flatMap's lanes, each where its outer subscribes it.
-module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρC ρD : DenEnv Γ} (ex : EnvRel ρL ρC) (u : UncutEnv ρL)
+module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρL : All Table Γ} {ρC ρD : DenEnv Γ} (ex : EnvRel ρL ρC)
              {Q H} (S : Scope Q H ρC ρD) p (ok : Ok H p) (cl : After (Over K n (flatMap op f s) ρL p) (tick Q)) where
   oC oD oL : EmissionSet A
   oC = enter (capprox K n s ρC) p
@@ -145,10 +142,10 @@ module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
   fL   = laneD K n f ρL
 
   ao : AgreeTo Q oC oD
-  ao = agree K n s ex u S p ok λ v → cl (outer v)
+  ao = agree K n s ex S p ok λ v → cl (outer v)
 
   al : ∀ {R} → AgreeTo R oC oL
-  al = listed-ag K n s ex u p
+  al = listed-ag K n s ex p
 
   Is : InvD H (capprox K n s ρC)
   Is = inv-cut K n s ρC (invC S)
@@ -160,46 +157,46 @@ module Lanes {Γ A B} K n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
   val-ok {q} x = ok-step q (ok-in ok (InvAt.world (Is p ok) x) (InvAt.real (Is p ok) x))
 
   at : ∀ {q a t} → Seat op fL oL q a t → Ok H t → AgreeTo Q (enter (fC a) t) (enter (fD a) t)
-  at {a = a} {t} st k = agree K n (f a) ex u S t k λ v → cl (lane st v)
+  at {a = a} {t} st k = agree K n (f a) ex S t k λ v → cl (lane st v)
 
   listed : ∀ {R} a t → AgreeTo R (enter (fC a) t) (enter (fL a) t)
-  listed a t = lane-ag K n f ex u a t
+  listed a t = lane-ag K n f ex a t
 
   oL← : ∀ {q e} → oC q e → oL q e
-  oL← = tr-out K n s ex u p
+  oL← = tr-out K n s ex p
 
-agree-step K n (cold (fixed m)) {ρL} ex u {Q} S p ok cl =
+agree-step K n (cold (fixed m)) {ρL} ex {Q} S p ok cl =
   trunc-to ⟨ (λ {y} yQ → proj₁ , λ x → x , ℕP.≰⇒> λ ge → ℕP.<-irrefl refl (ℕP.<-≤-trans (cl (_ , x , ge)) (tick-≼ {y} {Q} yQ))) ⟩
-agree-step K n (cold (fresh f))  ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
-agree-step K n empty             ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
-agree-step K n (of xs)           ex u S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
-agree-step K n (map f s)         ex u S p ok cl = trunc-to (map-ag f (agree K n s ex u S p ok cl))
-agree-step K n (scan f z s)      ex u S p ok cl = trunc-to (scan-ag f z (agree K n s ex u S p ok cl))
-agree-step K n (takeWhile i k s) ex u S p ok cl = trunc-to (take-ag i k (agree K n s ex u S p ok cl))
-agree-step K n (flatMap {A = A} {B} (mergeᶠ nothing) f s) ex u {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
+agree-step K n (cold (fresh f))  ex S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
+agree-step K n empty             ex S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
+agree-step K n (of xs)           ex S p ok cl = ⟨ (λ _ → (λ x → x) , (λ x → x)) ⟩
+agree-step K n (map f s)         ex S p ok cl = trunc-to (map-ag f (agree K n s ex S p ok cl))
+agree-step K n (scan f z s)      ex S p ok cl = trunc-to (scan-ag f z (agree K n s ex S p ok cl))
+agree-step K n (takeWhile i k s) ex S p ok cl = trunc-to (take-ag i k (agree K n s ex S p ok cl))
+agree-step K n (flatMap {A = A} {B} (mergeᶠ nothing) f s) ex {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
   where
-    module L = Lanes K n (mergeᶠ nothing) f s ex u S p ok cl
+    module L = Lanes K n (mergeᶠ nothing) f s ex S p ok cl
     open Join.MergeJ {A} {B} Q using (Lanes; lanes) renaming (agree to agreeʲ)
     lanesʲ : Lanes L.oC L.fC L.fD
     lanesʲ = lanes (λ x _ _ kQ _ → ag-down kQ (L.at (L.oL← x , refl) (L.val-ok x))) (λ {q} {a} {k} x _ _ kQ _ _ → upto (L.at (L.oL← x , refl) (L.val-ok x)) {k} kQ)
-agree-step K n (flatMap {A = A} {B} (mergeᶠ (just j)) f s) {ρC = ρC} ex u {Q} S p ok cl = trunc-to (BP.agree L.ao lanesʲ)
+agree-step K n (flatMap {A = A} {B} (mergeᶠ (just j)) f s) {ρC = ρC} ex {Q} S p ok cl = trunc-to (BP.agree L.ao lanesʲ)
   where
-    module L = Lanes K n (mergeᶠ (just j)) f s ex u S p ok cl
+    module L = Lanes K n (mergeᶠ (just j)) f s ex S p ok cl
     open Join.BoundedJ {A} {B} Q j using (Lanes; lanes; sub-to; stem-≼; module BP)
     open BOk {A} {B} j {g = L.fC} {d = capprox K n s ρC} L.Is L.If p ok using (sub-ok)
     laneL : Lanes L.oC L.fC L.fL
     laneL = lanes λ {_} {_} {t} {a} _ _ → L.listed a t
     lanesʲ : Lanes L.oC L.fC L.fD
     lanesʲ = lanes λ {i} {q} {t} sb tQ → L.at (i , sub-to L.al laneL (stem-≼ t tQ) sb) (sub-ok sb)
-agree-step K n (flatMap {A = A} {B} switchᶠ f s) ex u {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
+agree-step K n (flatMap {A = A} {B} switchᶠ f s) ex {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
   where
-    module L = Lanes K n switchᶠ f s ex u S p ok cl
+    module L = Lanes K n switchᶠ f s ex S p ok cl
     open Join.SwitchJ {A} {B} Q using (Lanes; lanes) renaming (agree to agreeʲ)
     lanesʲ : Lanes L.oC L.fC L.fD
     lanesʲ = lanes (λ x _ _ kQ _ → ag-down kQ (L.at (L.oL← x , refl) (L.val-ok x))) (λ {q} {a} {k} x _ _ kQ _ _ → upto (L.at (L.oL← x , refl) (L.val-ok x)) {k} kQ)
-agree-step K n (flatMap {A = A} {B} exhaustᶠ f s) ex u {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
+agree-step K n (flatMap {A = A} {B} exhaustᶠ f s) ex {Q} S p ok cl = trunc-to (agreeʲ L.ao lanesʲ)
   where
-    module L = Lanes K n exhaustᶠ f s ex u S p ok cl
+    module L = Lanes K n exhaustᶠ f s ex S p ok cl
     open Join.ExhaustJ {A} {B} Q using (Lanes; lanes; runs-to) renaming (agree to agreeʲ)
     laneL : Lanes L.oC L.fC L.fL
     laneL = lanes (λ {q} {a} _ _ _ _ _ → L.listed a (q ⊕ [ ix 1 ])) (λ {q} {a} {k} _ _ _ kQ _ _ → upto (L.listed {Q} a (q ⊕ [ ix 1 ])) {k} kQ)
@@ -209,19 +206,19 @@ agree-step K n (flatMap {A = A} {B} exhaustᶠ f s) ex u {Q} S p ok cl = trunc-t
     at {q} x r qQ = L.at (L.oL← x , run→ q qQ r , refl) (L.val-ok x)
     lanesʲ : Lanes L.oC L.fC L.fD
     lanesʲ = lanes (λ x r qQ kQ _ → ag-down kQ (at x r qQ)) (λ {q} {a} {k} x r qQ kQ _ _ → upto (at x r qQ) {k} kQ)
-agree-step K n (connect s b) {ρL} {ρC} ex u {Q} S p ok cl with listC-ok K n s u (p ⊕ [ ix 1 ])
-... | l , eq , ul = trunc-to (conn-ag p aσ (agree K n b env (ul , u) B.scope (p ⊕ [ ix 0 ]) B.ok₀ λ v → cl (body eq v)))
+agree-step K n (connect s b) {ρL} {ρC} ex {Q} S p ok cl =
+  trunc-to (conn-ag p aσ (agree K n b env B.scope (p ⊕ [ ix 0 ]) B.ok₀ λ v → cl (body v)))
   where
-    aσ = agree K n s ex u S (p ⊕ [ ix 1 ]) (ok-step p ok) λ v → cl (source v)
+    aσ = agree K n s ex S (p ⊕ [ ix 1 ]) (ok-step p ok) λ v → cl (source v)
     module B = Body S K n s p ok aσ
-    env : EnvRel (hotOf l ∷ ρL) (hot B.σC ∷ ρC)
-    env = (λ p′ → truncate-exact (rejoin-exact (proper-exact (listC-exact K n s ex (p ⊕ [ ix 1 ]) eq)) p′)) ∷ ex
-agree-step K n (connected i)     ex u S p ok cl = ag S i p
-agree-step K zero (defer l) {ρD = ρD} ex u {Q} S p ok cl =
+    env : EnvRel (proper (listC K n s ρL (p ⊕ [ ix 1 ])) ∷ ρL) (hot B.σC ∷ ρC)
+    env = (λ p′ → truncate-exact (rejoin-exact (proper-exact (listC-exact K n s ex (p ⊕ [ ix 1 ]))) p′)) ∷ ex
+agree-step K n (connected i)     ex S p ok cl = ag S i p
+agree-step K zero (defer l) {ρD = ρD} ex {Q} S p ok cl =
   ⟨ (λ {y} {e} yQ → (λ x → ⊥-elim (none Q p (spinN K) (spinN-inv K) ok (cl refl) {y} {e} x yQ))
                   , (λ x → ⊥-elim (none Q p (⟦ defer l ⟧ ρD) (inv-⟦⟧ (defer l) ρD (good S)) (ok-mono (hots S) ok) (cl refl) {y} {e} x yQ))) ⟩
-agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex u {Q} S p ok cl =
-  AgreeTo-trans (trunc-to (defer-ag p {capprox K n (Later.force l) ρC} {⟦ Later.force l ⟧ ρD} (agree K n (Later.force l) ex u S (p ⊕ [ ix 1 ]) (ok-step p ok) cl)))
+agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex {Q} S p ok cl =
+  AgreeTo-trans (trunc-to (defer-ag p {capprox K n (Later.force l) ρC} {⟦ Later.force l ⟧ ρD} (agree K n (Later.force l) ex S (p ⊕ [ ix 1 ]) (ok-step p ok) cl)))
                 ⟨ (λ _ → let (to , from) = defer-lim l ρD (good S) p (ok-mono (hots S) ok) in from , to) ⟩
 
 ------------------------------------------------------------------------
@@ -230,7 +227,7 @@ agree-step K (suc n) (defer l) {ρC = ρC} {ρD} ex u {Q} S p ok cl =
 -- A CUT IS THE PROGRAM UP TO ANY INSTANT IT DOES NOT OVERRUN BY.
 cut-ag : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {Q} → After (Over K n o [] p) (tick Q)
        → AgreeTo Q (enter (capprox K n o []) p) (enter (⟦ o ⟧ []) p)
-cut-ag K n o p ok {Q} cl = agree K n o [] tt scope p ok cl
+cut-ag K n o p ok {Q} cl = agree K n o [] scope p ok cl
   where
     scope : Scope Q (Hots []) [] []
     scope = record { invC = λ () ; good = λ () ; hots = λ () ; ag = λ () }
@@ -239,4 +236,4 @@ cut-ag K n o p ok {Q} cl = agree K n o [] tt scope p ok cl
 closed-cut : ∀ {A} K n (o : Obs Timeline [] A) p → Ok (Hots []) p → ∀ {T} → After (Over K n o [] p) T
            → ∀ {k e} → tick k ≤ T → (enter (⟦ o ⟧ []) p k e → TR (listC K n o [] p) k e) × (TR (listC K n o [] p) k e → enter (⟦ o ⟧ []) p k e)
 closed-cut K n o p ok cl {k} le =
-  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok {k} λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] tt p)) {k} (≼-refl {k})
+  upto (AgreeTo-trans (AgreeTo-sym (cut-ag K n o p ok {k} λ v → ℕP.≤-<-trans le (cl v))) (listed-ag K n o [] p)) {k} (≼-refl {k})

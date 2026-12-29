@@ -11,7 +11,6 @@ open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -24,7 +23,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-≺-≺; ticks)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-identityʳ)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.OwnRows using (Own)
@@ -32,8 +31,7 @@ open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt)
 open import simultaneous.TableDefer using (Deferred; defer-tab; tr-g→; tr-g←; module DeferTab)
-open import simultaneous.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot;
-  _⊕ˡ_)
+open import simultaneous.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot; _⊕ˡ_)
 open import simultaneous.PosDown using (down; before-lane; Aside)
 open import simultaneous.SibFair using (sib-fair)
 open import simultaneous.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair-ext; Good; good; there′; back; beyond; abroad; Seated;
@@ -42,7 +40,7 @@ open import simultaneous.TableEnv using (Rest; module RestAt; PutPast)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
-module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {Sp}
+module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} (p p* : Pos) {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {Sp}
   (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   module R  = Rel R
@@ -72,7 +70,7 @@ module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Po
     g-good : ∀ zs zs* → Good Ψ ρ N o o* (g ⊕ˡ zs) (g* ⊕ˡ zs*)
     g-good zs zs* = good (fair-ext zs zs* g-seen) (fair-dn zs zs* o-seen) (abroad (seat-dn (ix 0 ∷ zs) (ix 0 ∷ zs*) st))
 
-module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {Sp}
+module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} (p p* : Pos) {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {Sp}
   (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (S : Side (Deferred p P) p) (S* : Side (Deferred p* Q) p*) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where
 
   open Siblings p p* R Rs lk
@@ -240,6 +238,6 @@ module DeferRests {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : 
       lvl N {z} {z*} ct zp f (mk refl _ eq) = subst (Lvl z z* g) (sym eq) (down ct zp (proj₁ ct zp) [ ix 0 ] [ ix 0 ])
       lvl N {z} {z*} {k} ct zp f (bod x₀ eq) = subst (Lvl z z* k) (sym eq) (f x₀)
 
-defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (S : Side (Deferred p P) p) (S* : Side (Deferred p* Q) p*)
+defer-order : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (S : Side (Deferred p P) p) (S* : Side (Deferred p* Q) p*)
             → Rest Ψ ρ R → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (defer-tab p p* R S S*)
 defer-order p p* R S S* Rs lk = DeferRests.rest p p* R S S* Rs lk

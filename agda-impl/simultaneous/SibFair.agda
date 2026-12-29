@@ -24,7 +24,7 @@ open import denotation.Events using (<ᵖ-part; ix-<)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc; ⊑-≼; ⊕-injʳ; Ok; W⁼; here; step; plain-ix; leads; w-up; not-up)
 open import denotation.Position using (Label; ix; _⊕_)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TablePos using (asRow; Linked; linked-l; linked-r; Twin; twin-ext; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps)
 open import simultaneous.TableFair using (Seated; clears; free; roots; seat-at; seat-dn; seat-lanes; Fair; fair; fair-dn; lane-back; lane-same)
@@ -59,7 +59,7 @@ sib-apart {p = p} (rp , dj) {i} {j} ne w = leads dj (step here plain-ix) up (sib
     ...   | refl = ne refl
 
 -- The one seen from the other, any labels further down.
-sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N c c*} → Linked c c* → Seated Ψ ρ N c c*
+sib-fair : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N c c*} → Linked c c* → Seated Ψ ρ N c c*
          → ∀ {i j} → ¬ i ≡ j → ∀ (ys ys* : List Label)
          → Fair Ψ ρ N (c ⊕ [ ix i ] ⊕ˡ ys) (c* ⊕ [ ix i ] ⊕ˡ ys*) asRow (c ⊕ [ ix j ]) (c* ⊕ [ ix j ])
 sib-fair {c = c} {c*} lk st {i} {j} ne ys ys* =

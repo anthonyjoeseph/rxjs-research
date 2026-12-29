@@ -33,8 +33,7 @@ open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import Relation.Nullary using (yes; no)
 open import denotation.EmissionSet using (EmissionSet; Den; _≺_; out; skip; end; pin; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≼-or-≻; ≼-split)
-open import quickcheck.Tabled using (Row; Listed; mapM; values; rows; module BoundedL; module Order)
-open import quickcheck.Tabled.Exact.Base using (bind⁻)
+open import quickcheck.Tabled using (Table; Row; values; module BoundedL; module Order)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endIn; endsAt)
@@ -93,15 +92,11 @@ mutual
   there-of rs m = there (proj₁ (endIn-some rs m)) , cong (M.map there) (proj₂ (endIn-some rs m))
 
 -- A table's end is found.
-endsAt-some : ∀ {X : Set} {m : Maybe (Listed X)} {c} → TR m c end → Σ (TR m c end) λ x → endsAt m c ≡ just x
-endsAt-some {X} {c = c} (Lx , refl , r) = (Lx , refl , proj₁ E) , cong (M.map g) (proj₂ E)
-  where
-    E = endIn-some (rows Lx) r
-    g : (c , end) ∈ rows Lx → TR (just Lx) c end
-    g e = Lx , refl , e
+endsAt-some : ∀ {X : Set} {m : Table X} {c} → TR m c end → Σ (TR m c end) λ x → endsAt m c ≡ just x
+endsAt-some {m = m} = endIn-some m
 
-module LevelsRise {A B : Set} (n : ℕ) (ln : A → Pos → Maybe (Listed B)) (o : Listed A) where
-  open BoundedL n ln o using (Entry; entry; endsOf; levels)
+module LevelsRise {A B : Set} (n : ℕ) (ln : A → Pos → Table B) (o : Table A) where
+  open BoundedL (λ l → l) n ln o using (Entry; entry; endsOf; levels)
 
   private
     same : ∀ i (gs : List Entry) → All (λ y → i ≤ proj₁ y) (mapL (i ,_) gs)
@@ -113,12 +108,11 @@ module LevelsRise {A B : Set} (n : ℕ) (ln : A → Pos → Maybe (Listed B)) (o
     rise i (g ∷ gs) al r = ++⁺ (same i gs) (All.map (≤-trans (n≤1+n i)) al) , rise i gs al r
 
   -- The listing's levels rise from the first.
-  levels-rising : ∀ K i ess vs {G} → levels K i ess vs ≡ just G → All (λ y → i ≤ proj₁ y) G × Rising G
-  levels-rising zero    i ess vs refl = [] , tt
-  levels-rising (suc K) i ess vs e with bind⁻ {m = mapM (entry i ess) vs} e
-  ... | gs , _ , e′ with bind⁻ {m = levels K (suc i) (endsOf gs ∷ ess) (Order.after (values (rows o)) vs)} e′
-  ... | rest , er , refl =
-    let (al , r) = levels-rising K (suc i) (endsOf gs ∷ ess) (Order.after (values (rows o)) vs) er
+  levels-rising : ∀ K i ess vs → All (λ y → i ≤ proj₁ y) (levels K i ess vs) × Rising (levels K i ess vs)
+  levels-rising zero    i ess vs = [] , tt
+  levels-rising (suc K) i ess vs =
+    let gs       = mapL (entry i ess) vs
+        (al , r) = levels-rising K (suc i) (endsOf gs ∷ ess) (Order.after (values o) vs)
     in ++⁺ (same i gs) (All.map (≤-trans (n≤1+n i)) al) , rise i gs al r
 
 ------------------------------------------------------------------------

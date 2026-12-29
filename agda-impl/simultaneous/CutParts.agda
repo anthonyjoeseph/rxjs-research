@@ -8,43 +8,37 @@
 -- a listed table, truncated, holds the same rows.
 module simultaneous.CutParts where
 
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Empty using (⊥)
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Maybe.Properties using (just-injective)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (⊤)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (sym; subst)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining;
-  module Connecting; module ExhaustOn)
+open import denotation.EmissionSet using (EmissionSet; Den; coldAt; Ended; LaneOf; At; Superseded; module Joining; module Connecting;
+  module ExhaustOn)
 import denotation.EmissionSet as ES
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact using (conn-exact; truncate-exact)
-open import quickcheck.Tabled.Exact.Base using (Exactly; sound; complete; bind⁻)
-open import simultaneous.Listing using (listC; listC-is; listC-ok; UncutEnv; Uncut)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
+open import simultaneous.Listing using (listC; listC-is)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (self-exact; ent; laneD; merge-tr; sw-tr; ex-tr; bounded-tr)
-open import simultaneous.Cut using (Cut; srcL; bodyρ; bodyU)
+open import simultaneous.Cut using (Cut; srcL; bodyρ)
 open import simultaneous.JoinLanes using (module MergeJ; module JoinJ; module CcJ)
 
 ------------------------------------------------------------------------
 -- Tables
 
 private
-  tr-≡ : ∀ {X : Set} {m m′ : Maybe (Tb.Listed X)} → m ≡ m′ → ∀ {k e} → TR m k e → TR m′ k e
-  tr-≡ refl r = r
-
-  uncut-of : ∀ {X : Set} {m : Maybe (Tb.Listed X)} → Σ (Tb.Listed X) (λ x → m ≡ just x × Uncut x) → ∀ {l} → m ≡ just l → Uncut l
-  uncut-of (_ , refl , u) refl = u
-
   ended-map : ∀ {X : Set} {t t′ : EmissionSet X} → (∀ {k e} → t k e → t′ k e) → ∀ {c} → Ended t c → Ended t′ c
   ended-map f (c₀ , x , cc) = c₀ , f x , cc
 
@@ -131,7 +125,7 @@ module ConnCong {A B : Set} (p : Pos) {σ σ′ : EmissionSet A} {β β′ : Emi
 ------------------------------------------------------------------------
 -- A join's cut
 
-module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {N : ℕ} where
+module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Table Γ} p {N : ℕ} where
   private
     Lt Lc : Pos → A → EmissionSet B
     Lt = LaneOf (laneD (3 + N) n f (ρ N))
@@ -142,7 +136,7 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
     lt→ l = proj₁ (proj₁ l) , proj₂ l
 
     lt← : ∀ {q a k e} → Lc q a k e → Lt q a k e
-    lt← {q} {a} l = ent (3 + N) n (f a) (uρ N) (q ⊕ [ ix 1 ]) (proj₁ l) , proj₂ l
+    lt← {q} {a} l = ent (proj₁ l) , proj₂ l
 
   -- An exhaust runs the same values over either.
   ex-run→ : ∀ {q} → ExhaustOn.Run Lt (Cut n s ρ p N) q → ExhaustOn.Run (At (λ a q′ → Cut n (f a) ρ q′ N)) (Cut n s ρ p N) q
@@ -177,77 +171,54 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
   ExJ = JoinJ.Jc (Cut n s ρ p) (λ a q → Cut n (f a) ρ q) (λ N′ → ExhaustOn.Run (At (λ a q → Cut n (f a) ρ q N′)) (Cut n s ρ p N′)) (λ _ _ _ → ⊥)
 
   sw-tr→ : ∀ {y e} → Cut n (flatMap switchᶠ f s) ρ p N y e → SwJ N y e
-  sw-tr→ x = Cs.to (Equivalence.to (sw-tr (3 + N) n f s (uρ N) p) x)
+  sw-tr→ x = Cs.to (Equivalence.to (sw-tr (3 + N) n f s p) x)
 
   sw-tr← : ∀ {y e} → SwJ N y e → Cut n (flatMap switchᶠ f s) ρ p N y e
-  sw-tr← j = Equivalence.from (sw-tr (3 + N) n f s (uρ N) p) (Cs.from j)
+  sw-tr← j = Equivalence.from (sw-tr (3 + N) n f s p) (Cs.from j)
 
   ex-tr→ : ∀ {y e} → Cut n (flatMap exhaustᶠ f s) ρ p N y e → ExJ N y e
-  ex-tr→ x = Ce.to (Equivalence.to (ex-tr (3 + N) n f s (uρ N) p) x)
+  ex-tr→ x = Ce.to (Equivalence.to (ex-tr (3 + N) n f s p) x)
 
   ex-tr← : ∀ {y e} → ExJ N y e → Cut n (flatMap exhaustᶠ f s) ρ p N y e
-  ex-tr← j = Equivalence.from (ex-tr (3 + N) n f s (uρ N) p) (Ce.from j)
+  ex-tr← j = Equivalence.from (ex-tr (3 + N) n f s p) (Ce.from j)
 
   merge-tr→ : ∀ {y e} → Cut n (flatMap (mergeᶠ nothing) f s) ρ p N y e → MergeJ.Jc (Cut n s ρ p) (λ a q → Cut n (f a) ρ q) N y e
-  merge-tr→ x = Cg.to (Equivalence.to (merge-tr (3 + N) n f s (uρ N) p) x)
+  merge-tr→ x = Cg.to (Equivalence.to (merge-tr (3 + N) n f s p) x)
 
   merge-tr← : ∀ {y e} → MergeJ.Jc (Cut n s ρ p) (λ a q → Cut n (f a) ρ q) N y e → Cut n (flatMap (mergeᶠ nothing) f s) ρ p N y e
-  merge-tr← j = Equivalence.from (merge-tr (3 + N) n f s (uρ N) p) (Cg.from j)
+  merge-tr← j = Equivalence.from (merge-tr (3 + N) n f s p) (Cg.from j)
 
   -- The bounded merge: each lane read off its listing, as is.
   cc-tr→ : ∀ k {y e} → Cut n (flatMap (mergeᶠ (just k)) f s) ρ p N y e → CcJ.Jc k (Cut n s ρ p) (λ a q → Cut n (f a) ρ q) N y e
-  cc-tr→ k x = Equivalence.to (bounded-tr (3 + N) n k f s (uρ N) p) x
+  cc-tr→ k x = Equivalence.to (bounded-tr (3 + N) n k f s p) x
 
   cc-tr← : ∀ k {y e} → CcJ.Jc k (Cut n s ρ p) (λ a q → Cut n (f a) ρ q) N y e → Cut n (flatMap (mergeᶠ (just k)) f s) ρ p N y e
-  cc-tr← k j = Equivalence.from (bounded-tr (3 + N) n k f s (uρ N) p) j
+  cc-tr← k j = Equivalence.from (bounded-tr (3 + N) n k f s p) j
 
 ------------------------------------------------------------------------
 -- A connect's cut
 
-module _ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {N : ℕ} where
+module _ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {ρ : ℕ → All Table Γ} p {N : ℕ} where
   private
-    -- The body's table, in the scope a source table's hot extends.
-    BodyT : Tb.Listed A → EmissionSet B
-    BodyT σl = TR (listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ]))
+    sD : Den A
+    sD = coldAt (λ _ → TR (srcL n s ρ p N))
+
+    F : Den A → Den B
+    F _ = coldAt (λ _ → TR (listC (3 + N) n b (bodyρ n s ρ p N) (p ⊕ [ ix 0 ])))
+
+    module Cg = ConnCong p {σ = ES.Connect.σ sD F p} {σ′ = Cut n s ρ (p ⊕ [ ix 1 ]) N}
+      {β = ES.Connect.β sD F p} {β′ = Cut n b (bodyρ n s ρ p) (p ⊕ [ ix 0 ]) N}
+      proj₁ ent proj₁ ent
 
     -- The connect's join over the parts' tables, as the listing read them.
-    module P (σl : Tb.Listed A) (βl : Tb.Listed B) (eσ : listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ]) ≡ just σl)
-             (eβ : listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ]) ≡ just βl) where
-
-      -- The source the listing read is the one the body's scope lists.
-      σ≡ : srcL n s uρ p N ≡ σl
-      σ≡ = just-injective (trans (sym (proj₁ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))))) eσ)
-
-      uB : UncutEnv (hotOf σl ∷ ρ N)
-      uB = subst (λ x → UncutEnv (hotOf x ∷ ρ N)) σ≡ (bodyU n s uρ p N)
-
-      sD : Den A
-      sD = coldAt (λ _ → TR (just σl))
-
-      F : Den A → Den B
-      F _ = coldAt (λ _ → TR (just βl))
-
-      module Cg = ConnCong p {σ = ES.Connect.σ sD F p} {σ′ = Cut n s ρ (p ⊕ [ ix 1 ]) N}
-        {β = ES.Connect.β sD F p} {β′ = Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N}
-        (λ x → tr-≡ (sym eσ) (proj₁ x))
-        (λ {k} {e} x → subst (λ m → Truncate (TR m) k e) eσ (ent (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]) x))
-        (λ {k} {e} x → subst (λ σ → BodyT σ k e) (sym σ≡) (tr-≡ (sym eβ) (proj₁ x)))
-        (λ {k} {e} x → subst (λ m → Truncate (TR m) k e) eβ (ent (3 + N) n b uB (p ⊕ [ ix 0 ]) (subst (λ σ → BodyT σ k e) σ≡ x)))
-
-      exact : Exactly (Tb.connRows p σl βl) (ES.Connect.ConnT sD F p)
-      exact = conn-exact sD F p σl βl (truncate-exact (self-exact refl)) (truncate-exact (self-exact refl))
+    exact : Exact (Tb.connRows p (srcL n s ρ p N) (listC (3 + N) n b (bodyρ n s ρ p N) (p ⊕ [ ix 0 ]))) (ES.Connect.ConnT sD F p)
+    exact = conn-exact sD F p _ _ (truncate-exact self-exact) (truncate-exact self-exact)
 
   opaque
     conn-tr→ : ∀ {y e} → Cut n (connect s b) ρ p N y e
-             → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
-    conn-tr→ (l , eq , r) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} (trans (sym (listC-is (3 + N) n (connect s b) (ρ N) p)) eq)
-    ... | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
-    ...   | (βl , eβ , refl) =
-      P.Cg.to σl βl eσ eβ (sound (P.exact σl βl eσ eβ (uncut-of (listC-ok (3 + N) n (connect s b) (uρ N) p) eq)) r)
+             → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s ρ p) (p ⊕ [ ix 0 ]) N) y e
+    conn-tr→ r = Cg.to (sound exact (subst (_ ∈_) (listC-is (3 + N) n (connect s b) (ρ N) p) r))
 
-    conn-tr← : ∀ {y e} → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s uρ p) (p ⊕ [ ix 0 ]) N) y e
+    conn-tr← : ∀ {y e} → Connecting.ConnT p (Cut n s ρ (p ⊕ [ ix 1 ]) N) (Cut n b (bodyρ n s ρ p) (p ⊕ [ ix 0 ]) N) y e
              → Cut n (connect s b) ρ p N y e
-    conn-tr← j with listC-ok (3 + N) n (connect s b) (uρ N) p
-    ... | (l , eq , u) with bind⁻ {m = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])} (trans (sym (listC-is (3 + N) n (connect s b) (ρ N) p)) eq)
-    ...   | (σl , eσ , e₁) with bind⁻ {m = listC (3 + N) n b (hotOf σl ∷ ρ N) (p ⊕ [ ix 0 ])} e₁
-    ...     | (βl , eβ , refl) = _ , eq , complete (P.exact σl βl eσ eβ u) (P.Cg.from σl βl eσ eβ j)
+    conn-tr← j = subst (_ ∈_) (sym (listC-is (3 + N) n (connect s b) (ρ N) p)) (complete exact (Cg.from j))

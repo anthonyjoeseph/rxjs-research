@@ -27,10 +27,9 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≼_; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊑-≼; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-split; ≼-or-≻)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Instants using (btw)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SibFair using (sib-twin)
@@ -50,19 +49,19 @@ open import simultaneous.SeatUnder using (module SeatUnder)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
 module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
   -- Over the seating's plain half alone.
   module _ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
 
     module Over (Ps : PlainSeating) where
       open PlainSeating Ps
-      open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Ps
-      open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
+      open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Ps
+      open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
       private
         module SR = RestAt (Out.rest Os)
         module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -152,7 +151,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       end-one : ∀ N {q a c c′} (xo : oM N q (out a)) → RT N xo c end → RT N xo c′ end → c ≡ c′
       end-one N {c = c} {c′} xo y y′ = go (≼-or-≻ c c′)
         where
-          I = tab-at n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) N
+          I = tab-at n (f (LaneRec.a (RC N xo))) (lw env) (LaneRec.adm (RC N xo)) N
           no : ∀ {a b} → RT N xo a end → RT N xo b end → ¬ a ≺ b
           no ya yb lt with InvAt.quiet I (rt-tab N xo ya) (rt-tab N xo yb) lt
           ... | _ , () , _
@@ -313,10 +312,10 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- THE SEAT ORDER, for a joiner over the seating.
   module Ord {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-             (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain using (mkBehind)
+             (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J
+    open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk plain using (mkBehind)
     open Over Os Ls al lk plain
 
     -- A lane's seat's row is imaged in its elaborated subscription's

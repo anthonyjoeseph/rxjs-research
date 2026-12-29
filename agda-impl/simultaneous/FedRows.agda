@@ -31,10 +31,10 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
   MapT; map-out; map-skip; map-pin; map-end; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≺-≼-≺; ≼-trans; ≼-antisym)
 open import denotation.Laws.Worlds using (InvAt; world-after)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableKit using (TR; Rows)
+open import simultaneous.Listing using (listC)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_)
 open import simultaneous.TableRows using (unpin; part-≺)
 open import simultaneous.TableDen using (DenOf; Admits; admits-row; tab-at)
@@ -95,10 +95,10 @@ rj-fr sp end     h = ended h (sp h)
 Scope : Set → Set → List Set → List Set
 Scope A B Θ = IE B ∷ IE B ∷ IE A ∷ Θ
 
-hb : ∀ {A B Θ} → All Tb.Listed (Scope A B Θ) → Branch → EmissionSet (IE B)
-hb ρ outerB = MapT opening (Rows (lookupA ρ (there (there (here refl)))))
-hb ρ laneB  = Rows (lookupA ρ (here refl))
-hb ρ closeB = Rows (lookupA ρ (there (here refl)))
+hb : ∀ {A B Θ} → All Table (Scope A B Θ) → Branch → EmissionSet (IE B)
+hb ρ outerB = MapT opening (TR (lookupA ρ (there (there (here refl)))))
+hb ρ laneB  = TR (lookupA ρ (here refl))
+hb ρ closeB = TR (lookupA ρ (there (here refl)))
 
 tag : ∀ {B : Set} → Branch → IE B → Maybe (Input B)
 tag b e = just (inj₁ (b , e))
@@ -111,12 +111,12 @@ tagged b e = mapEv (tag b) (unpin e)
 fedB : ∀ {A B Θ} → Branch → Obs Timeline (Scope A B Θ) (Maybe (Input B))
 fedB b = map (λ e → just (inj₁ (b , e))) (branch b)
 
-LnRow : ∀ {A B Θ} → All Tb.Listed (Scope A B Θ) → Branch → Pos → EmissionSet (Maybe (Input B))
+LnRow : ∀ {A B Θ} → All Table (Scope A B Θ) → Branch → Pos → EmissionSet (Maybe (Input B))
 LnRow {B = B} ρ b s k e = Σ Pos λ l → Σ (Ev (IE B)) λ e₀ → hb ρ b l e₀ × k ≡ l ⊕ [ sub s ] × e ≡ tagged b e₀
 
-module _ {A B Θ} K n {ρ : All Tb.Listed (Scope A B Θ)} (uρ : UncutEnv ρ) (s : Pos) (sp : ∀ b {k e} → hb ρ b k e → s ≺ k) where
+module _ {A B Θ} K n {ρ : All Table (Scope A B Θ)} (s : Pos) (sp : ∀ b {k e} → hb ρ b k e → s ≺ k) where
   private
-    past-o : ∀ {k e} → Rows (lookupA ρ (there (there (here refl)))) k e → s ≺ k
+    past-o : ∀ {k e} → TR (lookupA ρ (there (there (here refl)))) k e → s ≺ k
     past-o y = sp outerB (mp-fr _ y)
 
     tag-to : ∀ {b} {t : EmissionSet (IE B)} → (∀ {k e} → t k e → Rd (hb ρ b) s k e) → ∀ {k e} → MapT (tag b) t k e → LnRow ρ b s k e
@@ -125,27 +125,27 @@ module _ {A B Θ} K n {ρ : All Tb.Listed (Scope A B Θ)} (uρ : UncutEnv ρ) (s
     ...   | (l , e₀ , h , eq , refl) = l , e₀ , h , eq , refl
 
   ln-to : ∀ b {k e} → TR (listC K n (fedB b) ρ s) k e → LnRow ρ b s k e
-  ln-to laneB  x = tag-to {laneB} (λ y → rj-to (sp laneB) (Equivalence.to (cd-tr K n (here refl) uρ s) y))
-                     (Equivalence.to (map-tr K n (tag laneB) (branch laneB) uρ s) x)
-  ln-to closeB x = tag-to {closeB} (λ y → rj-to (sp closeB) (Equivalence.to (cd-tr K n (there (here refl)) uρ s) y))
-                     (Equivalence.to (map-tr K n (tag closeB) (branch closeB) uρ s) x)
-  ln-to outerB x = tag-to {outerB} go (Equivalence.to (map-tr K n (tag outerB) (branch outerB) uρ s) x)
+  ln-to laneB  x = tag-to {laneB} (λ y → rj-to (sp laneB) (Equivalence.to (cd-tr K n (here refl) s) y))
+                     (Equivalence.to (map-tr K n (tag laneB) (branch laneB) s) x)
+  ln-to closeB x = tag-to {closeB} (λ y → rj-to (sp closeB) (Equivalence.to (cd-tr K n (there (here refl)) s) y))
+                     (Equivalence.to (map-tr K n (tag closeB) (branch closeB) s) x)
+  ln-to outerB x = tag-to {outerB} go (Equivalence.to (map-tr K n (tag outerB) (branch outerB) s) x)
     where
       go : ∀ {k e} → TR (listC K n (branch outerB) ρ s) k e → Rd (hb ρ outerB) s k e
-      go y with mp-to (Equivalence.to (map-tr K n opening _ uρ s) y)
-      ... | (_ , y′ , refl) with rj-to past-o (Equivalence.to (cd-tr K n (there (there (here refl))) uρ s) y′)
+      go y with mp-to (Equivalence.to (map-tr K n opening _ s) y)
+      ... | (_ , y′ , refl) with rj-to past-o (Equivalence.to (cd-tr K n (there (there (here refl))) s) y′)
       ...   | (l , e₀ , h , eq , refl) = l , mapEv opening e₀ , mp-fr e₀ h , eq , sym (unpin-map opening e₀)
 
   ln-fr : ∀ b {l} e₀ → hb ρ b l e₀ → TR (listC K n (fedB b) ρ s) (l ⊕ [ sub s ]) (tagged b e₀)
-  ln-fr laneB  e₀ h = Equivalence.from (map-tr K n (tag laneB) (branch laneB) uρ s)
-                        (mp-fr (unpin e₀) (Equivalence.from (cd-tr K n (here refl) uρ s) (rj-fr (sp laneB) e₀ h)))
-  ln-fr closeB e₀ h = Equivalence.from (map-tr K n (tag closeB) (branch closeB) uρ s)
-                        (mp-fr (unpin e₀) (Equivalence.from (cd-tr K n (there (here refl)) uρ s) (rj-fr (sp closeB) e₀ h)))
+  ln-fr laneB  e₀ h = Equivalence.from (map-tr K n (tag laneB) (branch laneB) s)
+                        (mp-fr (unpin e₀) (Equivalence.from (cd-tr K n (here refl) s) (rj-fr (sp laneB) e₀ h)))
+  ln-fr closeB e₀ h = Equivalence.from (map-tr K n (tag closeB) (branch closeB) s)
+                        (mp-fr (unpin e₀) (Equivalence.from (cd-tr K n (there (here refl)) s) (rj-fr (sp closeB) e₀ h)))
   ln-fr outerB e₀ h with mp-to h
   ... | (e₁ , h₁ , refl) =
-    Equivalence.from (map-tr K n (tag outerB) (branch outerB) uρ s) (mp-fr (unpin (mapEv opening e₁))
+    Equivalence.from (map-tr K n (tag outerB) (branch outerB) s) (mp-fr (unpin (mapEv opening e₁))
       (subst (TR (listC K n (branch outerB) ρ s) _) (sym (unpin-map opening e₁))
-        (Equivalence.from (map-tr K n opening _ uρ s) (mp-fr (unpin e₁) (Equivalence.from (cd-tr K n (there (there (here refl))) uρ s) (rj-fr past-o e₁ h₁))))))
+        (Equivalence.from (map-tr K n opening _ s) (mp-fr (unpin e₁) (Equivalence.from (cd-tr K n (there (there (here refl))) s) (rj-fr past-o e₁ h₁))))))
 
 ------------------------------------------------------------------------
 -- The scan's source
@@ -171,7 +171,7 @@ work-tagged {e₀ = pin _} _    _ = tt
 work-tagged {e₀ = end}   refl ()
 
 module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
-  {ρ : ℕ → All Tb.Listed (Scope A B Θ)} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ)
+  {ρ : ℕ → All Table (Scope A B Θ)} (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ)
   (stat : ∀ b {k e} → hb (ρ N) b k e → ∀ zs → (q ⊕ˡ zs) ≺ k)
   (one : ∀ b {c c′} → hb (ρ N) b c end → hb (ρ N) b c′ end → c ≡ c′)
   (ord : ∀ b {l c e} → hb (ρ N) b l e → hb (ρ N) b c end → ∀ y → (l ⊕ [ y ]) ≼ (c ⊕ [ y ])) where
@@ -229,15 +229,15 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
     rb-past c b {k} h = subst (_≺ k) (sym (rb-path c)) (stat b h (pathOf c))
 
     b-to : ∀ b {k e} → TR (listC K n (fedB b) (ρ N) (rb b)) k e → LnRow (ρ N) b (rb b) k e
-    b-to b = ln-to K n (uρ N) (rb b) (λ c → rb-past b c) b
+    b-to b = ln-to K n (rb b) (λ c → rb-past b c) b
 
     b-fr : ∀ b {l} e₀ → H b l e₀ → TR (listC K n (fedB b) (ρ N) (rb b)) (l ⊕ [ sub (rb b) ]) (tagged b e₀)
-    b-fr b = ln-fr K n (uρ N) (rb b) (λ c → rb-past b c) b
+    b-fr b = ln-fr K n (rb b) (λ c → rb-past b c) b
 
     ln-past : ∀ b {k e} → TR (listC K n (fedB b) (ρ N) (rb b)) k e → ∀ zs → (q ⊕ˡ zs) ≺ k
     ln-past b y zs = dyn-ln {b} {rb b} zs (b-to b y)
 
-    module Br = MergeOf K n (fedB {A} {B} {Θ}) bs (uρ N) mergeAt
+    module Br = MergeOf K n (fedB {A} {B} {Θ}) bs mergeAt
       (λ { fz y → ln-past outerB y (pathOf outerB) ; (fs fz) y → ln-past laneB y (pathOf laneB) ; (fs (fs fz)) y → ln-past closeB y (pathOf closeB) })
       (fz , λ y → ln-past outerB y (ix 1 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ last ∷ []))
 
@@ -326,7 +326,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
     ...   | (b , refl) with l-to b y
     ...     | (_ , e₀ , _ , _ , ee) = tagged-pin {b = b} {e₀ = e₀} ee
 
-    module Ow = CatRows K n (ρ N) (uρ N) three nothing ownAt three-past
+    module Ow = CatRows K n (ρ N) three nothing ownAt three-past
       (λ x → bend-past (bend-to x) (ix 1 ∷ ix 1 ∷ last ∷ [])) (λ x y → bend-one (bend-to x) (bend-to y)) three-nopin
 
     watchO : Oᵒ
@@ -334,7 +334,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
 
     -- The watch's lane, subscribed past its item.
     adW : Admits D watchAt
-    adW = admits-row n (of (true ∷ false ∷ [])) uρ D ad {N} {q ⊕ [ ix 0 ]} (Equivalence.from (of-rows K n (true ∷ false ∷ []) q) (oi fz))
+    adW = admits-row n (of (true ∷ false ∷ [])) D ad {N} {q ⊕ [ ix 0 ]} (Equivalence.from (of-rows K n (true ∷ false ∷ []) q) (oi fz))
 
   -- The watch's rows.
   Wt : EmissionSet M
@@ -343,7 +343,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
   private
     wt-past : ∀ {k e} → Wt k e → watchAt ≺ k
     wt-past y = world-after (InvAt.world I y) (InvAt.real I y)
-      where I = tab-at n watchO uρ D adW N
+      where I = tab-at n watchO D adW N
 
     own-past : ∀ {k e} → Ow.CatRow k e → ownAt ≺ k
     own-past Ow.k-v₀ = ≺-trans {ownAt} {ownAt ⊕ [ ix 0 ]} {ownAt ⊕ [ ix 0 ] ⊕ [ ix 0 ]} (≺-ext ownAt []) (≺-ext (ownAt ⊕ [ ix 0 ]) [])
@@ -365,7 +365,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
     long (c , be , refl) = ≺-trans {q ⊕ [ last ]} {c} {c ⊕ [ ix 1 ] ⊕ [ last ]} (bend-past be (last ∷ []))
       (≺-trans {c} {c ⊕ [ ix 1 ]} {c ⊕ [ ix 1 ] ⊕ [ last ]} (≺-ext c []) (≺-ext (c ⊕ [ ix 1 ]) []))
 
-    module Fd = MergeOf K n (fed tk) (true ∷ false ∷ []) (uρ N) q
+    module Fd = MergeOf K n (fed tk) (true ∷ false ∷ []) q
       (λ { fz y → wt-past y ; (fs fz) y → own-past (Ow.cat-to y) })
       (fs fz , λ y → long (own-end (Ow.cat-to y)))
 
@@ -378,7 +378,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
   -- The `nothing` sent past the branches' end, and nowhere else.
   stop-to : ∀ {k} → F₀ k (out nothing) → Σ Pos λ c → Bend c × k ≡ c ⊕ [ ix 1 ] ⊕ [ ix 0 ]
   stop-to x with Fd.mo-to x
-  ... | Fd.m-row fz y _ with mp-to (Equivalence.to (map-tr K n (λ z → just (inj₂ z)) tk (uρ N) watchAt) y)
+  ... | Fd.m-row fz y _ with mp-to (Equivalence.to (map-tr K n (λ z → just (inj₂ z)) tk watchAt) y)
   ...   | (out _ , _ , ())
   ...   | (skip , _ , ())
   ...   | (pin _ , _ , ())
@@ -478,7 +478,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
     not-nothing _ g refl = g
 
   src-to : ∀ {k e} → Src k e → (∀ {r} → ¬ Wt k (pin r)) → SrcRow k e
-  src-to x np with Equivalence.to (take-tr K n false going fedO (uρ N) q) x
+  src-to x np with Equivalence.to (take-tr K n false going fedO q) x
   ... | TakeWhile.pass y g ns   = fed-to y tt (not-nothing y g) ns
   ... | TakeWhile.fail _ _ _ ()
   ... | TakeWhile.stop {a = just _} _ () _
@@ -493,7 +493,7 @@ module Fed {A B Θ} n (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
 
   private
     taken : ∀ {k e} → TakeWhile.TakeT false going F₀ k e → Src k e
-    taken = Equivalence.from (take-tr K n false going fedO (uρ N) q)
+    taken = Equivalence.from (take-tr K n false going fedO q)
 
     b-in : ∀ b {l} e₀ → H b l e₀ → Work e₀ → F₀ (l ⊕ [ sub (rb b) ]) (tagged b e₀)
     b-in b e₀ h w = Fd.mo-fr (Fd.m-row (fs fz) (Ow.cat-fr (Ow.k-lane (Br.mo-fr (Br.m-row (at b) (l-fr b e₀ h) wt)) wt)) wt)

@@ -8,13 +8,11 @@
 -- `empty` lists what `of []` does.
 module simultaneous.TableOf where
 
-open import Data.Bool using (false)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; suc; _≤_)
 open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
 open import Data.Product using (Σ; _×_; _,_)
@@ -29,8 +27,7 @@ open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-ext)
 open import denotation.Laws.Cut using (ix-asc; ix-back)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (Row; _⊣_)
+open import quickcheck.Tabled using (Table; Row)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
@@ -94,11 +91,11 @@ None _ _ = ⊥
 
 module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf (v x) ≡ x ∷ []) (p p* : Pos) where
 
-  P : ℕ → Maybe (Tb.Listed A)
-  P _ = just (W p 0 xs ⊣ false)
+  P : ℕ → Table A
+  P _ = W p 0 xs
 
-  Q : ℕ → Maybe (Tb.Listed (IE A))
-  Q _ = just (W p* 0 (map v xs) ⊣ false)
+  Q : ℕ → Table (IE A)
+  Q _ = W p* 0 (map v xs)
 
   φ′ : ℕ → Pos → Pos
   φ′ _ k = p* ⊕ [ lastL k ]
@@ -131,25 +128,25 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
 
   corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
   corr′ N = record
-    { row→ = λ { {e = e} (_ , refl , m) _ → inj₁ ((ev v e , (_ , refl , fwd 0 xs m) , m-v e) , (λ ())) }
+    { row→ = λ { {e = e} m _ → inj₁ ((ev v e , fwd 0 xs m , m-v e) , (λ ())) }
     ; late-put = λ ()
-    ; pin→ = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
+    ; pin→ = λ { m → ⊥-elim (no-pin p 0 xs m) }
     ; put-before = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
-    ; place = λ { (_ , refl , m) _ → inj₁ (inj₁ (same m)) }
+    ; place = λ { m _ → inj₁ (inj₁ (same m)) }
     ; mono = λ x x′ un un′ _ _ → mono′ x x′ un un′
-    ; inst = λ { {k} {k′} (_ , refl , m) (_ , refl , m′) _ _ _ _ →
+    ; inst = λ { {k} {k′} m m′ _ _ _ _ →
         mk⇔ (λ _ → trans (same m) (sym (same m′))) (λ _ → trans (inst-⊕ p* [ lastL k ]) (sym (inst-⊕ p* [ lastL k′ ]))) }
-    ; home = λ { {k} (_ , refl , m) _ _ → mk⇔ (λ _ → same m) (λ _ → inst-⊕ p* [ lastL k ]) } }
+    ; home = λ { {k} m _ _ → mk⇔ (λ _ → same m) (λ _ → inst-⊕ p* [ lastL k ]) } }
     where
       shown←′ : ∀ {l e′} → TR (Q N) l e′ → Shown (One valuesOf) e′
               → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ N k × TR (P N) k e × Unpinned e × ¬ ⊥ × M e e′
-      shown←′ (_ , refl , m) _ with bwd 0 xs m
-      ... | k , e , m′ , eq , refl = k , e , eq , (_ , refl , m′) , unp p 0 xs m′ , (λ ()) , m-v e
+      shown←′ m _ with bwd 0 xs m
+      ... | k , e , m′ , eq , refl = k , e , eq , m′ , unp p 0 xs m′ , (λ ()) , m-v e
 
       mono′ : ∀ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
-      mono′ (_ , refl , m) (_ , refl , m′) _ _ lt with step p 0 xs m | step p 0 xs m′
+      mono′ m m′ _ _ lt with step p 0 xs m | step p 0 xs m′
       ... | a , sa , refl | b , sb , refl =
         subst₂ (λ c d → (p* ⊕ [ c ]) ≺ (p* ⊕ [ d ])) (sym (lastL-⊕ p a)) (sym (lastL-⊕ p b)) (shift p p* sa sb lt)
 
@@ -161,6 +158,6 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
 of-tab : ∀ {A} (xs : List A) (v : A → IE A) → (∀ x → valuesOf (v x) ≡ x ∷ []) → ∀ p p*
-       → Side (λ _ → just (W p 0 xs ⊣ false)) p → Side (λ _ → just (W p* 0 (map v xs) ⊣ false)) p*
-       → ∀ {Sp} → Rel {A} Sp (λ _ → just (W p 0 xs ⊣ false)) (λ _ → just (W p* 0 (map v xs) ⊣ false)) None None p p*
+       → Side (λ _ → W p 0 xs) p → Side (λ _ → W p* 0 (map v xs)) p*
+       → ∀ {Sp} → Rel {A} Sp (λ _ → W p 0 xs) (λ _ → W p* 0 (map v xs)) None None p p*
 of-tab xs v vals p p* = OfTab.rel′ xs v vals p p*

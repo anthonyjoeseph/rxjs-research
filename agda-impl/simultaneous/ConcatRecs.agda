@@ -37,15 +37,14 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)
-import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps)
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
 open import simultaneous.SeatRecs using (maybe-∈; no-just)
 open import simultaneous.MergeHeld using (module MergeHeld; lastWith-h; lastWith-some)
@@ -57,16 +56,16 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open ConcatSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (entriesAt)
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad*
+  open ConcatSeat n f s ρ ρι ρ* env p p* ad ad* using (entriesAt)
 
   module Records {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k
 
     -- The tagged records.
     Tags : ∀ N → List (Pos × LaneRec N)
@@ -172,7 +171,7 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     end-same : ∀ N ⦃ _ : OkAt Sp N ⦄ (R R′ : LaneRec N) → LaneRec.a R ≡ LaneRec.a R′ → LaneRec.stE R ≡ LaneRec.stE R′
              → ∀ {c} → TR (LaneRec.tab R) c end → TR (LaneRec.tab R′) c end → endImageAt R N c ≡ endImageAt R′ N c
     end-same N R R′ ea e {c} x x′ =
-      end-uniq (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* R) N)
+      end-uniq (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k′ c′)) {ρ*c} Dc (LaneRec.adm* R) N)
         (lane-end-at R N ⦃ LaneRec.ok R ⦄ x)
         (subst₂ (λ a st → TR (Tab n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c st N) (endImageAt R′ N c) end) (sym ea) (sym e)
           (lane-end-at R′ N ⦃ LaneRec.ok R′ ⦄ x′))

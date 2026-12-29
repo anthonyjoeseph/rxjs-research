@@ -20,36 +20,35 @@ open import denotation.EmissionSet using (Ev; enter)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; ok-step; W; W⁼; Hots; here; plain-ix; inW; step)
 open import denotation.Laws.Cut using (capprox; inv-capprox)
 import denotation.Laws.Connect as Cn
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableKit using (Rows)
+open import quickcheck.Tabled using (Table)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (HotD; hev; hlist; DenOf; den; den-ex; tab-at; den-ok; Admits; admits-at; den-cons)
 open import simultaneous.Cut using (Cut)
 open import simultaneous.ListTR using (tr-in)
 
 -- WHERE THE SOURCE'S WORLD LEADS A BODY ROW, a source row's lane does: the
 -- position leads the source row whose lane the body row lies in.
-conn-through : ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
-               {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+conn-through : ∀ {Γ A B} (ρ : ℕ → All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+               {t : ℕ → Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
                (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
                → ∀ {N q y e} → W⁼ (Hots (den D N)) (p ⊕ [ ix 1 ]) q → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → q ⊑ y
-               → Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → Rows (t N) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ y
-conn-through ρ uρ D n s b p a hD u′ a′ σrow {N} w x le
+               → Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → TR (t N) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ y
+conn-through ρ D n s b p a hD a′ σrow {N} w x le
   with Cn.Apart.source-leads (hev hD N) p (admits-at D a N)
          (λ z → InvAt.world (inv-capprox (3 + N) n s (den D N) (den-ok D N) (p ⊕ [ ix 1 ]) (ok-step p (admits-at D a N))) (σrow N z))
-         w (inW (InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x)) le
+         w (inW (InvAt.world (tab-at n b (den-cons hD) a′ N) x)) le
 ... | h , v , (e₀ , σh) , qh , hy = h , v , e₀ , hlist hD N σh , qh , hy
 
 -- A BODY ROW AND A SOURCE ROW'S FIRST CHILD LIE APART: the body's world
 -- leads no source position, and a source position leads the body only
 -- through a joined source row, which would lie under another's plain
 -- child.
-conn-apart : ∀ {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
-           {t : ℕ → Tb.Listed A} (hD : HotD D t) (u′ : ∀ N → UncutEnv (t N ∷ ρ N)) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
+conn-apart : ∀ {Γ A B} (ρ : ℕ → All Table Γ) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+           {t : ℕ → Table A} (hD : HotD D t) (a′ : Admits (den-cons hD) (p ⊕ [ ix 0 ]))
            (σrow : ∀ N {h e} → hev hD N h e → enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) h e)
            → ∀ {N y e k e₀} → Cut n b (λ M → t M ∷ ρ M) (p ⊕ [ ix 0 ]) N y e → Cut n s ρ (p ⊕ [ ix 1 ]) N k e₀
            → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
-conn-apart ρ uρ D n s b p a {t} hD u′ a′ σrow {N} {y} {e} {k} {e₀} x z =
+conn-apart ρ D n s b p a {t} hD a′ σrow {N} {y} {e} {k} {e₀} x z =
   (λ le → Cn.Apart.body-leads (hev hD N) p (admits-at D a N) σw (inW yw) (inW kw₀) le)
   , (λ le → through (Cn.Apart.source-leads (hev hD N) p (admits-at D a N) σw (inW kw₀) (inW yw) le))
   where
@@ -60,10 +59,10 @@ conn-apart ρ uρ D n s b p a {t} hD u′ a′ σrow {N} {y} {e} {k} {e₀} x z 
     σw z′ = InvAt.world I (σrow N z′)
 
     yw : W (Hots (den (den-cons hD) N)) (p ⊕ [ ix 0 ]) y
-    yw = InvAt.world (tab-at n b u′ (den-cons hD) a′ N) x
+    yw = InvAt.world (tab-at n b (den-cons hD) a′ N) x
 
     kx : enter (capprox (3 + N) n s (den D N)) (p ⊕ [ ix 1 ]) k e₀
-    kx = tr-in (3 + N) n s (den-ex D N) (uρ N) (p ⊕ [ ix 1 ]) z
+    kx = tr-in (3 + N) n s (den-ex D N) (p ⊕ [ ix 1 ]) z
 
     kw₀ : W (Hots (den D N)) (p ⊕ [ ix 1 ]) (k ⊕ [ ix 0 ])
     kw₀ = step (inW (InvAt.world I kx)) plain-ix

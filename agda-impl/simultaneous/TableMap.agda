@@ -11,7 +11,6 @@ open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -22,8 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; bind; mapRow; mapRows)
+open import quickcheck.Tabled using (Table; mapRow; mapRows)
 open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
@@ -36,8 +34,8 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ------------------------------------------------------------------------
 -- A table mapped row by row
 
-Mapped : ∀ {A B : Set} → (A → B) → Maybe (Tb.Listed A) → Maybe (Tb.Listed B)
-Mapped f m = bind m λ l → just (mapRows f l)
+Mapped : ∀ {A B : Set} → (A → B) → Table A → Table B
+Mapped = mapRows
 
 mapRow-ev : ∀ {A B : Set} (f : A → B) k (e : Ev A) → mapRow f (k , e) ≡ (k , ev f e)
 mapRow-ev f k (out a) = refl
@@ -45,15 +43,14 @@ mapRow-ev f k skip    = refl
 mapRow-ev f k end     = refl
 mapRow-ev f k (pin r) = refl
 
-tr-map→ : ∀ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) {k e} → TR (Mapped f m) k e → Σ (Ev A) λ e₀ → TR m k e₀ × e ≡ ev f e₀
-tr-map→ f nothing (_ , () , _)
-tr-map→ f (just L) (_ , refl , r) with ∈-map⁻ (mapRow f) r
+tr-map→ : ∀ {A B : Set} (f : A → B) (m : Table A) {k e} → TR (Mapped f m) k e → Σ (Ev A) λ e₀ → TR m k e₀ × e ≡ ev f e₀
+tr-map→ f L r with ∈-map⁻ (mapRow f) r
 ... | (k₀ , e₀) , r₀ , eq =
   let eq′ = trans eq (mapRow-ev f k₀ e₀) in
-  e₀ , subst (λ z → TR (just L) z e₀) (sym (cong proj₁ eq′)) (L , refl , r₀) , cong proj₂ eq′
+  e₀ , subst (λ z → TR L z e₀) (sym (cong proj₁ eq′)) r₀ , cong proj₂ eq′
 
-tr-map← : ∀ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) {k e} → TR m k e → TR (Mapped f m) k (ev f e)
-tr-map← f m {k} {e} (L , refl , r) = mapRows f L , refl , subst (_∈ rows (mapRows f L)) (mapRow-ev f k e) (∈-map⁺ (mapRow f) r)
+tr-map← : ∀ {A B : Set} (f : A → B) (m : Table A) {k e} → TR m k e → TR (Mapped f m) k (ev f e)
+tr-map← f L {k} {e} r = subst (_∈ mapRows f L) (mapRow-ev f k e) (∈-map⁺ (mapRow f) r)
 
 un→ : ∀ {A B : Set} (f : A → B) (e : Ev A) → Unpinned (ev f e) → Unpinned e
 un→ f (out a) _ = tt
@@ -86,7 +83,7 @@ ev-out f skip    ()
 ev-out f end     ()
 ev-out f (pin r) ()
 
-module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
+module _ {A B : Set} (f : A → B) (m : Table A) where
   tr-pin← : ∀ {k r} → TR (Mapped f m) k (pin r) → TR m k (pin r)
   tr-pin← x with tr-map→ f m x
   ... | e₀ , x₀ , eq = subst (TR m _) (ev-pin f e₀ (sym eq)) x₀
@@ -105,14 +102,14 @@ module _ {A B : Set} (f : A → B) (m : Maybe (Tb.Listed A)) where
 module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   (lift : ∀ {e e′} → M e e′ → M (ev f e) (ev g e′))
   (back : ∀ e′ → Shown (One valuesOf) (ev g e′) → Shown (One valuesOf) e′)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
+  {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
 
-  P′ : ℕ → Maybe (Tb.Listed B)
+  P′ : ℕ → Table B
   P′ N = Mapped f (P N)
 
-  Q′ : ℕ → Maybe (Tb.Listed (IE B))
+  Q′ : ℕ → Table (IE B)
   Q′ N = Mapped g (Q N)
 
   back-row : ∀ N {k e} → TR (P′ N) k e → Unpinned e → Σ (Ev A) λ e₀ → TR (P N) k e₀ × Unpinned e₀
@@ -242,6 +239,6 @@ private
   m-map f {pin r} {e′} (_ , d) = (λ ()) , (λ _ sh → d (λ ()) (shown-map f e′ sh))
 
 map-tab : ∀ {A B} (f : A → B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
-        → Side (λ N → bind (P N) λ l → just (mapRows f l)) s → Side (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) s*
-        → Rel Sp (λ N → bind (P N) λ l → just (mapRows f l)) (λ N → bind (Q N) λ l → just (mapRows (mapIE f) l)) H H* s s*
+        → Side (λ N → mapRows f (P N)) s → Side (λ N → mapRows (mapIE f) (Q N)) s*
+        → Rel Sp (λ N → mapRows f (P N)) (λ N → mapRows (mapIE f) (Q N)) H H* s s*
 map-tab f = ev-tab f (mapIE f) (m-map f) (shown-map f)

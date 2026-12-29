@@ -26,9 +26,8 @@ open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; skip; end; pin; module Joining)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; _⊑_)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.OwnRows using (Own)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Ahead)
@@ -44,19 +43,19 @@ open import simultaneous.MergeCorr using (dec)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
 module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module GenTwin {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; lput-x; SFair; lZs; clear-hand; end-nl; lp-row; lp-put; kept-row; kept-put;
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; lput-x; SFair; lZs; clear-hand; end-nl; lp-row; lp-put; kept-row; kept-put;
       srcZs; srcAt-ˡ; SrcPut; src-put; hand-put; obase; outer-fair; lanes-fair; Base; base; hand-twin)
-    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Rests; module Ordered)
+    open JoinGenRest.GenRest n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (Rests; module Ordered)
 
     module By (Rs : Rests) where
       open Ordered Rs using (φL; lane-img; hand-img; sameL; handAt; mark-put; lput; lane-ah)
@@ -79,7 +78,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane's put row neither.
       own-lane : ∀ N {q a k e e₀ l} (xo : oM N q (out a)) → TR (Pd op N) k e → RT N xo k e₀ → RS N xo ≺ k → (¬ e₀ ≡ end → e₀ ≡ e)
                → lPut (RC N xo) k l → ¬ Own (TR (Pd op N)) (Late′ N) k → ¬ Own (TR (LaneRec.tab (RC N xo))) (RL (RC N xo)) k
-      own-lane N xo x y ly ee (_ , _ , sp) nw (e₁ , y₁ , un₁ , nl₁) = by (sp y₁) (tab-func n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) y₁)
+      own-lane N xo x y ly ee (_ , _ , sp) nw (e₁ , y₁ , un₁ , nl₁) = by (sp y₁) (tab-func n (f (LaneRec.a (RC N xo))) (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) y₁)
         where
           by : e₁ ≡ skip ⊎ (Σ Pos λ r → e₁ ≡ pin r) → _ ≡ e₁ → ⊥
           by (inj₂ (_ , refl)) _ = un₁

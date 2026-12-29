@@ -29,9 +29,9 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; flat; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_)
 open import simultaneous.TableDen using (DenOf; Admits; tab-at)
@@ -45,7 +45,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ------------------------------------------------------------------------
 -- What each value sends, in turn
 
-module EachOf {Γ} {X Y : Set} n (g : X → List Y) (s : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N))
+module EachOf {Γ} {X Y : Set} n (g : X → List Y) (s : Obs Timeline Γ X) {ρ : ℕ → All Table Γ}
   (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ) where
 
   -- The source.
@@ -61,7 +61,7 @@ module EachOf {Γ} {X Y : Set} n (g : X → List Y) (s : Obs Timeline Γ X) {ρ 
     e-end  : ∀ {k} → O k end → EaRow k end
 
   private
-    module I = InvAt (tab-at n s uρ D ad N)
+    module I = InvAt (tab-at n s D ad N)
 
     f : X → Obs Timeline Γ Y
     f x = of (g x)
@@ -79,11 +79,11 @@ module EachOf {Γ} {X Y : Set} n (g : X → List Y) (s : Obs Timeline Γ X) {ρ 
 
     -- A value's lane ends before the source does.
     lane-early : ∀ {k x c} → O k (out x) → O c end → (k ⊕ [ ix 1 ] ⊕ [ last ]) ≺ c
-    lane-early xo xc = below-before (tab-at n s uρ D ad N) xo xc (before-end xo xc) (ix 1) last
+    lane-early xo xc = below-before (tab-at n s D ad N) xo xc (before-end xo xc) (ix 1) last
 
     ends-by : ∀ {k} → O k end → Done k
     ends-by {k} xc = (k , xc , ≼-refl {k}) , λ {c} {x} xo _ _ _ → c ⊕ [ ix 1 ] ⊕ [ last ] ,
-      (ent (3 + N) n (f x) (uρ N) (c ⊕ [ ix 1 ]) (Equivalence.from (of-rows (3 + N) n (g x) (c ⊕ [ ix 1 ])) oe) , ≺-ext (c ⊕ [ ix 1 ]) []) ,
+      (ent (Equivalence.from (of-rows (3 + N) n (g x) (c ⊕ [ ix 1 ])) oe) , ≺-ext (c ⊕ [ ix 1 ]) []) ,
       ≺→≼ {c ⊕ [ ix 1 ] ⊕ [ last ]} {k} (lane-early xo xc)
 
     no-done : ∀ {k x} → O k (out x) → ¬ Done (k ⊕ [ ix 1 ] ⊕ [ last ])
@@ -120,26 +120,26 @@ module EachOf {Γ} {X Y : Set} n (g : X → List Y) (s : Obs Timeline Γ X) {ρ 
     fr′ (e-skip x)       = step x
     fr′ (e-pin x)        = opin x
     fr′ (e-in x)         = val x
-    fr′ (e-item {k} {x} xo i) = lane xo tt (ent (3 + N) n (f x) (uρ N) (k ⊕ [ ix 1 ]) (of← {k} (oi i)) , ≺-ext (k ⊕ [ ix 1 ]) []) (λ ()) tt
-    fr′ (e-last {k} {x} xo)   = lpass xo tt (ent (3 + N) n (f x) (uρ N) (k ⊕ [ ix 1 ]) (of← {k} oe) , ≺-ext (k ⊕ [ ix 1 ]) []) (λ ()) (λ ()) (no-done xo)
+    fr′ (e-item {k} {x} xo i) = lane xo tt (ent (of← {k} (oi i)) , ≺-ext (k ⊕ [ ix 1 ]) []) (λ ()) tt
+    fr′ (e-last {k} {x} xo)   = lpass xo tt (ent (of← {k} oe) , ≺-ext (k ⊕ [ ix 1 ]) []) (λ ()) (λ ()) (no-done xo)
     fr′ (e-end x)        = oend x (ends-by x)
 
   ea-to : ∀ {k e} → TR (listC (3 + N) n (each g s) (ρ N) q) k e → EaRow k e
-  ea-to x = to′ (Equivalence.to (merge-tr (3 + N) n f s (uρ N) q) x)
+  ea-to x = to′ (Equivalence.to (merge-tr (3 + N) n f s q) x)
 
   ea-fr : ∀ {k e} → EaRow k e → TR (listC (3 + N) n (each g s) (ρ N) q) k e
-  ea-fr r = Equivalence.from (merge-tr (3 + N) n f s (uρ N) q) (fr′ r)
+  ea-fr r = Equivalence.from (merge-tr (3 + N) n f s q) (fr′ r)
 
 ------------------------------------------------------------------------
 -- The scan
 
 module Comb {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × Routes))
-  {ρ : ℕ → All Tb.Listed (Scope A B Θ)} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ)
+  {ρ : ℕ → All Table (Scope A B Θ)} (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ)
   (stat : ∀ b {k e} → hb (ρ N) b k e → ∀ zs → (q ⊕ˡ zs) ≺ k)
   (one : ∀ b {c c′} → hb (ρ N) b c end → hb (ρ N) b c′ end → c ≡ c′)
   (ord : ∀ b {l c e} → hb (ρ N) b l e → hb (ρ N) b c end → ∀ y → (l ⊕ [ y ]) ≼ (c ⊕ [ y ])) where
 
-  open Fed n tk uρ D q ad N stat one ord public
+  open Fed n tk D q ad N stat one ord public
 
   private
     z₀ : Out B
@@ -151,13 +151,13 @@ module Comb {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × R
     ST : EmissionSet (Out B)
     ST = Scan.ScanT (react op) z₀ Src
 
-    module E = EachOf n proj₂ (scan (react op) z₀ takenO) uρ D q ad N
+    module E = EachOf n proj₂ (scan (react op) z₀ takenO) D q ad N
 
     st-to : ∀ {k e} → E.O k e → ST k e
-    st-to = Equivalence.to (scan-tr (3 + N) n (react op) z₀ takenO (uρ N) q)
+    st-to = Equivalence.to (scan-tr (3 + N) n (react op) z₀ takenO q)
 
     st-fr : ∀ {k e} → ST k e → E.O k e
-    st-fr = Equivalence.from (scan-tr (3 + N) n (react op) z₀ takenO (uρ N) q)
+    st-fr = Equivalence.from (scan-tr (3 + N) n (react op) z₀ takenO q)
 
   -- THE COMBINED SCAN.
   Cb : EmissionSet (IE B)
@@ -221,8 +221,7 @@ module Comb {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ × R
 
   -- A value's fold.
   fold : ∀ {k v} → Src k (out v) → Σ (Out B) λ st → E.O k (out (react op st v))
-  fold {k} {v} y with listC-ok (3 + N) n takenO (uρ N) q
-  ... | (L , eq , u) with NthAny.nth-any (self-exact eq u) y
+  fold {k} {v} y with NthAny.nth-any {o = listC (3 + N) n takenO (ρ N) q} self-exact y
   ...   | (i , nt) with AccOf.acc-of (react op) z₀ Src nt
   ...     | (b , a) = b , st-fr (Scan.sval a)
 

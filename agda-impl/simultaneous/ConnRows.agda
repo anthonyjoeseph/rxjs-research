@@ -25,7 +25,6 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊕-injˡ; inside-⊑; flat-under)
-import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.OwnRows using (Own)
@@ -33,8 +32,7 @@ open import simultaneous.PosUnder using (ix0-first)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++;
-  inst-ˡ; apart-ext; ord-down; other)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Linked; linked-l; linked-r; linked-r*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; inst-ˡ; apart-ext; ord-down; other)
 open import simultaneous.TableDen using (admits-step; tab-at)
 open import simultaneous.TableFair using (abroad; Abroad; Good; good; Parts; Seated; roots; fair-ord; fair-to; fair-dn; fair-wk; seat-wk)
 open import simultaneous.TableEnv using (rel-twin; RestAt; maps; lw; lw*)
@@ -54,10 +52,10 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open Conn n s b ρ ρι ρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good; under-view; abroad-at)
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good; under-view; abroad-at)
   open ConnPas cx
     using (RB; RR; zs*; Fair₀; Fair₁; live-row; SParts; row₀; row₁; put₀; put₁; from-body; ct-apart-bs*; pin-past; Alive)
   open ConnEch cx using (img-⊑; burst→; kept-row; echo-un; pσ-row; pin-inj)
@@ -141,7 +139,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
   ... | no ne    = inj₁ λ le → under (⊑-snoc (φσ N j′) le)
     where
       under : (l₀ ⊕ [ ix 0 ]) ⊑ φσ N j′ ⊎ l₀ ⊕ [ ix 0 ] ≡ φσ N j′ ⊕ [ ix 0 ] → ⊥
-      under (inj₁ u)  = flat-under (tab-at n (annotate (elab ρι s)) uρ* (lw* env) (admits-step (lw* env) a*) N) (proj₂ (pσ-row sx ps)) (proj₁ (proj₂ (φσ-row x un nl))) u
+      under (inj₁ u)  = flat-under (tab-at n (annotate (elab ρι s)) (lw* env) (admits-step (lw* env) a*) N) (proj₂ (pσ-row sx ps)) (proj₁ (proj₂ (φσ-row x un nl))) u
       under (inj₂ eq) = ne (⊕-injˡ l₀ (φσ N j′) eq)
 
   -- A body row lies before a source row's first child where its image
@@ -351,7 +349,7 @@ module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
         (≼-≺-≺ {Rel.φ RS N j₁} {φσ N j₁ ⊕ [ ix 0 ]} {p′} (⊑-≼ (⊑-trans (img-⊑ N j₁) (⊑-snoc⁺ (φσ N j₁)))) lt)
 
       off : ¬ (j₁ ⊕ [ ix 0 ]) ⊑ r
-      off u = flat-under (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x sx (⊑-trans u (inside-⊑ r j (Rel.pin-in RS sx)))
+      off u = flat-under (tab-at n s (lw env) (admits-step (lw env) a) N) x sx (⊑-trans u (inside-⊑ r j (Rel.pin-in RS sx)))
 
   c-pin-own : ∀ N ⦃ _ : OkAt Sp N ⦄ {y m} → OwnC N y m → ¬ m ≺ p* → ∀ {k r l p′} → TR (P N) k (pin r) → Put′ N k l → TR (Q N) l (pin p′) → m ≺ p′ → y ≺ r
   c-pin-own N o _ x pu y lt with ct-conn→ x

@@ -29,7 +29,6 @@ open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module
 import denotation.EmissionSet as ES
 open import adequacy.LaneEnd using (join-end; done-over)
 open import denotation.Laws.Modulus using (≼-trans)
-import quickcheck.Tabled as Tb
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 
 -- A JOINER ENDS PAST ITS OUTER'S END.

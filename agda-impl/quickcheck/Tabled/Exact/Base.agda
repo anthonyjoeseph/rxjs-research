@@ -2,7 +2,7 @@
 
 -- What exactness means, and the facts every operator's exactness reads a
 -- listing's decisions back by: each boolean test the listing makes is its
--- emission set predicate, once the rows it reads are listed exactly.
+-- emission set predicate, once the it reads are listed exactly.
 module quickcheck.Tabled.Exact.Base where
 
 open import Data.Bool using (Bool; true; false; T; not; _∧_; _∨_; if_then_else_)
@@ -11,9 +11,8 @@ open import Function.Bundles using (Equivalence)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺; ∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; z≤n; s≤s)
 open import Data.Nat.Properties using (m≤n⇒m≤1+n; ≤-trans)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -28,20 +27,21 @@ open import denotation.EmissionSet using (out; skip; end; EmissionSet; _≺_; _�
 open import denotation.Laws.Nth using (module Nths)
 import denotation.EmissionSet as Tb
 open import quickcheck.Tabled
-  using (Row; Listed; rows; short; bind; concatMap; mapM; concatMapM; when; anyᵇ; allᵇ; _≼ᵇ_; endBy; endAmong; endBefore; ends;
-  properᵇ; values; lanes; pastRows; afterL; module Order)
+  using (Row; Table; Listed; rows; short; concatMap; when; anyᵇ; allᵇ; _≼ᵇ_; endBy; endAmong; endBefore; ends;
+  properᵇ; values; lanes; pastRows; module Order)
 
 ------------------------------------------------------------------------
 -- Exactness
 
-record Exact {A : Set} (l : Listed A) (t : EmissionSet A) : Set where
+record Exact {A : Set} (l : Table A) (t : EmissionSet A) : Set where
   field
-    sound    : ∀ {q e} → (q , e) ∈ rows l → t q e
-    complete : ∀ {q e} → t q e → (q , e) ∈ rows l
+    sound    : ∀ {q e} → (q , e) ∈ l → t q e
+    complete : ∀ {q e} → t q e → (q , e) ∈ l
 open Exact public
 
+-- An uncut listing's rows are exactly the emission set's.
 Exactly : ∀ {A} → Listed A → EmissionSet A → Set
-Exactly l t = short l ≡ false → Exact l t
+Exactly l t = short l ≡ false → Exact (rows l) t
 
 ------------------------------------------------------------------------
 -- Booleans
@@ -157,44 +157,6 @@ cm⁺ : ∀ {X Y : Set} {f : X → List Y} {xs : List X} {x y} → x ∈ xs → 
 cm⁺ {f = f} {x ∷ xs} (here refl) h = ∈-++⁺ˡ h
 cm⁺ {f = f} {x ∷ xs} (there m)   h = ∈-++⁺ʳ (f x) (cm⁺ {f = f} m h)
 
-bind⁻ : ∀ {X Y : Set} {m : Maybe X} {k : X → Maybe Y} {y} → bind m k ≡ just y → Σ X λ x → m ≡ just x × k x ≡ just y
-bind⁻ {m = just x} e = x , refl , e
-bind⁻ {m = nothing} ()
-
-mapM⁻ : ∀ {X Y : Set} {f : X → Maybe Y} {xs ys y} → mapM f xs ≡ just ys → y ∈ ys → Σ X λ x → x ∈ xs × f x ≡ just y
-mapM⁻ {xs = []} refl ()
-mapM⁻ {f = f} {x ∷ xs} e m with bind⁻ {m = f x} e
-... | (y₀ , fx , e′) with bind⁻ {m = mapM f xs} e′
-... | (ys₀ , rest , refl) with m
-... | here refl = x , here refl , fx
-... | there m′  = let (z , zm , fz) = mapM⁻ {f = f} rest m′ in z , there zm , fz
-
-mapM⁺ : ∀ {X Y : Set} {f : X → Maybe Y} {xs ys x} → mapM f xs ≡ just ys → x ∈ xs → Σ Y λ y → y ∈ ys × f x ≡ just y
-mapM⁺ {xs = []} _ ()
-mapM⁺ {f = f} {x ∷ xs} e m with bind⁻ {m = f x} e
-... | (y₀ , fx , e′) with bind⁻ {m = mapM f xs} e′
-... | (ys₀ , rest , refl) with m
-... | here refl = y₀ , here refl , fx
-... | there m′  = let (z , zm , fz) = mapM⁺ {f = f} rest m′ in z , there zm , fz
-
-cmM⁻ : ∀ {X Y : Set} {f : X → Maybe (List Y)} {xs ys y} → concatMapM f xs ≡ just ys → y ∈ ys
-  → Σ X λ x → x ∈ xs × Σ (List Y) λ zs → f x ≡ just zs × y ∈ zs
-cmM⁻ {xs = []} refl ()
-cmM⁻ {f = f} {x ∷ xs} e m with bind⁻ {m = f x} e
-... | (zs , fx , e′) with bind⁻ {m = concatMapM f xs} e′
-... | (ws , rest , refl) with ∈-++⁻ zs m
-... | inj₁ h = x , here refl , zs , fx , h
-... | inj₂ h = let (w , wm , vs , fw , h′) = cmM⁻ {f = f} rest h in w , there wm , vs , fw , h′
-
-cmM⁺ : ∀ {X Y : Set} {f : X → Maybe (List Y)} {xs ys x} → concatMapM f xs ≡ just ys → x ∈ xs
-  → Σ (List Y) λ zs → f x ≡ just zs × (∀ {y} → y ∈ zs → y ∈ ys)
-cmM⁺ {xs = []} _ ()
-cmM⁺ {f = f} {x ∷ xs} e m with bind⁻ {m = f x} e
-... | (zs , fx , e′) with bind⁻ {m = concatMapM f xs} e′
-... | (ws , rest , refl) with m
-... | here refl = zs , fx , ∈-++⁺ˡ
-... | there m′  = let (vs , fv , k) = cmM⁺ {f = f} rest m′ in vs , fv , λ h → ∈-++⁺ʳ zs (k h)
-
 ------------------------------------------------------------------------
 -- Rows
 
@@ -233,48 +195,42 @@ endAmong-ends ((k , out _) ∷ rs)   c = endAmong-ends rs c
 endAmong-ends ((k , skip) ∷ rs)    c = endAmong-ends rs c
 endAmong-ends ((k , Tb.pin _) ∷ rs) c = endAmong-ends rs c
 
-endBy→ : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {c} → endBy (rows l) c ≡ true → Σ Pos λ k → u k end × k ≼ c
-endBy→ {l = l} ex e with any⁻ {xs = rows l} e
+endBy→ : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {c} → endBy l c ≡ true → Σ Pos λ k → u k end × k ≼ c
+endBy→ {l = l} ex e with any⁻ {xs = l} e
 ... | ((k , end) , m , h)   = k , sound ex m , not-T h
 ... | ((k , out _) , m , ())
 ... | ((k , skip) , m , ())
 ... | ((k , Tb.pin _) , m , ())
 
-→endBy : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {k c} → u k end → k ≼ c → endBy (rows l) c ≡ true
+→endBy : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {k c} → u k end → k ≼ c → endBy l c ≡ true
 →endBy ex x kc = any⁺ (complete ex x) (T-not kc)
 
-endBefore→ : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {q} → endBefore (rows l) q ≡ true → Σ Pos λ c → u c end × c ≺ q
-endBefore→ {l = l} ex e with any⁻ {xs = rows l} e
+endBefore→ : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {q} → endBefore l q ≡ true → Σ Pos λ c → u c end × c ≺ q
+endBefore→ {l = l} ex e with any⁻ {xs = l} e
 ... | ((c , end) , m , h)   = c , sound ex m , Equivalence.from T-≡ h
 ... | ((c , out _) , m , ())
 ... | ((c , skip) , m , ())
 ... | ((c , Tb.pin _) , m , ())
 
-→endBefore : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {c q} → u c end → c ≺ q → endBefore (rows l) q ≡ true
+→endBefore : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {c q} → u c end → c ≺ q → endBefore l q ≡ true
 →endBefore ex x cq = any⁺ (complete ex x) (fromT cq)
 
 -- `EmissionSet.Proper`'s test: at or before every end.
-proper→ : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {q} → properᵇ (rows l) q ≡ true → ∀ {c} → u c end → q ≼ c
+proper→ : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {q} → properᵇ l q ≡ true → ∀ {c} → u c end → q ≼ c
 proper→ ex e x = not-T (all⁻ e (complete ex x))
 
-→proper : ∀ {X : Set} {u : EmissionSet X} {l : Listed X} → Exact l u → ∀ {q} → (∀ {c} → u c end → q ≼ c) → properᵇ (rows l) q ≡ true
-→proper {l = l} ex h = all⁺ {xs = rows l} λ { {k , out _} m → refl ; {k , skip} m → refl ; {k , Tb.pin _} m → refl ; {k , end} m → T-not (h (sound ex m)) }
+→proper : ∀ {X : Set} {u : EmissionSet X} {l : Table X} → Exact l u → ∀ {q} → (∀ {c} → u c end → q ≼ c) → properᵇ l q ≡ true
+→proper {l = l} ex h = all⁺ {xs = l} λ { {k , out _} m → refl ; {k , skip} m → refl ; {k , Tb.pin _} m → refl ; {k , end} m → T-not (h (sound ex m)) }
 
--- Each value's lane, listed at its subscription, is exactly its lane.
-lanes-from : ∀ {A B : Set} {ln : A → Pos → Maybe (Listed B)} {D : A → Pos → EmissionSet B} {vs ls}
-  → (∀ {a s l} → ln a s ≡ just l → Exactly l (D a s)) → lanes ln vs ≡ just ls
-  → ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ vs × Exactly l (D a (q ⊕ [ ix 1 ]))
-lanes-from {ln = ln} {vs = vs} ih e m with mapM⁻ {xs = vs} e m
-... | ((q′ , a′) , vm , fx) with bind⁻ {m = ln a′ (q′ ⊕ [ ix 1 ])} fx
-... | (l′ , el′ , refl) = vm , ih el′
+-- Each value's lane, listed at its subscription, and only those.
+lanes-from : ∀ {A L : Set} {ln : A → Pos → L} {vs q a l} → (q , a , l) ∈ lanes ln vs → (q , a) ∈ vs × l ≡ ln a (q ⊕ [ ix 1 ])
+lanes-from {ln = ln} m with ∈-map⁻ (λ { (q , a) → q , a , ln a (q ⊕ [ ix 1 ]) }) m
+... | ((q , a) , vm , refl) = vm , refl
 
-lanes-to : ∀ {A B : Set} {ln : A → Pos → Maybe (Listed B)} {vs ls} → lanes ln vs ≡ just ls
-  → ∀ {q a} → (q , a) ∈ vs → Σ (Listed B) λ l → (q , a , l) ∈ ls
-lanes-to {ln = ln} {vs = vs} e {q} {a} vm with mapM⁺ {xs = vs} e vm
-... | (y , ym , fx) with bind⁻ {m = ln a (q ⊕ [ ix 1 ])} fx
-... | (l′ , _ , refl) = l′ , ym
+lanes-to : ∀ {A L : Set} {ln : A → Pos → L} {vs q a} → (q , a) ∈ vs → (q , a , ln a (q ⊕ [ ix 1 ])) ∈ lanes ln vs
+lanes-to {ln = ln} = ∈-map⁺ (λ { (q , a) → q , a , ln a (q ⊕ [ ix 1 ]) })
 
--- A lane listing read past its subscription lists the lane's rows past it.
+-- A lane listing read past its subscription lists the lane's past it.
 pastRows⁻ : ∀ {A s k e} (rs : List (Row A)) → (k , e) ∈ pastRows s rs → (k , e) ∈ rs × s ≺ k
 pastRows⁻ [] ()
 pastRows⁻ {s = s} ((k′ , e′) ∷ rs) m with s <ᵖ k′ in h
@@ -289,13 +245,10 @@ pastRows⁺ ((k′ , e′) ∷ rs) (there m)   sk | true  = there (pastRows⁺ r
 pastRows⁺ ((k′ , e′) ∷ rs) (here refl) sk | false = ⊥-elim (subst T h sk)
 pastRows⁺ ((k′ , e′) ∷ rs) (there m)   sk | false = pastRows⁺ rs m sk
 
-afterL-exact : ∀ {A B : Set} {ln : A → Pos → Maybe (Listed B)} {D : A → Pos → EmissionSet B}
-  → (∀ {a s l} → ln a s ≡ just l → Exactly l (D a s))
-  → ∀ {a s l} → afterL ln a s ≡ just l → Exactly l (λ k e → D a s k e × s ≺ k)
-afterL-exact {ln = ln} ih {a} {s} e with bind⁻ {m = ln a s} e
-... | (l₀ , e₀ , refl) = λ u → record
-  { sound    = λ m → let (x , y) = pastRows⁻ (rows l₀) m in sound (ih e₀ u) x , y
-  ; complete = λ { (x , y) → pastRows⁺ (rows l₀) (complete (ih e₀ u) x) y } }
+past-exact : ∀ {A} {l : Table A} {t : EmissionSet A} → Exact l t → ∀ s → Exact (pastRows s l) (λ k e → t k e × s ≺ k)
+past-exact {l = l} ex s = record
+  { sound    = λ m → let (x , y) = pastRows⁻ l m in sound ex x , y
+  ; complete = λ { (x , y) → pastRows⁺ l (complete ex x) y } }
 
 ------------------------------------------------------------------------
 -- Counting what lies before
@@ -339,30 +292,30 @@ cnt-in {vs = (k , _) ∷ vs} {q} (there m) with k <ᵖ q
 -- An input's values in order
 
 -- `quickcheck.Tabled.Order`'s tests are `EmissionSet.Values`'s predicates.
-module OrderX {A : Set} {t : EmissionSet A} {o : Listed A} (ex : Exact o t) where
+module OrderX {A : Set} {t : EmissionSet A} {o : Table A} (ex : Exact o t) where
   open Nths t using (nth-val)
-  open Order (values (rows o)) using (minᵇ; nextᵇ; nths)
+  open Order (values o) using (minᵇ; nextᵇ; nths)
   open Tb.Values t using (Next; Nth; first; next)
 
   min→ : ∀ {q} → minᵇ q ≡ true → ∀ {k b} → t k (out b) → q ≼ k
   min→ e x = not-T (all⁻ e (values⁺ (complete ex x)))
 
   →min : ∀ {q} → (∀ {k b} → t k (out b) → q ≼ k) → minᵇ q ≡ true
-  →min h = all⁺ {xs = values (rows o)} λ { {k , b} m → T-not (h (sound ex (values⁻ m))) }
+  →min h = all⁺ {xs = values o} λ { {k , b} m → T-not (h (sound ex (values⁻ m))) }
 
   next→ : ∀ q q′ → nextᵇ q q′ ≡ true → q ≺ q′ × Next q q′
   next→ q q′ e with ∧-true {q <ᵖ q′} e
   ... | (lt , al) = Equivalence.from T-≡ lt , λ x qk → not-T (or-right (fromT qk) (all⁻ al (values⁺ (complete ex x))))
 
   →next : ∀ q q′ → q ≺ q′ → Next q q′ → nextᵇ q q′ ≡ true
-  →next q q′ lt nx = ∧-intro (fromT lt) (all⁺ {xs = values (rows o)} λ { {k , b} m →
+  →next q q′ lt nx = ∧-intro (fromT lt) (all⁺ {xs = values o} λ { {k , b} m →
     or-of (q <ᵖ k) λ qk → T-not (nx (sound ex (values⁻ m)) (Equivalence.from T-≡ qk)) })
 
   nth-s : ∀ i {q a} → (q , a) ∈ nths i → Nth i q a
-  nth-s zero m with cm⁻ {xs = values (rows o)} m
+  nth-s zero m with cm⁻ {xs = values o} m
   ... | ((q , a) , vm , h) with when⁻ h
   ... | (mn , refl) = first (sound ex (values⁻ vm)) (min→ mn)
-  nth-s (suc i) m with cm⁻ {xs = values (rows o)} m
+  nth-s (suc i) m with cm⁻ {xs = values o} m
   ... | ((q , a) , vm , h) with when⁻ h
   ... | (an , refl) with any⁻ {xs = nths i} an
   ... | ((q₀ , a₀) , pm , nx) = next (nth-s i pm) (sound ex (values⁻ vm)) (proj₁ (next→ q₀ q nx)) (proj₂ (next→ q₀ q nx))
@@ -373,6 +326,6 @@ module OrderX {A : Set} {t : EmissionSet A} {o : Listed A} (ex : Exact o t) wher
 
 
   -- The i-th value has i values before it.
-  nth-cnt : ∀ {i q a} → Nth i q a → i ≤ cnt q (values (rows o))
+  nth-cnt : ∀ {i q a} → Nth i q a → i ≤ cnt q (values o)
   nth-cnt (first x _)      = z≤n
   nth-cnt (next N x lt _) = ≤-trans (s≤s (nth-cnt N)) (cnt-lt (values⁺ (complete ex (nth-val N))) (fromT lt))

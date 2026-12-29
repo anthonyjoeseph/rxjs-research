@@ -21,7 +21,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -35,16 +35,14 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-inside; inside-⊑; InvAt)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; ends; rows)
-open import simultaneous.Listing using (listC-ok)
+open import quickcheck.Tabled using (proper; ends)
 open import simultaneous.Attribution using (Live; Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.PosUnder using (T-not; not-T)
-open import simultaneous.TableKit using (Rows; TR; M; m-ss)
+open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.AnnRows using (module Ann)
 open import simultaneous.TablePos using (Tab; Tab*; Twin; Ahead; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; apart-ext; ord-ext; ord-back; inst-ˡ; twin-sym)
 open import simultaneous.TableRows using (part-≺; proper⊆)
@@ -91,10 +89,10 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; Bp; module ConnTab)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open Conn n s b ρ ρι ρ* env p p* a a* using (P; Q; Bp; module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk using (A0; A0*; ct-sib-fair)
   open ConnPas cx using (Alive; RB; RR; zs*; Fair₁; row₁; put₁; from-body; pin-past)
   open ConnEch cx using (r*; put-home←; past-body; body-lvl; alive-put; nin-put; img-⊑; burst→; pσ-row; kept-row; echo-un; echo-re)
 
@@ -300,7 +298,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       cj = ≼-≺-≺ {c} {k₀} {j} ck lt
 
   ----------------------------------------------------------------------
-  -- Rows and pins put
+  -- TR and pins put
 
   PutOn : ℕ → Pos → Set
   PutOn N k = (Σ Pos λ l → Σ (Ev (IE B)) λ e′ → TR (Q N) l e′ × Put′ N k l) × Homed N k
@@ -403,16 +401,12 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 
   -- From any own row of its instant, by the first there.
   placed : ∀ {N m k e} ⦃ _ : OkAt Sp N ⦄ → Row N k e → instantOf (φ′ N k) ≡ instantOf m → Placed N m
-  placed {N} {m} {k} (x@(Lp , eqL , i) , un , nl , _) im with first? (Tb.rows Lp) (instantOf k)
-  ... | inj₂ none = ⊥-elim (none i un refl)
-  ... | inj₁ (k₀ , e₀ , i₀ , un₀ , eq₀ , le) = at (c-row→ x₀ un₀)
+  placed {N} {m} {k} (x , un , nl , _) im with first? (P N) (instantOf k)
+  ... | inj₂ none = ⊥-elim (none x un refl)
+  ... | inj₁ (k₀ , e₀ , x₀ , un₀ , eq₀ , le) = at (c-row→ x₀ un₀)
     where
-      x₀ : TR (P N) k₀ e₀
-      x₀ = Lp , eqL , i₀
-
       least : ∀ {k′ e′} → TR (P N) k′ e′ → Unpinned e′ → instantOf k′ ≡ instantOf k₀ → k₀ ≼ k′
-      least (L′ , eq′ , i′) un′ q with trans (sym eqL) eq′
-      ... | refl = le i′ un′ (trans q eq₀)
+      least x′ un′ q = le x′ un′ (trans q eq₀)
 
       at : (Imaged N k₀ e₀ × ¬ Late′ N k₀) ⊎ (e₀ ≡ skip × Late′ N k₀ × PutOn N k₀) → Placed N m
       at (inj₁ (im₀ , nl₀)) = inj₂ (k₀ , e₀ , x₀ , un₀ , nl₀ , im₀ , inj₂ least , trans (Equivalence.from (c-inst (own-c x₀ un₀ nl₀) (own-c x un nl)) eq₀) im)
@@ -437,11 +431,11 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
     where
       same : c* ≺ l ⊎ c* ≡ l → instantOf c* ≡ instantOf l
       same (inj₂ eq) = cong instantOf eq
-      same (inj₁ lt) with InvAt.quiet (tab-at n (elab ρι s) uρ* (lw* env) (admits-step (lw* env) (admits-step (lw* env) a*)) N) yc y lt
+      same (inj₁ lt) with InvAt.quiet (tab-at n (elab ρι s) (lw* env) (admits-step (lw* env) (admits-step (lw* env) a*)) N) yc y lt
       ... | q , refl , qc = left-inst {q} {c*} {l} (Rel.pin-in* RS y) (≺→≼ {q} {c*} qc) lt
 
   ann-in : ∀ {N l e} ⦃ _ : OkAt Sp N ⦄ → σc* N l e → SrcIn N (instantOf l)
-  ann-in {N} y = at (Ann.ann-to n (elab ρι s) uρ* (lw* env) r* (admits-step (lw* env) a*) N y)
+  ann-in {N} y = at (Ann.ann-to n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) N y)
     where
       R* : Pos
       R* = r* ⊕ [ ix 0 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]
@@ -452,7 +446,7 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       sbs : ∀ zs → SrcIn N (instantOf (p* ⊕ˡ zs))
       sbs zs = inj₁ (inst-ˡ p* zs)
 
-      at : ∀ {l e} → Ann.AnnRow n (elab ρι s) uρ* (lw* env) r* (admits-step (lw* env) a*) N l e → SrcIn N (instantOf l)
+      at : ∀ {l e} → Ann.AnnRow n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) N l e → SrcIn N (instantOf l)
       at Ann.a-v₀          = sbs (ix 1 ∷ ix 0 ∷ ix 0 ∷ ix 0 ∷ [])
       at Ann.a-v₁          = sbs (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ [])
       at Ann.a-cl          = sbs (ix 1 ∷ ix 0 ∷ last ∷ [])
@@ -467,8 +461,8 @@ module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
       at (Ann.a-kep y₀ _ _) = dn [ ix 0 ] y₀
 
   -- An elaborated hot's row is its source's.
-  hot-src* : ∀ N {k e} → Rows (hotOf (σ* N)) k e → σc* N k e
-  hot-src* N x = σ* N , proj₁ (proj₂ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))) , proper⊆ (ends (rows (σ* N))) (rows (σ* N)) x
+  hot-src* : ∀ N {k e} → TR (proper (σ* N)) k e → σc* N k e
+  hot-src* N = proper⊆ (ends (σ* N)) (σ* N)
 
   -- A live row in a source row's instant: by that source row, or by the
   -- body's end before it.

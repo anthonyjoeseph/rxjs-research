@@ -9,7 +9,6 @@ module simultaneous.TableTop where
 
 open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
@@ -18,7 +17,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; tick; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC)
 open import simultaneous.Overrun using (Over)
@@ -30,10 +29,10 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 ------------------------------------------------------------------------
 -- The tables of one closed program and its elaboration
 
-Plain : ∀ {A} → ℕ → Obs Timeline [] A → ℕ → Maybe (Tb.Listed A)
+Plain : ∀ {A} → ℕ → Obs Timeline [] A → ℕ → Table A
 Plain n o N = listC (3 + N) n o [] root
 
-At : ∀ {A} → ℕ → Obs Timeline [] (IE A) → Pos → ℕ → Maybe (Tb.Listed (IE A))
+At : ∀ {A} → ℕ → Obs Timeline [] (IE A) → Pos → ℕ → Table (IE A)
 At n e p N = listC (3 + N) n e [] p
 
 -- Where the top subscribes the program: the completing connect's source,

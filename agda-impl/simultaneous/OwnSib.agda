@@ -8,7 +8,6 @@ open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; trans; subst; sym)
@@ -17,7 +16,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
@@ -33,7 +32,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 -- A LIVE ROW'S CHILD, fair to another subscription under the row it is
 -- twin to: it lies in the row's lanes alone, whose readers are fair to
 -- whatever subscribes under the row.
-own-sib : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {f f* Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p*}
+own-sib : ∀ {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {f f* Sp} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {p p*}
             {R : Rel Sp P Q H H* p p*} → RestAt Ψ ρ f f* R → ∀ N ⦃ _ : OkAt Sp N ⦄ {q e} → TR (P N) q e → Unpinned e → ¬ Rel.Late R N q
         → ∀ j m* ms* l ls l* ls* → Twin (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*)) (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*))
         → Fair Ψ ρ N (q ⊕ˡ (l ∷ ls)) (Rel.φ R N q ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix j ]) (Rel.φ R N q ⊕ˡ (m* ∷ ms*))

@@ -13,9 +13,8 @@ open import Data.Nat using (ℕ)
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (ext)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
@@ -29,21 +28,19 @@ record ConnCx (Γ : List Set) (A B : Set) : Set₂ where
     n    : ℕ
     s    : Obs Timeline Γ A
     b    : Obs Timeline (A ∷ Γ) B
-    ρ    : ℕ → All Tb.Listed Γ
-    uρ   : ∀ N → UncutEnv (ρ N)
+    ρ    : ℕ → All Table Γ
     ρι   : Ren Γ Δ
-    ρ*   : ℕ → All Tb.Listed Δ
-    uρ*  : ∀ N → UncutEnv (ρ* N)
+    ρ*   : ℕ → All Table Δ
     env  : EnvR ρ ρι ρ*
     p p* : Pos
     a    : Admits (lw env) p
     a*   : Admits (lw* env) p*
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a* using (Src; ρ′; uρ′; ρ*′; uρ*′; Ψ′; D′; D*′)
+  open ConnEnv n s ρ ρι ρ* env p p* a a* using (Src; ρ′; ρ*′; Ψ′; D′; D*′)
 
   field
     {Sp} : ℕ → Set
     Rs   : Src Sp
-    Ob   : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+    Ob   : Out n b ρ′ (ext ρι) ρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     al   : Aligned (maps env) ρ Sp p p*
     lk   : LinkedOn (maps env) ρ Sp p p*

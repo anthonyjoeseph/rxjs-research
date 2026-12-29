@@ -31,8 +31,7 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≼-or-≻; �
 open import denotation.Laws.Worlds using (module InvAt; world-after⁼)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Up using (up; up-⊕)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.Attribution using (Shown; One)
@@ -42,7 +41,6 @@ open import simultaneous.HotOff using (gone; laned)
 open import simultaneous.HotReader using (headOr; false≢true; module ReaderTab)
 open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ReaderSeat using (module ReaderSeat)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
@@ -52,7 +50,7 @@ open import simultaneous.TableEnv using (EnvR; Heard; lw; lw*; maps; rel-pre)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (reader*; module ConnEnv)
-open import simultaneous.TableKit using (M; Rows; TR; ends; m-ee; m-ss)
+open import simultaneous.TableKit using (M; TR; ends; m-ee; m-ss)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Lvl; Ren; cut; cut-put; inst-ˡ; ord-ext; ψ)
 open import simultaneous.TableRows using (RjRow; unpin)
@@ -61,13 +59,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 open TabRows using (endAt; endAt-I; endAt-E; endsOf)
 
 module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) n′ (q q* : Pos) where
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
-  open ReaderSeat n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* using (module Cut)
-  open ElabRead n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q* using (module Elab)
+  {Sp₀} (Rs : ConnEnv.Src n s ρ ρι ρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) n′ (q q* : Pos) where
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open ReaderTab n s ρ ρι ρ* env p p* a a* Rs n′ q q*
+  open ReaderSeat n s ρ ρι ρ* env p p* a a* Rs lk₀ n′ q q* using (module Cut)
+  open ElabRead n s ρ ρι ρ* env p p* a a* Rs n′ q q* using (module Elab)
 
   opaque
     unfolding hD
@@ -81,9 +79,9 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
       module C  = Cut ad ad* al lk N ⦃ okN ⦄
       module E  = Elab ad* N
       module S  = Corr (Rel.corr R₀ N)
-      module IS = InvAt (tab-at n s uρ (lw env) (admits-ix (lw env) 1 a) N)
+      module IS = InvAt (tab-at n s (lw env) (admits-ix (lw env) 1 a) N)
 
-      H = Rows (hotOf (σ N))
+      H = TR (proper (σ N))
       φ₀ = Rel.φ R₀ N
       Late₀ = Rel.Late R₀ N
 
@@ -91,7 +89,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
     -- Hot rows and reader rows
 
     hot-by : ∀ {h e} → TR (S N) h e → (∀ {c} → TR (S N) c end → h ≼ c) → H h e
-    hot-by x bf = complete (hot-ex n s uρ p N) (x , bf)
+    hot-by x bf = complete (hot-ex n s ρ p N) (x , bf)
 
     -- An unpinned source row lies before its end, so in the hot.
     hot-in : ∀ {h e} → TR (S N) h e → Unpinned e → H h e
@@ -104,14 +102,14 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         ...   | _ , refl , _ = ⊥-elim un
 
     hot-le : ∀ {h e} → H h e → ∀ {c} → TR (S N) c end → h ≼ c
-    hot-le m = proj₂ (sound (hot-ex n s uρ p N) m)
+    hot-le m = proj₂ (sound (hot-ex n s ρ p N) m)
 
     -- A hot row past the subscription is read, one label down.
     read-any : ∀ {h e} → H h e → q ≺ h → TR (P N) (h ⊕ [ sub q ]) (unpin e)
-    read-any {e = out _} m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (shown m tt lt)
-    read-any {e = skip}  m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (shown m tt lt)
-    read-any {e = end}   m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (ended m lt)
-    read-any {e = pin _} m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (heard m lt)
+    read-any {e = out _} m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) q) (shown m tt lt)
+    read-any {e = skip}  m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) q) (shown m tt lt)
+    read-any {e = end}   m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) q) (ended m lt)
+    read-any {e = pin _} m lt = Equivalence.from (cd-tr (3 + N) n′ (here refl) q) (heard m lt)
 
     read : ∀ {h e} → H h e → Unpinned e → q ≺ h → TR (P N) (h ⊕ [ sub q ]) e
     read {e = out _} m _ = read-any m
@@ -264,7 +262,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
     row→ : ∀ {k e} → TR (P N) k e → Unpinned e → (Imaged k e × ¬ Lateᵣ N k) ⊎ (e ≡ skip × Lateᵣ N k × PutOn k)
     row→ x un = go x (rd-row x)
       where
-        go : ∀ {k e} → TR (P N) k e → RjRow q (hotOf (σ N)) k e → (Imaged k e × ¬ Lateᵣ N k) ⊎ (e ≡ skip × Lateᵣ N k × PutOn k)
+        go : ∀ {k e} → TR (P N) k e → RjRow q (proper (σ N)) k e → (Imaged k e × ¬ Lateᵣ N k) ⊎ (e ≡ skip × Lateᵣ N k × PutOn k)
         go r (inj₂ (_ , _ , _ , _ , refl)) = inj₁ ((end , end-img r , m-ee) , end-nl r)
         go r (inj₁ (h , pin r₀ , m , qh , refl , refl)) =
           inj₂ (refl , (end-off r (λ ()) , inj₁ (r₀ , subst (λ z → TR (S N) z (pin r₀)) (sym (up-sub h)) (src-row N m))) , pin-on m qh r)
@@ -308,7 +306,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         ... | h , e , _ , xh , un , _ , mm with ends un mm
         ...   | refl with ≼-or-≻ h q
         ...     | inj₂ qh = h ⊕ [ sub q ] , read (hot-in xh tt) tt qh
-        ...     | inj₁ hq = q ⊕ [ last ] , Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (late (hot-in xh tt) hq)
+        ...     | inj₁ hq = q ⊕ [ last ] , Equivalence.from (cd-tr (3 + N) n′ (here refl) q) (late (hot-in xh tt) hq)
 
     mono : ∀ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → ¬ Lateᵣ N k → ¬ Lateᵣ N k′ → k ≺ k′ → φᵣ N k ≺ φᵣ N k′
     mono {k} x x′ un un′ nl nl′ lt = Equivalence.to (proj₁ (C.pair (_ , x , un , nl) (_ , x′ , un′ , nl′) (λ { refl → ≺-irrefl {k} lt }))) lt

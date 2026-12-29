@@ -33,9 +33,9 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-tran
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ColdRows using (module At)
 open import simultaneous.ColdOrder using (walk-under; walk-end; walk-before; walk-apart; part; ≺-flat; ≺-≢; nest2; dn2; module Ord)
@@ -64,12 +64,12 @@ private
 ------------------------------------------------------------------------
 -- The elaborated cold
 
-module Cold {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
+module Cold {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Table Δ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀; sync; sync-in; SRow; tk; cval; se-d; se-e; ae-d; ae-e; Rend; CRow; r-end; c-skp; c-end; c-val; c-lane; c-lend)
 
-  open Rnd {A} N n ρ uρ P using (K; fR; rend-rows)
+  open Rnd {A} N n ρ P using (K; fR; rend-rows)
   open Ord {A} P K m using (J; T₀; inP; c₀-in; T₀-in; sync-or; sync-out; late)
-  open Phase K n ρ uρ m P using (scanned; scan-rows)
+  open Phase K n ρ m P using (scanned; scan-rows)
 
   open Merge fR (TR (listC K n scanned ρ P)) using (JoinT; Done; val; step; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand)
 
@@ -159,5 +159,5 @@ module Cold {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ :
   top-from (c-lend {q} {x} s) = lpass (fr-s s) tt (Equivalence.from (rend-rows q x) r-end) (λ ()) (λ ()) (undone s)
 
   cold-rows : ∀ {k e} → TR (listC K n (coldˢ (fixed m)) ρ P) k e ⇔ CRow J k e
-  cold-rows = mk⇔ (λ x → top-to (Equivalence.to (merge-tr K n render scanned uρ P) x))
-                  (λ x → Equivalence.from (merge-tr K n render scanned uρ P) (top-from x))
+  cold-rows = mk⇔ (λ x → top-to (Equivalence.to (merge-tr K n render scanned P) x))
+                  (λ x → Equivalence.from (merge-tr K n render scanned P) (top-from x))

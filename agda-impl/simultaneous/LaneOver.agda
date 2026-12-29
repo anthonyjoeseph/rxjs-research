@@ -10,7 +10,7 @@ open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.Nat using (ℕ; suc; _+_)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -21,10 +21,9 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (out; at-out; on-out)
 open import denotation.Laws.Cut using (capprox-is)
 open import denotation.Laws.Reads using (row-is)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (tr-in)
 open import simultaneous.TableDen using (DenOf; den; den-ex; Admits; admits-ix)
@@ -50,11 +49,11 @@ piece-still burstPart (suc (suc (suc _))) = tt
 frame-still : ∀ {Θ B} k → Still (counted (framed {Θ} {B} k))
 frame-still k = tt , piece-still k
 
-lane-over : ∀ {Γ Δ B} n (ρι : Ren Γ (⊤ ∷ Δ)) (o : Obs Timeline Γ B) {ρ : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) st → Admits D st → ∀ N {b}
+lane-over : ∀ {Γ Δ B} n (ρι : Ren Γ (⊤ ∷ Δ)) (o : Obs Timeline Γ B) {ρ : ℕ → All Table Δ} (D : DenOf ρ) st → Admits D st → ∀ N {b}
           → Over (3 + N) n (laneˢ (λ k c → laneSrc ρι o k c)) (ρ N) st b
-          → Over (3 + N) n (elab ρι o) (hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (laneL st ⊕ [ ix 1 ]))) ∷ ρ N) (laneX st) b
-lane-over n ρι o {ρ} u D st ad N (outer ())
-lane-over n ρι o {ρ} u D st ad N {b} (lane {a = k} (xq , refl) v) = at k (part-val xq) v
+          → Over (3 + N) n (elab ρι o) (proper (listC (3 + N) n (empty {A = ⊤}) (ρ N) (laneL st ⊕ [ ix 1 ])) ∷ ρ N) (laneX st) b
+lane-over n ρι o {ρ} D st ad N (outer ())
+lane-over n ρι o {ρ} D st ad N {b} (lane {a = k} (xq , refl) v) = at k (part-val xq) v
   where
     -- The other part shares nothing.
     burst-still : ∀ c → Still (laneSrc ρι o burstPart c)
@@ -63,15 +62,15 @@ lane-over n ρι o {ρ} u D st ad N {b} (lane {a = k} (xq , refl) v) = at k (par
 
     -- The parts: the lane's first.
     part-val : ∀ {q k} → TR (listC (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (ρ N) st) q (out k) → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
-    part-val xq with row-is (capprox-is (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den D N)) (tr-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex D N) (u N) st xq)
+    part-val xq with row-is (capprox-is (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den D N)) (tr-in (3 + N) n (of (lanePart ∷ burstPart ∷ [])) (den-ex D N) st xq)
     ... | at-out , _            = inj₁ (refl , refl)
     ... | on-out at-out , _     = inj₂ refl
     ... | on-out (on-out ()) , _
 
     at : ∀ {q} k → (q ≡ st ⊕ [ ix 0 ] × k ≡ lanePart) ⊎ k ≡ burstPart
        → Over (3 + N) n (shareˢ (λ c → laneSrc ρι o k c) (counted (framed k))) (ρ N) (q ⊕ [ ix 1 ]) b
-       → Over (3 + N) n (elab ρι o) (hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (laneL st ⊕ [ ix 1 ]))) ∷ ρ N) (laneX st) b
-    at _ (inj₁ (refl , refl)) v with ShareOver.share-over n (λ c → laneSrc ρι o lanePart c) refl u D (laneL st) (admits-ix D 1 (admits-ix D 0 ad)) N (counted (framed lanePart)) v
+       → Over (3 + N) n (elab ρι o) (proper (listC (3 + N) n (empty {A = ⊤}) (ρ N) (laneL st ⊕ [ ix 1 ])) ∷ ρ N) (laneX st) b
+    at _ (inj₁ (refl , refl)) v with ShareOver.share-over n (λ c → laneSrc ρι o lanePart c) refl D (laneL st) (admits-ix D 1 (admits-ix D 0 ad)) N (counted (framed lanePart)) v
     ... | inj₁ w = w
     ... | inj₂ w = ⊥-elim (still (3 + N) n (counted (framed lanePart)) _ _ (frame-still lanePart) w)
     at _ (inj₂ refl) v = ⊥-elim (still (3 + N) n (shareˢ (λ c → laneSrc ρι o burstPart c) (counted (framed burstPart))) (ρ N) _ (tt , (tt , burst-still) , frame-still burstPart) v)

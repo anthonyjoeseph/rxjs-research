@@ -26,11 +26,10 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; end; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; InvAt)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (proper)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
-open import simultaneous.TableKit using (Rows)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.PosUnder using (sub-between)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.ConnApart using (conn-through; conn-apart)
@@ -51,10 +50,10 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open Conn n s b ρ ρι ρ* env p p* a a* using (module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; mkSeen; Readers; Makers; extend; row-made; row-read; own-aside; ct-body-src-good)
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; mkSeen; Readers; Makers; extend; row-made; row-read; own-aside; ct-body-src-good)
 
   -- The children's order facts.
   RB = Out.rest Ob
@@ -113,7 +112,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
       rds : Readers N (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
       rds i {h} {v} {ys} {v*} {ys*} l@(_ , r , _) e₁ e* with lane-or-over j (ix c ∷ ws) {h} {v} {ys} e₁
-      ... | inj₂ jh          = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N x i r jh)
+      ... | inj₂ jh          = ⊥-elim (row-free n s (lw env) (admits-step (lw env) a) N x i r jh)
       ... | inj₁ (ys′ , eqj) = row-read N (zs N j ++ ix c ∷ ws*) x un nl i {h} {v} {ys′} {v*} {ys*} l eqj (trans (sym img) e*)
 
       mks : Makers N (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
@@ -165,7 +164,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
   -- An elaborated body row leads no annotated source row's first child.
   ct-apart-bs* : ∀ {N y e k e₀} → βc* N y e → σc* N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
-  ct-apart-bs* = conn-apart ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
+  ct-apart-bs* = conn-apart ρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* body-ad* hD*-row
 
   -- A body row where a source pin is put: ordered as its image is.
   pin-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l
@@ -179,7 +178,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
            → Rel.φ Rb N k ≺ q* → k ≺ q
   pin-past N {k} {j = j} {q} {l} {q*} xb un nl x pl y lt with ≼-or-≻ q k
   ... | inj₂ kq = kq
-  ... | inj₁ qk = ⊥-elim (in-lane (conn-through ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row (proj₁ (InvAt.pinned (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x)) xb qk′))
+  ... | inj₁ qk = ⊥-elim (in-lane (conn-through ρ (lw env) n s b p a hD body-ad hD-row (proj₁ (InvAt.pinned (tab-at n s (lw env) (admits-step (lw env) a) N) x)) xb qk′))
     where
       -- the row lies before where the pin is, so under its connect
       kj : k ≺ (j ⊕ [ ix 0 ])
@@ -190,7 +189,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
       qk′ : q ⊑ k
       qk′ = sub-between {q} {j ⊕ [ ix 0 ]} {k} (⊑-trans (inside-⊑ q j (Rel.pin-in RS x)) (⊑-snoc⁺ j)) qk (≺→≼ {k} {j ⊕ [ ix 0 ]} kj)
 
-      in-lane : ¬ (Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → Rows (hotOf (σ N)) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ k)
+      in-lane : ¬ (Σ Pos λ h → Σ Pos λ v → Σ (Ev A) λ e₀ → TR (proper (σ N)) h e₀ × q ⊑ h × (h ⊕ [ sub v ]) ⊑ k)
       in-lane (h , v , _ , r , qh , ys , eq₀)
         with Seated.held (RestAt.own-seat RB N xb un nl (ix 0) [] (ix 0) []) (here refl) {h} {_} {v} {ys ++ [ ix 0 ]} [] r
                (lane-dn {k} {h} {v} {ys} [ ix 0 ] (trans eq₀ (⊕-ˡ (h ⊕ [ sub v ]) ys)))

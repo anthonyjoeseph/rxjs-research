@@ -12,7 +12,6 @@ open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
@@ -27,7 +26,7 @@ open import denotation.EmissionSet using (Ev; end; skip; pin; Unpinned; _≺_; _
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≺-irrefl; ≼-trans)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 open import denotation.Up using (up-⊕)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
@@ -52,11 +51,11 @@ module ConnEch {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open Conn n s b ρ ρι ρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
 
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (ct-sib-fair)
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk using (ct-sib-fair)
   open ConnPas cx using (Alive; Alive*; RB; RR; pin-alive)
 
   r* : Pos
@@ -81,7 +80,7 @@ module ConnEch {Γ A B} (cx : ConnCx Γ A B) where
     , (λ al₀ {c} xc → proj₂ (pl-btw {c} {Rel.φ Rb N c} {j} {l} (body-pl xc x′ pt)) (al₀ (proj₂ (ct-end→ xc))))
   alive-put x un (inj₂ (inj₂ (_ , x′ , _))) = ⊥-elim (subst Unpinned (Rel.func RS x x′) un)
 
-  S* : ℕ → Maybe (Tb.Listed (IE A))
+  S* : ℕ → Table (IE A)
   S* = Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
 
   img-⊑ : ∀ N j → Rel.φ RS N j ⊑ φσ N j
@@ -138,7 +137,7 @@ module ConnEch {Γ A B} (cx : ConnCx Γ A B) where
   kept-row : ∀ {N j q l q*} ⦃ _ : OkAt Sp N ⦄ → σc N j (pin q) → Alive N q → T (not (inside (p ⊕ [ ix 1 ]) j)) → Rel.Put RS N j l → σe N l (pin q*)
            → TR (Q N) (l ⊕ [ ix 0 ] ⊕ [ ix 0 ]) (pin q*)
   kept-row {N} {j} {q} {l} {q*} x al₀ nins pl y =
-    ct-conn*← (Connecting.kept (Ann.ann-kep n (elab ρι s) uρ* (lw* env) r* (admits-step (lw* env) a*) N y (not-T nin₂) (Rel.pin-in* RS y))
+    ct-conn*← (Connecting.kept (Ann.ann-kep n (elab ρι s) (lw* env) r* (admits-step (lw* env) a*) N y (not-T nin₂) (Rel.pin-in* RS y))
                                (pin-alive N x pl y al₀) (not-T nin₁)
                                (⊑-inside {q*} {l ⊕ [ ix 0 ]} (⊑-trans (inside-⊑ q* l (Rel.pin-in* RS y)) (⊑-snoc⁺ l))))
     where

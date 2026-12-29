@@ -17,8 +17,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; end)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
@@ -35,41 +34,41 @@ open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
 module ConcatRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Src; Lanes)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* using (Src; Lanes)
 
   -- A JOINER WHOSE LANES CHAIN, each end handing off to one value's lane:
   -- its order facts, over any seating, joiner, order and pair.
   module Chaining {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                  (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; module Seating)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (RT; RS; Hand)
+                  (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
+                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk using (oM; module Seating)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (RT; RS; Hand)
 
-    rests : (∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SeatChain.Over.Chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (Seating.plain Sg) N xo)
+    rests : (∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → SeatChain.Over.Chain n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (Seating.plain Sg) N xo)
           → (∀ N {q a q′ a′ q₁ a₁ c} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} {xo₁ : oM N q₁ (out a₁)}
              → RT N xo₁ c end → Hand N c → RS N xo ≡ c ⊕ [ ix 1 ] → RS N xo′ ≡ c ⊕ [ ix 1 ] → q ≡ q′)
-          → JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO
+          → JoinGenRest.GenRest.Rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO
     rests ch one = record
-      { seat-fair = λ N ⦃ ok ⦄ {q} {a} xo {b} {u} {u*} → SeatChainRest.Over.chain-fair n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) {b} {u} {u*}
-      ; seat-seen = λ N ⦃ ok ⦄ {q} {q*} al′ ct qp xo → SeatChainRest.Over.chain-seen n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ {q} {q*} al′ ct qp (ch N ⦃ ok ⦄ xo)
-      ; seat-world = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.chain-world n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N (ch N ⦃ ok ⦄ xo)
-      ; seat-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.seat-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
-      ; src-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.src-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
-      ; mark-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.mark-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
-      ; lanes-back = SeatChain.Over.Chained.lanes-back n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (Seating.plain Sg) ch
+      { seat-fair = λ N ⦃ ok ⦄ {q} {a} xo {b} {u} {u*} → SeatChainRest.Over.chain-fair n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) {b} {u} {u*}
+      ; seat-seen = λ N ⦃ ok ⦄ {q} {q*} al′ ct qp xo → SeatChainRest.Over.chain-seen n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ {q} {q*} al′ ct qp (ch N ⦃ ok ⦄ xo)
+      ; seat-world = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.chain-world n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N (ch N ⦃ ok ⦄ xo)
+      ; seat-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.seat-back n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
+      ; src-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.src-back n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
+      ; mark-back = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.mark-back n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo)
+      ; lanes-back = SeatChain.Over.Chained.lanes-back n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (Seating.plain Sg) ch
           (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
-      ; pin-off = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.chain-pin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) }
+      ; pin-off = λ N ⦃ ok ⦄ xo → SeatChainRest.Over.chain-pin n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J N ⦃ ok ⦄ (ch N ⦃ ok ⦄ xo) }
 
   module Rest {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    rests : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
-                   (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-                   (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-                   (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+    rests : JoinGenRest.GenRest.Rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
+                   (ConcatJoin.Join.ccSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+                   (ConcatJoin.Join.ccJ n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+                   (ConcatOrd.Ord.ccOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
     rests = Chaining.rests Os Ls al lk
-      (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k) (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatChain.Chains.cc-chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → ConcatChain.Chains.cc-hand-one n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
+      (ConcatJoin.Join.ccSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k) (ConcatJoin.Join.ccJ n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k) (ConcatOrd.Ord.ccOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatChain.Chains.cc-chain n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → ConcatChain.Chains.cc-hand-one n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})

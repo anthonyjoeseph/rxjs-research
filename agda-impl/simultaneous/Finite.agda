@@ -32,12 +32,11 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Few; _≺_; enter; ⟦_⟧; at-out; on-out; at-skip; on-skip)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼)
 open import denotation.Laws.Worlds using (Ok; Hots)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows)
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (completed)
-open import simultaneous.Listing using (listC-ok; listC-exact)
+open import simultaneous.Listing using (listC-exact)
 open import simultaneous.ListTR using (of2; o₀; o₁)
 open import simultaneous.Overrun using (Over; After; outer; lane; source; body)
 open import simultaneous.OverrunAgree using (cut-ag)
@@ -63,17 +62,17 @@ listing-few l {q} = proj₁ (l q) , λ {k} → proj₁ (proj₂ (l q)) {k}
 
 private
   -- An exact table lists its rows before any position.
-  listed-exact : ∀ {A} {L : Tb.Listed A} {t : EmissionSet A} → Exact L t → Listing t
+  listed-exact : ∀ {A} {L : Table A} {t : EmissionSet A} → Exact L t → Listing t
   listed-exact {L = L} {t} ex q = ks , cover , back
     where
       ks : List Pos
-      ks = filter (λ k → T? (k <ᵖ q)) (mapL proj₁ (rows L))
+      ks = filter (λ k → T? (k <ᵖ q)) (mapL proj₁ L)
 
       cover : ∀ {k e} → t k e → k ≺ q → k ∈ ks
       cover x kq = ∈-filter⁺ (λ k → T? (k <ᵖ q)) (∈-map⁺ proj₁ (complete ex x)) kq
 
       back : ∀ {k} → k ∈ ks → k ≺ q × Σ _ (t k)
-      back mk with ∈-filter⁻ (λ k → T? (k <ᵖ q)) {xs = mapL proj₁ (rows L)} mk
+      back mk with ∈-filter⁻ (λ k → T? (k <ᵖ q)) {xs = mapL proj₁ L} mk
       ... | mk′ , kq with ∈-map⁻ proj₁ mk′
       ...   | (k , e) , mr , refl = kq , e , sound ex mr
 
@@ -94,8 +93,7 @@ Finite o p = ∀ T → Σ ℕ λ n → After (Over (3 + n) n o [] p) T
 opaque
   listed : ∀ {A} (o : Obs Timeline [] A) p → Ok (Hots []) p → Finite o p → Listing (enter (⟦ o ⟧ []) p)
   listed o p ok fin q with fin (tick q)
-  ... | n , clear with listC-ok (3 + n) n o tt p
-  ... | l , eq , u = listed-ag (cut-ag (3 + n) n o p ok clear) (listed-exact (listC-exact (3 + n) n o [] p eq u) q)
+  ... | n , clear = listed-ag (cut-ag (3 + n) n o p ok clear) (listed-exact (listC-exact (3 + n) n o [] p) q)
 
 ------------------------------------------------------------------------
 -- What the elaboration adds
@@ -112,7 +110,7 @@ private
   ... | o₁ = ⊥-elim (lone-over n _ v)
   ... | o₀ with v
   ...   | source w = w
-  ...   | body _ w = ⊥-elim (still (3 + n) n (concatˢ (connected (here refl)) (of (marked completed ∷ []))) _ _ (tt , λ { true → tt ; false → tt }) w)
+  ...   |   body w = ⊥-elim (still (3 + n) n (concatˢ (connected (here refl)) (of (marked completed ∷ []))) _ _ (tt , λ { true → tt ; false → tt }) w)
 
 wrapped-finite : ∀ {A} (s : Obs Timeline [] (IE A)) → Finite s core₀ → Finite (wrapped s) root
 wrapped-finite s fin T = proj₁ (fin T) , λ v → proj₂ (fin T) (wrap-over (proj₁ (fin T)) s v)

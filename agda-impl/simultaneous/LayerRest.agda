@@ -30,13 +30,12 @@ open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.OwnRows using (Own)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; Ahead;
-  Placed)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; Ahead; Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
 open import simultaneous.TableFair using (fair-ord; LinkedOn; Fair; Parts)
 open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*)
@@ -56,12 +55,12 @@ open import simultaneous.MergeCorr using (dec)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; closer; closing; laneˢ; laneSrc)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; ρι⁴; ad₁)
-  open Sharer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module ShareTab)
-  open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs; fair-src; good-src)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* using (Pd; P; Src; Lanes; srcPins; pd-keep; src-show; sp*; ρ*s; shared; Ds; ad₄; shD; Dh; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; pd-sub; ρι⁴; ad₁)
+  open Sharer n f s ρ ρι ρ* env p p* ad ad* using (module ShareTab)
+  open CombEnd n f s ρ ρι ρ* env p p* ad ad* using (srcZs; fair-src; good-src)
 
   ----------------------------------------------------------------------
   -- THE SHARE (`ShareRest`) shows the closer's rows where they are and
@@ -70,13 +69,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module SH = ShareTab op Os Ls al lk
     R = SH.R
-    Rs = Layer.rest (CloseRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk)
+    Rs = Layer.rest (CloseRest.Of.layer n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk)
     R′ = SH.rel′
     SR = Out.rest Os
     RO = Out.rel Os
 
-    open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (sr-row; src-pin)
-    open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk using (src-below; src-past; src-apart)
+    open ShareRows n f s ρ ρι ρ* env p p* ad ad* op using (sr-row; src-pin)
+    open SharePin.Of n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk using (src-below; src-past; src-apart)
 
     -- A row the elaborated flatMap shows at a put of the closer's is the
     -- closer's there, alike.
@@ -213,11 +212,11 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- THE FLATMAP'S LAYER: the lanes' flatMap's order facts carried out
   -- through the combined scan, the closer and the share.
   flatmap-out : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              → Out n (flatMap op f s) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
+              → Out n (flatMap op f s) ρ ρι ρ* (maps env) Sp (lw env) (lw* env) p p*
   flatmap-out op Os Ls al lk = out (ShareRest.R′ op Os Ls al lk) (ShareRest.share-order op Os Ls al lk) (λ h → h)
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
          → Full n s → (∀ a → Full n (f a)) → Full n (flatMap op f s)
-flat-rel n op f s Fs Ff ρ uρ ρι ρ* uρ* env p p* ad ad* al lk =
-  LayerRest.flatmap-out n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
-  where open FlatRel n op f s Fs Ff ρ uρ ρι ρ* uρ* env p p* ad ad* al lk
+flat-rel n op f s Fs Ff ρ ρι ρ* env p p* ad ad* al lk =
+  LayerRest.flatmap-out n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk
+  where open FlatRel n op f s Fs Ff ρ ρι ρ* env p p* ad ad* al lk

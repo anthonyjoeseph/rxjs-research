@@ -4,10 +4,8 @@
 -- subscription's ticks (`S`), read back by index (`sp→`).
 module simultaneous.SpinKit where
 
-open import Data.Bool using (false)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Membership.Propositional.Properties using (∈-applyUpTo⁺; ∈-applyUpTo⁻)
-open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _≤_; _<_)
 open import Data.Nat.Properties using (≤-<-trans; <-≤-trans; ≮⇒≥)
 open import Data.Product using (Σ; _×_; _,_)
@@ -16,20 +14,19 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import denotation.Position using (Pos; Label; ix; last; _∙_; _⊕_)
 open import denotation.EmissionSet using (Ev; skip; _≼_)
 open import denotation.Laws.Cut using (ix-asc)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (_⊣_)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.Listing using (spinRows)
 open import simultaneous.TableKit using (TR)
 
-S : ∀ {X : Set} → ℕ → Pos → Maybe (Tb.Listed X)
-S M q = just (spinRows M q ⊣ false)
+S : ∀ {X : Set} → ℕ → Pos → Table X
+S = spinRows
 
 sp→ : ∀ {X : Set} {M q k} {e : Ev X} → TR (S M q) k e → Σ ℕ λ i → i < M × k ≡ q ⊕ [ ix i ] × e ≡ skip
-sp→ {q = q} (_ , refl , r) with ∈-applyUpTo⁻ (λ i → q ⊕ [ ix i ] , skip) r
+sp→ {q = q} r with ∈-applyUpTo⁻ (λ i → q ⊕ [ ix i ] , skip) r
 ... | i , lt , refl = i , lt , refl , refl
 
 sp← : ∀ {X : Set} {M q i} → i < M → TR {X} (S M q) (q ⊕ [ ix i ]) skip
-sp← {q = q} lt = _ , refl , ∈-applyUpTo⁺ (λ i → q ⊕ [ ix i ] , skip) lt
+sp← {q = q} lt = ∈-applyUpTo⁺ (λ i → q ⊕ [ ix i ] , skip) lt
 
 -- A position's last label: a leaf's row, one step past its subscription,
 -- read back off its position.

@@ -27,15 +27,13 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-trans; ≺-�
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺; ⊕-injʳ)
 open import denotation.Position using (Pos; Label; ix; sub; last; cascade; _⊕_; _≟ᵖ_)
 open import denotation.Up using (up; up-⊕)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ElabRead using (module ElabRead)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.HotOff using (Lone; OffHot; gone; laned)
 open import simultaneous.HotReader using (false≢true; headOr; module ReaderTab)
 open import simultaneous.HotReads using (module Reader; module Reading)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; down)
 open import simultaneous.PosPinch using (ahead-pl)
 open import simultaneous.Readings using (instantOf)
@@ -46,9 +44,8 @@ open import simultaneous.TableEnv using (EnvR; RestAt; lw; lw*; maps; shown-un)
 open import simultaneous.TableFair using (Fair; Good; Hid; LinkedOn; PartsOf; Seated; lv-of; seat-of) renaming (under to lane-of)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Alike; Linked; Lvl; Order; Placed; Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; ⊕ˡ-++; ⊑-cmp; alike; alike-l;
-  alike-r*; asRoot; asRow; cut; cut-put; inst-ˡ; lt-up; other; shownᵇ; twin-ext; π; ≺-ˡ)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (Alike; Linked; Lvl; Order; Placed; Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; ⊕ˡ-++; ⊑-cmp; alike; alike-l; alike-r*; asRoot; asRow; cut; cut-put; inst-ˡ; lt-up; other; shownᵇ; twin-ext; π; ≺-ˡ)
 open import simultaneous.TableRows using (RjRow; unpin)
 
 open TabRows using (endAt; endAt-E; endAt-I; endsOf; ends-tr; outAt)
@@ -86,13 +83,13 @@ as-past : ∀ {u u* y y*} → Aside u u* y y* → y ≺ u → y* ≺ u*
 as-past {u} {u*} {y} {y*} (o , _ , _ , c , _) lt = other {u*} {y*} c (λ h → ≺-absurd {y} {u} lt (Equivalence.from o h))
 
 module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) n′ (q q* : Pos) where
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
+  {Sp₀} (Rs : ConnEnv.Src n s ρ ρι ρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) n′ (q q* : Pos) where
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open ReaderTab n s ρ ρι ρ* env p p* a a* Rs n′ q q*
 
-  open ElabRead n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q* using (module Elab)
+  open ElabRead n s ρ ρι ρ* env p p* a a* Rs n′ q q* using (module Elab)
 
   -- THE READER AT ONE CUT.
   module Cut {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
@@ -101,8 +98,8 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
       ok₀ : OkAt Sp₀ N
       ok₀ = src-ok lk N
 
-    open SrcReads n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ N
-    open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; RS) renaming (zs to sz)
+    open SrcReads n s ρ ρι ρ* env p p* a a* Rs lk₀ N
+    open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; RS) renaming (zs to sz)
 
     t = TR (P N)
     Sole = Lone t q
@@ -124,21 +121,21 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
       same-sub {h} {h′} e = trans (sym (up-⊕ h (sub q))) (trans (cong up e) (up-⊕ h′ (sub q)))
 
       -- A row under a hot row: the hot row past the subscription.
-      hot-past : ∀ {h e} → RjRow q (hotOf (σ N)) (h ⊕ [ sub q ]) e → q ≺ h
+      hot-past : ∀ {h e} → RjRow q (proper (σ N)) (h ⊕ [ sub q ]) e → q ≺ h
       hot-past (inj₁ (h′ , _ , _ , qh , kk , _)) = subst (q ≺_) (sym (same-sub kk)) qh
       hot-past {h} (inj₂ (_ , _ , _ , kk , _)) with ⊕-injʳ h q kk
       ... | ()
 
     -- off a live source row, imaged there one label on
-    value : ∀ {h e k m} ws → Rows (hotOf (σ N)) h e → Unpinned e → ¬ Rel.Late R₀ N h → k ≡ h ⊕ [ sub q ] → m ≡ ψσ N h ⊕ˡ (sub q* ∷ ws) → Row k m
+    value : ∀ {h e k m} ws → TR (proper (σ N)) h e → Unpinned e → ¬ Rel.Late R₀ N h → k ≡ h ⊕ [ sub q ] → m ≡ ψσ N h ⊕ˡ (sub q* ∷ ws) → Row k m
     value ws r un nl e e* = laned ws ((_ , r , un , nl) , refl) e e* (live-lies (_ , r , un , nl))
 
     -- The end of a hot past the subscription is the reader's, on both
     -- sides; of one before it, the reader's own is.
-    end-row : ∀ {k} → t k end → RjRow q (hotOf (σ N)) k end → ∀ {c} → TR (Q N) c end → Row k c
+    end-row : ∀ {k} → t k end → RjRow q (proper (σ N)) k end → ∀ {c} → TR (Q N) c end → Row k c
     end-row _ (inj₁ (h , e₀ , m₀ , qh , kk , ee)) y = go (Elab.rd-end-src* ad* N y)
       where
-        m₁ = subst (Rows (hotOf (σ N)) h) (unpin-end e₀ (sym ee)) m₀
+        m₁ = subst (TR (proper (σ N)) h) (unpin-end e₀ (sym ee)) m₀
         module ER = EndRow N ok₀ m₁
         go : ∀ {c} → c ≡ q* ⊕ [ last ] × (∀ {w} → TR (S* N) w end → ¬ q* ≺ annEnd w) ⊎ (Σ Pos λ w → TR (S* N) w end × q* ≺ annEnd w × c ≡ annEnd w ⊕ [ sub q* ]) → Row _ c
         go (inj₁ (_ , nq))              = ⊥-elim (nq ER.ye (proj₁ (ER.ann-lvl (cut (al (here refl) N) m₁ tt ER.nl₀)) qh))
@@ -159,7 +156,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
     row : ∀ {k e} → t k e → Unpinned e → ¬ Lateᵣ N k → Row k (φᵣ N k)
     row {k} x un nl = go (endAt (P N) k) refl (rd-row x)
       where
-        go : ∀ b → endAt (P N) k ≡ b → RjRow q (hotOf (σ N)) k _
+        go : ∀ b → endAt (P N) k ≡ b → RjRow q (proper (σ N)) k _
            → Row k (if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (Rel.φ R₀ N (up k)))
         go true  ek _ = let xe = endAt-E (P N) ek in end-row xe (rd-row xe) (Elab.rd-ends* ad* N xe)
         go false ek (inj₁ (h , e₀ , r , _ , kk , ee)) =
@@ -176,7 +173,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
     put : ∀ {k e l} → t k e → Putᵣ N k l → Put k l
     put {k} x (_ , l₀ , pu₀ , y₀ , refl , ef , hid₀) = go (rd-row x)
       where
-        go : RjRow q (hotOf (σ N)) k _ → Put k (putAt N l₀)
+        go : RjRow q (proper (σ N)) k _ → Put k (putAt N l₀)
         go (inj₂ (_ , _ , _ , _ , ee)) = ⊥-elim (false≢true (trans (sym ef) (endAt-I (P N) (subst (t k) ee x))))
         go (inj₁ (h , e₀ , r , _ , refl , _)) = laned (emitZs (outAt (S* N) l₀)) hd refl refl (put-lies hd)
           where
@@ -192,7 +189,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
     put-late : ∀ {k e l} → t k e → Putᵣ N k l → Lateᵣ N k
     put-late {k} x (_ , _ , _ , _ , _ , ef , hid) = ef , go (rd-row x)
       where
-        go : RjRow q (hotOf (σ N)) k _ → (Σ Pos λ r → TR (S N) (up k) (pin r)) ⊎ Rel.Late R₀ N (up k)
+        go : RjRow q (proper (σ N)) k _ → (Σ Pos λ r → TR (S N) (up k) (pin r)) ⊎ Rel.Late R₀ N (up k)
         go (inj₂ (_ , _ , _ , _ , ee))        = ⊥-elim (false≢true (trans (sym ef) (endAt-I (P N) (subst (t k) ee x))))
         go (inj₁ (h , e₀ , r , _ , refl , _)) = of e₀ (subst (λ z → TR (S N) z e₀) (sym (up-⊕ h (sub q))) (src-row N r))
           where
@@ -247,7 +244,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
 
     fair-below : ∀ {y e} → t y e → Unpinned e → ¬ Lateᵣ N y → ∀ l ls l* ls*
                → PartsOf (Ψ′ Rs) ρ′ N t (φᵣ N) (Putᵣ N) (Lateᵣ N) (y ⊕ˡ (l ∷ ls)) (φᵣ N y ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)
-    fair-below {y} x un nl l ls l* ls* = R.read-below (_ , x , un , nl) l ls l* ls* 
+    fair-below {y} x un nl l ls l* ls* = R.read-below (_ , x , un , nl) l ls l* ls*
       (λ {k} o ne → twin-ext {k} {φᵣ N k} {y} {φᵣ N y} [] [] (l ∷ ls) (l* ∷ ls*) (pair o (_ , x , un , nl) ne))
       (λ {k} {_} {l′} zs zs* x′ pl _ → as-ah (as-ext {k} {l′} {y} {φᵣ N y} zs zs* (l ∷ ls) (l* ∷ ls*) (put-pair x′ pl (_ , x , un , nl)))) clrd
 
@@ -279,24 +276,24 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
         nl : ¬ Lateᵣ N k
         nl (ef , lt) = of (rd-row x)
           where
-            of : RjRow q (hotOf (σ N)) k e → ⊥
+            of : RjRow q (proper (σ N)) k e → ⊥
             of (inj₂ (_ , _ , _ , _ , ee))        = false≢true (trans (sym ef) (endAt-I (P N) (subst (t k) ee x)))
             of (inj₁ (h , e₀ , r , _ , kk , ee)) = off-late e₀ (src-row N r) (sh-un e₀ (subst (λ z → T (shownᵇ z)) ee sh))
                 (subst (λ z → (Σ Pos λ r₀ → TR (S N) z (pin r₀)) ⊎ Rel.Late R₀ N z) (trans (cong up kk) (up-⊕ h (sub q))) lt)
 
-        go : ∀ {m} → Row k m → RjRow q (hotOf (σ N)) k e → AlignedAt (Ψ′ Rs) ρ′ N k m
+        go : ∀ {m} → Row k m → RjRow q (proper (σ N)) k e → AlignedAt (Ψ′ Rs) ρ′ N k m
         go (gone ws _ refl refl) _ i = alike-r* (alike-l (al i N) last (λ _ _ ())) ws
         go rw@(laned {h} ws (lv , refl) refl refl _) rj (here refl) = alike ct pt (λ {y} {e₁} {v} {ys} → ln {y} {e₁} {v} {ys})
           where
-            ct : ∀ {y e₁} → Rows (hotOf (σ N)) y e₁ → Unpinned e₁ → ¬ Rel.Late R₀ N y → Lvl (h ⊕ [ sub q ]) (ψσ N h ⊕ˡ (sub q* ∷ ws)) y (ψσ N y)
+            ct : ∀ {y e₁} → TR (proper (σ N)) y e₁ → Unpinned e₁ → ¬ Rel.Late R₀ N y → Lvl (h ⊕ [ sub q ]) (ψσ N h ⊕ˡ (sub q* ∷ ws)) y (ψσ N y)
             ct {y} r un₁ nl₁ with y ≟ᵖ h
             ... | yes refl = under-lvl h (ψσ N h) ws
             ... | no ne    = twin-lvl {h ⊕ [ sub q ]} {ψσ N h ⊕ˡ (sub q* ∷ ws)} {y} {ψσ N y}
                                (twin-ext {h} {ψσ N h} {y} {ψσ N y} [ sub q ] (sub q* ∷ ws) [] [] (pair-rows lv (_ , r , un₁ , nl₁) (λ eq → ne (sym eq))))
-            pt : ∀ {y e₁ l} → Rows (hotOf (σ N)) y e₁ → π (srcMap Rs N) y l → Placed (h ⊕ [ sub q ]) (ψσ N h ⊕ˡ (sub q* ∷ ws)) y l
+            pt : ∀ {y e₁ l} → TR (proper (σ N)) y e₁ → π (srcMap Rs N) y l → Placed (h ⊕ [ sub q ]) (ψσ N h ⊕ˡ (sub q* ∷ ws)) y l
             pt {y} {_} {l} r pl@(_ , _ , hid , _) = ahead-pl {y} {l} {h ⊕ [ sub q ]} {ψσ N h ⊕ˡ (sub q* ∷ ws)}
               (as-ah (as-ext {y} {l} {h} {ψσ N h} [] [] [ sub q ] (sub q* ∷ ws) (pair-puts ((_ , r) , (λ (_ , r′ , un , nl) → nl (hid (src-row N r′) un)) , pl) lv)))
-            ln : ∀ {y e₁ v ys} → Rows (hotOf (σ N)) y e₁ → h ⊕ [ sub q ] ≡ y ⊕ˡ (sub v ∷ ys) → Σ Pos λ v* → Σ (List Label) λ ys* → ψσ N h ⊕ˡ (sub q* ∷ ws) ≡ ψσ N y ⊕ˡ (sub v* ∷ ys*)
+            ln : ∀ {y e₁ v ys} → TR (proper (σ N)) y e₁ → h ⊕ [ sub q ] ≡ y ⊕ˡ (sub v ∷ ys) → Σ Pos λ v* → Σ (List Label) λ ys* → ψσ N h ⊕ˡ (sub q* ∷ ws) ≡ ψσ N y ⊕ˡ (sub v* ∷ ys*)
             ln {y} {_} {v} {ys} r eq =
               lane-of (read-lanes shown rw) (here refl) {y} {v} {ys} (subst (LiveS N) (same-lane (sub q) [] {v} {ys} (proj₁ (proj₂ lv)) r eq) lv) eq
         go (laned {h} ws (lv , refl) kk refl _) (inj₂ (_ , _ , _ , kk′ , _)) (there j) = ⊥-elim (last≢ (⊕-injʳ h q (trans (sym kk) kk′)))
@@ -305,14 +302,14 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
             last≢ ()
         go (laned {h} ws (lv , refl) refl refl _) (inj₁ (h₀ , e₀ , r , _ , kk , ee)) (there j) =
           subst (Alike _ _ (h ⊕ [ sub q ])) (⊕ˡ-++ (Rel.φ R₀ N h) (sz N h) (sub q* ∷ ws))
-            (alike-r* (alike-l (RestAt.cuts RS N (src-row N (subst (λ z → Rows (hotOf (σ N)) z e₀) (sym (same-sub kk)) r)) (sh-un e₀ (subst (λ z → T (shownᵇ z)) ee sh)) j) (sub q)
+            (alike-r* (alike-l (RestAt.cuts RS N (src-row N (subst (λ z → TR (proper (σ N)) z e₀) (sym (same-sub kk)) r)) (sh-un e₀ (subst (λ z → T (shownᵇ z)) ee sh)) j) (sub q)
               (λ y eq _ → old-row j (proj₁ (proj₂ lv)) y eq)) (sz N h L.++ (sub q* ∷ ws)))
 
     -- What cuts the hots before the reader cuts its rows so.
     seen-cut : ∀ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl u u* q q* → u ≺ q → ∀ {k e} → t k e → Unpinned e → ¬ Lateᵣ N k → Lvl u u* k (φᵣ N k)
     seen-cut {u} {u*} au lv lt x un nl = go (row x un nl) (rd-row x)
       where
-        go : ∀ {k m} → Row k m → RjRow q (hotOf (σ N)) k _ → Lvl u u* k m
+        go : ∀ {k m} → Row k m → RjRow q (proper (σ N)) k _ → Lvl u u* k m
         go (gone ws _ refl refl) _ = down {u} {u*} {q} {q*} lv lt (proj₁ lv lt) [ last ] ws
         go (laned {h} ws (lh , refl) refl refl _) rj =
           let c = cut (au (here refl)) (proj₁ (proj₂ lh)) (proj₁ (proj₂ (proj₂ lh))) (proj₂ (proj₂ (proj₂ lh)))
@@ -322,7 +319,7 @@ module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
     seen-put : ∀ {u u*} → AlignedAt (Ψ′ Rs) ρ′ N u u* → Lvl u u* q q* → u ≺ q → ∀ {k e l} → t k e → Putᵣ N k l → Placed u u* k l
     seen-put {u} {u*} au (to , _ , _ , nq , nq* , _) lt x pl = go (put x pl) (rd-row x)
       where
-        go : ∀ {k m} → Put k m → RjRow q (hotOf (σ N)) k _ → Placed u u* k m
+        go : ∀ {k m} → Put k m → RjRow q (proper (σ N)) k _ → Placed u u* k m
         go (gone ws _ refl refl) _ = pl-down {u} {u*} {q} {q*} lt nq (to lt) nq* [ last ] ws
         go (laned {h} {h*} ws ((_ , r) , _ , pi) refl refl _) rj =
           let (to′ , n , n* , _) = cut-put (au (here refl)) r pi

@@ -9,9 +9,8 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (inj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 open import Relation.Nullary using (¬_)
@@ -22,14 +21,13 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (end; Unpinned; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Worlds using (here)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; ends; rows)
+open import quickcheck.Tabled using (Table; proper; ends)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
-open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-exact)
 open import simultaneous.TableCorr using (Rel; OkAt)
-open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; HotMap; hotMap; π; Tab; Tab*; _⊕ˡ_; ψ)
 open import simultaneous.TableDen using (Maps; HotD; hev; den; Admits; HotsAll; den-ex; den-cons)
 open import simultaneous.TableEnv using (relMap; Out; HotR; EnvR; maps; lw; lw*; unended)
@@ -53,11 +51,11 @@ endZs : Bool → List Label
 endZs true  = ix 1 ∷ last ∷ []
 endZs false = []
 
-annZs : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Pos → List Label
+annZs : ∀ {X : Set} → Table X → Pos → Pos → List Label
 annZs t p* k = sub (reader* p*) ∷ endZs (endAt t k)
 
 -- No end at a row none ends at.
-end-false : ∀ {X : Set} (t : Maybe (Tb.Listed X)) {k} → (TR t k end → ⊥) → endAt t k ≡ false
+end-false : ∀ {X : Set} (t : Table X) {k} → (TR t k end → ⊥) → endAt t k ≡ false
 end-false t {k} ne = go (endAt t k) refl
   where
     go : ∀ b → endAt t k ≡ b → b ≡ false
@@ -68,39 +66,33 @@ end-false t {k} ne = go (endAt t k) refl
 -- label, its two hots listed off it, and the maps a body reads them by.
 -- The elaborated source is annotated, one label deeper.
 module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) where
 
   -- The two sources' tables, listed in full.
-  σ : ℕ → Tb.Listed A
-  σ N = proj₁ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))
+  σ : ℕ → Table A
+  σ N = listC (3 + N) n s (ρ N) (p ⊕ [ ix 1 ])
 
-  σ* : ℕ → Tb.Listed (AIE A)
-  σ* N = proj₁ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))
+  σ* : ℕ → Table (AIE A)
+  σ* N = listC (3 + N) n (annotate (elab ρι s)) (ρ* N) (p* ⊕ [ ix 1 ])
 
-  ρ′ : ℕ → All Tb.Listed (A ∷ Γ)
-  ρ′ N = hotOf (σ N) ∷ ρ N
+  ρ′ : ℕ → All Table (A ∷ Γ)
+  ρ′ N = proper (σ N) ∷ ρ N
 
-  ρ*′ : ℕ → All Tb.Listed (AIE A ∷ Δ)
-  ρ*′ N = hotOf (σ* N) ∷ ρ* N
-
-  uρ′ : ∀ N → UncutEnv (ρ′ N)
-  uρ′ N = proj₂ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))) , uρ N
-
-  uρ*′ : ∀ N → UncutEnv (ρ*′ N)
-  uρ*′ N = proj₂ (proj₂ (listC-ok (3 + N) n (annotate (elab ρι s)) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
+  ρ*′ : ℕ → All Table (AIE A ∷ Δ)
+  ρ*′ N = proper (σ* N) ∷ ρ* N
 
   Src : (ℕ → Set) → Set₁
-  Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  Src Sp = Out n s ρ ρι ρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
 
   -- The two hots, each listed off its lawful source, opaque: a type
   -- naming them unfolded exhausts the heap.
   opaque
-    hD : HotD (lw env) (λ N → hotOf (σ N))
-    hD = listHot n s uρ (lw env) p a
+    hD : HotD (lw env) (λ N → proper (σ N))
+    hD = listHot n s (lw env) p a
 
-    hD* : HotD (lw* env) (λ N → hotOf (σ* N))
-    hD* = listHot n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    hD* : HotD (lw* env) (λ N → proper (σ* N))
+    hD* = listHot n (annotate (elab ρι s)) (lw* env) p* a*
 
   D′ = den-cons hD
   D*′ = den-cons hD*
@@ -116,14 +108,14 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
     -- The body admissible where the connect is.
     body-ad : Admits D′ (p ⊕ [ ix 0 ])
-    body-ad = admits-body n s uρ (lw env) p a
+    body-ad = admits-body n s (lw env) p a
 
     body-ad* : Admits D*′ (p* ⊕ [ ix 0 ])
-    body-ad* = admits-body n (annotate (elab ρι s)) uρ* (lw* env) p* a*
+    body-ad* = admits-body n (annotate (elab ρι s)) (lw* env) p* a*
 
     -- No elaborated hot in scope ends a lane.
     unended′ : ∀ N → EnvU (ext ρι) (den D*′ N)
-    unended′ N = env-ext (listHot-u n s uρ* (lw* env) p* a* (unended env) N) (unended env N)
+    unended′ N = env-ext (listHot-u n s (lw* env) p* a* (unended env) N) (unended env N)
 
   -- The source's hot maps each row to its annotated row, the end to the
   -- annotation's end; each late placement to its annotated one, one on
@@ -151,17 +143,16 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   ψ-end Rs N {k} x = cong (λ c → Rel.φ (Out.rel Rs) N k ⊕ˡ (sub (reader* p*) ∷ endZs c)) (endAt-I (Tab n s ρ (p ⊕ [ ix 1 ]) N) x)
 
   -- A source row is a row of the source's table.
-  src-row : ∀ N {k e} → Rows (hotOf (σ N)) k e → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e
-  src-row N x = σ N , proj₁ (proj₂ (listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]))) , proper⊆ (ends (rows (σ N))) (rows (σ N)) x
+  src-row : ∀ N {k e} → TR (proper (σ N)) k e → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e
+  src-row N = proper⊆ (ends (σ N)) (σ N)
 
   -- A source hot row is a hot row of its cut, which no admissible
   -- subscription's world holds.
   opaque
    unfolding hD
-   hot-row : ∀ N {h e} → Rows (hotOf (σ N)) h e → HotsAll D′ h
+   hot-row : ∀ N {h e} → TR (proper (σ N)) h e → HotsAll D′ h
    hot-row N {h} {e} m =
-     let ok = listC-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]) in
-     N , inj₁ (e , Exact.sound (proper-exact (listC-exact (3 + N) n s (den-ex (lw env) N) (p ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) m)
+     N , inj₁ (e , Exact.sound (proper-exact (listC-exact (3 + N) n s (den-ex (lw env) N) (p ⊕ [ ix 1 ]))) m)
 
   -- The new hot, read by a body subscribed in this scope.
   HotS : ∀ {Sp} → Src Sp → Set₁

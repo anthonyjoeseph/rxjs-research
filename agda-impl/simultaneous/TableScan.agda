@@ -12,7 +12,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_; find; lose)
 open import Data.List.Relation.Unary.Any using (any?; here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -28,7 +27,7 @@ open import denotation.Laws.Fold using (Latest)
 open import denotation.Laws.Modulus using (few-ind; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-antisym; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Worlds.Leaves using (module AccF)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; bind; scanRows)
+open import quickcheck.Tabled using (Table; scanRows)
 open import quickcheck.Tabled.Exact.Scan using (module ScanX)
 open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
 open import simultaneous.SObs using (lone; module Elaborate)
@@ -37,8 +36,7 @@ open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←)
-open import simultaneous.TableTake using (ex-just)
-open import simultaneous.Listing using (Uncut)
+open import simultaneous.ListTR using (self-exact)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE; marked)
 open import simultaneous.InstEmit using (begin)
@@ -47,12 +45,8 @@ open Scan using (Acc; acc₀; acc; ScanT; sval; sstep; spin; send)
 ------------------------------------------------------------------------
 -- A table's scan
 
-Scanned : ∀ {X B : Set} → (B → X → B) → B → Maybe (Tb.Listed X) → Maybe (Tb.Listed B)
-Scanned f z m = bind m λ l → just (scanRows f z l)
-
--- A table there, uncut.
-Whole : ∀ {X : Set} → Maybe (Tb.Listed X) → Set
-Whole {X} m = Σ (Tb.Listed X) λ L → m ≡ just L × Uncut L
+Scanned : ∀ {X B : Set} → (B → X → B) → B → Table X → Table B
+Scanned = scanRows
 
 -- A scan row stands on a row of its child, at its own position.
 scan-src : ∀ {X Y : Set} {f : Y → X → Y} {z : Y} {t : EmissionSet X} {y e} → ScanT f z t y e → Σ (Ev X) (t y)
@@ -77,22 +71,15 @@ latest? V V? w (k ∷ ks) with latest? V V? w ks | V? k | T? (k <ᵖ w)
 ...   | inj₂ kv  = inj₂ (v , vv , vw , λ { {_} (here refl) _ _ → ≺→≼ {k} {v} kv ; {_} (there m) → mx m })
 
 module _ {X B : Set} (f : B → X → B) (z : B) where
-  tr-scan→ : ∀ (m : Maybe (Tb.Listed X)) {k e} → TR (Scanned f z m) k e → ScanT f z (TR m) k e
-  tr-scan→ nothing (_ , () , _)
-  tr-scan→ (just L) (_ , refl , r) = ScanX.sound-s f z (TR (just L)) L (ex-just L) r
+  tr-scan→ : ∀ (m : Table X) {k e} → TR (Scanned f z m) k e → ScanT f z (TR m) k e
+  tr-scan→ m = ScanX.sound-s f z (TR m) m (self-exact {L = m})
 
-  tr-scan← : ∀ (m : Maybe (Tb.Listed X)) {k e} → ScanT f z (TR m) k e → TR (Scanned f z m) k e
-  tr-scan← nothing (sval (acc₀ (_ , () , _) _))
-  tr-scan← nothing (sval (acc _ (_ , () , _) _ _))
-  tr-scan← nothing (sstep (_ , () , _))
-  tr-scan← nothing (spin (_ , () , _))
-  tr-scan← nothing (send (_ , () , _))
-  tr-scan← (just L) s = scanRows f z L , refl , ScanX.complete-s f z (TR (just L)) L (ex-just L) s
+  tr-scan← : ∀ (m : Table X) {k e} → ScanT f z (TR m) k e → TR (Scanned f z m) k e
+  tr-scan← m = ScanX.complete-s f z (TR m) m (self-exact {L = m})
 
   -- Whether a table holds a value at `k`.
-  val? : ∀ (m : Maybe (Tb.Listed X)) k → Dec (Σ X λ a → TR m k (out a))
-  val? nothing k = no λ { (_ , _ , () , _) }
-  val? (just L) k with any? isval (rows L)
+  val? : ∀ (m : Table X) k → Dec (Σ X λ a → TR m k (out a))
+  val? L k with any? isval L
     where
       isval : ∀ (r : Pos × Ev X) → Dec (Σ X λ a → r ≡ (k , out a))
       isval (k′ , out a) with k′ ≟ᵖ k
@@ -102,11 +89,11 @@ module _ {X B : Set} (f : B → X → B) (z : B) where
       isval (k′ , end)   = no λ { (_ , ()) }
       isval (k′ , pin _) = no λ { (_ , ()) }
   ... | yes h with find h
-  ...   | _ , mem , (a , refl) = yes (a , L , refl , mem)
-  val? (just L) k | no n = no λ { (a , _ , refl , mem) → n (lose mem (a , refl)) }
+  ...   | _ , mem , (a , refl) = yes (a , mem)
+  val? L k | no n = no λ { (a , mem) → n (lose mem (a , refl)) }
 
   -- EVERY VALUE OF A TABLE HAS A FOLD, from the latest value before it.
-  fold? : ∀ (m : Maybe (Tb.Listed X)) {w a} → TR m w (out a) → Σ B (Acc f z (TR m) w)
+  fold? : ∀ (m : Table X) {w a} → TR m w (out a) → Σ B (Acc f z (TR m) w)
   fold? m {w} = few-ind (λ w → ∀ {a} → TR m w (out a) → Σ B (Acc f z (TR m) w)) step (keys m , λ x _ → in-keys x)
     where
       step : ∀ {w} → Σ (List Pos) (λ ks → ∀ {k e′} → TR m k e′ → k ≺ w → k ∈ ks)
@@ -126,7 +113,7 @@ module _ {X B : Set} (f : B → X → B) (z : B) where
   row-of (spin x)             = _ , x
   row-of (send x)             = _ , x
 
-  row-to : ∀ (m : Maybe (Tb.Listed X)) {k e₀} → TR m k e₀ → Σ (Ev B) λ e → ScanT f z (TR m) k e × ev (λ _ → tt) e ≡ ev (λ _ → tt) e₀
+  row-to : ∀ (m : Table X) {k e₀} → TR m k e₀ → Σ (Ev B) λ e → ScanT f z (TR m) k e × ev (λ _ → tt) e ≡ ev (λ _ → tt) e₀
   row-to m {e₀ = out a} x = let (b , ac) = fold? m x in out b , sval ac , refl
   row-to m {e₀ = skip}  x = skip , sstep x , refl
   row-to m {e₀ = end}   x = end , send x , refl
@@ -151,21 +138,20 @@ private
 -- The record, scanned
 
 module ScanTab {A B : Set} (f : B → A → B) (z : B)
-  {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*)
-  (uP : ∀ N → Whole (P N)) (uQ : ∀ N → Whole (Q N)) where
+  {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp} (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
 
   z* : B × IE B
   z* = z , marked begin
 
-  S* : ℕ → Maybe (Tb.Listed (B × IE B))
+  S* : ℕ → Table (B × IE B)
   S* N = Scanned (scanIE f) z* (Q N)
 
-  P′ : ℕ → Maybe (Tb.Listed B)
+  P′ : ℕ → Table B
   P′ N = Scanned f z (P N)
 
-  Q′ : ℕ → Maybe (Tb.Listed (IE B))
+  Q′ : ℕ → Table (IE B)
   Q′ N = Mapped proj₂ (S* N)
 
   q′← : ∀ {N y e₁} → ScanT (scanIE f) z* (TR (Q N)) y e₁ → TR (Q′ N) y (ev proj₂ e₁)
@@ -464,9 +450,9 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     ; side = Sd ; side* = Sd* ; over = λ N → R.over N
     ; after-φ = λ {N} x un nl → let (_ , x₀ , u₀) = At.back-row N x un in R.after-φ x₀ u₀ nl }
 
-scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
-         → Side (λ N → bind (P N) λ l → just (scanRows f z l)) s
-         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) s*
-         → Rel Sp (λ N → bind (P N) λ l → just (scanRows f z l))
-               (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
-scan-tab f z R uP uQ = ScanTab.rel′ f z R uP uQ
+scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s*
+         → Side (λ N → scanRows f z (P N)) s
+         → Side (λ N → Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) (Q N))) s*
+         → Rel Sp (λ N → scanRows f z (P N))
+               (λ N → Tb.mapRows proj₂ (scanRows (scanIE f) (z , marked begin) (Q N))) H H* s s*
+scan-tab f z R = ScanTab.rel′ f z R

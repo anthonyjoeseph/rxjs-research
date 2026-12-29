@@ -10,7 +10,6 @@ module simultaneous.PlaceRest where
 open import Data.Bool using (T)
 open import Data.List using (_∷_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_)
@@ -22,7 +21,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Laws.Worlds using (_⊑_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; end; pin; Unpinned; EmissionSet; _≺_; module Scan)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
@@ -48,8 +47,8 @@ record Over {A B : Set} (t : Ev A → Set) (e : Ev B) : Set where
     un←′ : Unpinned e₀ → Unpinned e
     sh   : T (shownᵇ e) → T (shownᵇ e₀)
 
-module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set}
-  {P′ : ℕ → Maybe (Tb.Listed B)} {Q′ : ℕ → Maybe (Tb.Listed (IE B))} {p p* Sp}
+module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set}
+  {P′ : ℕ → Table B} {Q′ : ℕ → Table (IE B)} {p p* Sp}
   (R : Rel Sp P Q H H* p p*) (R′ : Rel Sp P′ Q′ H H* p p*) (Rs : Rest Ψ ρ R)
   (φ= : Rel.φ R′ ≡ Rel.φ R)
   (put→ : ∀ {N k l} → Rel.Put R′ N k l → Rel.Put R N k l)
@@ -108,7 +107,7 @@ module InPlace {Γ A B} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ 
         (RA.put-roots N (Over.row r) (Over.un→′ r un) (up nl) (Over.row (ro N x′)) (put→ pl) l ls l* ls* iy im) }
 
 -- A MAP'S AND A SCAN'S ORDER FACTS: their source's.
-map-order : ∀ {Γ A B} (f : A → B) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
+map-order : ∀ {Γ A B} (f : A → B) {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
           → Rest Ψ ρ R → Rest Ψ ρ (map-tab f R S S*)
 map-order f {P = P} {Q} R S S* Rs = InPlace.rest R (map-tab f R S S*) Rs refl (λ x → x) (λ x → x) (λ x → x)
   (λ N x → row (tr-map→ f (P N) x)) (λ N y → let (e₀ , y₀ , _) = tr-map→ _ (Q N) y in e₀ , y₀) (λ N → tr-pin← f (P N)) (λ N → tr-pin← _ (Q N))
@@ -120,16 +119,16 @@ map-order f {P = P} {Q} R S S* Rs = InPlace.rest R (map-tab f R S S*) Rs refl (�
         sh (out _) t = t
         sh end     t = t
 
-scan-order : ∀ {Γ A B} (f : B → A → B) z {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) uP uQ S₁ S₁*
-           → Rest Ψ ρ R → Rest Ψ ρ (scan-tab f z R uP uQ S₁ S₁*)
-scan-order f z {P = P} {Q} R uP uQ S₁ S₁* Rs = InPlace.rest R (scan-tab f z R uP uQ S₁ S₁*) Rs refl (λ x → x) (λ x → x) (λ x → x)
+scan-order : ∀ {Γ A B} (f : B → A → B) z {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S₁ S₁*
+           → Rest Ψ ρ R → Rest Ψ ρ (scan-tab f z R S₁ S₁*)
+scan-order f z {P = P} {Q} R S₁ S₁* Rs = InPlace.rest R (scan-tab f z R S₁ S₁*) Rs refl (λ x → x) (λ x → x) (λ x → x)
   (λ N x → row N x) (λ N y → let (_ , sc , _) = S.q′→ {N} y in scan-src sc) (λ N x → sc-pin (tr-scan→ f z (P N) x))
   (λ N y → sc-pin (tr-scan→ _ _ (Q N) (tr-pin← proj₂ _ y)))
   where
     sc-pin : ∀ {X C : Set} {g : C → X → C} {c : C} {t : EmissionSet X} {l r} → ScanT g c t l (pin r) → t l (pin r)
     sc-pin (spin x) = x
 
-    module S = ScanTab f z R uP uQ
+    module S = ScanTab f z R
 
     row : ∀ N {k e} → TR (S.P′ N) k e → Over (TR (P N) k) e
     row N x with tr-scan→ f z (P N) x

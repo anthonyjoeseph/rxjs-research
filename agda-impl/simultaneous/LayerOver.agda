@@ -51,4 +51,4 @@ closer-still = tt , λ { true → tt , (λ _ → tt) ; false → tt }
 comb-over : ∀ {Δ A B} K n op Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ IE B ∷ IE B ∷ IE A ∷ Δ) (o : Obs Timeline (IE B ∷ IE A ∷ Δ) (IE B)) ρ p
           → ∀ {b} → Over K n (connect o (combined {Δ} {A} {B} op (watch Γ ρι))) ρ p b → Over K n o ρ (p ⊕ [ ix 1 ]) b
 comb-over K n op Γ ρι o ρ p (source v)  = v
-comb-over K n op Γ ρι o ρ p (body _ v) = ⊥-elim (still K n (combined op (watch Γ ρι)) _ _ (combined-still op Γ ρι) v)
+comb-over K n op Γ ρι o ρ p (body v) = ⊥-elim (still K n (combined op (watch Γ ρι)) _ _ (combined-still op Γ ρι) v)

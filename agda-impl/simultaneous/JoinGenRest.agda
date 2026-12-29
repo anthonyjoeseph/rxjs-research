@@ -33,14 +33,11 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; Ev; out; skip; end; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_;
-  ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; twin-ext; twin-sym; ⊕ˡ-++;
-  linked-l*; linked-r*; lt-up)
+open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_; ord-back; apart-ext; Lvl; alike; cut; cut-put; ⊑-⊕ˡ; ord-down; twin-ext; twin-sym; ⊕ˡ-++; linked-l*; linked-r*; lt-up)
 open import simultaneous.TableDen using (AlignedAt; alignedAt-r*; Maps; Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; fair-dn; fair-tf)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; rel-twin; rel-pre)
@@ -62,19 +59,19 @@ end-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} end (out a) → ⊥
 end-out ()
 
 module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module GenRest {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; Under; lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; lp-row; lp-put; kept-row; kept-put;
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (Clear; module Clear; module SrcClear; Under; lput-xr; lput-x; SFair; LParts; lZs; lφ-ˡ; lp-row; lp-put; kept-row; kept-put;
       srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; part-put; PutSplit; lput-end; Base; base; Kind; obase; base-one; not-base; val-img; outer-fair; twin-x; lanes-fair; end-nl; hand-twin; clear-hand)
-    open JoinGenPin.GenPin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (PinAt; mkPin; pin-at)
+    open JoinGenPin.GenPin n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (PinAt; mkPin; pin-at)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
     Ψ : Maps Γ
@@ -148,7 +145,7 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       -- A row not handed off at an end is no end handed off.
       not-hand : ∀ N {q a k e₀ c} (xo : oM N q (out a)) → RT N xo k e₀ → (e₀ ≡ end → ¬ Hand N k) → RT N xo c end → Hand N c → ¬ c ≡ k
-      not-hand N xo y nh yc h refl = nh (tab-func n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) (rt-tab N xo yc)) h
+      not-hand N xo y nh yc h refl = nh (tab-func n (f (LaneRec.a (RC N xo))) (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) (rt-tab N xo yc)) h
 
       handAt : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Hand N c → HandAt N (c ⊕ [ ix 0 ])
       handAt N xo y ly h = _ , _ , xo , _ , y , ly , h , refl
@@ -494,8 +491,8 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A PUT BEFORE A LATER ROW (`put-apart`): apart from the row's image
       -- or on it, as the put's part places it against the row's part.
 
-      module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-      module EA = MergeEach.Each n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+      module LCo = LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+      module EA = MergeEach.Each n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
       spa-sp : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l′ b′ e₀′ zs′ zs*′} → oM N k skip → RO.Put N k l′ → oM N b′ e₀′ → Unpinned e₀′ → ¬ RO.Late N b′
              → Kind N b′ e₀′ zs′ zs*′ → k ≺ b′ → ¬ l′ ⊑ RO.φ N b′ ⊎ l′ ≡ RO.φ N b′

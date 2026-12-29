@@ -27,8 +27,8 @@ open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (out; end; _≺_)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (listC; UncutEnv)
+open import quickcheck.Tabled using (Table)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD)
@@ -54,10 +54,10 @@ open import simultaneous.SrcSeen using (SrcSeen)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
 
 module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   -- A joiner's core carried with its order facts, built where the two
   -- name one Rel: a consumer then compares only the joiner's operator.
@@ -73,11 +73,11 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
   -- is done exactly where its image is, and where the core seats a lane
   -- some value's lane is seated, the core's at that value's image.
   module Closing {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; oM*; srcφ; lφ; module Seating)
-    open MergeCorr.Joiners.Seated n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg using (RS; RS*)
-    open MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (op; module MJ; module MJ*)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (RT; RC)
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk using (oM; oM*; srcφ; lφ; module Seating)
+    open MergeCorr.Joiners.Seated n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg using (RS; RS*)
+    open MergeCorr.Joiners.Seated.Joins n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (op; module MJ; module MJ*)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (RT; RC)
     open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
 
     record Closes : Set₁ where
@@ -90,21 +90,21 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                       × Seat op (laneD (3 + N) n f (ρ N)) (oM N) q (LaneRec.a (RC N xo)) (RS N xo)
 
   module GenJoin {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J)
+                 (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
+                 (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J)
                  (Cl : Closing.Closes Os Ls al lk Sg J)
-                 (Rs : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO) where
-    open MergeCorr.Joiners.Seated.Joins n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (op; φ′; Put′; Late′; Q′)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (mg-after-φ)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J using (RC)
+                 (Rs : JoinGenRest.GenRest.Rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO) where
+    open MergeCorr.Joiners.Seated.Joins n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (op; φ′; Put′; Late′; Q′)
+    open MergeParts.SeatParts n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (mg-after-φ)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J using (RC)
     open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
     module Cl = Closing.Closes Cl
-    module GR = JoinGenRest.GenRest.Ordered n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
-    module GF = JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
-    module GS = JoinGenSrc.GenSrc.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
+    module GR = JoinGenRest.GenRest.Ordered n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
+    module GF = JoinGenFair.GenFair.By n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
+    module GS = JoinGenSrc.GenSrc.By n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs
 
     j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₁ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (Pd op N)) (TR (Q′ N))
-    j-corr = MergeOrd.SeatOrdBy.Fields.j-corr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO
+    j-corr = MergeOrd.SeatOrdBy.Fields.j-corr n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO
                (λ N {c} → Cl.done-src N {c}) (λ N {q} {a} {c} → Cl.done-lane N {q} {a} {c})
 
     -- A lane's overrun, carried to the value's own.
@@ -114,7 +114,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     ... | q , a , xo , refl , refl , st′ =
       let R = RC N xo
           (b , w , le) = Rel.over (Out.rel (LaneRec.lane R)) N ⦃ LaneRec.ok R ⦄
-                           (lane-over n ρι⁴ (f (LaneRec.a R)) uρ*c Dc (LaneRec.stE R) (LaneRec.adm* R) N v)
+                           (lane-over n ρι⁴ (f (LaneRec.a R)) Dc (LaneRec.stE R) (LaneRec.adm* R) N v)
       in b , lane st′ w , le
 
     rel : Rel Sp (Pd op) Q′ (Run n (flatMap op f s) ρ p) (Run n (core op) ρ*c c₁) p c₁
@@ -123,13 +123,13 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       ; over = j-over ; after-φ = mg-after-φ }
 
     j-put-past : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast rel N
-    j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.By.j-put-past n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs N x sh nl x′ pl lt
+    j-put-past N x sh nl x′ (pl , _) lt = JoinGenPast.GenPast.By.j-put-past n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs N x sh nl x′ pl lt
 
     rest : RestAt (maps env) ρ p p* rel
     rest = record
       { linked = GR.j-linked ; cuts = GR.j-cuts ; seen = GR.j-seen
       ; apart = GR.j-apart ; put-apart = GR.j-put-apart ; put-past = j-put-past ; twin = GR.j-twin ; put-ahead = GR.j-put-ahead
-      ; put-twin = λ N → JoinGenTwin.GenTwin.By.j-put-twin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs N
+      ; put-twin = λ N → JoinGenTwin.GenTwin.By.j-put-twin n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs N
       ; pin-fair = GR.j-pin-fair ; pin-own = GF.j-pin-own
       ; fair-below = GF.j-fair-below ; fair-apart = GF.j-fair-apart ; own-seat = GF.j-own-seat ; put-roots = GF.j-put-roots }
 

@@ -33,13 +33,12 @@ open import denotation.EmissionSet using (out; pin; EmissionSet; Den; hot; DenEn
 open import denotation.Laws.Cut using (first-in; capprox; capprox-is; Step; ine-unpinned)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-≺-≺)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊑-≼; inside-⊑)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact using (EnvRel; []; _∷_; truncate-exact; rejoin-exact)
 open import quickcheck.Tabled.Exact.Base using (sound)
 open import simultaneous.ColdWalk using (past-start)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
-open import simultaneous.ListTR using (tr-at)
-open import simultaneous.TableKit using (TR; Rows)
+open import simultaneous.Listing using (listC; listC-exact)
+open import simultaneous.TableKit using (TR)
 
 record PastRows {X : Set} (p : Pos) (t : EmissionSet X) : Set where
   constructor placed
@@ -185,19 +184,18 @@ mutual
   lane-placed K n f s {ρ} E p {q} {a} x = at-placed {f = λ a → enter (capprox K n (f a) ρ)} {p = p} {q} (after (cut-placed K n s E p) x) (cut-placed K n (f a) E (q ⊕ [ ix 1 ]))
 
 -- Any listed environment's hots, each the emission set of its rows.
-rowsD : ∀ {Γ} → All Tb.Listed Γ → DenEnv Γ
+rowsD : ∀ {Γ} → All Table Γ → DenEnv Γ
 rowsD []ᵃ      = []ᵃ
-rowsD (L ∷ᵃ ρ) = hot (Rows L) ∷ᵃ rowsD ρ
+rowsD (L ∷ᵃ ρ) = hot (TR L) ∷ᵃ rowsD ρ
 
-rows-ex : ∀ {Γ} (ρ : All Tb.Listed Γ) → EnvRel ρ (rowsD ρ)
+rows-ex : ∀ {Γ} (ρ : All Table Γ) → EnvRel ρ (rowsD ρ)
 rows-ex []ᵃ      = []
-rows-ex (L ∷ᵃ ρ) = (λ p → truncate-exact (rejoin-exact (λ _ → record { sound = λ x → x ; complete = λ x → x }) p)) ∷ rows-ex ρ
+rows-ex (L ∷ᵃ ρ) = (λ p → truncate-exact (rejoin-exact (record { sound = λ x → x ; complete = λ x → x }) p)) ∷ rows-ex ρ
 
-rows-placed : ∀ {Γ} (ρ : All Tb.Listed Γ) → EnvPlaced (rowsD ρ)
-rows-placed (L ∷ᵃ ρ) (here refl) p = hot-placed (Rows L) p
+rows-placed : ∀ {Γ} (ρ : All Table Γ) → EnvPlaced (rowsD ρ)
+rows-placed (L ∷ᵃ ρ) (here refl) p = hot-placed (TR L) p
 rows-placed (L ∷ᵃ ρ) (there i)   p = rows-placed ρ i p
 
 -- SO ARE A LISTED TABLE'S.
-listed-placed : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p → PastRows p (TR (listC K n o ρ p))
-listed-placed K n o {ρ} u p with listC-ok K n o u p
-... | L , eq , uL = placed-sub (≼-refl {p}) (λ x → sound (listC-exact K n o (rows-ex ρ) p eq uL) (tr-at eq x)) (cut-placed K n o (rows-placed ρ) p)
+listed-placed : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρ : All Table Γ} → ∀ p → PastRows p (TR (listC K n o ρ p))
+listed-placed K n o {ρ} p = placed-sub (≼-refl {p}) (sound (listC-exact K n o (rows-ex ρ) p)) (cut-placed K n o (rows-placed ρ) p)

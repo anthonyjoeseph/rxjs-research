@@ -30,12 +30,11 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (⊑?)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl)
 open import denotation.Laws.Worlds using (⊑-snoc; _⊑_; ⊑-refl; ⊑-trans; ⊕-identityʳ; ⊕-assoc; ⊕-cancelˡ)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (fromT)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.OwnRows using (Own)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.PosDown using (as-ext; Aside; lvl-sub*)
 open import simultaneous.SrcSeen using (SrcSeen)
@@ -93,13 +92,13 @@ as-over {k} {m} {y} {y*} na F = as-back (ix 0 ∷ []) (ix 0 ∷ []) na nb c d (o
     a′ h = [ na , (λ e → b′ (subst ((y ⊕ [ ix 0 ]) ⊑_) (sym e) (⊑-refl (y ⊕ [ ix 0 ])))) ]′ (⊑-snoc y {ix 0} h)
 
 module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; sp*; c₁; c₃; sh-tab; pd-sub; core-side)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (core-src)
-  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
-  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; cb-row-under)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* using (Pd; Src; Lanes; sp*; c₁; c₃; sh-tab; pd-sub; core-side)
+  open Layers n f s ρ ρι ρ* env p p* ad ad* using (core-src)
+  open Combs n f s ρ ρι ρ* env p p* ad ad* using (module CombTab)
+  open LayerHots n f s ρ ρι ρ* env p p* ad ad* using (CoreQ; cb-row-under)
 
   ----------------------------------------------------------------------
   -- The source's subscription, down the share's connect.
@@ -185,7 +184,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     end-nl N x en = nl-ev (Rel.corr R N) (end-of {N} x en) (λ ())
 
     end-one : ∀ N {k k′ e e′} → Pc N k e → End N k → Pc N k′ e′ → End N k′ → k ≡ k′
-    end-one N x en x′ en′ = end-uniq (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} (end-of {N} x en)) (pd-sub {op} {N} (end-of {N} x′ en′))
+    end-one N x en x′ en′ = end-uniq (tab-at n (flatMap op f s) (lw env) ad N) (pd-sub {op} {N} (end-of {N} x en)) (pd-sub {op} {N} (end-of {N} x′ en′))
 
     -- The lanes' flatMap's elaboration ends at the end's image.
     core-end-at : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Pc N k e → End N k → TR (CoreQ op N) (Rel.φ R N k) end
@@ -199,14 +198,14 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- ONE WALK DOWN THE FLATMAP'S IMAGE OR THE SOURCE'S: what holds of
     -- both holds of the scan's end.
     end-walk : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → Pc N k e → End N k → ∀ {ℓ} (Q : Pos → Set ℓ) → Q (Rel.φ R N k ⊕ˡ (sub (rB 1) ∷ t))
-             → (Ps N k end → (Rel.φ RO N k , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k ≡ Rel.φ RO N k ⊕ [ sub c₁ ] → Q (Rel.φ RO N k ⊕ˡ (sub Rd ∷ t′)))
+             → (Ps N k end → (Rel.φ RO N k , end) ∈ (sh-tab N) → Rel.φ R N k ≡ Rel.φ RO N k ⊕ [ sub c₁ ] → Q (Rel.φ RO N k ⊕ˡ (sub Rd ∷ t′)))
              → Q (CB.φ′ N k)
     end-walk N {k} x en Q qa qb = subst Q (sym φe) (go (CB.Last.a-at N (core-end-at N x en)))
       where
         φe : CB.φ′ N k ≡ CB.aEnd N ⊕ˡ t
         φe = cong (λ b → if b then CB.aEnd N ⊕ˡ t else Rel.φ R N k ⊕ˡ CB.tail N k) en
 
-        at : ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k ≡ es ⊕ [ sub c₁ ] → Ps N k end × es ≡ Rel.φ RO N k → Q (es ⊕ˡ (sub Rd ∷ t′))
+        at : ∀ {es} → (es , end) ∈ (sh-tab N) → Rel.φ R N k ≡ es ⊕ [ sub c₁ ] → Ps N k end × es ≡ Rel.φ RO N k → Q (es ⊕ˡ (sub Rd ∷ t′))
         at ms eq (xs , refl) = qb xs ms eq
 
         go : _ → Q (CB.aEnd N ⊕ˡ t)
@@ -267,7 +266,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         fr′ : Rel.φ R N k ≡ Rel.φ RO N k ⊕ [ sub c₁ ] → ¬ Rel.φ R N k′ ⊑ Rel.φ RO N k
         fr′ eq h = fr (subst (Rel.φ R N k′ ⊑_) (sym eq) (⊑-trans h ([ sub c₁ ] , refl)))
 
-        off : (Rel.φ RO N k , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k ≡ Rel.φ RO N k ⊕ [ sub c₁ ] → ¬ Rel.φ RO N k ⊑ Rel.φ R N k′
+        off : (Rel.φ RO N k , end) ∈ (sh-tab N) → Rel.φ R N k ≡ Rel.φ RO N k ⊕ [ sub c₁ ] → ¬ Rel.φ RO N k ⊑ Rel.φ R N k′
         off ms eq h with Corr.row→ (Rel.corr R N) x′ u′
         ... | inj₂ (_ , lt , _)       = nl′ lt
         ... | inj₁ ((_ , y , _) , _) = to (subst (Rel.φ R N k ⊑_) (trans eq (sym (cb-row-under op N y ms h))) (⊑-refl (Rel.φ R N k)))
@@ -284,7 +283,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lane (inj₂ eq) h = ix≢sub (head-of (Rel.φ R N k′) (ix 0) [] [] (sub (rB 1)) t (subst (λ z → (z ⊕ [ ix 0 ]) ⊑ (Rel.φ R N k′ ⊕ˡ (sub (rB 1) ∷ t))) eq h))
         lane (inj₁ na)   = apart-ext (ix 0 ∷ []) (sub (rB 1) ∷ t) na (off-row N (end-of {N} x′ en) tt nl′ y na)
 
-        shut : Ps N k′ end → (Rel.φ RO N k′ , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k′ ≡ Rel.φ RO N k′ ⊕ [ sub c₁ ] → ¬ (l′ ⊕ [ ix 0 ]) ⊑ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
+        shut : Ps N k′ end → (Rel.φ RO N k′ , end) ∈ (sh-tab N) → Rel.φ R N k′ ≡ Rel.φ RO N k′ ⊕ [ sub c₁ ] → ¬ (l′ ⊕ [ ix 0 ]) ⊑ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
         shut _ ms eq = dec (⊑? (Rel.φ RO N k′) l′) under (λ nh → apart-ext (ix 0 ∷ []) (sub Rd ∷ t′) (over pa) nh)
           where
             over : ¬ l′ ⊑ Rel.φ R N k′ ⊎ l′ ≡ Rel.φ R N k′ → ¬ l′ ⊑ Rel.φ RO N k′
@@ -304,7 +303,7 @@ module CombEnd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         T : Aside k l′ k′ (Rel.φ R N k′)
         T = RestAt.put-twin Rs N x nw pu (end-of {N} x′ en) tt (end-nl N x′ en)
 
-        shut : Ps N k′ end → (Rel.φ RO N k′ , end) ∈ Tb.rows (sh-tab N) → Rel.φ R N k′ ≡ Rel.φ RO N k′ ⊕ [ sub c₁ ] → Aside k (l′ ⊕ [ ix 0 ]) k′ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
+        shut : Ps N k′ end → (Rel.φ RO N k′ , end) ∈ (sh-tab N) → Rel.φ R N k′ ≡ Rel.φ RO N k′ ⊕ [ sub c₁ ] → Aside k (l′ ⊕ [ ix 0 ]) k′ (Rel.φ RO N k′ ⊕ˡ (sub Rd ∷ t′))
         shut _ ms eq = as-ext {k} {l′} {k′} {Rel.φ RO N k′} [] (ix 0 ∷ []) [] (sub Rd ∷ t′)
             (as-back [] (sub c₁ ∷ []) (proj₁ (proj₂ T)) (proj₁ (proj₂ (proj₂ T))) (λ h → no (subst (l′ ⊑_) (sym eq) (⊑-trans h ([ sub c₁ ] , refl))))
               (λ h → no (subst (l′ ⊑_) (trans (cb-row-under op N y ms h) (sym eq)) (⊑-refl l′))) (subst (Aside k l′ k′) eq T))

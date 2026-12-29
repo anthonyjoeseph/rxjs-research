@@ -32,13 +32,11 @@ open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-trans; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ticks; ≺→≼; ≺-≼-≺; ≼-split; ≺-ext; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (first-child)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
-open import simultaneous.TablePos using (asRow; asPut; Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ord-ext;
-  ord-back)
+open import simultaneous.TablePos using (asRow; asPut; Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ; inst-ˡ; Twin; Ahead; twin-sym; twin-ext; ord-ext; ord-back)
 open import simultaneous.TableDen using (Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
@@ -65,10 +63,10 @@ below-mark {k} {c} lt with ≼-or-≻ k c
 ... | inj₂ gt = ⊥-elim (first-child c {k} gt lt)
 
 module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
   -- A SEATING'S ORDER: what orders its lanes against the joiner's other
   -- parts, each lane seen from its own subscription pair.  The source's
@@ -84,7 +82,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- row of the value its chain begins at.  An end handed off is kept only
   -- as its hand-off's row: whatever it handed off to subscribes under it.
   module SeatOrdOf {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                   (open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok))
+                   (open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok))
                    (Sg : Seating) (J : Seated.Joiner Sg) where
     open Seating Sg public
     open Seated Sg public using (RS; RS*; HandAt; module Joins)
@@ -108,7 +106,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     lput-x {N} {R} {k} {l} pl = proj₁ w , proj₁ (proj₂ w) , proj₂ (proj₂ (proj₂ w))
       where w = lput-xr {N} {R} {k} {l} pl
 
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain using (SrcClear; Clear; Under)
+    open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk plain using (SrcClear; Clear; Under)
 
     record SeatOrd : Set₁ where
       no-eta-equality
@@ -122,16 +120,16 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
   -- A JOINER'S PARTS, ORDERED, given its seating's order.
   module SeatParts {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                   (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
+                   (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
                    (SO : SeatOrdOf.SeatOrd Os Ls al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open SeatOrdOf Os Ls al lk Sg J hiding (lput-xr; lput-x)
     open SeatOrdOf Os Ls al lk Sg J using (lput-xr; lput-x) public
     module SO = SeatOrd SO
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain hiding (RC; rc-ok; RS; RS*) public
+    open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk plain hiding (RC; rc-ok; RS; RS*) public
 
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ; lzs-sub) public
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ; lzs-sub) public
     private module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
 
     -- A joiner row lies under no later one.
@@ -347,7 +345,7 @@ module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A lane's row not handed off at an end is kept.
     kept-row : ∀ N {q a k e₀} (xo : oM N q (out a)) → RT N xo k e₀ → (e₀ ≡ end → ¬ Hand N k) → LKeep N xo k
     kept-row N xo y nh (te , h) =
-      nh (tab-func n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) te) h
+      nh (tab-func n (f (LaneRec.a (RC N xo))) (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) te) h
 
     -- A lane's row it puts is no end: kept.
     kept-put : ∀ N {q a k e₀ l} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l → LKeep N xo k

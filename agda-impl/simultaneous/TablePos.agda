@@ -11,7 +11,6 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -30,16 +29,16 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-o
 open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-snoc; ⊑-≼; here)
 open import denotation.Laws.Count using (child)
 import denotation.Laws.Connect as Cn
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.Overrun using (Over)
 open import simultaneous.PastRows using (listed-placed; after; pins)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TableKit using (TR; Got)
+open import simultaneous.TableKit using (TR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
 
@@ -54,35 +53,30 @@ Ren Γ Δ = ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
 wk : ∀ {Γ Δ X} → Ren Γ Δ → Ren Γ (X ∷ Δ)
 wk ρι j = there (ρι j)
 
-Tab : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Tb.Listed Γ) → Pos → ℕ → Maybe (Tb.Listed A)
+Tab : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Table Γ) → Pos → ℕ → Table A
 Tab n o ρ p N = listC (3 + N) n o (ρ N) p
 
-Tab* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Maybe (Tb.Listed (IE A))
+Tab* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Table Δ) → Pos → ℕ → Table (IE A)
 Tab* n ρι o ρ* p N = listC (3 + N) n (elab ρι o) (ρ* N) p
 
 -- Where they overrun their cuts.
-Run : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Tb.Listed Γ) → Pos → ℕ → Pos → Set
+Run : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Table Γ) → Pos → ℕ → Pos → Set
 Run n o ρ p N = Over (3 + N) n o (ρ N) p
 
-Run* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Pos → Set
+Run* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Table Δ) → Pos → ℕ → Pos → Set
 Run* n ρι o ρ* p N = Over (3 + N) n (elab ρι o) (ρ* N) p
 
--- A table listed under an uncut environment is there.
-got-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q → Got (listC N n o ρL q)
-got-ok N n o u q with listC-ok N n o u q
-... | L , eq , _ = L , eq
-
 -- A listed pin lies inside its connect.
-pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
-pin-ok N n o u q x = proj₂ (pins (listed-placed N n o u q) x)
+pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Table Γ} → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
+pin-ok N n o q x = proj₂ (pins (listed-placed N n o q) x)
 
 -- A listed row lies past its subscription.
-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {k e} → TR (listC N n o ρL q) k e → q ≼ k
-after-ok N n o u q = after (listed-placed N n o u q)
+after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Table Γ} → ∀ q {k e} → TR (listC N n o ρL q) k e → q ≼ k
+after-ok N n o q = after (listed-placed N n o q)
 
 -- A listed pin names a connect past its subscription.
-pin-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → q ≼ r
-pin-after-ok N n o u q x = proj₁ (pins (listed-placed N n o u q) x)
+pin-after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Table Γ} → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → q ≼ r
+pin-after-ok N n o q x = proj₁ (pins (listed-placed N n o q) x)
 
 -- A path walked one label at a time, as the listing walks it.
 infixl 5 _⊕ˡ_

@@ -22,8 +22,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; 
 open import denotation.Position using (Pos; Label; ix; sub; _⊕_; _∙_; instant; path)
 open import simultaneous.PosUnder using (past-child)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub;
-  apart-ext; lt-up; ord-ext; ord-back; other)
+open import simultaneous.TablePos using (Lvl; Placed; Twin; Ahead; Behind; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-⊕; ⊕ˡ-++; twin-ext; lvl-sub; pl-sub; apart-ext; lt-up; ord-ext; ord-back; other)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- Apart from a position, a row and its descendants order alike against

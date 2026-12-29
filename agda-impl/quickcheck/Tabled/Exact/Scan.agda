@@ -22,11 +22,11 @@ open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (out; skip; end; EmissionSet)
 open import denotation.Laws.Nth using (module Nths)
 import denotation.EmissionSet as Tb
-open import quickcheck.Tabled using (Listed; rows; concatMap; scanRows; module ScanL; module Order)
+open import quickcheck.Tabled using (Table; concatMap; scanRows; module ScanL; module Order)
 open import quickcheck.Tabled.Exact.Base
-  using (Exact; Exactly; sound; complete; if⁻; if-t; single⁻; cm⁻; cm⁺; values⁺; cnt-in; module OrderX)
+  using (Exact; sound; complete; if⁻; if-t; single⁻; cm⁻; cm⁺; values⁺; cnt-in; module OrderX)
 
-module ScanX {A B : Set} (f : B → A → B) (z : B) (t : EmissionSet A) (o : Listed A) (ex : Exact o t) where
+module ScanX {A B : Set} (f : B → A → B) (z : B) (t : EmissionSet A) (o : Table A) (ex : Exact o t) where
   open Tb.Scan f z t using (Acc; acc₀; acc; ScanT; sval; sstep; send; spin)
   open Tb.Values t using (Next; Nth; first; next)
   open ScanL f z o using (vals; opening; step; levels; table; folds; others)
@@ -119,7 +119,7 @@ module ScanX {A B : Set} (f : B → A → B) (z : B) (t : EmissionSet A) (o : Li
   private
     levT = levels-ok (length vals) 0 (mapL opening (nths 0)) lv₀
 
-    other-s : ∀ {r q e} → r ∈ rows o → (q , e) ∈ others r → ScanT q e
+    other-s : ∀ {r q e} → r ∈ o → (q , e) ∈ others r → ScanT q e
     other-s {_ , out _} rm ()
     other-s {_ , skip}  rm h with single⁻ h
     ... | refl = sstep (sound ex rm)
@@ -128,14 +128,14 @@ module ScanX {A B : Set} (f : B → A → B) (z : B) (t : EmissionSet A) (o : Li
     other-s {_ , Tb.pin _} rm h with single⁻ h
     ... | refl = spin (sound ex rm)
 
-  sound-s : ∀ {q e} → (q , e) ∈ rows (scanRows f z o) → ScanT q e
+  sound-s : ∀ {q e} → (q , e) ∈ scanRows f z o → ScanT q e
   sound-s m with ∈-++⁻ (concatMap folds table) m
-  ... | inj₂ h = let (r , rm , h′) = cm⁻ {xs = rows o} h in other-s rm h′
+  ... | inj₂ h = let (r , rm , h′) = cm⁻ {xs = o} h in other-s rm h′
   ... | inj₁ h with cm⁻ {xs = table} h
   ... | ((q , a , bs) , em , h′) with ∈-map⁻ (λ b → q , out b) h′
   ... | (b , bm , refl) = sval (accv-acc (proj₁ (proj₂ (proj₁ levT em)) bm))
 
-  complete-s : ∀ {q e} → ScanT q e → (q , e) ∈ rows (scanRows f z o)
+  complete-s : ∀ {q e} → ScanT q e → (q , e) ∈ scanRows f z o
   complete-s (sval {q} y) with acc-accv y
   ... | (j , a , y′) =
     let N = accv-nth y′
@@ -147,7 +147,7 @@ module ScanX {A B : Set} (f : B → A → B) (z : B) (t : EmissionSet A) (o : Li
   complete-s (send x)  = ∈-++⁺ʳ (concatMap folds table) (cm⁺ (complete ex x) (here refl))
   complete-s (spin x)  = ∈-++⁺ʳ (concatMap folds table) (cm⁺ (complete ex x) (here refl))
 
-scan-exact : ∀ {A B} (f : B → A → B) (z : B) {t : EmissionSet A} (o : Listed A) → Exactly o t
-  → Exactly (scanRows f z o) (Tb.Scan.ScanT f z t)
-scan-exact f z {t} o eo u = record { sound = sound-s ; complete = complete-s }
-  where open ScanX f z t o (eo u)
+scan-exact : ∀ {A B} (f : B → A → B) (z : B) {t : EmissionSet A} (o : Table A) → Exact o t
+  → Exact (scanRows f z o) (Tb.Scan.ScanT f z t)
+scan-exact f z {t} o ex = record { sound = sound-s ; complete = complete-s }
+  where open ScanX f z t o ex

@@ -23,9 +23,9 @@ open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _�
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; skip; end; _≼_)
 open import denotation.Laws.Modulus using (≼-trans; ≺→≼; ≺-ext)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR; M)
 open import simultaneous.TablePos using (Ren; Run; wk; _⊕ˡ_)
@@ -44,12 +44,12 @@ open import simultaneous.LayerOver using (comb-over)
 open import simultaneous.LayerHots using (module LayerHots)
 
 module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ)
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
+  open Layers n f s ρ ρι ρ* env p p* ad ad*
+  open LayerHots n f s ρ ρι ρ* env p p* ad ad* using (CoreQ)
 
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN: each row of the lanes' flatMap read by the scan's
@@ -67,7 +67,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     P′ = Pd op
     Q′ = λ N → listC (3 + N) n (inner op) (ρ*c N) c₂
 
-    open CombCorr n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op public using (cA; rB; Rd; core-hot; module Last)
+    open CombCorr n f s ρ ρι ρ* env p p* ad ad* op public using (cA; rB; Rd; core-hot; module Last)
 
     -- The last of the branches' ends, as the merge over them ends.
     aEnd : ℕ → Pos
@@ -118,5 +118,5 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run n (inner op) ρ*c c₂) p c₂
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; side = pd-side op ; side* = tab-side n (inner op) ρ*c uρ*c Dc c₂ ad₂
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cb-corr ; side = pd-side op ; side* = tab-side n (inner op) ρ*c Dc c₂ ad₂
       ; over = cb-over ; after-φ = cb-after-φ }

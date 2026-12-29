@@ -26,7 +26,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there; any?) renaming (map to any-map)
-open import Data.Maybe using (Maybe; just; nothing; maybe)
+open import Data.Maybe using (Maybe; just; nothing)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -43,23 +43,22 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≼_; _≺_; module Joining)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺; ends⁺; ends⁻; bind⁻; values⁺; complete)
+open import quickcheck.Tabled.Exact.Base using (lanes-to; ≟-true; any⁻; any⁺; ends⁺; ends⁻; values⁺; complete)
 open import Relation.Nullary.Decidable using (dec-true)
-open import Data.Maybe.Properties using (just-injective)
-open import simultaneous.TableRows using (merge-lane-out; lane-of; proper-in; rejoin-in; of-past; part-≺)
+open import simultaneous.TableRows using (merge-lane-out; proper-in; rejoin-in; of-past; part-≺)
 open import denotation.Laws.Worlds using (InvAt; PinBy; world-after)
-open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; afterL; bind; lanes; rejoin; mergeRows)
+open import quickcheck.Tabled using (Table; proper; Row; ends; anyᵇ; values; afterL; lanes; rejoin; mergeRows)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
+open import simultaneous.Listing using (listC; listC-is; listC-exact; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (Rel; Side; Corr; nl-ev; OkAt; okAt)
-open import simultaneous.TableKit using (TR; got-bind)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.Cut using (Cut)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TableSide using (tab-side)
 open import simultaneous.ListHot using (listHot; admits-body; admits-trig)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; wk; got-ok; pin-ok; after-ok; pin-after-ok; Tab; Tab*; Run; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
+open import simultaneous.TablePos using (Ren; wk; pin-ok; after-ok; pin-after-ok; Tab; Tab*; Run; _⊕ˡ_; Linked; linked-l; linked-r; linked-r*)
 open import simultaneous.TableDen using (HotsLive; Aligned; AlignedAt; at-only; aligned-⊕; aligned-r*; den; den-ex; Admits; admits-step; admits-ix; admits-row; den-cons; HotD; DenOf; tab-func; tab-flat; tab-at)
 open import simultaneous.TableFair using (LinkedOn; Seated)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; unended; env-wk; Holds)
@@ -134,15 +133,14 @@ pk← ((k , skip) ∷ rs)  (there m)   = pk← rs m
 pk← ((k , end) ∷ rs)   (there m)   = pk← rs m
 
 -- A table without its pins at some positions.
-unpinAt : ∀ {X : Set} → List Pos → Tb.Listed X → Tb.Listed X
-unpinAt ks Lx = L.filterᵇ (keepRow ks) (rows Lx) Tb.⊣ Tb.short Lx
+unpinAt : ∀ {X : Set} → List Pos → Table X → Table X
+unpinAt ks = L.filterᵇ (keepRow ks)
 
-unpin-sub : ∀ {X : Set} ks (m : Maybe (Tb.Listed X)) {k e} → TR (Tb.bind m λ Lx → just (unpinAt ks Lx)) k e → TR m k e
-unpin-sub ks (just Lx) (_ , refl , r) = Lx , refl , filt-sub (keepRow ks) (rows Lx) r
-unpin-sub ks nothing   (_ , () , _)
+unpin-sub : ∀ {X : Set} ks (m : Table X) {k e} → TR (unpinAt ks m) k e → TR m k e
+unpin-sub ks m x = filt-sub (keepRow ks) m x
 
-unpin-keep : ∀ {X : Set} ks (m : Maybe (Tb.Listed X)) {k e} → TR m k e → Unpinned e → TR (Tb.bind m λ Lx → just (unpinAt ks Lx)) k e
-unpin-keep ks (just Lx) (_ , refl , r) u = unpinAt ks Lx , refl , filt-keep (keepRow ks) (rows Lx) r (keep-un ks u)
+unpin-keep : ∀ {X : Set} ks (m : Table X) {k e} → TR m k e → Unpinned e → TR (unpinAt ks m) k e
+unpin-keep ks L r u = filt-keep (keepRow ks) L r (keep-un ks u)
 
 filt-true : ∀ {X : Set} (g : X → Bool) (rs : List X) {x} → x ∈ L.filterᵇ g rs → g x ≡ true
 filt-true g (r ∷ rs) m with g r in gr | m
@@ -159,13 +157,12 @@ keep-out ks {k} nk with anyᵇ (λ k′ → does (k′ ≟ᵖ k)) ks in a
 ... | false = refl
 
 -- A pin the unpinned table keeps is at no position named; one at none is kept.
-unpin-pin : ∀ {X : Set} ks (m : Maybe (Tb.Listed X)) {k r} → TR (Tb.bind m λ Lx → just (unpinAt ks Lx)) k (pin r) → ¬ k ∈ ks
-unpin-pin ks (just Lx) {k} (_ , refl , x) k∈ =
-  not-any (any⁺ {p = λ k′ → does (k′ ≟ᵖ k)} k∈ (dec-true (k ≟ᵖ k) refl)) (filt-true (keepRow ks) (rows Lx) x)
-unpin-pin ks nothing (_ , () , _)
+unpin-pin : ∀ {X : Set} ks (m : Table X) {k r} → TR (unpinAt ks m) k (pin r) → ¬ k ∈ ks
+unpin-pin ks L {k} x k∈ =
+  not-any (any⁺ {p = λ k′ → does (k′ ≟ᵖ k)} k∈ (dec-true (k ≟ᵖ k) refl)) (filt-true (keepRow ks) L x)
 
-unpin-pin← : ∀ {X : Set} ks (m : Maybe (Tb.Listed X)) {k r} → TR m k (pin r) → ¬ k ∈ ks → TR (Tb.bind m λ Lx → just (unpinAt ks Lx)) k (pin r)
-unpin-pin← {X} ks (just Lx) {k} {r} (_ , refl , x) nk = unpinAt ks Lx , refl , filt-keep (keepRow ks) (rows Lx) x (keep-out {X} ks {k} {r} nk)
+unpin-pin← : ∀ {X : Set} ks (m : Table X) {k r} → TR m k (pin r) → ¬ k ∈ ks → TR (unpinAt ks m) k (pin r)
+unpin-pin← {X} ks L {k} {r} x nk = filt-keep (keepRow ks) L x (keep-out {X} ks {k} {r} nk)
 
 in-if : ∀ (b : Bool) {X : Set} (Q : X → Set) {x y} → (b ≡ true → Q x) → (b ≡ false → Q y) → Q (if b then x else y)
 in-if true  Q t e = t refl
@@ -185,33 +182,28 @@ max-ge b (x ∷ xs) = in-if (x <ᵖ r) (λ v → b ≼ v) (λ _ → max-ge b xs)
 -- Tables read row by row, the same in every environment.
 module TabRows where
   -- A table's ends.
-  endsOf : ∀ {X : Set} → Maybe (Tb.Listed X) → List Pos
-  endsOf nothing   = []
-  endsOf (just Lx) = ends (rows Lx)
+  endsOf : ∀ {X : Set} → Table X → List Pos
+  endsOf = ends
 
-  endAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
+  endAt : ∀ {X : Set} → Table X → Pos → Bool
   endAt m y = anyᵇ (λ k → does (k ≟ᵖ y)) (endsOf m)
 
-  endAt-I : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TR m y end → endAt m y ≡ true
-  endAt-I nothing (_ , () , _)
-  endAt-I (just Lx) {y} (_ , refl , m) = any⁺ {p = λ k → does (k ≟ᵖ y)} (ends⁺ m) (dec-true (y ≟ᵖ y) refl)
+  endAt-I : ∀ {X : Set} (m : Table X) {y} → TR m y end → endAt m y ≡ true
+  endAt-I L {y} m = any⁺ {p = λ k → does (k ≟ᵖ y)} (ends⁺ m) (dec-true (y ≟ᵖ y) refl)
 
   -- An end listed among a table's ends is a row.
-  ends-tr : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {c} → c ∈ endsOf m → TR m c end
-  ends-tr nothing   ()
-  ends-tr (just Lx) c∈ = Lx , refl , ends⁻ {rs = rows Lx} c∈
+  ends-tr : ∀ {X : Set} (m : Table X) {c} → c ∈ endsOf m → TR m c end
+  ends-tr L x = ends⁻ {rs = L} x
 
-  endAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → endAt m y ≡ true → TR m y end
+  endAt-E : ∀ {X : Set} (m : Table X) {y} → endAt m y ≡ true → TR m y end
   endAt-E m h = ends-tr m (any-≟ h)
 
-  rowAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
-  rowAt nothing   y = false
-  rowAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) (rows Lx)
+  rowAt : ∀ {X : Set} → Table X → Pos → Bool
+  rowAt L y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y)) L
 
   -- A table's end is among its ends.
-  ends-in : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {c} → TR m c end → c ∈ endsOf m
-  ends-in nothing   (_ , () , _)
-  ends-in (just Lx) (_ , refl , r) = ends⁺ r
+  ends-in : ∀ {X : Set} (m : Table X) {c} → TR m c end → c ∈ endsOf m
+  ends-in _ x = ends⁺ x
 
   -- Every position among some is at or past `k`, or one is before it.
   allAfter : ∀ k (cs : List Pos) → (∀ {c} → c ∈ cs → k ≼ c) ⊎ Σ Pos λ c → c ∈ cs × c ≺ k
@@ -222,7 +214,7 @@ module TabRows where
   ... | false | inj₁ h             = inj₁ λ { (here refl) lt → subst T eq lt ; (there m) → h m }
 
   -- A table is live at `k`, or ends before it.
-  live? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) k → Live (TR m) k ⊎ Σ Pos λ c → TR m c end × c ≺ k
+  live? : ∀ {X : Set} (m : Table X) k → Live (TR m) k ⊎ Σ Pos λ c → TR m c end × c ≺ k
   live? m k with allAfter k (endsOf m)
   ... | inj₁ h             = inj₁ λ x → h (ends-in m x)
   ... | inj₂ (c , c∈ , lt) = inj₂ (c , ends-tr m c∈ , lt)
@@ -233,9 +225,8 @@ module TabRows where
   outᵇ _       = false
 
   -- A table holds a value at a position.
-  outAt : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Bool
-  outAt nothing   y = false
-  outAt (just Lx) y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) (rows Lx)
+  outAt : ∀ {X : Set} → Table X → Pos → Bool
+  outAt L y = anyᵇ (λ r → does (proj₁ r ≟ᵖ y) ∧ outᵇ (proj₂ r)) L
 
   -- A conjunction's halves.
   ∧-l : ∀ {a b} → a ∧ b ≡ true → a ≡ true
@@ -252,26 +243,25 @@ module TabRows where
   outᵇ-t {e = pin _} ()
 
   -- A table holds a value at a row exactly when it lists one there.
-  outAt-t : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y x} → TR m y (out x) → outAt m y ≡ true
-  outAt-t {y = y} (Lx , refl , r) =
+  outAt-t : ∀ {X : Set} {m : Table X} {y x} → TR m y (out x) → outAt m y ≡ true
+  outAt-t {y = y} r =
     any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ outᵇ (proj₂ r′)} r (cong (_∧ true) (dec-true (y ≟ᵖ y) refl))
 
   -- A table testing a value at a row lists one there.
-  outAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → outAt m y ≡ true → Σ X λ x → TR m y (out x)
-  outAt-E nothing ()
-  outAt-E (just Lx) {y} h =
-    let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ outᵇ (proj₂ r′)} {rows Lx} h
+  outAt-E : ∀ {X : Set} (m : Table X) {y} → outAt m y ≡ true → Σ X λ x → TR m y (out x)
+  outAt-E Lx {y} h =
+    let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ outᵇ (proj₂ r′)} {Lx} h
         (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
-    in a , Lx , refl , subst (λ z → (y , z) ∈ rows Lx) ea (subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm)
+    in a , subst (λ z → (y , z) ∈ Lx) ea (subst (λ z → (z , e′) ∈ Lx) (≟-true (∧-l hr)) rm)
 
   -- A subscription under a table's row at `l` where it lists one,
   -- else a fallback.
-  pickAt : ∀ {X : Set} {Ad : Pos → Set} (m : Maybe (Tb.Listed X)) l (b : Bool) → (b ≡ true → Σ _ (TR m l))
+  pickAt : ∀ {X : Set} {Ad : Pos → Set} (m : Table X) l (b : Bool) → (b ≡ true → Σ _ (TR m l))
          → (∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])) → Σ Pos Ad → Σ Pos Ad
   pickAt m l true  g ad d = l ⊕ [ ix 1 ] , ad (proj₂ (g refl))
   pickAt m l false g ad d = d
 
-  pickAt-t : ∀ {X : Set} {Ad : Pos → Set} (m : Maybe (Tb.Listed X)) l {b g} {ad : ∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])} {d : Σ Pos Ad}
+  pickAt-t : ∀ {X : Set} {Ad : Pos → Set} (m : Table X) l {b g} {ad : ∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])} {d : Σ Pos Ad}
            → b ≡ true → proj₁ (pickAt m l b g ad d) ≡ l ⊕ [ ix 1 ]
   pickAt-t m l {true} refl = refl
 
@@ -288,14 +278,13 @@ module TabRows where
   endIn (_ ∷ rs)         c = M.map there (endIn rs c)
 
   -- A table's end at a row.
-  endsAt : ∀ {X : Set} (m : Maybe (Tb.Listed X)) c → Maybe (TR m c end)
-  endsAt nothing   c = nothing
-  endsAt (just Lx) c = M.map (λ e → Lx , refl , e) (endIn (rows Lx) c)
+  endsAt : ∀ {X : Set} (m : Table X) c → Maybe (TR m c end)
+  endsAt = endIn
 
 -- The source's values, the same in every environment.
-module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p : Pos) where
+module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Table Γ) (p : Pos) where
   -- The source's tables.
-  S : ℕ → Maybe (Tb.Listed A)
+  S : ℕ → Table A
   S = Tab n s ρ p
 
   -- A value of the source at a cut, with its row.
@@ -316,17 +305,13 @@ module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p 
   valsIn ((q , out a) ∷ rs) = (q , a , here refl) ∷ L.map shiftV (valsIn rs)
   valsIn (_ ∷ rs)           = L.map shiftV (valsIn rs)
 
-  -- A listed value, at a cut whose table is listed.
-  toVal : ∀ {N Lo} → S N ≡ just Lo → (Σ Pos λ q → Σ A λ a → (q , out a) ∈ rows Lo) → ValAt N
-  toVal e (q , a , m) = valAt q a (_ , e , m)
-
-  valsOf : ∀ N m → S N ≡ m → List (ValAt N)
-  valsOf N nothing   _ = []
-  valsOf N (just Lo) e = L.map (toVal e) (valsIn (rows Lo))
+  -- A listed value, at its cut.
+  toVal : ∀ {N} → (Σ Pos λ q → Σ A λ a → (q , out a) ∈ S N) → ValAt N
+  toVal (q , a , m) = valAt q a m
 
   -- The source's values at a cut.
   valsAt : ∀ N → List (ValAt N)
-  valsAt N = valsOf N (S N) refl
+  valsAt N = L.map toVal (valsIn (S N))
 
   -- The source's value at a row.
   valAtPos : ∀ N → Pos → Maybe (ValAt N)
@@ -341,7 +326,7 @@ module Vals {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (p 
 -- environments' flatMaps share these terms outright, so the closer's
 -- table, opaque, compares by its arguments rather than by its listing.
 module Elab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (p* : Pos) where
+  {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ) (p* : Pos) where
 
   ----------------------------------------------------------------------
   -- The elaborated parts
@@ -383,92 +368,77 @@ module Elab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- Each hot is opaque, as the closer's is: two applications of this
   -- module then meet at its name, never at its listing.
   opaque
-    tt-tab : ℕ → Tb.Listed ⊤
-    tt-tab N = hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ])))
+    tt-tab : ℕ → Table ⊤
+    tt-tab N = proper (listC (3 + N) n (empty {A = ⊤}) (ρ* N) (p* ⊕ [ ix 1 ]))
 
-  ρ*s : ℕ → All Tb.Listed (⊤ ∷ Δ)
+  ρ*s : ℕ → All Table (⊤ ∷ Δ)
   ρ*s N = tt-tab N ∷ ρ* N
 
   opaque
-    unfolding tt-tab
-    uρ*s : ∀ N → UncutEnv (ρ*s N)
-    uρ*s N = proj₂ (proj₂ (listC-ok (3 + N) n (empty {A = ⊤}) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
+    sh-tab : ℕ → Table (IE A)
+    sh-tab N = proper (listC (3 + N) n shared (ρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]))
 
-  opaque
-    sh-tab : ℕ → Tb.Listed (IE A)
-    sh-tab N = hotOf (proj₁ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ])))
-
-  ρ*h : ℕ → All Tb.Listed (IE A ∷ ⊤ ∷ Δ)
+  ρ*h : ℕ → All Table (IE A ∷ ⊤ ∷ Δ)
   ρ*h N = sh-tab N ∷ ρ*s N
 
   opaque
-    unfolding sh-tab
-    uρ*h : ∀ N → UncutEnv (ρ*h N)
-    uρ*h N = proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]))) , uρ*s N
+    cl-tab : ℕ → Table (IE B)
+    cl-tab N = proper (listC (3 + N) n closer (ρ*h N) (c₃ ⊕ [ ix 1 ]))
 
-  opaque
-    cl-tab : ℕ → Tb.Listed (IE B)
-    cl-tab N = hotOf (proj₁ (listC-ok (3 + N) n closer {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ])))
-
-  ρ*c : ℕ → All Tb.Listed (IE B ∷ IE A ∷ ⊤ ∷ Δ)
+  ρ*c : ℕ → All Table (IE B ∷ IE A ∷ ⊤ ∷ Δ)
   ρ*c N = cl-tab N ∷ ρ*h N
 
-  opaque
-    unfolding cl-tab
-    uρ*c : ∀ N → UncutEnv (ρ*c N)
-    uρ*c N = proj₂ (proj₂ (listC-ok (3 + N) n closer {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ]))) , uρ*h N
-
 module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Elab n f s ρι ρ* uρ* p* public
+  open Elab n f s ρι ρ* p* public
 
   -- Each hot listed off its lawful source, each body admissible.
   opaque
     unfolding tt-tab
     ttD : HotD (lw* env) tt-tab
-    ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ttD = listHot n (empty {A = ⊤}) (lw* env) p* ad*
 
   Ds : DenOf ρ*s
   Ds = den-cons ttD
 
   opaque
-    unfolding tt-tab uρ*s ttD
+    unfolding tt-tab ttD
     ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
-    ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ad₄ = admits-body n (empty {A = ⊤}) (lw* env) p* ad*
 
   opaque
     unfolding sh-tab
     shD : HotD Ds sh-tab
-    shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    shD = listHot n shared Ds (p* ⊕ [ ix 0 ]) ad₄
 
   Dh : DenOf ρ*h
   Dh = den-cons shD
 
   -- The elaborated source admissible under the trigger.
   opaque
-    unfolding tt-tab uρ*s ttD
+    unfolding tt-tab ttD
     adS : Admits Ds sp*
-    adS = admits-trig n uρ* (lw* env) p* ad*
+    adS = admits-trig n (lw* env) p* ad*
 
   opaque
-    unfolding sh-tab uρ*h shD
+    unfolding sh-tab shD
     ad₃ : Admits Dh c₃
-    ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    ad₃ = admits-body n shared Ds (p* ⊕ [ ix 0 ]) ad₄
 
   opaque
     unfolding cl-tab
     clD : HotD Dh cl-tab
-    clD = listHot n closer uρ*h Dh c₃ ad₃
+    clD = listHot n closer Dh c₃ ad₃
 
   Dc : DenOf ρ*c
   Dc = den-cons clD
 
   opaque
-    unfolding cl-tab uρ*c clD
+    unfolding cl-tab clD
     ad₂ : Admits Dc c₂
-    ad₂ = admits-body n closer uρ*h Dh c₃ ad₃
+    ad₂ = admits-body n closer Dh c₃ ad₃
 
   ad₁ : Admits Dc c₁
   ad₁ = admits-step Dc ad₂
@@ -481,14 +451,13 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- The source, at the share's subscription, aligned at the cuts `Sp`.
   Src : (ℕ → Set) → Set₁
-  Src Sp = Out n s ρ uρ (wk ρι) ρ*s uρ*s (maps env) Sp (lw env) Ds p sp*
+  Src Sp = Out n s ρ (wk ρι) ρ*s (maps env) Sp (lw env) Ds p sp*
 
   -- Each lane, wherever subscribed alike, whatever the four binders hold.
   Lanes : Set₁
-  Lanes = ∀ a (t₁ : ℕ → Tb.Listed ⊤) (t₂ : ℕ → Tb.Listed (IE B)) (t₃ : ℕ → Tb.Listed (IE A)) (t₄ : ℕ → Tb.Listed ⊤)
-        → (u : ∀ N → UncutEnv (t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N))
+  Lanes = ∀ a (t₁ : ℕ → Table ⊤) (t₂ : ℕ → Table (IE B)) (t₃ : ℕ → Table (IE A)) (t₄ : ℕ → Table ⊤)
         → (h₄ : HotD (lw* env) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₂ : HotD (den-cons h₃) t₂) (h₁ : HotD (den-cons h₂) t₁)
-        → Holds n (f a) ρ uρ ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
+        → Holds n (f a) ρ ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
 
   -- The plain flatMap's tables.
   P : FlatOp → ℕ → _
@@ -498,10 +467,10 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- source off a hot, which shows a pin as a skip.  The share shows them,
   -- so the layers inside it relate the plain flatMap without them.
   srcPins : ℕ → List Pos
-  srcPins N = M.maybe (λ Lo → pinKeys (rows Lo)) [] (Tab n s ρ p N)
+  srcPins N = pinKeys (Tab n s ρ p N)
 
-  Pd : FlatOp → ℕ → Maybe (Tb.Listed B)
-  Pd op N = Tb.bind (P op N) λ Lp → just (unpinAt (srcPins N) Lp)
+  Pd : FlatOp → ℕ → Table B
+  Pd op N = unpinAt (srcPins N) (P op N)
 
   pd-sub : ∀ {op N k e} → TR (Pd op N) k e → TR (P op N) k e
   pd-sub {op} {N} = unpin-sub (srcPins N) (P op N)
@@ -512,44 +481,41 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- One event at a position, none under another: each table is listed
   -- off its lawful emission set.
   pd-func : ∀ {op N y e e′} → TR (Pd op N) y e → TR (Pd op N) y e′ → e ≡ e′
-  pd-func {op} {N} x x′ = tab-func n (flatMap op f s) uρ (lw env) ad (pd-sub {op} {N} x) (pd-sub {op} {N} x′)
+  pd-func {op} {N} x x′ = tab-func n (flatMap op f s) (lw env) ad (pd-sub {op} {N} x) (pd-sub {op} {N} x′)
 
   pd-flat : ∀ {op N y e l ys e′} → TR (Pd op N) y e → TR (Pd op N) (y ⊕ (l ∷ ys)) e′ → ⊥
-  pd-flat {op} {N} x x′ = tab-flat n (flatMap op f s) uρ (lw env) ad (pd-sub {op} {N} x) (pd-sub {op} {N} x′)
+  pd-flat {op} {N} x x′ = tab-flat n (flatMap op f s) (lw env) ad (pd-sub {op} {N} x) (pd-sub {op} {N} x′)
 
   -- THE SOURCE'S PINS, each shown by the flatMap at its position.
   src-pk→ : ∀ {N y} → y ∈ srcPins N → Σ Pos λ r → Cut n s ρ p N y (pin r)
-  src-pk→ {N} m with Tab n s ρ p N
-  src-pk→ {N} m  | just Lo = proj₁ (pk→ (rows Lo) m) , Lo , refl , proj₂ (pk→ (rows Lo) m)
-  src-pk→ {N} () | nothing
+  src-pk→ {N} = pk→ (Tab n s ρ p N)
 
   src-pk← : ∀ {N y r} → Cut n s ρ p N y (pin r) → y ∈ srcPins N
-  src-pk← {N} {y} (Lo , eq , x) = subst (λ m → y ∈ M.maybe (λ Lo′ → pinKeys (rows Lo′)) [] m) (sym eq) (pk← (rows Lo) x)
+  src-pk← {N} = pk← (Tab n s ρ p N)
 
   src-show : ∀ op {N y r} → Cut n s ρ p N y (pin r) → TR (P op N) y (pin r)
-  src-show (mergeᶠ nothing)  x = merge-tr← n f s uρ p (Joining.opin x)
-  src-show (mergeᶠ (just k)) x = cc-tr← n f s uρ p k (Joining.opin x)
-  src-show switchᶠ           x = sw-tr← n f s uρ p (Joining.opin x)
-  src-show exhaustᶠ          x = ex-tr← n f s uρ p (Joining.opin x)
+  src-show (mergeᶠ nothing)  x = merge-tr← n f s {ρ} p (Joining.opin x)
+  src-show (mergeᶠ (just k)) x = cc-tr← n f s {ρ} p k (Joining.opin x)
+  src-show switchᶠ           x = sw-tr← n f s {ρ} p (Joining.opin x)
+  src-show exhaustᶠ          x = ex-tr← n f s {ρ} p (Joining.opin x)
 
   -- Each family's own facts: the unpinned flatMap's off the flatMap's.
   pd-side : ∀ op → Side (Pd op) p
   pd-side op = record
     { func      = λ {N} → pd-func {op} {N}
     ; flat      = λ {N} → pd-flat {op} {N}
-    ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
-    ; got       = λ N → got-bind (unpinAt (srcPins N)) (got-ok (3 + N) n (flatMap op f s) {ρ N} (uρ N) p)
-    ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x)
-    ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x) }
+    ; pin-in    = λ {N} x → pin-ok (3 + N) n (flatMap op f s) p (pd-sub {op} {N} x)
+    ; after     = λ {N} x → after-ok (3 + N) n (flatMap op f s) p (pd-sub {op} {N} x)
+    ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) p (pd-sub {op} {N} x) }
 
   core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) c₁
-  core-side op = tab-side n (core op) ρ*c uρ*c Dc c₁ ad₁
+  core-side op = tab-side n (core op) ρ*c Dc c₁ ad₁
 
   -- The source's values read by `each` at the share's reader.
   eachS : Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) A
   eachS = each valuesOf (connected (there (here refl)))
 
-  EachT : ℕ → Maybe (Tb.Listed A)
+  EachT : ℕ → Table A
   EachT = Tab n eachS ρ*c c₁
 
   -- THE ELABORATED LANE'S SUBSCRIPTION is read off `each`'s value at the
@@ -557,7 +523,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- lane is subscribed at every cut, its pair aligned only where the
   -- source's is.
   pickV : ℕ → Pos → Σ Pos (Admits Dc)
-  pickV N l = pickAt (EachT N) l (outAt (EachT N) l) (λ h → _ , proj₂ (outAt-E (EachT N) h)) (admits-row n eachS uρ*c Dc ad₁) (c₁ , ad₁)
+  pickV N l = pickAt (EachT N) l (outAt (EachT N) l) (λ h → _ , proj₂ (outAt-E (EachT N) h)) (admits-row n eachS Dc ad₁) (c₁ , ad₁)
 
   -- The lanes' flatMap related to the plain flatMap.
   Core : FlatOp → Set₁
@@ -587,11 +553,8 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module Parts {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
 
     -- A lane's trigger, under its subscription.
-    trig : Pos → ℕ → Tb.Listed ⊤
-    trig st N = hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) {ρ*c N} (uρ*c N) (laneL st ⊕ [ ix 1 ])))
-
-    utrig : ∀ st N → UncutEnv (trig st N ∷ ρ*c N)
-    utrig st N = proj₂ (proj₂ (listC-ok (3 + N) n (empty {A = ⊤}) {ρ*c N} (uρ*c N) (laneL st ⊕ [ ix 1 ]))) , uρ*c N
+    trig : Pos → ℕ → Table ⊤
+    trig st N = proper (listC (3 + N) n (empty {A = ⊤}) (ρ*c N) (laneL st ⊕ [ ix 1 ]))
 
     -- A value's elaborated row: the shared hot's row of its image, read by
     -- the lanes' flatMap, and the value `each` lists from it.
@@ -613,49 +576,39 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     shp : Pos
     shp = p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
-    shL : ℕ → Tb.Listed (IE A)
-    shL N = proj₁ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp)
-
-    shL-eq : ∀ N → listC (3 + N) n shared (ρ*s N) shp ≡ just (shL N)
-    shL-eq N = proj₁ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp))
-
-    -- `each`'s table under the lanes' flatMap.
-    okE : ∀ N → _
-    okE N = listC-ok (3 + N) n eachS {ρ*c N} (uρ*c N) c₁
+    shL : ℕ → Table (IE A)
+    shL N = listC (3 + N) n shared (ρ*s N) shp
 
     -- An elaborated source value is the child's, which the share shows,
     -- and, quiet past its end, keeps.
     opaque
-      unfolding sh-tab tt-tab uρ*s ttD
-      shared-row : ∀ {N k x′} → TR (Tab n s* ρ*s sp* N) k (out x′) → sp* ≺ k → (k , out x′) ∈ rows (sh-tab N)
-      shared-row {N} {k} {x′} y sk = proper-in (rows (shL N)) r λ cm lt → noPin (InvAt.quiet (tab-at n shared uρ*s Ds (admits-step Ds ad₄) N) (shL N , shL-eq N , cm) (shL N , shL-eq N , r) lt)
+      unfolding sh-tab tt-tab ttD
+      shared-row : ∀ {N k x′} → TR (Tab n s* ρ*s sp* N) k (out x′) → sp* ≺ k → (k , out x′) ∈ (sh-tab N)
+      shared-row {N} {k} {x′} y sk = proper-in (shL N) r λ cm lt → noPin (InvAt.quiet (tab-at n shared Ds (admits-step Ds ad₄) N) cm r lt)
         where
-          module SS = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
-          r : (k , out x′) ∈ rows (shL N)
-          r = complete (listC-exact (3 + N) n shared (den-ex Ds N) shp (shL-eq N) (proj₂ (proj₂ (listC-ok (3 + N) n shared {ρ*s N} (uρ*s N) shp))))
-                (SS.share-out (tr-in (3 + N) n s* {ρ*s N} (den-ex Ds N) (uρ*s N) sp* y) sk)
+          module SS = Share n (λ c → srcLane ρι s c) refl (lw* env) p* ad* N
+          r : (k , out x′) ∈ shL N
+          r = complete (listC-exact (3 + N) n shared (den-ex Ds N) shp)
+                (SS.share-out (tr-in (3 + N) n s* {ρ*s N} (den-ex Ds N) sp* y) sk)
           noPin : ∀ {c} → PinBy c (out x′) → ⊥
           noPin (_ , () , _)
 
     -- A value the shared hot keeps past the lanes' flatMap's subscription
     -- is listed by `each` one lane down.
     opaque
-      each-at : ∀ {N k x′ a} → (k , out x′) ∈ rows (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
+      each-at : ∀ {N k x′ a} → (k , out x′) ∈ (sh-tab N) → c₁ ≺ k → valuesOf x′ ≡ a ∷ []
               → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
       each-at {N} {k} {x′} {a} r ck rd =
-        let outer = bind⁻ {m = listC (3 + N) n (connected (there (here refl))) (ρ*c N) c₁} (trans (sym (listC-is (3 + N) n eachS (ρ*c N) c₁)) (proj₁ (proj₂ (okE N))))
-        in go (just-injective (trans (sym (connected-is (3 + N) n (there (here refl)) c₁)) (proj₁ (proj₂ outer)))) (proj₂ (proj₂ outer))
-       where
-        go : ∀ {o} → rejoin c₁ (sh-tab N) ≡ o
-           → bind (lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows o))) (λ ls → just (mergeRows o ls)) ≡ just (proj₁ (okE N))
-           → TR (Tab n eachS ρ*c c₁ N) (k ⊕ˡ (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (out a)
-        go refl e₁ =
-         let ls , els , e₂ = bind⁻ {m = lanes (afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))) (values (rows (rejoin c₁ (sh-tab N))))} e₁
-         in proj₁ (okE N) , proj₁ (proj₂ (okE N)) , subst (λ L → _ ∈ rows L) (just-injective e₂)
-              (merge-lane-out (rejoin c₁ (sh-tab N)) ls (lane-of {ln = afterL (λ x → listC (3 + N) n (of (valuesOf x)) (ρ*c N))} els (values⁺ (rejoin-in c₁ (sh-tab N) r ck)) (cong (λ m → bind m (λ l → just (Tb.past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) l))) (listC-is (3 + N) n (of (valuesOf x′)) (ρ*c N) (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ])))) (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd))
+        subst (_ ∈_) (sym (trans (listC-is (3 + N) n eachS (ρ*c N) c₁) (cong (λ o → Tb.mergeRows o (lanes (afterL ln) (values o))) (connected-is (3 + N) n (there (here refl)) c₁))))
+          (merge-lane-out (rejoin c₁ (sh-tab N)) _ (lanes-to {ln = afterL ln} (values⁺ (rejoin-in c₁ (sh-tab N) r ck)))
+            (subst (λ l → _ ∈ Tb.pastRows (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) l) (sym (listC-is (3 + N) n (of (valuesOf x′)) (ρ*c N) (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ])))
+              (of-past (k ⊕ [ sub c₁ ] ⊕ [ ix 1 ]) (valuesOf x′) rd)))
+        where
+          ln : IE A → Pos → Table A
+          ln x = listC (3 + N) n (of (valuesOf x)) (ρ*c N)
 
     -- The elaborated source's rows lie past its subscription.
-    each-inv = λ N → tab-at n s* uρ*s Ds adS N
+    each-inv = λ N → tab-at n s* Ds adS N
 
     -- THE READER'S ROWS: each value of the source is the elaborated
     -- source's value at its image, which the shared flatMap keeps; the
@@ -680,7 +633,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
     listHotOf : ∀ st → Admits Dc st → HotD Dc (trig st)
-    listHotOf st a = listHot n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    listHotOf st a = listHot n (empty {A = ⊤}) Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
     -- The same, opaque: the listing runs over a closed program, so
     -- normalising it (a `with`'s context, a record's field type) costs
@@ -692,7 +645,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     opaque
       unfolding trigD
       laneAdm : ∀ st (a : Admits Dc st) → Admits (den-cons (trigD st a)) (laneX st)
-      laneAdm st a = admits-trig n uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+      laneAdm st a = admits-trig n Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
     -- A lane's hots, opaque: the record's field type naming `trigD`
     -- exhausts the heap.
@@ -705,14 +658,14 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       -- A lane's record, its hots named opaquely.
       to-lane : ∀ {a′ st stE Sl} (adm* : Admits Dc stE)
-              → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
-              → Out n (f a′) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
+              → Out n (f a′) ρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (maps env) Sl (lw env) (den-cons (trigD stE adm*)) st (laneX stE)
+              → Out n (f a′) ρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (maps env) Sl (lw env) (laneDen stE adm*) st (laneX stE)
       to-lane adm* O = O
 
     -- A lane related at a cut: its value, its two subscriptions, its
     -- record.
     -- A value's elaborated lane's tables.
-    tabE : A → Pos → ℕ → Maybe (Tb.Listed (IE B))
+    tabE : A → Pos → ℕ → Table (IE B)
     tabE a stE = Tab* n ρι⁴ (f a) (λ N′ → trig stE N′ ∷ ρ*c N′) (laneX stE)
 
     record LaneRec (N : ℕ) : Set₁ where
@@ -732,18 +685,18 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lkX : LinkedOn (maps env) ρ Sl (seat ⊕ [ ix 1 ]) (laneX stE)
         adm : Admits (lw env) (seat ⊕ [ ix 1 ])
         adm* : Admits Dc stE
-        lane : Out n (f a) ρ uρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (utrig stE) (maps env) Sl (lw env) (laneDen stE adm*) (seat ⊕ [ ix 1 ]) (laneX stE)
+        lane : Out n (f a) ρ ρι⁴ (λ N′ → trig stE N′ ∷ ρ*c N′) (maps env) Sl (lw env) (laneDen stE adm*) (seat ⊕ [ ix 1 ]) (laneX stE)
 
       -- Its subscription, its seat's second child.
       st : Pos
       st = seat ⊕ [ ix 1 ]
 
       -- The lane's plain tables.
-      tab : Maybe (Tb.Listed B)
+      tab : Table B
       tab = Tab n (f a) ρ st N
 
       -- Its elaborated tables.
-      tab* : Maybe (Tb.Listed (IE B))
+      tab* : Table (IE B)
       tab* = tabE a stE N
 
       -- Its row's image as the lanes' flatMap shows it: read by
@@ -773,7 +726,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                      × (∀ {e} → TR (LaneRec.tab R) y e → e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r)
 
     -- A lane's elaborated tables, at any cut.
-    ETab : ∀ {N} → LaneRec N → ℕ → Maybe (Tb.Listed (IE B))
+    ETab : ∀ {N} → LaneRec N → ℕ → Table (IE B)
     ETab R M = Tab n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) ρ*c (LaneRec.stE R) M
 
     -- Its end's image at any cut.
@@ -784,7 +737,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- `laneDone` taken by the take.
     lane-end-at : ∀ {N} (R : LaneRec N) M ⦃ _ : OkAt (LaneRec.Sl R) M ⦄ {c} → TR (Tab n (f (LaneRec.a R)) ρ (LaneRec.st R) M) c end
                 → TR (ETab R M) (endImageAt R M c) end
-    lane-end-at {N} R M {c} cx = Lane.lane-end n ρι⁴ (f (LaneRec.a R)) uρ*c Dc (LaneRec.stE R) (LaneRec.adm* R) M
+    lane-end-at {N} R M {c} cx = Lane.lane-end n ρι⁴ (f (LaneRec.a R)) Dc (LaneRec.stE R) (LaneRec.adm* R) M
                      (λ h → elab-undone (3 + M) n ρι⁴ (f (LaneRec.a R)) (h ∷ den Dc M) (λ i → unended env M i))
                      {t = trig (LaneRec.stE R) M} {o′ = laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)} {q = endImageAt R M c}
                      {e = Rel.φ (Out.rel (LaneRec.lane R)) M c} refl refl refl
@@ -799,7 +752,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- value's lane there.  Named, so two records of one lane compare by
     -- name.
     valAd : ∀ N {q a} → TR (S N) q (out a) → Admits (lw env) (q ⊕ [ ix 1 ])
-    valAd N x = admits-row n s uρ (lw env) ad x
+    valAd N x = admits-row n s (lw env) ad x
 
     OkL : ℕ → Pos → ℕ → Set
     OkL N q M = OkAt Sp M × (Σ A λ a′ → TR (S M) q (out a′)) × st* M q ≡ st* N q
@@ -831,7 +784,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     valRec : ∀ N → ValAt N → LaneRec N
     valRec N (valAt q a x) = laneRec a q (st* N q) (OkL N q) (λ ⦃ i ⦄ → okAt (i , (a , x) , refl))
       (valAlL N q) (valAlX N q) (valLkX N q) (valAd N x) (stAd* N q) (to-lane (stAd* N q) (
-      Ls a (trig (st* N q)) cl-tab sh-tab tt-tab (utrig (st* N q)) ttD shD clD (trigD (st* N q) (stAd* N q)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
+      Ls a (trig (st* N q)) cl-tab sh-tab tt-tab ttD shD clD (trigD (st* N q) (stAd* N q)) (q ⊕ [ ix 1 ]) (laneX (st* N q))
          (valAd N x) (laneAdm (st* N q) (stAd* N q)) (valAlX N q) (valLkX N q)))
 
     -- A queued lane's facts, under the end of the lane it waited on:
@@ -839,7 +792,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- queued under the end's image, read off the elaborated lane's end.
     qStAt : ∀ {N} (R : LaneRec N) → ℕ → Pos → Σ Pos (Admits Dc)
     qStAt R M c = pickAt (ETab R M) (endImageAt R M c) (endAt (ETab R M) (endImageAt R M c)) (λ h → end , endAt-E (ETab R M) h)
-                    (admits-row n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) uρ*c Dc (LaneRec.adm* R)) (c₁ , ad₁)
+                    (admits-row n (laneˢ (λ k c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k c′)) Dc (LaneRec.adm* R)) (c₁ , ad₁)
 
     qSt : ∀ {N} (R : LaneRec N) → Pos → Pos
     qSt {N} R c = proj₁ (qStAt R N c)
@@ -852,7 +805,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     qSt-end R M {c} cx = pickAt-t (ETab R M) (endImageAt R M c) (endAt-I (ETab R M) (lane-end-at R M cx))
 
     qAd : ∀ {N} (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → Admits (lw env) (c ⊕ [ ix 1 ])
-    qAd R cx = admits-row n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) cx
+    qAd R cx = admits-row n (f (LaneRec.a R)) (lw env) (LaneRec.adm R) cx
 
     OkQ : ∀ {N} → LaneRec N → Pos → ℕ → Set
     OkQ {N} R c M = OkAt (LaneRec.Sl R) M × TR (Tab n (f (LaneRec.a R)) ρ (LaneRec.st R) M) c end × proj₁ (qStAt R M c) ≡ qSt R c
@@ -886,7 +839,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     queuedRec : ∀ N (R : LaneRec N) {c} → TR (LaneRec.tab R) c end → A → LaneRec N
     queuedRec N R {c} cx a = laneRec a c (qSt R c) (OkQ R c) (λ ⦃ i ⦄ → okAt (LaneRec.ok R ⦃ i ⦄ , cx , refl))
       (qAlL R c) (qAlX R c) (qLkX R c) (qAd R cx) (qAd* R c) (to-lane (qAd* R c) (
-      Ls a (trig (qSt R c)) cl-tab sh-tab tt-tab (utrig (qSt R c)) ttD shD clD (trigD (qSt R c) (qAd* R c)) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
+      Ls a (trig (qSt R c)) cl-tab sh-tab tt-tab ttD shD clD (trigD (qSt R c) (qAd* R c)) (c ⊕ [ ix 1 ]) (laneX (qSt R c))
          (qAd R cx) (laneAdm (qSt R c) (qAd* R c)) (qAlX R c) (qLkX R c)))
 
     -- The lane whose table holds a row at `y`: a lane's row need not lie

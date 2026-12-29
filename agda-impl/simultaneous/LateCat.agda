@@ -26,13 +26,13 @@ open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; After; _≺_; _≼_; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-irrefl; ≺-absurd)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (listC; UncutEnv)
+open import quickcheck.Tabled using (Table)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD; ent; bounded-tr; Of1; Of2; o₀; o₁; oₑ; of1; of2)
 open import simultaneous.ColdOrder using (down; dn2; part; ⊕1-inj; ≺-≢)
 
-module CatRows {Θ : List Set} {X : Set} (K n : ℕ) (ρ : All Tb.Listed Θ) (uρ : UncutEnv ρ) (o₁ₛ : Obs Timeline Θ X) (z : X) (C₀ : Pos)
+module CatRows {Θ : List Set} {X : Set} (K n : ℕ) (ρ : All Table Θ) (o₁ₛ : Obs Timeline Θ X) (z : X) (C₀ : Pos)
   (past : ∀ {k e} → TR (listC K n o₁ₛ ρ (C₀ ⊕ [ ix 0 ] ⊕ [ ix 1 ])) k e → (C₀ ⊕ [ ix 0 ] ⊕ [ ix 1 ]) ≺ k)
   (after : ∀ {c} → TR (listC K n o₁ₛ ρ (C₀ ⊕ [ ix 0 ] ⊕ [ ix 1 ])) c end → (C₀ ⊕ [ last ]) ≺ c)
   (one : ∀ {c c′} → TR (listC K n o₁ₛ ρ (C₀ ⊕ [ ix 0 ] ⊕ [ ix 1 ])) c end → TR (listC K n o₁ₛ ρ (C₀ ⊕ [ ix 0 ] ⊕ [ ix 1 ])) c′ end → c ≡ c′)
@@ -138,10 +138,10 @@ module CatRows {Θ : List Set} {X : Set} (K n : ℕ) (ρ : All Tb.Listed Θ) (u�
 
     -- The schedule: the lane at once, the value one step under its end.
     aft₀ : ∀ {k e} → L₀ k e → After (fD true) R k e
-    aft₀ x = ent K n o₁ₛ uρ R x , past x
+    aft₀ x = ent x , past x
 
     aft₁ : ∀ {s k e} → TR (listC K n (of (z ∷ [])) ρ s) k e → s ≺ k → After (fD false) s k e
-    aft₁ {s} x lt = ent K n (of (z ∷ [])) uρ s x , lt
+    aft₁ {s} x lt = ent x , lt
 
     st0 : ∀ {q s} → Starts 0 q [] s → s ≡ q ⊕ [ ix 1 ]
     st0 (room _)            = refl
@@ -283,7 +283,7 @@ module CatRows {Θ : List Set} {X : Set} (K n : ℕ) (ρ : All Tb.Listed Θ) (u�
     cat-fr′ (k-end y)    = lend (o-fr o₁) idx₁ (vl (q-end y)) (λ ()) (noQ y) (doneQ y)
 
   cat-to : ∀ {k e} → TR (listC K n catted ρ C₀) k e → CatRow k e
-  cat-to x = cat-to′ (Equivalence.to (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) uρ C₀) x)
+  cat-to x = cat-to′ (Equivalence.to (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) C₀) x)
 
   cat-fr : ∀ {k e} → CatRow k e → TR (listC K n catted ρ C₀) k e
-  cat-fr r = Equivalence.from (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) uρ C₀) (cat-fr′ r)
+  cat-fr r = Equivalence.from (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) C₀) (cat-fr′ r)

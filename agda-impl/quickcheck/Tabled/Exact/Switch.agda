@@ -21,29 +21,22 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; _<ᵖ_; ix; _⊕_)
 open import denotation.EmissionSet using (out; skip; end; EmissionSet; Den; After; LaneOf)
 import denotation.EmissionSet as Tb
-open import quickcheck.Tabled using (Listed; rows; short; concatMap; endBy; values; outerRow; switchRows; module SwitchL)
+open import quickcheck.Tabled using (Table; concatMap; endBy; values; outerRow; switchRows; module SwitchL)
 open import quickcheck.Tabled.Exact.Base
-  using (Exact; Exactly; sound; complete; fromT; offT; not-T; T-not; ∨-false; ∧-true; ∧-intro; off; or-of; or-right;
-  any⁻; any⁺; any-off; all⁻; all⁺; single⁻; when⁻; when⁺; if⁻; if-t; if-f; cm⁻; cm⁺; values⁻; values⁺; endBy→; →endBy)
+  using (Exact; sound; complete; fromT; offT; not-T; T-not; ∧-true; ∧-intro; off; or-of; or-right;
+  any⁻; any⁺; all⁻; all⁺; single⁻; when⁻; when⁺; if⁻; if-t; if-f; cm⁻; cm⁺; values⁻; values⁺; endBy→; →endBy)
 
-module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A) (ls : List (Pos × A × Listed B))
-  (u : short (switchRows o ls) ≡ false)
-  (eo : Exactly o t)
-  (ls-from : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values (rows o) × Exactly l (After (fD a) (q ⊕ [ ix 1 ])))
-  (ls-to : ∀ {q a} → (q , a) ∈ values (rows o) → Σ (Listed B) λ l → (q , a , l) ∈ ls)
+module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Table A) (ls : List (Pos × A × Table B))
+  (exo : Exact o t)
+  (ls-from : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values o × Exact l (After (fD a) (q ⊕ [ ix 1 ])))
+  (ls-to : ∀ {q a} → (q , a) ∈ values o → Σ (Table B) λ l → (q , a , l) ∈ ls)
   where
   open Tb.Switch fD t
   open SwitchL o ls using (vals; cutᵇ; latest; done; live; laneRow)
 
   private
-    exo : Exact o t
-    exo = eo (proj₁ (∨-false {short o} u))
-
-    uncut : ∀ {q a l} → (q , a , l) ∈ ls → short l ≡ false
-    uncut m = any-off {xs = ls} (proj₂ (∨-false {short o} u)) m
-
     exl : ∀ {q a l} → (q , a , l) ∈ ls → Exact l (After (fD a) (q ⊕ [ ix 1 ]))
-    exl m = proj₂ (ls-from m) (uncut m)
+    exl m = proj₂ (ls-from m)
 
     out-of : ∀ {q a l} → (q , a , l) ∈ ls → t q (out a)
     out-of m = sound exo (values⁻ (proj₁ (ls-from m)))
@@ -64,9 +57,9 @@ module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A)
       T-not (λ qq′ → nc (q′ , a′ , sound exo (values⁻ m) , qq′ , Equivalence.from T-≡ lt)) }
 
     done→ : ∀ c → done c ≡ true → Done c
-    done→ c e = endBy→ exo {c} (proj₁ (∧-true {endBy (rows o) c} e)) , λ {q} x _ qc L →
+    done→ c e = endBy→ exo {c} (proj₁ (∧-true {endBy o c} e)) , λ {q} x _ qc L →
       let (l , m) = ls-to (values⁺ (complete exo x))
-      in endBy→ (exl m) {c} (or-right (→latest q c L) (or-right (fromT qc) (all⁻ {xs = ls} (proj₂ (∧-true {endBy (rows o) c} e)) m)))
+      in endBy→ (exl m) {c} (or-right (→latest q c L) (or-right (fromT qc) (all⁻ {xs = ls} (proj₂ (∧-true {endBy o c} e)) m)))
 
     →done : ∀ c → Done c → done c ≡ true
     →done c ((c₀ , x , le) , lanes) = ∧-intro (→endBy exo {c₀} {c} x le) (all⁺ {xs = ls} λ { {q , a , l} m →
@@ -83,7 +76,7 @@ module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A)
     ... | true  = lend x tt y nC (λ ()) (done→ c dc)
     ... | false = lpass x tt y nC (λ ()) (λ D → offT dc (Equivalence.from T-≡ (→done c D)))
 
-    outer-s : ∀ {r q e} → r ∈ rows o → (q , e) ∈ outerRow done r → JoinT q e
+    outer-s : ∀ {r q e} → r ∈ o → (q , e) ∈ outerRow done r → JoinT q e
     outer-s {k , out a} rm h with single⁻ h
     ... | refl = val (sound exo rm)
     outer-s {k , skip} rm h with single⁻ h
@@ -99,13 +92,13 @@ module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A)
     live-s {e₀ = end}   m y nC refl = lend-row (out-of m) y nC
     live-s {e₀ = Tb.pin _} m y nC refl = lane (out-of m) tt y nC tt
 
-    unpinned-s : ∀ {q₀ a l k e₀ q e} → (q₀ , a , l) ∈ ls → (k , e₀) ∈ rows l
+    unpinned-s : ∀ {q₀ a l k e₀ q e} → (q₀ , a , l) ∈ ls → (k , e₀) ∈ l
       → (q , e) ∈ (if cutᵇ q₀ k then [] else [ live (k , e₀) ]) → JoinT q e
     unpinned-s {q₀} {k = k} m rm h with if⁻ {b = cutᵇ q₀ k} h
     ... | inj₁ (_ , ())
     ... | inj₂ (nc , h′) = live-s m (sound (exl m) rm) (λ C → offT nc (Equivalence.from T-≡ (→cut q₀ k C))) (single⁻ h′)
 
-    lane-s : ∀ {q₀ a l r q e} → (q₀ , a , l) ∈ ls → r ∈ rows l → (q , e) ∈ laneRow q₀ r → JoinT q e
+    lane-s : ∀ {q₀ a l r q e} → (q₀ , a , l) ∈ ls → r ∈ l → (q , e) ∈ laneRow q₀ r → JoinT q e
     lane-s {r = k , out _} m rm h = unpinned-s m rm h
     lane-s {r = k , skip}  m rm h = unpinned-s m rm h
     lane-s {r = k , end}   m rm h = unpinned-s m rm h
@@ -130,19 +123,19 @@ module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A)
     live-in {e = end}   _ ()
 
     -- A lane's row.
-    kept : ∀ {q a k e r} → t q (out a) → LaneOf fD q a k e → r ∈ laneRow q (k , e) → r ∈ rows (switchRows o ls)
+    kept : ∀ {q a k e r} → t q (out a) → LaneOf fD q a k e → r ∈ laneRow q (k , e) → r ∈ switchRows o ls
     kept {q} {a} {k} {e} x y h =
       let (l , m) = ls-to (values⁺ (complete exo x)) in
-      ∈-++⁺ʳ (concatMap (outerRow done) (rows o)) (cm⁺ m (cm⁺ (complete (exl m) y) h))
+      ∈-++⁺ʳ (concatMap (outerRow done) o) (cm⁺ m (cm⁺ (complete (exl m) y) h))
 
-  sound-w : ∀ {q e} → (q , e) ∈ rows (switchRows o ls) → JoinT q e
-  sound-w m with ∈-++⁻ (concatMap (outerRow done) (rows o)) m
-  ... | inj₁ h = let (r , rm , h′) = cm⁻ {xs = rows o} h in outer-s rm h′
+  sound-w : ∀ {q e} → (q , e) ∈ switchRows o ls → JoinT q e
+  sound-w m with ∈-++⁻ (concatMap (outerRow done) o) m
+  ... | inj₁ h = let (r , rm , h′) = cm⁻ {xs = o} h in outer-s rm h′
   ... | inj₂ h with cm⁻ {xs = ls} h
-  ... | ((q₀ , a , l) , lm , h′) with cm⁻ {xs = rows l} h′
+  ... | ((q₀ , a , l) , lm , h′) with cm⁻ {xs = l} h′
   ... | (r , rm , h″) = lane-s lm rm h″
 
-  complete-w : ∀ {q e} → JoinT q e → (q , e) ∈ rows (switchRows o ls)
+  complete-w : ∀ {q e} → JoinT q e → (q , e) ∈ switchRows o ls
   complete-w (val x)          = ∈-++⁺ˡ (cm⁺ (complete exo x) (here refl))
   complete-w (step x)         = ∈-++⁺ˡ (cm⁺ (complete exo x) (here refl))
   complete-w (oend {c} x D)   = ∈-++⁺ˡ (cm⁺ (complete exo x) (outer-end {c} (→done c D)))
@@ -160,9 +153,9 @@ module SwitchX {A B : Set} (fD : A → Den B) (t : EmissionSet A) (o : Listed A)
   complete-w (hand _ _ _ _ ())
   complete-w (rhand () _)
 
-switch-exact : ∀ {A B} (fD : A → Den B) {t : EmissionSet A} (o : Listed A) (ls : List (Pos × A × Listed B)) → Exactly o t
-  → (∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values (rows o) × Exactly l (After (fD a) (q ⊕ [ ix 1 ])))
-  → (∀ {q a} → (q , a) ∈ values (rows o) → Σ (Listed B) λ l → (q , a , l) ∈ ls)
-  → Exactly (switchRows o ls) (Tb.Switch.JoinT fD t)
-switch-exact fD {t} o ls eo from to u = record { sound = sound-w ; complete = complete-w }
-  where open SwitchX fD t o ls u eo from to
+switch-exact : ∀ {A B} (fD : A → Den B) {t : EmissionSet A} (o : Table A) (ls : List (Pos × A × Table B)) → Exact o t
+  → (∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ values o × Exact l (After (fD a) (q ⊕ [ ix 1 ])))
+  → (∀ {q a} → (q , a) ∈ values o → Σ (Table B) λ l → (q , a , l) ∈ ls)
+  → Exact (switchRows o ls) (Tb.Switch.JoinT fD t)
+switch-exact fD {t} o ls exo from to = record { sound = sound-w ; complete = complete-w }
+  where open SwitchX fD t o ls exo from to

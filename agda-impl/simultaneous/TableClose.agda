@@ -12,7 +12,7 @@ open import Data.List.Relation.Unary.Any using (here; there) renaming (map to an
 import Data.Maybe as M
 open import Data.Empty using (⊥-elim)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
@@ -23,9 +23,9 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≼_)
 open import denotation.Laws.Instants using (instant-⊕)
 open import denotation.Laws.Modulus using (≼-trans)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Run)
@@ -52,12 +52,12 @@ open import simultaneous.CombTab using (module Combs)
 open import simultaneous.TablePos using (inst-ˡ)
 
 module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* renaming (body to cbody)
-  open Layers n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (cl-σ)
-  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* renaming (body to cbody)
+  open Layers n f s ρ ρι ρ* env p p* ad ad* using (cl-σ)
+  open Combs n f s ρ ρι ρ* env p p* ad ad* using (module CombTab)
 
   ----------------------------------------------------------------------
   -- THE CLOSER: the combined run is the closer's connect's body, its rows
@@ -67,7 +67,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (inner op) (ρ*c N) c₂) (Run n (flatMap op f s) ρ p) (Run n (inner op) ρ*c c₂) p c₂
     R = CombTab.rel′ op Os Ls al lk
 
-    open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
+    open ShareRows n f s ρ ρι ρ* env p p* ad ad* op using (Seen; clo-seen; cz-row)
 
     P′ Q′ : ℕ → _
     P′ = Pd op
@@ -88,14 +88,13 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- THE CLOSER'S CORRESPONDENCE is the combined run's, grown by the
     -- closer's marks.
     cz-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p c₃ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (P′ N)) (TR (Q′ N))
-    cz-corr N = corr-grow ins (conn-in (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl))) grow (Rel.corr R N)
+    cz-corr N = corr-grow ins (conn-in (3 + N) n closer (inner op) (ρ*h N) c₃ (cl-σ N)) grow (Rel.corr R N)
       where
-        cl = cl-σ N
         ins : instantOf c₃ ≡ instantOf c₂
         ins = sym (instant-⊕ c₃ [ ix 0 ])
 
         grow : ∀ {m e′} → TR (Q′ N) m e′ → L* N m e′ ⊎ (MarkEv e′ × (Live (L* N) m → PlacedRow c₃ (φ′ N) (Late′ N) (TR (P′ N)) (L* N) m ⊎ Heard ρι ρ* N m))
-        grow y with conn-out (3 + N) n closer (inner op) (ρ*h N) c₃ (proj₁ (proj₂ cl)) (proj₂ (proj₂ cl)) y
+        grow y with conn-out (3 + N) n closer (inner op) (ρ*h N) c₃ (cl-σ N) y
         ... | inj₁ y′ = inj₁ y′
         ... | inj₂ (k , e₀ , x , refl , mk) = inj₂ (mk , λ lv → at lv (clo-seen x))
           where
@@ -109,8 +108,7 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- overruns, and the run reads the one listing of it.
     cz-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run n (cbody op) ρ*h c₃ N)
     cz-over N (source v) = ⊥-elim (still (3 + N) n closer (ρ*h N) _ closer-still v)
-    cz-over N {b*} (body eq v) with trans (sym eq) (proj₁ (proj₂ (cl-σ N)))
-    ... | refl = Rel.over R N (subst (λ t → Over (3 + N) n (inner op) (t ∷ ρ*h N) c₂ b*) (sym (proj₂ (proj₂ (cl-σ N)))) v)
+    cz-over N {b*} (body v) = Rel.over R N (subst (λ t → Over (3 + N) n (inner op) (t ∷ ρ*h N) c₂ b*) (sym (cl-σ N)) v)
 
     -- The body's images lie past the closer's body, one label up.
     cz-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → c₃ ≼ φ′ N k
@@ -118,5 +116,5 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run n (cbody op) ρ*h c₃) p c₃
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side n (cbody op) ρ*h uρ*h Dh c₃ ad₃
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side n (cbody op) ρ*h Dh c₃ ad₃
       ; over = cz-over ; after-φ = cz-after-φ }

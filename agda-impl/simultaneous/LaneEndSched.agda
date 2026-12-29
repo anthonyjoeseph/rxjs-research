@@ -37,11 +37,11 @@ open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rows)
+open import quickcheck.Tabled using (Table; proper)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.Listing using (listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
+open import simultaneous.Listing using (listC; listC-exact; raw-exact; of-exact; in-raw; Raw; Own)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -76,15 +76,14 @@ emitAt r = r ⊕ˡ (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ [])
 -- Rows read off listings
 
 -- An operator's row before truncation is a row, the program read as `d`.
-raw-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} {d : Den X} → capprox K n o ρD ≡ d → EnvRel ρL ρD → UncutEnv ρL
+raw-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) → Own o → {ρL : All Table Γ} {ρD : DenEnv Γ} {d : Den X} → capprox K n o ρD ≡ d → EnvRel ρL ρD
        → ∀ p {q e} → Raw d p q e → enter (capprox K n o ρD) p q e
-raw-in K n o ow {ρD = ρD} eq ex u p {q} {e} x with listC-ok K n o u p
-... | l , el , ul = row-is (sym (capprox-is K n o ρD))
-  (in-raw (Step K n o ρD) p (raw-exact K n o ow ex p (trans (sym (listC-is K n o _ p)) el)) ul (subst (λ w → Raw w p q e) (trans (sym eq) (capprox-is K n o ρD)) x))
+raw-in K n o ow {ρD = ρD} eq ex p {q} {e} x = row-is (sym (capprox-is K n o ρD))
+  (in-raw (Step K n o ρD) p (raw-exact K n o ow ex p) (subst (λ w → Raw w p q e) (trans (sym eq) (capprox-is K n o ρD)) x))
 
 -- An `of`'s rows.
 of-ent : ∀ {X : Set} (xs : List X) p {q e} → ES.InE (ofᴱ p 0 xs) q e → enter (Op.of xs) p q e
-of-ent xs p = in-raw (Op.of xs) p (λ _ → of-exact p xs) refl
+of-ent xs p = in-raw (Op.of xs) p (of-exact p xs)
 
 -- The blocker lists nothing, over its trigger; an `empty` lists its end
 -- only; a pair's flatMap reads its lanes at its values.
@@ -99,11 +98,10 @@ pairs-is : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) xs (ρ : DenEnv Γ)
 pairs-is K n = Reads.pair-is (capprox-reads K n) (mergeᶠ (just 1))
 
 -- A connect's hot, read before truncation.
-hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c N p {q e}
+hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) c N p {q e}
        → Rejoin p (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ]))) q e
        → enter (ES.hot (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ])))) p q e
-hot-in n o u D c N p x with listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ])
-... | l , eq , ul = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) eq)) p) ul x
+hot-in n o D c N p = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]))) p)
 
 -- Whether a list holds an end at `k`.
 isEnd : ∀ {X : Set} (e : Ev X) → Dec (e ≡ end)
@@ -136,12 +134,11 @@ dec-val ((k′ , e) ∷ rs) k with dec-val rs k
     at-head (pin _) ¬m = no λ { (_ , here ()) ; (b , there m) → ¬m (b , m) }
 
 -- A listed program's value at `k`, decided by its listing.
-dec-row : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
+dec-row : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Table Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
         → ∀ p k → Dec (Σ X λ a → enter (capprox K n o ρD) p k (out a))
-dec-row K n o ex u p k with listC-ok K n o u p
-... | l , eq , ul with dec-val (rows l) k
-...   | yes (a , m) = yes (a , sound (listC-exact K n o ex p eq ul) m)
-...   | no ¬m       = no λ (a , r) → ¬m (a , complete (listC-exact K n o ex p eq ul) r)
+dec-row K n o {ρL} ex p k with dec-val (listC K n o ρL p) k
+... | yes (a , m) = yes (a , sound (listC-exact K n o ex p) m)
+... | no ¬m       = no λ (a , r) → ¬m (a , complete (listC-exact K n o ex p) r)
 
 -- A scan's state at a row folds the one value there.
 acc-last : ∀ {X Y : Set} {f : Y → X → Y} {z : Y} {t : ES.EmissionSet X} {v a₀}
@@ -166,7 +163,7 @@ of-one p x (on-out ())
 -- is queued behind it
 
 module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ) B) (fb : F true ≡ blockˢ)
-             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where
+             {ρ : ℕ → All Table Θ} (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where
 
   K : ℕ
   K = 3 + N
@@ -184,20 +181,17 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   ρ₀ : DenEnv Θ
   ρ₀ = den D N
 
-  h₁ = listHot n (empty {A = ⊤}) u D c ac
+  h₁ = listHot n (empty {A = ⊤}) D c ac
   D₁ = den-cons h₁
 
   a₁ : Admits D₁ (c ⊕ [ ix 0 ])
-  a₁ = admits-body n (empty {A = ⊤}) u D c ac
+  a₁ = admits-body n (empty {A = ⊤}) D c ac
 
-  trig : ℕ → Tb.Listed ⊤
-  trig N′ = hotOf (proj₁ (listC-ok (3 + N′) n (empty {A = ⊤}) (u N′) L₁))
+  trig : ℕ → Table ⊤
+  trig N′ = proper (listC (3 + N′) n (empty {A = ⊤}) (ρ N′) L₁)
 
-  ℓ₁ : ℕ → All Tb.Listed (⊤ ∷ Θ)
+  ℓ₁ : ℕ → All Table (⊤ ∷ Θ)
   ℓ₁ N′ = trig N′ ∷ ρ N′
-
-  u₁ : ∀ N′ → UncutEnv (ℓ₁ N′)
-  u₁ N′ = proj₂ (proj₂ (listC-ok (3 + N′) n (empty {A = ⊤}) (u N′) L₁)) , u N′
 
   ρ₁ = den D₁ N
 
@@ -220,7 +214,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   -- The trigger: its end only.
   opaque
     σ₁-end : σ₁ (L₁ ⊕ [ last ]) end
-    σ₁-end = raw-in K n (empty {A = ⊤}) tt σ₁-is (den-ex D N) (u N) L₁ at-end
+    σ₁-end = raw-in K n (empty {A = ⊤}) tt σ₁-is (den-ex D N) L₁ at-end
 
   opaque
     σ₁-end⁻ : ∀ {c′} → σ₁ c′ end → c′ ≡ L₁ ⊕ [ last ]
@@ -235,7 +229,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   bq-L₁ = part-≺ c (ix 1 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ []) refl
 
   r₁-end : enter (ES.hot (Proper σ₁)) bq T′ end
-  r₁-end = hot-in n (empty {A = ⊤}) u D c N bq (ended H₁-end bq-L₁)
+  r₁-end = hot-in n (empty {A = ⊤}) D c N bq (ended H₁-end bq-L₁)
 
   -- The trigger, joined anywhere, holds its end only.
   opaque
@@ -308,7 +302,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   opaque
     blk-end : enter (capprox K n (F true) ρ₁) bq T′ end
     blk-end = subst (λ o′ → enter (capprox K n o′ ρ₁) bq T′ end) (sym fb)
-      (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (block-is K n ρ₁) (den-ex D₁ N) (u₁ N) bq
+      (raw-in K n (blockˢ {X = B}) tt {ℓ₁ N} (block-is K n ρ₁) (den-ex D₁ N) bq
         (Joining.oend r₁-end ((T′ , r₁-end , ≼-refl {T′}) , λ hq _ _ _ → ⊥-elim (hot-no hq))))
 
   bq-T : bq ≺ T′
@@ -348,7 +342,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
   -- The child's rows, but its end, are the share's.
   opaque
     share-row : ∀ {k e} → enter (capprox K n (F false) ρ₁) Xp k e → Xp ≺ k → Work e → σ₂ k e
-    share-row r lt w = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) (u₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
+    share-row r lt w = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) S (Joining.lane os₁ (1 , false , nS₁) (1 , Xp , sbX , (r , lt)) (λ ()) w)
 
   share-out : ∀ {k y} → enter (capprox K n (F false) ρ₁) Xp k (out y) → Xp ≺ k → σ₂ k (out y)
   share-out r lt = share-row r lt tt
@@ -513,7 +507,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 
     opaque
       share-end : σ₂ e end
-      share-end = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) (u₁ N) S
+      share-end = raw-in K n Sh tt {ℓ₁ N} Sh-is (den-ex D₁ N) S
         (Joining.lend os₁ (1 , false , nS₁) (1 , Xp , sbX , (xe , lx)) (λ ()) hand-no
           ((S ⊕ [ last ] , os-end , ≺→≼ {S ⊕ [ last ]} {e} (≺-trans {S ⊕ [ last ]} {T′} {e} Sl-T T-e)) ,
            λ { (at-out , _) _ _ _ → T′ , (0 , bq , sbS₀ , (blk-end , bq-T)) , ≺→≼ {T′} {e} T-e
@@ -524,7 +518,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 -- The lane
 
 module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
-              {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
+              {ρ : ℕ → All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
               (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
 
   K : ℕ
@@ -726,19 +720,16 @@ module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.m
   aL : Admits D L
   aL = admits-ix D 1 (admits-ix D 0 ad)
 
-  open Share n (x lanePart) refl u D L aL N public hiding (K; ρ₀; Sh)
+  open Share n (x lanePart) refl D L aL N public hiding (K; ρ₀; Sh)
 
-  h₂ = listHot n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  h₂ = listHot n (Sh lanePart) {ℓ₁} D₁ B₀ a₁
   D₂ = den-cons h₂
 
   a₂ : Admits D₂ Bc
-  a₂ = admits-body n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ a₁
+  a₂ = admits-body n (Sh lanePart) {ℓ₁} D₁ B₀ a₁
 
-  ℓ₂ : ℕ → All Tb.Listed (IE B ∷ ⊤ ∷ Θ)
-  ℓ₂ N′ = hotOf (proj₁ (listC-ok (3 + N′) n (Sh lanePart) {ℓ₁ N′} (u₁ N′) S)) ∷ ℓ₁ N′
-
-  u₂ : ∀ N′ → UncutEnv (ℓ₂ N′)
-  u₂ N′ = proj₂ (proj₂ (listC-ok (3 + N′) n (Sh lanePart) {ℓ₁ N′} (u₁ N′) S)) , u₁ N′
+  ℓ₂ : ℕ → All Table (IE B ∷ ⊤ ∷ Θ)
+  ℓ₂ N′ = proper (listC (3 + N′) n (Sh lanePart) (ℓ₁ N′) S) ∷ ℓ₁ N′
 
   ρ₂ = den D₂ N
 

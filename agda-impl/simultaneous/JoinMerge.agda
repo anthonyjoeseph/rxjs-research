@@ -23,9 +23,8 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; out; pin)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; plain-ix; module InvAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.RowOut using (pin-out)
@@ -47,23 +46,23 @@ open import simultaneous.JoinGenRest using (module JoinGenRest)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
 module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module Base {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (module LaneRec)
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergePlain; mergeJ; st*; val*; st*-val; each-row; mg-val←; each-func; Joiner; module Joiner; module Joins)
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk using (oM; oM*; LM; LM*; RC; mergeSeat; mergePlain; mergeJ; st*; val*; st*-val; each-row; mg-val←; each-func; Joiner; module Joiner; module Joins)
 
     module _ (J : Joiner) where
       open Joins J using (φ′; mg-φ-mark; mark-late)
       open Joiner J using (Runs; Off; Runs*; Off*)
-      open MergeSeats.MergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
+      open MergeSeats.MergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk J using (mergeOrd; LFair; LS; lx-eq; lane-good)
 
       -- A value's elaborated lane, read at its schedule's subscription.
       st-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
-      st-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
+      st-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ ρι ρ* env p p* ad ad* N xo))
 
       -- Where the core has a value, the source has one: the core's lane is
       -- that value's, seated one label under its image.
@@ -117,14 +116,14 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       seat-world : ∀ N {q a} → oM N q (out a) → World ρ N p (q ⊕ [ ix 1 ])
       seat-world N xo =
         w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
-          (inW (step (inW (InvAt.world (tab-at n s uρ (lw env) ad N) xo)) plain-ix))
+          (inW (step (inW (InvAt.world (tab-at n s (lw env) ad N) xo)) plain-ix))
 
       -- A pin of the source's connecting past a lane's subscription, past
       -- its value.
       seat-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} → oM N q (out a) → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
                → laneX (st* N q) ≺ p′ → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
       seat-pin N {q} {p′ = p′} xo xk pu yl lt =
-        pin-out n s uρ (lw env) ad {N} xo xk (SR.pin-own N xo tt (nlv N xo) xk pu yl
+        pin-out n s (lw env) ad {N} xo xk (SR.pin-own N xo tt (nlv N xo) xk pu yl
           (≼-≺-≺ {RO.φ N q} {laneX (st* N q)} {p′} (subst (RO.φ N q ≼_) (lx-eq N xo) (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ LS (st* N q))))) lt))
 
       LRow : ∀ N → Pos → Pos → Pos → Set₁
@@ -168,7 +167,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           by (yesᵈ refl) = own-back N xo l ls l* ls*
           by (noᵈ ne)    = below-back N xo xb tt (nlv N xb) ne (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*)
 
-      rests : JoinGenRest.GenRest.Rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd
+      rests : JoinGenRest.GenRest.Rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk mergeSeat J mergeOrd
       rests = record
         { seat-fair = seat-fair ; seat-seen = seat-seen ; seat-world = λ N xo → seat-world N xo ; seat-back = seat-back
         ; src-back = src-back ; mark-back = mark-back

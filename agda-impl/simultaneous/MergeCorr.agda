@@ -13,7 +13,7 @@ open import Data.Bool using (true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -39,8 +39,9 @@ open import simultaneous.PosUnder using (past-child)
 open import simultaneous.JoinLanes using (module JoinS)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
@@ -100,7 +101,7 @@ dec (no ¬p) _ n = n ¬p
 -- A LISTED JOIN'S END IS DECIDED: its outer's rows and each lane's are
 -- finite.
 module _ where
-  ended? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) c → Dec (Ended (TR m) c)
+  ended? : ∀ {X : Set} (m : Table X) c → Dec (Ended (TR m) c)
   ended? m c with endedP? m (λ _ → ⊤) (λ _ → yes tt) c
   ... | yes (c₀ , (x , _) , le) = yes (c₀ , x , le)
   ... | no ne = no (λ { (c₀ , x , le) → ne (c₀ , (x , tt) , le) })
@@ -122,13 +123,13 @@ module _ where
 
   -- What a listed join's end waits on: each lane begun before it, and
   -- run, ended at or before it.
-  LaneDone : ∀ {X Y : Set} → (Pos → Set) → (Pos → Set) → (X → Pos → Maybe (Tb.Listed Y)) → Pos → Pos → X → Set
+  LaneDone : ∀ {X Y : Set} → (Pos → Set) → (Pos → Set) → (X → Pos → Table Y) → Pos → Pos → X → Set
   LaneDone R O L c q a = R q → q ≺ c → ¬ O q → Ended (At (λ a′ s′ → TR (L a′ s′)) q a) c
 
-  LanesDone : ∀ {X Y : Set} → (Pos → Set) → (Pos → Set) → Maybe (Tb.Listed X) → (X → Pos → Maybe (Tb.Listed Y)) → Pos → Set
+  LanesDone : ∀ {X Y : Set} → (Pos → Set) → (Pos → Set) → Table X → (X → Pos → Table Y) → Pos → Set
   LanesDone R O m L c = ∀ {q a} → TR m q (out a) → LaneDone R O L c q a
 
-  lane-done? : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (L : X → Pos → Maybe (Tb.Listed Y)) → ∀ c q a
+  lane-done? : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (L : X → Pos → Table Y) → ∀ c q a
              → Dec (LaneDone R O L c q a)
   lane-done? R O R? O? L c q a with T? (q <ᵖ c) | endedP? (L a (q ⊕ [ ix 1 ])) ((q ⊕ [ ix 1 ]) ≺_) (λ k → T? ((q ⊕ [ ix 1 ]) <ᵖ k)) c | R? q | O? q
   ... | no nqc | _      | _     | _     = yes (λ _ qc _ → ⊥-elim (nqc qc))
@@ -137,15 +138,12 @@ module _ where
   ... | yes qc | no ne  | yes r | yes o = yes (λ _ _ no′ → ⊥-elim (no′ o))
   ... | yes qc | no ne  | yes r | no no′ = no (λ h → ne (h r qc no′))
 
-  lanes-done? : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (m : Maybe (Tb.Listed X)) (L : X → Pos → Maybe (Tb.Listed Y)) → ∀ c
+  lanes-done? : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (m : Table X) (L : X → Pos → Table Y) → ∀ c
               → Dec (LanesDone R O m L c)
-  lanes-done? R O R? O? nothing  L c = yes (λ { (_ , () , _) })
-  lanes-done? R O R? O? (just M) L c with vals? (LaneDone R O L c) (lane-done? R O R? O? L c) (Tb.rows M)
-  ... | yes h = yes (λ { (_ , refl , m) → h m })
-  ... | no nh = no (λ h → nh (λ m → h (M , refl , m)))
+  lanes-done? R O R? O? M L c = vals? (LaneDone R O L c) (lane-done? R O R? O? L c) M
 
   -- A listed join's end, its lanes run as `R` says and cut off as `O`.
-  done-dec : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (m : Maybe (Tb.Listed X)) (L : X → Pos → Maybe (Tb.Listed Y)) → ∀ c
+  done-dec : ∀ {X Y : Set} (R O : Pos → Set) → (∀ q → Dec (R q)) → (∀ q → Dec (O q)) → (m : Table X) (L : X → Pos → Table Y) → ∀ c
            → Dec (Ended (TR m) c × LanesDone R O m L c)
   done-dec R O R? O? m L c = ended? m c ×-dec lanes-done? R O R? O? m L c
 
@@ -165,21 +163,18 @@ module _ where
       hd (pin _) = no (λ { (_ , _ , here () , _) ; (_ , _ , there m , y) → nh (_ , _ , m , y) })
 
   -- A listed value superseded before a row is decided.
-  sup? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) q c → Dec (Superseded (TR m) q c)
-  sup? nothing  q c = no (λ { (_ , _ , (_ , () , _) , _) })
-  sup? (just M) q c with some? (λ q′ _ → q ≺ q′ × q′ ≺ c) (λ q′ _ → T? (q <ᵖ q′) ×-dec T? (q′ <ᵖ c)) (Tb.rows M)
-  ... | yes (q′ , a′ , m , h) = yes (q′ , a′ , (M , refl , m) , h)
-  ... | no ns = no (λ { (q′ , a′ , (_ , refl , m) , h) → ns (q′ , a′ , m , h) })
+  sup? : ∀ {X : Set} (m : Table X) q c → Dec (Superseded (TR m) q c)
+  sup? M q c = some? (λ q′ _ → q ≺ q′ × q′ ≺ c) (λ q′ _ → T? (q <ᵖ q′) ×-dec T? (q′ <ᵖ c)) M
 
 module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeEach n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
+  open MergeEach n f s ρ ρι ρ* env p p* ad ad* public
 
   module Joiners {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Each Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) public
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad*
       Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     RL : ∀ {N} → LaneRec N → Pos → Set
@@ -193,10 +188,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- A value's rows, plain and elaborated, are functions of their positions.
     o-func : ∀ {N q a a′} → oM N q (out a) → oM N q (out a′) → a ≡ a′
-    o-func x x′ = out-inj (tab-func n s uρ (lw env) ad x x′)
+    o-func x x′ = out-inj (tab-func n s (lw env) ad x x′)
 
     each-func : ∀ {N q a a′} → oM* N q (out a) → oM* N q (out a′) → a ≡ a′
-    each-func x x′ = out-inj (tab-func n eachS {ρ*c} uρ*c Dc ad₁ x x′)
+    each-func x x′ = out-inj (tab-func n eachS {ρ*c} Dc ad₁ x x′)
 
     -- A SEATING: the lanes a joiner lists, each value's among them
     -- (`RC′`), the rows its lane holds, plain and elaborated (`RT`,
@@ -316,7 +311,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         open Joiner J public
         open By op Seats RC′ RT lns-unheld lns-mark-unheld lns-end-above lns-mark-above lns-holder public
 
-        Q′ : ℕ → Maybe (Tb.Listed (IE B))
+        Q′ : ℕ → Table (IE B)
         Q′ N = listC (3 + N) n (core op) (ρ*c N) c₁
 
         module MJ  = JoinS oM Lane Runs Off Hand
@@ -426,13 +421,13 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         lane-past : ∀ N {q a k e} (xo : oM N q (out a)) → RT N xo k e → RS N xo ≺ k
         lane-past N xo y = world-after (InvAt.world I y′) (InvAt.real I y′)
           where
-            I = tab-at n (f (LaneRec.a (RC′ N xo))) uρ (lw env) (LaneRec.adm (RC′ N xo)) N
+            I = tab-at n (f (LaneRec.a (RC′ N xo))) (lw env) (LaneRec.adm (RC′ N xo)) N
             y′ = rt-tab N xo y
 
         lane-past* : ∀ N {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → RS* N xo ≺ l
         lane-past* N xo y = world-after (InvAt.world I y′) (InvAt.real I y′)
           where
-            I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC′ N xo)) N
+            I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) {ρ*c} Dc (LaneRec.adm* (RC′ N xo)) N
             y′ = rt*-tab N xo y
 
         s*-end : ∀ {N c} ⦃ _ : OkAt Sp N ⦄ → oM N c end → S* N (RO.φ N c) end
@@ -463,7 +458,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         pin-row* N xo rn y lt (inj₁ nc) pu y* _ = lane-row* N xo (runs→ N xo rn) y* (put-on N xo rn y lt nc pu) tt
         pin-row* N xo rn y lt (inj₂ (ins , nr)) pu y* fc =
           j*← (Joining.left (each-row xo) (runs→ N xo rn) (lane-at* N xo y*) (left-pin* N xo rn y lt ins nr fc)
-                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) (uρ*c N) (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
+                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
 
         ----------------------------------------------------------------------
         -- IMAGES, part by part.
@@ -508,7 +503,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         lane-apart : ∀ {N q a k₀ k e₀ e} (xo : oM N q (out a)) → RT N xo k₀ e₀ → RT N xo k e → k₀ ≺ k → ¬ k₀ ⊑ k
         lane-apart {N} {k₀ = k₀} xo y₀ y lt ([] , eq)     = ≺-irrefl {k₀} (subst (k₀ ≺_) (trans eq (⊕-identityʳ k₀)) lt)
         lane-apart {N} {k₀ = k₀} xo y₀ y lt (l ∷ ys , eq) =
-          InvAt.flat (tab-at n (f (LaneRec.a (RC′ N xo))) uρ (lw env) (LaneRec.adm (RC′ N xo)) N) (rt-tab N xo y₀)
+          InvAt.flat (tab-at n (f (LaneRec.a (RC′ N xo))) (lw env) (LaneRec.adm (RC′ N xo)) N) (rt-tab N xo y₀)
             (subst (λ z → TR (LaneRec.tab (RC′ N xo)) z _) eq (rt-tab N xo y))
 
         -- A hand-off's row is no source row, so late as the source is not.
@@ -762,7 +757,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                 → LM* a (val* N q ⊕ [ ix 1 ]) N l e′ × (val* N q ⊕ [ ix 1 ]) ≺ l
     mg-lane-at* N {q} {a} {l} {e′} xo y =
       subst (λ z → LM* a z N l e′ × z ≺ l) (st*-val (proj₁ (mg-valAt N xo))) (y , world-after (InvAt.world I y) (InvAt.real I y))
-      where I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) {ρ*c} uρ*c Dc (stAd* N q) N
+      where I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) {ρ*c} Dc (stAd* N q) N
 
     -- An elaborated value's lane is its value's.
     mg-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e*
@@ -823,10 +818,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Joiner.Off       mergeJ = λ _ _ _ → ⊥
     Joiner.Runs*     mergeJ = λ _ _ → ⊤
     Joiner.Off*      mergeJ = λ _ _ _ → ⊥
-    Joiner.tr→       mergeJ {N} x = merge-tr→ n f s uρ p {N} x
-    Joiner.tr←       mergeJ {N} j = merge-tr← n f s uρ p {N} j
-    Joiner.tr*→      mergeJ {N} y = merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-    Joiner.tr*←      mergeJ {N} j = merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+    Joiner.tr→       mergeJ {N} x = merge-tr→ n f s {ρ} p {N} x
+    Joiner.tr←       mergeJ {N} j = merge-tr← n f s {ρ} p {N} j
+    Joiner.tr*→      mergeJ {N} y = merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} y
+    Joiner.tr*←      mergeJ {N} j = merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} j
     Joiner.done?     mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
     Joiner.done*?    mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
     Joiner.runs→     mergeJ = λ _ _ _ → tt

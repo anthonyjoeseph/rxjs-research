@@ -11,8 +11,7 @@ open import Data.Nat using (ℕ)
 open import Tree using (Obs)
 open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
@@ -24,19 +23,19 @@ open import simultaneous.JoinMerge using (module JoinMerge)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 
 module JoinPlain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module PlainBy {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                 (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk)
-                 (Cl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) J) where
+                 (J : MergeCorr.Joiners.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk)
+                 (Cl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) J) where
 
     -- No type stated: under one, the result is compared before the
     -- arguments are read (`docs/agda-traps.md`).
-    joined = JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
-      (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) J
-      (MergeSeats.MergeSeat.mergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J)
+    joined = JoinGenJoin.GenJoin.joined n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
+      (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) J
+      (MergeSeats.MergeSeat.mergeOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk J)
       Cl
-      (JoinMerge.Base.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk J)
+      (JoinMerge.Base.rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk J)

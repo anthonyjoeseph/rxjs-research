@@ -12,7 +12,6 @@ module simultaneous.CombImage where
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
-open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -26,7 +25,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; Emi
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; PinBy; ⊕-identityʳ)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.CorrPlace using (module PlaceBy)
 open import simultaneous.InsideInst using (inside-inst)
@@ -78,14 +77,14 @@ module Path (r₁ : Pos) where
 
   -- THE COMBINED SCAN'S MAP, the lanes' flatMap's `φ` and the branches'
   -- last end given.
-  image : ∀ {A : Set} → Maybe (Tb.Listed A) → Pos → (Pos → Pos) → Pos → Pos
+  image : ∀ {A : Set} → Table A → Pos → (Pos → Pos) → Pos → Pos
   image t aEnd φ k = if endAt t k then aEnd ⊕ˡ etl else φ k ⊕ˡ tl (outAt t k)
 
 -- Where a put lands: the lanes' flatMap's, on a row of its, one label down.
 PutC : ∀ {X : Set} → EmissionSet X → (Pos → Pos → Set) → Pos → Pos → Set
 PutC {X} K Put k l = Σ Pos λ l′ → Put k l′ × l ≡ l′ ⊕ [ ix 0 ] × Σ (Ev X) (K l′)
 
-module Carry {A : Set} (t : Maybe (Tb.Listed A)) (K* : Maybe (Tb.Listed (IE A))) (s c₁ c₂ r₁ aEnd : Pos)
+module Carry {A : Set} (t : Table A) (K* : Table (IE A)) (s c₁ c₂ r₁ aEnd : Pos)
   {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late Hd : Pos → Set} (C : Corr s c₁ φ Put Late Hd (TR t) (TR K*)) (Q : EmissionSet (IE A)) where
 
   open Path r₁ public
