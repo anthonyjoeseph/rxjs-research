@@ -20,19 +20,18 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc; inside-⊑; plain-ix; Hots; W⁼; here; inW; leads; world-after; module InvAt)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TableDen using (DenOf; Admits; den; drow; tab-at)
 open import denotation.Laws.Ticks using (w-mono; w-mono⁼)
 open import simultaneous.TableEnv using (World; hot-at)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Tab)
 
-pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
+pin-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → Admits D p
         → ∀ {N q a k r} → TR (Tab n o ρ p N) q (out a) → TR (Tab n o ρ p N) k (pin r) → q ≺ r → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
-pin-out n o {ρ} uρ D {p} ad {N} {q} {a} {k} {r} xo xk lt {y} w₀ le = go (InvAt.pinned I xk)
+pin-out n o {ρ} D {p} ad {N} {q} {a} {k} {r} xo xk lt {y} w₀ le = go (InvAt.pinned I xk)
   where
-    I = tab-at n o uρ D ad N
+    I = tab-at n o D ad N
     H = Hots (den D N)
 
     w : W⁼ H (q ⊕ [ ix 1 ]) y

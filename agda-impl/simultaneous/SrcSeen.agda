@@ -10,7 +10,6 @@ module simultaneous.SrcSeen where
 
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
@@ -19,7 +18,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; end; _≺_)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableKit using (TR)
@@ -31,7 +30,7 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- The core's record `R` against its source's `S`, the core elaborated at
 -- `c`, which reads the source, both subscribed under `p`.
-record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed B)} {Q} {H H* : ℕ → Pos → Set} {PO : ℕ → Maybe (Tb.Listed A)} {QO : ℕ → Maybe (Tb.Listed (IE A))} {HO HO* : ℕ → Pos → Set} {p s* c}
+record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) {Sp} {P : ℕ → Table B} {Q} {H H* : ℕ → Pos → Set} {PO : ℕ → Table A} {QO : ℕ → Table (IE A)} {HO HO* : ℕ → Pos → Set} {p s* c}
                (p* : Pos) (R : Rel Sp P Q H H* p c) (S : Rel Sp PO QO HO HO* p s*) : Set₁ where
   field
     -- a core end whose image is a read by the core is the source's end

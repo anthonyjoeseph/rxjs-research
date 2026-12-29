@@ -17,9 +17,8 @@ open import Relation.Binary.PropositionalEquality using (refl)
 
 open import denotation.Position using (Pos; _≟ᵖ_; root)
 open import denotation.Events using (Timeline; From; fixed; fresh)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (o₀; of2)
 open import simultaneous.ColdRows using (module At)
 open import simultaneous.ColdCat using (module Cat)
@@ -37,9 +36,9 @@ private
   render-still (false , tick)  = tt
   render-still (true , tick)   = tt
 
-module _ {A : Set} (n N : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
+module _ {A : Set} (n N : ℕ) {Δ : List Set} (ρ : All Table Δ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀)
-  private module C = Cat (3 + N) n ρ uρ m P
+  private module C = Cat (3 + N) n ρ m P
 
   cold-over : ∀ {b} → Over (3 + N) n (coldˢ (fixed m)) ρ P b → Beyond (3 + N) (fixed m) c₀ b
   cold-over (lane {a = x} _ v) = ⊥-elim (still (3 + N) n (render x) ρ _ (render-still x) v)

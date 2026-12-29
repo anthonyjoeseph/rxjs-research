@@ -13,8 +13,7 @@ open import Data.Nat using (ℕ)
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -32,13 +31,13 @@ open import simultaneous.ConcatCloses using (module ConcatCloses)
 open import simultaneous.ConcatRest using (module ConcatRest)
 
 module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   Joined : FlatOp → ∀ {Sp} → Src Sp → Set₁
-  Joined = JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  Joined = JoinGenJoin.Joined n f s ρ ρι ρ* env p p* ad ad*
 
   -- THE BOUNDED MERGE: a value's lane subscribed under its row when
   -- fewer than `k` lanes are live there, else queued under the end of
@@ -50,19 +49,19 @@ module Joiners {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   bounded-joined : ∀ k {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                  → Joined (mergeᶠ (just k)) Os
   bounded-joined k Os Ls al lk =
-    JoinGenJoin.GenJoin.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
-      (ConcatJoin.Join.ccSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatJoin.Join.ccJ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatOrd.Ord.ccOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatCloses.Closed.closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
-      (ConcatRest.Rest.rests n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k)
+    JoinGenJoin.GenJoin.joined n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
+      (ConcatJoin.Join.ccSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatJoin.Join.ccJ n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatOrd.Ord.ccOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatCloses.Closed.closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
+      (ConcatRest.Rest.rests n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k)
 
   -- EACH JOINER'S CORE WITH ITS ORDER FACTS.
   flat-joined : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → Joined op Os
-  flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  flat-joined (mergeᶠ nothing)  = MergeTab.merge-joined n f s ρ ρι ρ* env p p* ad ad*
   flat-joined (mergeᶠ (just k)) = bounded-joined k
-  flat-joined switchᶠ           = Switching.switch-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  flat-joined switchᶠ           = Switching.switch-joined n f s ρ ρι ρ* env p p* ad ad*
+  flat-joined exhaustᶠ          = Exhausting.exhaust-joined n f s ρ ρι ρ* env p p* ad ad*
 
   flat-core : ∀ op → Core op
   flat-core op Os Ls al lk = JoinGenJoin.Joined.rel (flat-joined op Os Ls al lk)

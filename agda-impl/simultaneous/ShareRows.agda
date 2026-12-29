@@ -34,11 +34,11 @@ open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-injˡ; ⊕-cancelˡ; ⊕-assoc; Anc; self; up; plain; plain-ix; plain-last; named; apart; anc-trans; world-anc; world-anc⁼; world-after; inside-⊑;
   InvAt)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.PosUnder using (not-T; sub-between)
-open import simultaneous.Cut using (Cut; bodyρ; bodyU)
+open import simultaneous.Cut using (Cut; bodyρ)
 open import simultaneous.ListHot using (admits-body; listHot)
 open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InsideInst using (inside-inst)
@@ -46,14 +46,14 @@ open import simultaneous.LaneEndSched using (module Share)
 open import simultaneous.ListTR using (tr-in; tr-out)
 open import simultaneous.LayerHots using (module LayerHots)
 open import simultaneous.LayerGrow using (MarkEv)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.PlaceNear using (Near; ended?)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableDen using (Admits; admits-step; den-cons; den; den-ex; tab-at; tab-func)
 open import simultaneous.TableEnv using (EnvR; lw; lw*)
 open import simultaneous.TableFlat using (module Flat)
-open import simultaneous.TableKit using (TR; Rows)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Tab*; wk; _⊕ˡ_; ⊕-ˡ; inst-ˡ; pin-ok)
 open import simultaneous.TableRows using (part-≺)
 
@@ -64,11 +64,11 @@ mark-anc : ∀ {r k} → Anc r k → Anc r (k ⊕ [ ix 0 ])
 mark-anc a = up a (plain plain-ix refl)
 
 module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) (op : FlatOp) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; core-off; sh-near; sh-is; module ShF; module ClR)
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
+  open LayerHots n f s ρ ρι ρ* env p p* ad ad* using (CoreQ; core-off; sh-near; sh-is; module ShF; module ClR)
 
   -- Each part's rows: the flatMap's, its body's, the closer's body's, the
   -- lanes' flatMap's; the shared run's, the closer's, the source's.
@@ -100,32 +100,32 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     cmb = combined op (watch Γ (wk (wk (wk (wk ρι)))))
 
     trg-end : ∀ {N k e} → Trg N k e → k ≡ (p* ⊕ [ ix 1 ]) ⊕ [ last ] × e ≡ end
-    trg-end {N} x with row-is (capprox-is (3 + N) n empty (den (lw* env) N)) (tr-in (3 + N) n (empty {A = ⊤}) {ρ* N} (den-ex (lw* env) N) (uρ* N) (p* ⊕ [ ix 1 ]) x)
+    trg-end {N} x with row-is (capprox-is (3 + N) n empty (den (lw* env) N)) (tr-in (3 + N) n (empty {A = ⊤}) {ρ* N} (den-ex (lw* env) N) (p* ⊕ [ ix 1 ]) x)
     ... | (at-end , _) = refl , refl
 
   opaque
     unfolding tt-tab
     q→ : ∀ {N y e} → Q N y e → Connecting.ConnT p* (Trg N) (Mid N) y e
-    q→ {N} = conn-tr→ n (empty {A = ⊤}) (connect shared (body op)) uρ* p* {N}
+    q→ {N} = conn-tr→ n (empty {A = ⊤}) (connect shared (body op)) {ρ*} p* {N}
 
     mid-q : ∀ {N y e} → Mid N y e → Q N y e
-    mid-q {N} x = conn-tr← n (empty {A = ⊤}) (connect shared (body op)) uρ* p* {N} (Connecting.body x)
+    mid-q {N} x = conn-tr← n (empty {A = ⊤}) (connect shared (body op)) {ρ*} p* {N} (Connecting.body x)
 
   opaque
     unfolding sh-tab
     m→ : ∀ {N y e} → Mid N y e → Connecting.ConnT (p* ⊕ [ ix 0 ]) (Shr N) (Bod N) y e
-    m→ {N} = conn-tr→ n shared (body op) {ρ*s} uρ*s (p* ⊕ [ ix 0 ]) {N}
+    m→ {N} = conn-tr→ n shared (body op) {ρ*s} (p* ⊕ [ ix 0 ]) {N}
 
     m← : ∀ {N y e} → Connecting.ConnT (p* ⊕ [ ix 0 ]) (Shr N) (Bod N) y e → Mid N y e
-    m← {N} = conn-tr← n shared (body op) {ρ*s} uρ*s (p* ⊕ [ ix 0 ]) {N}
+    m← {N} = conn-tr← n shared (body op) {ρ*s} (p* ⊕ [ ix 0 ]) {N}
 
   opaque
     unfolding cl-tab
     b→ : ∀ {N y e} → Bod N y e → Connecting.ConnT c₃ (Clo N) (Inn N) y e
-    b→ {N} = conn-tr→ n closer (inner op) {ρ*h} uρ*h c₃ {N}
+    b→ {N} = conn-tr→ n closer (inner op) {ρ*h} c₃ {N}
 
     inn-bod : ∀ {N y e} → Inn N y e → Bod N y e
-    inn-bod {N} x = conn-tr← n closer (inner op) {ρ*h} uρ*h c₃ {N} (Connecting.body x)
+    inn-bod {N} x = conn-tr← n closer (inner op) {ρ*h} c₃ {N} (Connecting.body x)
 
   bod-q : ∀ {N y e} → Bod N y e → Q N y e
   bod-q x = mid-q (m← (Connecting.body x))
@@ -133,40 +133,40 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   private
     -- The lanes' flatMap's connect.
     Cmb : ℕ → EmissionSet (IE B)
-    Cmb N = Cut n cmb (bodyρ n (core op) {ρ*c} uρ*c c₂) (c₂ ⊕ [ ix 0 ]) N
+    Cmb N = Cut n cmb (bodyρ n (core op) ρ*c c₂) (c₂ ⊕ [ ix 0 ]) N
 
     i← : ∀ {N y e} → Connecting.ConnT c₂ (Cor N) (Cmb N) y e → Inn N y e
-    i← {N} = conn-tr← n (core op) cmb {ρ*c} uρ*c c₂ {N}
+    i← {N} = conn-tr← n (core op) cmb {ρ*c} c₂ {N}
 
   ----------------------------------------------------------------------
   -- The worlds
 
   private
     cmb-anc : ∀ {N l e} → Cmb N l e → Anc (c₂ ⊕ [ ix 0 ]) l
-    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot n (core op) uρ*c Dc c₂ ad₂))
-                                              (admits-body n (core op) uρ*c Dc c₂ ad₂) N) z)
+    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (den-cons (listHot n (core op) Dc c₂ ad₂))
+                                              (admits-body n (core op) Dc c₂ ad₂) N) z)
 
   cor-anc : ∀ {N l e} → Cor N l e → Anc c₁ l
-  cor-anc {N} y = world-anc (InvAt.world (tab-at n (core op) uρ*c Dc ad₁ N) y)
+  cor-anc {N} y = world-anc (InvAt.world (tab-at n (core op) Dc ad₁ N) y)
 
   bod-anc : ∀ {N l e} → Bod N l e → Anc c₃ l
-  bod-anc {N} y = world-anc (InvAt.world (tab-at n (body op) uρ*h Dh ad₃ N) y)
+  bod-anc {N} y = world-anc (InvAt.world (tab-at n (body op) Dh ad₃ N) y)
 
   shr-inv : ∀ N → InvAt _ shp (Shr N)
-  shr-inv N = tab-at n shared uρ*s Ds (admits-step Ds ad₄) N
+  shr-inv N = tab-at n shared Ds (admits-step Ds ad₄) N
 
   shr-anc : ∀ {N l e} → Shr N l e → Anc shp l
   shr-anc {N} y = world-anc (InvAt.world (shr-inv N) y)
 
   clo-anc : ∀ {N l e} → Clo N l e → Anc (c₃ ⊕ [ ix 1 ]) l
-  clo-anc {N} y = world-anc (InvAt.world (tab-at n closer uρ*h Dh (admits-step Dh ad₃) N) y)
+  clo-anc {N} y = world-anc (InvAt.world (tab-at n closer Dh (admits-step Dh ad₃) N) y)
 
   -- The source hangs from the shared run: its trigger's lane is read there.
   sp-anc : Anc shp sp*
   sp-anc = up (up (up (up self (plain plain-ix refl)) (plain plain-ix refl)) (named _ refl)) (plain plain-ix refl)
 
   src-inv : ∀ N → InvAt _ sp* (Src* N)
-  src-inv N = tab-at n (Elaborate.elab {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (wk ρι) s) uρ*s Ds adS N
+  src-inv N = tab-at n (Elaborate.elab {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone (wk ρι) s) Ds adS N
 
   src-anc : ∀ {N l e} → Src* N l e → Anc shp l
   src-anc {N} y = anc-trans sp-anc (world-anc (InvAt.world (src-inv N) y))
@@ -233,17 +233,17 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- THE SOURCE'S ROWS ARE THE SHARED RUN'S
 
   opaque
-    unfolding tt-tab uρ*s ttD
+    unfolding tt-tab ttD
     private
-      module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
+      module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl (lw* env) p* ad* N
 
       row-shared : ∀ {N l e} → Work e → Src* N l e → Shr N l e
-      row-shared {N} w y = tr-out (3 + N) n shared (den-ex Ds N) (uρ*s N) shp
-        (SS.share-row N (tr-in (3 + N) n _ (den-ex Ds N) (uρ*s N) sp* y) (src-after {N} y) w)
+      row-shared {N} w y = tr-out (3 + N) n shared (den-ex Ds N) shp
+        (SS.share-row N (tr-in (3 + N) n _ (den-ex Ds N) sp* y) (src-after {N} y) w)
 
       end-shared : ∀ {N l} → Src* N l end → Shr N l end
-      end-shared {N} y = tr-out (3 + N) n shared (den-ex Ds N) (uρ*s N) shp
-        (SS.ShareEnd.share-end N (tr-in (3 + N) n _ (den-ex Ds N) (uρ*s N) sp* y) (src-after {N} y))
+      end-shared {N} y = tr-out (3 + N) n shared (den-ex Ds N) shp
+        (SS.ShareEnd.share-end N (tr-in (3 + N) n _ (den-ex Ds N) sp* y) (src-after {N} y))
 
     src-shared : ∀ {N l e} → Src* N l e → Shr N l e
     src-shared {N} {e = out _} y = row-shared {N} tt y
@@ -274,7 +274,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       go (Connecting.body x)             refl _ = ⊥-elim (bod-shr (bod-anc x) (mark-anc (src-anc y)))
       go (Connecting.burst {k = k} x i)  eq   _ = ⊥-elim (shp-off (src-after y) (subst (λ z → T (inside shp z)) (⊕-injˡ k l eq) i))
       go (Connecting.kept {k = k} x _ _ _) eq refl =
-        subst (Src* N l) (tab-func n shared uρ*s Ds (admits-step Ds ad₄) {N} (src-shared y) (subst (λ z → Shr N z (pin p′)) (⊕-injˡ k l eq) x)) y
+        subst (Src* N l) (tab-func n shared Ds (admits-step Ds ad₄) {N} (src-shared y) (subst (λ z → Shr N z (pin p′)) (⊕-injˡ k l eq) x)) y
       go (Connecting.echo _ _ _ _) _ ()
 
   -- A SOURCE PIN RETURNS where the body ends past its connect.
@@ -310,7 +310,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       row skip    y = skip , i← (Connecting.echo y ne tt (nin y))
       row end     y = skip , i← (Connecting.echo y ne tt (nin y))
       row (pin r) y = pin r , i← (Connecting.kept y (λ {c} z → ≼-≺-≺ {r} {l} {c} (⊑-≼ (inside-⊑ r l ir)) (ne z)) (nin y) ir)
-        where ir = pin-ok (3 + N) n (core op) (uρ*c N) c₁ y
+        where ir = pin-ok (3 + N) n (core op) c₁ y
 
   -- The closer's body's, likewise.
   bod-near : ∀ {N l} → Near (listC (3 + N) n (inner op) (ρ*c N) c₂) l → Near (listC (3 + N) n (body op) (ρ*h N) c₃) l
@@ -319,9 +319,9 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- A shared row's instant is a row's of the shared hot, the run's end's
   -- where the hot has dropped it.
-  shr-hot : ∀ {N k e} → Shr N k e → Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → Rows (sh-tab N) h e₀ × instantOf h ≡ instantOf k
+  shr-hot : ∀ {N k e} → Shr N k e → Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → TR (sh-tab N) h e₀ × instantOf h ≡ instantOf k
   shr-hot {N} {k} {e} x with ended? (listC (3 + N) n shared (ρ*s N) shp) k
-  ... | inj₂ lv = k , e , subst (λ u → Rows u k e) (sym (sh-is N)) (complete (hot-ex n shared {ρ*s} uρ*s (p* ⊕ [ ix 0 ]) N) (x , λ {c} → lv {c})) , refl
+  ... | inj₂ lv = k , e , subst (λ u → TR u k e) (sym (sh-is N)) (complete (hot-ex n shared ρ*s (p* ⊕ [ ix 0 ]) N) (x , λ {c} → lv {c})) , refl
   ... | inj₁ (c , xc , ck) = c , end , ShF.hears N xc tt , same (≼-split {c} {k} ck)
     where
       same : c ≺ k ⊎ c ≡ k → instantOf c ≡ instantOf k
@@ -332,7 +332,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   Seen : ℕ → Pos → Set
   Seen N k = Σ Pos λ l → instantOf l ≡ instantOf k × Near (listC (3 + N) n (inner op) (ρ*c N) c₂) l
 
-  hot-seen : ∀ {N k} → (Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → Rows (sh-tab N) h e₀ × instantOf h ≡ instantOf k) → Seen N k
+  hot-seen : ∀ {N k} → (Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → TR (sh-tab N) h e₀ × instantOf h ≡ instantOf k) → Seen N k
   hot-seen {N} {k} (h , _ , y , i) = let (l , _ , z , j) = sh-near op N y in l , trans j i , cor-near z
 
   shr-seen : ∀ {N k e} → Shr N k e → Seen N k

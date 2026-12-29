@@ -13,7 +13,6 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (Equivalence; mk⇔)
@@ -25,8 +24,7 @@ open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≼-refl; ≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-assoc; ⊑-snoc; ⊕-injʳ)
 open import denotation.Position using (Pos; ix; _⊕_; _∙_; _≟ᵖ_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (anyᵇ)
+open import quickcheck.Tabled using (Table; anyᵇ)
 open import quickcheck.Tabled.Exact.Base using (≟-refl)
 open import simultaneous.TableCorr using (keys)
 open import simultaneous.TableKit using (TR)
@@ -97,9 +95,8 @@ any-in {k = k} (here refl) rewrite ≟-refl k = refl
 any-in {x ∷ _} (there m) rewrite any-in m = ∨-zeroʳ (does (x ≟ᵖ _))
 
 -- A table's end at or before a position, or all past it.
-end-by : ∀ {X : Set} (m : Maybe (Tb.Listed X)) z → (Σ Pos λ c → TR m c end × c ≼ z) ⊎ (∀ {c} → TR m c end → z ≺ c)
-end-by nothing z = inj₂ λ { (_ , () , _) }
-end-by {X} (just L) z = [ (λ (c , i , cz) → inj₁ (c , (L , refl , i) , cz)) , (λ n → inj₂ λ { (_ , refl , i) → n i }) ]′ (go (Tb.rows L))
+end-by : ∀ {X : Set} (m : Table X) z → (Σ Pos λ c → TR m c end × c ≼ z) ⊎ (∀ {c} → TR m c end → z ≺ c)
+end-by {X} m z = go m
   where
     go : ∀ (xs : L.List (Pos × Ev X)) → (Σ Pos λ c → (c , end) ∈ xs × c ≼ z) ⊎ (∀ {c} → (c , end) ∈ xs → z ≺ c)
     go L.[] = inj₂ λ ()
@@ -113,6 +110,6 @@ end-by {X} (just L) z = [ (λ (c , i , cz) → inj₁ (c , (L , refl , i) , cz))
     ... | inj₂ zc = inj₂ λ { (here refl) → zc ; (there i) → n i }
 
 -- A key of a table is one of its rows.
-key-row : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {k} → k ∈ keys m → Σ (Ev X) (TR m k)
-key-row {m = just L} km with ∈-map⁻ proj₁ km
-... | (k′ , e) , r , refl = e , L , refl , r
+key-row : ∀ {X : Set} {m : Table X} {k} → k ∈ keys m → Σ (Ev X) (TR m k)
+key-row km with ∈-map⁻ proj₁ km
+... | (k′ , e) , r , refl = e , r

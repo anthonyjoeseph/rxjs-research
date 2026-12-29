@@ -30,12 +30,12 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; LaneOf; MapT; _≺_; _≼_;
   map-out; map-skip; map-pin; map-end; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over)
 open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv; cold-is; empty-is; of-is)
+open import simultaneous.Listing using (listC; cold-is; empty-is; of-is)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.ListTR using (laneD; tr-at; at-tr; ent; merge-tr; map-tr; Of1; o₀; oₑ; of1)
+open import simultaneous.ListTR using (at-tr; tr-at; laneD; ent; merge-tr; map-tr; Of1; o₀; oₑ; of1)
 open import simultaneous.ColdOrder using (down; dn2; dn3; part; nest3; ≺-flat)
 open import simultaneous.ColdRows using (module At)
 
@@ -50,7 +50,7 @@ data Of3 {X : Set} (p : Pos) (x y z : X) : Pos → Ev X → Set where
   t₂ : Of3 p x y z (p ⊕ [ ix 2 ]) (out z)
   tₑ : Of3 p x y z (p ⊕ [ last ]) end
 
-of3 : ∀ {Γ} {X : Set} K n (x y z : X) {ρ : All Tb.Listed Γ} p {k e}
+of3 : ∀ {Γ} {X : Set} K n (x y z : X) {ρ : All Table Γ} p {k e}
   → TR (listC K n (of (x ∷ y ∷ z ∷ [])) ρ p) k e ⇔ Of3 p x y z k e
 of3 K n x y z p = mk⇔
   (λ r → case tr-at (of-is K n (x ∷ y ∷ z ∷ []) p) r of λ
@@ -67,7 +67,7 @@ data MintRow (s : Pos) : Pos → Ev Pos → Set where
   mn₁ : MintRow s (s ⊕ [ ix 1 ]) skip
   mnₑ : MintRow s (s ⊕ [ last ]) end
 
-module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (P : Pos) where
+module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Table Δ) (P : Pos) where
   open At {A} P using (Rend; r-end; r-sv; r-mn; r-mv; r-mc; r-ab; r-av; r-ao; r-ae; r-cb)
 
   K : ℕ
@@ -127,7 +127,7 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
       past3 tₑ = down L₀ last
 
       lane3 : ∀ {k e} → Row3 k e → LaneOf (laneD K n (fv a) ρ) (s ⊕ [ ix 0 ]) s k e
-      lane3 r = ent K n (fv a s) uρ L₀ (r3-fr r) , past3 r
+      lane3 r = ent (r3-fr r) , past3 r
 
       -- The lane ends before the mint.
       ltE : (L₀ ⊕ [ last ]) ≺ (s ⊕ [ last ])
@@ -227,16 +227,16 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
 
   rend-to : ∀ q x {k e} → TR (listC K n (render x) ρ (q ⊕ [ ix 1 ])) k e → Rend q x k e
   rend-to q (false , val a) t = s-to (Equivalence.to (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) t)
-  rend-to q (true  , val a) t = V.v-to a q (Equivalence.to (merge-tr K n (fv a) (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) t)
-  rend-to q (true  , cdone) t = c-to (Equivalence.to (map-tr K n gb (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) t)
+  rend-to q (true  , val a) t = V.v-to a q (Equivalence.to (merge-tr K n (fv a) (cold (fresh (λ p → p))) (q ⊕ [ ix 1 ])) t)
+  rend-to q (true  , cdone) t = c-to (Equivalence.to (map-tr K n gb (cold (fresh (λ p → p))) (q ⊕ [ ix 1 ])) t)
   rend-to q (false , cdone) t = e-to t
   rend-to q (true  , tick)  t = e-to t
   rend-to q (false , tick)  t = e-to t
 
   rend-fr : ∀ q x {k e} → Rend q x k e → TR (listC K n (render x) ρ (q ⊕ [ ix 1 ])) k e
   rend-fr q (false , val a) r = Equivalence.from (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) (s-fr r)
-  rend-fr q (true  , val a) r = Equivalence.from (merge-tr K n (fv a) (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (V.v-fr a q r)
-  rend-fr q (true  , cdone) r = Equivalence.from (map-tr K n gb (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (c-fr r)
+  rend-fr q (true  , val a) r = Equivalence.from (merge-tr K n (fv a) (cold (fresh (λ p → p))) (q ⊕ [ ix 1 ])) (V.v-fr a q r)
+  rend-fr q (true  , cdone) r = Equivalence.from (map-tr K n gb (cold (fresh (λ p → p))) (q ⊕ [ ix 1 ])) (c-fr r)
   rend-fr q (false , cdone) r-end = e-fr
   rend-fr q (true  , tick)  r-end = e-fr
   rend-fr q (false , tick)  r-end = e-fr
@@ -256,4 +256,4 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
 
   rend-rows : ∀ q x {k e} → LaneOf fR q x k e ⇔ Rend q x k e
   rend-rows q x = mk⇔ (λ l → rend-to q x (proj₁ (proj₁ l)))
-                      (λ r → ent K n (render x) uρ (q ⊕ [ ix 1 ]) (rend-fr q x r) , rend-past q r)
+                      (λ r → ent (rend-fr q x r) , rend-past q r)

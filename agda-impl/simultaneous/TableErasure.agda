@@ -37,13 +37,13 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- THE CUTS CORRESPOND at every depth, read off the program's
 -- elaboration.
 top : ∀ n {A : Set} (o : SObs [] A) → Top n (plain o) (elab (λ i → i) (plain o)) core₀
-top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ())) root core₀
+top n o = from-out (rel n o (λ _ → []) (λ i → i) (λ _ → []) (envR (λ ()) none none (λ ()) (λ ()) (λ _ ())) root core₀
                                ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ _ ()) (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())))
   where
     P = plain o
 
     -- No hot in scope, nothing heard.
-    from-out : ∀ {Ψ : Maps []} {p*} → Out n P (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) Ψ Everyᶜ none none root p* → Top n P (elab (λ i → i) P) p*
+    from-out : ∀ {Ψ : Maps []} {p*} → Out n P (λ _ → []) (λ i → i) (λ _ → []) Ψ Everyᶜ none none root p* → Top n P (elab (λ i → i) P) p*
     from-out O = topOf (Out.rel O) (λ {N} {m} h → nowhere {N} {m} (Out.hears O h)) λ {N} x un nl → link-tick (RestAt.linked (Out.rest O) N ⦃ every ⦄ x un nl)
       where
         nowhere : ∀ {N m} → ¬ Heard {Γ = []} {[]} (λ i → i) (λ _ → []) N m

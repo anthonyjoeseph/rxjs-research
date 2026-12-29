@@ -39,12 +39,11 @@ open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Nth using (module Nths)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows)
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (complete)
 open import quickcheck.Tabled.Exact using (EnvRel)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; Raw; Uncut; UncutEnv)
+open import simultaneous.Listing using (listC; listC-exact; Raw)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; ≺-ˡ; Tab)
@@ -104,47 +103,42 @@ opaque
   toRow : ∀ {Γ X} (K n : ℕ) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) p q e → enter (capprox K n o ρ) p q e → Row K n o ρ p q e
   toRow K n o ρ p q e x = x
 
-  connR : ∀ {Γ X Y} (K n : ℕ) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) Y) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q e
+  connR : ∀ {Γ X Y} (K n : ℕ) (s : Obs Timeline Γ X) (b : Obs Timeline (X ∷ Γ) Y) {ρL ρD} → EnvRel ρL ρD → ∀ p q e
         → Row K n b (ES.hot (Proper (enter (capprox K n s ρD) (p ⊕ [ ix 1 ]))) ∷ ρD) (p ⊕ [ ix 0 ]) q e → Row K n (connect s b) ρD p q e
-  connR K n s b ex u p q e r = raw-in K n (connect s b) tt (capprox-is K n (connect s b) _) ex u p (conn-raw K n s b _ p r)
+  connR K n s b ex p q e r = raw-in K n (connect s b) tt (capprox-is K n (connect s b) _) ex p (conn-raw K n s b _ p r)
 
   -- A merge's row, a lane's.
-  mergeR : ∀ {Γ X Y} (K n : ℕ) (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q a k (e : ES.Ev Y)
+  mergeR : ∀ {Γ X Y} (K n : ℕ) (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → ∀ p q a k (e : ES.Ev Y)
          → Row K n s ρD p q (out a) → Row K n (f a) ρD (q ⊕ [ ix 1 ]) k e → (q ⊕ [ ix 1 ]) ≺ k → Work e
          → Row K n (flatMap (mergeᶠ nothing) f s) ρD p k e
-  mergeR K n f s ex u p q a k e oq l lt wk = raw-in K n (flatMap (mergeᶠ nothing) f s) tt (capprox-is K n (flatMap (mergeᶠ nothing) f s) _) ex u p (Joining.lane oq tt (l , lt) (λ ()) wk)
+  mergeR K n f s ex p q a k e oq l lt wk = raw-in K n (flatMap (mergeᶠ nothing) f s) tt (capprox-is K n (flatMap (mergeᶠ nothing) f s) _) ex p (Joining.lane oq tt (l , lt) (λ ()) wk)
 
-  stopR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q a
+  stopR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → ∀ p q a
         → Row K n s ρD p q (out a) → T (not (keep a)) → ¬ TakeWhile.Failed true keep (Row K n s ρD p) q
         → Row K n (takeWhile true keep s) ρD p (q ⊕ [ last ]) end
-  stopR K n keep s ex u p q a r nk nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex u p (stop-raw K n keep s _ p r nk nf)
+  stopR K n keep s ex p q a r nk nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex p (stop-raw K n keep s _ p r nk nf)
 
   -- A take's value and skip, before its first failing value.
-  passR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q a
+  passR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → ∀ p q a
         → Row K n s ρD p q (out a) → T (keep a) → ¬ TakeWhile.Failed true keep (Row K n s ρD p) q
         → Row K n (takeWhile true keep s) ρD p q (out a)
-  passR K n keep s ex u p q a r kp nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex u p (TakeWhile.pass r kp nf)
+  passR K n keep s ex p q a r kp nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex p (TakeWhile.pass r kp nf)
 
-  stepR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q
+  stepR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → ∀ p q
         → Row K n s ρD p q skip → ¬ TakeWhile.Failed true keep (Row K n s ρD p) q
         → Row K n (takeWhile true keep s) ρD p q skip
-  stepR K n keep s ex u p q r nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex u p (TakeWhile.step r nf)
+  stepR K n keep s ex p q r nf = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex p (TakeWhile.step r nf)
 
   -- A take's pin, its connect subscribed before the first failing value.
-  leftR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q r
+  leftR : ∀ {Γ X} (K n : ℕ) (keep : X → Bool) (s : Obs Timeline Γ X) {ρL ρD} → EnvRel ρL ρD → ∀ p q r
         → Row K n s ρD p q (pin r) → ¬ TakeWhile.Failed true keep (Row K n s ρD p) r → T (inside r q)
         → Row K n (takeWhile true keep s) ρD p q (pin r)
-  leftR K n keep s ex u p q r x nf i = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex u p (TakeWhile.left x nf i)
+  leftR K n keep s ex p q r x nf i = raw-in K n (takeWhile true keep s) tt (capprox-is K n (takeWhile true keep s) _) ex p (TakeWhile.left x nf i)
 
   -- A row, listed.
-  rowTR : ∀ {Γ A} (K n : ℕ) (o : Obs Timeline Γ A) {ρL ρD} → EnvRel ρL ρD → UncutEnv ρL → ∀ p q e
+  rowTR : ∀ {Γ A} (K n : ℕ) (o : Obs Timeline Γ A) {ρL ρD} → EnvRel ρL ρD → ∀ p q e
         → Row K n o ρD p q e → TR (listC K n o ρL p) q e
-  rowTR K n o ex u p q e r = tr-out K n o ex u p r
-
-  -- A row of a listed program, listed.
-  rowIn : ∀ {Γ A} (K n : ℕ) (o : Obs Timeline Γ A) {ρL ρD} → EnvRel ρL ρD → ∀ p {l} → listC K n o ρL p ≡ just l → Uncut l → ∀ q e
-        → Row K n o ρD p q e → (q , e) ∈ rows l
-  rowIn K n o ex p eq ul q e r = complete (listC-exact K n o ex p eq ul) r
+  rowTR K n o ex p q e r = tr-out K n o ex p r
 
   -- A merged list's row, a lane's under one of its values.
   backR : ∀ {Γ X Y} (K n : ℕ) (o : Obs Timeline Γ Y) (f : X → Obs Timeline Γ Y) (xs : List X) (ρ : DenEnv Γ) → o ≡ flatMap (mergeᶠ nothing) f (of xs) → ∀ p k y
@@ -188,9 +182,9 @@ opaque
 -- The lane's end
 
 module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
-            {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
+            {ρ : ℕ → All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
-  open Ending n ρ′ o {ρ} u D st ad N ux
+  open Ending n ρ′ o {ρ} D st ad N ux
   open Nths Ob using (nth-inj)
 
   ----------------------------------------------------------------------
@@ -275,15 +269,14 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   few-fr : ∀ {V} → Few Fr V
   few-fr =
-    let (l , eq , ul) = listC-ok K n (framed lanePart) {ℓ₂ N} (u₂ N) Bc
-    in L.map proj₁ (rows l) , λ y _ → ∈-map⁺ proj₁ (complete (listC-exact K n (framed lanePart) {ℓ₂ N} (den-ex D₂ N) Bc eq ul) y)
+    L.map proj₁ (listC K n (framed lanePart) (ℓ₂ N) Bc) , λ y _ → ∈-map⁺ proj₁ (complete (listC-exact K n (framed lanePart) (den-ex D₂ N) Bc) y)
 
   IFr : InvAt _ Bc Fr
   IFr = inv-capprox K n (framed lanePart) ρ₂ (den-ok D₂ N) Bc okB
 
   -- The elaborated lane's rows.
   Ix : InvAt _ (laneX st) (enter (capprox K n (x lanePart false) ρ₁) (laneX st))
-  Ix = inv-capprox K n (elab ρ′ o) ρ₁ (den-ok D₁ N) (laneX st) (admits-at D₁ (admits-trig n u D L aL) N)
+  Ix = inv-capprox K n (elab ρ′ o) ρ₁ (den-ok D₁ N) (laneX st) (admits-at D₁ (admits-trig n D L aL) N)
 
   -- Every position and environment below is spelled as the operator
   -- above it computes it.
@@ -307,12 +300,12 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- The scan's rows: a value where it folds, a skip as it is.
   scV : ∀ {V y} → Scan.Acc laneStep z₀ Fr V y → Sc V (out y)
-  scV ac = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (capprox-is K n (scan laneStep z₀ (framed lanePart)) env₂) (den-ex D₂ N) (u₂ N) Bp
+  scV ac = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (capprox-is K n (scan laneStep z₀ (framed lanePart)) env₂) (den-ex D₂ N) Bp
     (scan-raw K n laneStep z₀ (framed lanePart) env₂ Bp ac)
 
   opaque
     scS : ∀ {V} → Fr V skip → Sc V skip
-    scS fr = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (capprox-is K n (scan laneStep z₀ (framed lanePart)) env₂) (den-ex D₂ N) (u₂ N) Bp (Scan.sstep fr)
+    scS fr = raw-in K n (scan laneStep z₀ (framed lanePart)) tt {ℓ₂ N} {env₂} (capprox-is K n (scan laneStep z₀ (framed lanePart)) env₂) (den-ex D₂ N) Bp (Scan.sstep fr)
 
   opaque
     oq : enter (capprox K n (of (lanePart ∷ burstPart ∷ [])) ρ₀) st (st ⊕ [ ix 0 ]) (out lanePart)
@@ -323,21 +316,21 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   module Thru (V : Pos) {e : ES.Ev (IE B)} (c₁ : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) V e)
               (wk : Work e) (L-Q : L ≺ V) where
     c₀-val : Row K n (shareˢ (x lanePart) ccf) ρ₀ P₀ V e
-    c₀-val = connR K n (empty {A = ⊤}) (connect (Sh lanePart) ccf) {ρ N} {ρ₀} (den-ex D N) (u N) P₀ V e
+    c₀-val = connR K n (empty {A = ⊤}) (connect (Sh lanePart) ccf) {ρ N} {ρ₀} (den-ex D N) P₀ V e
       (toRow K n (connect (Sh lanePart) ccf) env₁ (P₀ ⊕ [ ix 0 ]) V e c₁)
 
     m-val : Row K n M ρ₀ st V e
-    m-val = mergeR K n (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) {ρ N} {ρ₀} (den-ex D N) (u N) st (st ⊕ [ ix 0 ]) lanePart V e
+    m-val = mergeR K n (λ k → shareˢ (x k) (counted (framed k))) (of (lanePart ∷ burstPart ∷ [])) {ρ N} {ρ₀} (den-ex D N) st (st ⊕ [ ix 0 ]) lanePart V e
       (toRow K n (of (lanePart ∷ burstPart ∷ [])) ρ₀ st (st ⊕ [ ix 0 ]) (out lanePart) oq) c₀-val L-Q wk
 
   -- Forward: a row of `counted`, through both connects and the merge.
   module Fwd (V : Pos) {e : ES.Ev (IE B)} (ct : MapT proj₂ Sc V e) (wk : Work e) (L-Q : L ≺ V) where
     opaque
       ct-val : enter (capprox K n ccf env₂) Bp V e
-      ct-val = raw-in K n ccf tt {ℓ₂ N} {env₂} (capprox-is K n ccf env₂) (den-ex D₂ N) (u₂ N) Bp ct
+      ct-val = raw-in K n ccf tt {ℓ₂ N} {env₂} (capprox-is K n ccf env₂) (den-ex D₂ N) Bp ct
 
     c₁-val : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) V e
-    c₁-val = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ])
+    c₁-val = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (P₀ ⊕ [ ix 0 ])
       (conn-raw K n (Sh lanePart) ccf env₁ (P₀ ⊕ [ ix 0 ]) ct-val)
 
     open Thru V c₁-val wk L-Q public
@@ -365,7 +358,7 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     mark-at₂ {s = s} {c′ = c′} sb en = go (row-is ld-is en)
       where
         fv : Fr (s ⊕ [ ix 0 ]) (out ld)
-        fv = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) (u₂ N) Bc
+        fv = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) Bc
                (Joining.lane ob₂ (2 , 2 , nth₂)
                  (2 , s , sb , (row-is (sym ld-is) (of-ent (ld ∷ []) s at-out) , ≺-ext s [])) (λ ()) tt)
         lv : L ≺ (s ⊕ [ ix 0 ])
@@ -440,7 +433,7 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   module At {e : Pos} (xt : TR (listC K n (elab ρ′ o) (trig N ∷ ρ N) (laneX st)) e end) where
 
     xe : enter (capprox K n (x lanePart false) ρ₁) (laneX st) e end
-    xe = tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) xt
+    xe = tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) xt
 
     lx : laneX st ≺ e
     lx = world-after (InvAt.world Ix xe) (InvAt.real Ix xe)
@@ -473,7 +466,7 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     E-E₁ = ≺-ext E []
 
     l₁-end : enter (ES.hot (Proper σ₂)) R E₁ end
-    l₁-end = hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R (ended H₂-end R-E)
+    l₁-end = hot-in n (Sh lanePart) {ℓ₁} D₁ B₀ N R (ended H₂-end R-E)
 
     l₁-end⁻ : ∀ {c} → enter (ES.hot (Proper σ₂)) R c end → c ≡ E₁
     l₁-end⁻ (ended h _ , _) = cong (λ c′ → c′ ⊕ [ sub R ]) (H₂-end⁻ h)
@@ -510,7 +503,7 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
     opaque
       fr-val : Fr V (out ld)
-      fr-val = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) (u₂ N) Bc
+      fr-val = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) Bc
         (Joining.lane ob₂ (2 , 2 , nth₂)
           (2 , E₁ ⊕ [ ix 1 ] , sb₂ , (row-is (sym ld-is) (of-ent (ld ∷ []) (E₁ ⊕ [ ix 1 ]) at-out) , ≺-ext (E₁ ⊕ [ ix 1 ]) []))
           (λ ()) tt)
@@ -569,7 +562,7 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
     -- Forward, past the mark: the take stops.
     final : ∀ b → Scan.Acc laneStep z₀ Fr V (laneStep b ld) → Row K n (laneˢ x) ρ₀ st (Q ⊕ [ last ]) end
-    final b ac = stopR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st Q (proj₂ (laneStep b ld)) (Fwd.m-val V (map-out (scV ac)) tt L-Q) tt nf
+    final b ac = stopR K n undone M {ρ N} {ρ₀} (den-ex D N) st Q (proj₂ (laneStep b ld)) (Fwd.m-val V (map-out (scV ac)) tt L-Q) tt nf
 
     end-row : ¬ ¬ Row K n (laneˢ x) ρ₀ st (Q ⊕ [ last ]) end
     end-row ¬r = fold laneStep z₀ Fr few-fr fr-val λ { (_ , ac) → go ac }
@@ -580,16 +573,12 @@ module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
         go : ∀ {y} → Scan.Acc laneStep z₀ Fr V y → ⊥
         go ac = go′ ac (acc-at ac)
 
-    row-of : ∀ {l} → listC K n (laneˢ x) (ρ N) st ≡ just l → Uncut l → Dec ((Q ⊕ [ last ] , end) ∈ rows l)
-           → TR (listC K n (laneˢ x) (ρ N) st) (Q ⊕ [ last ]) end
-    row-of eq ul (yes m) = _ , eq , m
-    row-of eq ul (no ¬m) = ⊥-elim (end-row λ r → ¬m (rowIn K n (laneˢ x) (den-ex D N) st eq ul (Q ⊕ [ last ]) end r))
-
-    row-at : (Σ (Tb.Listed (IE B)) λ l → listC K n (laneˢ x) (ρ N) st ≡ just l × Uncut l) → TR (listC K n (laneˢ x) (ρ N) st) (Q ⊕ [ last ]) end
-    row-at (l , eq , ul) = row-of eq ul (dec-end (rows l) (Q ⊕ [ last ]))
+    row-of : Dec ((Q ⊕ [ last ] , end) ∈ listC K n (laneˢ x) (ρ N) st) → TR (listC K n (laneˢ x) (ρ N) st) (Q ⊕ [ last ]) end
+    row-of (yes m) = m
+    row-of (no ¬m) = ⊥-elim (end-row λ r → ¬m (rowTR K n (laneˢ x) (den-ex D N) st (Q ⊕ [ last ]) end r))
 
     row : TR (listC K n (laneˢ x) (ρ N) st) (Q ⊕ [ last ]) end
-    row = row-at (listC-ok K n (laneˢ x) (u N) st)
+    row = row-of (dec-end (listC K n (laneˢ x) (ρ N) st) (Q ⊕ [ last ]))
 
   -- The plain table, at a program not yet known: no listing is read.
   tr-tab : ∀ {X} {o : Obs Timeline Θ X} {q e} → TR (listC K n o (ρ N) st) q e → TR (Tab n o ρ st N) q e

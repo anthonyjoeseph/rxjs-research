@@ -8,7 +8,6 @@
 -- nothing is asked of the order.
 module simultaneous.PlaceNear where
 
-open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
@@ -20,7 +19,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; end; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻; ≺→≼)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Live)
@@ -36,7 +35,7 @@ pin-inj refl = refl
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- An end of a table by a position, or the position live in it.
-ended? : ∀ {X : Set} (t : Maybe (Tb.Listed X)) l → (Σ Pos λ c → TR t c end × c ≼ l) ⊎ Live (TR t) l
+ended? : ∀ {X : Set} (t : Table X) l → (Σ Pos λ c → TR t c end × c ≼ l) ⊎ Live (TR t) l
 ended? t l with endedP? t (λ _ → ⊤) (λ _ → yes tt) l
 ... | yes (c , (x , _) , le) = inj₁ (c , x , le)
 ... | no ne = inj₂ λ {c} x → at c x (≼-or-≻ l c)
@@ -46,10 +45,10 @@ ended? t l with endedP? t (λ _ → ⊤) (λ _ → yes tt) l
     at c x (inj₂ cl) = ⊥-elim (ne (c , (x , tt) , ≺→≼ {c} {l} cl))
 
 -- What a run shows near a position: an end by it, or a row in its instant.
-Near : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Set
+Near : ∀ {X : Set} → Table X → Pos → Set
 Near {X} t l = (Σ Pos λ c → TR t c end × c ≼ l) ⊎ Σ Pos λ l′ → Σ (Ev X) λ e′ → TR t l′ e′ × instantOf l′ ≡ instantOf l
 
-near : ∀ {A s s* φ Put Late Hd} {t : Maybe (Tb.Listed A)} {t* : Maybe (Tb.Listed (IE A))} → Corr s s* φ Put Late Hd (TR t) (TR t*)
+near : ∀ {A s s* φ Put Late Hd} {t : Table A} {t* : Table (IE A)} → Corr s s* φ Put Late Hd (TR t) (TR t*)
      → (∀ m m′ → instantOf m ≡ instantOf m′ → Hd m → Hd m′)
      → ∀ {m l} → Live (TR t*) m → instantOf l ≡ instantOf m → Near t* l → PlacedRow s* φ Late (TR t) (TR t*) m ⊎ Hd m
 near {A} {s} {s*} {φ} {Put} {Late} {Hd} {t} {t*} C hd {m} {l} lv lm (inj₁ (c , y , cl)) = by (C.shown← y tt)

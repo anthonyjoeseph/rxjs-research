@@ -26,17 +26,16 @@ open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; ⊑-snoc; ⊑-snoc⁺; inside-⊑; ⊑-refl; ⊕-cancelˡ)
 open import denotation.Position using (Pos; Label; ix; sub; last; cascade; inside; _⊕_)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself; laned; within)
 open import simultaneous.MadeOrd using (tw→)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; tw-as; two-off)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableDen using (Maps)
-open import simultaneous.TableKit using (Rows)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; PartsOf; Reads; Seated; abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over; fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes; puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under)
-open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
-  linked-l*; linked-r*; ord-down; twin-ext; twin-sym; ψ; ⊕ˡ-⊕; ⊕ˡ-++)
+open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc; linked-l*; linked-r*; ord-down; twin-ext; twin-sym; ψ; ⊕ˡ-⊕; ⊕ˡ-++)
 open import simultaneous.TakeCut using (inst-⊕)
 
 ------------------------------------------------------------------------
@@ -87,10 +86,10 @@ sub-twin h h* {x} {x*} {q} {q*} ys ys* zs zs* (o , _ , a , b , c , d) = twin-ext
 ------------------------------------------------------------------------
 -- A reader's rows
 
-fair-clears : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N p p* b u u*} → Fair Ψ ρ N p p* b u u* → Clears Ψ ρ N b u u*
+fair-clears : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N p p* b u u*} → Fair Ψ ρ N p p* b u u* → Clears Ψ ρ N b u u*
 fair-clears (fair _ _ cl _ _ _) = cl
 
-module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X ∈ Γ) {q q*} (S : Seated Ψ ρ N q q*) (lkq : Linked q q*) (Sole : Set) where
+module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) N (i : X ∈ Γ) {q q*} (S : Seated Ψ ρ N q q*) (lkq : Linked q q*) (Sole : Set) where
 
   Hidden : Pos → Pos → Set
   Hidden = Hid (lookup (ρ N) i) (Ψ i N)
@@ -210,7 +209,7 @@ module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
   record Set-in (y : Pos) : Set₁ where
     field
       above : ∀ {Y} (j : Y ∈ Γ) {k} → Live Ψ ρ N j k → k ⊑ y → InLane k y
-      alive : ∀ {Y} (j : Y ∈ Γ) {k e v ys} zs → Rows (lookup (ρ N) j) k e → y ⊕ˡ zs ≡ k ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N j k
+      alive : ∀ {Y} (j : Y ∈ Γ) {k e v ys} zs → TR (lookup (ρ N) j) k e → y ⊕ˡ zs ≡ k ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N j k
 
   -- The reader's own end: as the subscription.
   gone-set : Set-in (q ⊕ [ last ])
@@ -256,7 +255,7 @@ module Reading {Γ X} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X �
 -- THE READER AS ANOTHER PART: its rows and puts seen from under one of
 -- its rows, or from a subscription it is another part of, given how its
 -- rows clear the scope's lanes and lie against each other.
-module Reader {Γ X A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N (i : X ∈ Γ) {q q*} (S : Seated Ψ ρ N q q*) (lkq : Linked q q*)
+module Reader {Γ X A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) N (i : X ∈ Γ) {q q*} (S : Seated Ψ ρ N q q*) (lkq : Linked q q*)
   (t : EmissionSet A) (φ : Pos → Pos) (Puts : Pos → Pos → Set) (Late : Pos → Set) (off : OffHot Ψ ρ i N q q* t φ Puts Late) where
   open Reading Ψ ρ N i S lkq (Lone t q)
 

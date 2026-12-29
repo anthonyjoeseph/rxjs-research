@@ -19,7 +19,6 @@ open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Position using (_⊕_)
-import quickcheck.Tabled as Tb
 open import simultaneous.TablePos using (Lvl; Placed; Twin; other)
 
 -- A placement past a position's subscription stays placed one label down.

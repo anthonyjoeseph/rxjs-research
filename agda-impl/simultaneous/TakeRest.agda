@@ -18,7 +18,6 @@ open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -32,7 +31,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.PosUnder using (past-child)
@@ -40,8 +39,7 @@ open import simultaneous.OwnRows using (Own)
 open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableDen using (Maps; AlignedAt; alignedAt-⊕)
-open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ;
-  shownᵇ; asRow; asPut; asRead; asRoot; ns-ix; NoSub; lane-up; ψ)
+open import simultaneous.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ; shownᵇ; asRow; asPut; asRead; asRoot; ns-ix; NoSub; lane-up; ψ)
 open import simultaneous.PosDown using (down; pl-sub*; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TakeKit using (Lab; lab; snoc-≺)
@@ -78,7 +76,7 @@ lab-sub (inj₂ refl) ()
 -- TWO ROWS UNDER ONE VALUE, one seen from whatever subscribes under the
 -- other: ordered by their labels on both sides, in one instant, under the
 -- same lanes and creators, which each sees as the other does.
-module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
+module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
 
   sib-twin : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Twin (o ⊕ [ l ]) (o* ⊕ [ l ]) (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
   sib-twin {o} {o*} {l} {l′} a b ne =
@@ -102,7 +100,7 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
       ... | ws , w | ws* , w* = seat-at s i {h} {x} {ws ++ (l ∷ zs)} {x*} {ws* ++ (l ∷ zs*)} lv
                                   (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i N) h} {x*} {ws*} (l ∷ zs*) w*)
 
-module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p* Sp}
+module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {p p* Sp}
   (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) p) (S* : Side (Taken i (passes q) Q) p*) (Rs : Rest Ψ ρ R) where
 
   module Tt = TakeRows i q R
@@ -426,6 +424,6 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
 -- THE TAKE KEEPS ITS SOURCE'S ORDER FACTS.
 opaque
   unfolding take-tab
-  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
+  take-order : ∀ {Γ A} i (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {P Q H H* s s* Sp} (R : Rel Sp P Q H H* s s*) S S*
              → Rest Ψ ρ R → Rest Ψ ρ (take-tab i q R S S*)
   take-order i q R S S* Rs = TakeRests.rest i q R S S* Rs

@@ -15,12 +15,11 @@ module simultaneous.LayerGrow where
 open import Data.List using (_∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁻)
-open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥-elim)
 open import Function using (mk⇔; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
+open import Relation.Binary.PropositionalEquality using (subst; _≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 
@@ -28,9 +27,8 @@ open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; ends; bind; hotOf; connRows; module ConnL)
-open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻; bind⁻)
+open import quickcheck.Tabled using (Table; ends; proper; connRows; module ConnL)
+open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; Live)
@@ -112,7 +110,7 @@ corr-grow {A} {s} {s*} {s*′} {φ} {Put} {Late} {Hd} {L} {L*} {K*} ins to* grow
 ------------------------------------------------------------------------
 -- A connect's rows
 
-module _ {A B : Set} (p : Pos) (σ : Tb.Listed A) (β : Tb.Listed B) where
+module _ {A B : Set} (p : Pos) (σ : Table A) (β : Table B) where
   open ConnL p σ β using (unsub; shown)
 
   private
@@ -134,34 +132,27 @@ module _ {A B : Set} (p : Pos) (σ : Tb.Listed A) (β : Tb.Listed B) where
 
   -- A connect's row is its body's, or a mark one label down from its
   -- source's.
-  conn-rows⁻ : ∀ {q e} → (q , e) ∈ rows (connRows p σ β)
-             → (q , e) ∈ rows β ⊎ Σ Pos λ k → Σ (Ev A) λ e₀ → (k , e₀) ∈ rows σ × q ≡ k ⊕ [ ix 0 ] × MarkEv e
-  conn-rows⁻ m with ∈-++⁻ (rows β) m
+  conn-rows⁻ : ∀ {q e} → (q , e) ∈ (connRows p σ β)
+             → (q , e) ∈ β ⊎ Σ Pos λ k → Σ (Ev A) λ e₀ → (k , e₀) ∈ σ × q ≡ k ⊕ [ ix 0 ] × MarkEv e
+  conn-rows⁻ m with ∈-++⁻ β m
   ... | inj₁ h = inj₁ h
-  ... | inj₂ h with cm⁻ {xs = rows σ} h
-  ...   | ((k , e₀) , km , h′) = inj₂ (k , e₀ , km , shown⁻ (ends (rows β)) {k} {e₀} h′)
-
-private
-  bind≡ : ∀ {X Y : Set} {m : Maybe X} {x : X} (k : X → Maybe Y) → m ≡ just x → bind m k ≡ k x
-  bind≡ k refl = refl
+  ... | inj₂ h with cm⁻ {xs = σ} h
+  ...   | ((k , e₀) , km , h′) = inj₂ (k , e₀ , km , shown⁻ (ends β) {k} {e₀} h′)
 
 -- THE BODY'S ROWS ARE THE CONNECT'S, where they were.
 opaque
-  conn-in : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
-          → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
+  conn-in : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Table Γ) p {h}
+          → h ≡ proper (listC N n s ρ (p ⊕ [ ix 1 ]))
           → ∀ {q e} → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e → TR (listC N n (connect s b) ρ p) q e
-  conn-in N n s b ρ p {σ} eq refl (β , eβ , m) =
-    connRows p σ β , trans (listC-is N n (connect s b) ρ p) (trans (bind≡ _ eq) (trans (bind≡ _ eβ) refl)) , ∈-++⁺ˡ m
+  conn-in N n s b ρ p refl m = subst (_ ∈_) (sym (listC-is N n (connect s b) ρ p)) (∈-++⁺ˡ m)
 
 -- A CONNECT'S ROW is its body's, or a source row's mark one label down.
 opaque
-  conn-out : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
-           → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
+  conn-out : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Table Γ) p {h}
+           → h ≡ proper (listC N n s ρ (p ⊕ [ ix 1 ]))
            → ∀ {q e} → TR (listC N n (connect s b) ρ p) q e
            → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e
              ⊎ Σ Pos λ k → Σ (Ev A) λ e₀ → TR (listC N n s ρ (p ⊕ [ ix 1 ])) k e₀ × q ≡ k ⊕ [ ix 0 ] × MarkEv e
-  conn-out N n s b ρ p {σ} eq refl (L , eL , m) with bind⁻ {m = listC N n s ρ (p ⊕ [ ix 1 ])} (trans (sym (listC-is N n (connect s b) ρ p)) eL)
-  ... | (σ′ , eσ′ , e₁) with trans (sym eq) eσ′
-  ...   | refl with bind⁻ {m = listC N n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])} e₁
-  ...     | (β , eβ , refl) =
-    [ (λ h → inj₁ (β , eβ , h)) , (λ { (k , e₀ , km , qe , mk) → inj₂ (k , e₀ , (σ , eq , km) , qe , mk) }) ]′ (conn-rows⁻ p σ β m)
+  conn-out N n s b ρ p refl m =
+    conn-rows⁻ p (listC N n s ρ (p ⊕ [ ix 1 ])) (listC N n b (proper (listC N n s ρ (p ⊕ [ ix 1 ])) ∷ ρ) (p ⊕ [ ix 0 ]))
+        (subst (_ ∈_) (listC-is N n (connect s b) ρ p) m)

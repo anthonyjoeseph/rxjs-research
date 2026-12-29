@@ -8,7 +8,6 @@ module simultaneous.TableKit where
 
 open import Data.List using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.Maybe using (Maybe; just)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_])
 open import Data.Unit using (⊤; tt)
@@ -19,8 +18,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; few-ind; ≼-refl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; bind)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Attribution using (Every; One; Reads; Match; Shown)
@@ -70,21 +68,9 @@ ag-ind {X} {a} {b} {k} fin step = few-ind {t = λ y e → a y e ⊎ b y e} P go 
         ... | inj₁ lt   = before lt
         ... | inj₂ refl = step wk below
 
--- Rows of a cut program's table.
-Rows : ∀ {X : Set} → Tb.Listed X → Pos → Ev X → Set
-Rows L k e = (k , e) ∈ rows L
-
--- A table there is.
-Got : ∀ {X : Set} → Maybe (Tb.Listed X) → Set
-Got {X} m = Σ (Tb.Listed X) λ L → m ≡ just L
-
--- A table read on is one.
-got-bind : ∀ {X Y : Set} {m : Maybe (Tb.Listed X)} (g : Tb.Listed X → Tb.Listed Y) → Got m → Got (bind m λ l → just (g l))
-got-bind g (L , refl) = g L , refl
-
--- Rows of a table, if there is one.
-TR : ∀ {X : Set} → Maybe (Tb.Listed X) → EmissionSet X
-TR {X} m k e = Σ (Tb.Listed X) λ L → m ≡ just L × Rows L k e
+-- A table's rows, as an emission set.
+TR : ∀ {X : Set} → Table X → EmissionSet X
+TR L k e = (k , e) ∈ L
 
 M : ∀ {A : Set} → Ev A → Ev (IE A) → Set
 M = Match Every (One valuesOf) (Reads valuesOf)

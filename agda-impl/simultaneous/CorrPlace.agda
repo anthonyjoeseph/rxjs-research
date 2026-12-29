@@ -11,7 +11,6 @@ module simultaneous.CorrPlace where
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥-elim)
@@ -26,6 +25,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-or-≻)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableKit using (TR; M)
@@ -69,11 +69,9 @@ module Least {E : Set} (Q : Pos → E → Set) (Q? : ∀ k e → Dec (Q k e)) (x
   least : ∀ {k e} → (k , e) ∈ xs → Q k e → Low
   least {k} {e} m q = go xs k e m q (λ m′ _ → inj₁ m′) (λ i → i)
 
-least-tr : ∀ {E : Set} (t : Maybe (Tb.Listed E)) (Q : Pos → Ev E → Set) → (∀ k e → Dec (Q k e)) → ∀ {k e} → TR t k e → Q k e
+least-tr : ∀ {E : Set} (t : Table E) (Q : Pos → Ev E → Set) → (∀ k e → Dec (Q k e)) → ∀ {k e} → TR t k e → Q k e
          → Σ Pos λ m → Σ (Ev E) λ em → TR t m em × Q m em × (∀ {k′ e′} → TR t k′ e′ → Q k′ e′ → m ≼ k′)
-least-tr nothing _ _ (_ , () , _) _
-least-tr (just L) Q Q? (_ , refl , r) q with Least.least Q Q? (Tb.rows L) r q
-... | m , em , mm , qm , lo = m , em , (L , refl , mm) , qm , λ { (_ , refl , r′) q′ → lo r′ q′ }
+least-tr L Q Q? = Least.least Q Q? L
 
 -- Unpinned, of a given instant: decidable.
 InInst : ∀ {E : Set} → Pos → Pos → Ev E → Set
@@ -111,16 +109,15 @@ module _ where
       hd (pin _) _ _ = no (λ { (_ , here () , _) ; (c₀ , there m , pc , le) → nr (c₀ , m , pc , le) })
 
   -- An end of a listed table, at or before `c`, holding `P`.
-  endedP? : ∀ {X : Set} (m : Maybe (Tb.Listed X)) (P : Pos → Set) → (∀ k → Dec (P k)) → ∀ c
+  endedP? : ∀ {X : Set} (m : Table X) (P : Pos → Set) → (∀ k → Dec (P k)) → ∀ c
           → Dec (Σ Pos λ c₀ → (TR m c₀ end × P c₀) × c₀ ≼ c)
-  endedP? nothing  P P? c = no (λ { (_ , ((_ , () , _) , _) , _) })
-  endedP? (just L) P P? c with endRows? P P? (Tb.rows L) c
-  ... | yes (c₀ , m , pc , le) = yes (c₀ , ((L , refl , m) , pc) , le)
-  ... | no nr = no (λ { (c₀ , ((_ , refl , m) , pc) , le) → nr (c₀ , m , pc , le) })
+  endedP? L P P? c with endRows? P P? L c
+  ... | yes (c₀ , m , pc , le) = yes (c₀ , (m , pc) , le)
+  ... | no nr = no (λ { (c₀ , (m , pc) , le) → nr (c₀ , m , pc , le) })
 
 
 module PlaceBy {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late : Pos → Set)
-               (t : Maybe (Tb.Listed A)) (L* : EmissionSet (IE A)) where
+               (t : Table A) (L* : EmissionSet (IE A)) where
   Imaged : Pos → Ev A → Set
   Imaged k e = Σ (Ev (IE A)) λ e′ → L* (φ k) e′ × M e e′
 

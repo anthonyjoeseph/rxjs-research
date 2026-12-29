@@ -26,14 +26,13 @@ open import denotation.Laws.Worlds.Leaves using (empty-inv)
 open import denotation.Laws.Cut using (capprox; capprox-is; inv-capprox)
 open import denotation.Laws.Reads using (row-is)
 import denotation.Laws.Connect as Cn
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rejoin)
+open import quickcheck.Tabled using (Table; proper; rejoin)
 open import quickcheck.Tabled.Exact using (truncate-exact; rejoin-exact; proper-exact)
-open import quickcheck.Tabled.Exact.Base using (Exactly; sound; complete)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.ElabUndone using (EnvU; AUndone; ann-u; elab-undone)
 open import simultaneous.DenRows using (hot-out)
-open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
+open import simultaneous.Listing using (listC; listC-exact)
 open import simultaneous.TablePos using (_⊕ˡ_; Ren)
 open import simultaneous.TableDen using (admits-ix; HotD; hotD; hev; hin; DenOf; den; den-ex; den-ok; HotsAll; each; each-at;
   inside-by; inside-at; dnest; Admits; admits-at; admits-step; den-cons)
@@ -44,19 +43,15 @@ open import simultaneous.TableRows using (part-≺)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
 
 -- A connect's source's proper rows, cut by cut: what its hot lists.
-listEv : ∀ {Γ X} → ℕ → Obs Timeline Γ X → {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → ℕ → EmissionSet X
+listEv : ∀ {Γ X} → ℕ → Obs Timeline Γ X → {ρ : ℕ → All Table Γ} → DenOf ρ → Pos → ℕ → EmissionSet X
 listEv n o D c N = Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ]))
 
 -- A CONNECT'S HOT: its source listed under the connect's second label.
-listHot : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c → Admits D c
-        → HotD D (λ N → hotOf (proj₁ (listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]))))
-
-listHot {X = X} n o {ρ} u D c a =
+listHot : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) c → Admits D c
+        → HotD D (λ N → proper (listC (3 + N) n o (ρ N) (c ⊕ [ ix 1 ])))
+listHot {X = X} n o {ρ} D c a =
   hotD hv hx hl c a src-in
-    (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
-             sound (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
-    (λ N x → let ok = listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]) in
-             complete (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ ok))) (proj₂ (proj₂ ok))) x)
+    (λ N → sound (hp N)) (λ N → complete (hp N))
   where
     hv : ℕ → EmissionSet _
     hv = listEv n o D c
@@ -66,20 +61,22 @@ listHot {X = X} n o {ρ} u D c a =
     src-in N x = w-mono (λ hh → N , hh)
       (InvAt.world (inv-capprox (3 + N) n o (den D N) (den-ok D N) (c ⊕ [ ix 1 ]) (ok-step c (admits-at D a N))) (proj₁ x))
 
-    hx : ∀ N p → Exactly (rejoin p (hotOf (proj₁ (listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ]))))) (enter (ES.hot (hv N)) p)
-    hx N p = truncate-exact (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) (proj₁ (proj₂ (listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ])))))) p)
+    hp : ∀ N → Exact (proper (listC (3 + N) n o (ρ N) (c ⊕ [ ix 1 ]))) (hv N)
+    hp N = proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]))
+
+    hx : ∀ N p → Exact (rejoin p (proper (listC (3 + N) n o (ρ N) (c ⊕ [ ix 1 ])))) (enter (ES.hot (hv N)) p)
+    hx N p = truncate-exact (rejoin-exact (hp N) p)
 
     hl : ∀ N → Lawful (hv N)
     hl N = Cn.lawful {s = capprox (3 + N) n o (den D N)} {F = λ _ → Op.empty {X}} (inv-capprox (3 + N) n o (den D N) (den-ok D N)) (λ _ → empty-inv) c (admits-at D a N)
 
 -- Its body admissible where the connect is.
-admits-body : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
-            → Admits (den-cons (listHot n o u D c a)) (c ⊕ [ ix 0 ])
-
-admits-body {X = X} n o u D c a =
+admits-body : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ) c (a : Admits D c)
+            → Admits (den-cons (listHot n o D c a)) (c ⊕ [ ix 0 ])
+admits-body {X = X} n o D c a =
   ok-mono into (Cn.Apart.ok₀ σ∞ c (proj₁ a) σw) , here , each (λ i → inW (step (each-at (proj₂ a) i) plain-ix))
   where
-    hD = listHot n o u D c a
+    hD = listHot n o D c a
 
     σ∞ : EmissionSet X
     σ∞ h e = Σ ℕ λ N → hev hD N h e
@@ -96,21 +93,21 @@ admits-body {X = X} n o u D c a =
 -- the body, the child queued behind that blocker.  The child's lane,
 -- past the trigger's end, is admissible.
 opaque
-  admits-trig : ∀ {Γ} n {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c (a : Admits D c)
-              → Admits (den-cons (listHot n (empty {A = ⊤}) u D c a))
+  admits-trig : ∀ {Γ} n {ρ : ℕ → All Table Γ} (D : DenOf ρ) c (a : Admits D c)
+              → Admits (den-cons (listHot n (empty {A = ⊤}) D c a))
                        (c ⊕ˡ (ix 1 ∷ last ∷ sub (c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))
-  admits-trig n u D c a =
+  admits-trig n {ρ} D c a =
     ok-step (h ⊕ [ sub r ]) (ok-in (proj₁ ar) (join (inj₁ hh) here lt) (real-sub h rh (proj₁ (proj₁ ar)) (≺-trans {r} {h} {h ⊕ [ sub r ]} lt (≺-ext h [])))) ,
     inside-by (den-cons hD) (λ i → inW (step (inW (join (dnest (den-cons hD) i hh) (inside-at (den-cons hD) (proj₂ ar) i) lt)) plain-ix))
     where
-      hD : HotD D (λ N → hotOf (proj₁ (listC-ok (3 + N) n (empty {A = ⊤}) (u N) (c ⊕ [ ix 1 ]))))
-      hD = listHot n (empty {A = ⊤}) u D c a
+      hD : HotD D (λ N → proper (listC (3 + N) n (empty {A = ⊤}) (ρ N) (c ⊕ [ ix 1 ])))
+      hD = listHot n (empty {A = ⊤}) D c a
       r h : Pos
       r = c ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
       h = c ⊕ˡ (ix 1 ∷ last ∷ [])
 
       ar : Admits (den-cons hD) r
-      ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body n (empty {A = ⊤}) u D c a)))
+      ar = admits-ix (den-cons hD) 1 (admits-ix (den-cons hD) 0 (admits-step (den-cons hD) (admits-body n (empty {A = ⊤}) D c a)))
 
       rh : Real h
       rh = real-snoc (c ⊕ [ ix 1 ]) plain-last (real-snoc c plain-ix (proj₁ (proj₁ a)))
@@ -132,7 +129,7 @@ opaque
       hh = 0 , inj₁ (end , row)
 
 -- An elaborated connect's hot ends no lane, wherever its scope's hots end none.
-listHot-u : ∀ {Γ Δ X} n {ρι : Ren Γ Δ} (s : Obs Timeline Γ X) {ρ* : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) c a
-          → (∀ N → EnvU ρι (den D N)) → ∀ N → AUndone (ES.hot (hev (listHot n (annotate (elab ρι s)) u D c a) N))
-listHot-u n {ρι} s u D c a eu N p r with hot-out r
+listHot-u : ∀ {Γ Δ X} n {ρι : Ren Γ Δ} (s : Obs Timeline Γ X) {ρ* : ℕ → All Table Δ} (D : DenOf ρ*) c a
+          → (∀ N → EnvU ρι (den D N)) → ∀ N → AUndone (ES.hot (hev (listHot n (annotate (elab ρι s)) D c a) N))
+listHot-u n {ρι} s D c a eu N p r with hot-out r
 ... | _ , (x , _) , _ = ann-u (3 + N) n (elab ρι s) (den D N) (elab-undone (3 + N) n ρι s (den D N) (eu N)) (c ⊕ [ ix 1 ]) x

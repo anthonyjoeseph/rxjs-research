@@ -16,7 +16,6 @@ open import Data.List using (List; []; _∷_; _++_; [_]; length) renaming (map t
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻; ∈-map⁺; ∈-map⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; _<ᵇ_; _≤ᵇ_; z≤n; s≤s)
 open import Data.Nat.Properties
   using (<ᵇ⇒<; <⇒<ᵇ; ≤ᵇ⇒≤; ≤⇒≤ᵇ; ≮⇒≥; <⇒≱; ≤⇒≯; m≤n⇒m<n∨m≡n; +-suc; +-identityʳ; ≤-<-trans; ≤-refl; ≤-trans; n≤1+n; ≤-pred)
@@ -31,38 +30,31 @@ open import denotation.Position using (Pos; _<ᵖ_; ix; _⊕_)
 open import denotation.EmissionSet using (out; skip; end; EmissionSet; Den; After)
 open import denotation.Laws.Nth using (module Nths)
 import denotation.EmissionSet as Tb
-open import quickcheck.Tabled using (Row; Listed; rows; short; concatMap; mapM; anyᵇ; endBy; values; outerRow; _≼ᵇ_;
-  count; module BoundedL; module Order)
+open import quickcheck.Tabled using (Row; Table; concatMap; anyᵇ; endBy; outerRow; _≼ᵇ_; count; module BoundedL; module Order)
 open import quickcheck.Tabled.Exact.Base
-  using (Exact; Exactly; sound; complete; fromT; fromNot; offT; not-T; T-not; ∨-false; ∧-true; ∧-intro; off; or-of; or-right;
-  ≟-refl; ≟-true; any⁻; any⁺; any-off; all⁻; all⁺; single⁻; when⁻; when⁺; if⁻; if-t; if-f; cm⁻; cm⁺; bind⁻; mapM⁻; mapM⁺;
+  using (Exact; sound; complete; fromT; fromNot; offT; not-T; T-not; ∧-true; ∧-intro; off; or-of; or-right;
+  ≟-refl; ≟-true; any⁻; any⁺; all⁻; all⁺; single⁻; when⁻; when⁺; if⁻; if-t; if-f; cm⁻; cm⁺;
   values⁺; ends⁻; ends⁺; endBy→; →endBy; cnt-in; module OrderX)
 
-module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B)) (o : Listed A)
-  (eo : Exactly o t) (eln : ∀ {a s l} → ln a s ≡ just l → Exactly l (After (fD a) s))
-  (G : List (ℕ × Pos × A × List (Pos × Listed B)))
-  (eG : BoundedL.levels n ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G)
-  (u : short (BoundedL.boundedRows n ln o G) ≡ false)
+-- A lane `ln` starts is read by `read`; `eln` reads the ones the listing
+-- grew.
+module BoundedX {A B L : Set} (read : L → Table B) (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → L) (o : Table A)
+  (exo : Exact o t)
+  (eln : ∀ {j q a ss s l} → (j , q , a , ss) ∈ BoundedL.grown read n ln o → (s , l) ∈ ss → l ≡ ln a s → Exact (read l) (After (fD a) s))
   where
   open Tb.Bounded n fD t
     using (Kth; Starts; room; freed; queued; Ends; Sched; Sub; Queued; Done; JoinT; Lane; Indexed;
     val; step; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand)
   open Tb.Values t using (Nth)
   open Nths t using (nth-val; nth-at; nth-inj)
-  open BoundedL n ln o
-    using (vals; starts; Entry; laneAt; entry; laneEnds; entryEnds; endsOf; levels; done; laneRow; boundedRows)
+  open BoundedL read n ln o
+    using (vals; starts; Entry; entry; grown; laneEnds; entryEnds; endsOf; levels; done; laneRow; boundedRows)
     renaming (queued to queuedᵇ)
   open Order vals using (nths)
 
   private
-    exo : Exact o t
-    exo = eo (proj₁ (∨-false {short o} u))
-
-    uncut : ∀ {j q a ss s l} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → short l ≡ false
-    uncut {ss = ss} gm sm = any-off {xs = ss} (any-off {xs = G} (proj₂ (∨-false {short o} u)) gm) sm
-
-    exl : ∀ {j q a ss s l} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → ln a s ≡ just l → Exact l (After (fD a) s)
-    exl gm sm el = eln el (uncut gm sm)
+    G : List (ℕ × Entry)
+    G = grown
 
   open OrderX exo using (nth-s; nth-c; nth-cnt)
 
@@ -174,27 +166,19 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
   -- An entry of level `j`, read against the lanes before it.
   Fine : ℕ → Entry → Set
   Fine j (q , a , ss) = Nth j q a
-    × (∀ {s l} → (s , l) ∈ ss → Starts j q (Sched j) s × ln a s ≡ just l)
-    × (∀ {s} → Starts j q (Sched j) s → Σ (Listed B) λ l → (s , l) ∈ ss)
+    × (∀ {s l} → (s , l) ∈ ss → Starts j q (Sched j) s × l ≡ ln a s)
+    × (∀ {s} → Starts j q (Sched j) s → (s , ln a s) ∈ ss)
 
-  entry-ok : ∀ j {ess} → Lists ess (Sched j) → ∀ {q a e} → (q , a) ∈ nths j → entry j ess (q , a) ≡ just e
-    → Σ (List (Pos × Listed B)) λ ss → e ≡ (q , a , ss) × Fine j (q , a , ss)
-  entry-ok j {ess} L {q} {a} nm e with bind⁻ {m = mapM (laneAt a) (starts j q ess)} e
-  ... | (ss , ems , refl) = ss , refl , nth-s j nm , snd , cmp
+  entry-ok : ∀ j {ess} → Lists ess (Sched j) → ∀ {q a} → (q , a) ∈ nths j → Fine j (entry j ess (q , a))
+  entry-ok j {ess} L {q} {a} nm = nth-s j nm , snd , λ St → ∈-map⁺ (λ s → s , ln a s) (starts-c L St)
     where
-    snd : ∀ {s l} → (s , l) ∈ ss → Starts j q (Sched j) s × ln a s ≡ just l
-    snd m with mapM⁻ {xs = starts j q ess} ems m
-    ... | (s′ , sm , ez) with bind⁻ {m = ln a s′} ez
-    ... | (l′ , el , refl) = starts-s j q L sm , el
-
-    cmp : ∀ {s} → Starts j q (Sched j) s → Σ (Listed B) λ l → (s , l) ∈ ss
-    cmp {s} St with mapM⁺ {xs = starts j q ess} ems (starts-c L St)
-    ... | (y , ym , ey) with bind⁻ {m = ln a s} ey
-    ... | (l , el , refl) = l , ym
+    snd : ∀ {s l} → (s , l) ∈ mapL (λ s′ → s′ , ln a s′) (starts j q ess) → Starts j q (Sched j) s × l ≡ ln a s
+    snd m with ∈-map⁻ (λ s′ → s′ , ln a s′) m
+    ... | (s′ , sm , refl) = starts-s j q L sm , refl
 
   -- A level's listed ends are its lanes' ends.
   ends-ok : ∀ i gs → (∀ {e} → e ∈ gs → Fine i e × (i , e) ∈ G)
-    → (∀ {q a} → Nth i q a → Σ (List (Pos × Listed B)) λ ss → (q , a , ss) ∈ gs)
+    → (∀ {q a} → Nth i q a → Σ (List (Pos × L)) λ ss → (q , a , ss) ∈ gs)
     → (∀ {c} → c ∈ endsOf gs → Ends i (Sched i) c) × (∀ {c} → Ends i (Sched i) c → c ∈ endsOf gs)
   ends-ok i gs ok found = snd-e , cmp-e
     where
@@ -202,36 +186,36 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     snd-e m with cm⁻ {xs = gs} m
     ... | ((q , a , ss) , em , h) with cm⁻ {xs = ss} h
     ... | ((s , l) , sm , h′) with ok em
-    ... | ((N , snd , _) , gm) = let (St , el) = snd sm in q , a , s , N , St , sound (exl gm sm el) (ends⁻ h′)
+    ... | ((N , snd , _) , gm) = let (St , el) = snd sm in q , a , s , N , St , sound (eln gm sm el) (ends⁻ h′)
 
     cmp-e : ∀ {c} → Ends i (Sched i) c → c ∈ endsOf gs
     cmp-e (q , a , s , N , St , y) with found N
     ... | (ss , em) with ok em
-    ... | ((_ , snd , cmp) , gm) with cmp St
-    ... | (l , sm) = cm⁺ {f = entryEnds} {xs = gs} em (cm⁺ {f = laneEnds} {xs = ss} sm (ends⁺ (complete (exl gm sm (proj₂ (snd sm))) y)))
+    ... | ((_ , _ , cmp) , gm) = cm⁺ {f = entryEnds} {xs = gs} em (cm⁺ {f = laneEnds} {xs = ss} (cmp St) (ends⁺ (complete (eln gm (cmp St) refl) y)))
 
   ----------------------------------------------------------------------
   -- Every level
 
-  levels-ok : ∀ K i ess {G′} → levels K i ess (nths i) ≡ just G′ → (∀ {x} → x ∈ G′ → x ∈ G) → Lists ess (Sched i)
-    → (∀ {j e} → (j , e) ∈ G′ → Fine j e)
-    × (∀ {j q a} → i ≤ j → j < K + i → Nth j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G′)
-  levels-ok zero i ess refl sub L = (λ ()) , λ le lt N → ⊥-elim (≤⇒≯ le lt)
-  levels-ok (suc K) i ess e sub L with bind⁻ {m = mapM (entry i ess) (nths i)} e
-  ... | (gs , egs , e′) with bind⁻ {m = levels K (suc i) (endsOf gs ∷ ess) (nths (suc i))} e′
-  ... | (rest , erest , refl) = sound-l , complete-l
+  levels-ok : ∀ K i ess → (∀ {x} → x ∈ levels K i ess (nths i) → x ∈ G) → Lists ess (Sched i)
+    → (∀ {j e} → (j , e) ∈ levels K i ess (nths i) → Fine j e)
+    × (∀ {j q a} → i ≤ j → j < K + i → Nth j q a → Σ (List (Pos × L)) λ ss → (j , q , a , ss) ∈ levels K i ess (nths i))
+  levels-ok zero i ess sub Ls = (λ ()) , λ le lt N → ⊥-elim (≤⇒≯ le lt)
+  levels-ok (suc K) i ess sub Ls = sound-l , complete-l
     where
+    gs : List Entry
+    gs = mapL (entry i ess) (nths i)
+
+    rest : List (ℕ × Entry)
+    rest = levels K (suc i) (endsOf gs ∷ ess) (nths (suc i))
+
     good : ∀ {x} → x ∈ gs → Fine i x × (i , x) ∈ G
-    good m with mapM⁻ {xs = nths i} egs m
-    ... | ((q , a) , nm , ex) with entry-ok i L nm ex
-    ... | (ss , refl , fn) = fn , sub (∈-++⁺ˡ (∈-map⁺ (i ,_) m))
+    good m with ∈-map⁻ (entry i ess) m
+    ... | (_ , nm , refl) = entry-ok i Ls nm , sub (∈-++⁺ˡ (∈-map⁺ (i ,_) m))
 
-    found : ∀ {q a} → Nth i q a → Σ (List (Pos × Listed B)) λ ss → (q , a , ss) ∈ gs
-    found N with mapM⁺ {xs = nths i} egs (nth-c N)
-    ... | (x , xm , ex) with entry-ok i L (nth-c N) ex
-    ... | (ss , refl , _) = ss , xm
+    found : ∀ {q a} → Nth i q a → Σ (List (Pos × L)) λ ss → (q , a , ss) ∈ gs
+    found N = _ , ∈-map⁺ (entry i ess) (nth-c N)
 
-    ih = levels-ok K (suc i) (endsOf gs ∷ ess) erest (λ m → sub (∈-++⁺ʳ (mapL (i ,_) gs) m)) (ends-ok i gs good found , L)
+    ih = levels-ok K (suc i) (endsOf gs ∷ ess) (λ m → sub (∈-++⁺ʳ (mapL (i ,_) gs) m)) (ends-ok i gs good found , Ls)
 
     sound-l : ∀ {j x} → (j , x) ∈ mapL (i ,_) gs ++ rest → Fine j x
     sound-l m with ∈-++⁻ (mapL (i ,_) gs) m
@@ -240,27 +224,27 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     sound-l m | inj₂ h = proj₁ ih h
 
     complete-l : ∀ {j q a} → i ≤ j → j < suc K + i → Nth j q a
-      → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ mapL (i ,_) gs ++ rest
+      → Σ (List (Pos × L)) λ ss → (j , q , a , ss) ∈ mapL (i ,_) gs ++ rest
     complete-l {j} le lt N with m≤n⇒m<n∨m≡n le
     ... | inj₂ refl = let (ss , xm) = found N in ss , ∈-++⁺ˡ (∈-map⁺ (i ,_) xm)
     ... | inj₁ lt′ = let (ss , xm) = proj₂ ih lt′ (subst (λ x → j < x) (sym (+-suc K i)) lt) N in
       ss , ∈-++⁺ʳ (mapL (i ,_) gs) xm
 
   private
-    levG = levels-ok (length vals) 0 [] eG (λ m → m) tt
+    levG = levels-ok (length vals) 0 [] (λ m → m) tt
 
   fine-all : ∀ {j e} → (j , e) ∈ G → Fine j e
   fine-all = proj₁ levG
 
   -- Every value's level is listed.
-  found-all : ∀ {j q a} → Nth j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G
+  found-all : ∀ {j q a} → Nth j q a → Σ (List (Pos × L)) λ ss → (j , q , a , ss) ∈ G
   found-all N = proj₂ levG z≤n
     (subst (λ x → _ < x) (sym (+-identityʳ (length vals)))
       (≤-<-trans (nth-cnt N) (cnt-in (values⁺ (complete exo (nth-val N)))))) N
 
   private
-    sub-of : ∀ {j q a ss s l} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → Sub j q s a × Exact l (After (fD a) s)
-    sub-of gm sm = let (N , snd , _) = fine-all gm ; (St , el) = snd sm in (N , St) , exl gm sm el
+    sub-of : ∀ {j q a ss s l} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → Sub j q s a × Exact (read l) (After (fD a) s)
+    sub-of gm sm = let (N , snd , _) = fine-all gm ; (St , el) = snd sm in (N , St) , eln gm sm el
 
   ----------------------------------------------------------------------
   -- The tests
@@ -274,11 +258,11 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
 
     →queued : ∀ c → Queued c → queuedᵇ G c ≡ true
     →queued c (j , q , a , N , St) =
-      let (ss , gm) = found-all N ; (l , sm) = proj₂ (proj₂ (fine-all gm)) St in
+      let (ss , gm) = found-all N ; sm = proj₂ (proj₂ (fine-all gm)) St in
       any⁺ {xs = G} gm (any⁺ {xs = ss} sm (≟-refl (c ⊕ [ ix 1 ])))
 
     done→ : ∀ c → done G c ≡ true → Done c
-    done→ c e with ∧-true {endBy (rows o) c} e
+    done→ c e with ∧-true {endBy o c} e
     ... | (e₁ , e₂) = endBy→ exo {c} e₁ , λ x ix qc _ → lanes x ix qc
       where
       lanes : ∀ {q a} → t q (out a) → Indexed q → Tb._≺_ q c → Tb.Ended (Lane q a) c
@@ -292,7 +276,7 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     →done c ((c₀ , x , le) , lanes) = ∧-intro (→endBy exo {c₀} {c} x le) (all⁺ {xs = G} λ { {j , q , a , ss} gm →
       or-of (q <ᵖ c) λ qc →
       let (N , _ , cmp) = fine-all gm ; (c′ , (_ , s , (N′ , St) , y) , le′) = lanes (nth-val N) (_ , _ , N) (Equivalence.from T-≡ qc) (λ ())
-          (l , sm) = cmp (subst (λ i → Starts i q (Sched i) s) (nth-inj N′ N) St) in
+          sm = cmp (subst (λ i → Starts i q (Sched i) s) (nth-inj N′ N) St) in
       any⁺ {xs = ss} sm (→endBy (proj₂ (sub-of gm sm)) {c′} {c} y le′) })
 
   ----------------------------------------------------------------------
@@ -319,7 +303,7 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     ... | true  = lend (nth-val N) (j , a , N) (j , s , sb , y) (λ ()) nQ (done→ c dc)
     ... | false = lpass (nth-val N) (j , a , N) (j , s , sb , y) (λ ()) nQ (λ D → offT dc (Equivalence.from T-≡ (→done c D)))
 
-    outer-s : ∀ {r q e} → r ∈ rows o → (q , e) ∈ outerRow (done G) r → JoinT q e
+    outer-s : ∀ {r q e} → r ∈ o → (q , e) ∈ outerRow (done G) r → JoinT q e
     outer-s {k , out a} rm h with single⁻ h
     ... | refl = val (sound exo rm)
     outer-s {k , skip} rm h with single⁻ h
@@ -329,7 +313,7 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     outer-s {k , Tb.pin r} rm h with single⁻ h
     ... | refl = opin (sound exo rm)
 
-    lane-s : ∀ {j q a ss s l r k e} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → r ∈ rows l → (k , e) ≡ laneRow G r → JoinT k e
+    lane-s : ∀ {j q a ss s l r k e} → (j , q , a , ss) ∈ G → (s , l) ∈ ss → r ∈ read l → (k , e) ≡ laneRow G r → JoinT k e
     lane-s {j} {a = a} {s = s} {r = k′ , out b} gm sm rm refl = let (sb , ex) = sub-of gm sm in
       lane (nth-val (proj₁ sb)) (j , a , proj₁ sb) (j , s , sb , sound ex rm) (λ ()) tt
     lane-s {j} {a = a} {s = s} {r = k′ , skip}  gm sm rm refl = let (sb , ex) = sub-of gm sm in
@@ -352,24 +336,24 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
     lane-in {e = end}   () r
 
     -- A lane's row, under some schedule.
-    shown : ∀ {j q s a r} → Sub j q s a → (∀ {l} → Exact l (After (fD a) s) → r ∈ mapL (laneRow G) (rows l))
-      → r ∈ rows (boundedRows G)
+    shown : ∀ {j q s a r} → Sub j q s a → (∀ {l} → Exact (read l) (After (fD a) s) → r ∈ mapL (laneRow G) (read l))
+      → r ∈ boundedRows G
     shown (N , St) h =
-      let (ss , gm) = found-all N ; (l , sm) = proj₂ (proj₂ (fine-all gm)) St in
-      ∈-++⁺ʳ (concatMap (outerRow (done G)) (rows o)) (cm⁺ {xs = G} gm (cm⁺ {xs = ss} sm (h (proj₂ (sub-of gm sm)))))
+      let (ss , gm) = found-all N ; sm = proj₂ (proj₂ (fine-all gm)) St in
+      ∈-++⁺ʳ (concatMap (outerRow (done G)) o) (cm⁺ {xs = G} gm (cm⁺ {xs = ss} sm (h (proj₂ (sub-of gm sm)))))
 
     passing : ∀ c → ¬ Queued c → laneRow G (c , end) ≡ (c , (if done G c then end else skip))
     passing c nQ = if≡f {b = queuedᵇ G c} (off (queued→ c) nQ)
 
-  sound-b : ∀ {q e} → (q , e) ∈ rows (boundedRows G) → JoinT q e
-  sound-b m with ∈-++⁻ (concatMap (outerRow (done G)) (rows o)) m
-  ... | inj₁ h = let (r , rm , h′) = cm⁻ {xs = rows o} h in outer-s rm h′
+  sound-b : ∀ {q e} → (q , e) ∈ boundedRows G → JoinT q e
+  sound-b m with ∈-++⁻ (concatMap (outerRow (done G)) o) m
+  ... | inj₁ h = let (r , rm , h′) = cm⁻ {xs = o} h in outer-s rm h′
   ... | inj₂ h with cm⁻ {xs = G} h
   ... | ((j , q , a , ss) , gm , h′) with cm⁻ {xs = ss} h′
   ... | ((s , l) , sm , h″) with ∈-map⁻ (laneRow G) h″
   ... | (r , rm , eq) = lane-s gm sm rm eq
 
-  complete-b : ∀ {q e} → JoinT q e → (q , e) ∈ rows (boundedRows G)
+  complete-b : ∀ {q e} → JoinT q e → (q , e) ∈ boundedRows G
   complete-b (val x)          = ∈-++⁺ˡ (cm⁺ (complete exo x) (here refl))
   complete-b (step x)         = ∈-++⁺ˡ (cm⁺ (complete exo x) (here refl))
   complete-b (oend {c} x D)   = ∈-++⁺ˡ (cm⁺ (complete exo x) (outer-end {c} (→done c D)))
@@ -388,26 +372,25 @@ module BoundedX {A B : Set} (n : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln
   complete-b (rpass () _ _)
   complete-b (rhand () _)
 
-bounded-exact : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B)) (o : Listed A)
-  → Exactly o t → (∀ {a s l} → ln a s ≡ just l → Exactly l (After (fD a) s))
-  → ∀ {l} → BoundedL.listB k ln o ≡ just l → Exactly l (Tb.Bounded.JoinT k fD t)
-bounded-exact k fD t ln o eo eln e u with bind⁻ {m = BoundedL.levels k ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0)} e
-... | (G , eG , refl) = record { sound = sound-b ; complete = complete-b }
-  where open BoundedX k fD t ln o eo eln G eG u
+bounded-exact : ∀ {A B L} (read : L → Table B) (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → L) (o : Table A)
+  → Exact o t
+  → (∀ {j q a ss s l} → (j , q , a , ss) ∈ BoundedL.grown read k ln o → (s , l) ∈ ss → l ≡ ln a s → Exact (read l) (After (fD a) s))
+  → Exact (BoundedL.boundedRows read k ln o (BoundedL.grown read k ln o)) (Tb.Bounded.JoinT k fD t)
+bounded-exact read k fD t ln o eo eln = record { sound = sound-b ; complete = complete-b }
+  where open BoundedX read k fD t ln o eo eln
 
 -- THE LISTING'S LEVELS: each entry a value of its level with its lane at
 -- every start `Starts` allows and only there, and every value listed.
-LevelsFine : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B))
-  → List (ℕ × Pos × A × List (Pos × Listed B)) → Set
+LevelsFine : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Table B)
+  → List (ℕ × Pos × A × List (Pos × Table B)) → Set
 LevelsFine {A} {B} k fD t ln G =
     (∀ {j q a ss} → (j , q , a , ss) ∈ G → Tb.Values.Nth t j q a
-      × (∀ {s l} → (s , l) ∈ ss → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s × ln a s ≡ just l)
-      × (∀ {s} → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s → Σ (Listed B) λ l → (s , l) ∈ ss))
-  × (∀ {j q a} → Tb.Values.Nth t j q a → Σ (List (Pos × Listed B)) λ ss → (j , q , a , ss) ∈ G)
+      × (∀ {s l} → (s , l) ∈ ss → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s × l ≡ ln a s)
+      × (∀ {s} → Tb.Bounded.Starts k fD t j q (Tb.Bounded.Sched k fD t j) s → (s , ln a s) ∈ ss))
+  × (∀ {j q a} → Tb.Values.Nth t j q a → Σ (List (Pos × Table B)) λ ss → (j , q , a , ss) ∈ G)
 
-bounded-levels : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Maybe (Listed B)) (o : Listed A)
-  → Exactly o t → (∀ {a s l} → ln a s ≡ just l → Exactly l (After (fD a) s))
-  → ∀ {G} → BoundedL.levels k ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G
-  → short (BoundedL.boundedRows k ln o G) ≡ false → LevelsFine k fD t ln G
-bounded-levels k fD t ln o eo eln eG u = fine-all , found-all
-  where open BoundedX k fD t ln o eo eln _ eG u
+bounded-levels : ∀ {A B} (k : ℕ) (fD : A → Den B) (t : EmissionSet A) (ln : A → Pos → Table B) (o : Table A)
+  → Exact o t → (∀ a s → Exact (ln a s) (After (fD a) s))
+  → LevelsFine k fD t ln (BoundedL.grown (λ l → l) k ln o)
+bounded-levels k fD t ln o eo eln = fine-all , found-all
+  where open BoundedX (λ l → l) k fD t ln o eo (λ { {a = a} {s = s} _ _ refl → eln a s })

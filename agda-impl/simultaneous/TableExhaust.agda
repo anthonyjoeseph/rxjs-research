@@ -3,7 +3,8 @@
 -- THE EXHAUST'S CORE: its joiner and how it closes, for `simultaneous.TableJoin`.
 module simultaneous.TableExhaust where
 
-open import Data.List using ([_]; []; filter)
+open import simultaneous.ListTR using (self-exact)
+open import Data.List using ([_]; filter)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-map⁻; ∈-filter⁺; ∈-filter⁻)
 open import Data.Bool using (true; false)
@@ -11,7 +12,6 @@ import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 import Data.Maybe as M
-open import Data.Maybe using (Maybe; nothing; just)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; [_,_]′)
@@ -32,15 +32,16 @@ open import simultaneous.JoinLanes using (module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←; ex-run→; ex-run←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Corr; nl-ev)
-open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
+open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (done-dec)
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (Exact; values⁻; values⁺)
 open import quickcheck.Tabled.Exact.Exhaust using (module ExhaustRunX)
 
@@ -57,38 +58,36 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 -- AN EXHAUST'S RUN OVER LISTED TABLES IS DECIDED: each value's lane
 -- listed past its subscription, the run read off the listing
 -- (`ExhaustRunX`).
-module RunOn {X Y : Set} (O : Tb.Listed X) (L : X → Pos → Maybe (Tb.Listed Y)) where
+module RunOn {X Y : Set} (O : Table X) (L : X → Pos → Table Y) where
   Lane : X → Pos → ES.EmissionSet Y
   Lane a s = TR (L a s)
 
   Past : Pos → Tb.Row Y → Set
   Past s r = s ≺ proj₁ r
 
-  lst : Pos → Maybe (Tb.Listed Y) → Tb.Listed Y
-  lst s nothing  = [] Tb.⊣ false
-  lst s (just l) = filter (λ r → T? (s <ᵖ proj₁ r)) (Tb.rows l) Tb.⊣ false
+  lst : Pos → Table Y → Table Y
+  lst s = filter (λ r → T? (s <ᵖ proj₁ r))
 
-  lst-exact : ∀ s (mm : Maybe (Tb.Listed Y)) → Exact (lst s mm) (λ k e → TR mm k e × s ≺ k)
-  lst-exact s nothing  = record { sound = λ () ; complete = λ { ((_ , () , _) , _) } }
-  lst-exact s (just l) = record { sound = snd ; complete = cmp }
+  lst-exact : ∀ s (mm : Table Y) → Exact (lst s mm) (λ k e → TR mm k e × s ≺ k)
+  lst-exact s l = record { sound = snd ; complete = cmp }
     where
-      snd : ∀ {k e} → (k , e) ∈ Tb.rows (lst s (just l)) → TR (just l) k e × s ≺ k
-      snd r = (l , refl , proj₁ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = Tb.rows l} r)) , proj₂ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = Tb.rows l} r)
-      cmp : ∀ {k e} → TR (just l) k e × s ≺ k → (k , e) ∈ Tb.rows (lst s (just l))
-      cmp ((_ , refl , r) , lt) = ∈-filter⁺ (λ r′ → T? (s <ᵖ proj₁ r′)) r lt
+      snd : ∀ {k e} → (k , e) ∈ lst s l → TR l k e × s ≺ k
+      snd r = proj₁ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = l} r) , proj₂ (∈-filter⁻ (λ r′ → T? (s <ᵖ proj₁ r′)) {xs = l} r)
+      cmp : ∀ {k e} → TR l k e × s ≺ k → (k , e) ∈ lst s l
+      cmp (r , lt) = ∈-filter⁺ (λ r′ → T? (s <ᵖ proj₁ r′)) r lt
 
-  ls : L.List (Pos × X × Tb.Listed Y)
-  ls = L.map (λ v → proj₁ v , proj₂ v , lst (proj₁ v ⊕ [ ix 1 ]) (L (proj₂ v) (proj₁ v ⊕ [ ix 1 ]))) (Tb.values (Tb.rows O))
+  ls : L.List (Pos × X × Table Y)
+  ls = L.map (λ v → proj₁ v , proj₂ v , lst (proj₁ v ⊕ [ ix 1 ]) (L (proj₂ v) (proj₁ v ⊕ [ ix 1 ]))) (Tb.values O)
 
-  from-ls : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ Tb.values (Tb.rows O) × l ≡ lst (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ]))
+  from-ls : ∀ {q a l} → (q , a , l) ∈ ls → (q , a) ∈ Tb.values O × l ≡ lst (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ]))
   from-ls m = go (∈-map⁻ _ m)
     where
-      go : ∀ {q a l} → (Σ (Pos × X) λ v → v ∈ Tb.values (Tb.rows O) × (q , a , l) ≡ (proj₁ v , proj₂ v , lst (proj₁ v ⊕ [ ix 1 ]) (L (proj₂ v) (proj₁ v ⊕ [ ix 1 ]))))
-         → (q , a) ∈ Tb.values (Tb.rows O) × l ≡ lst (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ]))
+      go : ∀ {q a l} → (Σ (Pos × X) λ v → v ∈ Tb.values O × (q , a , l) ≡ (proj₁ v , proj₂ v , lst (proj₁ v ⊕ [ ix 1 ]) (L (proj₂ v) (proj₁ v ⊕ [ ix 1 ]))))
+         → (q , a) ∈ Tb.values O × l ≡ lst (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ]))
       go (_ , vm , refl) = vm , refl
 
-  exo : Exact O (TR (just O))
-  exo = record { sound = λ r → O , refl , r ; complete = λ { (_ , refl , r) → r } }
+  exo : Exact O (TR O)
+  exo = self-exact
 
   exl : ∀ {q a l} → (q , a , l) ∈ ls → Exact l (At Lane q a)
   exl {q} {a} m = go (proj₂ (from-ls m))
@@ -96,38 +95,34 @@ module RunOn {X Y : Set} (O : Tb.Listed X) (L : X → Pos → Maybe (Tb.Listed Y
       go : ∀ {l} → l ≡ lst (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ])) → Exact l (At Lane q a)
       go refl = lst-exact (q ⊕ [ ix 1 ]) (L a (q ⊕ [ ix 1 ]))
 
-  out-of : ∀ {q a l} → (q , a , l) ∈ ls → TR (just O) q (out a)
-  out-of m = O , refl , values⁻ (proj₁ (from-ls m))
+  out-of : ∀ {q a l} → (q , a , l) ∈ ls → TR O q (out a)
+  out-of m = values⁻ (proj₁ (from-ls m))
 
-  lane-of : ∀ {q a} → TR (just O) q (out a) → Σ (Tb.Listed Y) λ l → (q , a , l) ∈ ls
-  lane-of (_ , refl , r) = _ , ∈-map⁺ _ (values⁺ r)
+  lane-of : ∀ {q a} → TR O q (out a) → Σ (Table Y) λ l → (q , a , l) ∈ ls
+  lane-of r = _ , ∈-map⁺ _ (values⁺ r)
 
-  open ExhaustRunX Lane (TR (just O)) O ls exo exl out-of lane-of using (ran→; →ran)
+  open ExhaustRunX Lane (TR O) O ls exo exl out-of lane-of using (ran→; →ran)
   open Tb.ExhaustL.Ran O ls (Tb.ExhaustL.runs O ls) using (ranᵇ)
 
-  run? : ∀ q → Dec (ExhaustOn.Run (At Lane) (TR (just O)) q)
+  run? : ∀ q → Dec (ExhaustOn.Run (At Lane) (TR O) q)
   run? q = go (ranᵇ q) refl
     where
-      go : ∀ b → ranᵇ q ≡ b → Dec (ExhaustOn.Run (At Lane) (TR (just O)) q)
+      go : ∀ b → ranᵇ q ≡ b → Dec (ExhaustOn.Run (At Lane) (TR O) q)
       go true  e = yes (ran→ q e)
       go false e = no (λ R → no-tf (trans (sym (→ran q (proj₂ (cur-val R)) R)) e))
         where
           no-tf : true ≡ false → ⊥
           no-tf ()
 
-run-dec : ∀ {X Y : Set} (m : Maybe (Tb.Listed X)) (L : X → Pos → Maybe (Tb.Listed Y)) q
+run-dec : ∀ {X Y : Set} (m : Table X) (L : X → Pos → Table Y) q
         → Dec (ExhaustOn.Run (At (λ a s → TR (L a s))) (TR m) q)
-run-dec nothing  L q = no (λ R → none (proj₂ (cur-val R)))
-  where
-    none : ∀ {X : Set} {k e} → TR {X} nothing k e → ⊥
-    none (_ , () , _)
-run-dec (just O) L q = RunOn.run? O L q
+run-dec O L q = RunOn.run? O L q
 
 module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   ----------------------------------------------------------------------
   -- THE EXHAUST: every value's lane subscribed under its row, run only
@@ -135,9 +130,9 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- assembly over every lane, a lane running as its run says.
   module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
 
-    module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
+    module B = MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
 
     module XO  (N : ℕ) = ExhaustOn (At (λ a q → B.LM a q N)) (B.oM N)
     module XO* (N : ℕ) = ExhaustOn (At (λ a q → B.LM* a q N)) (B.oM* N)
@@ -167,8 +162,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- (`lane-end*`, `Corr.shown←`), and a lane's end orders against
     -- another value as its image does (`below`, `RestAt.twin`): the
     -- merge's facts, which no joiner field enters.
-    module PB = MergeSeats.PartsBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk B.mergeJ
-    module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk
+    module PB = MergeSeats.PartsBy n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk B.mergeJ
+    module PO = MergeSeats.PartsOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk
 
     -- A run's last value lies before the next value.
     ne-last : ∀ N {q₁ q q₂} → XO.Cur N q₁ q → q₁ ≺ q₂ → ¬ q₂ ≡ q
@@ -338,10 +333,10 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     exJ : B.Joiner
     exJ = record
       { op = exhaustᶠ ; Runs = XRun ; Off = λ _ _ _ → ⊥ ; Runs* = XRun* ; Off* = λ _ _ _ → ⊥
-      ; tr→ = λ {N} x → ex-tr→ n f s uρ p {N} x
-      ; tr← = λ {N} j → ex-tr← n f s uρ p {N} j
-      ; tr*→ = λ {N} y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-      ; tr*← = λ {N} j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+      ; tr→ = λ {N} x → ex-tr→ n f s {ρ} p {N} x
+      ; tr← = λ {N} j → ex-tr← n f s {ρ} p {N} j
+      ; tr*→ = λ {N} y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} y
+      ; tr*← = λ {N} j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} j
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
       ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
       ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }
@@ -350,18 +345,18 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- The exhaust's end, at its outer's end and at a lane's, the image's:
     -- no lane is cut off on either side.
-    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
+    module XD = MergeSeats.PartsOrd.DoneBy n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ())
 
-    exCl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) exJ
+    exCl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) exJ
     exCl = record
       { done-src = λ N {c} → XD.done-src N {c}
-      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c}
-      ; seats = λ { N (xo* , r* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ N xo* in q , a , xo , ea , es , (xo ,
-                  ex-run← n f s uρ p {N} (ex-runs← N xo (subst (XRun* N) eq (ex-run→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} r*))) , refl) } }
+      ; done-lane = λ N {q} {a} {c} → MergeSeats.PartsOrd.DoneBy.done-lane n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ (λ _ _ _ ()) (λ _ _ _ ()) N {q} {a} {c}
+      ; seats = λ { N (xo* , r* , refl) → let (q , a , xo , ea , es , eq) = JoinMerge.Base.plain-seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ N xo* in q , a , xo , ea , es , (xo ,
+                  ex-run← n f s {ρ} p {N} (ex-runs← N xo (subst (XRun* N) eq (ex-run→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} c₁ {N} r*))) , refl) } }
 
     -- Over an abstract record: the concrete one exhausts the heap.
-    exhaust-by = λ (Cl : JoinGenJoin.Closing.Closes n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) exJ) → JoinPlain.PlainBy.joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk exJ Cl
+    exhaust-by = λ (Cl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) exJ) → JoinPlain.PlainBy.joined n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk exJ Cl
 
   exhaust-joined : ∀ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-               → JoinGenJoin.Joined n f s ρ uρ ρι ρ* uρ* env p p* ad ad* exhaustᶠ Os
+               → JoinGenJoin.Joined n f s ρ ρι ρ* env p p* ad ad* exhaustᶠ Os
   exhaust-joined Os Ls al lk = ExhaustTab.exhaust-by Os Ls al lk (ExhaustTab.exCl Os Ls al lk)

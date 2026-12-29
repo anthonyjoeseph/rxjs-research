@@ -27,15 +27,13 @@ open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-split; ≼-trans)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊑-inside; here; inW; plain-ix; module InvAt)
 open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.CutAlike using (lvl-twin)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnOld using (module ConnOld)
 open import simultaneous.OwnRows using (Own)
 open import simultaneous.HotOff using (Lone; OffHot)
 open import simultaneous.HotReads using (InLane; fair-clears; module Reader; module Reading)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; lane-or-over)
 open import simultaneous.PosPinch using (pinch; pinch-put; pl-ahead; up-as; up-tw)
 open import simultaneous.Readings using (instantOf)
@@ -46,28 +44,27 @@ open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; free;
   good; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
 open import simultaneous.TableHot using (module ConnEnv)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊑-cmp;
-  ⊕ˡ-⊕)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊑-cmp; ⊕ˡ-⊕)
 
 -- What is abroad with a hot fewer.
-abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
+abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {N w w*}
           → Abroad Ψ (λ N′ → t N′ ∷ ρ N′) N w w* → Abroad (λ i → Ψ (there i)) ρ N w w*
 abroad-wk A = mkAbroad (λ i c e e* → fair-wk (makers A (there i) c e e*))
   (λ i c j {h} {x} {ys} {x*} {ys*} l e e* → fair-wk (readers A (there i) c (there j) {h} {x} {ys} {x*} {ys*} l e e*))
 
 module OldReads {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*)
-  {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) q) {Sp}
-  (al : Aligned (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
-  (lk : LinkedOn (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
-  (O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
+  {Sp₀} (Rs : ConnEnv.Src n s ρ ρι ρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*)
+  {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits (ConnEnv.D′ n s ρ ρι ρ* env p p* a a*) q) {Sp}
+  (al : Aligned (ConnEnv.Ψ′ n s ρ ρι ρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ ρι ρ* env p p* a a*) Sp q q*)
+  (lk : LinkedOn (ConnEnv.Ψ′ n s ρ ρι ρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ ρι ρ* env p p* a a*) Sp q q*)
+  (O : Out n′ (connected j) ρ ρι ρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ)
-  open ConnOld n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (SrcRows; kid-seen; sub-kids; put-seen; row-kids; lane-live; old-off)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk₀ using (LiveS; ψσ)
+  open ConnOld n s ρ ρι ρ* env p p* a a* Rs lk₀ using (SrcRows; kid-seen; sub-kids; put-seen; row-kids; lane-live; old-off)
 
   private
     R  = Out.rel O
@@ -85,7 +82,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
       ok₀ = lv-of lk N (here refl)
 
     Hidden : Pos → Pos → Set
-    Hidden = Hid (hotOf (σ N)) (Ψ′ Rs (here refl) N)
+    Hidden = Hid (proper (σ N)) (Ψ′ Rs (here refl) N)
 
     Own₁ : Pos → Set
     Own₁ = Own T₁ (Rel.Late R N)
@@ -96,8 +93,8 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   -- A source row over a reader's row is over the reader's subscription,
   -- or under it.
   src-under : ∀ {y e k e′} → T₁ y e → SrcRows N k e′ → k ⊑ y → (k ⊑ q × Σ (List Label) λ zs → y ≡ q ⊕ˡ zs) ⊎ q ⊑ k
-  src-under {y} {k = k} x r le with under-w (inW (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) le
-  ... | inj₂ (inj₂ (_ , _ , hh , le′ , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le′)
+  src-under {y} {k = k} x r le with under-w (inW (InvAt.world (tab-at n′ (connected j) (lw env) ad N) x)) le
+  ... | inj₂ (inj₂ (_ , _ , hh , le′ , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le′)
   ... | inj₂ (inj₁ here)                   = inj₂ (⊑-refl k)
   ... | inj₂ (inj₁ (inW w))                = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r) (w-mono (λ hh → N , inj₂ hh) w) (⊑-inside (⊑-refl k)))
   ... | inj₁ (zs , e) with ⊑-cmp {k} {q} {y} le (zs , e)
@@ -162,7 +159,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   put-fresh {y} t pt = mkFresh fr
     where
       fr : ∀ {Y} (i : Y ∈ A ∷ Γ) {k} → Live (Ψ′ Rs) ρ′ N i k → ¬ y ⊑ k
-      fr (there i)   (_ , r , _) = row-free n′ (connected j) uρ (lw env) ad N t i r
+      fr (there i)   (_ , r , _) = row-free n′ (connected j) (lw env) ad N t i r
       fr (here refl) {k} lv le =
         proj₁ (proj₂ (RestAt.put-ahead RO N (kid-seen N S lv (plain-ix {0}) (sub-kids N S (al (here refl) N) lv (plain-ix {0}))) t pt)) (⊑-trans le (⊑-snoc⁺ k))
 
@@ -175,11 +172,11 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
       OS : ∀ l l* → Seated (maps env) ρ N (y ⊕ [ l ]) (Rel.φ R N y ⊕ [ l* ])
       OS l l* = RestAt.own-seat RO N t un nl l [] l* []
 
-      off-old : ∀ {Y} (i : Y ∈ Γ) {k e′} → Rows (lookup (ρ N) i) k e′ → ¬ y ⊑ k
-      off-old i = row-free n′ (connected j) uρ (lw env) ad N t i
+      off-old : ∀ {Y} (i : Y ∈ Γ) {k e′} → TR (lookup (ρ N) i) k e′ → ¬ y ⊑ k
+      off-old i = row-free n′ (connected j) (lw env) ad N t i
 
       -- What its children lie in a lane of, it does.
-      kid-in : ∀ {Y} (i : Y ∈ Γ) {k e′} l → Rows (lookup (ρ N) i) k e′ → ∀ {x ys} → y ⊕ [ l ] ≡ k ⊕ˡ (sub x ∷ ys) → InLane k y
+      kid-in : ∀ {Y} (i : Y ∈ Γ) {k e′} l → TR (lookup (ρ N) i) k e′ → ∀ {x ys} → y ⊕ [ l ] ≡ k ⊕ˡ (sub x ∷ ys) → InLane k y
       kid-in i {k} l r {x} {ys} e₁ with lane-snoc y l {k} {x} {ys} e₁
       ... | inj₁ (refl , _) = ⊥-elim (off-old i r (⊑-refl y))
       ... | inj₂ (ys′ , e₂) = x , ys′ , e₂
@@ -218,7 +215,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
         ab (there i) {k} lv le =
           let (x , ys , e₁) = over (OS (ix 0) (ix 0)) i lv (⊑-trans le (⊑-snoc⁺ y)) in kid-in i (ix 0) (proj₁ (proj₂ lv)) {x} {ys} e₁
 
-        av : ∀ {Y} (i : Y ∈ A ∷ Γ) {k e′ v ys} zs → Rows (lookup (ρ′ N) i) k e′ → y ⊕ˡ zs ≡ k ⊕ˡ (sub v ∷ ys) → Live (Ψ′ Rs) ρ′ N i k
+        av : ∀ {Y} (i : Y ∈ A ∷ Γ) {k e′ v ys} zs → TR (lookup (ρ′ N) i) k e′ → y ⊕ˡ zs ≡ k ⊕ˡ (sub v ∷ ys) → Live (Ψ′ Rs) ρ′ N i k
         av (there i) {k} {_} {v} {ys} []       r e₁ = held (OS (ix 0) (ix 0)) i {k} {_} {v} {ys L.++ [ ix 0 ]} [] r (lane-dn {y} {k} {v} {ys} [ ix 0 ] e₁)
         av (there i) {k} {_} {v} {ys} (z ∷ zs) r e₁ = held (OS z (ix 0)) i {k} {_} {v} {ys} zs r e₁
         av (here refl) {k} {_} {v} {ys} zs r e₁ with lane-or-over y zs {k} {v} {ys} e₁

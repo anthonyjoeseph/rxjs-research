@@ -31,8 +31,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 import simultaneous.AnnRows as AnnRows
 import simultaneous.ReadRows as ReadRows
@@ -43,7 +42,6 @@ open import simultaneous.Cut using (hot-ex)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.LaneEnd using (corr-end)
 open import simultaneous.LaneEndSched using (emitAt)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; ext; module Elaborate)
 open import simultaneous.TableCorr using (OkAt; module Rel)
@@ -51,7 +49,7 @@ open import simultaneous.TableDen using (Admits; admits-ix; admits-step; tab-at;
 open import simultaneous.TableEnv using (EnvR; Heard; flat-ap; lw; lw*)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (annZs; endZs; end-false; reader*; module ConnEnv)
-open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ord-ext; ⊕-ˡ)
 open import simultaneous.TableRows using (RjRow)
@@ -71,11 +69,11 @@ Mute : ∀ {X : Set} → Ev X → Set
 Mute e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
 
 module ElabRead {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) n′ (q q* : Pos) where
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ReaderTab n s ρ uρ ρι ρ* uρ* env p p* a a* Rs n′ q q*
+  {Sp₀} (Rs : ConnEnv.Src n s ρ ρι ρ* env p p* a a* Sp₀) n′ (q q* : Pos) where
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open ReaderTab n s ρ ρι ρ* env p p* a a* Rs n′ q q*
 
   module Elab (ad* : Admits D*′ q*) (N : ℕ) where
 
@@ -83,23 +81,23 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
       ann : Obs Timeline Δ (AIE A)
       ann = annotate (elab ρι s)
 
-      module An = AnnRows.Ann n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N
-      module Rd = ReadRows.Read n′ (here refl) uρ*′ D*′ q* ad* N
+      module An = AnnRows.Ann n (elab ρι s) (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N
+      module Rd = ReadRows.Read n′ (here refl) D*′ q* ad* N
 
       AC : EmissionSet (AIE A)
       AC = Cut n ann ρ* (p* ⊕ [ ix 1 ]) N
 
       H* : EmissionSet (AIE A)
-      H* = Rows (hotOf (σ* N))
+      H* = TR (proper (σ* N))
 
       R* : Pos
       R* = reader* p*
 
       hot← : ∀ {k e} → AC k e → (∀ {c} → AC c end → k ≼ c) → H* k e
-      hot← x pr = complete (hot-ex n ann uρ* p* N) (x , pr)
+      hot← x pr = complete (hot-ex n ann ρ* p* N) (x , pr)
 
       hot→ : ∀ {k e} → H* k e → AC k e
-      hot→ m = proj₁ (sound (hot-ex n ann uρ* p* N) m)
+      hot→ m = proj₁ (sound (hot-ex n ann ρ* p* N) m)
 
       ad₂ : Admits (lw* env) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
       ad₂ = admits-ix (lw* env) 1 (admits-ix (lw* env) 1 a*)
@@ -116,7 +114,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
 
     -- One end.
     one-end : ∀ {w w′} → TR (S* N) w end → TR (S* N) w′ end → w ≡ w′
-    one-end = end-uniq (tab-at n (elab ρι s) uρ* (lw* env) ad₂ N)
+    one-end = end-uniq (tab-at n (elab ρι s) (lw* env) ad₂ N)
 
     private
       ann-ends : ∀ {w} → TR (S* N) w end → ∀ {c} → AC c end → annEnd w ≼ c
@@ -137,7 +135,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
                             (ord-ext {l} {w} [ sub R* ] [] (flat-ap R₀ {M = N} y yw lt) lt) (⊑-≼ {w} {annEnd w} (w⊑ w)))
 
       func* : ∀ {l e e′} → TR (S* N) l e → TR (S* N) l e′ → e ≡ e′
-      func* = tab-func n (elab ρι s) uρ* (lw* env) ad₂
+      func* = tab-func n (elab ρι s) (lw* env) ad₂
 
       mute-off : ∀ {l e′} → TR (S* N) l e′ → (∀ {x} → ¬ e′ ≡ out x) → outAt (S* N) l ≡ false
       mute-off {l} y ne = go (outAt (S* N) l) refl
@@ -232,7 +230,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
         go (Rd.r-end (late m _))  = let (w , yw , _) = end-at (hot→ m) in w , yw
 
     one-q : ∀ {c c′} → TR (Q N) c end → TR (Q N) c′ end → c ≡ c′
-    one-q = end-uniq (tab-at n′ (elab (ext ρι) (connected (here refl))) uρ*′ D*′ ad* N)
+    one-q = end-uniq (tab-at n′ (elab (ext ρι) (connected (here refl))) D*′ ad* N)
 
     -- EVERY READER ROW IS IN THE SUBSCRIPTION'S INSTANT, or a hot row's.
     q-inst : ∀ {m e} → TR (Q N) m e → instantOf m ≡ instantOf q* ⊎ Heard (ext ρι) ρ*′ N m
@@ -277,7 +275,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
     module _ ⦃ ok₀ : OkAt Sp₀ N ⦄ where
 
       -- The plain hot ended, the elaborated reader has.
-      hot-ends* : ∀ {h} → Rows (hotOf (σ N)) h end → Σ Pos λ c → TR (Q N) c end
+      hot-ends* : ∀ {h} → TR (proper (σ N)) h end → Σ Pos λ c → TR (Q N) c end
       hot-ends* {h} m with ≼-or-≻ (annEnd (Rel.φ R₀ N h)) q*
       ... | inj₁ le = _ , own-end (corr-end (Rel.corr R₀ N) (src-row N m)) le
       ... | inj₂ lt = _ , at-end (corr-end (Rel.corr R₀ N) (src-row N m)) lt
@@ -286,8 +284,8 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
       rd-ends* : ∀ {k} → TR (P N) k end → TR (Q N) (headOr (q* ⊕ [ last ]) (endsOf (Q N))) end
       rd-ends* x = let (_ , y) = hot-ends* (proj₂ (hot-end (rd-row x))) in head (endsOf (Q N)) (ends-tr (Q N)) (ends-in (Q N) y)
         where
-          hot-end : ∀ {k} → RjRow q (hotOf (σ N)) k end → Σ Pos λ h → Rows (hotOf (σ N)) h end
-          hot-end (inj₁ (h , e₀ , m , _ , _ , ee)) = h , subst (Rows (hotOf (σ N)) h) (unpin-end e₀ (sym ee)) m
+          hot-end : ∀ {k} → RjRow q (proper (σ N)) k end → Σ Pos λ h → TR (proper (σ N)) h end
+          hot-end (inj₁ (h , e₀ , m , _ , _ , ee)) = h , subst (TR (proper (σ N)) h) (unpin-end e₀ (sym ee)) m
           hot-end (inj₂ (h , m , _))               = h , m
 
           head : ∀ cs → (∀ {c} → c ∈ cs → TR (Q N) c end) → ∀ {c} → c ∈ cs → TR (Q N) (headOr (q* ⊕ [ last ]) cs) end

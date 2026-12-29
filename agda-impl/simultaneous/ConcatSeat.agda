@@ -46,10 +46,9 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; After; module Values)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Up using (up; up-⊕)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
+open import quickcheck.Tabled using (Table; values; afterL; module Order)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (module BoundedC; listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Tab; Order)
 open import simultaneous.TableDen using (tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Admits; Aligned)
@@ -69,36 +68,28 @@ open import simultaneous.LaneCorr using (module LaneCorr)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
 module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-
-  -- A listing's levels rise, read off its package with the listing a
-  -- variable: never the listing itself, which runs the program.
-  rising-pkg : ∀ K (ln : A → Pos → Maybe (Tb.Listed B)) {X : Tb.Listed A → Set} {Y : Tb.Listed A → List (ℕ × Pos × A × List (Pos × Tb.Listed B)) → Set}
-    (P : Σ (Tb.Listed A) λ o → Σ (List (ℕ × Pos × A × List (Pos × Tb.Listed B))) λ G
-           → X o × BoundedL.levels K ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G × Y o G)
-    → Rising (proj₁ (proj₂ P))
-  rising-pkg K ln (o , G , _ , eG , _) = proj₂ (LevelsRise.levels-rising K ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) eG)
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad*
 
   -- The bounded merge's entries at a cut: each value with its
   -- subscriptions, as the schedule starts them, level by level.
   opaque
-    entriesAt : ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
-    entriesAt k N = proj₁ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))
+    entriesAt : ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Table B))
+    entriesAt k N = BoundedC.grown k (λ a → listC (3 + N) n (f a) (ρ N)) (S N)
 
     ent-fine : ∀ k N → LevelsFine k (laneD (3 + N) n f (ρ N)) (TR (S N)) (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (entriesAt k N)
-    ent-fine k N = proj₂ (proj₂ (proj₂ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))))
+    ent-fine k N = bounded-entries (3 + N) n k f s (ρ N) p
 
     ent-rising : ∀ k N → Rising (entriesAt k N)
-    ent-rising k N = rising-pkg k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p)
+    ent-rising k N = proj₂ (LevelsRise.levels-rising k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (S N) (length (values (S N))) 0 [] (Order.nths (values (S N)) 0))
 
   module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
 
-    module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+    module LCo = LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
     -- The bounded joins at a cut, plain and elaborated.
     module CB  = CcJ k oM (λ a q → LM a q)
@@ -110,7 +101,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     oneBy N q a acc st true  = maybe′ (λ v → [ valRec N v ]) [] (valAtPos N q)
     oneBy N q a acc st false = maybe′ (λ w → [ queuedRec N (proj₁ w) (proj₂ w) a ]) [] (waitedOn acc (up st))
 
-    one : ∀ N → Pos → A → List (LaneRec N) → Pos × Tb.Listed B → List (LaneRec N)
+    one : ∀ N → Pos → A → List (LaneRec N) → Pos × Table B → List (LaneRec N)
     one N q a acc (st , _) = oneBy N q a acc st (does (st ≟ᵖ (q ⊕ [ ix 1 ])))
 
     -- Each entry's lanes, after those of the levels before, each tagged
@@ -180,7 +171,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         queued-sound N c (just _) (there ())
         queued-sound N c nothing  ()
 
-    one-sound : ∀ N {i q a ls acc R} {sl : Pos × Tb.Listed B} → oM N q (out a) → CB.BN.Starts N i q ls (proj₁ sl) → R ∈ one N q a acc sl
+    one-sound : ∀ N {i q a ls acc R} {sl : Pos × Table B} → oM N q (out a) → CB.BN.Starts N i q ls (proj₁ sl) → R ∈ one N q a acc sl
               → LaneRec.st R ≡ proj₁ sl × LaneRec.a R ≡ a
     one-sound N {q = q} {sl = s , _} xo sts m = oneBy-sound N (s ≟ᵖ (q ⊕ [ ix 1 ])) xo (SO.start-pos N sts) m
 
@@ -213,10 +204,10 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             SP = split pre (rising-before pre (subst Rising eq (ent-rising k N)) (subst (λ z → (proj₁ SE , proj₁ en , proj₁ (proj₂ en) , proj₁ fa) ∈ z) eq (proj₂ fa)) (proj₁ (proj₂ SE)))
             IH = seated F N {proj₁ SP} {post = proj₁ (proj₂ SP) ++ (j , q , a , ss) ∷ post}
                    (trans eq (trans (cong (_++ (j , q , a , ss) ∷ post) (proj₂ (proj₂ SP))) (++-assoc (proj₁ SP) _ ((j , q , a , ss) ∷ post))))
-                   (≤-trans (proj₁ (proj₂ SE)) (≤-pred lt)) (proj₂ sl′)
-            os = one-sound N {sl = _ , proj₁ sl′} (NT.nth-val N nth′) sts′ (proj₂ IH)
+                   (≤-trans (proj₁ (proj₂ SE)) (≤-pred lt)) sl′
+            os = one-sound N {sl = _ , afterL (λ a → listC (3 + N) n (f a) (ρ N)) (proj₁ (proj₂ en)) (proj₁ (proj₂ (proj₂ en)))} (NT.nth-val N nth′) sts′ (proj₂ IH)
             R∈ : proj₁ IH ∈ acc
-            R∈ = subst (λ z → proj₁ IH ∈ SR.recs N z []) (sym (proj₂ (proj₂ SP))) (SR.one-∈ N (proj₁ SP) {post = proj₁ (proj₂ SP)} (proj₂ sl′) (proj₂ IH))
+            R∈ = subst (λ z → proj₁ IH ∈ SR.recs N z []) (sym (proj₂ (proj₂ SP))) (SR.one-∈ N (proj₁ SP) {post = proj₁ (proj₂ SP)} sl′ (proj₂ IH))
             tc : TR (LaneRec.tab (proj₁ IH)) c end
             tc = subst₂ (λ w b → TR (Tab n (f b) ρ w N) c end) (sym (proj₁ os)) (sym (proj₂ os)) (proj₁ (proj₁ aft))
             Wt : Σ (Σ (LaneRec N) λ R → TR (LaneRec.tab R) (up s) end) λ w → waitedOn acc (up s) ≡ just w
@@ -234,12 +225,12 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A started lane's value has a tagged record.
     rec-of : ∀ N {i q a s′} → CB.BN.Sub N i q s′ a → Σ (LaneRec N) λ R → (q , R) ∈ SR.recsT N (entriesAt k N) []
     rec-of N {i} {q} (nth , sts) =
-      proj₁ R₀ , subst (λ es → (q , proj₁ R₀) ∈ SR.recsT N es []) (sym (proj₂ (proj₂ SP))) (SR.recsT-⁺ N (proj₁ SP) (proj₂ sl) (proj₂ R₀))
+      proj₁ R₀ , subst (λ es → (q , proj₁ R₀) ∈ SR.recsT N es []) (sym (proj₂ (proj₂ SP))) (SR.recsT-⁺ N (proj₁ SP) sl (proj₂ R₀))
       where
         fa = proj₂ (ent-fine k N) nth
         sl = proj₂ (proj₂ (proj₁ (ent-fine k N) (proj₂ fa))) sts
         SP = split (entriesAt k N) (proj₂ fa)
-        R₀ = seated (suc i) N (proj₂ (proj₂ SP)) ≤-refl (proj₂ sl)
+        R₀ = seated (suc i) N (proj₂ (proj₂ SP)) ≤-refl sl
 
     -- A tagged record is a scheduled lane's, subscribed at its start.
     rec-sub : ∀ N {q′ R′} → (q′ , R′) ∈ SR.recsT N (entriesAt k N) []
@@ -337,8 +328,8 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- EVERY SEAT IN A VALUE'S WORLD: a value's lane under its row's
     -- second child, a queued one under the end of the lane it waited on,
     -- in that lane's world; so no seat holds the source's rows.
-    module IO (N : ℕ) = InvAt (tab-at n s uρ (lw env) ad N)
-    module IR {N} (R : LaneRec N) = InvAt (tab-at n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) N)
+    module IO (N : ℕ) = InvAt (tab-at n s (lw env) ad N)
+    module IR {N} (R : LaneRec N) = InvAt (tab-at n (f (LaneRec.a R)) (lw env) (LaneRec.adm R) N)
 
     Hs : ℕ → Pos → Set
     Hs N = Hots (DenOf.den (lw env) N)
@@ -427,8 +418,8 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       okN : Ok (Hs N) p
       okN = admits-at (lw env) ad N
       fiN : ∀ a → InvD (Hs N) (CB.fD N a)
-      fiN a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (f a) (den-ex (lw env) N) (den-ok (lw env) N) (uρ N) s′ oks)
-      IoN = tab-at n s uρ (lw env) ad N
+      fiN a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (f a) (den-ex (lw env) N) (den-ok (lw env) N) s′ oks)
+      IoN = tab-at n s (lw env) ad N
 
       Lr = BoundedI.Lr okN k (CB.fD N) fiN IoN
       rel = λ {i i′ q s′ a q′ s₂ a′} → BoundedI.rel okN k (CB.fD N) fiN IoN {i} {i′} {q} {s′} {a} {q′} {s₂} {a′}
@@ -443,7 +434,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
       -- A lane's table row lies in its world.
       tw : ∀ {i q s₁ a y e} → CB.BN.Sub N i q s₁ a → TR (Tab n (f a) ρ s₁ N) y e → W (Hs N) s₁ y
-      tw {s₁ = s₁} {a} sb x = InvAt.world (LI sb) (ent (3 + N) n (f a) (uρ N) s₁ x)
+      tw {s₁ = s₁} {a} sb x = InvAt.world (LI sb) (ent x)
 
       -- The earlier lane's row, past its subscription, against the
       -- later's.
@@ -467,7 +458,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
            → TR (Tab n (f a) ρ s₁ N) y e → W (Hs N) s₂ y → ⊥
       late {s₁ = s₁} {a} {y = y} lt sb sb′ x w with rel lt sb sb′
       ... | BoundedI.apart xr xr′ ne rw rw′ = apart-lead xr′ xr (λ eq → ne (sym eq)) (inW (nest rw′ w)) (nest rw (tw sb x)) (⊑-refl y)
-      ... | BoundedI.queued-in ac _ v = InvAt.under (LI sb) (proj₁ ac) (ent (3 + N) n (f a) (uρ N) s₁ x) plain-ix (nest⁼ v (inW w)) (⊑-refl y)
+      ... | BoundedI.queued-in ac _ v = InvAt.under (LI sb) (proj₁ ac) (ent x) plain-ix (nest⁼ v (inW w)) (⊑-refl y)
 
     -- One level, one value.
     sub-fun-at : ∀ N {i j q q′ s s′ a a′} → j ≡ i → CB.BN.Sub N j q′ s′ a′ → CB.BN.Sub N i q s a → q′ ≡ q × a′ ≡ a × s′ ≡ s
@@ -475,7 +466,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A record lists a started lane's row past its subscription exactly
     -- when it is that lane's value's, whichever test reads the row.
-    held-by-c : ∀ N (h : Maybe (Tb.Listed B) → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
+    held-by-c : ∀ N (h : Table B → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
               → (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
               → ∀ {t} → t ∈ SR.recsT N (entriesAt k N) [] → h (LaneRec.tab (proj₂ t)) ≡ does (proj₁ t ≟ᵖ q)
     held-by-c N h {q} {a} {y} {e} hI hE xo (i , s′ , sb , _) x lt {q′ , R′} m = go (rec-sub N m) (q′ ≟ᵖ q)
@@ -484,7 +475,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         x′ : TR (Tab n (f a) ρ s′ N) y e
         x′ = subst₂ (λ w b → TR (Tab n (f b) ρ w N) y e) (proj₁ rc) (proj₂ rc) x
         aft : After (CB.fD N a) s′ y e
-        aft = ent (3 + N) n (f a) (uρ N) s′ x′ , subst (_≺ y) (proj₁ rc) lt
+        aft = ent x′ , subst (_≺ y) (proj₁ rc) lt
         go : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂)
            → (d : Dec (q′ ≡ q)) → h (LaneRec.tab R′) ≡ does d
         go (j , s₂ , a₂ , sb₂ , st≡ , a≡) (yes qq) =
@@ -500,7 +491,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             apart-c (tri> _ _ i<j) x₂ = Lanes.early N i<j sb sb₂ aft x₂
 
     -- The last record listing such a row is the lane's.
-    holds-c : ∀ N (h : Maybe (Tb.Listed B) → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
+    holds-c : ∀ N (h : Table B → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
             → (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
             → lastWith (λ R → h (LaneRec.tab R)) (Seats N) ≡ just (RCc N xo)
     holds-c N h {q} hI hE xo st@(i , s′ , sb , _) x lt =
@@ -549,7 +540,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           cx′ : TR (Tab n (f a) ρ s′ N) c end
           cx′ = subst₂ (λ w b → TR (Tab n (f b) ρ w N) c end) (proj₁ rc) (proj₂ rc) cx
           ac : After (CB.fD N a) s′ c end
-          ac = ent (3 + N) n (f a) (uρ N) s′ cx′ , subst (_≺ c) (proj₁ rc) (rc-after N xo cx)
+          ac = ent cx′ , subst (_≺ c) (proj₁ rc) (rc-after N xo cx)
           l : Lanes.Lr N a s′ (c ⊕ [ ix 0 ])
           l = BoundedI.lr-hand ac Q refl
           apart-c : ∀ {j q₂ s₂ a₂ e₂} → CB.BN.Sub N j q₂ s₂ a₂ → TR (Tab n (f a₂) ρ s₂ N) (c ⊕ [ ix 0 ]) e₂ → ⊥
@@ -560,7 +551,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               by (tri> _ _ i<j) sb₂′ x₂′ = Lanes.early-lr N i<j sb sb₂′ l x₂′
               by {q₂} {s₂} {a₂} {e₂} (tri≈ _ ji _) sb₂′ x₂′ =
                 InvAt.flat (Lanes.LI N sb) (proj₁ ac)
-                  (ent (3 + N) n (f a) (uρ N) s′ (subst₂ (λ w b → TR (Tab n (f b) ρ w N) (c ⊕ [ ix 0 ]) e₂) (proj₂ (proj₂ sf)) (proj₁ (proj₂ sf)) x₂′))
+                  (ent (subst₂ (λ w b → TR (Tab n (f b) ρ w N) (c ⊕ [ ix 0 ]) e₂) (proj₂ (proj₂ sf)) (proj₁ (proj₂ sf)) x₂′))
                 where
                   sf : q₂ ≡ q × a₂ ≡ a × s₂ ≡ s′
                   sf = sub-fun-at N ji sb₂′ sb

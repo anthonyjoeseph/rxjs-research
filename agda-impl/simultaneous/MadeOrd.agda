@@ -19,7 +19,6 @@ open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _<_; _≤_)
 open import Data.Nat.Properties using (<-cmp; <-irrefl; ≤-<-trans; <⇒≤; ≤-reflexive)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -38,7 +37,7 @@ open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import denotation.Laws.Instants using (instant-⊑)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
 open import simultaneous.ColdWalk using (tick-at)
 open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
@@ -49,10 +48,8 @@ open import simultaneous.TableEnv using (Rest; shown-un)
 open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext;
   mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes; cued;
   seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′; back)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
-  Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
-  ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed; Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*; ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -311,7 +308,7 @@ module Made (p p* : Pos) (cs : List Label) where
   ----------------------------------------------------------------------
   -- Seen at one cut
 
-  module Seen {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (lk : Linked p p*) (s : Seated Ψ ρ N p p*) where
+  module Seen {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (lk : Linked p p*) (s : Seated Ψ ρ N p p*) where
 
     Fr : Pos → Pos → Mode → Pos → Pos → Set₁
     Fr = Fair Ψ ρ N
@@ -346,7 +343,7 @@ module Made (p p* : Pos) (cs : List Label) where
     hid-aside i (r , _ , q) mk im = tw-as (sep-ord (sep-sym (cue-sep i (inj₂ (r , q)) mk im)) asRow)
 
     -- No hot row in a timer's step.
-    hot-off : ∀ {X} (i : X ∈ Γ) {h x e e* T l} → Rows (lookup (ρ N) i) h x → Mk e e* → ¬ instant h ≡ cascade T e l
+    hot-off : ∀ {X} (i : X ∈ Γ) {h x e e* T l} → TR (lookup (ρ N) i) h x → Mk e e* → ¬ instant h ≡ cascade T e l
     hot-off i {e* = e*} {T} {l} r mk q with cued s i r
     ... | _ , c = Sep.ne (cue-sep i {m = cascade T e* l ∙ []} c mk refl) (sym q)
 
@@ -431,8 +428,8 @@ module Made (p p* : Pos) (cs : List Label) where
         ro refl = mk-fair (view-at sees) (λ {a′} mk′ w → mk-row mk′ r (λ q → ≺-irrefl {a′} (subst (a′ ≺_) q w))) mk (past-tick e a)
 
     -- A ROW CUTS EVERY HOT IN SCOPE AS ITS IMAGE DOES.
-    rw-cut : (∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (Rows (lookup (ρ N) i)) p p*) → ∀ {k m} → Rw k m
-           → ∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (Rows (lookup (ρ N) i)) k m
+    rw-cut : (∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (TR (lookup (ρ N) i)) p p*) → ∀ {k m} → Rw k m
+           → ∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (TR (lookup (ρ N) i)) k m
     rw-cut al (now {l} zs refl sh) i = alike-r* (alike-l (al i) l (λ _ _ e → no-sub sh e)) zs
     rw-cut al (late l mk _ _ im) i = alike
       (λ x un nlt → sep-lvl (cue-sep i (inj₁ ((_ , x , un , nlt) , refl)) mk im))
@@ -455,7 +452,7 @@ module Made (p p* : Pos) (cs : List Label) where
 -- THE ORDER FACTS OF A LEAF: a record all of whose rows are such, none
 -- put, no row at what made another.
 
-leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p*} (cs : List Label) (R : Rel Sp P Q H H* p p*)
+leaf-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) {Sp} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {p p*} (cs : List Label) (R : Rel Sp P Q H H* p p*)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Unpinned e → ¬ Rel.Late R N k → Made.Rw p p* cs k (Rel.φ R N k))
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
   → (∀ N ⦃ _ : OkAt Sp N ⦄ {k y e e′ c c*} → TR (P N) k e → TR (P N) y e′ → Made.Mk p p* cs c c* → c ≺ k → ¬ y ≡ c)

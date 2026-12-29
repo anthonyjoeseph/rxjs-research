@@ -27,9 +27,8 @@ open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; ⊕-injʳ; plain-
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Cut using (inv-sub)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
@@ -69,28 +68,28 @@ put-not-end {l′ = l′} {w} (inj₂ a) b with ⊕-injʳ l′ w (trans (sym a) 
 ... | ()
 
 module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad*
 
   module Sched {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open ConcatSeat.Seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k
       using (module CB; module CB*; module NT; RCc; RTc; Started; LaneC; LaneC*; cc-rc-sub; rc-after; tab-of; ccPlain)
-    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (own-stE; behind-stE; end-src; rc-tag)
-    open ConcatChain.Chains n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-chain; cc-hand-one)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
-    module SP = SeatPoints.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
-    module Pt = SeatPoints.Over.Points n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
+    open ConcatRecs.Records n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k using (own-stE; behind-stE; end-src; rc-tag)
+    open ConcatChain.Chains n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k using (cc-chain; cc-hand-one)
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
+    module SP = SeatPoints.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk ccPlain
+    module Pt = SeatPoints.Over.Points n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk ccPlain
                   cc-chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → cc-hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
 
     lane* : A → Obs Timeline _ (IE B)
     lane* a = laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)
 
     val≺ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
-    val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk N xo x
+    val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk N xo x
 
     ----------------------------------------------------------------------
     -- A LANE'S RECORD AGAINST ITS SCHEDULE.
@@ -101,7 +100,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     etab-to : ∀ N (R : LaneRec N) {s₀ a₀ l e} → LaneRec.stE R ≡ s₀ → LaneRec.a R ≡ a₀ → TR (ETab R N) l e → LM* a₀ s₀ N l e × s₀ ≺ l
     etab-to N R refl refl y = y , world-after (InvAt.world I y) (InvAt.real I y)
-      where I = tab-at n (lane* (LaneRec.a R)) {ρ*c} uρ*c Dc (LaneRec.adm* R) N
+      where I = tab-at n (lane* (LaneRec.a R)) {ρ*c} Dc (LaneRec.adm* R) N
 
     etab-of : ∀ N (R : LaneRec N) {s₀ a₀ l e} → LaneRec.stE R ≡ s₀ → LaneRec.a R ≡ a₀ → LM* a₀ s₀ N l e → TR (ETab R N) l e
     etab-of N R refl refl y = y
@@ -151,7 +150,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           xo = NT.nth-val N nth
           a≡ = proj₂ (cc-rc-sub N xo (nth′ , sts))
           at : i′ ≡ i → CB.BN.Ends N i (CB.BN.Sched N i) c
-          at refl = q , a , s′ , nth , sts , ent (3 + N) n (f a) (uρ N) s′ (tab-to N (RCc N xo) (sym e) a≡ ty) , subst (_≺ c) (sym e) (rc-after N xo ty)
+          at refl = q , a , s′ , nth , sts , ent (tab-to N (RCc N xo) (sym e) a≡ ty) , subst (_≺ c) (sym e) (rc-after N xo ty)
 
       points : SM.Points k (CB.fD N) (oM N) (CB*.fD N) (oM* N)
       SM.Points.vm   points = val* N
@@ -176,7 +175,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       lanes-end : SM.LanesEnd k (CB.fD N) (oM N) (CB*.fD N) (oM* N) points
       SM.LanesEnd.lane→ lanes-end {i} {q} {s′} {s*} {a} {c} sb@(nth , _) se ((y , _) , lt) =
-        lφ R c , endat nth (st₀ , ty) refl , ent (3 + N) n (lane* a) (uρ*c N) s* (proj₁ y*) , proj₂ y*
+        lφ R c , endat nth (st₀ , ty) refl , ent (proj₁ y*) , proj₂ y*
         where
           xo = NT.nth-val N nth
           R = RCc N xo
@@ -246,14 +245,14 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         O* = oM* N
         ok* = admits-at Dc ad₁ N
         fi* : ∀ a → InvD _ (CB*.fD N a)
-        fi* a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (lane* a) (den-ex Dc N) (den-ok Dc N) (uρ*c N) s′ oks)
-        Io* = tab-at n eachS {ρ*c} uρ*c Dc ad₁ N
+        fi* a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (lane* a) (den-ex Dc N) (den-ok Dc N) s′ oks)
+        Io* = tab-at n eachS {ρ*c} Dc ad₁ N
 
       lane-off : ∀ {i q* s* a l e} → CB*.BN.Sub N i q* s* a → LM* a s* N l e → s* ≺ l → ∀ {e₀} → O* l e₀ → ⊥
       lane-off {s* = s*} {a} {l} sb y lt x with BoundedI.seat* ok* k (CB*.fD N) fi* Io* sb
       ... | BoundedI.seat′ _ _ _ nr rw =
         InvAt.under Io* (Nths*.nth-val nr) x plain-ix
-          (nest⁼ rw (inW (BoundedI.row-w ok* k (CB*.fD N) fi* Io* sb (ent (3 + N) n (lane* a) (uρ*c N) s* y , lt)))) (⊑-refl l)
+          (nest⁼ rw (inW (BoundedI.row-w ok* k (CB*.fD N) fi* Io* sb (ent y , lt)))) (⊑-refl l)
         where module Nths* = Nths O*
 
     -- So an elaborated lane's row is no value's image.

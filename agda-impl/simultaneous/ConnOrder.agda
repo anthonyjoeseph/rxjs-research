@@ -22,11 +22,10 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
 open import denotation.Laws.Worlds using (⊑-≼)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (proper)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
-open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ)
 open import simultaneous.TableDen using (AlignedAt)
 open import simultaneous.TableFair using (Parts)
@@ -49,11 +48,11 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 
   open ConnCx cx
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open Conn n s b ρ ρι ρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnRec cx using (ct-rel)
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (zs)
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk using (zs)
   open ConnPas cx using (RB; RR; zs*)
   open ConnCor cx using (OwnC; bodyC; echoC; own-c)
   open ConnRow cx
@@ -96,7 +95,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     qj* : ∀ {j e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → q* ≺ Rel.φ RS N j
     qj* {j} x un nl = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {Rel.φ RS N j} q11* (Rel.after-φ RS x un nl)
 
-    hotS : Alike (srcMap Rs N) (Rows (hotOf (σ N))) q q*
+    hotS : Alike (srcMap Rs N) (TR (proper (σ N))) q q*
     hotS = alike
       (λ {k} x un nl → lvl-sub* (cut srcS (src-row N x) un nl) (qj* (src-row N x) un nl) (zs N k))
       (λ { x (l , pr , _ , refl) → pl-sub* (cut-put srcS (src-row N x) pr)

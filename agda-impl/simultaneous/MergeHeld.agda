@@ -33,10 +33,8 @@ open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Worlds using (InvAt; inW; _⊑_; ⊑-refl; plain-ix; ⊕-injˡ; ⊕-injʳ; w-up; flat-under)
 open import denotation.Laws.JoinInv using (module Kids; ix10)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (Row; rows)
+open import quickcheck.Tabled using (Table; Row)
 open import quickcheck.Tabled.Exact.Base using (≟-true; any⁻; any⁺)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -97,15 +95,13 @@ false-if {false} _ = refl
 false-if {true}  h = ⊥-elim (h refl)
 
 -- A table holds a row at a position exactly when it lists one there.
-rowAt-I : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y e} → TR m y e → TabRows.rowAt m y ≡ true
-rowAt-I nothing   (_ , () , _)
-rowAt-I (just Lx) {y} (_ , refl , r) = any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} r (dec-true (y ≟ᵖ y) refl)
+rowAt-I : ∀ {X : Set} (m : Table X) {y e} → TR m y e → TabRows.rowAt m y ≡ true
+rowAt-I Lx {y} r = any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} r (dec-true (y ≟ᵖ y) refl)
 
-rowAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TabRows.rowAt m y ≡ true → Σ (Ev X) (TR m y)
-rowAt-E nothing ()
-rowAt-E (just Lx) {y} h with any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} {rows Lx} h
+rowAt-E : ∀ {X : Set} (m : Table X) {y} → TabRows.rowAt m y ≡ true → Σ (Ev X) (TR m y)
+rowAt-E Lx {y} h with any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} {Lx} h
 ... | (k , e) , m , hk with ≟-true {k} {y} hk
-...   | refl = e , Lx , refl , m
+...   | refl = e , m
 
 -- A position lies under its parent.
 up-⊑ : ∀ k → up k ⊑ k
@@ -120,10 +116,10 @@ up-⊑ (i ∙ ys) = go ys
 
 
 module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* public
+  open Flat n f s ρ ρι ρ* env p p* ad ad* public
 
   -- The share's reader and the lanes' flatMap begin in one instant.
   ic₁ : instantOf c₁ ≡ instantOf sp*
@@ -132,9 +128,9 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   private
     -- The source's laws at a cut, and a value's lane's.
-    module IO (N : ℕ) = InvAt (tab-at n s uρ (lw env) ad N)
-    module K (N : ℕ) = Kids (admits-at (lw env) ad N) (tab-at n s uρ (lw env) ad N)
-    module IL (N : ℕ) (v : ValAt N) = InvAt (tab-at n (f (ValAt.a v)) uρ (lw env) (admits-row n s uρ (lw env) ad (ValAt.row v)) N)
+    module IO (N : ℕ) = InvAt (tab-at n s (lw env) ad N)
+    module K (N : ℕ) = Kids (admits-at (lw env) ad N) (tab-at n s (lw env) ad N)
+    module IL (N : ℕ) (v : ValAt N) = InvAt (tab-at n (f (ValAt.a v)) (lw env) (admits-row n s (lw env) ad (ValAt.row v)) N)
 
   -- A value of the source among the listed ones.
   valsIn-∋ : ∀ (rs : List (Row A)) {q a} → (q , out a) ∈ rs
@@ -148,12 +144,8 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   valsIn-∋ ((_ , end) ∷ rs) (there m) = let (t , t∈ , e) = valsIn-∋ rs m in shiftV t , ∈-map⁺ shiftV t∈ , e
   valsIn-∋ ((_ , pin _) ∷ rs) (there m) = let (t , t∈ , e) = valsIn-∋ rs m in shiftV t , ∈-map⁺ shiftV t∈ , e
 
-  vals-∋′ : ∀ N m (eq : S N ≡ m) {q a} → TR m q (out a) → Σ (ValAt N) λ v → v ∈ valsOf N m eq × ValAt.q v ≡ q
-  vals-∋′ N nothing   eq (_ , () , _)
-  vals-∋′ N (just Lo) eq (_ , refl , r) = let (t , t∈ , e) = valsIn-∋ (rows Lo) r in toVal eq t , ∈-map⁺ (toVal eq) t∈ , e
-
   vals-∋ : ∀ N {q a} → TR (S N) q (out a) → Σ (ValAt N) λ v → v ∈ valsAt N × ValAt.q v ≡ q
-  vals-∋ N x = vals-∋′ N (S N) refl x
+  vals-∋ N x = let (t , t∈ , e) = valsIn-∋ (S N) x in toVal t , ∈-map⁺ toVal t∈ , e
 
   -- The source's value at a row is the one it lists last there.
   pick : ∀ N {q a} → TR (S N) q (out a) → Σ (ValAt N) λ v → valAtPos N q ≡ just v
@@ -164,7 +156,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     where
       go : Σ (ValAt N) (λ v → valAtPos N q ≡ just v) → Σ (TR (S N) q (out a)) λ x′ → valAtPos N q ≡ just (valAt q a x′)
       go (valAt q′ a′ r , e) with ≟-true {q′} {q} (lastWith-h (λ v′ → does (ValAt.q v′ ≟ᵖ q)) (valsAt N) e)
-      ... | refl with tab-func n s uρ (lw env) ad r xo
+      ... | refl with tab-func n s (lw env) ad r xo
       ...   | refl = r , e
 
   -- No lane's row lies at or above an outer row.
@@ -224,7 +216,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         trans (cong₂ (rowφ N k) (mg-unheld N x) (src-end-above N x))
           (if-f (false-if λ h →
             let (v , _ , hv) = any⁻ {p = λ v′ → does ((ValAt.q v′ ⊕ [ ix 0 ]) ≟ᵖ k)} {valsAt N} h
-            in flat-under (tab-at n s uρ (lw env) ad N) (ValAt.row v) x (subst ((ValAt.q v ⊕ [ ix 0 ]) ⊑_) (≟-true hv) (⊑-refl _))))
+            in flat-under (tab-at n s (lw env) ad N) (ValAt.row v) x (subst ((ValAt.q v ⊕ [ ix 0 ]) ⊑_) (≟-true hv) (⊑-refl _))))
 
       -- A value's marker's: its elaborated value's marker.
       mg-φ-mark : ∀ N {q a} → TR (S N) q (out a) → φ′ N (q ⊕ [ ix 0 ]) ≡ val* N q ⊕ [ ix 0 ]
@@ -264,7 +256,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     held-by : ∀ N {q a k e} → TR (S N) q (out a) → TR (Tab n (f a) ρ (q ⊕ [ ix 1 ]) N) k e
             → ∀ {v} → v ∈ valsAt N → rowAt (LaneRec.tab (valRec N v)) k ≡ does (ValAt.q v ≟ᵖ q)
     held-by N {q} {a} {k} xo y {valAt q′ a′ r} _ with q′ ≟ᵖ q
-    ... | yes refl = rowAt-I (Tab n (f a′) ρ (q ⊕ [ ix 1 ]) N) (subst (λ v → TR (Tab n (f v) ρ (q ⊕ [ ix 1 ]) N) k _) (out-inj (tab-func n s uρ (lw env) ad xo r)) y)
+    ... | yes refl = rowAt-I (Tab n (f a′) ρ (q ⊕ [ ix 1 ]) N) (subst (λ v → TR (Tab n (f v) ρ (q ⊕ [ ix 1 ]) N) k _) (out-inj (tab-func n s (lw env) ad xo r)) y)
     held-by N {q} {a} {k} xo y {valAt q′ a′ r} _ | no ne =
       false-if λ h → K.kids N r xo plain-ix plain-ix (λ eq → ne (⊕-injˡ q′ q eq))
                        (inW (IL.world N (valAt q′ a′ r) (proj₂ (rowAt-E (Tab n (f a′) ρ (q′ ⊕ [ ix 1 ]) N) h))))

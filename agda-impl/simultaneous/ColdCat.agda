@@ -31,15 +31,15 @@ open import denotation.Events using (Timeline; From; fixed; start)
 open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Den; Ended; Work; After; MapT; _≺_; _≼_; map-out; map-skip;
   map-pin; map-end; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-irrefl; ≺-absurd)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (Tag; val; cdone)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD; ent; cold-tr; map-tr; bounded-tr; Of1; Of2; o₀; o₁; oₑ; of1; of2)
 open import simultaneous.ColdOrder using (dn2; walk-end; walk-nopin; ≺-≢; ⊕1-inj; down; module Ord)
 open import simultaneous.ColdRows using (module At)
 
-module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
+module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Table Δ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀; sync)
   open Ord {A} P K m using (J; sync-or; sync-at; early; late; past; inP; C₀-in; lt01; lt0L; lt1L; lt11L; C0c₀)
 
@@ -97,10 +97,10 @@ module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
     L₀ = TR (listC K n (map val (cold (fixed m))) ρ c₀)
 
     l₀-to : ∀ {k e} → L₀ k e → MapT val (TR (listC K n (cold (fixed m)) ρ c₀)) k e
-    l₀-to = Equivalence.to (map-tr K n val (cold (fixed m)) uρ c₀)
+    l₀-to = Equivalence.to (map-tr K n val (cold (fixed m)) c₀)
 
     l₀-fr : ∀ {k e} → MapT val (TR (listC K n (cold (fixed m)) ρ c₀)) k e → L₀ k e
-    l₀-fr = Equivalence.from (map-tr K n val (cold (fixed m)) uρ c₀)
+    l₀-fr = Equivalence.from (map-tr K n val (cold (fixed m)) c₀)
 
     o1-to : ∀ {s k e} → TR (listC K n (of (cdone {A} ∷ [])) ρ s) k e → Of1 s (cdone {A}) k e
     o1-to {s} = Equivalence.to (of1 K n (cdone {A}) {ρ = ρ} s)
@@ -179,11 +179,11 @@ module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   private
     -- The cold's lane, subscribed at once.
     aft₀ : ∀ {k e} → L₀ k e → c₀ ≺ k → After (fD true) c₀ k e
-    aft₀ x lt = ent K n (map val (cold (fixed m))) uρ c₀ x , lt
+    aft₀ x lt = ent x , lt
 
     -- The tag's lane, wherever it starts.
     aft₁ : ∀ {s k e} → TR (listC K n (of (cdone {A} ∷ [])) ρ s) k e → s ≺ k → After (fD false) s k e
-    aft₁ {s} x lt = ent K n (of (cdone {A} ∷ [])) uρ s x , lt
+    aft₁ {s} x lt = ent x , lt
 
     st0 : ∀ {q s} → Starts 0 q [] s → s ≡ q ⊕ [ ix 1 ]
     st0 (room _)            = refl
@@ -420,5 +420,5 @@ module Cat {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   cat-fr (ka-p al)   = opass (o-fr oₑ) (λ D → let (_ , y , s) = out-end D in tf (trans (sym s) (al y)))
 
   cat-rows : ∀ {k e} → TR (listC K n catted ρ C₀) k e ⇔ CatRow k e
-  cat-rows = mk⇔ (λ x → cat-to (Equivalence.to (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) uρ C₀) x))
-                 (λ x → Equivalence.from (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) uρ C₀) (cat-fr x))
+  cat-rows = mk⇔ (λ x → cat-to (Equivalence.to (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) C₀) x))
+                 (λ x → Equivalence.from (bounded-tr K n 1 fC (of (true ∷ false ∷ [])) C₀) (cat-fr x))

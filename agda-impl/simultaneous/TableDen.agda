@@ -28,17 +28,15 @@ open import denotation.Laws using (inv-cons)
 open import denotation.Laws.Worlds using (InvEnv; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here; inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
 import denotation.Laws.Connect as Cn
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rejoin)
+open import quickcheck.Tabled using (Table; rejoin)
 open import quickcheck.Tabled.Exact using (EnvRel; _∷_)
 import quickcheck.Tabled.Exact as Ex
-open import quickcheck.Tabled.Exact.Base using (Exactly; sound)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
-open import simultaneous.ListTR using (tr-at)
+open import simultaneous.Listing using (listC; listC-exact)
 open import simultaneous.TableCorr using (OkAt; okAt)
 open import denotation.Laws.Ticks using (w-mono; ok-mono)
-open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TableKit using (TR)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
 open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
@@ -54,7 +52,7 @@ open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; a
 -- DEAD ROUTE: func and flat over an arbitrary aligned environment.  A hot
 --   row the alignment exempts may sit in the subscription's world, and the
 --   table then lists rows the invariant does not cover.
-record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
+record DenOf {Γ} (ρ : ℕ → All Table Γ) : Set₁ where
   constructor denOf
   field
     den    : ℕ → DenEnv Γ
@@ -63,9 +61,9 @@ record DenOf {Γ} (ρ : ℕ → All Tb.Listed Γ) : Set₁ where
     dlo    : ∀ {X : Set} → X ∈ Γ → Pos
     dH     : ∀ {X : Set} → X ∈ Γ → Pos → Set
     dnest    : ∀ {X : Set} (i : X ∈ Γ) {h} → (Σ ℕ λ N → Hots (den N) h) → dH i h ⊎ W (dH i) (dlo i) h
-    dfree    : ∀ {X : Set} (i : X ∈ Γ) {N h e w} → Rows (lookup (ρ N) i) h e → W⁼ (dH i) (dlo i) w → ¬ w ⊑ h
-    drow     : ∀ {X : Set} (i : X ∈ Γ) {N h e} → Rows (lookup (ρ N) i) h e → Hots (den N) h
-    dlist    : ∀ {N h} → Hots (den N) h → Σ Set λ X → Σ (X ∈ Γ) λ i → Σ (Ev X) λ e → Rows (lookup (ρ N) i) h e
+    dfree    : ∀ {X : Set} (i : X ∈ Γ) {N h e w} → TR (lookup (ρ N) i) h e → W⁼ (dH i) (dlo i) w → ¬ w ⊑ h
+    drow     : ∀ {X : Set} (i : X ∈ Γ) {N h e} → TR (lookup (ρ N) i) h e → Hots (den N) h
+    dlist    : ∀ {N h} → Hots (den N) h → Σ Set λ X → Σ (X ∈ Γ) λ i → Σ (Ev X) λ e → TR (lookup (ρ N) i) h e
 open DenOf public
 
 -- A world reached from one whose hot rows lie in another's lies in it.
@@ -111,7 +109,7 @@ mutual
   ...     | inj₂ (inj₂ (h′ , e′ , hh , ph , q)) = inj₂ (inj₂ (h′ , e′ , hh , ph , ⊑-trans q (⊑-snoc⁺ h)))
 
 -- Every cut's hot rows.
-HotsAll : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → Set
+HotsAll : ∀ {Γ} {ρ : ℕ → All Table Γ} → DenOf ρ → Pos → Set
 HotsAll D h = Σ ℕ λ N → Hots (den D N) h
 
 -- No hots: nothing listed, nothing to keep.
@@ -133,81 +131,80 @@ each {[]}    f = tt
 each {_ ∷ Γ} f = f (here refl) , each (λ i → f (there i))
 
 -- In the world of each hot's body.
-Inside : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → Set
+Inside : ∀ {Γ} {ρ : ℕ → All Table Γ} → DenOf ρ → Pos → Set
 Inside D p = Each (λ i → W⁼ (dH D i) (dlo D i) p)
 
 -- Its family named, for a scope whose `Each` has already unfolded.
-inside-by : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → (∀ {X : Set} (i : X ∈ Γ) → W⁼ (dH D i) (dlo D i) p) → Inside D p
+inside-by : ∀ {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → (∀ {X : Set} (i : X ∈ Γ) → W⁼ (dH D i) (dlo D i) p) → Inside D p
 inside-by D f = each f
 
-inside-at : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Inside D p → ∀ {X : Set} (i : X ∈ Γ) → W⁼ (dH D i) (dlo D i) p
+inside-at : ∀ {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → Inside D p → ∀ {X : Set} (i : X ∈ Γ) → W⁼ (dH D i) (dlo D i) p
 inside-at D f i = each-at f i
 
 -- ADMISSIBLE: reachable, and no cut's hot row in its world.  Every cut's
 -- at once, because a lane subscribed under a row of one cut is read at
 -- every cut, where that row's world may join other cuts' rows.  And in
 -- each hot's scope: in its connect's body's world.
-Admits : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} → DenOf ρ → Pos → Set
+Admits : ∀ {Γ} {ρ : ℕ → All Table Γ} → DenOf ρ → Pos → Set
 Admits D p = Ok (HotsAll D) p × Inside D p
 
-admits-at : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → ∀ N → Ok (Hots (den D N)) p
+admits-at : ∀ {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → Admits D p → ∀ N → Ok (Hots (den D N)) p
 admits-at D a N = ok-mono (λ hh → N , hh) (proj₁ a)
 
-admits-step : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} → Admits D p → Admits D (p ⊕ [ ix 1 ])
+admits-step : ∀ {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} → Admits D p → Admits D (p ⊕ [ ix 1 ])
 admits-step D {p} (o , fp) = ok-step p o , each (λ i → inW (step (each-at fp i) plain-ix))
 
-admits-ix : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {p} i → Admits D p → Admits D (p ⊕ [ ix i ])
+admits-ix : ∀ {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {p} i → Admits D p → Admits D (p ⊕ [ ix i ])
 admits-ix D {p} i ((r , dj) , fp) = (real-snoc p plain-ix r , λ hh w ins → dj hh (shrink w) ins) , each (λ j → inW (step (each-at fp j) plain-ix))
 
 -- A table listed at an admissible subscription keeps the invariant.
-tab-inv : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → InvEnv (Hots ρD) ρD → UncutEnv ρL
+tab-inv : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Table Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → InvEnv (Hots ρD) ρD
         → ∀ q → Ok (Hots ρD) q → InvAt (Hots ρD) q (TR (listC N n o ρL q))
-tab-inv N n o ex g u q ok with listC-ok N n o u q
-... | L , eq , uL = inv-sub (λ x → sound (listC-exact N n o ex q eq uL) (tr-at eq x)) (inv-capprox N n o _ g q ok)
+tab-inv N n o ex g q ok = inv-sub (sound (listC-exact N n o ex q)) (inv-capprox N n o _ g q ok)
 
-tab-at : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} → (∀ N → UncutEnv (ρ N)) → (D : DenOf ρ)
+tab-at : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} → (D : DenOf ρ)
        → ∀ {q} → Admits D q → ∀ N → InvAt (Hots (den D N)) q (TR (Tab n o ρ q N))
-tab-at n o u D {q} a N = tab-inv (3 + N) n o (den-ex D N) (den-ok D N) (u N) q (admits-at D a N)
+tab-at n o D {q} a N = tab-inv (3 + N) n o (den-ex D N) (den-ok D N) q (admits-at D a N)
 
 -- NO HOT ROW IN A ROW'S WORLD: a row listed at an admissible
 -- subscription lies in its world, which holds no hot row in scope.
-row-free : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} → (∀ N → UncutEnv (ρ N)) → (D : DenOf ρ)
-         → ∀ {q} → Admits D q → ∀ N {y e} → TR (Tab n o ρ q N) y e → ∀ {Y : Set} (i : Y ∈ Γ) {M h e′} → Rows (lookup (ρ M) i) h e′ → ¬ y ⊑ h
-row-free n o u D a N x i {M} r le = proj₂ (proj₁ a) (M , drow D i r) (w-mono (λ hh → N , hh) (InvAt.world (tab-at n o u D a N) x)) (⊑-inside le)
+row-free : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} → (D : DenOf ρ)
+         → ∀ {q} → Admits D q → ∀ N {y e} → TR (Tab n o ρ q N) y e → ∀ {Y : Set} (i : Y ∈ Γ) {M h e′} → TR (lookup (ρ M) i) h e′ → ¬ y ⊑ h
+row-free n o D a N x i {M} r le = proj₂ (proj₁ a) (M , drow D i r) (w-mono (λ hh → N , hh) (InvAt.world (tab-at n o D a N) x)) (⊑-inside le)
 
 -- One event at a position, none under another.
-tab-func : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} → (∀ N → UncutEnv (ρ N)) → (D : DenOf ρ)
+tab-func : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} → (D : DenOf ρ)
          → ∀ {q} → Admits D q → ∀ {N y e e′} → TR (Tab n o ρ q N) y e → TR (Tab n o ρ q N) y e′ → e ≡ e′
-tab-func n o u D a {N} = InvAt.func (tab-at n o u D a N)
+tab-func n o D a {N} = InvAt.func (tab-at n o D a N)
 
-tab-flat : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} → (∀ N → UncutEnv (ρ N)) → (D : DenOf ρ)
+tab-flat : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} → (D : DenOf ρ)
          → ∀ {q} → Admits D q → ∀ {N y e l ys e′} → TR (Tab n o ρ q N) y e → TR (Tab n o ρ q N) (y ⊕ (l ∷ ys)) e′ → ⊥
-tab-flat n o u D a {N} = InvAt.flat (tab-at n o u D a N)
+tab-flat n o D a {N} = InvAt.flat (tab-at n o D a N)
 
 -- A row of a table listed admissibly: admissible past its plain child.
-admits-row : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+admits-row : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ)
            → ∀ {q} → Admits D q → ∀ {N k e} → TR (Tab n o ρ q N) k e → Admits D (k ⊕ [ ix 1 ])
-admits-row n o u D {q} a {N} {k} x =
+admits-row n o D {q} a {N} {k} x =
   ok-step k (ok-in (proj₁ a) (w-mono (λ hh → N , hh) (InvAt.world I x)) (InvAt.real I x)) ,
   each (λ i → inW (step (inW (transfer (λ hh → dnest D i (N , hh)) (each-at (proj₂ a) i) (InvAt.world I x))) plain-ix))
-  where I = tab-at n o u D a N
+  where I = tab-at n o D a N
 
 -- A hot of the scope `D`, listed exactly off a lawful emission set: its
 -- source subscribed at `hat ⊕ [ ix 1 ]`, its rows in that world.
-record HotD {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {X : Set} (t : ℕ → Tb.Listed X) : Set₁ where
+record HotD {Γ} {ρ : ℕ → All Table Γ} (D : DenOf ρ) {X : Set} (t : ℕ → Table X) : Set₁ where
   constructor hotD
   field
     hev  : ℕ → EmissionSet X
-    hex  : ∀ N p → Exactly (rejoin p (t N)) (enter (ES.hot (hev N)) p)
+    hex  : ∀ N p → Exact (rejoin p (t N)) (enter (ES.hot (hev N)) p)
     hlaw : ∀ N → Lawful (hev N)
     hat  : Pos
     hadm : Admits D hat
     hin  : ∀ N {h e} → hev N h e → W (HotsAll D) (hat ⊕ [ ix 1 ]) h
-    hrow     : ∀ N {h e} → Rows (t N) h e → hev N h e
-    hlist    : ∀ N {h e} → hev N h e → Rows (t N) h e
+    hrow     : ∀ N {h e} → TR (t N) h e → hev N h e
+    hlist    : ∀ N {h e} → hev N h e → TR (t N) h e
 open HotD public
 
-den-cons : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} → HotD D t → DenOf (λ N → t N ∷ ρ N)
+den-cons : ∀ {Γ X} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {D : DenOf ρ} → HotD D t → DenOf (λ N → t N ∷ ρ N)
 den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
   denOf (λ N → ES.hot (hev h N) ∷ den D N) (λ N → hex h N ∷ den-ex D N) (λ N → inv-cons (hlaw h N) (den-ok D N))
     lo′ H′ dn df dr li
@@ -229,20 +226,20 @@ den-cons {Γ} {X} {t = t} {ρ = ρ} {D} h =
     dn (there i)   (N , inj₁ (e , x)) = inj₂ (transfer (dnest D i) (inW (step (each-at (proj₂ (hadm h)) i) plain-ix)) (hin h N x))
     dn (there i)   (N , inj₂ hh)      = dnest D i (N , hh)
 
-    df : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e w} → Rows (lookup (t N ∷ ρ N) i) k e → W⁼ (H′ i) (lo′ i) w → ¬ w ⊑ k
+    df : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e w} → TR (lookup (t N ∷ ρ N) i) k e → W⁼ (H′ i) (lo′ i) w → ¬ w ⊑ k
     df (here refl) {N} m w = Cn.Apart.body-leads σ∞ (hat h) (proj₁ (hadm h)) (λ (M , x) → hin h M x) w (inW (hin h N (hrow h N m)))
     df (there i)   = dfree D i
 
-    dr : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e} → Rows (lookup (t N ∷ ρ N) i) k e → Hots (ES.hot (hev h N) ∷ den D N) k
+    dr : ∀ {Y : Set} (i : Y ∈ X ∷ Γ) {N k e} → TR (lookup (t N ∷ ρ N) i) k e → Hots (ES.hot (hev h N) ∷ den D N) k
     dr (here refl) {N} {e = e} m = inj₁ (e , hrow h N m)
     dr (there i)   m = inj₂ (drow D i m)
 
-    li : ∀ {N k} → Hots (ES.hot (hev h N) ∷ den D N) k → Σ Set λ Y → Σ (Y ∈ X ∷ Γ) λ i → Σ (Ev Y) λ e → Rows (lookup (t N ∷ ρ N) i) k e
+    li : ∀ {N k} → Hots (ES.hot (hev h N) ∷ den D N) k → Σ Set λ Y → Σ (Y ∈ X ∷ Γ) λ i → Σ (Ev Y) λ e → TR (lookup (t N ∷ ρ N) i) k e
     li {N} (inj₁ (e , x)) = X , here refl , e , hlist h N x
     li {N} (inj₂ hh)      = let (Y , i , e , m) = dlist D {N} hh in Y , there i , e , m
 
 -- One hot more, a world no smaller.
-admits-wk : ∀ {Γ X} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {D : DenOf ρ} (h : HotD D t) {p} → Admits (den-cons h) p → Admits D p
+admits-wk : ∀ {Γ X} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {D : DenOf ρ} (h : HotD D t) {p} → Admits (den-cons h) p → Admits D p
 admits-wk h (o , fp) = ok-mono (λ { (N , hh) → N , inj₂ hh }) o , proj₂ fp
 
 ------------------------------------------------------------------------
@@ -253,16 +250,16 @@ Maps : List Set → Set₁
 Maps Γ = ∀ {X} → X ∈ Γ → ℕ → HotMap
 
 -- Two subscriptions cutting every hot in scope alike at a cut.
-AlignedAt : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set₁
-AlignedAt {Γ} Ψ ρ N q q* = ∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (Rows (lookup (ρ N) i)) q q*
+AlignedAt : ∀ {Γ} → Maps Γ → (ℕ → All Table Γ) → ℕ → Pos → Pos → Set₁
+AlignedAt {Γ} Ψ ρ N q q* = ∀ {X} (i : X ∈ Γ) → Alike (Ψ i N) (TR (lookup (ρ N) i)) q q*
 
 -- Every hot in scope related at a cut.
 HotsLive : ∀ {Γ} → Maps Γ → ℕ → Set₁
 HotsLive {Γ} Ψ N = ∀ {X} (i : X ∈ Γ) → live (Ψ i N)
 
 -- And at every cut a record speaks for.
-Aligned : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → (ℕ → Set) → Pos → Pos → Set₁
-Aligned {Γ} Ψ ρ Sp q q* = ∀ {X} (i : X ∈ Γ) N ⦃ _ : OkAt Sp N ⦄ → Alike (Ψ i N) (Rows (lookup (ρ N) i)) q q*
+Aligned : ∀ {Γ} → Maps Γ → (ℕ → All Table Γ) → (ℕ → Set) → Pos → Pos → Set₁
+Aligned {Γ} Ψ ρ Sp q q* = ∀ {X} (i : X ∈ Γ) N ⦃ _ : OkAt Sp N ⦄ → Alike (Ψ i N) (TR (lookup (ρ N) i)) q q*
 
 -- Aligned at one cut, a record speaking for that cut alone.
 at-only : ∀ {Γ} {Ψ : Maps Γ} {ρ N q q*} → AlignedAt Ψ ρ N q q* → Aligned Ψ ρ (_≡ N) q q*

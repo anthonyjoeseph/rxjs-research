@@ -11,15 +11,13 @@ open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
-open import Data.Maybe using (Maybe; just)
-open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (ℕ; _+_; s≤s)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; cong)
 
-open import Tree using (Obs; of; empty; connect)
+open import Tree using (Obs; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; out; at-out; on-out; _≺_; module Op; module Values; module Bounded)
@@ -28,10 +26,9 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Reads using (row-is)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (tr-in; tr-out; laneD)
 open import simultaneous.TableDen using (DenOf; Admits; den-ex)
@@ -42,10 +39,10 @@ open import simultaneous.OverStill using (Still; still)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (blockˢ; shareˢ)
 
 module ShareOver {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ) B) (fb : F true ≡ blockˢ)
-  {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where
+  {ρ : ℕ → All Table Θ} (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where
 
   private
-    module SS = Share n F fb u D c ac N
+    module SS = Share n F fb D c ac N
 
     K : ℕ
     K = 3 + N
@@ -65,10 +62,10 @@ module ShareOver {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷
 
     opaque
       o-in : ∀ {k e} → O k e → SS.Os k e
-      o-in x = row-is of-is (tr-in K n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S x)
+      o-in x = row-is of-is (tr-in K n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) SS.S x)
 
       cut-in : ∀ {k e} → SS.Os k e → O k e
-      cut-in x = tr-out K n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) (SS.u₁ N) SS.S (row-is (sym of-is) x)
+      cut-in x = tr-out K n (of (true ∷ false ∷ [])) (den-ex SS.D₁ N) SS.S (row-is (sym of-is) x)
 
     os-val : ∀ {q a} → SS.Os q (out a) → (q ≡ S0 × a ≡ true) ⊎ (q ≡ S1 × a ≡ false)
     os-val (at-out , _)                 = inj₁ (refl , refl)
@@ -85,7 +82,7 @@ module ShareOver {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷
     -- The blocker ends at one place only.
     e₀-uniq : ∀ {c′} → Bq.Ends 0 [] c′ → c′ ≡ SS.T′
     e₀-uniq (q , a , _ , Values.first x mn , Bq.room _ , ((xe , _) , _)) with os-val (o-in x)
-    ... | inj₁ (refl , refl) = end-uniq SS.Iblk (tr-in K n (F true) (den-ex SS.D₁ N) (SS.u₁ N) SS.bq xe) SS.blk-end
+    ... | inj₁ (refl , refl) = end-uniq SS.Iblk (tr-in K n (F true) (den-ex SS.D₁ N) SS.bq xe) SS.blk-end
     ... | inj₂ (refl , refl) = ⊥-elim (≺-irrefl {S0} (≺-≼-≺ {S0} {S1} {S0} SS.S01 (mn (cut-in SS.os₀))))
     e₀-uniq (_ , _ , _ , _ , Bq.freed () _ , _)
     e₀-uniq (_ , _ , _ , _ , Bq.queued () _ _ _ _ , _)
@@ -111,18 +108,10 @@ module ShareOver {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷
     concat-over (lane {a = true} {s = q} _ v)     = ⊥-elim (still K n (F true) (SS.ℓ₁ N) q blk-still v)
     concat-over {b} (lane {a = false} (i , sb) v) = subst (λ z → Over K n (F false) (SS.ℓ₁ N) z b) (sub-at sb) v
 
-    -- A listing is the one its totality finds.
-    the : ∀ {X : Set} {m : Maybe X} {l l′ : X} → m ≡ just l → m ≡ just l′ → l′ ≡ l
-    the e e′ = just-injective (trans (sym e′) e)
-
   -- THE SHARE'S: the child's, or its body's, reading the child.
   share-over : ∀ {Y} (g : Obs Timeline (B ∷ ⊤ ∷ Θ) Y) {b} → Over K n (shareˢ F g) (ρ N) c b
              → Over K n (F false) (SS.ℓ₁ N) SS.Xp b
-             ⊎ Over K n g (hotOf (proj₁ (listC-ok K n SS.Sh (SS.u₁ N) SS.S)) ∷ SS.ℓ₁ N) ((c ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) b
+             ⊎ Over K n g (proper (listC K n SS.Sh (SS.ℓ₁ N) SS.S) ∷ SS.ℓ₁ N) ((c ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) b
   share-over g (source ())
-  share-over g {b} (body eq v) with the eq (proj₁ (proj₂ (listC-ok K n (empty {A = ⊤}) (u N) SS.L₁)))
-  ... | refl = inner v
-    where
-      inner : Over K n (connect SS.Sh g) (SS.ℓ₁ N) (c ⊕ [ ix 0 ]) b → _
-      inner (source w)     = inj₁ (concat-over w)
-      inner (body {l} e w) = inj₂ (subst (λ z → Over K n g (hotOf z ∷ SS.ℓ₁ N) ((c ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) b) (sym (the e (proj₁ (proj₂ (listC-ok K n SS.Sh (SS.u₁ N) SS.S))))) w)
+  share-over g (body (source w)) = inj₁ (concat-over w)
+  share-over g (body (body w))   = inj₂ w

@@ -8,7 +8,6 @@ module simultaneous.BurstRest where
 open import Data.List using (List; []; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
 open import Data.Product using (_,_; proj₁)
@@ -22,7 +21,7 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import denotation.Simultaneity using (effect-tick)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
@@ -52,7 +51,7 @@ module _ (p p* : Pos) where
   closed (both at-last)   _ base        ck _ = ≺-irrefl {p ⊕ [ last ]} ck
   closed _ (both {a} _) (next mk h _)   _  q = <-irrefl (trans (sym (effect-tick p [ a ])) (cong tick q)) (≤-<-trans (proj₁ (mk-tick mk)) h)
 
-  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} (R : Rel Sp P Q H H* p p*)
+  burst-rest : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) {Sp} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} (R : Rel Sp P Q H H* p p*)
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → TR (P N) k e → Both k (Rel.φ R N k))
     → (∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → ¬ Rel.Put R N k l)
     → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ R
@@ -60,10 +59,10 @@ module _ (p p* : Pos) where
 
 -- THE `of`'S ORDER FACTS: each row a step of the subscription's burst,
 -- imaged at the same step.
-of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S*
+of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) p p* S S*
          → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* S S* {Sp})
 of-order xs v vals Ψ ρ p p* S S* = burst-rest p p* Ψ ρ (of-tab xs v vals p p* S S*)
-  (λ { _ (_ , refl , m) → rows m }) (λ _ ())
+  (λ { _ m → rows m }) (λ _ ())
   where
     rows : ∀ {k e} → (k , e) ∈ W p 0 xs → Both p p* k (p* ⊕ [ lastL k ])
     rows m with step p 0 xs m

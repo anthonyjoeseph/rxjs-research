@@ -9,12 +9,12 @@
 -- connect lies before it.
 module simultaneous.TableTake where
 
+open import simultaneous.ListTR using (self-exact)
 open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (find; lose)
 open import Data.List.Relation.Unary.Any using (any?)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_]′)
@@ -28,9 +28,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; bind; takeRows)
-open import quickcheck.Tabled.Exact.Base using (Exact)
+open import quickcheck.Tabled using (Table; takeRows)
 open import quickcheck.Tabled.Exact using (module TakeX)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; corr-≃; keys; in-keys)
@@ -43,31 +41,17 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 ------------------------------------------------------------------------
 -- A table's takeWhile
 
-Took : ∀ {X : Set} → Bool → (X → Bool) → Maybe (Tb.Listed X) → Maybe (Tb.Listed X)
-Took i keep m = bind m λ l → just (takeRows i keep l)
-
-ex-just : ∀ {X : Set} (L : Tb.Listed X) → Exact L (TR (just L))
-ex-just L = record { sound = λ r → L , refl , r ; complete = λ { (_ , refl , r) → r } }
+Took : ∀ {X : Set} → Bool → (X → Bool) → Table X → Table X
+Took = takeRows
 
 module _ {X : Set} (i : Bool) (keep : X → Bool) where
   open TakeWhile i keep using (TakeT; pass; fail; stop; step; tend; left)
 
-  private
-    none : ∀ {k e} → TakeT (TR {X} nothing) k e → ⊥
-    none (pass (_ , () , _) _ _)
-    none (fail (_ , () , _) _ _ _)
-    none (stop (_ , () , _) _ _)
-    none (step (_ , () , _) _)
-    none (tend (_ , () , _) _)
-    none (left (_ , () , _) _ _)
+  tr-take→ : ∀ (m : Table X) {k e} → TR (Took i keep m) k e → TakeT (TR m) k e
+  tr-take→ m = TakeX.sound-t i keep (TR m) m (self-exact {L = m})
 
-  tr-take→ : ∀ (m : Maybe (Tb.Listed X)) {k e} → TR (Took i keep m) k e → TakeT (TR m) k e
-  tr-take→ nothing (_ , () , _)
-  tr-take→ (just L) (_ , refl , r) = TakeX.sound-t i keep (TR (just L)) L (ex-just L) r
-
-  tr-take← : ∀ (m : Maybe (Tb.Listed X)) {k e} → TakeT (TR m) k e → TR (Took i keep m) k e
-  tr-take← nothing tk = ⊥-elim (none tk)
-  tr-take← (just L) tk = takeRows i keep L , refl , TakeX.complete-t i keep (TR (just L)) L (ex-just L) tk
+  tr-take← : ∀ (m : Table X) {k e} → TakeT (TR m) k e → TR (Took i keep m) k e
+  tr-take← m = TakeX.complete-t i keep (TR m) m (self-exact {L = m})
 
   -- A take's row lies at or under its child's.
   take-row : ∀ {t : EmissionSet X} {k e} → TakeT t k e → Σ Pos λ y → Σ (Ev X) λ e₀ → t y e₀ × y ≼ k
@@ -108,26 +92,24 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
     at? w (y , end)   = no λ { (_ , _ , () , _) }
     at? w (y , pin _) = no λ { (_ , _ , () , _) }
 
-  failed? : ∀ (m : Maybe (Tb.Listed X)) w → Dec (TakeWhile.Failed i keep (TR m) w)
-  failed? nothing w = no λ { (_ , _ , (_ , () , _) , _) }
-  failed? (just L) w with any? (bad? w) (rows L)
+  failed? : ∀ (m : Table X) w → Dec (TakeWhile.Failed i keep (TR m) w)
+  failed? L w with any? (bad? w) L
   ... | yes h with find h
-  ...   | (q , _) , mem , (a , refl , nk , lt) = yes (q , a , (L , refl , mem) , nk , lt)
-  failed? (just L) w | no n = no λ { (q , a , (_ , refl , mem) , nk , lt) → n (lose mem (a , refl , nk , lt)) }
+  ...   | (q , _) , mem , (a , refl , nk , lt) = yes (q , a , mem , nk , lt)
+  failed? L w | no n = no λ { (q , a , mem , nk , lt) → n (lose mem (a , refl , nk , lt)) }
 
-  UnderAt : Maybe (Tb.Listed X) → Pos → Set
+  UnderAt : Table X → Pos → Set
   UnderAt m w = Σ Pos λ y → Σ X λ a → Σ Label λ l → TR m y (out a) × T (not (keep a)) × Lab l × w ≡ y ⊕ [ l ]
 
-  under? : ∀ (m : Maybe (Tb.Listed X)) w → Dec (UnderAt m w)
-  under? nothing w = no λ { (_ , _ , _ , (_ , () , _) , _) }
-  under? (just L) w with any? (at? w) (rows L)
+  under? : ∀ (m : Table X) w → Dec (UnderAt m w)
+  under? L w with any? (at? w) L
   ... | yes h with find h
-  ...   | (y , _) , mem , (a , l , refl , nk , lb , eq) = yes (y , a , l , (L , refl , mem) , nk , lb , eq)
-  under? (just L) w | no n = no λ { (y , a , l , (_ , refl , mem) , nk , lb , eq) → n (lose mem (a , l , refl , nk , lb , eq)) }
+  ...   | (y , _) , mem , (a , l , refl , nk , lb , eq) = yes (y , a , l , mem , nk , lb , eq)
+  under? L w | no n = no λ { (y , a , l , mem , nk , lb , eq) → n (lose mem (a , l , refl , nk , lb , eq)) }
 
   -- THE TAKE'S MAP: the child's, but under a failing value, which goes
   -- under its image.
-  moved : (Pos → Pos) → Maybe (Tb.Listed X) → Pos → Pos
+  moved : (Pos → Pos) → Table X → Pos → Pos
   moved φ m w with under? m w
   ... | yes (y , _ , l , _) = φ y ⊕ [ l ]
   ... | no _ = φ w
@@ -147,17 +129,17 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
 -- The record
 
 -- Its rows, their map and where each comes from.
-module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp}
+module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp}
   (R : Rel Sp P Q H H* s s*) where
 
   module R = Rel R
   module Tp = Take i q
   module Te = Take i (passes q)
 
-  P′ : ℕ → Maybe (Tb.Listed A)
+  P′ : ℕ → Table A
   P′ N = Took i q (P N)
 
-  Q′ : ℕ → Maybe (Tb.Listed (IE A))
+  Q′ : ℕ → Table (IE A)
   Q′ N = Took i (passes q) (Q N)
 
   run : ∀ N → Run (TR (P N))
@@ -191,7 +173,7 @@ module TakeRows {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Lis
   from* : ∀ {N k e} → TR (Q′ N) k e → K₀.UU N k e
   from* {N} = tr-take→ i (passes q) (Q N)
 
-module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp}
+module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {s s* : Pos} {Sp}
   (R : Rel Sp P Q H H* s s*) where
 
   open TakeRows i q R
@@ -217,8 +199,8 @@ module TakeTab {A : Set} (i : Bool) (q : A → Bool) {P : ℕ → Maybe (Tb.List
     { φ = φ′ ; Put = K₀.Put′ ; Late = K₀.Late′ ; Hd = R.Hd ; corr = corr ; side = S ; side* = S* ; over = λ N → R.over N ; after-φ = after-φ }
 
 -- A take's cuts.
-Taken : ∀ {X : Set} → Bool → (X → Bool) → (ℕ → Maybe (Tb.Listed X)) → ℕ → Maybe (Tb.Listed X)
-Taken i q P N = bind (P N) λ l → just (takeRows i q l)
+Taken : ∀ {X : Set} → Bool → (X → Bool) → (ℕ → Table X) → ℕ → Table X
+Taken i q P N = takeRows i q (P N)
 
 -- Kept folded: a consumer needs only its type, and unfolding the record
 -- in a conversion costs the whole table.

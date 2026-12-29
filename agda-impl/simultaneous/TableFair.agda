@@ -15,7 +15,6 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -27,29 +26,28 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-cmp; ⊑-trans; ⊑-≼; ⊑-snoc⁺)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.PosDown using (Aside; as-ext; lane-dn; lane-or-over; tw-ah; tw-bh)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (HotsLive; Maps)
-open import simultaneous.TableKit using (Rows; TR)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (HotMap; Mode; asRow; asRead; asPut; asRoot; inst-ˡ; Linked; Order; _⊕ˡ_; lane-inj; late; linked-l*;
-  linked-r*; ord-down; twin-ext; ⊑-⊕ˡ; ψ; π; ⊕ˡ-++; ≺-ˡ)
+open import simultaneous.TablePos using (HotMap; Mode; asRow; asRead; asPut; asRoot; inst-ˡ; Linked; Order; _⊕ˡ_; lane-inj; late; linked-l*; linked-r*; ord-down; twin-ext; ⊑-⊕ˡ; ψ; π; ⊕ˡ-++; ≺-ˡ)
 open import simultaneous.OwnRows using (Own)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- A hot's rows that carry an image at a cut.
-Live : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Set
-Live Ψ ρ N i = Own (Rows (lookup (ρ N) i)) (late (Ψ i N))
+Live : ∀ {Γ X} → Maps Γ → (ℕ → All Table Γ) → ℕ → X ∈ Γ → Pos → Set
+Live Ψ ρ N i = Own (TR (lookup (ρ N) i)) (late (Ψ i N))
 
 -- A hot's row that carries none, where it is put.
-Hid : ∀ {X : Set} → Tb.Listed X → HotMap → Pos → Pos → Set
-Hid L h k l = Σ _ (Rows L k) × ¬ Own (Rows L) (late h) k × π h k l
+Hid : ∀ {X : Set} → Table X → HotMap → Pos → Pos → Set
+Hid L h k l = Σ _ (TR L k) × ¬ Own (TR L) (late h) k × π h k l
 
 -- Leading no hot row.
-record Fresh {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (w : Pos) : Set₁ where
+record Fresh {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (w : Pos) : Set₁ where
   constructor mkFresh
   field leads : ∀ {X} (i : X ∈ Γ) {h} → Live Ψ ρ N i h → ¬ w ⊑ h
 open Fresh public
@@ -58,7 +56,7 @@ open Fresh public
 -- row it lies in a lane of; so a row leads no hot row (`clears-lead`).
 -- And a row, against each hot row that is put and not shown: no lane
 -- hangs off one, and nothing else tells where it is put.
-record Clears {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (b : Mode) (u u* : Pos) : Set₁ where
+record Clears {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (b : Mode) (u u* : Pos) : Set₁ where
   constructor mkClears
   field
     puts  : b ≡ asRow → ∀ {X} (i : X ∈ Γ) {h m} → Hid (lookup (ρ N) i) (Ψ i N) h m → Aside h m u u*
@@ -67,7 +65,7 @@ record Clears {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (b :
 open Clears public
 
 -- Under each lane's image where it is under the lane.
-record Lanes {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (u u* : Pos) : Set₁ where
+record Lanes {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (u u* : Pos) : Set₁ where
   constructor mkLanes
   field under : ∀ {X} (i : X ∈ Γ) {h x ys} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys)
               → Σ Pos λ x* → Σ (List Label) λ ys* → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*)
@@ -84,7 +82,7 @@ open Lanes public
 --
 -- REFUTED: ad6252fe `no-later-row`, the creators unseen: no stream with a
 --   row past its subscription's instant keeps every such pair
-data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : Pos) (b : Mode) (u u* : Pos) : Set₁ where
+data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (p p* : Pos) (b : Mode) (u u* : Pos) : Set₁ where
   fair : Order b u u* p p*
        → Linked u u*
        → Clears Ψ ρ N b u u*
@@ -95,10 +93,10 @@ data Fair {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (p p* : 
        → Fair Ψ ρ N p p* b u u*
 
 -- WHAT ONE SUBSCRIPTION SEES, ORDERED AGAINST ANOTHER.
-Sees : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Pos → Pos → Set₁
+Sees : ∀ {Γ} → Maps Γ → (ℕ → All Table Γ) → ℕ → Pos → Pos → Pos → Pos → Set₁
 Sees Ψ ρ N p p* q q* = ∀ {m x x*} → Fair Ψ ρ N p p* m x x* → Order m x x* q q*
 
-module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
+module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
 
   fair-ord : ∀ {p p* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* p p*
   fair-ord (fair o _ _ _ _ _) = o
@@ -178,7 +176,7 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
       ...   | ws , ew = rf i {h} {x} {ys′} {x*} {ws} l e′ ew
 
 -- Seen with a hot fewer.
-fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N p p* b u u*}
+fair-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {N p p* b u u*}
         → Fair Ψ (λ N′ → t N′ ∷ ρ N′) N p p* b u u* → Fair (λ i → Ψ (there i)) ρ N p p* b u u*
 fair-wk (fair o td cl la rf ra) =
   fair o td (mkClears (λ e i → puts cl e (there i)) λ i {h} → clear cl (there i) {h}) (mkLanes λ i {h} {x} {ys} → under la (there i) {h} {x} {ys})
@@ -189,11 +187,11 @@ fair-wk (fair o td cl la rf ra) =
 -- A subscription among the lanes
 
 -- A hot row and where it is shown or put.
-Cue : ∀ {Γ X} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
-Cue Ψ ρ N i h m = (Live Ψ ρ N i h × m ≡ ψ (Ψ i N) h) ⊎ (Σ _ (Rows (lookup (ρ N) i) h) × π (Ψ i N) h m)
+Cue : ∀ {Γ X} → Maps Γ → (ℕ → All Table Γ) → ℕ → X ∈ Γ → Pos → Pos → Set
+Cue Ψ ρ N i h m = (Live Ψ ρ N i h × m ≡ ψ (Ψ i N) h) ⊎ (Σ _ (TR (lookup (ρ N) i) h) × π (Ψ i N) h m)
 
 -- THE READERS OF A PAIR'S LANES, seen from a subscription as rows.
-Reads : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Pos → Pos → Set₁
+Reads : ∀ {Γ} → Maps Γ → (ℕ → All Table Γ) → ℕ → Pos → Pos → Pos → Pos → Set₁
 Reads {Γ} Ψ ρ N y y* u u* = ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*)
                       → Fair Ψ ρ N y y* asRead x x*
 
@@ -205,7 +203,7 @@ Reads {Γ} Ψ ρ N y y* u u* = ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live �
 -- whose lane holds something under it is shown.  And it sees the readers
 -- of the lanes each hot row lies in; and it lies under a live hot row
 -- only in one of its lanes.
-record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y* : Pos) : Set₁ where
+record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (y y* : Pos) : Set₁ where
   constructor seated
   field
     clears : Clears Ψ ρ N asRow y y*
@@ -216,14 +214,14 @@ record Seated {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (y y
           → Linked h m × (∀ {t l r r*} → instantOf h ≡ cascade t r l → instantOf m ≡ cascade t r* l → Fair Ψ ρ N y y* asRoot r r*)
     lanes : ∀ {X} (i : X ∈ Γ) {h m} → Cue Ψ ρ N i h m → Reads Ψ ρ N y y* h m
     over  : ∀ {X} (i : X ∈ Γ) {h} → Live Ψ ρ N i h → h ⊑ y → Σ Pos λ v → Σ (List Label) λ ys → y ≡ h ⊕ˡ (sub v ∷ ys)
-    cued  : ∀ {X} (i : X ∈ Γ) {h e} → Rows (lookup (ρ N) i) h e → Σ Pos (Cue Ψ ρ N i h)
-    held  : ∀ {X} (i : X ∈ Γ) {h e v ys} zs → Rows (lookup (ρ N) i) h e → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N i h
+    cued  : ∀ {X} (i : X ∈ Γ) {h e} → TR (lookup (ρ N) i) h e → Σ Pos (Cue Ψ ρ N i h)
+    held  : ∀ {X} (i : X ∈ Γ) {h e v ys} zs → TR (lookup (ρ N) i) h e → y ⊕ˡ zs ≡ h ⊕ˡ (sub v ∷ ys) → Live Ψ ρ N i h
 open Seated public
 
-free : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N y y*} → Seated Ψ ρ N y y* → Fresh Ψ ρ N y
+free : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N y y*} → Seated Ψ ρ N y y* → Fresh Ψ ρ N y
 free s = clears-lead (clears s)
 
-module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
+module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N : ℕ} where
 
   seat-lanes : ∀ {y y*} → Seated Ψ ρ N y y* → Lanes Ψ ρ N y y*
   seat-lanes s = mkLanes λ i {h} {x} {ys} l e → let (v* , ys* , e* , _) = in-lane s i {h} {x} {ys} l e in v* , ys* , e*
@@ -270,7 +268,7 @@ module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
   seat-root s lk = seat-as s lk (mkClears (λ ()) λ i l nl x x* → tw-bh (clear (clears s) i l nl x x*))
 
 -- Seated with a hot fewer.
-seat-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N y y*}
+seat-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {N y y*}
         → Seated Ψ (λ N′ → t N′ ∷ ρ N′) N y y* → Seated (λ i → Ψ (there i)) ρ N y y*
 seat-wk {Γ} {Ψ = Ψ} {t} {ρ} {N} {y} {y*} s = seated (mkClears (λ e i → puts (clears s) e (there i)) λ i {h} → clear (clears s) (there i) {h}) il (λ e e* → fair-wk (roots s e e*))
   (λ i c → proj₁ (hots s (there i) c) , λ e e* → fair-wk (proj₂ (hots s (there i) c) e e*))
@@ -287,7 +285,7 @@ seat-wk {Γ} {Ψ = Ψ} {t} {ρ} {N} {y} {y*} s = seated (mkClears (λ e i → pu
 -- subscription is aligned at: a lane's pair is read off its source's
 -- row, so it is linked only where that row is, and a reader is related
 -- only where its hot's source is.
-LinkedOn : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → (ℕ → Set) → Pos → Pos → Set₁
+LinkedOn : ∀ {Γ} → Maps Γ → (ℕ → All Table Γ) → (ℕ → Set) → Pos → Pos → Set₁
 LinkedOn Ψ ρ Sp y y* = ∀ N ⦃ _ : OkAt Sp N ⦄ → Linked y y* × HotsLive Ψ N × Seated Ψ ρ N y y*
 
 lv-of : ∀ {Γ} {Ψ : Maps Γ} {ρ Sp y y*} → LinkedOn Ψ ρ Sp y y* → ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive Ψ N
@@ -302,17 +300,17 @@ linked-on zs zs* lk N = linked-l* (linked-r* (proj₁ (lk N)) zs*) zs , proj₁ 
 
 -- WHAT A SUBSCRIPTION SEES OF THE HOTS IN SCOPE: what made each hot
 -- row's instant, and the readers of the lanes it lies in.
-record Abroad {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (w w* : Pos) : Set₁ where
+record Abroad {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (w w* : Pos) : Set₁ where
   constructor mkAbroad
   field
     makers  : ∀ {X} (i : X ∈ Γ) {h m} → Cue Ψ ρ N i h m → ∀ {t l r r*} → instantOf h ≡ cascade t r l → instantOf m ≡ cascade t r* l → Fair Ψ ρ N w w* asRoot r r*
     readers : ∀ {X} (i : X ∈ Γ) {h m} → Cue Ψ ρ N i h m → Reads Ψ ρ N w w* h m
 open Abroad public
 
-abroad : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N w w*} → Seated Ψ ρ N w w* → Abroad Ψ ρ N w w*
+abroad : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N w w*} → Seated Ψ ρ N w w* → Abroad Ψ ρ N w w*
 abroad s = mkAbroad (λ i c → proj₂ (hots s i c)) (lanes s)
 
-abroad-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N w w*} zs zs* → Abroad Ψ ρ N w w* → Abroad Ψ ρ N (w ⊕ˡ zs) (w* ⊕ˡ zs*)
+abroad-dn : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N w w*} zs zs* → Abroad Ψ ρ N w w* → Abroad Ψ ρ N (w ⊕ˡ zs) (w* ⊕ˡ zs*)
 abroad-dn zs zs* A = mkAbroad (λ i c e e* → fair-dn zs zs* (makers A i c e e*))
   (λ i c j {h} {x} {ys} {x*} {ys*} l e e* → fair-dn zs zs* (readers A i c j {h} {x} {ys} {x*} {ys*} l e e*))
 
@@ -320,7 +318,7 @@ abroad-dn zs zs* A = mkAbroad (λ i c e e* → fair-dn zs zs* (makers A i c e e*
 -- Two subscriptions, each another part's from the other, the second
 -- seeing the hots too
 
-record Good {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (f f* w w* : Pos) : Set₁ where
+record Good {Γ} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (N : ℕ) (f f* w w* : Pos) : Set₁ where
   constructor good
   field
     there′ : Fair Ψ ρ N f f* asRow w w*
@@ -330,12 +328,12 @@ open Good public
 
 -- A stream's live rows and its puts, and their descendants, seen from a
 -- subscription as another part's: those it keeps.
-PartsOf : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) → ℕ → EmissionSet A → (Pos → Pos) → (Pos → Pos → Set) → (Pos → Set)
+PartsOf : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) → ℕ → EmissionSet A → (Pos → Pos) → (Pos → Pos → Set) → (Pos → Set)
         → Pos → Pos → (Pos → Set) → Set₁
 PartsOf Ψ ρ N t φ Put Late w w* Keep =
     (∀ {k e} zs zs* → t k e → Unpinned e → ¬ Late k → Keep k → Fair Ψ ρ N w w* asRow (k ⊕ˡ zs) (φ k ⊕ˡ zs*))
   × (∀ {k e l} zs zs* → t k e → Put k l → Keep k → Fair Ψ ρ N w w* asPut (k ⊕ˡ zs) (l ⊕ˡ zs*))
 
-Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set} {p p*}
+Parts : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) {Sp} {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set} {p p*}
       → Rel Sp P Q H H* p p* → ℕ → Pos → Pos → (Pos → Set) → Set₁
 Parts Ψ ρ {P = P} R N = PartsOf Ψ ρ N (TR (P N)) (Rel.φ R N) (Rel.Put R N) (Rel.Late R N)

@@ -29,10 +29,10 @@ open import denotation.EmissionSet using (Ev; end; enter; Proper; at-out; on-out
 import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox; Step; capprox-is)
 open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; Tab; inst-ˡ)
 open import simultaneous.TableDen using (DenOf; den; den-ex; Admits; admits-ix)
@@ -47,10 +47,10 @@ open import simultaneous.RowInst using (Within; under; of-in; empty-in; hot-in; 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
 module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
-             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
+             {ρ : ℕ → All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
              (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
-  open Ending n ρ′ o {ρ} u D st ad N ux
-  open Lane n ρ′ o {ρ} u D st ad N ux using (Ix)
+  open Ending n ρ′ o {ρ} D st ad N ux
+  open Lane n ρ′ o {ρ} D st ad N ux using (Ix)
 
   -- The elaborated lane's rows.
   X : ES.EmissionSet (IE B)
@@ -83,7 +83,7 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   BL : Pos
   BL = st ⊕ˡ (ix 1 ∷ ix 1 ∷ [])
 
-  module SB = Share n (x burstPart) refl u D BL (admits-ix D 1 (admits-ix D 1 ad)) N
+  module SB = Share n (x burstPart) refl D BL (admits-ix D 1 (admits-ix D 1 ad)) N
   module PB = Peel burstPart BL
 
   opaque
@@ -204,17 +204,17 @@ module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.ma
   lane-tr : ∀ {l} → Inst (instantOf l)
             → instantOf l ≡ instantOf st ⊎ Σ Pos λ z → Σ (Ev (IE B)) λ e → TR (listC K n (elab ρ′ o) (trig N ∷ ρ N) (laneX st)) z e × instantOf z ≡ instantOf l
   lane-tr (inj₁ i)                 = inj₁ i
-  lane-tr (inj₂ (z , e , r , iz)) = inj₂ (z , e , tr-out K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) r , iz)
+  lane-tr (inj₂ (z , e , r , iz)) = inj₂ (z , e , tr-out K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) r , iz)
 
   -- At the caller's own spelling of the trigger and the lane.
   lane-at : ∀ {t o′ l e′} → t ≡ trig N → o′ ≡ laneˢ x → TR (Tab n o′ ρ st N) l e′
             → instantOf l ≡ instantOf st ⊎ Σ Pos λ z → Σ (Ev (IE B)) λ e → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e × instantOf z ≡ instantOf l
   lane-at {o′ = o′} {l} {e′} refl eo y =
     lane-tr {l} (lane-full (subst (λ m → ES.enter (capprox K n (Tree.takeWhile true undone m) ρ₀) st l e′) M-eq
-      (subst (λ o″ → ES.enter (capprox K n o″ ρ₀) st l e′) (trans eo lane-eq) (tr-in K n o′ (den-ex D N) (u N) st y))))
+      (subst (λ o″ → ES.enter (capprox K n o″ ρ₀) st l e′) (trans eo lane-eq) (tr-in K n o′ (den-ex D N) st y))))
 
   -- Past the elaborated lane's end, only a pin it carries.
   x-quiet : ∀ {t c z e} → t ≡ trig N → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) c end
           → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e → c ≺ z → PinBy c e
   x-quiet refl yc yz cz =
-    InvAt.quiet Ix (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) yc) (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) yz) cz
+    InvAt.quiet Ix (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) yc) (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) yz) cz

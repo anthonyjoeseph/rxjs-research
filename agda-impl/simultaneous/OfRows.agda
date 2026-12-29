@@ -30,11 +30,10 @@ open import denotation.Events using (Timeline; ofᴱ)
 open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge;
   module TakeWhile)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺→≼)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact using (take-exact)
-open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; bind⁻)
-open import simultaneous.Listing using (listC; listC-is; listC-ok; of-is; UncutEnv; walkN)
-open import simultaneous.ListTR using (laneD; ent; tr-at; at-tr; merge-tr; self-exact)
+open import simultaneous.Listing using (listC; listC-is; of-is; walkN)
+open import simultaneous.ListTR using (read-as; by-step; laneD; ent; merge-tr; self-exact)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableRows using (part-≺)
 
@@ -42,14 +41,9 @@ open import simultaneous.TableRows using (part-≺)
 -- A take
 
 opaque
-  take-tr : ∀ {Γ} {X : Set} K n (i : Bool) (keep : X → Bool) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
+  take-tr : ∀ {Γ} {X : Set} K n (i : Bool) (keep : X → Bool) (s : Obs Timeline Γ X) {ρ : All Table Γ} → ∀ p {k e}
     → TR (listC K n (takeWhile i keep s) ρ p) k e ⇔ TakeWhile.TakeT i keep (TR (listC K n s ρ p)) k e
-  take-tr K n i keep s {ρ} uρ p with listC-ok K n (takeWhile i keep s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (takeWhile i keep s) ρ p)) eq)
-  ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-    where
-      ex : Exact (Tb.takeRows i keep o) (TakeWhile.TakeT i keep (TR (listC K n s ρ p)))
-      ex = take-exact i keep o (self-exact eo) u
+  take-tr K n i keep s {ρ} p = by-step (listC-is K n (takeWhile i keep s) ρ p) (take-exact i keep _ self-exact)
 
 ------------------------------------------------------------------------
 -- An `of`
@@ -86,13 +80,13 @@ private
   from← (oi i) = fi i refl
   from← oe     = fe
 
-of-rows : ∀ {Γ} {X : Set} K n (xs : List X) {ρ : All Tb.Listed Γ} p {k e} → TR (listC K n (of xs) ρ p) k e ⇔ OfRow p xs k e
-of-rows K n xs p = mk⇔ (λ r → from→ (walk→ p 0 xs (tr-at (of-is K n xs p) r))) (λ o → at-tr (of-is K n xs p) (walk← p 0 xs (from← o)))
+of-rows : ∀ {Γ} {X : Set} K n (xs : List X) {ρ : All Table Γ} p {k e} → TR (listC K n (of xs) ρ p) k e ⇔ OfRow p xs k e
+of-rows K n xs p = mk⇔ (λ r → from→ (walk→ p 0 xs (Equivalence.to (read-as (of-is K n xs p)) r))) (λ o → Equivalence.from (read-as (of-is K n xs p)) (walk← p 0 xs (from← o)))
 
 ------------------------------------------------------------------------
 -- A merge over an `of`, some lane ending past the `of`'s end
 
-module MergeOf {Γ : List Set} {X Y : Set} (K n : ℕ) (f : X → Obs Timeline Γ Y) (xs : List X) {ρ : All Tb.Listed Γ} (uρ : UncutEnv ρ) (p : Pos)
+module MergeOf {Γ : List Set} {X Y : Set} (K n : ℕ) (f : X → Obs Timeline Γ Y) (xs : List X) {ρ : All Table Γ} (p : Pos)
   (past : ∀ i {k e} → TR (listC K n (f (lookup xs i)) ρ (p ⊕ [ ix (toℕ i) ] ⊕ [ ix 1 ])) k e → (p ⊕ [ ix (toℕ i) ] ⊕ [ ix 1 ]) ≺ k)
   (long : Σ (Fin (length xs)) λ i → ∀ {c} → TR (listC K n (f (lookup xs i)) ρ (p ⊕ [ ix (toℕ i) ] ⊕ [ ix 1 ])) c end → (p ⊕ [ last ]) ≺ c) where
 
@@ -142,7 +136,7 @@ module MergeOf {Γ : List Set} {X Y : Set} (K n : ℕ) (f : X → Obs Timeline �
     Ln i = LaneOf (laneD K n f ρ) (p ⊕ [ ix (toℕ i) ]) (lookup xs i)
 
     lane← : ∀ i {k e} → L i k e → Ln i k e
-    lane← i y = ent K n (f (lookup xs i)) uρ (p ⊕ [ ix (toℕ i) ] ⊕ [ ix 1 ]) y , past i y
+    lane← i y = ent y , past i y
 
     done← : ∀ {c} → All-by c → Done c
     done← {c} ab = (p ⊕ [ last ] , o-fr oe , ≺→≼ {p ⊕ [ last ]} {c} (past-last ab)) , λ x _ _ _ → go (o-to x)
@@ -183,7 +177,7 @@ module MergeOf {Γ : List Set} {X Y : Set} (K n : ℕ) (f : X → Obs Timeline �
     fr′ (m-pass i y na) = lpass (o-fr (oi i)) tt (lane← i y) (λ ()) (λ ()) (λ D → na (done→ D))
 
   mo-to : ∀ {k e} → TR (listC K n (flatMap (mergeᶠ nothing) f (of xs)) ρ p) k e → MoRow k e
-  mo-to x = to′ (Equivalence.to (merge-tr K n f (of xs) uρ p) x)
+  mo-to x = to′ (Equivalence.to (merge-tr K n f (of xs) p) x)
 
   mo-fr : ∀ {k e} → MoRow k e → TR (listC K n (flatMap (mergeᶠ nothing) f (of xs)) ρ p) k e
-  mo-fr r = Equivalence.from (merge-tr K n f (of xs) uρ p) (fr′ r)
+  mo-fr r = Equivalence.from (merge-tr K n f (of xs) p) (fr′ r)

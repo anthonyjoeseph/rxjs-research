@@ -13,8 +13,8 @@ open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import simultaneous.SObs using (lone; module Elaborate)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (listC; UncutEnv)
+open import quickcheck.Tabled using (Table)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; Run; Alike; alike; cut; cut-put)
@@ -29,11 +29,11 @@ open import simultaneous.ShareRows using (module ShareRows)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; Src; Lanes; inner; body; ρ*c; ρ*h; c₂; c₃)
-  open Closer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* using (Pd; Src; Lanes; inner; body; ρ*c; ρ*h; c₂; c₃)
+  open Closer n f s ρ ρι ρ* env p p* ad ad* using (module CloseTab)
 
   ----------------------------------------------------------------------
   -- THE CLOSER keeps the combined run's map, puts and late rows; only its
@@ -41,13 +41,13 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module CZ = CloseTab op Os Ls al lk
     R = CZ.R
-    Rs = Layer.rest (CombRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk)
+    Rs = Layer.rest (CombRest.Of.layer n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk)
     R′ = CZ.rel′
 
     -- A put landing on a row of the closer's body lands on the combined
     -- run's row there, alike.
     cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
-    cz-row← N (_ , _ , refl , _ , y) z = ShareRows.cz-row n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op y z
+    cz-row← N (_ , _ , refl , _ , y) z = ShareRows.cz-row n f s ρ ρι ρ* env p p* ad ad* op y z
 
     close-order : RestAt (maps env) ρ p p* R′
     close-order = record

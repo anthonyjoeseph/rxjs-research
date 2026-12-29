@@ -23,30 +23,29 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.CombRows using (module EachOf)
 open import simultaneous.FedRows using (Rd; rj-to; rj-fr)
 open import simultaneous.Cut using (Cut)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
 open import simultaneous.LateCat using (module CatRows)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OfRows using (of-rows; oi)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits; admits-row)
-open import simultaneous.TableKit using (Rows)
+open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.WatchInst using (IsMark)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; each; closing; closer; marked)
 
-module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (C : Pos) (ad : Admits D C) (N : ℕ)
-  (stat : ∀ {k e} → Rows (lookupA (ρ N) (here refl)) k e → ∀ zs → (C ⊕ˡ zs) ≺ k)
-  (one : ∀ {c c′} → Rows (lookupA (ρ N) (here refl)) c end → Rows (lookupA (ρ N) (here refl)) c′ end → c ≡ c′) where
+module ClosedRows {A B Θ} n {ρ : ℕ → All Table (IE A ∷ Θ)} (D : DenOf ρ) (C : Pos) (ad : Admits D C) (N : ℕ)
+  (stat : ∀ {k e} → TR (lookupA (ρ N) (here refl)) k e → ∀ zs → (C ⊕ˡ zs) ≺ k)
+  (one : ∀ {c c′} → TR (lookupA (ρ N) (here refl)) c end → TR (lookupA (ρ N) (here refl)) c′ end → c ≡ c′) where
 
   Sh : EmissionSet (IE A)
-  Sh = Rows (lookupA (ρ N) (here refl))
+  Sh = TR (lookupA (ρ N) (here refl))
 
   Cl : EmissionSet (IE B)
   Cl = Cut n (closer {A = A} {B}) ρ C N
@@ -56,12 +55,12 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : �
     R = C ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
     adR : Admits D R
-    adR = admits-row n (of (true ∷ false ∷ [])) uρ D ad {N} {C ⊕ [ ix 0 ]} (Equivalence.from (of-rows (3 + N) n (true ∷ false ∷ []) C) (oi fz))
+    adR = admits-row n (of (true ∷ false ∷ [])) D ad {N} {C ⊕ [ ix 0 ]} (Equivalence.from (of-rows (3 + N) n (true ∷ false ∷ []) C) (oi fz))
 
-    module Ea = EachOf n (closing {A} {B}) (connected (here refl)) uρ D R adR N
+    module Ea = EachOf n (closing {A} {B}) (connected (here refl)) D R adR N
 
     rd : ∀ {k e} → Ea.O k e → Rd Sh R k e
-    rd x = rj-to (λ y → stat y (ix 0 ∷ ix 1 ∷ [])) (Equivalence.to (cd-tr (3 + N) n (here refl) (uρ N) R) x)
+    rd x = rj-to (λ y → stat y (ix 0 ∷ ix 1 ∷ [])) (Equivalence.to (cd-tr (3 + N) n (here refl) R) x)
 
     -- A row under a hot's lies past every position under `C`.
     under : ∀ {h e} xs zs → Sh h e → (C ⊕ˡ zs) ≺ (h ⊕ˡ (sub R ∷ xs))
@@ -110,7 +109,7 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : �
     ... | (_ , pin _ , _ , _ , ())
     ... | (_ , end , _ , _ , ())
 
-    module Cat = CatRows (3 + N) n (ρ N) (uρ N) (each closing (connected (here refl))) (marked outerDone) C
+    module Cat = CatRows (3 + N) n (ρ N) (each closing (connected (here refl))) (marked outerDone) C
       (λ x → ea-past (Ea.ea-to x) (ix 0 ∷ ix 1 ∷ [])) (λ x → ea-past (Ea.ea-to x) (last ∷ []))
       (λ x y → ea-one (Ea.ea-to x) (Ea.ea-to y)) (λ x → ea-nopin (Ea.ea-to x))
 
@@ -157,5 +156,5 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : �
       ... | (h , yh , refl) = h , yh , refl
 
   cl-end-fr : ∀ {h} → Sh h end → Cl (endOf h) end
-  cl-end-fr y = Cat.cat-fr (Cat.k-end (Ea.ea-fr (Ea.e-end (Equivalence.from (cd-tr (3 + N) n (here refl) (uρ N) R)
+  cl-end-fr y = Cat.cat-fr (Cat.k-end (Ea.ea-fr (Ea.e-end (Equivalence.from (cd-tr (3 + N) n (here refl) R)
     (rj-fr (λ y′ → stat y′ (ix 0 ∷ ix 1 ∷ [])) end y)))))

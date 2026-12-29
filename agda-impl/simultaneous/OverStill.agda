@@ -15,7 +15,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fixed; fresh)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.Overrun using (Over; outer; lane; source; body)
 open import simultaneous.SObs using (lone; module Elaborate)
 
@@ -34,7 +34,7 @@ Still (connect s b)     = Still s × Still b
 Still (connected i)     = ⊤
 Still (defer l)         = ⊥
 
-still : ∀ {Γ A} K n (o : Obs Timeline Γ A) (ρ : All Tb.Listed Γ) p → Still o → ∀ {b} → ¬ Over K n o ρ p b
+still : ∀ {Γ A} K n (o : Obs Timeline Γ A) (ρ : All Table Γ) p → Still o → ∀ {b} → ¬ Over K n o ρ p b
 still K n (cold (fresh f))  ρ p s ()
 still K n empty             ρ p s ()
 still K n (of xs)           ρ p s ()
@@ -44,9 +44,9 @@ still K n (takeWhile i k o) ρ p s v             = still K n o ρ p s v
 still K n (flatMap op f o)  ρ p s (outer v)     = still K n o ρ p (proj₁ s) v
 still K n (flatMap op f o)  ρ p s (lane {a = a} {s = q} _ v) = still K n (f a) ρ q (proj₂ s a) v
 still K n (connect o b)     ρ p s (source v)    = still K n o ρ _ (proj₁ s) v
-still K n (connect o b)     ρ p s (body {l} _ v) = still K n b _ _ (proj₂ s) v
+still K n (connect o b)     ρ p s (body v) = still K n b _ _ (proj₂ s) v
 still K n (connected i)     ρ p s ()
 
 -- A hot's reader.
-read-still : ∀ {Γ X} K n (o : Obs Timeline Γ (AIE X)) (ρ : All Tb.Listed Γ) p → Still o → ∀ {b} → ¬ Over K n (reader o) ρ p b
+read-still : ∀ {Γ X} K n (o : Obs Timeline Γ (AIE X)) (ρ : All Table Γ) p → Still o → ∀ {b} → ¬ Over K n (reader o) ρ p b
 read-still K n o ρ p s = still K n (reader o) ρ p (s , λ a → tt , λ b → tt)

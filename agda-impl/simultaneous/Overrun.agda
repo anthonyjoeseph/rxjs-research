@@ -18,7 +18,7 @@ module simultaneous.Overrun where
 open import Data.Empty using (⊥)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_)
 open import Data.Product using (Σ; _×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
@@ -29,8 +29,7 @@ open import denotation.Events using (Timeline; fixed; fresh; start)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; InE; Den; module Bounded)
 import denotation.EmissionSet as ES
 open import denotation.Laws.ColdInv using (depth)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD)
@@ -52,12 +51,12 @@ data FlatOver {A B : Set} (op : FlatOp) (f : A → Den B) (o : EmissionSet A) (V
   outer : Vo b → FlatOver op f o Vo Vl b
   lane  : ∀ {q a s} → Seat op f o q a s → Vl a s b → FlatOver op f o Vo Vl b
 
--- A connect's: its source's, and its body's, reading the source's rows.
-data ConnOver {A : Set} (src : Maybe (Tb.Listed A)) (Vs : Pos → Set) (Vb : Tb.Listed A → Pos → Set) (b : Pos) : Set where
-  source : Vs b → ConnOver src Vs Vb b
-  body   : ∀ {l} → src ≡ just l → Vb l b → ConnOver src Vs Vb b
+-- A connect's: its source's, and its body's.
+data ConnOver (Vs Vb : Pos → Set) (b : Pos) : Set where
+  source : Vs b → ConnOver Vs Vb b
+  body   : Vb b → ConnOver Vs Vb b
 
-Over : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Pos → Set
+Over : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Table Γ → Pos → Pos → Set
 Over K n       (cold c)          ρ p = Beyond K c p
 Over K n       empty             ρ p = λ _ → ⊥
 Over K n       (of xs)           ρ p = λ _ → ⊥
@@ -66,7 +65,7 @@ Over K n       (scan f z s)      ρ p = Over K n s ρ p
 Over K n       (takeWhile i k s) ρ p = Over K n s ρ p
 Over K n       (flatMap op f s)  ρ p = FlatOver op (laneD K n f ρ) (TR (listC K n s ρ p)) (Over K n s ρ p) λ a → Over K n (f a) ρ
 Over K n       (connect s b)     ρ p =
-  ConnOver (listC K n s ρ (p ⊕ [ ix 1 ])) (Over K n s ρ (p ⊕ [ ix 1 ])) λ l → Over K n b (hotOf l ∷ ρ) (p ⊕ [ ix 0 ])
+  ConnOver (Over K n s ρ (p ⊕ [ ix 1 ])) (Over K n b (proper (listC K n s ρ (p ⊕ [ ix 1 ])) ∷ ρ) (p ⊕ [ ix 0 ]))
 Over K n       (connected i)     ρ p = λ _ → ⊥
 Over K zero    (defer l)         ρ p = _≡ p
 Over K (suc n) (defer l)         ρ p = Over K n (Later.force l) ρ (p ⊕ [ ix 1 ])

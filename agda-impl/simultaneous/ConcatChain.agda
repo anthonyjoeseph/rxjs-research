@@ -28,8 +28,7 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; module InvAt; inW; nest⁼; not-up)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (UncutEnv)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.TableCorr using (OkAt)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
@@ -44,20 +43,20 @@ open import simultaneous.ConcatRecs using (module ConcatRecs)
 open import simultaneous.SeatChain using (module SeatChain)
 
 module ConcatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module Chains {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
               (k : ℕ) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk using (oM; val*; LaneRec; lφ)
-    open ConcatRecs.Records n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k using (cc-own*; cc-behind*)
-    open ConcatSeat.Seat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk k
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk using (oM; val*; LaneRec; lφ)
+    open ConcatRecs.Records n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k using (cc-own*; cc-behind*)
+    open ConcatSeat.Seat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk k
       using (module CB; module NT; module Lanes; RCc; RTc; SeatView; rc-seat; Waited; waited; sub-fun-at; rc-after; cc-unheld; cc-holder; ccPlain)
 
     Chain : ∀ N {q a} → oM N q (out a) → Set
-    Chain = SeatChain.Over.Chain n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk ccPlain
+    Chain = SeatChain.Over.Chain n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk ccPlain
 
     -- A record's subscription, its seat's second child, read over the
     -- record abstractly: read off a concrete seat, the listing is

@@ -14,19 +14,16 @@ open import Data.Nat using (suc)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺; ∈-++⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just)
-open import Data.Maybe.Properties using (just-injective)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import denotation.Position using (Pos; ix; sub; last; _<ˡ_; _<ᵖ_; _⊕_)
 open import denotation.Events using (<ᵖ-part; ofᴱ)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext)
-open import quickcheck.Tabled using (Row; Listed; _⊣_; rows; bind; lanes; mergeRows; proper; properAt; allᵇ; _≼ᵇ_; rejoin;
-  rejoinRow; pastRows)
-open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; all⁻; T-not; not-T; ends⁻; mapM⁺; fromT; pastRows⁺)
+open import quickcheck.Tabled using (Row; Table; mergeRows; proper; properAt; allᵇ; _≼ᵇ_; rejoin; rejoinRow; pastRows)
+open import quickcheck.Tabled.Exact.Base using (cm⁺; cm⁻; when⁺; when⁻; if⁻; offT; all⁺; all⁻; T-not; not-T; ends⁻; fromT; pastRows⁺)
 open import simultaneous.Listing using (walkN)
 open import simultaneous.TablePos using (_⊕ˡ_; ⊕ˡ-⊕)
 
@@ -46,15 +43,9 @@ part-≺ p {a} {b} ys zs h =
 -- Rows
 
 -- A value of a lane a merge runs is a value of the merge.
-merge-lane-out : ∀ {A B : Set} (o : Listed A) (ls : List (Pos × A × Listed B)) {q a l k b}
-               → (q , a , l) ∈ ls → (k , out b) ∈ rows l → (k , out b) ∈ rows (mergeRows o ls)
+merge-lane-out : ∀ {A B : Set} (o : Table A) (ls : List (Pos × A × Table B)) {q a l k b}
+               → (q , a , l) ∈ ls → (k , out b) ∈ l → (k , out b) ∈ mergeRows o ls
 merge-lane-out o ls lm r = ∈-++⁺ʳ _ (cm⁺ lm (∈-map⁺ _ r))
-
--- A value's lane, listed at its subscription, is among the lanes.
-lane-of : ∀ {A B : Set} {ln : A → Pos → Maybe (Listed B)} {vs ls} → lanes ln vs ≡ just ls
-        → ∀ {q a l} → (q , a) ∈ vs → ln a (q ⊕ [ ix 1 ]) ≡ just l → (q , a , l) ∈ ls
-lane-of {ln = ln} {vs = vs} e {q} {a} {l} vm el with mapM⁺ {xs = vs} e vm
-... | (y , ym , fx) = subst (_∈ _) (just-injective (trans (sym fx) (cong (λ m → bind m λ l′ → just (q , a , l′)) el))) ym
 
 -- A row at or before every end is kept by `proper`.
 proper-in : ∀ {A} (rs : List (Row A)) {k e} → (k , e) ∈ rs → (∀ {c} → (c , end) ∈ rs → k ≼ c) → (k , e) ∈ proper rs
@@ -69,7 +60,7 @@ properAt-le es ((q , e) ∷ rs) m ce with ∈-++⁻ _ m
 ...   | (b , refl) = not-T (all⁻ {p = q ≼ᵇ_} b ce)
 
 -- A value past a rejoin's subscription is shown under it.
-rejoin-in : ∀ {A} p (l : Listed A) {k a} → (k , out a) ∈ rows l → p ≺ k → (k ⊕ [ sub p ] , out a) ∈ rows (rejoin p l)
+rejoin-in : ∀ {A} p (l : Table A) {k a} → (k , out a) ∈ l → p ≺ k → (k ⊕ [ sub p ] , out a) ∈ rejoin p l
 rejoin-in p l m pk = cm⁺ m (when⁺ (fromT pk))
 
 -- An `of` of one value lists it past its subscription.
@@ -92,19 +83,19 @@ unpin e       = e
 -- A REJOINED ROW: a hot row past the subscription one label down, a pin
 -- as a skip; or the end, at the subscription's last, of a hot ended at
 -- or before it.
-RjRow : ∀ {X : Set} → Pos → Listed X → Pos → Ev X → Set
-RjRow {X} q L k e = (Σ Pos λ h → Σ (Ev X) λ e₀ → (h , e₀) ∈ rows L × q ≺ h × k ≡ h ⊕ [ sub q ] × e ≡ unpin e₀)
-                  ⊎ (Σ Pos λ h → (h , end) ∈ rows L × ¬ (q ≺ h) × k ≡ q ⊕ [ last ] × e ≡ end)
+RjRow : ∀ {X : Set} → Pos → Table X → Pos → Ev X → Set
+RjRow {X} q L k e = (Σ Pos λ h → Σ (Ev X) λ e₀ → (h , e₀) ∈ L × q ≺ h × k ≡ h ⊕ [ sub q ] × e ≡ unpin e₀)
+                  ⊎ (Σ Pos λ h → (h , end) ∈ L × ¬ (q ≺ h) × k ≡ q ⊕ [ last ] × e ≡ end)
 
-rejoin-inv : ∀ {X : Set} q (L : Listed X) {k e} → (k , e) ∈ rows (rejoin q L) → RjRow q L k e
-rejoin-inv q (rs ⊣ _) m with cm⁻ {f = rejoinRow q} {xs = rs} m
+rejoin-inv : ∀ {X : Set} q (L : Table X) {k e} → (k , e) ∈ rejoin q L → RjRow q L k e
+rejoin-inv q rs m with cm⁻ {f = rejoinRow q} {xs = rs} m
 ... | ((h , out a) , hm , w) with when⁻ {b = q <ᵖ h} {x = (h ⊕ [ sub q ] , out a)} w
 ...   | (b , refl) = inj₁ (h , out a , hm , toT b , refl , refl)
-rejoin-inv q (rs ⊣ _) m | ((h , skip) , hm , w) with when⁻ {b = q <ᵖ h} {x = (h ⊕ [ sub q ] , skip)} w
+rejoin-inv q rs m | ((h , skip) , hm , w) with when⁻ {b = q <ᵖ h} {x = (h ⊕ [ sub q ] , skip)} w
 ...   | (b , refl) = inj₁ (h , skip , hm , toT b , refl , refl)
-rejoin-inv q (rs ⊣ _) m | ((h , pin r) , hm , w) with when⁻ {b = q <ᵖ h} {x = (h ⊕ [ sub q ] , skip)} w
+rejoin-inv q rs m | ((h , pin r) , hm , w) with when⁻ {b = q <ᵖ h} {x = (h ⊕ [ sub q ] , skip)} w
 ...   | (b , refl) = inj₁ (h , pin r , hm , toT b , refl , refl)
-rejoin-inv q (rs ⊣ _) m | ((h , end) , hm , w) with if⁻ {b = q <ᵖ h} w
+rejoin-inv q rs m | ((h , end) , hm , w) with if⁻ {b = q <ᵖ h} w
 ...   | inj₁ (b , here refl) = inj₁ (h , end , hm , toT b , refl , refl)
 ...   | inj₁ (_ , there ())
 ...   | inj₂ (b , here refl) = inj₂ (h , hm , offT b , refl , refl)

@@ -28,10 +28,8 @@ open import denotation.EmissionSet using (Unpinned)
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Plain; here; inW; module InvAt)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
+open import quickcheck.Tabled using (Table; proper)
 open import simultaneous.ConnFair using (module ConnFair)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosPinch using (Kids; pinch; pinch-lane; lane-kids; apart-kids; pl-ahead; ahead-pl; pl-past)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; nl-ev; module Rel)
@@ -41,14 +39,13 @@ open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import simultaneous.TableHot using (annZs; module ConnEnv)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ;
-  _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; ⊑-⊕ˡ; lane-snoc)
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; ⊑-⊕ˡ; lane-snoc)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- A pair seen from another subscription, given what is seen there of
 -- whatever its lanes read and whatever made it.
-recast : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N p p* q q* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*
+recast : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Table Γ} {N p p* q q* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*
        → (∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* asRead x x*)
        → (∀ {t l r r*} → instantOf u ≡ cascade t r l → instantOf u* ≡ cascade t r* l → Fair Ψ ρ N q q* Mode.asRoot r r*)
        → Fair Ψ ρ N q q* b u u*
@@ -61,20 +58,20 @@ kid-lane {l} pl y e | inj₂ r = r
 kid-lane {l} () y e | inj₁ (_ , refl)
 
 -- A subscription live in a scope is live in the scope's tail.
-lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {Sp q q*}
+lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Table X} {ρ : ℕ → All Table Γ} {Sp q q*}
         → LinkedOn Ψ (λ N → t N ∷ ρ N) Sp q q* → LinkedOn (λ i → Ψ (there i)) ρ Sp q q*
 lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) (there i)) , seat-wk {t = t} {ρ = ρ} (proj₂ (proj₂ (lk N)))
 
 module ConnOld {Γ A} n (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
-  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) where
+  {Sp₀} (Rs : ConnEnv.Src n s ρ ρι ρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) where
 
-  open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; zs; RS; ct-body-src-good)
+  open ConnEnv n s ρ ρι ρ* env p p* a a*
+  open ConnFair n s ρ ρι ρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; zs; RS; ct-body-src-good)
 
   SrcRows : ℕ → Pos → _ → Set
-  SrcRows N = Rows (hotOf (σ N))
+  SrcRows N = TR (proper (σ N))
 
   -- A source row's child, seen from a subscription seated in the body's
   -- scope and ordered against it.
@@ -120,7 +117,7 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
       cue = inj₂ ((e , r) , pu)
 
   module _ {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits D′ q) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-    (O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ o : OkAt Sp N ⦄ where
+    (O : Out n′ (connected j) ρ ρι ρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ o : OkAt Sp N ⦄ where
 
     private
       R  = Out.rel O
@@ -142,9 +139,9 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
     -- subscription lies there too, or the row is one of the reader's
     -- world, or leads an old hot's row.
     lane-live : ∀ {k e} → T₁ k e → ∀ {y e′ v ys} → SrcRows N y e′ → k ≡ y ⊕ˡ (sub v ∷ ys) → LiveS N y
-    lane-live {k} x {y} {_} {v} {ys} r eq with under-w (inW (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) (sub v ∷ ys , trans eq (⊕ˡ-⊕ y (sub v ∷ ys)))
+    lane-live {k} x {y} {_} {v} {ys} r eq with under-w (inW (InvAt.world (tab-at n′ (connected j) (lw env) ad N) x)) (sub v ∷ ys , trans eq (⊕ˡ-⊕ y (sub v ∷ ys)))
     ... | inj₁ (zs′ , e₁)                   = held S (here refl) {y} {_} {v} {ys} zs′ r (trans (⊕ˡ-⊕ q zs′) (trans (sym e₁) eq))
-    ... | inj₂ (inj₂ (_ , _ , hh , le , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le)
+    ... | inj₂ (inj₂ (_ , _ , hh , le , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le)
     ... | inj₂ (inj₁ here)                  = held S (here refl) {y} {_} {v} {ys} (sub v ∷ ys) r refl
     ... | inj₂ (inj₁ (inW w))               = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r) (w-mono (λ hh → N , inj₂ hh) w) (⊑-inside (⊑-refl y)))
 
@@ -170,12 +167,12 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
       { rows = λ x un nl → at (λ ((e , r , _) , _) → e , r) (OffHot.rows off x un nl)
       ; puts = λ x pl → at (λ (r , _) → r) (OffHot.puts off x pl) }
       where
-        at : ∀ {C y m} → (∀ {h h*} → C h h* → Σ _ (Rows (lookup (ρ N) j) h)) → ReadAt (maps env) ρ N C (Lone T₁ q) q q* y m → ReadAt (Ψ′ Rs) ρ′ N C (Lone T₁ q) q q* y m
+        at : ∀ {C y m} → (∀ {h h*} → C h h* → Σ _ (TR (lookup (ρ N) j) h)) → ReadAt (maps env) ρ N C (Lone T₁ q) q q* y m → ReadAt (Ψ′ Rs) ρ′ N C (Lone T₁ q) q q* y m
         at _  (gone ws so e e*)              = gone ws (λ {_} {_} → so) e e*
         at rw (laned {h} {h*} ws c refl e li) = laned ws c refl e (lies it (mkLanes wi))
           where
             no-src : ∀ {k e} → SrcRows N k e → ¬ k ⊑ h
-            no-src r = row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) j (proj₂ (rw c))
+            no-src r = row-free n s (lw env) (admits-step (lw env) a) N (src-row N r) j (proj₂ (rw c))
 
             it : ∀ {X} (i : X ∈ A ∷ Γ) → Live (Ψ′ Rs) ρ′ N i h → h* ≡ ψ (Ψ′ Rs i N) h
             it (here refl) (_ , r , _) = ⊥-elim (no-src r (⊑-refl h))

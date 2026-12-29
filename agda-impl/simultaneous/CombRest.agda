@@ -14,7 +14,6 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 import Data.List as L
 open import Data.Nat using (ℕ; _+_)
-open import Data.Maybe using (Maybe)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
@@ -31,13 +30,13 @@ open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-trans; ≺-trans; ≺-irrefl; ≺-ext)
 import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import quickcheck.Tabled.Exact.Base using (fromT)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
 open import simultaneous.OwnRows using (Own)
-open import simultaneous.TablePos using (⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ; Ren; Run; alike; cut; cut-put; Linked; linked-r*; Lvl;
-  Order; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; apart-ext; ord-ext; ord-down; Placed)
+open import simultaneous.TablePos using (⊕ˡ-++; asRow; asPut; asRoot; inst-ˡ; Ren; Run; alike; cut; cut-put; Linked; linked-r*; Lvl; Order; _⊕ˡ_; ⊑-⊕ˡ; ⊕-ˡ; apart-ext; ord-ext; ord-down; Placed)
 open import simultaneous.TableDen using (tab-at; Maps; Admits; Aligned; AlignedAt; alignedAt-r*)
 open import simultaneous.TableFair using (Seated; LinkedOn; Fair; Parts)
 open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*)
@@ -56,20 +55,20 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE;
 
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.
-record Layer {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (Sp : ℕ → Set) (Pt : ℕ → Maybe (Tb.Listed A)) (Qt : ℕ → Maybe (Tb.Listed (IE A)))
+record Layer {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) (Sp : ℕ → Set) (Pt : ℕ → Table A) (Qt : ℕ → Table (IE A))
              (V V* : ℕ → Pos → Set) (p p* c : Pos) : Set₁ where
   field
     rel  : Rel Sp Pt Qt V V* p c
     rest : RestAt Ψ ρ p p* rel
 
 module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; core-side; ρι⁴; ad₁)
-  open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
-  open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs)
-  open LayerHots n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
+  open Flat n f s ρ ρι ρ* env p p* ad ad* using (Pd; P; Src; Lanes; srcPins; pd-keep; src-show; sp*; ρ*s; shared; Ds; ad₄; shD; Dh; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; pd-sub; core-side; ρι⁴; ad₁)
+  open Combs n f s ρ ρι ρ* env p p* ad ad* using (module CombTab)
+  open CombEnd n f s ρ ρι ρ* env p p* ad ad* using (srcZs)
+  open LayerHots n f s ρ ρι ρ* env p p* ad ad* using (CoreQ; sh-tr; cl-tr; sh-end-uniq; sh-past; cb-row-under; sh-read; core-end; core-off; cl-end-to)
 
   ----------------------------------------------------------------------
   -- THE COMBINED SCAN re-emits each value of the lanes' flatMap under its
@@ -78,7 +77,7 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- of its branches' ends.
   module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module CB = CombTab op Os Ls al lk
-    module E = CombEnd.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk
+    module E = CombEnd.Of n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk
     R = CB.R
     Rs = CB.Rs
     R′ = CB.rel′
@@ -150,16 +149,16 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The lanes' end the scan reads is the image of the lanes' flatMap's
     -- one end, before a put past it and off it.
     cb-core-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                       → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 1) (Tb.ends (Tb.rows (CB.core-hot N)))
+                       → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 1) (Tb.ends (CB.core-hot N))
     cb-core-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
-      all-ends (ReadPast l′ 1) (Tb.rows (CB.core-hot N)) λ m _ → go (Corr.shown← (Rel.corr R N) (CB.Last.S.Fa.row N m) tt)
+      all-ends (ReadPast l′ 1) (CB.core-hot N) λ m _ → go (Corr.shown← (Rel.corr R N) (CB.Last.S.Fa.row N m) tt)
       where
         xe : TR (Pd op N) k end
         xe = endAt-E (Pd op N) en
         go : ∀ {c} → Σ Pos (λ k₀ → Σ (Ev B) λ e₀ → c ≡ Rel.φ R N k₀ × TR (Pd op N) k₀ e₀ × Unpinned e₀ × ¬ Rel.Late R N k₀ × M e₀ end)
            → Past l′ (c ⊕ [ sub (rB 1) ])
         go (k₀ , e₀ , refl , x₀ , u₀ , _ , m₀)
-          with end-uniq (tab-at n (flatMap op f s) uρ (lw env) ad N) (pd-sub {op} {N} (subst (TR (Pd op N) k₀) (end-m u₀ m₀) x₀)) (pd-sub {op} {N} xe)
+          with end-uniq (tab-at n (flatMap op f s) (lw env) ad N) (pd-sub {op} {N} (subst (TR (Pd op N) k₀) (end-m u₀ m₀) x₀)) (pd-sub {op} {N} xe)
         ... | refl = ord-ext (sub (rB 1) ∷ []) [] off before
                    , λ h → off (⊑-trans {Rel.φ R N k} {Rel.φ R N k ⊕ [ sub (rB 1) ]} {l′} (⊑-⊕ˡ (Rel.φ R N k) (sub (rB 1) ∷ [])) h)
           where
@@ -171,23 +170,23 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The outer's end, read by the lanes' flatMap, lies at or before the
     -- flatMap's end's image: the flatMap ends past `each`'s end, which
     -- lies one `sub` below the shared hot's.
-    cb-share-end-read : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → End N k → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+    cb-share-end-read : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → End N k → ∀ {es} → (es , end) ∈ (sh-tab N) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
     cb-share-end-read N {k} en {es} ms = at (core-end op N (CB.img-end (endAt-E (Pd op N) en)))
       where
-        at : (Σ Pos λ es₀ → (es₀ , end) ∈ Tb.rows (sh-tab N) × (es₀ ⊕ [ sub c₁ ]) ≼ Rel.φ R N k) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
+        at : (Σ Pos λ es₀ → (es₀ , end) ∈ (sh-tab N) × (es₀ ⊕ [ sub c₁ ]) ≼ Rel.φ R N k) → (es ⊕ [ sub c₁ ]) ≼ Rel.φ R N k
         at (_ , mh , le) = subst (λ v → (v ⊕ [ sub c₁ ]) ≼ Rel.φ R N k) (sh-end-uniq N mh ms) le
 
     -- A put of the lanes' flatMap's past its end lies off the outer's
     -- end: one under it is the flatMap's reading of the end, which lies at
     -- or before the flatMap's end.
     cb-put-off-outer : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                     → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ Tb.rows (sh-tab N) → ¬ es ⊑ l′
+                     → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → ∀ {es} → (es , end) ∈ (sh-tab N) → ¬ es ⊑ l′
     cb-put-off-outer N {k} {e″ = e″} x en nl x′ pu y lt ms h =
       cb-share-end-read N en ms (subst (Rel.φ R N k ≺_) (cb-row-under op N y ms h)
         (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt))
 
     -- The closer's end lies under the outer's: it ends reading it.
-    cb-close-under : ∀ N {ec} → (ec , end) ∈ Tb.rows (cl-tab N) → Σ Pos λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec
+    cb-close-under : ∀ N {ec} → (ec , end) ∈ (cl-tab N) → Σ Pos λ es → (es , end) ∈ (sh-tab N) × es ⊑ ec
     cb-close-under N m with cl-end-to N m
     ... | (es , ms , refl) = es , ms , ⊑-⊕ˡ es (sub (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) ∷ ix 1 ∷ last ∷ [])
 
@@ -206,9 +205,9 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The outer's end the scan reads lies before the lanes' flatMap's read
     -- of it, so before, and apart from, a put past the flatMap's end.
     cb-share-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                        → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (Tb.rows (sh-tab N)))
+                        → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 0) (Tb.ends (sh-tab N))
     cb-share-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
-      all-ends (ReadPast l′ 0) (Tb.rows (sh-tab N)) λ {es} m _ →
+      all-ends (ReadPast l′ 0) (sh-tab N) λ {es} m _ →
         apart-past (proj₁ (read-before es)) (proj₂ (read-before es))
           (≺→≼ {es ⊕ [ sub c₁ ]} {l′} (≼-≺-≺ {es ⊕ [ sub c₁ ]} {Rel.φ R N k} {l′} (cb-share-end-read N en m)
             (RestAt.put-past Rs N (endAt-E (Pd op N) en) tt nl x′ (pu , e″ , y) lt)))
@@ -222,11 +221,11 @@ module CombRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- The closer's end the scan reads lies under the outer's end, which
     -- lies before, and off, a put past the lanes' flatMap's end.
     cb-close-end-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e k′ e′ l′ e″} → TR (Pd op N) k e → End N k → ¬ Rel.Late R N k → TR (Pd op N) k′ e′
-                        → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (Tb.rows (cl-tab N)))
+                        → Rel.Put R N k′ l′ → TR (CoreQ op N) l′ e″ → k ≺ k′ → All (ReadPast l′ 2) (Tb.ends (cl-tab N))
     cb-close-end-before N {k} {k′ = k′} {e′} {l′} {e″} x en nl x′ pu y lt =
-      all-ends (ReadPast l′ 2) (Tb.rows (cl-tab N)) λ {ec} m _ → go ec (cb-close-under N m)
+      all-ends (ReadPast l′ 2) (cl-tab N) λ {ec} m _ → go ec (cb-close-under N m)
       where
-        go : ∀ ec → Σ Pos (λ es → (es , end) ∈ Tb.rows (sh-tab N) × es ⊑ ec) → Past l′ (ec ⊕ [ sub (rB 2) ])
+        go : ∀ ec → Σ Pos (λ es → (es , end) ∈ (sh-tab N) × es ⊑ ec) → Past l′ (ec ⊕ [ sub (rB 2) ])
         go ec (es , ms , ue) = under-past (cb-put-off-outer N x en nl x′ pu y lt ms) esl
           (⊑-trans {es} {ec} {ec ⊕ [ sub (rB 2) ]} ue ([ sub (rB 2) ] , refl))
           where

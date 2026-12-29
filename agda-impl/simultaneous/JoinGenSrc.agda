@@ -26,9 +26,8 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; Ev; pin; _≺_; _≼_; out; skip; end; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; inW; module InvAt)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺→≼; ≼-split; ≼-or-≻)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.PosUnder using (sub-between)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
@@ -60,23 +59,23 @@ end-read true w {m} {c} {r} _ eq = no (⊕-injʳ (w ⊕ˡ (sub r ∷ ix 1 ∷ ix
     no ()
 
 module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   module GenSrc {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-                (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg)
-                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
-    open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO using (Ψ; JParts; Rests; module Rests; module Ordered)
+                (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg)
+                (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatParts n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (module SrcClear; SFair; end-nl; lZs; lput-end; srcZs; src-put)
+    open JoinGenRest.GenRest n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO using (Ψ; JParts; Rests; module Rests; module Ordered)
 
     module By (Rs : Rests) where
       open Rests Rs using (pin-off)
       open Ordered Rs using (φL; nlv; lane-img; hand-img)
-      open JoinGenFair.GenFair.By n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J SO Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at)
+      open JoinGenFair.GenFair.By n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J SO Rs using (mark-img; src-img; row-see; hand-see; src-good; fb-src-at)
       module SO = MergeParts.SeatOrdOf.SeatOrd SO
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -168,7 +167,7 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           ... | inj₂ refl = ⊥-elim (proj₂ (proj₂ (proj₂ T)) (⊑-refl k))
           w : World ρ N (RS N xo) y
           w = w-mono⁼ (λ hh → let (_ , i , _ , r₀) = dlist (lw env) {N} hh in at-hot ρ i r₀)
-                (inW (InvAt.world (tab-at n (f (LaneRec.a L)) uρ (lw env) (LaneRec.adm L) N) (rt-tab N xo z)))
+                (inW (InvAt.world (tab-at n (f (LaneRec.a L)) (lw env) (LaneRec.adm L) N) (rt-tab N xo z)))
           before : r ≼ y ⊎ y ≺ r → y ≺ r
           before (inj₂ h) = h
           before (inj₁ h) = ⊥-elim (pin-off N xo xk pu yl

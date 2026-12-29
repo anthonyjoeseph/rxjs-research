@@ -18,16 +18,16 @@ open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)
 open import denotation.Position using (Pos; Label; ix)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; end; pin; module Joining)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.Cut using (Cut)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.OuterStep using (row?)
 open import simultaneous.TableDen using (Admits; DenOf; tab-func)
 open import simultaneous.TablePos using (_⊕ˡ_)
 
-module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ}
-  (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (p : Pos) where
+module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Table Γ}
+  (D : DenOf ρ) (p : Pos) where
 
   -- An unpinned row of the flatMap's at a position, or under it.
   Seen : FlatOp → ℕ → Pos → Set
@@ -46,11 +46,11 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
       ... | yes (pin q , r) = ⊥-elim (no-pin (← (opass y λ d → no-end (← (oend y d)))))
         where
           no-end : ¬ Cut n (flatMap op f s) ρ p N k end
-          no-end r′ with tab-func n (flatMap op f s) uρ D ad r r′
+          no-end r′ with tab-func n (flatMap op f s) D ad r r′
           ... | ()
 
           no-pin : ¬ Cut n (flatMap op f s) ρ p N k skip
-          no-pin r′ with tab-func n (flatMap op f s) uρ D ad r r′
+          no-pin r′ with tab-func n (flatMap op f s) D ad r r′
           ... | ()
       ... | no nr = ⊥-elim (nr (skip , ← (opass y λ d → nr (end , ← (oend y d)))))
 
@@ -60,7 +60,7 @@ module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
       seen {e = end}   y _ = ends y
 
   src-seen : ∀ op (ad : Admits D p) N {k e} → Cut n s ρ p N k e → Unpinned e → Seen op N k
-  src-seen (mergeᶠ nothing)  ad N = By.seen (mergeᶠ nothing) ad N (merge-tr← n f s uρ p)
-  src-seen (mergeᶠ (just j)) ad N = By.seen (mergeᶠ (just j)) ad N (cc-tr← n f s uρ p j)
-  src-seen switchᶠ           ad N = By.seen switchᶠ ad N (sw-tr← n f s uρ p)
-  src-seen exhaustᶠ          ad N = By.seen exhaustᶠ ad N (ex-tr← n f s uρ p)
+  src-seen (mergeᶠ nothing)  ad N = By.seen (mergeᶠ nothing) ad N (merge-tr← n f s {ρ} p)
+  src-seen (mergeᶠ (just j)) ad N = By.seen (mergeᶠ (just j)) ad N (cc-tr← n f s {ρ} p j)
+  src-seen switchᶠ           ad N = By.seen switchᶠ ad N (sw-tr← n f s {ρ} p)
+  src-seen exhaustᶠ          ad N = By.seen exhaustᶠ ad N (ex-tr← n f s {ρ} p)

@@ -23,9 +23,9 @@ open import denotation.EmissionSet using (Ev; Unpinned; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥-elim)
 open import denotation.Laws.Worlds using (_⊑_; InvAt)
 open import denotation.Laws.Modulus using (≼-trans)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; Corr; Overs)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; wk; Tab; Tab*; Run; Run*; _⊕ˡ_)
@@ -62,11 +62,11 @@ open import simultaneous.TablePos using (inst-ˡ; ord-ext)
 open import Data.List.Relation.Unary.Any using (any?)
 
 module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Closer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab)
+  open Flat n f s ρ ρι ρ* env p p* ad ad*
+  open Closer n f s ρ ρι ρ* env p p* ad ad* using (module CloseTab)
 
   ----------------------------------------------------------------------
   -- THE SHARE: the body is the share's two connects' body, its rows shown
@@ -77,8 +77,8 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) (Run n (flatMap op f s) ρ p) (Run n (body op) ρ*h c₃) p c₃
     R = CloseTab.rel′ op Os Ls al lk
 
-    open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
-    open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls al lk using (src-past; src-before)
+    open ShareRows n f s ρ ρι ρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
+    open SharePin.Of n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk using (src-past; src-before)
 
     P′ Q′ Q″ : ℕ → _
     P′ = P op
@@ -105,13 +105,13 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A row at a position of the body's is the body's.
     row-pd : ∀ {N k e} → TR (P op N) k e → (Σ (Ev B) λ e₀ → TR (Pd op N) k e₀) → TR (Pd op N) k e
-    row-pd {N} {k} x (e₀ , x₀) = subst (TR (Pd op N) k) (tab-func n (flatMap op f s) uρ (lw env) ad {N} (pd-sub {op} {N} x₀) x) x₀
+    row-pd {N} {k} x (e₀ , x₀) = subst (TR (Pd op N) k) (tab-func n (flatMap op f s) (lw env) ad {N} (pd-sub {op} {N} x₀) x) x₀
 
     -- THE SHARE'S CORRESPONDENCE is the closer's, grown by the source's
     -- pins, each marked where the shared run shows it (`ShareRows.pin-back`).
     module Grow (N : ℕ) ⦃ ok : OkAt Sp N ⦄ where
       module G = PinGrow {s*′ = p*} {P = TR (P op N)} {K* = TR (Q′ N)} (Rel.corr R N) (λ {k} {e} → pd-sub {op} {N} {k} {e}) (λ {k} {e} → pd-keep {op} {N} {k} {e})
-                   (tab-func n (flatMap op f s) uρ (lw env) ad {N}) (SrcPut N)
+                   (tab-func n (flatMap op f s) (lw env) ad {N}) (SrcPut N)
       RO = Out.rel Os
 
       Ps : Pos → Ev A → Set
@@ -127,7 +127,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       ... | inj₂ lt = lt
       ... | inj₁ le = ⊥-elim (shut (≼-split {c} {q} le) (Corr.shown← (Rel.corr R N) z tt))
         where
-          I = tab-at n (flatMap op f s) uρ (lw env) ad N
+          I = tab-at n (flatMap op f s) (lw env) ad N
 
           -- a plain end before a pin's connect ends the run before the pin
           ended : ∀ {kₑ} → TR (P op N) kₑ end → ¬ kₑ ≺ r
@@ -150,7 +150,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         where
           home : Corr.Homed (Rel.corr RO N) k → instantOf k ≡ instantOf p ⊎ G.Before k
           home (inj₁ eq) = inj₁ eq
-          home (inj₂ (k₀ , e₀ , x₀ , un₀ , _ , _ , lt₀ , eq₀)) = inj₂ (by (src-seen n f s uρ (lw env) p op ad N x₀ un₀))
+          home (inj₂ (k₀ , e₀ , x₀ , un₀ , _ , _ , lt₀ , eq₀)) = inj₂ (by (src-seen n f s (lw env) p op ad N x₀ un₀))
             where
               nk : ¬ k₀ ⊑ k
               nk = rel-pre RO x₀ xs (λ { refl → ≺-irrefl {k₀} lt₀ })
@@ -166,7 +166,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       pin-by : ∀ {k r} → TR (P op N) k (pin r) → TR (Pd op N) k (pin r) ⊎ (G.PinPut k r × (instantOf k ≡ instantOf p ⊎ G.Before k))
       pin-by {k} x = dec (any? (k ≟ᵖ_) (srcPins N))
-        (λ m → inj₂ (gained x (proj₂ (src-pk→ m)) (pin-r (tab-func n (flatMap op f s) uρ (lw env) ad {N} (src-show op (proj₂ (src-pk→ m))) x))))
+        (λ m → inj₂ (gained x (proj₂ (src-pk→ m)) (pin-r (tab-func n (flatMap op f s) (lw env) ad {N} (src-show op (proj₂ (src-pk→ m))) x))))
         (λ nm → inj₁ (unpin-pin← (srcPins N) (P op N) x nm))
 
       before : ∀ {k l k′ e′} → SrcPut N k l → TR (P op N) k′ e′ → Unpinned e′ → ¬ Rel.Late R N k′ → k ≺ k′ → l ≼ φ′ N k′
@@ -198,10 +198,10 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- WHERE THE SHARE OVERRUNS, the source does, at its one subscription,
     -- or the body.
     opaque
-      unfolding tt-tab uρ*s sh-tab
+      unfolding tt-tab sh-tab
       sr-over : ∀ N ⦃ _ : OkAt Sp N ⦄ → Overs (Run n (flatMap op f s) ρ p N) (Run* n ρι (flatMap op f s) ρ* p* N)
       sr-over N {b*} v = [ (λ w → from (Rel.over (Out.rel Os) N w)) , (λ w → Rel.over R N w) ]′
-                      (ShareOver.share-over n (srcLane ρι s) refl uρ* (lw* env) p* ad* N (body op) v)
+                      (ShareOver.share-over n (srcLane ρι s) refl (lw* env) p* ad* N (body op) v)
         where
           from : (Σ Pos λ b → Run n s ρ p N b × tick b ≤ tick b*) → Σ Pos λ b → Run n (flatMap op f s) ρ p N b × tick b ≤ tick b*
           from (b , w , le) = b , outer w , le
@@ -212,5 +212,5 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ (Run n (flatMap op f s) ρ p) (Run* n ρι (flatMap op f s) ρ* p*) p p*
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; side = tab-side n (flatMap op f s) ρ uρ (lw env) p ad
-      ; side* = tab-side n (elab ρι (flatMap op f s)) ρ* uρ* (lw* env) p* ad* ; over = sr-over ; after-φ = sr-after-φ }
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = sr-corr ; side = tab-side n (flatMap op f s) ρ (lw env) p ad
+      ; side* = tab-side n (elab ρι (flatMap op f s)) ρ* (lw* env) p* ad* ; over = sr-over ; after-φ = sr-after-φ }

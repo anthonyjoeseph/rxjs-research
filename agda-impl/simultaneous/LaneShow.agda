@@ -35,12 +35,12 @@ open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Fold using (fold-dec)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Nth using (module Nths)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.DenRows using (hot-out)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_; ⊑-⊕ˡ; Tab; ord-ext)
 open import simultaneous.TableDen using (DenOf; den; den-ex; Admits)
@@ -76,10 +76,10 @@ bare-work (out _) _ = tt
 bare-work skip    _ = tt
 
 module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
-            {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
+            {ρ : ℕ → All Table Θ} (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
-  open Ending n ρ′ o {ρ} u D st ad N ux
-  open Lane n ρ′ o {ρ} u D st ad N ux using (Fr; Fr-is; oq; few-fr; Ix; Sc; scV; scS; Past; done-back; frame-past; ccf-end; P₀; ccf; env₁; env₂; Bp; Mark; frame-mark; done-fwd;
+  open Ending n ρ′ o {ρ} D st ad N ux
+  open Lane n ρ′ o {ρ} D st ad N ux using (Fr; Fr-is; oq; few-fr; Ix; Sc; scV; scS; Past; done-back; frame-past; ccf-end; P₀; ccf; env₁; env₂; Bp; Mark; frame-mark; done-fwd;
     module Fwd; module Thru) renaming (module At to EndAt)
   open Nths Ob using (nth-inj)
 
@@ -89,11 +89,11 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- The frame's values, decided by its listing.
   fr-dec : ∀ k → Dec (Σ (IE B) λ a → Fr k (out a))
-  fr-dec = dec-row K n (framed lanePart) {ℓ₂ N} (den-ex D₂ N) (u₂ N) Bc
+  fr-dec = dec-row K n (framed lanePart) {ℓ₂ N} (den-ex D₂ N) Bc
 
   -- A row of the elaborated lane, listed.
   x-tr : ∀ {c e} → X c e → TR (listC K n (elab ρ′ o) (trig N ∷ ρ N) (laneX st)) c e
-  x-tr = tr-out K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st)
+  x-tr = tr-out K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st)
 
   -- An unpinned row lies at or before every end.
   quiet-zl : ∀ {z e′} → X z e′ → Unpinned e′ → ∀ {c} → X c end → z ≼ c
@@ -109,7 +109,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   -- A value folded at `V`, told as it is.
   up-at : ∀ {V a} → L ≺ V → ¬ TakeWhile.Failed true undone (Row K n M ρ₀ st) V → T (undone a)
         → ∀ b → Scan.Acc laneStep z₀ Fr V (laneStep b a) → Row K n (laneˢ x) ρ₀ st V (out a)
-  up-at {V} {a} lv nf ud b ac = passR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st V a
+  up-at {V} {a} lv nf ud b ac = passR K n undone M {ρ N} {ρ₀} (den-ex D N) st V a
     (subst (λ c → Row K n M ρ₀ st V (out c)) told (Fwd.m-val V (map-out (scV ac)) tt lv)) ud nf
     where
       told : proj₂ (laneStep b a) ≡ a
@@ -119,11 +119,11 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
      → (∀ {a} → e ≡ out a → T (undone a)) → Row K n (laneˢ x) ρ₀ st V e
   up {V} lv nf (out a) fr _ ud = up-at lv nf (ud refl) (proj₁ fb) (proj₂ fb)
     where fb = fold-dec laneStep z₀ Fr fr-dec few-fr fr
-  up {V} lv nf skip fr _ _ = stepR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st V (Fwd.m-val V (map-skip (scS fr)) tt lv) nf
+  up {V} lv nf skip fr _ _ = stepR K n undone M {ρ N} {ρ₀} (den-ex D N) st V (Fwd.m-val V (map-skip (scS fr)) tt lv) nf
 
   -- A row of the take, listed.
   tr-of : ∀ {V e} → Row K n (laneˢ x) ρ₀ st V e → TR (listC K n (laneˢ x) (ρ N) st) V e
-  tr-of {V} {e} r = rowTR K n (laneˢ x) (den-ex D N) (u N) st V e r
+  tr-of {V} {e} r = rowTR K n (laneˢ x) (den-ex D N) st V e r
 
   -- No `laneDone` the take reads lies before a position before every end
   -- of the lane.
@@ -183,7 +183,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
       shows {e} rj b ud = tr-of (up L≺V nf e fr b ud)
         where
           fr : Fr V e
-          fr = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) (u₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (row-is (sym (capprox-is K n (piece lanePart 1) ρ₂)) (hot-in n (Sh lanePart) {ℓ₁} u₁ D₁ B₀ N R rj) , R≺V)) (λ ()) (bare-work e b))
+          fr = raw-in K n (framed lanePart) tt {ℓ₂ N} Fr-is (den-ex D₂ N) Bc (Joining.lane ob₁ (1 , 1 , nth₁) (1 , R , sb₁ , (row-is (sym (capprox-is K n (piece lanePart 1) ρ₂)) (hot-in n (Sh lanePart) {ℓ₁} D₁ B₀ N R rj) , R≺V)) (λ ()) (bare-work e b))
 
   ----------------------------------------------------------------------
   -- The lane's rows under the reader
@@ -203,12 +203,12 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   -- At the caller's own spelling of the trigger, the lane and the row.
   lane-row : ∀ {t o′ q z e′} → t ≡ trig N → o′ ≡ laneˢ x → q ≡ z ⊕ [ sub (readerR st) ]
            → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e′ → Unpinned e′ → ¬ e′ ≡ end → TR (Tab n o′ ρ st N) q e′
-  lane-row refl refl refl xt un ne = show-row (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) xt) un ne
+  lane-row refl refl refl xt un ne = show-row (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) xt) un ne
 
   lane-heard : ∀ {t o′ q z r} → t ≡ trig N → o′ ≡ laneˢ x → q ≡ z ⊕ [ sub (readerR st) ]
              → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z (pin r)
              → (∀ {c} → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) c end → z ≼ c) → TR (Tab n o′ ρ st N) q skip
-  lane-heard refl refl refl xt lv = show-pin (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) xt) (λ xc → lv (x-tr xc))
+  lane-heard refl refl refl xt lv = show-pin (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) xt) (λ xc → lv (x-tr xc))
 
   ----------------------------------------------------------------------
   -- No row past the elaborated lane's start lies under the share: the
@@ -267,12 +267,12 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     -- The inner connect's pin at `z ⊕ [ ix 0 ]`, through to the take.
     via : ∀ {r} → enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) (z ⊕ [ ix 0 ]) (pin r)
         → (∀ {c} → X c end → r ≺ c) → T (inside r (z ⊕ [ ix 0 ])) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin r)
-    via {r} c₁ h i = tr-of (leftR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) r (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) (no-fail h) i)
+    via {r} c₁ h i = tr-of (leftR K n undone M {ρ N} {ρ₀} (den-ex D N) st (z ⊕ [ ix 0 ]) r (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) (no-fail h) i)
 
     -- Not under the share: the pin, kept.
     opaque
       kept-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
-      kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
+      kept-row ni = via (raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.kept σz alive ni in-z))
         p′≺ (⊑-inside (⊑-trans (inside-⊑ p′ z in-z) ([ ix 0 ] , refl)))
 
     pin-row : TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) (pin p′)
@@ -281,7 +281,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
   -- At the caller's own spelling of the trigger, the lane and the row.
   lane-pin : ∀ {t o′ z p′} → t ≡ trig N → o′ ≡ laneˢ x
            → TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z (pin p′) → TR (Tab n o′ ρ st N) (z ⊕ [ ix 0 ]) (pin p′)
-  lane-pin refl refl xt = Pin.pin-row (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (u₁ N) (laneX st) xt)
+  lane-pin refl refl xt = Pin.pin-row (tr-in K n (elab ρ′ o) {ℓ₁ N} (den-ex D₁ N) (laneX st) xt)
 
   ----------------------------------------------------------------------
   -- WHAT THE TAKE SHOWS: a value is the elaborated lane's, read one label
@@ -393,7 +393,7 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
             → (Σ Pos λ z → l ≡ z ⊕ [ sub (readerR st) ] × TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z e′ × ¬ e′ ≡ end)
             ⊎ (Σ Pos λ z → l ≡ (z ⊕ˡ (sub (readerR st) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ] × TR (listC K n (elab ρ′ o) (t ∷ ρ N) (laneX st)) z end × e′ ≡ end)
   lane-back {o′ = o′} {l} {e′} refl eo y sh =
-    take-back (subst (λ o″ → Row K n o″ ρ₀ st l e′) eo (toRow K n o′ ρ₀ st l e′ (tr-in K n o′ (den-ex D N) (u N) st y))) sh
+    take-back (subst (λ o″ → Row K n o″ ρ₀ st l e′) eo (toRow K n o′ ρ₀ st l e′ (tr-in K n o′ (den-ex D N) st y))) sh
 
   ----------------------------------------------------------------------
   -- THE LANE'S END, ONE LABEL DOWN: the share's connect echoes it as a
@@ -423,10 +423,10 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
     -- Not under the share: the end, echoed.
     opaque
       echo-row : T (not (inside S z)) → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) skip
-      echo-row ni = tr-of (stepR K n undone M {ρ N} {ρ₀} (den-ex D N) (u N) st (z ⊕ [ ix 0 ]) (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) nf₀)
+      echo-row ni = tr-of (stepR K n undone M {ρ N} {ρ₀} (den-ex D N) st (z ⊕ [ ix 0 ]) (Thru.m-val (z ⊕ [ ix 0 ]) c₁ tt L≺) nf₀)
         where
           c₁ : enter (capprox K n (connect (Sh lanePart) ccf) env₁) (P₀ ⊕ [ ix 0 ]) (z ⊕ [ ix 0 ]) skip
-          c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (u₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
+          c₁ = raw-in K n (connect (Sh lanePart) ccf) tt {ℓ₁ N} {env₁} (capprox-is K n (connect (Sh lanePart) ccf) env₁) (den-ex D₁ N) (P₀ ⊕ [ ix 0 ]) (Connecting.echo σ₂-end alive tt ni)
 
     end-row : Σ (Ev (IE B)) λ e″ → TR (listC K n (laneˢ x) (ρ N) st) (z ⊕ [ ix 0 ]) e″
     end-row = skip , echo-row (not-in lx (inside S z) refl)

@@ -12,7 +12,6 @@ open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -25,14 +24,13 @@ open import denotation.Events using (Timeline; fresh; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
 open import denotation.Laws.Worlds using (⊕-assoc)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; short; bind; _⊣_)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt)
-open import simultaneous.TableKit using (TR; M; Got; m-ss)
+open import simultaneous.TableKit using (TR; M; m-ss)
 open import simultaneous.TakeCut using (inst-⊕)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -40,27 +38,26 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 ------------------------------------------------------------------------
 -- A table with a skip at `q` before its rows
 
-Guarded : ∀ {X : Set} → Pos → Maybe (Tb.Listed X) → Maybe (Tb.Listed X)
-Guarded q m = bind m λ b → just (((q , skip) ∷ rows b) ⊣ short b)
+Guarded : ∀ {X : Set} → Pos → Table X → Table X
+Guarded q m = (q , skip) ∷ m
 
-tr-g→ : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) {k e} → TR (Guarded q m) k e → (k ≡ q × e ≡ skip) ⊎ TR m k e
-tr-g→ q nothing (_ , () , _)
-tr-g→ q (just L) (_ , refl , here refl) = inj₁ (refl , refl)
-tr-g→ q (just L) (_ , refl , there r)   = inj₂ (L , refl , r)
+tr-g→ : ∀ {X : Set} q (m : Table X) {k e} → TR (Guarded q m) k e → (k ≡ q × e ≡ skip) ⊎ TR m k e
+tr-g→ q m (here refl) = inj₁ (refl , refl)
+tr-g→ q m (there r)   = inj₂ r
 
-tr-g← : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) {k e} → TR m k e → TR (Guarded q m) k e
-tr-g← q _ (L , refl , r) = _ , refl , there r
+tr-g← : ∀ {X : Set} q (m : Table X) {k e} → TR m k e → TR (Guarded q m) k e
+tr-g← q _ = there
 
-tr-g0 : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) → Got m → TR (Guarded q m) q skip
-tr-g0 q _ (L , refl) = _ , refl , here refl
+tr-g0 : ∀ {X : Set} q (m : Table X) → TR (Guarded q m) q skip
+tr-g0 q _ = here refl
 
 -- Every row of `m` past `q`.
-Past : ∀ {X : Set} → Pos → Maybe (Tb.Listed X) → Set
+Past : ∀ {X : Set} → Pos → Table X → Set
 Past {X} q m = ∀ {y} {e : Ev X} → TR m y e → q ≺ y
 
 module _ {X : Set} (q : Pos) where
   -- A guarded row past the guard is the child's.
-  strip : ∀ (n : Maybe (Tb.Listed X)) {y e} → q ≺ y → TR (Guarded q n) y e → TR n y e
+  strip : ∀ (n : Table X) {y e} → q ≺ y → TR (Guarded q n) y e → TR n y e
   strip n lt x with tr-g→ q n x
   ... | inj₁ (refl , _) = ⊥-elim (≺-irrefl {q} lt)
   ... | inj₂ x₀         = x₀
@@ -75,7 +72,7 @@ guardφ g g* ψ k with k ≟ᵖ g
 ... | yes _ = g*
 ... | no _  = ψ k
 
-module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Set}
+module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Table A} {Q : ℕ → Table (IE A)} {H H* : ℕ → Pos → Set}
   {Sp} (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) where
 
   module R = Rel R
@@ -86,10 +83,10 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   o  = p ⊕ [ ix 1 ]
   o* = p* ⊕ [ ix 1 ]
 
-  P′ : ℕ → Maybe (Tb.Listed A)
+  P′ : ℕ → Table A
   P′ N = Guarded g (P N)
 
-  Q′ : ℕ → Maybe (Tb.Listed (IE A))
+  Q′ : ℕ → Table (IE A)
   Q′ N = Guarded g* (Q N)
 
   -- The guard's first tick before the child's second.
@@ -149,7 +146,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   img→ {N} {k} x (e′ , y , mt) = e′ , subst (λ z → TR (Q′ N) z e′) (sym (φ-c {N} {k} (ab N x))) (tr-g← g* (Q N) y) , mt
 
   img-g : ∀ N → Img′ N g skip
-  img-g N = skip , subst (λ z → TR (Q′ N) z skip) (sym (φ-g {N})) (tr-g0 g* (Q N) (R.got* N)) , m-ss {A}
+  img-g N = skip , subst (λ z → TR (Q′ N) z skip) (sym (φ-g {N})) (tr-g0 g* (Q N)) , m-ss {A}
 
   Homed′ : ℕ → Pos → Set
   Homed′ N k = instantOf k ≡ instantOf p
@@ -297,9 +294,9 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
       ... | inj₂ x₀ = subst (p* ≼_) (sym (φ-c {N} {k} (ab N x₀))) (≼-trans {p*} {o*} {R.φ N k} p*≼o* (R.after-φ x₀ un (nl-c x₀ nl)))
 
 -- A defer's cuts: its marker, then its child's rows.
-Deferred : ∀ {X : Set} → Pos → (ℕ → Maybe (Tb.Listed X)) → ℕ → Maybe (Tb.Listed X)
-Deferred p P N = bind (P N) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
+Deferred : ∀ {X : Set} → Pos → (ℕ → Table X) → ℕ → Table X
+Deferred p P N = Guarded (p ⊕ [ ix 0 ]) (P N)
 
-defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) 
+defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]))
           → Side (Deferred p P) p → Side (Deferred p* Q) p* → Rel Sp (Deferred p P) (Deferred p* Q) H H* p p*
 defer-tab p p* R = DeferTab.rel′ p p* R

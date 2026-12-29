@@ -21,9 +21,8 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; out)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
-import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.PosDown using (down; lvl-sub*)
 open import simultaneous.RowOut using (pin-out)
@@ -46,18 +45,18 @@ open import simultaneous.SeatChain using (module SeatChain)
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
 
 module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open MergeHeld n f s ρ uρ ρι ρ* uρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
+  open MergeHeld n f s ρ ρι ρ* env p p* ad ad* hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
   module Over {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg) where
-    open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk Sg J
-    open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain hiding (RC; rc-ok; RS; RS*)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
-    open SeatChain.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls al lk plain
+              (Sg : MergeCorr.Joiners.Seating n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+    open MergeParts.SeatOrdOf n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Sg J
+    open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk plain hiding (RC; rc-ok; RS; RS*)
+    open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
+    open SeatChain.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk plain
     private
       module SR = RestAt (Out.rest Os)
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -122,7 +121,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     row-world : ∀ N {A′} (o : Obs Timeline Γ A′) {w y e} → Admits (lw env) w → TR (Tab n o ρ w N) y e → World ρ N w (y ⊕ [ ix 1 ])
     row-world N o {w} aw x =
       w-mono⁼ (λ hh → let (_ , i , _ , r) = dlist (lw env) {N} hh in at-hot ρ i r)
-        (inW (step (inW (InvAt.world (tab-at n o uρ (lw env) aw N) x)) plain-ix))
+        (inW (step (inW (InvAt.world (tab-at n o (lw env) aw N) x)) plain-ix))
 
     behind-world : ∀ N {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁ → World ρ N (RS N xo₁) (RS N xo)
     behind-world N {xo₁ = xo₁} (mkBehind c y _ _ e _ _) =
@@ -138,7 +137,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     chain-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} {xo : oM N q (out a)} → Chain N xo → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
               → laneX (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
     chain-pin N {q} {p′ = p′} {xo = xo} (own ls* e e*) xk pu yl lt {y} w =
-      pin-out n s uρ (lw env) ad {N} xo xk
+      pin-out n s (lw env) ad {N} xo xk
         (SR.pin-own N xo tt (nlv N xo) xk pu yl (≼-≺-≺ {RO.φ N q} {own* N q ls*} {p′} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (oZs ls*))) (subst (_≺ p′) e* lt)))
         (subst (λ v → World ρ N v y) e w)
     chain-pin N {p′ = p′} {xo = xo} (queued {xo₁ = xo₁} B C) xk pu yl lt w =

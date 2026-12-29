@@ -5,31 +5,29 @@
 -- rows (`TR`) and shapes (`Sh`) it is stated over.
 module simultaneous.TableCorr where
 
-open import Data.List using (List; []; _∷_; map)
+open import Data.List using (List; _∷_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (T)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; tick; _⊕_)
 open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; EmissionSet; _≺_; _≼_)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows)
+open import quickcheck.Tabled using (Table)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 
-open import simultaneous.TableKit using (Got; TR; M)
+open import simultaneous.TableKit using (TR; M)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
@@ -98,12 +96,11 @@ nl-ev : ∀ {A s s* φ Put Late Hd} {L : EmissionSet A} {L* : EmissionSet (IE A)
 nl-ev C x ns lt = ns (proj₁ (Corr.late-put C lt x))
 
 -- A table's positions.
-keys : ∀ {X : Set} → Maybe (Tb.Listed X) → List Pos
-keys nothing  = []
-keys (just L) = map proj₁ (rows L)
+keys : ∀ {X : Set} → Table X → List Pos
+keys = map proj₁
 
-in-keys : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {k e} → TR m k e → k ∈ keys m
-in-keys (L , refl , r) = ∈-map⁺ proj₁ r
+in-keys : ∀ {X : Set} {L : Table X} {k e} → TR L k e → k ∈ keys L
+in-keys = ∈-map⁺ proj₁
 
 -- A correspondence carries to runs holding the same rows.
 corr-≃ : ∀ {A s s* φ Put Late Hd} {L K : EmissionSet A} {L* K* : EmissionSet (IE A)}
@@ -170,16 +167,15 @@ Overs : (Pos → Set) → (Pos → Set) → Set
 Overs V V* = ∀ {b*} → V* b* → Σ Pos λ b → V b × tick b ≤ tick b*
 
 -- WHAT EVERY TABLE OF CUTS OWES, on either side alone: it is a run's.
--- There is one, of one event per position, none under another's, a pin
+-- Of one event per position, none under another's, a pin
 -- inside its connect, every row and every pin's connect at or past the
 -- subscription.  Every program's tables do
 -- (`simultaneous.TableSide.tab-side`), so no former proves it of its own.
-record Side {X : Set} (P : ℕ → Maybe (Tb.Listed X)) (s : Pos) : Set where
+record Side {X : Set} (P : ℕ → Table X) (s : Pos) : Set where
   field
     func      : ∀ {N y e e′} → TR (P N) y e → TR (P N) y e′ → e ≡ e′
     flat      : ∀ {N y e l ys e′} → TR (P N) y e → TR (P N) (y ⊕ (l ∷ ys)) e′ → ⊥
     pin-in    : ∀ {N l r} → TR (P N) l (pin r) → T (inside r l)
-    got       : ∀ N → Got (P N)
     after     : ∀ {N k e} → TR (P N) k e → s ≼ k
     pin-after : ∀ {N l r} → TR (P N) l (pin r) → s ≼ r
 
@@ -193,7 +189,7 @@ record Side {X : Set} (P : ℕ → Maybe (Tb.Listed X)) (s : Pos) : Set where
 -- plain program, the elaborated cut is the elaborated one.
 --
 -- LATE ROWS (`Late`) have no image: the order facts are over the rest.
-record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : ℕ → Maybe (Tb.Listed (IE A))) (V V* : ℕ → Pos → Set) (s s* : Pos) : Set₁ where
+record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Table A) (Q : ℕ → Table (IE A)) (V V* : ℕ → Pos → Set) (s s* : Pos) : Set₁ where
   field
     φ       : ℕ → Pos → Pos
     Put     : ℕ → Pos → Pos → Set
@@ -206,4 +202,4 @@ record Rel {A : Set} (Sp : ℕ → Set) (P : ℕ → Maybe (Tb.Listed A)) (Q : �
     after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P N) k e → Unpinned e → ¬ Late N k → s* ≼ φ N k
 
   open Side side public
-  open Side side* public renaming (func to func*; flat to flat*; pin-in to pin-in*; got to got*; after to after*; pin-after to pin-after*)
+  open Side side* public renaming (func to func*; flat to flat*; pin-in to pin-in*; after to after*; pin-after to pin-after*)

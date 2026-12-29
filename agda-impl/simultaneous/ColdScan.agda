@@ -34,11 +34,10 @@ open import denotation.Events using (Timeline; From; fresh)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; LaneOf; _≺_; _≼_;
   module Merge; module Scan; module Values)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-irrefl; ≺-absurd)
-import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (Row)
+open import quickcheck.Tabled using (Table; Row)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.ListTR using (laneD; ent; merge-tr; scan-tr; self-exact; Of1; Of2; o₀; o₁; oₑ; of1; of2;
@@ -49,10 +48,10 @@ open import simultaneous.ColdCat using (module Cat)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (phase)
 
-module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
+module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Table Δ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀; sync; SRow; mv₀; mv₁; cv₀; cv₁; tk; tke; ce; cval; cskp; se-c; se-d; se-k; se-e; ae-h; ae-d; ae-e; me-p)
   open Ord {A} P K m using (J; T₀; inP; sync-or; past; early; late; T₀-in; C₀≺c₀; C1-T; C110-T; CL-PL; TL-PL)
-  open Cat K n ρ uρ m P using (CatRow; k-v₀; k-v₁; k-val; k-skp; ks-c; ks-d; ks-k; ks-e; ka-h; ka-d; ka-e; ka-p; catted; cat-rows)
+  open Cat K n ρ m P using (CatRow; k-v₀; k-v₁; k-val; k-skp; ks-c; ks-d; ks-k; ks-e; ka-h; ka-d; ka-e; ka-p; catted; cat-rows)
 
   ------------------------------------------------------------------------
   -- The merge's rows
@@ -146,11 +145,11 @@ module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ 
     cat-past (ka-p _)    = down C₀ last
 
     lane0 : ∀ {k e} → CatRow k e → LaneOf fM′ (P ⊕ [ ix 0 ]) true k e
-    lane0 r = ent K n catted uρ C₀ (c-fr r) , cat-past r
+    lane0 r = ent (c-fr r) , cat-past r
 
     lane1 : ∀ {k e} → Of1 (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (tick {A}) k e → LaneOf fM′ (P ⊕ [ ix 1 ]) false k e
-    lane1 o₀ = ent K n (of (tick {A} ∷ [])) uρ (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (t-fr o₀) , down (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (ix 0)
-    lane1 oₑ = ent K n (of (tick {A} ∷ [])) uρ (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (t-fr oₑ) , down (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) last
+    lane1 o₀ = ent (t-fr o₀) , down (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (ix 0)
+    lane1 oₑ = ent (t-fr oₑ) , down (P ⊕ [ ix 1 ] ⊕ [ ix 1 ]) last
 
     over-at : ∀ {c} → Ended O′ c → (P ⊕ [ last ]) ≼ c
     over-at (c₁ , x , le) with o-to x
@@ -310,15 +309,13 @@ module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ 
 
   private
     mt-to : ∀ {k e} → Mt k e → MRow k e
-    mt-to x = mrg-to (Equivalence.to (merge-tr K n fM (of (true ∷ false ∷ [])) uρ P) x)
+    mt-to x = mrg-to (Equivalence.to (merge-tr K n fM (of (true ∷ false ∷ [])) P) x)
 
     mt-fr : ∀ {k e} → MRow k e → Mt k e
-    mt-fr r = Equivalence.from (merge-tr K n fM (of (true ∷ false ∷ [])) uρ P) (mrg-fr r)
+    mt-fr r = Equivalence.from (merge-tr K n fM (of (true ∷ false ∷ [])) P) (mrg-fr r)
 
-    okM = listC-ok K n merged uρ P
-
-    exM : Exact (proj₁ okM) Mt
-    exM = self-exact (proj₁ (proj₂ okM)) (proj₂ (proj₂ okM))
+    exM : Exact (listC K n merged ρ P) Mt
+    exM = self-exact
 
   open NthAny exM using (nth-any)
   open AccOf phase (false , tick) Mt using (acc-of)
@@ -447,5 +444,5 @@ module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ 
   scan-fr (me-p al)    = sstep (mt-fr (g-mp al))
 
   scan-rows : ∀ {k e} → TR (listC K n scanned ρ P) k e ⇔ SRow J k e
-  scan-rows = mk⇔ (λ x → scan-to (Equivalence.to (scan-tr K n phase (false , tick) merged uρ P) x))
-                  (λ x → Equivalence.from (scan-tr K n phase (false , tick) merged uρ P) (scan-fr x))
+  scan-rows = mk⇔ (λ x → scan-to (Equivalence.to (scan-tr K n phase (false , tick) merged P) x))
+                  (λ x → Equivalence.from (scan-tr K n phase (false , tick) merged P) (scan-fr x))
