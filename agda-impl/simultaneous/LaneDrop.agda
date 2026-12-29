@@ -24,7 +24,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (Dec; ¬_; yes; no)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_)
 open import denotation.Events using (Timeline; fresh)
@@ -147,6 +147,15 @@ module LaneDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
            → Σ Pos λ w′ → (w′ , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf Y))))) ∈ (xs ++ (Y , out (Ln x)) ∷ ys)
       lift (w′ , i) = w′ , ∈-++⁺ˡ i
 
+  -- The same, off the lane's row found in the run and its value's in the outer.
+  sub-leads-in : ∀ {rx₀ rest} → Met M (rx₀ ++ rest) → ∀ {Q a y x}
+               → (Σ _ λ xs → Σ _ λ ys → rx₀ ≡ xs ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ ys)
+               → (Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × Q ≡ ro-at r)
+               → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+               → sub-at xo l ⊑ y → instantOf y ≡ instantOf (sub-at xo l) → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
+               → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+  sub-leads-in mx (xs , ys , refl) (_ , _ , σr′ , refl) xo l sq px iy nx = sub-leads-at xs ys mx σr′ xo l sq px iy nx
+
   -- A LANE ROW IN ITS SUBSCRIPTION'S INSTANT, ONE THE OUTER'S OWN TIMER
   -- OPENS AND THE OUTER HAS A ROW OF, FOLLOWS AN OUTER BEGIN OF IT,
   -- outside the exempt instants.  A lane subscribed at its value had the
@@ -157,10 +166,11 @@ module LaneDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                  → ∀ {t e l′} → W HO (c ⊕ [ ix 1 ]) (fired t e ▸ l′) → instantOf y ≡ cascade t e l′
                  → ∀ {r ev} → σ₁ r ev → instantOf r ≡ cascade t e l′ → ¬ ExI cs′ (y ⊕ [ sub LS.J ])
                  → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
-  lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = ⊥-elim (queued-off xo l nq′ w (trans (sym iy) iw) σr ir)
-  ... | yes sq with ∈-∃++ qi | ro-row xo
-  ...   | xs , ys , refl | r′ , _ , σr′ , refl = sub-leads-at xs ys mx σr′ xo l sq px iy nx
+  lane-sub-leads rx₀ mx {Q} {a} {y} {x} qi xo l px iy w iw σr ir nx = at (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+      at : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (y ⊕ [ sub LS.J ])))))) ∈ rx₀
+      at (no nq′) = ⊥-elim (queued-off xo l nq′ w (trans (sym iy) iw) σr ir)
+      at (yes sq) = sub-leads-in mx (∈-∃++ qi) (ro-row xo) xo l sq px iy nx
 
   -- A LANE'S BEGIN IN AN INSTANT THE OUTER'S OWN TIMER OPENS, WHERE THE
   -- OUTER HAS A ROW, FOLLOWS AN OUTER BEGIN OF IT, outside the exempt
@@ -278,6 +288,14 @@ module LaneDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
         let Jr = rootOf-ext r [ sub OS.J ]
         in outer-dead rx₀ mx d bk (∈-++⁺ˡ xi) (trans (cong nm (trans Jr (sym Zr))) nq) (λ e → nx (exI-root (trans Jr (sym Zr)) e))
 
+  -- The same, off its value's row in the outer.
+  burst-in : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → Dry (St rx₀) n
+           → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+           → ∀ {Q a′} → (Σ Pos λ r → Σ _ λ n′ → σ₁ r (out (instEmit (value a′) n′)) × Q ≡ ro-at r)
+           → (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → sub-at xo l ≡ Q ⊕ [ ix 1 ]
+           → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
+  burst-in rx₀ r₁ mt d bk (_ , _ , _ , refl) = burst-at rx₀ r₁ mt d bk
+
   -- NO LANE'S VALUE IN ITS SUBSCRIBE BURST, OF A DROPPED INSTANT, PAST THE
   -- DROP, outside the exempt instants: the outer value that subscribed it
   -- opened before the drop, holding its route there, or past it.
@@ -285,10 +303,11 @@ module LaneDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
              → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → Sync (sub-at xo l) y
              → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
-  burst-sync rx₀ r₁ mt lr d bk {Q} xo l sy nx nq with sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ])
-  ... | no nq′ = queued-dead rx₀ r₁ mt lr d bk xo l nq′ sy nx nq
-  burst-sync rx₀ r₁ {y} {x} {r₂} mt lr d bk xo l sy nx nq | yes sq with ro-row xo
-  ...   | r , _ , _ , refl = burst-at rx₀ r₁ mt d bk xo l sq sy nx nq
+  burst-sync rx₀ r₁ mt lr d bk {Q} xo l sy nx nq = at (sub-at xo l ≟ᵖ (Q ⊕ [ ix 1 ]))
+    where
+      at : Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ]) → ⊥
+      at (no nq′) = queued-dead rx₀ r₁ mt lr d bk xo l nq′ sy nx nq
+      at (yes sq) = burst-in rx₀ r₁ mt d bk (ro-row xo) xo l sq sy nx nq
 
   -- NO LANE'S VALUE IN ITS BURST'S INSTANT, OF A DROPPED INSTANT, PAST
   -- THE DROP, outside the exempt instants: a row of the instant the lane
