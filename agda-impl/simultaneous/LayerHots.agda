@@ -12,7 +12,7 @@ open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
@@ -38,78 +38,77 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.InvReads using (lane-r; lsrc-reads)
 open import simultaneous.ListTR using (tr-in)
 open import simultaneous.LayerEnds using (core-under-at; each-ended-at)
-open import simultaneous.Listing using (listC)
 open import simultaneous.MergeEach using (rejoined-end; rejoin-end)
 open import simultaneous.OuterStep using (module Step)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.RowOff using (core-off-at)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TableDen using (den-ex; den; den-ok; admits-at; HotD; admits-step; Admits)
-open import denotation.Laws.Ticks using (w-mono)
+open import simultaneous.TableDen using (den-ex; den; den-ok; HotD; admits-step; Admits)
 open import simultaneous.TableEnv using (EnvR; lw; lw*)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.WatchInst using (IsMark)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneSrc; closer)
 
 module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad*
 
   -- The lanes' flatMap's listing.
-  CoreQ : FlatOp → ℕ → Table (IE B)
-  CoreQ op N = listC (3 + N) n (core op) (ρ*c N) c₁
+  CoreQ : FlatOp → Table (IE B)
+  CoreQ op = Tab n (core op) ρ*c c₁
 
   -- Each hot is its source's, listed.
   opaque
     unfolding sh-tab
-    sh-is : ∀ N → sh-tab N ≡ proper (srcL n shared ρ*s (p* ⊕ [ ix 0 ]) N)
-    sh-is N = refl
+    sh-is : sh-tab ≡ proper (srcL n shared ρ*s (p* ⊕ [ ix 0 ]))
+    sh-is = refl
 
   opaque
     unfolding cl-tab
-    cl-is : ∀ N → cl-tab N ≡ proper (srcL n closer ρ*h c₃ N)
-    cl-is N = refl
+    cl-is : cl-tab ≡ proper (srcL n closer ρ*h c₃)
+    cl-is = refl
 
-  module ShF (N : ℕ) = HotFacts n shared {ρ*s} Ds (p* ⊕ [ ix 0 ]) (admits-step Ds ad₄) N (sh-is N)
-  module ClF (N : ℕ) = HotFacts n closer {ρ*h} Dh c₃ (admits-step Dh ad₃) N (cl-is N)
+  module ShF = HotFacts n shared {ρ*s} Ds (p* ⊕ [ ix 0 ]) (admits-step Ds ad₄) sh-is
+  module ClF = HotFacts n closer {ρ*h} Dh c₃ (admits-step Dh ad₃) cl-is
 
-  sh-tr : ∀ N {k e} → (k , e) ∈ (sh-tab N) → TR (listC (3 + N) n shared (ρ*s N) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ])) k e
+  sh-tr : ∀ {k e} → (k , e) ∈ sh-tab → TR (Tab n shared ρ*s (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ])) k e
   sh-tr = ShF.row
 
-  cl-tr : ∀ N {k e} → (k , e) ∈ (cl-tab N) → TR (listC (3 + N) n closer (ρ*h N) (c₃ ⊕ [ ix 1 ])) k e
+  cl-tr : ∀ {k e} → (k , e) ∈ cl-tab → TR (Tab n closer ρ*h (c₃ ⊕ [ ix 1 ])) k e
   cl-tr = ClF.row
 
   -- The shared hot ends once, and past the lanes' flatMap's subscription.
-  sh-end-uniq : ∀ N {c c′} → (c , end) ∈ (sh-tab N) → (c′ , end) ∈ (sh-tab N) → c ≡ c′
-  sh-end-uniq N m m′ = end-uniq (ShF.I N) (sh-tr N m) (sh-tr N m′)
+  sh-end-uniq : ∀ {c c′} → (c , end) ∈ sh-tab → (c′ , end) ∈ sh-tab → c ≡ c′
+  sh-end-uniq m m′ = end-uniq ShF.I (sh-tr m) (sh-tr m′)
 
-  sh-past : ∀ N zs {k e} → (k , e) ∈ (sh-tab N) → ((p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)) ≺ k
-  sh-past N zs {k} m = ≺-trans {(p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)} {p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]} {k} (part-≺ (p* ⊕ [ ix 0 ]) zs [] refl) (ShF.past N m)
+  sh-past : ∀ zs {k e} → (k , e) ∈ sh-tab → ((p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)) ≺ k
+  sh-past zs {k} m = ≺-trans {(p* ⊕ [ ix 0 ]) ⊕ˡ (ix 0 ∷ zs)} {p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]} {k} (part-≺ (p* ⊕ [ ix 0 ]) zs [] refl) (ShF.past m)
 
   -- The shared hot's rows lie in its source's world,
-  sh-w : ∀ N {k e} → (k , e) ∈ (sh-tab N) → W (Hots (den Ds N)) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]) k
-  sh-w N m = InvAt.world (ShF.I N) (sh-tr N m)
+  sh-w : ∀ {k e} → (k , e) ∈ sh-tab → W (Hots (den Ds)) (p* ⊕ [ ix 0 ] ⊕ [ ix 1 ]) k
+  sh-w m = InvAt.world ShF.I (sh-tr m)
 
   -- apart from the world of anything subscribed at the lanes' flatMap:
   -- the two descend from sibling children of the share's subscription.
-  sh-apart : ∀ N {H k e} → (k , e) ∈ (sh-tab N) → W⁼ H c₁ k → ⊥
-  sh-apart N m v with anc-lin (world-anc⁼ v) (world-anc (sh-w N m))
+  sh-apart : ∀ {H k e} → (k , e) ∈ sh-tab → W⁼ H c₁ k → ⊥
+  sh-apart m v with anc-lin (world-anc⁼ v) (world-anc (sh-w m))
   ... | inj₁ a = Wd.apart (proj₁ (proj₁ ad₄)) (anc-trans (up (up self (plain plain-ix refl)) (plain plain-ix refl)) a) self
   ... | inj₂ a = Wd.apart (proj₁ (proj₁ ad₄)) (up (up self (plain plain-ix refl)) (plain plain-ix refl)) a
 
   -- The shared hot's listed end is its emission set's.
-  sh-hev : ∀ N {es} → (es , end) ∈ (sh-tab N) → HotD.hev shD N es end
-  sh-hev N {es} ms = go (proj₁ (sound (HotD.hex shD N c₁)
-                                 (rejoin-end c₁ (sh-tab N) ms (sh-past N (ix 0 ∷ ix 1 ∷ []) ms)))) refl
+  sh-hev : ∀ {es} → (es , end) ∈ sh-tab → HotD.hev shD es end
+  sh-hev {es} ms = go (proj₁ (sound (HotD.hex shD c₁)
+                                 (rejoin-end c₁ sh-tab ms (sh-past (ix 0 ∷ ix 1 ∷ []) ms)))) refl
     where
-      go : ∀ {r} → ES.Rejoin c₁ (HotD.hev shD N) r end → r ≡ es ⊕ [ sub c₁ ] → HotD.hev shD N es end
-      go (ES.ended y _) eq = subst (λ z → HotD.hev shD N z end) (⊕-injˡ _ es eq) y
+      go : ∀ {r} → ES.Rejoin c₁ (HotD.hev shD) r end → r ≡ es ⊕ [ sub c₁ ] → HotD.hev shD es end
+      go (ES.ended y _) eq = subst (λ z → HotD.hev shD z end) (⊕-injˡ _ es eq) y
       go (ES.late _ _)  eq with ⊕-injʳ c₁ es eq
       ... | ()
 
@@ -120,67 +119,67 @@ module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   Ux (there (there (here _))) = ⊥
   Ux (there (there (there _))) = ⊤
 
-  ux : ∀ N {X} (i : X ∈ (IE B ∷ IE A ∷ ⊤ ∷ Δ)) → Ux i → InvD (Hots (den (lw* env) N)) (lookup (den Dc N) i)
-  ux N (there (there (there j))) _ = den-ok (lw* env) N j
+  ux : ∀ {X} (i : X ∈ (IE B ∷ IE A ∷ ⊤ ∷ Δ)) → Ux i → InvD (Hots (den (lw* env))) (lookup (den Dc) i)
+  ux (there (there (there j))) _ = den-ok (lw* env) j
 
   -- A ROW OF THE LANES' FLATMAP UNDER THE OUTER'S END is its reading of
   -- it: only `each` reads the shared hot, and the lanes' worlds join
   -- only hots the share's subscription admits, none under its rows.
-  cb-row-under : ∀ op N {l e es} → TR (CoreQ op N) l e → (es , end) ∈ (sh-tab N) → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
-  cb-row-under op N {es = es} y ms h =
-    core-under-at (Hots (den Dc N)) c₁ es (admits-at Dc ad₁ N) (sh-apart N ms) (3 + N) n {o = core op} valuesOf refl
-      (den Dc N) (HotD.hev shD N) refl
-      {H′ = Hots (den (lw* env) N)} (HotD.hlaw shD N) (sh-hev N ms) (sh-past N (ix 0 ∷ ix 1 ∷ last ∷ []) ms)
-      (den-ok Dc N (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
-      (λ hh le → proj₂ (proj₁ ad₄) (N , inj₂ hh) (shrink (w-mono (λ x → N , x) (sh-w N ms))) (⊑-inside le))
-      Ux (λ a → lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N)
-      (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) c₁ y) h
+  cb-row-under : ∀ op {l e es} → TR (CoreQ op) l e → (es , end) ∈ sh-tab → es ⊑ l → l ≡ es ⊕ [ sub c₁ ]
+  cb-row-under op {es = es} y ms h =
+    core-under-at (Hots (den Dc)) c₁ es (proj₁ ad₁) (sh-apart ms) (3 + leaves n) (defers n) {o = core op} valuesOf refl
+      (den Dc) (HotD.hev shD) refl
+      {H′ = Hots (den (lw* env))} (HotD.hlaw shD) (sh-hev ms) (sh-past (ix 0 ∷ ix 1 ∷ last ∷ []) ms)
+      (den-ok Dc (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
+      (λ hh le → proj₂ (proj₁ ad₄) (inj₂ hh) (shrink (sh-w ms)) (⊑-inside le))
+      Ux (λ a → lane-r {defers n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads (defers n) ρι⁴ (f a) Ux (λ _ → tt) k c)) ux
+      (tr-in (3 + leaves n) (defers n) (core op) {ρ*c} (den-ex Dc) c₁ y) h
 
   -- A rejoined end of the shared hot read before its rows is its end
   -- one `sub` down.
-  sh-read : ∀ N {s c} → (∀ {k e} → (k , e) ∈ (sh-tab N) → s ≺ k) → ES.enter (ES.hot (HotD.hev shD N)) s c end
-          → Σ Pos λ es → (es , end) ∈ (sh-tab N) × c ≡ es ⊕ [ sub s ]
-  sh-read N {s} sp r = rejoined-end s (sh-tab N) sp (complete (HotD.hex shD N s) r)
+  sh-read : ∀ {s c} → (∀ {k e} → (k , e) ∈ sh-tab → s ≺ k) → ES.enter (ES.hot (HotD.hev shD)) s c end
+          → Σ Pos λ es → (es , end) ∈ sh-tab × c ≡ es ⊕ [ sub s ]
+  sh-read {s} sp r = rejoined-end s sh-tab sp (complete (HotD.hex shD s) r)
 
   -- The lanes' flatMap ends past its reading of the outer's end.
-  core-end : ∀ op N {k} → TR (CoreQ op N) k end → Σ Pos λ es → (es , end) ∈ (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ k
-  core-end op N {k} y = go (each-ended-at c₁ (3 + N) n {o = core op} valuesOf refl (den Dc N) (HotD.hev shD N) refl
-                             (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) c₁ y))
+  core-end : ∀ op {k} → TR (CoreQ op) k end → Σ Pos λ es → (es , end) ∈ sh-tab × (es ⊕ [ sub c₁ ]) ≼ k
+  core-end op {k} y = go (each-ended-at c₁ (3 + leaves n) (defers n) {o = core op} valuesOf refl (den Dc) (HotD.hev shD) refl
+                             (tr-in (3 + leaves n) (defers n) (core op) {ρ*c} (den-ex Dc) c₁ y))
     where
-      go : ES.Ended (ES.enter (ES.hot (HotD.hev shD N)) c₁) k → Σ Pos λ es → (es , end) ∈ (sh-tab N) × (es ⊕ [ sub c₁ ]) ≼ k
-      go (c , t₀ , le) with sh-read N (sh-past N (ix 0 ∷ ix 1 ∷ [])) t₀
+      go : ES.Ended (ES.enter (ES.hot (HotD.hev shD)) c₁) k → Σ Pos λ es → (es , end) ∈ sh-tab × (es ⊕ [ sub c₁ ]) ≼ k
+      go (c , t₀ , le) with sh-read (sh-past (ix 0 ∷ ix 1 ∷ [])) t₀
       ... | (es , m , refl) = es , m , le
 
   -- NO ROW OF THE LANES' FLATMAP LIES UNDER ITS OWN SUBSCRIPTION.
-  core-off : ∀ op N {l e} → TR (CoreQ op N) l e → ¬ c₁ ⊑ l
-  core-off op N {l} {e} y =
-    core-off-at (Hots (den Dc N)) c₁ (admits-at Dc ad₁ N) hot-off (3 + N) n {o = core op} valuesOf refl
-      (den Dc N) (HotD.hev shD N) refl {H′ = Hots (den (lw* env) N)} (λ y′ → inj₂ (inj₁ (_ , y′))) (λ y′ → sh-past N (ix 0 ∷ ix 1 ∷ []) (HotD.hlist shD N y′))
-      (den-ok Dc N (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
-      Ux (λ a → lane-r {n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads n ρι⁴ (f a) Ux (λ _ → tt) k c)) (ux N)
-      (tr-in (3 + N) n (core op) {ρ*c N} (den-ex Dc N) c₁ y)
+  core-off : ∀ op {l e} → TR (CoreQ op) l e → ¬ c₁ ⊑ l
+  core-off op {l} {e} y =
+    core-off-at (Hots (den Dc)) c₁ (proj₁ ad₁) hot-off (3 + leaves n) (defers n) {o = core op} valuesOf refl
+      (den Dc) (HotD.hev shD) refl {H′ = Hots (den (lw* env))} (λ y′ → inj₂ (inj₁ (_ , y′))) (λ y′ → sh-past (ix 0 ∷ ix 1 ∷ []) (HotD.hlist shD y′))
+      (den-ok Dc (there (here refl))) (λ hh → inj₂ (inj₂ (inj₂ hh)))
+      Ux (λ a → lane-r {defers n} {U = Ux} (λ k c → laneSrc ρι⁴ (f a) k c) (λ k c → lsrc-reads (defers n) ρι⁴ (f a) Ux (λ _ → tt) k c)) ux
+      (tr-in (3 + leaves n) (defers n) (core op) {ρ*c} (den-ex Dc) c₁ y)
     where
-      hot-off : ∀ {h} → Hots (den Dc N) h → ¬ c₁ ⊑ h
-      hot-off hh le = proj₂ (proj₁ ad₂) (N , hh) (step here plain-ix) (⊑-inside le)
+      hot-off : ∀ {h} → Hots (den Dc) h → ¬ c₁ ⊑ h
+      hot-off hh le = proj₂ (proj₁ ad₂) hh (step here plain-ix) (⊑-inside le)
 
   ----------------------------------------------------------------------
   -- The hots as the combined scan reads them
 
-  sh-seat : ∀ N → Seat (c₂ ⊕ [ ix 0 ]) (TR (sh-tab N))
-  sh-seat N = ShF.seat N {c₂ ⊕ [ ix 0 ]} (λ zs → part-≺ (p* ⊕ [ ix 0 ]) {ix 0} {ix 1} (ix 0 ∷ ix 0 ∷ zs) [] refl)
+  sh-seat : Seat (c₂ ⊕ [ ix 0 ]) (TR sh-tab)
+  sh-seat = ShF.seat {c₂ ⊕ [ ix 0 ]} (λ zs → part-≺ (p* ⊕ [ ix 0 ]) {ix 0} {ix 1} (ix 0 ∷ ix 0 ∷ zs) [] refl)
 
-  cl-seat : ∀ N → Seat (c₂ ⊕ [ ix 0 ]) (TR (cl-tab N))
-  cl-seat N = ClF.seat N {c₂ ⊕ [ ix 0 ]} (λ zs → part-≺ c₃ {ix 0} {ix 1} (ix 0 ∷ zs) [] refl)
+  cl-seat : Seat (c₂ ⊕ [ ix 0 ]) (TR cl-tab)
+  cl-seat = ClF.seat {c₂ ⊕ [ ix 0 ]} (λ zs → part-≺ c₃ {ix 0} {ix 1} (ix 0 ∷ zs) [] refl)
 
-  module ClR (N : ℕ) = ClosedRows {A} {B} n {ρ*h} Dh (c₃ ⊕ [ ix 1 ]) (admits-step Dh ad₃) N (λ y zs → sh-past N (ix 1 ∷ zs) y) (sh-end-uniq N)
+  module ClR = ClosedRows {A} {B} n {ρ*h} Dh (c₃ ⊕ [ ix 1 ]) (admits-step Dh ad₃) (λ y zs → sh-past (ix 1 ∷ zs) y) sh-end-uniq
 
   -- The closer's rows are marks, each in the subscription's instant or a
   -- row's of the outer.
-  cl-marks : ∀ N {k x} → TR (cl-tab N) k (out x) → IsMark x
-  cl-marks N y = ClR.cl-mark N (cl-tr N y)
+  cl-marks : ∀ {k x} → TR cl-tab k (out x) → IsMark x
+  cl-marks y = ClR.cl-mark (cl-tr y)
 
-  cl-near : ∀ N {k e} → TR (cl-tab N) k e → instantOf k ≡ instantOf c₂ ⊎ Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → TR (sh-tab N) h e₀ × instantOf h ≡ instantOf k
-  cl-near N y with ClR.cl-inst N (cl-tr N y)
+  cl-near : ∀ {k e} → TR cl-tab k e → instantOf k ≡ instantOf c₂ ⊎ Σ Pos λ h → Σ (Ev (IE A)) λ e₀ → TR sh-tab h e₀ × instantOf h ≡ instantOf k
+  cl-near y with ClR.cl-inst (cl-tr y)
   ... | inj₁ eq = inj₁ (trans eq (trans (inst-ˡ c₃ (ix 1 ∷ [])) (sym (inst-ˡ c₃ (ix 0 ∷ [])))))
   ... | inj₂ h  = inj₂ h
 
@@ -188,12 +187,12 @@ module LayerHots {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   cl-end : Pos → Pos
   cl-end h = h ⊕ˡ (sub (c₃ ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) ∷ ix 1 ∷ last ∷ [])
 
-  cl-end-fr : ∀ N {h} → TR (sh-tab N) h end → TR (cl-tab N) (cl-end h) end
-  cl-end-fr N y = ClF.hears N (ClR.cl-end-fr N y) tt
+  cl-end-fr : ∀ {h} → TR sh-tab h end → TR cl-tab (cl-end h) end
+  cl-end-fr y = ClF.hears (ClR.cl-end-fr y) tt
 
-  cl-end-to : ∀ N {c} → TR (cl-tab N) c end → Σ Pos λ h → TR (sh-tab N) h end × c ≡ cl-end h
-  cl-end-to N y = ClR.cl-end-to N (cl-tr N y)
+  cl-end-to : ∀ {c} → TR cl-tab c end → Σ Pos λ h → TR sh-tab h end × c ≡ cl-end h
+  cl-end-to y = ClR.cl-end-to (cl-tr y)
 
   -- The lanes' flatMap shows a row in every one of the outer's instants.
-  sh-near : ∀ op N {k e} → TR (sh-tab N) k e → Σ Pos λ l → Σ (Ev (IE B)) λ e₀ → TR (CoreQ op N) l e₀ × instantOf l ≡ instantOf k
-  sh-near op N = Step.hot-core n op _ valuesOf (there (here refl)) {ρ*c} Dc c₁ ad₁ N (sh-past N (ix 0 ∷ ix 1 ∷ []))
+  sh-near : ∀ op {k e} → TR sh-tab k e → Σ Pos λ l → Σ (Ev (IE B)) λ e₀ → TR (CoreQ op) l e₀ × instantOf l ≡ instantOf k
+  sh-near op = Step.hot-core n op _ valuesOf (there (here refl)) {ρ*c} Dc c₁ ad₁ (sh-past (ix 0 ∷ ix 1 ∷ []))

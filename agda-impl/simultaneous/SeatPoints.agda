@@ -11,7 +11,6 @@ module simultaneous.SeatPoints where
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Properties using (just-injective)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Empty using (⊥-elim)
@@ -28,10 +27,10 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-irrefl; ≺-absurd; ≼-split; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (first-child)
 open import quickcheck.Tabled using (Table)
-open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
-open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Twin; twin-ext; twin-sym; ⊑-⊕ˡ)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.LaneEndSched using (laneX; readerR)
@@ -71,102 +70,102 @@ past-ˡ : ∀ x {l ls} → x ≺ (x ⊕ˡ (l ∷ ls))
 past-ˡ x {l} {ls} = ≺-≼-≺ {x} {x ⊕ [ l ]} {(x ⊕ [ l ]) ⊕ˡ ls} (≺-ext x []) (⊑-≼ (⊑-⊕ˡ (x ⊕ [ l ]) ls))
 
 module SeatPoints {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeHeld n f s ρ ρι ρ* env p p* ad ad*
 
-  module _ {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+  module _ (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*) where
+    open MergeCorr.Joiners n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC)
 
     module Over (Ps : PlainSeating) where
       open PlainSeating Ps
       open SeatUnder.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Ps
       open SeatChain.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk Ps
-      open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
-      private module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
+      open LaneCorr.Over n f s ρ ρι ρ* env p p* ad ad* Os Ls using (lzs-sub)
+      private module RL′ (L : LaneRec) = RestAt (Out.rest (LaneRec.lane L))
 
       -- What a lane's image adds to its record's: its reader's labels.
-      tail* : ∀ {N} → LaneRec N → Pos → List Label
+      tail* : LaneRec → Pos → List Label
       tail* R c = proj₁ (lzs-sub R c) ++ []
 
-      img-ˡ : ∀ {N} (R : LaneRec N) c → lφ R c ≡ Rel.φ (Out.rel (LaneRec.lane R)) N c ⊕ˡ (sub (readerR (LaneRec.stE R)) ∷ tail* R c)
+      img-ˡ : ∀ (R : LaneRec) c → lφ R c ≡ Rel.φ (Out.rel (LaneRec.lane R)) c ⊕ˡ (sub (readerR (LaneRec.stE R)) ∷ tail* R c)
       img-ˡ R c = lφ-ext R c []
 
       -- A pair another part's to a lane, against the lane's end.
-      end-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c u u*} (xo : oM N q (out a)) → SFair N xo asRow u u* → RT N xo c end → Twin u u* c (lφ (RC N xo) c)
-      end-twin N {c = c} {u} {u*} xo F y =
-        subst (Twin u u* c) (sym (img-ˡ (RC N xo) c))
-          (twin-ext {u} {u*} {c} {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} [] [] [] (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
-            (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y))))
+      end-twin : ∀ {q a c u u*} (xo : oM q (out a)) → SFair xo asRow u u* → RT xo c end → Twin u u* c (lφ (RC xo) c)
+      end-twin {c = c} {u} {u*} xo F y =
+        subst (Twin u u* c) (sym (img-ˡ (RC xo) c))
+          (twin-ext {u} {u*} {c} {Rel.φ (Out.rel (LaneRec.lane (RC xo))) c} [] [] [] (sub (readerR (LaneRec.stE (RC xo))) ∷ tail* (RC xo) c)
+            (RL′.twin (RC xo) F (rt-tab xo y) tt (end-nl xo y (past₀ xo y))))
 
       -- A lane's end's image lies past its elaborated subscription.
-      past-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → laneX (RS* N xo) ≺ lφ (RC N xo) c
-      past-img N {c = c} xo y =
-        subst (laneX (RS* N xo) ≺_) (sym (img-ˡ (RC N xo) c))
-          (≼-≺-≺ {laneX (RS* N xo)} {φc} {φc ⊕ˡ (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)}
-            (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y)))
-            (past-ˡ φc {sub (readerR (LaneRec.stE (RC N xo)))} {tail* (RC N xo) c}))
-        where φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c
+      past-img : ∀ {q a c} (xo : oM q (out a)) → RT xo c end → laneX (RS* xo) ≺ lφ (RC xo) c
+      past-img {c = c} xo y =
+        subst (laneX (RS* xo) ≺_) (sym (img-ˡ (RC xo) c))
+          (≼-≺-≺ {laneX (RS* xo)} {φc} {φc ⊕ˡ (sub (readerR (LaneRec.stE (RC xo))) ∷ tail* (RC xo) c)}
+            (Rel.after-φ (Out.rel (LaneRec.lane (RC xo))) (rt-tab xo y) tt (end-nl xo y (past₀ xo y)))
+            (past-ˡ φc {sub (readerR (LaneRec.stE (RC xo)))} {tail* (RC xo) c}))
+        where φc = Rel.φ (Out.rel (LaneRec.lane (RC xo))) c
 
       -- A lane queued under another's lies whole past that other's end.
-      under-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ d} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo xo′ → RT N xo′ d end
-                → d ≺ RS N xo × lφ (RC N xo′) d ≺ laneX (RS* N xo)
-      under-end N {d = d} {xo} {xo′} (under₁ (mkBehind c y _ _ e ls* e*)) yd = at (end-one N xo′ y yd)
+      under-end : ∀ {q a q′ a′ d} {xo : oM q (out a)} {xo′ : oM q′ (out a′)} → Under xo xo′ → RT xo′ d end
+                → d ≺ RS xo × lφ (RC xo′) d ≺ laneX (RS* xo)
+      under-end {d = d} {xo} {xo′} (under₁ (mkBehind c y _ _ e ls* e*)) yd = at (end-one xo′ y yd)
         where
-          at : c ≡ d → d ≺ RS N xo × lφ (RC N xo′) d ≺ laneX (RS* N xo)
-          at refl = subst (c ≺_) (sym e) (≺-ext c []) , subst (lφ (RC N xo′) c ≺_) (sym e*) (past-ˡ (lφ (RC N xo′) c) {ix 1} {ls*})
-      under-end N {d = d} {xo} {xo′} (under⁺ {xo₁ = xo₁} B U) yd =
-        let (l , l*) = under-end N U yd ; (m , m*) = behind-past N B in
-        ≺-trans {d} {RS N xo₁} {RS N xo} l m , ≺-trans {lφ (RC N xo′) d} {laneX (RS* N xo₁)} {laneX (RS* N xo)} l* m*
+          at : c ≡ d → d ≺ RS xo × lφ (RC xo′) d ≺ laneX (RS* xo)
+          at refl = subst (c ≺_) (sym e) (≺-ext c []) , subst (lφ (RC xo′) c ≺_) (sym e*) (past-ˡ (lφ (RC xo′) c) {ix 1} {ls*})
+      under-end {d = d} {xo} {xo′} (under⁺ {xo₁ = xo₁} B U) yd =
+        let (l , l*) = under-end U yd ; (m , m*) = behind-past B in
+        ≺-trans {d} {RS xo₁} {RS xo} l m , ≺-trans {lφ (RC xo′) d} {laneX (RS* xo₁)} {laneX (RS* xo)} l* m*
 
       -- So its ends lie past that end.
-      under-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c d} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo xo′ → RT N xo c end → RT N xo′ d end
-                 → d ≺ c × lφ (RC N xo′) d ≺ lφ (RC N xo) c
-      under-past N {c = c} {d} {xo} {xo′} U yc yd =
-        let (l , l*) = under-end N U yd in
-        ≺-trans {d} {RS N xo} {c} l (past₀ N xo yc) , ≺-trans {lφ (RC N xo′) d} {laneX (RS* N xo)} {lφ (RC N xo) c} l* (past-img N xo yc)
+      under-past : ∀ {q a q′ a′ c d} {xo : oM q (out a)} {xo′ : oM q′ (out a′)} → Under xo xo′ → RT xo c end → RT xo′ d end
+                 → d ≺ c × lφ (RC xo′) d ≺ lφ (RC xo) c
+      under-past {c = c} {d} {xo} {xo′} U yc yd =
+        let (l , l*) = under-end U yd in
+        ≺-trans {d} {RS xo} {c} l (past₀ xo yc) , ≺-trans {lφ (RC xo′) d} {laneX (RS* xo)} {lφ (RC xo) c} l* (past-img xo yc)
 
       -- Two proofs of one value, one image.
-      img-same : ∀ N {q a a′ c e} (xo : oM N q (out a)) (xo′ : oM N q (out a′)) → RT N xo c e → RT N xo′ c e → lφ (RC N xo) c ≡ lφ (RC N xo′) c
-      img-same N {c = c} xo xo′ y y′ =
-        cong (λ R → lφ R c) (just-injective (trans (sym (lns-holder N xo y (past₀ N xo y))) (lns-holder N xo′ y′ (past₀ N xo′ y′))))
+      img-same : ∀ {q a a′ c e} (xo : oM q (out a)) (xo′ : oM q (out a′)) → RT xo c e → RT xo′ c e → lφ (RC xo) c ≡ lφ (RC xo′) c
+      img-same {c = c} xo xo′ y y′ =
+        cong (λ R → lφ R c) (just-injective (trans (sym (lns-holder xo y (past₀ xo y))) (lns-holder xo′ y′ (past₀ xo′ y′))))
 
-      module Points (chain : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → Chain N xo)
-                    (hand-one : ∀ N {q a q′ a′ q₁ a₁ c} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} {xo₁ : oM N q₁ (out a₁)}
-                              → RT N xo₁ c end → Hand N c → RS N xo ≡ c ⊕ [ ix 1 ] → RS N xo′ ≡ c ⊕ [ ix 1 ] → q ≡ q′) where
+      module Points (chain : ∀ {q a} (xo : oM q (out a)) → Chain xo)
+                    (hand-one : ∀ {q a q′ a′ q₁ a₁ c} {xo : oM q (out a)} {xo′ : oM q′ (out a′)} {xo₁ : oM q₁ (out a₁)}
+                              → RT xo₁ c end → Hand c → RS xo ≡ c ⊕ [ ix 1 ] → RS xo′ ≡ c ⊕ [ ix 1 ] → q ≡ q′) where
 
         -- A value's marker against a lane's end.
-        mark-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {b a₀ q a c} → oM N b (out a₀) → (xo : oM N q (out a)) → RT N xo c end
-                  → Twin (b ⊕ [ ix 0 ]) (val* N b ⊕ [ ix 0 ]) c (lφ (RC N xo) c)
-        mark-twin N x xo y = end-twin N xo (SrcClear.marks (chain-src N (chain N xo)) [] [] x) y
+        mark-twin : ∀ {b a₀ q a c} → oM b (out a₀) → (xo : oM q (out a)) → RT xo c end
+                  → Twin (b ⊕ [ ix 0 ]) (val* b ⊕ [ ix 0 ]) c (lφ (RC xo) c)
+        mark-twin x xo y = end-twin xo (SrcClear.marks (chain-src (chain xo)) [] [] x) y
 
-        mark-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {b a₀ q a c} → oM N b (out a₀) → (xo : oM N q (out a)) → RT N xo c end → (b ≺ c ⇔ val* N b ≺ lφ (RC N xo) c)
-        mark-end N {b} {c = c} x xo y = row-lo {b} {val* N b} {c} {lφ (RC N xo) c} (mark-twin N x xo y)
+        mark-end : ∀ {b a₀ q a c} → oM b (out a₀) → (xo : oM q (out a)) → RT xo c end → (b ≺ c ⇔ val* b ≺ lφ (RC xo) c)
+        mark-end {b} {c = c} x xo y = row-lo {b} {val* b} {c} {lφ (RC xo) c} (mark-twin x xo y)
 
-        end-mark : ∀ N ⦃ _ : OkAt Sp N ⦄ {b a₀ q a c} → oM N b (out a₀) → (xo : oM N q (out a)) → RT N xo c end → (c ≺ b ⇔ lφ (RC N xo) c ≺ val* N b)
-        end-mark N {b} {c = c} x xo y = row-hi {b} {val* N b} {c} {lφ (RC N xo) c} (mark-twin N x xo y)
+        end-mark : ∀ {b a₀ q a c} → oM b (out a₀) → (xo : oM q (out a)) → RT xo c end → (c ≺ b ⇔ lφ (RC xo) c ≺ val* b)
+        end-mark {b} {c = c} x xo y = row-hi {b} {val* b} {c} {lφ (RC xo) c} (mark-twin x xo y)
 
         -- Two lanes' ends.
-        end-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c q′ a′ d} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → RT N xo c end → RT N xo′ d end
-                → (c ≺ d ⇔ lφ (RC N xo) c ≺ lφ (RC N xo′) d)
-        end-end N {q} {c = c} {q′} {d = d} xo xo′ y y′ = dec (q ≟ᵖ q′) one (λ ne → two (tri N (chain N xo) (chain N xo′) ne))
+        end-end : ∀ {q a c q′ a′ d} (xo : oM q (out a)) (xo′ : oM q′ (out a′)) → RT xo c end → RT xo′ d end
+                → (c ≺ d ⇔ lφ (RC xo) c ≺ lφ (RC xo′) d)
+        end-end {q} {c = c} {q′} {d = d} xo xo′ y y′ = dec (q ≟ᵖ q′) one (λ ne → two (tri (chain xo) (chain xo′) ne))
           where
-            open Chained chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
-            c* = lφ (RC N xo) c
-            d* = lφ (RC N xo′) d
+            open Chained chain (λ {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → hand-one {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
+            c* = lφ (RC xo) c
+            d* = lφ (RC xo′) d
             one : q ≡ q′ → (c ≺ d ⇔ c* ≺ d*)
-            one refl = at (end-one N xo y y₀)
+            one refl = at (end-one xo y y₀)
               where
-                y₀ = proj₁ (same-row N xo′ xo y′ (past₀ N xo′ y′))
+                y₀ = proj₁ (same-row xo′ xo y′ (past₀ xo′ y′))
                 at : c ≡ d → (c ≺ d ⇔ c* ≺ d*)
-                at refl = mk⇔ (λ l → ⊥-elim (≺-irrefl {c} l)) (λ l → ⊥-elim (≺-irrefl {d*} (subst (_≺ d*) (img-same N xo xo′ y y′) l)))
-            two : Tri N xo xo′ → (c ≺ d ⇔ c* ≺ d*)
-            two (inj₁ U) = let (l , l*) = under-past N U y y′ in mk⇔ (λ h → ⊥-elim (≺-absurd {c} {d} h l)) (λ h → ⊥-elim (≺-absurd {c*} {d*} h l*))
-            two (inj₂ (inj₁ U)) = let (l , l*) = under-past N U y′ y in mk⇔ (λ _ → l*) (λ _ → l)
-            two (inj₂ (inj₂ G)) = proj₁ (end-twin N {u = c} {c*} xo′ F y′)
+                at refl = mk⇔ (λ l → ⊥-elim (≺-irrefl {c} l)) (λ l → ⊥-elim (≺-irrefl {d*} (subst (_≺ d*) (img-same xo xo′ y y′) l)))
+            two : Tri xo xo′ → (c ≺ d ⇔ c* ≺ d*)
+            two (inj₁ U) = let (l , l*) = under-past U y y′ in mk⇔ (λ h → ⊥-elim (≺-absurd {c} {d} h l)) (λ h → ⊥-elim (≺-absurd {c*} {d*} h l*))
+            two (inj₂ (inj₁ U)) = let (l , l*) = under-past U y′ y in mk⇔ (λ _ → l*) (λ _ → l)
+            two (inj₂ (inj₂ G)) = proj₁ (end-twin {u = c} {c*} xo′ F y′)
               where
-                F : SFair N xo′ asRow c c*
-                F = subst (SFair N xo′ asRow c) (sym (img-ˡ (RC N xo) c))
-                      (proj₁ (RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ G) [] (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
-                        (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y)) tt)
+                F : SFair xo′ asRow c c*
+                F = subst (SFair xo′ asRow c) (sym (img-ˡ (RC xo) c))
+                      (proj₁ (RL′.fair-apart (RC xo) G) [] (sub (readerR (LaneRec.stE (RC xo))) ∷ tail* (RC xo) c)
+                        (rt-tab xo y) tt (end-nl xo y (past₀ xo y)) tt)

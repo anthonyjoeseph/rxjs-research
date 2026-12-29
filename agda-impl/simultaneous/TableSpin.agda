@@ -9,7 +9,7 @@ module simultaneous.TableSpin where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ; _+_; _≤_)
+open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁)
 open import Function using (mk⇔)
@@ -29,7 +29,7 @@ open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (spinRows)
 open import simultaneous.BurstRest using (Both; both; burst-rest)
 open import simultaneous.TableOf using (at-ix)
-open import simultaneous.TableCorr using (Side; Corr; Rel; OkAt)
+open import simultaneous.TableCorr using (Side; Corr; Rel)
 open import simultaneous.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest)
 open import simultaneous.TableFair using (LinkedOn)
@@ -43,30 +43,30 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 ------------------------------------------------------------------------
 -- The record
 
-module SpinTab {A : Set} (p p* : Pos) where
+module SpinTab {A : Set} (K : ℕ) (p p* : Pos) where
 
-  P : ℕ → Table A
-  P N = S (3 + N) p
+  P : Table A
+  P = S K p
 
-  Q : ℕ → Table (IE A)
-  Q N = S (3 + N) p*
+  Q : Table (IE A)
+  Q = S K p*
 
-  φ′ : ℕ → Pos → Pos
-  φ′ _ k = p* ⊕ [ lastL k ]
+  φ′ : Pos → Pos
+  φ′ k = p* ⊕ [ lastL k ]
 
-  φ-ix : ∀ {N} i → φ′ N (p ⊕ [ ix i ]) ≡ p* ⊕ [ ix i ]
+  φ-ix : ∀ i → φ′ (p ⊕ [ ix i ]) ≡ p* ⊕ [ ix i ]
   φ-ix i = cong (λ l → p* ⊕ [ l ]) (lastL-⊕ p (ix i))
 
-  Put′ : ℕ → Pos → Pos → Set
-  Put′ _ _ _ = ⊥
+  Put′ : Pos → Pos → Set
+  Put′ _ _ = ⊥
 
   -- Every tick in the subscription's instant.
-  same : ∀ {X : Set} {N q k} {e : Ev X} → TR (S N q) k e → instantOf k ≡ instantOf q
+  same : ∀ {X : Set} {q k} {e : Ev X} → TR (S K q) k e → instantOf k ≡ instantOf q
   same {q = q} x with sp→ x
   ... | i , _ , refl , _ = inst-⊕ q [ ix i ]
 
-  corr′ : ∀ N → Corr p p* (φ′ N) (Put′ N) (λ _ → ⊥) (λ _ → ⊥) (TR (P N)) (TR (Q N))
-  corr′ N = record
+  corr′ : Corr p p* φ′ Put′ (λ _ → ⊥) (λ _ → ⊥) (TR P) (TR Q)
+  corr′ = record
     { row→ = row→′
     ; late-put = λ ()
     ; pin→ = pin→′
@@ -80,43 +80,43 @@ module SpinTab {A : Set} (p p* : Pos) where
             (λ _ → trans (inst-⊕ p* [ lastL k ]) (sym (inst-⊕ p* [ lastL k′ ])))
     ; home = λ {k} x _ _ → mk⇔ (λ _ → same x) (λ _ → inst-⊕ p* [ lastL k ]) }
     where
-      row→′ : ∀ {k e} → TR (P N) k e → Unpinned e
-            → ((Σ (Ev (IE A)) λ e′ → TR (Q N) (φ′ N k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × ⊥ × Corr.PutAt (corr′ N) k)
+      row→′ : ∀ {k e} → TR P k e → Unpinned e
+            → ((Σ (Ev (IE A)) λ e′ → TR Q (φ′ k) e′ × M e e′) × ¬ ⊥) ⊎ (e ≡ skip × ⊥ × Corr.PutAt corr′ k)
       row→′ x _ with sp→ x
-      ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR (Q N) z skip) (sym (φ-ix {N} i)) (sp← lt) , m-ss {A}) , (λ ()))
+      ... | i , lt , refl , refl = inj₁ ((skip , subst (λ z → TR Q z skip) (sym (φ-ix i)) (sp← lt) , m-ss {A}) , (λ ()))
 
-      pin→′ : ∀ {k r} → TR (P N) k (pin r) → Corr.PinAt (corr′ N) k r
+      pin→′ : ∀ {k r} → TR P k (pin r) → Corr.PinAt corr′ k r
       pin→′ x with sp→ x
       ... | _ , _ , _ , ()
 
-      shown←′ : ∀ {l e′} → TR (Q N) l e′ → Shown (One valuesOf) e′
-              → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ N k × TR (P N) k e × Unpinned e × ¬ ⊥ × M e e′
+      shown←′ : ∀ {l e′} → TR Q l e′ → Shown (One valuesOf) e′
+              → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ′ k × TR P k e × Unpinned e × ¬ ⊥ × M e e′
       shown←′ y sh with sp→ y
       ... | _ , _ , _ , refl = ⊥-elim sh
 
-      mono′ : ∀ {k k′ e e′} → TR (P N) k e → TR (P N) k′ e′ → Unpinned e → Unpinned e′ → k ≺ k′ → φ′ N k ≺ φ′ N k′
+      mono′ : ∀ {k k′ e e′} → TR P k e → TR P k′ e′ → Unpinned e → Unpinned e′ → k ≺ k′ → φ′ k ≺ φ′ k′
       mono′ x x′ _ _ lt with sp→ x | sp→ x′
-      ... | i , _ , refl , _ | j , _ , refl , _ = subst₂ _≺_ (sym (φ-ix {N} i)) (sym (φ-ix {N} j)) (ix-asc p* (ix-back p lt))
+      ... | i , _ , refl , _ | j , _ , refl , _ = subst₂ _≺_ (sym (φ-ix i)) (sym (φ-ix j)) (ix-asc p* (ix-back p lt))
 
-  rel′ : Side P p → Side Q p* → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel Sp P Q (λ _ → _≡ p) (λ _ → _≡ p*) p p*
-  rel′ S S* {Sp} le = record
-    { φ = φ′ ; Put = Put′ ; Late = λ _ _ → ⊥ ; Hd = λ _ _ → ⊥ ; corr = λ N → corr′ N
+  rel′ : Side P p → Side Q p* → (tick p ≤ tick p*) → Rel P Q (_≡ p) (_≡ p*) p p*
+  rel′ S S* le = record
+    { φ = φ′ ; Put = Put′ ; Late = λ _ → ⊥ ; Hd = λ _ → ⊥ ; corr = corr′
     ; side = S ; side* = S*
-    ; over = λ { N refl → p , refl , le N }
-    ; after-φ = λ {_} {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
+    ; over = λ { refl → p , refl , le }
+    ; after-φ = λ {k} _ _ _ → ≺→≼ {p*} {p* ⊕ [ lastL k ]} (≺-ext p* []) }
 
-spin-tab : ∀ {A} p p* → Side {A} (λ N → spinRows (3 + N) p) p → Side {IE A} (λ N → spinRows (3 + N) p*) p*
-         → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p ≤ tick p*) → Rel {A} Sp (λ N → spinRows (3 + N) p) (λ N → spinRows (3 + N) p*) (λ _ → _≡ p) (λ _ → _≡ p*) p p*
-spin-tab p p* = SpinTab.rel′ p p*
+spin-tab : ∀ {A} K p p* → Side {A} (spinRows K p) p → Side {IE A} (spinRows K p*) p*
+         → (tick p ≤ tick p*) → Rel {A} (spinRows K p) (spinRows K p*) (_≡ p) (_≡ p*) p p*
+spin-tab K p p* = SpinTab.rel′ K p p*
 
 -- THE SPIN'S ORDER FACTS: each tick a step of the subscription's burst,
 -- imaged at the same step.
-spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) p p* S S* {Sp} le
-           → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (spin-tab {A} p p* S S* {Sp} le)
-spin-order {A = A} Ψ ρ p p* S S* {Sp} le = burst-rest p p* Ψ ρ (spin-tab p p* S S* le) (λ N x → rows N x) (λ _ ())
+spin-order : ∀ {Γ A} (Ψ : Maps Γ) (ρ : All Table Γ) K p p* S S* le
+           → Aligned Ψ ρ p p* → LinkedOn Ψ ρ p p* → Rest Ψ ρ (spin-tab {A} K p p* S S* le)
+spin-order {A = A} Ψ ρ K p p* S S* le = burst-rest p p* Ψ ρ (spin-tab K p p* S S* le) (λ x → rows x) (λ ())
   where
-    open SpinTab {A} p p* using (P; φ′; φ-ix)
+    open SpinTab {A} K p p* using (P; φ′; φ-ix)
 
-    rows : ∀ N {k e} → TR (P N) k e → Both p p* k (φ′ N k)
-    rows N x with sp→ x
-    ... | i , _ , refl , _ = subst (Both p p* (p ⊕ [ ix i ])) (sym (φ-ix {N} i)) (both (at-ix i))
+    rows : ∀ {k e} → TR P k e → Both p p* k (φ′ k)
+    rows x with sp→ x
+    ... | i , _ , refl , _ = subst (Both p p* (p ⊕ [ ix i ])) (sym (φ-ix i)) (both (at-ix i))

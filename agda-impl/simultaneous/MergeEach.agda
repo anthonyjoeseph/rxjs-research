@@ -21,7 +21,7 @@ open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ; _+_)
+open import Data.Nat using (_+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -46,13 +46,13 @@ open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; w
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC; listC-exact; of-is; connected-is)
 open import simultaneous.ListTR using (tr-at; at-tr)
-open import simultaneous.TableCorr using (OkAt; Rel; Corr)
+open import simultaneous.TableCorr using (Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
-open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
-open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
+open import simultaneous.TableDen using (Admits; den; den-ex; tab-at; tab-func; admits-step)
+open import simultaneous.TableEnv using (EnvR; lw; lw*; Out)
 open import simultaneous.Cut using (Cut)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
 open import simultaneous.Readings using (instantOf)
@@ -62,6 +62,7 @@ open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 open import simultaneous.LaneEndSched using (module Share)
 open import simultaneous.ListTR using (tr-in)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
+open import simultaneous.Budget using (Tab; defers; leaves)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
 
@@ -167,45 +168,45 @@ below-before {X = X} I {q} {c} {e′ = e′} x x′ qc l l′ = go (child {q} {c
     ... | inj₁ le  = ⊥-elim (no-pre (⊑-trans {q} {q ⊕ [ l ]} {c} ([ l ] , refl) le))
 
 module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open MergeHeld n f s ρ ρι ρ* env p p* ad ad* public hiding (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
-  module Each {Sp} (Os : Src Sp) (Ls : Lanes) (lv : ∀ N ⦃ _ : OkAt Sp N ⦄ → HotsLive (maps env) N) where
-    open Held Os Ls lv public
+  module Each (Os : Src) (Ls : Lanes) where
+    open Held Os Ls public
 
     module RO = Rel (Out.rel Os)
-    module CO (N : ℕ) ⦃ _ : OkAt Sp N ⦄ = Corr (RO.corr N)
+    module CO = Corr RO.corr
 
-    oM oM* : ℕ → EmissionSet A
+    oM oM* : EmissionSet A
     oM  = Cut n s ρ p
     oM* = Cut n eachS ρ*c c₁
 
-    S* : ℕ → EmissionSet (IE A)
+    S* : EmissionSet (IE A)
     S* = Cut n s* ρ*s sp*
 
     -- The shared hot, read by `each` at its subscription.
-    Hot : ℕ → EmissionSet (IE A)
+    Hot : EmissionSet (IE A)
     Hot = Cut n (connected (there (here refl))) ρ*c c₁
 
     -- The source's laws, its image's, and the shared hot's as read.
-    src-inv : ∀ N → InvAt _ p (oM N)
-    src-inv N = tab-at n s (lw env) ad N
+    src-inv : InvAt _ p oM
+    src-inv = tab-at n s (lw env) ad
 
-    s*-inv : ∀ N → InvAt _ sp* (S* N)
-    s*-inv N = tab-at n s* Ds adS N
+    s*-inv : InvAt _ sp* S*
+    s*-inv = tab-at n s* Ds adS
 
-    hot-inv : ∀ N → InvAt _ c₁ (Hot N)
-    hot-inv N = tab-at n (connected (there (here refl))) Dc ad₁ N
+    hot-inv : InvAt _ c₁ Hot
+    hot-inv = tab-at n (connected (there (here refl))) Dc ad₁
 
-    s*-after : ∀ {N l e} → S* N l e → sp* ≺ l
-    s*-after {N} y = world-after (InvAt.world (s*-inv N) y) (InvAt.real (s*-inv N) y)
+    s*-after : ∀ {l e} → S* l e → sp* ≺ l
+    s*-after y = world-after (InvAt.world s*-inv y) (InvAt.real s*-inv y)
 
     c₁-sp : c₁ ≺ sp*
     c₁-sp = part-≺ p* (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl
 
-    c₁-past : ∀ {N l e} → S* N l e → c₁ ≺ l
+    c₁-past : ∀ {l e} → S* l e → c₁ ≺ l
     c₁-past y = ≺-trans {c₁} {sp*} c₁-sp (s*-after y)
 
     -- `each`'s subscription lies in the share's instant.
@@ -213,171 +214,171 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     ic₁p = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (inst-⊕ p* [ ix 0 ])))
 
     -- The image's end is live.
-    end-live : ∀ N {l} → S* N l end → Live (S* N) l
-    end-live N {l} y y′ = subst (l ≼_) (end-uniq (s*-inv N) y y′) (≼-refl {l})
+    end-live : ∀ {l} → S* l end → Live S* l
+    end-live {l} y y′ = subst (l ≼_) (end-uniq s*-inv y y′) (≼-refl {l})
 
     -- Where `each` shows a row of the source's image.
-    src-val : ∀ N {l x} → S* N l (out x) → srcAt N l ≡ (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ]
-    src-val N y = if-t (outAt-t y)
+    src-val : ∀ {l x} → S* l (out x) → srcAt l ≡ (l ⊕ [ sub c₁ ]) ⊕ [ ix 0 ]
+    src-val y = if-t (outAt-t y)
 
-    src-not : ∀ N {l e} → S* N l e → (∀ {a} → ¬ e ≡ out a) → srcAt N l ≡ l ⊕ [ sub c₁ ]
-    src-not N y ne = if-f (outAt-f (λ y′ → tab-func n s* Ds adS y′ y) ne)
+    src-not : ∀ {l e} → S* l e → (∀ {a} → ¬ e ≡ out a) → srcAt l ≡ l ⊕ [ sub c₁ ]
+    src-not y ne = if-f (outAt-f (λ y′ → tab-func n s* Ds adS y′ y) ne)
 
     -- A skip of the source is quiet: it lies before every end.
-    skip-live : ∀ N {k} → oM N k skip → Live (oM N) k
-    skip-live N x xc ck with InvAt.quiet (src-inv N) xc x ck
+    skip-live : ∀ {k} → oM k skip → Live oM k
+    skip-live x xc ck with InvAt.quiet src-inv xc x ck
     ... | (_ , () , _)
 
     -- An unpinned row's image, the row live and not late, is live: the
     -- image's ends are images of the source's, after it.
-    live-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e} → oM N k e → Unpinned e → ¬ RO.Late N k → Live (oM N) k → Live (S* N) (RO.φ N k)
-    live-img N {k} x un nl lv {c*} y* lt =
-      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← N y* tt
-          lt′ = subst (_≺ RO.φ N k) eq lt
-      in [ (λ kc → ≺-absurd {RO.φ N k} {RO.φ N c} (CO.mono N x xc un unc nl nlc kc) lt′)
-         , (λ kc → ≺-irrefl {RO.φ N k} (subst (λ z → RO.φ N z ≺ RO.φ N k) (sym kc) lt′)) ]′
-         (≼-split {k} {c} (lv (subst (oM N c) (ends unc mt) xc)))
+    live-img : ∀ {k e} → oM k e → Unpinned e → ¬ RO.Late k → Live oM k → Live S* (RO.φ k)
+    live-img {k} x un nl lv {c*} y* lt =
+      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← y* tt
+          lt′ = subst (_≺ RO.φ k) eq lt
+      in [ (λ kc → ≺-absurd {RO.φ k} {RO.φ c} (CO.mono x xc un unc nl nlc kc) lt′)
+         , (λ kc → ≺-irrefl {RO.φ k} (subst (λ z → RO.φ z ≺ RO.φ k) (sym kc) lt′)) ]′
+         (≼-split {k} {c} (lv (subst (oM c) (ends unc mt) xc)))
 
     -- What a skip puts lies before every end of the image.
-    put-live : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → oM N k skip → RO.Put N k l → Live (S* N) l
-    put-live N {k} {l} x pu y* lt =
-      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← N y* tt
-          xe = subst (oM N c) (ends unc mt) xc
-      in [ (λ kc → CO.put-before N x pu xc unc nlc kc (subst (_≺ l) eq lt))
-         , (λ kc → skip≢end (tab-func n s (lw env) ad x (subst (λ z → oM N z end) (sym kc) xe))) ]′
-         (≼-split {k} {c} (skip-live N x xe))
+    put-live : ∀ {k l} → oM k skip → RO.Put k l → Live S* l
+    put-live {k} {l} x pu y* lt =
+      let (c , _ , eq , xc , unc , nlc , mt) = CO.shown← y* tt
+          xe = subst (oM c) (ends unc mt) xc
+      in [ (λ kc → CO.put-before x pu xc unc nlc kc (subst (_≺ l) eq lt))
+         , (λ kc → skip≢end (tab-func n s (lw env) ad x (subst (λ z → oM z end) (sym kc) xe))) ]′
+         (≼-split {k} {c} (skip-live x xe))
 
     -- `each`'s rows are its join's.
     module EJ = MergeJ Hot (λ x q → Cut n (of (valuesOf x)) ρ*c q)
 
-    ej← : ∀ {N l e} → EJ.Jc N l e → oM* N l e
-    ej← {N} j = merge-tr← n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} c₁ {N} j
+    ej← : ∀ {l e} → EJ.Jc l e → oM* l e
+    ej← j = merge-tr← n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} c₁ j
 
-    ej→ : ∀ {N l e} → oM* N l e → EJ.Jc N l e
-    ej→ {N} y = merge-tr→ n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} c₁ {N} y
+    ej→ : ∀ {l e} → oM* l e → EJ.Jc l e
+    ej→ y = merge-tr→ n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} c₁ y
 
-    hot-row : ∀ {N k e} → (k , e) ∈ (rejoin c₁ (sh-tab N)) → Hot N k e
-    hot-row {N} = subst (_ ∈_) (sym (connected-is (3 + N) n (there (here refl)) c₁))
+    hot-row : ∀ {k e} → (k , e) ∈ (rejoin c₁ sh-tab) → Hot k e
+    hot-row = subst (_ ∈_) (sym (connected-is (3 + leaves n) (defers n) (there (here refl)) c₁))
 
-    hot-row⁻ : ∀ {N k e} → Hot N k e → RjRow c₁ (sh-tab N) k e
-    hot-row⁻ {N} x = rejoin-inv c₁ (sh-tab N) (subst (_ ∈_) (connected-is (3 + N) n (there (here refl)) c₁) x)
+    hot-row⁻ : ∀ {k e} → Hot k e → RjRow c₁ sh-tab k e
+    hot-row⁻ x = rejoin-inv c₁ sh-tab (subst (_ ∈_) (connected-is (3 + leaves n) (defers n) (there (here refl)) c₁) x)
 
-    module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl (lw* env) p* ad* N
+    module SS = Share n (λ c → srcLane ρι s c) refl (lw* env) p* ad*
 
     -- The image's rows, listed.
-    img-tr : ∀ {N k e} → enter (capprox (3 + N) n s* (den Ds N)) sp* k e → S* N k e
-    img-tr {N} = complete (listC-exact (3 + N) n s* (den-ex Ds N) sp*)
+    img-tr : ∀ {k e} → enter (capprox (3 + leaves n) (defers n) s* (den Ds)) sp* k e → S* k e
+    img-tr = complete (listC-exact (3 + leaves n) (defers n) s* (den-ex Ds) sp*)
 
-    img-in : ∀ {N k e} → S* N k e → enter (capprox (3 + N) n s* (den Ds N)) sp* k e
-    img-in {N} y = tr-in (3 + N) n s* {ρ*s N} (den-ex Ds N) sp* y
+    img-in : ∀ {k e} → S* k e → enter (capprox (3 + leaves n) (defers n) s* (den Ds)) sp* k e
+    img-in y = tr-in (3 + leaves n) (defers n) s* {ρ*s} (den-ex Ds) sp* y
 
     ----------------------------------------------------------------------
     -- THE SHARED HOT: the image's live rows, and its ends the image's.
     opaque
       unfolding sh-tab tt-tab ttD
 
-      shE : ∀ N → Exact (shL N) (enter (capprox (3 + N) n shared (den Ds N)) shp)
-      shE N = listC-exact (3 + N) n shared (den-ex Ds N) shp
+      shE : Exact shL (enter (capprox (3 + leaves n) (defers n) shared (den Ds)) shp)
+      shE = listC-exact (3 + leaves n) (defers n) shared (den-ex Ds) shp
 
-      sh-inv : ∀ N → InvAt (Hots (den Ds N)) shp (TR (listC (3 + N) n shared (ρ*s N) shp))
-      sh-inv N = tab-at n shared Ds (admits-step Ds ad₄) N
+      sh-inv : InvAt (Hots (den Ds)) shp (TR (Tab n shared ρ*s shp))
+      sh-inv = tab-at n shared Ds (admits-step Ds ad₄)
 
       -- An end of the share lies at or after the image's.
-      sh-ends : ∀ {N c} → (c , end) ∈ (shL N) → Σ Pos λ c₀ → S* N c₀ end × c₀ ≼ c
-      sh-ends {N} cm with SS.share-end⁻ N (sound (shE N) cm)
+      sh-ends : ∀ {c} → (c , end) ∈ shL → Σ Pos λ c₀ → S* c₀ end × c₀ ≼ c
+      sh-ends cm with SS.share-end⁻ (sound shE cm)
       ... | (c₀ , xe , _ , le) = c₀ , img-tr xe , le
 
       -- A live row of the image, not its end, the shared hot keeps.
-      sh-row : ∀ {N k e} → S* N k e → Work e → Live (S* N) k → (k , e) ∈ (sh-tab N)
-      sh-row {N} {k} y w lv =
-        proper-in (shL N) (complete (shE N) (SS.share-row N (img-in y) (s*-after y) w))
-          (λ {c} cm → ≼-trans {k} {proj₁ (sh-ends {N} {c} cm)} {c} (lv (proj₁ (proj₂ (sh-ends {N} {c} cm)))) (proj₂ (proj₂ (sh-ends {N} {c} cm))))
+      sh-row : ∀ {k e} → S* k e → Work e → Live S* k → (k , e) ∈ sh-tab
+      sh-row {k} y w lv =
+        proper-in shL (complete shE (SS.share-row (img-in y) (s*-after y) w))
+          (λ {c} cm → ≼-trans {k} {proj₁ (sh-ends {c} cm)} {c} (lv (proj₁ (proj₂ (sh-ends {c} cm)))) (proj₂ (proj₂ (sh-ends {c} cm))))
 
       -- The image's end the shared hot keeps.
-      sh-end : ∀ {N l} → S* N l end → (l , end) ∈ (sh-tab N)
-      sh-end {N} {l} y =
-        proper-in (shL N) (complete (shE N) (SS.ShareEnd.share-end N (img-in y) (s*-after y)))
-          (λ {c} cm → ≼-trans {l} {proj₁ (sh-ends {N} {c} cm)} {c}
-                    (subst (l ≼_) (end-uniq (s*-inv N) y (proj₁ (proj₂ (sh-ends {N} {c} cm)))) (≼-refl {l})) (proj₂ (proj₂ (sh-ends {N} {c} cm))))
+      sh-end : ∀ {l} → S* l end → (l , end) ∈ sh-tab
+      sh-end {l} y =
+        proper-in shL (complete shE (SS.ShareEnd.share-end (img-in y) (s*-after y)))
+          (λ {c} cm → ≼-trans {l} {proj₁ (sh-ends {c} cm)} {c}
+                    (subst (l ≼_) (end-uniq s*-inv y (proj₁ (proj₂ (sh-ends {c} cm)))) (≼-refl {l})) (proj₂ (proj₂ (sh-ends {c} cm))))
 
-      sh-kept : ∀ {N r} → r ∈ (sh-tab N) → r ∈ (shL N)
-      sh-kept {N} m = proper⊆ (Tb.ends (shL N)) (shL N) m
+      sh-kept : ∀ {r} → r ∈ sh-tab → r ∈ shL
+      sh-kept m = proper⊆ (Tb.ends shL) shL m
 
       -- An end the shared hot keeps is the image's.
-      sh-end⁻ : ∀ {N h} → (h , end) ∈ (sh-tab N) → S* N h end
-      sh-end⁻ {N} {h} hm with SS.share-end⁻ N (sound (shE N) (sh-kept hm))
+      sh-end⁻ : ∀ {h} → (h , end) ∈ sh-tab → S* h end
+      sh-end⁻ {h} hm with SS.share-end⁻ (sound shE (sh-kept hm))
       ... | (c₀ , xe , lx , _) =
-        subst (λ z → S* N z end)
-          (end-uniq (sh-inv N) (complete (shE N) (SS.ShareEnd.share-end N xe lx)) (sh-kept hm))
+        subst (λ z → S* z end)
+          (end-uniq sh-inv (complete shE (SS.ShareEnd.share-end xe lx)) (sh-kept hm))
           (img-tr xe)
 
       -- An end the shared hot keeps lies past `each`'s subscription.
-      sh-end-past : ∀ {N h} → (h , end) ∈ (sh-tab N) → c₁ ≺ h
-      sh-end-past {N} {h} hm =
+      sh-end-past : ∀ {h} → (h , end) ∈ sh-tab → c₁ ≺ h
+      sh-end-past {h} hm =
         let (c₀ , y₀ , le) = sh-ends (sh-kept hm) in ≺-≼-≺ {c₁} {c₀} {h} (c₁-past y₀) le
 
       -- A value the shared hot keeps is the image's.
-      sh-val⁻ : ∀ {N h x} → (h , out x) ∈ (sh-tab N) → S* N h (out x)
-      sh-val⁻ {N} hm = img-tr (SS.share-val⁻ N (sound (shE N) (sh-kept hm)))
+      sh-val⁻ : ∀ {h x} → (h , out x) ∈ sh-tab → S* h (out x)
+      sh-val⁻ hm = img-tr (SS.share-val⁻ (sound shE (sh-kept hm)))
 
       -- A row the shared hot keeps lies at or before the image's end.
-      sh-live : ∀ {N h e} → (h , e) ∈ (sh-tab N) → Live (S* N) h
-      sh-live {N} hm y = properAt-le (Tb.ends (shL N)) (shL N) hm (ends⁺ (sh-kept (sh-end y)))
+      sh-live : ∀ {h e} → (h , e) ∈ sh-tab → Live S* h
+      sh-live hm y = properAt-le (Tb.ends shL) shL hm (ends⁺ (sh-kept (sh-end y)))
 
       -- A row the shared hot keeps is in `each`'s instant or a live row's
       -- of the image.
-      sh-inst⁻ : ∀ {N h e} → (h , e) ∈ (sh-tab N)
-               → instantOf h ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* N l e′ × Live (S* N) l × instantOf l ≡ instantOf h
-      sh-inst⁻ {N} hm with SS.share-inst⁻ N (sound (shE N) (sh-kept hm))
+      sh-inst⁻ : ∀ {h e} → (h , e) ∈ sh-tab
+               → instantOf h ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* l e′ × Live S* l × instantOf l ≡ instantOf h
+      sh-inst⁻ hm with SS.share-inst⁻ (sound shE (sh-kept hm))
       ... | inj₁ ih = inj₁ (trans ih (sym ic₁p))
       ... | inj₂ (_ , _ , r , _ , _ , inj₁ (refl , refl)) = inj₂ (_ , _ , img-tr r , sh-live hm , refl)
-      ... | inj₂ (c₀ , _ , r , _ , ie , inj₂ refl)       = inj₂ (c₀ , end , img-tr r , end-live N (img-tr r) , ie)
+      ... | inj₂ (c₀ , _ , r , _ , ie , inj₂ refl)       = inj₂ (c₀ , end , img-tr r , end-live (img-tr r) , ie)
 
     ----------------------------------------------------------------------
     -- `each` SHOWS THE IMAGE.
 
     -- A live row of the image, not its end, is a skip of `each`: a value
     -- by its marker.
-    each-skip : ∀ N {l e′} → S* N l e′ → ¬ e′ ≡ end → Live (S* N) l → oM* N (srcAt N l) skip
-    each-skip N {l} {out x} y _ lv =
-      subst (λ z → oM* N z skip) (sym (src-val N y))
-        (ej← (Joining.val (hot-row (rejoin-in c₁ (sh-tab N) (sh-row y tt lv) (c₁-past y)))))
-    each-skip N {l} {skip} y _ lv =
-      subst (λ z → oM* N z skip) (sym (src-not N y (λ ())))
-        (ej← (Joining.step (hot-row (rejoin-skip c₁ (sh-tab N) (sh-row y tt lv) (c₁-past y) (λ ()) (λ ())))))
-    each-skip N {l} {pin r} y _ lv =
-      subst (λ z → oM* N z skip) (sym (src-not N y (λ ())))
-        (ej← (Joining.step (hot-row (rejoin-skip c₁ (sh-tab N) (sh-row y tt lv) (c₁-past y) (λ ()) (λ ())))))
-    each-skip N {e′ = end} y ne _ = ⊥-elim (ne refl)
+    each-skip : ∀ {l e′} → S* l e′ → ¬ e′ ≡ end → Live S* l → oM* (srcAt l) skip
+    each-skip {l} {out x} y _ lv =
+      subst (λ z → oM* z skip) (sym (src-val y))
+        (ej← (Joining.val (hot-row (rejoin-in c₁ sh-tab (sh-row y tt lv) (c₁-past y)))))
+    each-skip {l} {skip} y _ lv =
+      subst (λ z → oM* z skip) (sym (src-not y (λ ())))
+        (ej← (Joining.step (hot-row (rejoin-skip c₁ sh-tab (sh-row y tt lv) (c₁-past y) (λ ()) (λ ())))))
+    each-skip {l} {pin r} y _ lv =
+      subst (λ z → oM* z skip) (sym (src-not y (λ ())))
+        (ej← (Joining.step (hot-row (rejoin-skip c₁ sh-tab (sh-row y tt lv) (c₁-past y) (λ ()) (λ ())))))
+    each-skip {e′ = end} y ne _ = ⊥-elim (ne refl)
 
     -- A lane of `each` ends at its subscription's last, before any later
     -- row of the shared hot.
-    lane-ended : ∀ N {q x c e} → Hot N q (out x) → Hot N c e → q ≺ c
-               → Σ Pos λ c₀ → (Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N c₀ end × (q ⊕ [ ix 1 ]) ≺ c₀) × c₀ ≼ c
-    lane-ended N {q} {x} xo xc qc =
-      (q ⊕ [ ix 1 ]) ⊕ [ last ] , (ofv-end (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) , ≺-ext (q ⊕ [ ix 1 ]) [])
-      , ≺→≼ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} (below-before (hot-inv N) xo xc qc (ix 1) last)
+    lane-ended : ∀ {q x c e} → Hot q (out x) → Hot c e → q ≺ c
+               → Σ Pos λ c₀ → (Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) c₀ end × (q ⊕ [ ix 1 ]) ≺ c₀) × c₀ ≼ c
+    lane-ended {q} {x} xo xc qc =
+      (q ⊕ [ ix 1 ]) ⊕ [ last ] , (ofv-end (3 + leaves n) (defers n) x {ρ*c} (q ⊕ [ ix 1 ]) , ≺-ext (q ⊕ [ ix 1 ]) [])
+      , ≺→≼ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} (below-before hot-inv xo xc qc (ix 1) last)
 
     -- The image's end is `each`'s, every lane ended by it.
-    each-end : ∀ N {l} → S* N l end → oM* N (srcAt N l) end
-    each-end N {l} y =
-      subst (λ z → oM* N z end) (sym (src-not N y (λ ())))
-        (ej← (Joining.oend xc ((_ , xc , ≼-refl {l ⊕ [ sub c₁ ]}) , λ xo _ qc _ → lane-ended N xo xc qc)))
+    each-end : ∀ {l} → S* l end → oM* (srcAt l) end
+    each-end {l} y =
+      subst (λ z → oM* z end) (sym (src-not y (λ ())))
+        (ej← (Joining.oend xc ((_ , xc , ≼-refl {l ⊕ [ sub c₁ ]}) , λ xo _ qc _ → lane-ended xo xc qc)))
       where
-        xc : Hot N (l ⊕ [ sub c₁ ]) end
-        xc = hot-row (rejoin-end c₁ (sh-tab N) (sh-end y) (c₁-past y))
+        xc : Hot (l ⊕ [ sub c₁ ]) end
+        xc = hot-row (rejoin-end c₁ sh-tab (sh-end y) (c₁-past y))
 
     ----------------------------------------------------------------------
     -- `each` SHOWS NOTHING ELSE.
 
     -- A value of the shared hot lies before its end.
-    val-before : ∀ N {q x c} → Hot N q (out x) → Hot N c end → q ≺ c
-    val-before N {q} {x} {c} xo xc = go (≼-or-≻ c q)
+    val-before : ∀ {q x c} → Hot q (out x) → Hot c end → q ≺ c
+    val-before {q} {x} {c} xo xc = go (≼-or-≻ c q)
       where
         no : c ≺ q ⊎ c ≡ q → ⊥
-        no (inj₁ lt) with InvAt.quiet (hot-inv N) xc xo lt
+        no (inj₁ lt) with InvAt.quiet hot-inv xc xo lt
         ... | (_ , () , _)
-        no (inj₂ eq) with InvAt.func (hot-inv N) xo (subst (λ z → Hot N z end) eq xc)
+        no (inj₂ eq) with InvAt.func hot-inv xo (subst (λ z → Hot z end) eq xc)
         ... | ()
 
         go : c ≼ q ⊎ q ≺ c → q ≺ c
@@ -385,88 +386,88 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         go (inj₁ cq) = ⊥-elim (no (≼-split {c} {q} cq))
 
     -- No lane of `each` ends it: the shared hot ends after.
-    lend-no : ∀ N {q x c} → Hot N q (out x) → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N c end → EJ.J.Done N c → ⊥
-    lend-no N {q} {x} xo y ((c₀ , x₀ , le) , _) with ofv-end⁻ (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y
+    lend-no : ∀ {q x c} → Hot q (out x) → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) c end → EJ.J.Done c → ⊥
+    lend-no {q} {x} xo y ((c₀ , x₀ , le) , _) with ofv-end⁻ (3 + leaves n) (defers n) x {ρ*c} (q ⊕ [ ix 1 ]) y
     ... | refl = ≺-irrefl {(q ⊕ [ ix 1 ]) ⊕ [ last ]}
-                   (≺-≼-≺ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} {c₀} (below-before (hot-inv N) xo x₀ (val-before N xo x₀) (ix 1) last) le)
+                   (≺-≼-≺ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} {c₀} (below-before hot-inv xo x₀ (val-before xo x₀) (ix 1) last) le)
 
     -- An end the shared hot keeps is the image of a source end.
-    hot-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {h} → (h , end) ∈ (sh-tab N) → Σ Pos λ c → oM N c end × h ⊕ [ sub c₁ ] ≡ srcφ N c
-    hot-end N {h} hm with CO.shown← N (sh-end⁻ hm) tt
+    hot-end : ∀ {h} → (h , end) ∈ sh-tab → Σ Pos λ c → oM c end × h ⊕ [ sub c₁ ] ≡ srcφ c
+    hot-end {h} hm with CO.shown← (sh-end⁻ hm) tt
     ... | (c , e , refl , xc , un , nl , mt) with ends un mt
-    ...   | refl = c , xc , sym (src-not N (sh-end⁻ hm) (λ ()))
+    ...   | refl = c , xc , sym (src-not (sh-end⁻ hm) (λ ()))
 
-    end-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → RjRow c₁ (sh-tab N) l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
-    end-row N (inj₁ (h , e₀ , hm , _ , refl , ee)) = hot-end N (subst (λ e → (h , e) ∈ (sh-tab N)) (unpin-end ee) hm)
-    end-row N (inj₂ (h , hm , nch , _ , _))         = ⊥-elim (nch (sh-end-past hm))
+    end-row : ∀ {l} → RjRow c₁ sh-tab l end → Σ Pos λ c → oM c end × l ≡ srcφ c
+    end-row (inj₁ (h , e₀ , hm , _ , refl , ee)) = hot-end (subst (λ e → (h , e) ∈ sh-tab) (unpin-end ee) hm)
+    end-row (inj₂ (h , hm , nch , _ , _))         = ⊥-elim (nch (sh-end-past hm))
 
-    end-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → EJ.Jc N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
-    end-j N (Joining.oend x _)                = end-row N (hot-row⁻ x)
-    end-j N (Joining.lend xo _ (y , _) _ _ d) = ⊥-elim (lend-no N xo y d)
-    end-j N (Joining.lane _ _ _ _ ())
-    end-j N (Joining.run () _)
-    end-j N (Joining.rend () _ _)
+    end-j : ∀ {l} → EJ.Jc l end → Σ Pos λ c → oM c end × l ≡ srcφ c
+    end-j (Joining.oend x _)                = end-row (hot-row⁻ x)
+    end-j (Joining.lend xo _ (y , _) _ _ d) = ⊥-elim (lend-no xo y d)
+    end-j (Joining.lane _ _ _ _ ())
+    end-j (Joining.run () _)
+    end-j (Joining.rend () _ _)
 
     -- `each`'s end is the image of a source end.
-    each-end← : ∀ N ⦃ _ : OkAt Sp N ⦄ {l} → oM* N l end → Σ Pos λ c → oM N c end × l ≡ srcφ N c
-    each-end← N y = end-j N (ej→ y)
+    each-end← : ∀ {l} → oM* l end → Σ Pos λ c → oM c end × l ≡ srcφ c
+    each-end← y = end-j (ej→ y)
 
     -- A value of `each` is a source value's elaborated value.
-    val-hot : ∀ N ⦃ _ : OkAt Sp N ⦄ {h x a*} → (h , out x) ∈ (sh-tab N) → valuesOf x ≡ a* ∷ []
-            → Σ Pos λ q → Σ A λ a → oM N q (out a) × h ≡ RO.φ N q
-    val-hot N {a* = a*} hm vx with CO.shown← N (sh-val⁻ hm) (a* , vx)
+    val-hot : ∀ {h x a*} → (h , out x) ∈ sh-tab → valuesOf x ≡ a* ∷ []
+            → Σ Pos λ q → Σ A λ a → oM q (out a) × h ≡ RO.φ q
+    val-hot {a* = a*} hm vx with CO.shown← (sh-val⁻ hm) (a* , vx)
     ... | (k , e , refl , xk , un , nl , mt) with m-out (a* , vx) mt
     ...   | (a , refl , _) = k , a , xk , refl
 
-    val-row : ∀ N ⦃ _ : OkAt Sp N ⦄ {q x q* a*} → RjRow c₁ (sh-tab N) q (out x) → q* ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix 0 ] → valuesOf x ≡ a* ∷ []
-            → Σ Pos λ q₀ → Σ A λ a → oM N q₀ (out a) × q* ≡ val* N q₀
-    val-row N (inj₁ (h , e₀ , hm , _ , refl , ee)) refl vx with val-hot N (subst (λ e → (h , e) ∈ (sh-tab N)) (unpin-out ee) hm) vx
+    val-row : ∀ {q x q* a*} → RjRow c₁ sh-tab q (out x) → q* ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix 0 ] → valuesOf x ≡ a* ∷ []
+            → Σ Pos λ q₀ → Σ A λ a → oM q₀ (out a) × q* ≡ val* q₀
+    val-row (inj₁ (h , e₀ , hm , _ , refl , ee)) refl vx with val-hot (subst (λ e → (h , e) ∈ sh-tab) (unpin-out ee) hm) vx
     ... | (k , a , xk , refl) = k , a , xk , refl
-    val-row N (inj₂ (_ , _ , _ , _ , ())) _ _
+    val-row (inj₂ (_ , _ , _ , _ , ())) _ _
 
-    val-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → EJ.Jc N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
-    val-j N (Joining.lane {q = q} {a = x} xo _ (y , _) _ _) =
-      val-row N (hot-row⁻ xo) (proj₁ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y))
-    val-j N (Joining.run () _)
+    val-j : ∀ {q* a*} → EJ.Jc q* (out a*) → Σ Pos λ q → Σ A λ a → oM q (out a) × q* ≡ val* q
+    val-j (Joining.lane {q = q} {a = x} xo _ (y , _) _ _) =
+      val-row (hot-row⁻ xo) (proj₁ (ofv-val (3 + leaves n) (defers n) x {ρ*c} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + leaves n) (defers n) x {ρ*c} (q ⊕ [ ix 1 ]) y))
+    val-j (Joining.run () _)
 
-    mg-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
-    mg-val← N y = val-j N (ej→ y)
+    mg-val← : ∀ {q* a*} → oM* q* (out a*) → Σ Pos λ q → Σ A λ a → oM q (out a) × q* ≡ val* q
+    mg-val← y = val-j (ej→ y)
 
     ----------------------------------------------------------------------
     -- WHERE `each`'S ROWS LIE: in its subscription's instant, or in a
     -- live row's of the image.
-    EachAt : ℕ → Instant → Set
-    EachAt N i = i ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* N l e′ × Live (S* N) l × instantOf l ≡ i
+    EachAt : Instant → Set
+    EachAt i = i ≡ instantOf c₁ ⊎ Σ Pos λ l → Σ (Ev (IE A)) λ e′ → S* l e′ × Live S* l × instantOf l ≡ i
 
-    hot-at : ∀ N {q e i} → Hot N q e → instantOf q ≡ i → EachAt N i
-    hot-at N x ie = rj (hot-row⁻ x) ie
+    hot-at : ∀ {q e i} → Hot q e → instantOf q ≡ i → EachAt i
+    hot-at x ie = rj (hot-row⁻ x) ie
       where
-        sh : ∀ {h e₀ i} → (h , e₀) ∈ (sh-tab N) → instantOf h ≡ i → EachAt N i
+        sh : ∀ {h e₀ i} → (h , e₀) ∈ sh-tab → instantOf h ≡ i → EachAt i
         sh hm ie with sh-inst⁻ hm
         ... | inj₁ ih                    = inj₁ (trans (sym ie) ih)
         ... | inj₂ (l , e′ , y , lv , il) = inj₂ (l , e′ , y , lv , trans il ie)
 
-        rj : ∀ {q e i} → RjRow c₁ (sh-tab N) q e → instantOf q ≡ i → EachAt N i
+        rj : ∀ {q e i} → RjRow c₁ sh-tab q e → instantOf q ≡ i → EachAt i
         rj (inj₁ (h , _ , hm , _ , refl , _)) ie = sh hm (trans (sym (inst-⊕ h [ sub c₁ ])) ie)
         rj (inj₂ (_ , _ , _ , refl , _))      ie = inj₁ (trans (sym ie) (inst-⊕ c₁ [ last ]))
 
-    img-each-at : ∀ N {m e} → oM* N m e → EachAt N (instantOf m)
-    img-each-at N y = ej-at (ej→ y)
+    img-each-at : ∀ {m e} → oM* m e → EachAt (instantOf m)
+    img-each-at y = ej-at (ej→ y)
       where
-        lane-i : ∀ q x {k e} → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N k e → instantOf q ≡ instantOf k
-        lane-i q x y′ = sym (trans (ofv-inst (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y′) (inst-⊕ q [ ix 1 ]))
+        lane-i : ∀ q x {k e} → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) k e → instantOf q ≡ instantOf k
+        lane-i q x y′ = sym (trans (ofv-inst (3 + leaves n) (defers n) x {ρ*c} (q ⊕ [ ix 1 ]) y′) (inst-⊕ q [ ix 1 ]))
 
-        ej-at : ∀ {m e} → EJ.Jc N m e → EachAt N (instantOf m)
-        ej-at (Joining.val {q = q} xq)                            = hot-at N xq (sym (inst-⊕ q [ ix 0 ]))
-        ej-at (Joining.step xq)                                   = hot-at N xq refl
-        ej-at (Joining.opin xq)                                   = hot-at N xq refl
-        ej-at (Joining.oend xc _)                                 = hot-at N xc refl
-        ej-at (Joining.opass xc _)                                = hot-at N xc refl
-        ej-at (Joining.lane {q = q} {a = x} xq _ (y′ , _) _ _)    = hot-at N xq (lane-i q x y′)
-        ej-at (Joining.lend {q = q} {a = x} xq _ (y′ , _) _ _ _)  = hot-at N xq (lane-i q x y′)
-        ej-at (Joining.lpass {q = q} {a = x} xq _ (y′ , _) _ _ _) = hot-at N xq (lane-i q x y′)
+        ej-at : ∀ {m e} → EJ.Jc m e → EachAt (instantOf m)
+        ej-at (Joining.val {q = q} xq)                            = hot-at xq (sym (inst-⊕ q [ ix 0 ]))
+        ej-at (Joining.step xq)                                   = hot-at xq refl
+        ej-at (Joining.opin xq)                                   = hot-at xq refl
+        ej-at (Joining.oend xc _)                                 = hot-at xc refl
+        ej-at (Joining.opass xc _)                                = hot-at xc refl
+        ej-at (Joining.lane {q = q} {a = x} xq _ (y′ , _) _ _)    = hot-at xq (lane-i q x y′)
+        ej-at (Joining.lend {q = q} {a = x} xq _ (y′ , _) _ _ _)  = hot-at xq (lane-i q x y′)
+        ej-at (Joining.lpass {q = q} {a = x} xq _ (y′ , _) _ _ _) = hot-at xq (lane-i q x y′)
         ej-at (Joining.hand _ _ _ _ ())
-        ej-at (Joining.left {q = q} {a = x} xq _ (y′ , _) _ _)    = hot-at N xq (lane-i q x y′)
+        ej-at (Joining.left {q = q} {a = x} xq _ (y′ , _) _ _)    = hot-at xq (lane-i q x y′)
         ej-at (Joining.run () _)
         ej-at (Joining.rend () _ _)
         ej-at (Joining.rpass () _ _)

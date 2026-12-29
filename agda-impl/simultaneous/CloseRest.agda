@@ -5,7 +5,6 @@
 module simultaneous.CloseRest where
 
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (_,_)
 open import Relation.Binary.PropositionalEquality using (refl)
 
@@ -14,10 +13,9 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; fresh)
 open import simultaneous.SObs using (lone; module Elaborate)
 open import quickcheck.Tabled using (Table)
-open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Ren; Run; Alike; alike; cut; cut-put)
+open import simultaneous.TablePos using (Ren; Alike; alike; cut; cut-put)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*)
@@ -25,11 +23,12 @@ open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.CombRest using (Layer; module CombRest)
 open import simultaneous.TableClose using (module Closer)
 open import simultaneous.ShareRows using (module ShareRows)
+open import simultaneous.Budget using (Run; Tab)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad* using (Pd; Src; Lanes; inner; body; ρ*c; ρ*h; c₂; c₃)
@@ -38,7 +37,7 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   ----------------------------------------------------------------------
   -- THE CLOSER keeps the combined run's map, puts and late rows; only its
   -- elaborated table differs, the run's rows where they were.
-  module Of {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
+  module Of (op : FlatOp) (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*) where
     module CZ = CloseTab op Os Ls al lk
     R = CZ.R
     Rs = Layer.rest (CombRest.Of.layer n f s ρ ρι ρ* env p p* ad ad* op Os Ls al lk)
@@ -46,27 +45,27 @@ module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- A put landing on a row of the closer's body lands on the combined
     -- run's row there, alike.
-    cz-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′ → TR (listC (3 + N) n (inner op) (ρ*c N) c₂) l e′
-    cz-row← N (_ , _ , refl , _ , y) z = ShareRows.cz-row n f s ρ ρι ρ* env p p* ad ad* op y z
+    cz-row← : ∀ {k l e′} → Rel.Put R k l → TR (Tab n (body op) ρ*h c₃) l e′ → TR (Tab n (inner op) ρ*c c₂) l e′
+    cz-row← (_ , _ , refl , _ , y) z = ShareRows.cz-row n f s ρ ρι ρ* env p p* ad ad* op y z
 
     close-order : RestAt (maps env) ρ p p* R′
     close-order = record
       { linked = RestAt.linked Rs
       ; cuts = RestAt.cuts Rs
-      ; seen = λ N ⦃ ok ⦄ al′ ct qp → let A = RestAt.seen Rs N ⦃ ok ⦄ al′ ct qp in
-          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← N pu y)) (λ {k} {e} {v} {ys} → Alike.lane A {k} {e} {v} {ys})
+      ; seen = λ al′ ct qp → let A = RestAt.seen Rs al′ ct qp in
+          alike (Alike.cut A) (λ x (pu , e′ , y) → Alike.cut-put A x (pu , e′ , cz-row← pu y)) (λ {k} {e} {v} {ys} → Alike.lane A {k} {e} {v} {ys})
       ; apart = RestAt.apart Rs
       ; put-apart = RestAt.put-apart Rs
-      ; put-past = λ N ⦃ ok ⦄ x sh nl x′ (pu , e′ , y) lt → RestAt.put-past Rs N ⦃ ok ⦄ x sh nl x′ (pu , e′ , cz-row← N pu y) lt
+      ; put-past = λ x sh nl x′ (pu , e′ , y) lt → RestAt.put-past Rs x sh nl x′ (pu , e′ , cz-row← pu y) lt
       ; twin = RestAt.twin Rs
       ; put-ahead = RestAt.put-ahead Rs
       ; put-twin = RestAt.put-twin Rs
-      ; pin-fair = λ N ⦃ ok ⦄ F x pu y lt → RestAt.pin-fair Rs N ⦃ ok ⦄ F x pu (cz-row← N pu y) lt
+      ; pin-fair = λ F x pu y lt → RestAt.pin-fair Rs F x pu (cz-row← pu y) lt
       ; fair-below = RestAt.fair-below Rs
       ; fair-apart = RestAt.fair-apart Rs
-      ; pin-own = λ N ⦃ ok ⦄ xy un nl x pu y lt → RestAt.pin-own Rs N ⦃ ok ⦄ xy un nl x pu (cz-row← N pu y) lt
+      ; pin-own = λ xy un nl x pu y lt → RestAt.pin-own Rs xy un nl x pu (cz-row← pu y) lt
       ; own-seat = RestAt.own-seat Rs
       ; put-roots = RestAt.put-roots Rs }
 
-    layer : Layer (maps env) ρ Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) (Run n (flatMap op f s) ρ p) (Run n (body op) ρ*h c₃) p p* c₃
+    layer : Layer (maps env) ρ (Pd op) (Tab n (body op) ρ*h c₃) (Run n (flatMap op f s) ρ p) (Run n (body op) ρ*h c₃) p p* c₃
     layer = record { rel = R′ ; rest = close-order }

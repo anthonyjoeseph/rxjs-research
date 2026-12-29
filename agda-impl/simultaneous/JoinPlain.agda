@@ -6,7 +6,6 @@
 module simultaneous.JoinPlain where
 
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos)
@@ -23,12 +22,12 @@ open import simultaneous.JoinMerge using (module JoinMerge)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 
 module JoinPlain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
-  (ρ : ℕ → All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Table Δ)
+  (ρ : All Table Γ) {Δ} (ρι : Ren Γ Δ) (ρ* : All Table Δ)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ ρι ρ* env p p* ad ad*
 
-  module PlainBy {Sp} (Os : Src Sp) (Ls : Lanes) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+  module PlainBy (Os : Src) (Ls : Lanes) (al : Aligned (maps env) ρ p p*) (lk : LinkedOn (maps env) ρ p p*)
                  (J : MergeCorr.Joiners.Joiner n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk)
                  (Cl : JoinGenJoin.Closing.Closes n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk (MergeCorr.Joiners.mergeSeat n f s ρ ρι ρ* env p p* ad ad* Os Ls al lk) J) where
 

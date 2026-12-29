@@ -202,43 +202,22 @@ opaque
   connected-is : ∀ {Γ A} N n (i : A ∈ Γ) {ρ : All Table Γ} p → listC N n (connected i) ρ p ≡ rejoin p (lookup ρ i)
   connected-is N n i p = refl
 
--- THE LISTINGS AT EVERY CUT, OPENED ONE FORMER DEEP TOGETHER, as a
--- record of cuts is indexed by them.
-opaque
-  unfolding listC
-
-  listC-at : ∀ {Γ A} (h : ℕ → ℕ) n (o : Obs Timeline Γ A) (ρ : ℕ → All Table Γ) p → (λ N → listC (h N) n o (ρ N) p) ≡ (λ N → LStep (h N) n o (ρ N) p)
-  listC-at h n       (cold c)          ρ p = refl
-  listC-at h n       empty             ρ p = refl
-  listC-at h n       (of xs)           ρ p = refl
-  listC-at h n       (map f s)         ρ p = refl
-  listC-at h n       (scan f z s)      ρ p = refl
-  listC-at h n       (takeWhile i q s) ρ p = refl
-  listC-at h n       (flatMap (mergeᶠ nothing) f s)  ρ p = refl
-  listC-at h n       (flatMap (mergeᶠ (just k)) f s) ρ p = refl
-  listC-at h n       (flatMap switchᶠ f s)  ρ p = refl
-  listC-at h n       (flatMap exhaustᶠ f s) ρ p = refl
-  listC-at h n       (connect s b)     ρ p = refl
-  listC-at h n       (connected i)     ρ p = refl
-  listC-at h zero    (defer l)         ρ p = refl
-  listC-at h (suc n) (defer l)         ρ p = refl
-
 -- Two lists from each value, from two lanes of their own.
 two : ∀ {Γ B C} → (B → List C) → (B → List C) → Obs Timeline Γ B → Obs Timeline Γ C
 two u v = flatMap (mergeᶠ nothing) λ x → flatMap (mergeᶠ nothing) (λ b → of (if b then u x else v x)) (of (true ∷ false ∷ []))
 
 -- A HOT'S READERS LIST ONLY THEIR HOT, whatever else is in scope: read
 -- plainly, scanned, and read elaborated.
-module _ {Γ : List Set} {X Y : Set} (h : ℕ → ℕ) n (i : X ∈ Γ) (t : ℕ → Table Y) (ρ : ℕ → All Table Γ) where
+module _ {Γ : List Set} {X Y : Set} K n (i : X ∈ Γ) (t : Table Y) (ρ : All Table Γ) where
   opaque
     unfolding listC
 
-    connected-wk : ∀ p → (λ N → listC (h N) n (connected (there i)) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (connected i) (ρ N) p)
+    connected-wk : ∀ p → listC K n (connected (there i)) (t ∷ ρ) p ≡ listC K n (connected i) ρ p
     connected-wk p = refl
 
     -- Two lists read off each scanned value, the elaborated reader's shape.
     read-wk : ∀ {B C} (u v : B → List C) (f : B → X → B) z p
-            → (λ N → listC (h N) n (two u v (scan f z (connected (there i)))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (two u v (scan f z (connected i))) (ρ N) p)
+            → listC K n (two u v (scan f z (connected (there i)))) (t ∷ ρ) p ≡ listC K n (two u v (scan f z (connected i))) ρ p
     read-wk u v f z p = refl
 
 -- What a reading shows before it is truncated to what it reaches.

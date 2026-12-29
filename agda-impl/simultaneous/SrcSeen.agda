@@ -10,7 +10,6 @@ module simultaneous.SrcSeen where
 
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
@@ -20,7 +19,7 @@ open import denotation.Events using (Timeline; fresh)
 open import denotation.EmissionSet using (Unpinned; pin; end; _≺_)
 open import quickcheck.Tabled using (Table)
 open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.TableCorr using (OkAt; Rel)
+open import simultaneous.TableCorr using (Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; _⊕ˡ_)
 open import simultaneous.TableFair using (Fair; Parts)
@@ -30,21 +29,21 @@ open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
 
 -- The core's record `R` against its source's `S`, the core elaborated at
 -- `c`, which reads the source, both subscribed under `p`.
-record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : ℕ → All Table Γ) {Sp} {P : ℕ → Table B} {Q} {H H* : ℕ → Pos → Set} {PO : ℕ → Table A} {QO : ℕ → Table (IE A)} {HO HO* : ℕ → Pos → Set} {p s* c}
-               (p* : Pos) (R : Rel Sp P Q H H* p c) (S : Rel Sp PO QO HO HO* p s*) : Set₁ where
+record SrcSeen {Γ A B} (Ψ : Maps Γ) (ρ : All Table Γ) {P : Table B} {Q} {H H* : Pos → Set} {PO : Table A} {QO : Table (IE A)} {HO HO* : Pos → Set} {p s* c}
+               (p* : Pos) (R : Rel P Q H H* p c) (S : Rel PO QO HO HO* p s*) : Set₁ where
   field
     -- a core end whose image is a read by the core is the source's end
-    src-end   : ∀ N ⦃ _ : OkAt Sp N ⦄ {k m} → TR (P N) k end → Rel.φ R N k ≡ m ⊕ [ sub c ] → TR (PO N) k end × m ≡ Rel.φ S N k
+    src-end   : ∀ {k m} → TR P k end → Rel.φ R k ≡ m ⊕ [ sub c ] → TR PO k end × m ≡ Rel.φ S k
     -- the core puts nothing at its end
-    end-noput : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → TR (P N) k end → ¬ Rel.Put R N k l
+    end-noput : ∀ {k l} → TR P k end → ¬ Rel.Put R k l
     -- the core's rows and puts from under a source end, and a source end
     -- and a source pin's put from under a core row
-    end-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {k} → TR (PO N) k end → ∀ l ls h t
-              → Parts Ψ ρ R N (k ⊕ˡ (l ∷ ls)) (Rel.φ S N k ⊕ˡ (h ∷ t)) (λ y → ¬ y ≡ k)
-    below-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {k y e} → TR (PO N) k end → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
-              → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ zs) (Rel.φ S N k ⊕ˡ zs*)
-    below-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ y e} → TR (PO N) k (pin r) → Rel.Put S N k l′ → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
-              → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (Rel.φ R N y ⊕ˡ (l* ∷ ls*)) asPut (k ⊕ˡ zs) (l′ ⊕ˡ zs*)
+    end-below : ∀ {k} → TR PO k end → ∀ l ls h t
+              → Parts Ψ ρ R (k ⊕ˡ (l ∷ ls)) (Rel.φ S k ⊕ˡ (h ∷ t)) (λ y → ¬ y ≡ k)
+    below-end : ∀ {k y e} → TR PO k end → TR P y e → Unpinned e → ¬ Rel.Late R y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
+              → Fair Ψ ρ (y ⊕ˡ (l ∷ ls)) (Rel.φ R y ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ zs) (Rel.φ S k ⊕ˡ zs*)
+    below-pin : ∀ {k r l′ y e} → TR PO k (pin r) → Rel.Put S k l′ → TR P y e → Unpinned e → ¬ Rel.Late R y → ¬ k ≡ y → ∀ l ls l* ls* zs zs*
+              → Fair Ψ ρ (y ⊕ˡ (l ∷ ls)) (Rel.φ R y ⊕ˡ (l* ∷ ls*)) asPut (k ⊕ˡ zs) (l′ ⊕ˡ zs*)
     -- a source pin's connect past a core row's image is past the row
-    pin-past  : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ p′ y e} → TR (PO N) k (pin r) → Rel.Put S N k l′ → TR (QO N) l′ (pin p′) → TR (P N) y e → Unpinned e → ¬ Rel.Late R N y
-              → Rel.φ R N y ≺ p′ → y ≺ r
+    pin-past  : ∀ {k r l′ p′ y e} → TR PO k (pin r) → Rel.Put S k l′ → TR QO l′ (pin p′) → TR P y e → Unpinned e → ¬ Rel.Late R y
+              → Rel.φ R y ≺ p′ → y ≺ r

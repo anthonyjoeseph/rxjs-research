@@ -9,7 +9,6 @@ module simultaneous.HotSeat where
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
@@ -39,25 +38,25 @@ record Seat {X : Set} (q : Pos) (H : EmissionSet X) : Set where
     one  : ∀ {c c′} → H c end → H c′ end → c ≡ c′
     ord  : ∀ {l c e} → H l e → H c end → ∀ y → (l ⊕ [ y ]) ≼ (c ⊕ [ y ])
 
-module HotFacts {Γ X} n (s : Obs Timeline Γ X) {ρ : ℕ → All Table Γ} (D : DenOf ρ)
-  (p : Pos) (ad : Admits D (p ⊕ [ ix 1 ])) (N : ℕ) {t : Table X} (eq : t ≡ proper (srcL n s ρ p N)) where
+module HotFacts {Γ X} n (s : Obs Timeline Γ X) {ρ : All Table Γ} (D : DenOf ρ)
+  (p : Pos) (ad : Admits D (p ⊕ [ ix 1 ])) {t : Table X} (eq : t ≡ proper (srcL n s ρ p)) where
 
   σ : EmissionSet X
-  σ = Cut n s ρ (p ⊕ [ ix 1 ]) N
+  σ = Cut n s ρ (p ⊕ [ ix 1 ])
 
   I : InvAt _ (p ⊕ [ ix 1 ]) σ
-  I = tab-at n s D ad N
+  I = tab-at n s D ad
 
   row : ∀ {k e} → TR t k e → σ k e
-  row y = proj₁ (sound (hot-ex n s ρ p N) (subst (λ u → TR u _ _) eq y))
+  row y = proj₁ (sound (hot-ex n s ρ p) (subst (λ u → TR u _ _) eq y))
 
   -- At or before every end.
   by-end : ∀ {k e c} → TR t k e → σ c end → k ≼ c
-  by-end y x = proj₂ (sound (hot-ex n s ρ p N) (subst (λ u → TR u _ _) eq y)) x
+  by-end y x = proj₂ (sound (hot-ex n s ρ p) (subst (λ u → TR u _ _) eq y)) x
 
   -- An unpinned row of the source is the hot's.
   hears : ∀ {k e} → σ k e → Unpinned e → TR t k e
-  hears {k} {e} x un = subst (λ u → TR u _ _) (sym eq) (complete (hot-ex n s ρ p N) (x , λ {c} → le {c}))
+  hears {k} {e} x un = subst (λ u → TR u _ _) (sym eq) (complete (hot-ex n s ρ p) (x , λ {c} → le {c}))
     where
       le : ∀ {c} → σ c end → k ≼ c
       le {c} xc with ≼-or-≻ k c

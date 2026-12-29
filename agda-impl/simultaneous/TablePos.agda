@@ -11,7 +11,6 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Bool.Properties using (T-≡)
@@ -34,16 +33,16 @@ open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
 open import simultaneous.SObs using (lone; module Elaborate)
 open import simultaneous.Listing using (listC)
-open import simultaneous.Overrun using (Over)
 open import simultaneous.PastRows using (listed-placed; after; pins)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableKit using (TR)
+open import simultaneous.Budget using (Budget; Run; Tab)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
 
 ------------------------------------------------------------------------
--- The subterm's two families of tables
+-- The subterm's two tables
 
 -- The elaboration's scope for a plain scope.
 Ren : List Set → List Set → Set₁
@@ -53,18 +52,13 @@ Ren Γ Δ = ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
 wk : ∀ {Γ Δ X} → Ren Γ Δ → Ren Γ (X ∷ Δ)
 wk ρι j = there (ρι j)
 
-Tab : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Table Γ) → Pos → ℕ → Table A
-Tab n o ρ p N = listC (3 + N) n o (ρ N) p
+-- An elaboration's rows, listed at a cut.
+Tab* : ∀ {Γ Δ A} → Budget → Ren Γ Δ → Obs Timeline Γ A → All Table Δ → Pos → Table (IE A)
+Tab* n ρι o ρ* p = Tab n (elab ρι o) ρ* p
 
-Tab* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Table Δ) → Pos → ℕ → Table (IE A)
-Tab* n ρι o ρ* p N = listC (3 + N) n (elab ρι o) (ρ* N) p
-
--- Where they overrun their cuts.
-Run : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Table Γ) → Pos → ℕ → Pos → Set
-Run n o ρ p N = Over (3 + N) n o (ρ N) p
-
-Run* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Table Δ) → Pos → ℕ → Pos → Set
-Run* n ρι o ρ* p N = Over (3 + N) n (elab ρι o) (ρ* N) p
+-- Where it overruns its cut.
+Run* : ∀ {Γ Δ A} → Budget → Ren Γ Δ → Obs Timeline Γ A → All Table Δ → Pos → Pos → Set
+Run* n ρι o ρ* p = Run n (elab ρι o) ρ* p
 
 -- A listed pin lies inside its connect.
 pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Table Γ} → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
@@ -192,8 +186,6 @@ record HotMap : Set₁ where
     ψ    : Pos → Pos
     π    : Pos → Pos → Set
     late : Pos → Set
-    -- The cut is one the hot's source is related at.
-    live : Set
 open HotMap public
 
 -- A table's rows cut alike, along a map: each row not late with its

@@ -55,6 +55,7 @@ open import simultaneous.Overrun using (Over; After; FiniteInstants)
 open import simultaneous.OverrunAgree using (closed-cut)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ends)
+open import simultaneous.Budget using (Budget; both)
 open import simultaneous.TableTop using (Top; module Top; Plain; At; core₀)
 
 open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
@@ -75,7 +76,7 @@ latest-≥ {_} {j ∷ ks} (there m)   = ≤-trans (latest-≥ m) (m≤n⊔m (tic
 -- THE ELABORATED CUT OF A TICK RUNS OVER NO EARLIER than the plain one.
 later-over : ∀ {A} {P : Obs Timeline [] A} {Q : Obs Timeline [] (IE A)} (fin : FiniteInstants P) → (∀ n → Top n P Q core₀)
            → ∀ T → After (Over (3 + proj₁ (fin T)) (proj₁ (fin T)) Q [] core₀) T
-later-over fin top T v = let (_ , w , le) = Rel.over (Top.rel (top (proj₁ (fin T)))) (proj₁ (fin T)) v in <-≤-trans (proj₂ (fin T) w) le
+later-over fin top T v = let (_ , w , le) = Rel.over (Top.rel (top (both (proj₁ (fin T))))) v in <-≤-trans (proj₂ (fin T) w) le
 
 module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fin : FiniteInstants P) (top : ∀ n → Top n P Q core₀) where
   t : EmissionSet A
@@ -88,23 +89,27 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
   -- The cut of a tick
 
   private
-    cut : ℕ → ℕ
-    cut T = proj₁ (fin T)
+    -- How far it reads.
+    far : ℕ → ℕ
+    far T = proj₁ (fin T)
+
+    cut : ℕ → Budget
+    cut T = both (far T)
 
     cP : ℕ → EmissionSet A
-    cP T = TR (Plain (cut T) P (cut T))
+    cP T = TR (Plain (cut T) P)
 
     cQ : ℕ → EmissionSet (IE A)
-    cQ T = TR (At (cut T) Q core₀ (cut T))
+    cQ T = TR (At (cut T) Q core₀)
 
     φ : ℕ → Pos → Pos
-    φ T = Rel.φ (Top.rel (top (cut T))) (cut T)
+    φ T = Rel.φ (Top.rel (top (cut T)))
 
     Late : ℕ → Pos → Set
-    Late T = Rel.Late (Top.rel (top (cut T))) (cut T)
+    Late T = Rel.Late (Top.rel (top (cut T)))
 
-    C : ∀ T → Corr root core₀ (φ T) (Rel.Put (Top.rel (top (cut T))) (cut T)) (Late T) (Rel.Hd (Top.rel (top (cut T))) (cut T)) (cP T) (cQ T)
-    C T = Rel.corr (Top.rel (top (cut T))) (cut T)
+    C : ∀ T → Corr root core₀ (φ T) (Rel.Put (Top.rel (top (cut T)))) (Late T) (Rel.Hd (Top.rel (top (cut T)))) (cP T) (cQ T)
+    C T = Rel.corr (Top.rel (top (cut T)))
 
     ok : ∀ {p} → p ≡ root ⊎ p ≡ core₀ → Ok (Hots []) p
     ok (inj₁ refl) = tt , λ ()
@@ -112,20 +117,20 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
 
     -- So each run up to the tick is its cut.
     tI : ∀ {T k e} → tick k ≤ T → t k e → cP T k e
-    tI {T} le = proj₁ (closed-cut (3 + cut T) (cut T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
+    tI {T} le = proj₁ (closed-cut (3 + far T) (far T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
 
     tO : ∀ {T k e} → tick k ≤ T → cP T k e → t k e
-    tO {T} le = proj₂ (closed-cut (3 + cut T) (cut T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
+    tO {T} le = proj₂ (closed-cut (3 + far T) (far T) P root (ok (inj₁ refl)) (proj₂ (fin T)) le)
 
     uI : ∀ {T k e} → tick k ≤ T → u k e → cQ T k e
-    uI {T} le = proj₁ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
+    uI {T} le = proj₁ (closed-cut (3 + far T) (far T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
 
     uO : ∀ {T k e} → tick k ≤ T → cQ T k e → u k e
-    uO {T} le = proj₂ (closed-cut (3 + cut T) (cut T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
+    uO {T} le = proj₂ (closed-cut (3 + far T) (far T) Q core₀ (ok (inj₂ refl)) (later-over fin top T) le)
 
   -- Finitely many rows precede any position.
   few : ∀ {l} → Few u l
-  few = listing-few (listed Q core₀ (tt , λ ()) λ T → cut T , later-over fin top T)
+  few = listing-few (listed Q core₀ (tt , λ ()) λ T → far T , later-over fin top T)
 
   ------------------------------------------------------------------------
   -- Images
@@ -249,7 +254,7 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
   -- A run that halts without ending is elaborated to one that does: each
   -- row is in the frame or at the tick of a row of the other's.
   spent : ∀ {k l} → Img k l → Spent t (just k) → (∀ {c} → t c end → ⊥) → Σ (List Pos) λ ls → ∀ {r e} → u r e → l ≺ r → r ∈ ls
-  spent {k} _ sp endless = keys (At (cut T) Q core₀ (cut T)) , λ {r} y _ → in-keys (uI {T} {r} (by y) y)
+  spent {k} _ sp endless = keys (At (cut T) Q core₀) , λ {r} y _ → in-keys (uI {T} {r} (by y) y)
     where
       T = latest (k ∷ proj₁ sp)
 
@@ -259,7 +264,7 @@ module Erased {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (fi
       ... | inj₂ (k₁ , l₁ , i , ie) = ≤-trans (≤-reflexive (trans (sym (same-tick {l₁} {r} ie)) (img-tick {k₁} {l₁} i))) (last-tick {k = k} sp {k₁} (proj₁ (proj₂ (img-row {k₁} {l₁} i))))
 
   spent← : ∀ {k l} → Img k l → Spent u (just l) → (∀ {c} → t c end → ⊥) → Σ (List Pos) λ ks → ∀ {r e} → t r e → k ≺ r → r ∈ ks
-  spent← {l = l} _ sp _ = keys (Plain (cut T) P (cut T)) , λ {r} x _ → in-keys (tI {T} {r} (by x) x)
+  spent← {l = l} _ sp _ = keys (Plain (cut T) P) , λ {r} x _ → in-keys (tI {T} {r} (by x) x)
     where
       T = latest (l ∷ proj₁ sp)
 
