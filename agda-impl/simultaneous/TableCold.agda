@@ -7,8 +7,8 @@
 -- its label and its tick past the subscription, its timer created where
 -- the renamed one is.  Each renamed row is then imaged by its kind
 -- (`σ`): a skip on itself, a value on its render's value (one lane down
--- in the subscribe burst, under the minted name's lane in a later
--- frame), the end on the elaboration's end.  Nothing is put late.
+-- in the subscribe burst, past its `begin` in a later frame), the end on
+-- the elaboration's end.  Nothing is put late.
 --
 -- A cut lists more of the cold, never other rows of it, so a plain row
 -- agrees between cuts up to itself, and the elaboration up to its image.
@@ -31,7 +31,7 @@ open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; last; _∙_; _⊕_; frame; cascade; instant; path; tick)
+open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; last; _∙_; _⊕_; frame; cascade; instant; path; tick)
 open import denotation.Events using (Timeline; Events; From; fixed; ending; start)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; InE; at-out; at-skip; at-end; on-out; on-skip; _≺_; _≼_)
 open import denotation.Laws.ColdInv using (depth)
@@ -178,10 +178,10 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
 
   -- The elaborated table is the rows written out.
   rows→ : ∀ {N l e′} → TR (Q N) l e′ → CRow (I N) l e′
-  rows→ {N} = Equivalence.to (Cold.cold-rows N n (ρ* N) (uρ* N) m p*)
+  rows→ {N} = Equivalence.to (Cold.cold-rows (3 + N) n (ρ* N) (uρ* N) m p*)
 
   rows← : ∀ {N l e′} → CRow (I N) l e′ → TR (Q N) l e′
-  rows← {N} = Equivalence.from (Cold.cold-rows N n (ρ* N) (uρ* N) m p*)
+  rows← {N} = Equivalence.from (Cold.cold-rows (3 + N) n (ρ* N) (uρ* N) m p*)
 
   -- The elaborated cold's rows lie past its subscription.
   I-after : ∀ {N y e} → (y , e) ∈ I N → p* ≼ y
@@ -214,8 +214,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
 
   -- Past the subscribe burst, an image stays in its row's instant.
   σ-inst : ∀ kd y → instantOf (σ kd false y) ≡ instantOf y
-  σ-inst kv y = trans (inst-⊕ (y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) [ ix 1 ]) (trans (inst-⊕ (y ⊕ [ ix 1 ] ⊕ [ ix 0 ]) [ ix 1 ])
-                  (trans (inst-⊕ (y ⊕ [ ix 1 ]) [ ix 0 ]) (inst-⊕ y [ ix 1 ])))
+  σ-inst kv y = trans (inst-⊕ (y ⊕ [ ix 1 ]) [ ix 1 ]) (inst-⊕ y [ ix 1 ])
   σ-inst ks y = refl
   σ-inst ke y = trans (inst-⊕ (y ⊕ [ ix 1 ]) [ last ]) (inst-⊕ y [ ix 1 ])
 

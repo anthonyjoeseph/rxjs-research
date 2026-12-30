@@ -65,5 +65,7 @@ every `Held*` module and what only they use. Two facts:
 - [x] `Readings`, `Relations`; every `open Elaborate` takes the leaf
 - [ ] `composite`
 - [ ] the erasure: CONVERT the existing cone of `simultaneous.TableRel`, do not rewrite it; its generic half (joins, tables, horizons) carries over
+  - [x] `simultaneous.TableRel` and all below it
+  - [ ] what `simultaneous.Erasure` adds above it
 - [ ] the batcher
 - [ ] delete what nothing reaches, this file with it; full gate

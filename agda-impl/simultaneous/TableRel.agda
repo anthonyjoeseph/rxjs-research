@@ -9,15 +9,14 @@
 -- each former's case from its children's, in any environment whose hots
 -- are related as the record relates them (`simultaneous.TableEnv`): a
 -- `connected` meets its hot through the environment, and a `connect`
--- relates the plain hot to its annotated, read one for its body.
+-- relates the plain hot to the elaborated one for its body.
 --
 -- Each case touches only its own operator: a one-to-one former carries
 -- its child's record through its operator's table (`map-tab`,
 -- `scan-tab`, `take-tab`, `defer-tab`) and its child's order facts
 -- through the rows it keeps; `flatMap` and `connect` take their
 -- children's records for every environment, so their cases never unfold
--- a child's elaboration.  The cuts are at least three rows deep, past
--- the elaboration's own leaves.
+-- a child's elaboration.
 module simultaneous.TableRel where
 
 open import Data.List using (List; []; _∷_; [_])
@@ -27,12 +26,12 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (_,_; proj₁; proj₂)
-open import Data.Sum using (inj₁; inj₂; [_,_]; [_,_]′)
+open import Data.Sum using (inj₁; inj₂; [_,_])
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; sym)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; From; fixed; ending)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (bind; scanRows; mapRows)
@@ -42,11 +41,10 @@ open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.HorizonTree using (bd)
 open import denotation.Up using (up)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
+open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r)
 open import simultaneous.TableDen using (Maps; dbd; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
 open import simultaneous.TableFair using (LinkedOn; linked-on)
-open import simultaneous.TableEnv using (out-at; same-at; Out; EnvR; EnvEq; CohAt; maps; lw; lw*; hot;
-  Full; Coh)
+open import simultaneous.TableEnv using (out-at; same-at; Out; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
 open import simultaneous.TableMap using (map-tab)
 open import simultaneous.PlaceRest using (map-order; scan-order)
 open import simultaneous.TakeRest using (take-order)
@@ -62,7 +60,7 @@ open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
-open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.ConnOld using (lk-tail)
 open import simultaneous.ConnReader using (conn-hot-coh)
 open import simultaneous.ConnTable using (module Conn)
@@ -72,7 +70,7 @@ open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (value; begin)
 
-open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE; marked)
+open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE)
 
 ------------------------------------------------------------------------
 -- The connect
@@ -87,15 +85,15 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- The source's and the body's alignments and links, named so two
   -- environments' relations compare argument by argument.
-  alS : Aligned (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-  alS i N = alike-r (alike-r (alike-l (al i N) (ix 1) (λ _ _ ())) (ix 1)) (ix 1)
+  alS : Aligned (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  alS i N = alike-r (alike-l (al i N) (ix 1) (λ _ _ ())) (ix 1)
 
-  lkS : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) lk
+  lkS : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  lkS = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
 
   Rs : CE.Src Sp
-  Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-         (admits-step (lw env) a) (admits-step (lw* env) (admits-step (lw* env) a*)) alS lkS
+  Rs = Fs ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+         (admits-step (lw env) a) (admits-step (lw* env) a*) alS lkS
 
   lkB : LinkedOn (CE.Ψ′ Rs) CE.ρ′ Sp (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   lkB = ConnFair.body-lk n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk
@@ -133,9 +131,9 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   {Sp Sp′} (al : Aligned (maps E) ρ Sp p p*) (al′ : Aligned (maps E′) ρ Sp′ p p*) (lk : LinkedOn (maps E) ρ Sp p p*) (lk′ : LinkedOn (maps E′) ρ Sp′ p p*) where
 
   sφ : ∀ N y → Same (Out.rel (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (ConnRel.Rs n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)) N y
-  sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+  sφ = cs ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
          (admits-step (lw E) a) (admits-step (lw E′) a′)
-         (admits-step (lw* E) (admits-step (lw* E) a*)) (admits-step (lw* E′) (admits-step (lw* E′) a*′)) (ConnRel.alS n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.alS n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.lkS n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.lkS n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
+         (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) (ConnRel.alS n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.alS n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′) (ConnRel.lkS n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.lkS n s b Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
 
   -- The two bodies' hot maps.
   Ψ₁ Ψ₁′ : Maps (A ∷ Γ)
@@ -169,7 +167,7 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   -- on the rest.
   conn-φ : ∀ N y → Rel.φ Rₑ N y
                  ≡ Rel.φ Rₑ′ N y
-  conn-φ N y = if-≡ (body-eq N y) (λ _ → φ≡ (bφ N y)) (λ _ → cong (λ u → (u ⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) ⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
+  conn-φ N y = if-≡ (body-eq N y) (λ _ → φ≡ (bφ N y)) (λ _ → cong (_⊕ [ ix 0 ]) (φ≡ (sφ N (up y))))
 
   -- The late rows, alike on each branch.
   conn-nl : ∀ N y → ¬ Rel.Late Rₑ N y
@@ -188,9 +186,9 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
                        → Rel.Put Rₑ′ N y l
   conn-put N y {l} = put-if ((ConnRel.C.isBody n s b Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) N y) (body-eq N y) (λ _ pr → put→ (bφ N y) (proj₁ pr) , proj₂ pr)
     (λ _ → λ { (r , l₀ , inj₁ (e , (e₀ , x , u , nl)) , eq) →
-                 r , l₀ , inj₁ (trans e (cong (_⊕ˡ annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p* (up y)) (φ≡ (sφ N (up y)))) , (e₀ , x , u , nl→ (sφ N (up y)) nl)) , eq
-             ; (r , l₀ , inj₂ (inj₁ (x , lt , l′ , (pu , y*) , hid , e)) , eq) → r , l₀ , inj₂ (inj₁ (x , lt→ (sφ N (up y)) lt , l′ , (put→ (sφ N (up y)) pu , y*) , (λ z un → lt→ (sφ N (up y)) (hid z un)) , e)) , eq
-             ; (r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , pu , y* , e)) , eq) → r , l₀ , inj₂ (inj₂ (q , x , l′ , r* , put→ (sφ N (up y)) pu , y* , e)) , eq })
+                 r , l₀ , inj₁ (trans e (φ≡ (sφ N (up y))) , (e₀ , x , u , nl→ (sφ N (up y)) nl)) , eq
+             ; (r , l₀ , inj₂ (inj₁ (x , lt , (pu , y*) , hid)) , eq) → r , l₀ , inj₂ (inj₁ (x , lt→ (sφ N (up y)) lt , (put→ (sφ N (up y)) pu , y*) , (λ z un → lt→ (sφ N (up y)) (hid z un)))) , eq
+             ; (r , l₀ , inj₂ (inj₂ (q , x , r* , pu , y*)) , eq) → r , l₀ , inj₂ (inj₂ (q , x , r* , put→ (sφ N (up y)) pu , y*)) , eq })
 
   -- Both, in the spelling `Coh` checks against.
   conn-same : ∀ N y → CohAt n (connect s b) (conn-rel n s b Fs Fb) ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
@@ -217,10 +215,10 @@ conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {
 
 -- An elaborated scan's listings: its state scanned, then read off.
 scanned-at : ∀ {Δ A B} n (f : B → A → B) z (s : Obs Timeline Δ (IE A)) (ρ : ℕ → All Tb.Listed Δ) p
-           → (λ N → listC (3 + N) n (map proj₂ (scan (scanIE f) (z , marked begin) s)) (ρ N) p)
-             ≡ (λ N → bind (bind (listC (3 + N) n s (ρ N) p) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (mapRows proj₂ l))
-scanned-at n f z s ρ p = trans (listC-at (3 +_) n (map proj₂ (scan (scanIE f) (z , marked begin) s)) ρ p)
-  (cong (λ (L : ℕ → Maybe (Tb.Listed _)) N → bind (L N) λ l → just (mapRows proj₂ l)) (listC-at (3 +_) n (scan (scanIE f) (z , marked begin) s) ρ p))
+           → (λ N → listC (3 + N) n (map proj₂ (scan (scanIE f) (z , begin) s)) (ρ N) p)
+             ≡ (λ N → bind (bind (listC (3 + N) n s (ρ N) p) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (mapRows proj₂ l))
+scanned-at n f z s ρ p = trans (listC-at (3 +_) n (map proj₂ (scan (scanIE f) (z , begin) s)) ρ p)
+  (cong (λ (L : ℕ → Maybe (Tb.Listed _)) N → bind (L N) λ l → just (mapRows proj₂ l)) (listC-at (3 +_) n (scan (scanIE f) (z , begin) s) ρ p))
 
 opaque
   map-rel : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) → Full n s → Full n (map f s)

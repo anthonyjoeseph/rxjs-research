@@ -2,26 +2,23 @@
 
 -- THE ELABORATED COLD'S HANGS (`hang→`, `hang←`): its tree's are the
 -- elaborated cold's next step at `c₀`.  Every other leaf of the plumbing
--- is written out in full: an `of` hangs nowhere, and a minted name's
--- cold is over before any cut's depth.
+-- is an `of`, which hangs nowhere.
 module simultaneous.ColdHang where
 
-open import Data.Bool using (Bool; true; false)
+open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_,_)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (refl)
 
-open import denotation.Position using (Pos; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; From; fixed; ending; start; timelineAt)
-open import denotation.EmissionSet using (InE; at-out; at-skip; at-end; on-out; on-skip)
-open import denotation.Laws.ColdInv using (depth)
+open import denotation.Position using (Pos)
+open import denotation.Events using (Timeline; From; fixed; ending)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (o₀; of2)
 open import simultaneous.Horizon using (held)
@@ -37,25 +34,9 @@ module Hang {A : Set} (n : ℕ) {Δ : List Set} (ρ : ℕ → All Tb.Listed Δ) 
   open At {A} P using (C₀; c₀)
   module C (N : ℕ) = Cat (3 + N) n (ρ N) (uρ N) m P
 
-  private
-    mint-deep : ∀ {q N b e} (x : InE (start q (timelineAt (fresh (λ p → p)) q)) b e) → depth x ≡ 3 + N → ⊥
-    mint-deep at-out                     ()
-    mint-deep (on-out at-skip)           ()
-    mint-deep (on-out (on-skip at-end))  ()
-
-    rend→ : ∀ (x : Bool × Tag A) {q N b g} → bd n (render x) ρ uρ β q N b g → ⊥
-    rend→ (false , val _) ()
-    rend→ (true , val _)  (outerB (_ , _ , x , d)) = mint-deep x d
-    rend→ (true , val _)  (laneB _ _ () _)
-    rend→ (true , val _)  (laneH _ _ () _)
-    rend→ (true , cdone)  (_ , _ , x , d)          = mint-deep x d
-    rend→ (false , cdone) ()
-    rend→ (false , tick)  ()
-    rend→ (true , tick)   ()
-
   hang→ : ∀ {N b g} → bd n (coldˢ (fixed m)) ρ uρ β P N b g → cold-bd (fixed m) c₀ N b g
-  hang→ (laneB {a = x} _ _ r _) = ⊥-elim (rend→ x r)
-  hang→ (laneH {a = x} _ _ r _) = ⊥-elim (rend→ x r)
+  hang→ (laneB _ _ () _)
+  hang→ (laneH _ _ () _)
   hang→ (outerB (outerB ()))
   hang→ {N} (outerB (laneB {a = true} x _ l _)) with Equivalence.to (of2 (3 + N) n true false {ρ = ρ N} P) x
   ... | o₀ = cat→ l
