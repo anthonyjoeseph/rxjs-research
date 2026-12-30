@@ -1,4 +1,4 @@
-.PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build bg bg-check bg-wait \
+.PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build composites bg bg-check bg-wait \
         wiring wiring-gate wiring-selftest unsafe-check unsafe-selftest dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
@@ -58,7 +58,8 @@ help:
 	@echo "  gate-cheap    the textual checks alone (seconds, no Agda)"
 	@echo "  agda          typecheck $(SRC)/Main.agda — everything Main reaches"
 	@echo "  bug-cache     compile the bug cache's runner and run every row"
-	@echo "  oracle        the three Agda engines against real rxjs (typescript/ drives it)"
+	@echo "  oracle        the three Agda engines and srxjs against real rxjs (typescript/ drives it)"
+	@echo "  composites    srxjs's composite operators against rxjs's own"
 	@echo "  postulates    every postulate in $(SRC) by name — the work ledger"
 	@echo "  cone          the postulates one definition rests on:  make cone NAME=tree-bounded"
 	@echo "  find          search the declared TYPE of every statement:  make find Q='⊑ lub'"
@@ -215,6 +216,11 @@ ORACLE_BIN := $(SRC)/_cli/Oracle-CLI
 oracle-build:
 	@test -f $(ORACLE_CLI) || { echo "oracle: RED — $(ORACLE_CLI) does not exist yet"; exit 1; }
 	@cd $(SRC) && $(AGDA) --compile --compile-dir=_cli --ghc-flag=-rtsopts quickcheck/Oracle-CLI.agda
+
+# srxjs's composite operators against rxjs's own, and the pinned batches.
+# `make composites ARGS=COUNT`.
+composites:
+	@cd typescript && npm run --silent composites -- $(ARGS)
 
 oracle: oracle-build
 	@cd typescript && AGDA_CLI_BIN=$(CURDIR)/$(ORACLE_BIN) npm run --silent oracle -- $(ARGS)
