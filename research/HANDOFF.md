@@ -64,8 +64,6 @@ every `Held*` module and what only they use. Two facts:
 - [x] `quickcheck` and the TypeScript oracle: no names; the IO engine also plays the batched program
 - [x] `Readings`, `Relations`; every `open Elaborate` takes the leaf
 - [ ] `composite`
-- [ ] the erasure: CONVERT the existing cone of `simultaneous.TableRel`, do not rewrite it; its generic half (joins, tables, horizons) carries over
-  - [x] `simultaneous.TableRel` and all below it
-  - [ ] what `simultaneous.Erasure` adds above it
+- [x] the erasure: `simultaneous.Erasure` and all below it
 - [ ] the batcher
 - [ ] delete what nothing reaches, this file with it; full gate

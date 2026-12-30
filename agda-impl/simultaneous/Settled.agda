@@ -14,7 +14,6 @@
 -- program but that it is closed.
 module simultaneous.Settled where
 
-open import Data.Bool using (Bool)
 open import Data.Empty using (⊥)
 open import Data.List using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -143,7 +142,7 @@ module Run (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok : Admits no
 
   -- And every late enough prefix reaches it.
   settle : ∀ {q} → Few run q → Eventually λ N → At N q
-  settle {q} fw@(ks , few) = proj₁ (reach fw) , λ N le → reaches (few-clear m n R p ok ks (≤-trans (n≤1+n _) (≤-trans le (m≤n+m N 3)))
+  settle {q} fw@(ks , few) = proj₁ (reach fw) , λ N le → reaches (few-clear n R p ok ks (≤-trans (n≤1+n _) (≤-trans le (m≤n+m N 3)))
     λ {y} x yq → few (proj₂ (upto (proj₂ (reach fw) N le) (≺→≼ {y} {q} yq)) x) yq)
 
   -- An approximant shows its hangs (`denotation.Laws.ShowsEv.sk-approx`).

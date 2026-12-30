@@ -41,7 +41,6 @@ open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
-open import simultaneous.Readings using (stamped)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
@@ -51,8 +50,7 @@ open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
 open import simultaneous.Reaching using (module Reaching; visible-unpinned)
-open import simultaneous.Approximants using (VE; single-values)
-open import simultaneous.CoreErase using (VX; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
+open import simultaneous.Approximants using (VE; VX; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
 open Elaborate {C = Timeline} ending using (IE; elaborate)
 open Values using (Nth; Next; first; next)
@@ -202,9 +200,8 @@ private
 vals-picks : ∀ {A : Set} (rs : List (Pos × Ev (IE A))) → vals rs ≡ L.map proj₂ (picks valuesOf rs)
 vals-picks []                 = refl
 vals-picks ((q , out x) ∷ rs) =
-  trans (map-++ proj₂ (L.map (λ a → _ , a) (valuesOf x)) (stamped (values rs)))
-    (trans (cong₂ _++_ (trans (pairs _ (valuesOf x)) (sym (pairs q (valuesOf x)))) (vals-picks rs))
-      (sym (map-++ proj₂ (L.map (q ,_) (valuesOf x)) (picks valuesOf rs))))
+  trans (cong₂ _++_ (sym (pairs q (valuesOf x))) (vals-picks rs))
+    (sym (map-++ proj₂ (L.map (q ,_) (valuesOf x)) (picks valuesOf rs)))
 vals-picks ((q , skip) ∷ rs)  = vals-picks rs
 vals-picks ((q , end) ∷ rs)   = vals-picks rs
 vals-picks ((q , pin _) ∷ rs) = vals-picks rs
