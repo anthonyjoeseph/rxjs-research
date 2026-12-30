@@ -16,6 +16,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (false)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product.Properties using (,-injective)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -51,7 +52,7 @@ open import simultaneous.Spread using (few-down)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Unshut using (early-core)
 
-open Elaborate {C = Timeline} ending using (IE; Read; Batching; emit; over; done; bstep; reads; elaborate; batchSimultaneous)
+open Elaborate {C = Timeline} ending using (IE; Read; Batching; emit; over; done; bstep; each; reads; elaborate)
 
 ------------------------------------------------------------------------
 -- What the batcher shows, over what it reads
@@ -100,15 +101,16 @@ placed-shed {t = t} s (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-en
 placed-shed s (_∷_ {e = skip}  (_ , () , _) _)
 placed-shed s (_∷_ {e = pin _} (_ , () , _) _)
 
+private
+  lane-from : ∀ {Y : Set} q i (ys : List Y) {k n n′ y} → (k , out (n′ , y)) ∈ placedᴸ q i n ys → Σ ℕ λ i → k ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix i ] × n′ ≡ n
+  lane-from q i (_ ∷ ys) (here refl) = i , refl , refl
+  lane-from q i (_ ∷ ys) (there m)   = lane-from q (suc i) ys m
+
 -- A row placed was released by one read, in its lane.
 placed-from : ∀ {A : Set} (s : Batching A) rr {k n y} → (k , out (n , y)) ∈ placed s rr → Σ Pos λ q → Σ (Read A) λ r → Σ ℕ λ i → (q , out (n , r)) ∈ rr × k ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix i ]
 placed-from s ((q , out (n , r)) ∷ rr) m with ∈-++⁻ (placedᴸ q 0 n (proj₂ (bstep s r))) m
 ... | inj₂ m′ = let (q′ , r′ , i , m″ , e) = placed-from (bstep s r) rr m′ in q′ , r′ , i , there m″ , e
-... | inj₁ m′ with in-lane 0 (proj₂ (bstep s r)) m′
-  where
-    in-lane : ∀ {Y : Set} i (ys : List Y) {k n′ y} → (k , out (n′ , y)) ∈ placedᴸ q i n ys → Σ ℕ λ i → k ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix i ] × n′ ≡ n
-    in-lane i (_ ∷ ys) (here refl) = i , refl , refl
-    in-lane i (_ ∷ ys) (there m)   = in-lane (suc i) ys m
+... | inj₁ m′ with lane-from q 0 (proj₂ (bstep s r)) m′
 ...   | i , e , refl = q , r , i , here refl , e
 placed-from s ((q , end) ∷ rr) (here ())
 placed-from s ((q , end) ∷ rr) (there ())
@@ -119,22 +121,22 @@ placed-from s ((q , pin _) ∷ rr) m = let (q′ , r , i , m′ , e) = placed-fr
 -- Runs alike but for their ranks
 
 private
-  cell : ∀ {A : Set} {q q′} {e e′ : Ev (ℕ × A)} → (q , unrankᴱ e) ≡ (q′ , unrankᴱ e′) → (∀ {n a m b} → q ≡ q′ → e ≡ out (n , a) → e′ ≡ out (m , b) → n ≡ m) → (q , e) ≡ (q′ , e′)
-  cell {q = q} {e = e} {e′} eq f with cong proj₁ eq
-  ... | refl = cong (q ,_) (unrank-inj e e′ (cong proj₂ eq) (f refl))
+  cell : ∀ {A : Set} {q q′ : Pos} (e e′ : Ev (ℕ × A)) → (q , unrankᴱ e) ≡ (q′ , unrankᴱ e′) → (∀ {n a m b} → q ≡ q′ → e ≡ out (n , a) → e′ ≡ out (m , b) → n ≡ m) → (q , e) ≡ (q′ , e′)
+  cell e e′ eq f with ,-injective eq
+  ... | refl , eq₂ = cong (_ ,_) (unrank-inj e e′ eq₂ (f refl))
 
 rank-prefix : ∀ {A : Set} (xs ys : List (Pos × Ev (ℕ × A))) → Prefix _≡_ (unrank xs) (unrank ys)
             → (∀ {k n m a b} → (k , out (n , a)) ∈ xs → (k , out (m , b)) ∈ ys → n ≡ m) → Prefix _≡_ xs ys
 rank-prefix []       ys       _        _ = []
 rank-prefix (_ ∷ _)  []       ()       _
-rank-prefix (x ∷ xs) (y ∷ ys) (eq ∷ p) f = cell eq (λ { refl refl refl → f (here refl) (here refl) }) ∷ rank-prefix xs ys p (λ i j → f (there i) (there j))
+rank-prefix ((_ , e) ∷ xs) ((_ , e′) ∷ ys) (eq ∷ p) f = cell e e′ eq (λ { refl refl refl → f (here refl) (here refl) }) ∷ rank-prefix xs ys p (λ i j → f (there i) (there j))
 
 rank-eq : ∀ {A : Set} (xs ys : List (Pos × Ev (ℕ × A))) → unrank xs ≡ unrank ys
         → (∀ {k n m a b} → (k , out (n , a)) ∈ xs → (k , out (m , b)) ∈ ys → n ≡ m) → xs ≡ ys
 rank-eq []       []       _  _ = refl
 rank-eq []       (_ ∷ _)  () _
 rank-eq (_ ∷ _)  []       () _
-rank-eq (x ∷ xs) (y ∷ ys) eq f = cong₂ _∷_ (cell (proj₁ (∷-injective eq)) (λ { refl refl refl → f (here refl) (here refl) })) (rank-eq xs ys (∷-injectiveʳ eq) (λ i j → f (there i) (there j)))
+rank-eq ((_ , e) ∷ xs) ((_ , e′) ∷ ys) eq f = cong₂ _∷_ (cell e e′ (proj₁ (∷-injective eq)) (λ { refl refl refl → f (here refl) (here refl) })) (rank-eq xs ys (∷-injectiveʳ eq) (λ i j → f (there i) (there j)))
 
 stamped-prefix : ∀ {A : Set} {xs ys : List (Pos × Ev (ℕ × IE A))} → Prefix _≡_ xs ys → Prefix _≡_ (stampedᴮ xs) (stampedᴮ ys)
 stamped-prefix [] = []
@@ -181,20 +183,23 @@ runs-at s = record
 ------------------------------------------------------------------------
 -- The batcher's two layers, over what it reads
 
-module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
+module Layered {A : Set} (read : Obs Timeline [] (Read A)) where
   private
     s₀ : Batching A
     s₀ = [] , []
 
     Sᵒ : Obs Timeline [] (Batching A)
-    Sᵒ = scan bstep s₀ (reads e₀)
+    Sᵒ = scan bstep s₀ read
 
-    R = at (reads e₀)
-    B = at (batchSimultaneous e₀)
+    Bᵒ : Obs Timeline [] (IE (List A))
+    Bᵒ = each proj₂ Sᵒ
+
+    R = at read
+    B = at Bᵒ
 
     module ER = EachRows proj₂ Sᵒ
     module EL = EachLayer proj₂ (⟦ Sᵒ ⟧ []ᴬ) root (inv-at Sᵒ)
-    module SL = ScanLayer bstep s₀ (⟦ reads e₀ ⟧ []ᴬ) root (at-func (reads e₀))
+    module SL = ScanLayer bstep s₀ (⟦ read ⟧ []ᴬ) root (at-func read)
 
   -- A batch has the rank of the row that released it.
   lane-rank : ∀ {q r n m} i → R q (out r) → Rank R q n → Rank B ((q ⊕ [ ix 1 ]) ⊕ [ ix i ]) m → n ≡ m
@@ -206,12 +211,12 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
       same = trans (inst-⊕ (q ⊕ [ ix 1 ]) [ ix i ]) (inst-⊕ q [ ix 1 ])
 
       into : ∀ {k₀ e} → R k₀ e → k₀ ≺ q → Σ Pos λ k′ → Σ (Ev (IE (List A))) λ e′ → B k′ e′ × instant k′ ≡ instant k₀
-      into {k₀} y lt with ER.own (proj₂ (scan-has bstep s₀ (reads e₀) y)) (scan-few bstep s₀ (reads e₀) (few-down {v = k₀} {q} (≺→≼ {k₀} {q} lt) (few-of (⟦ reads e₀ ⟧ []ᴬ) root x tt)))
+      into {k₀} y lt with ER.own (proj₂ (scan-has bstep s₀ read y)) (scan-few bstep s₀ read (few-down {v = k₀} {q} (≺→≼ {k₀} {q} lt) (few-of (⟦ read ⟧ []ᴬ) root x tt)))
       ... | k′ , e′ , z , ys , refl = k′ , e′ , z , inst-⊕ k₀ ys
 
       from : ∀ {k₀ e} → B k₀ e → k₀ ≺ k → Σ Pos λ k′ → Σ (Ev (Read A)) λ e′ → R k′ e′ × instant k′ ≡ instant k₀
       from z _ with ER.home z
-      ... | q₀ , _ , y , ys , refl with scan-src bstep s₀ (reads e₀) y
+      ... | q₀ , _ , y , ys , refl with scan-src bstep s₀ read y
       ...   | e′ , w = q₀ , e′ , w , sym (inst-⊕ q₀ ys)
 
   private
@@ -222,7 +227,7 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
 
   -- What the batcher shows is placed over a run read.
   down : ∀ {rs} → Met (ranked B) rs → rs ≡ [] ⊎ Σ _ λ rr → Met (ranked R) rr × Prefix _≡_ rs (placed s₀ rr) × (Ends rs → rs ≡ placed s₀ rr × Ends rr)
-  down {rs} m with proj₂ (ranks-at (batchSimultaneous e₀)) m
+  down {rs} m with proj₂ (ranks-at Bᵒ) m
   ... | mB with snoc-view (unrank rs)
   ...   | inj₁ e = inj₁ (none rs e)
     where
@@ -234,8 +239,8 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
   ...       | kB , vi with EL.vis kB vi
   ...         | q , v with EL.vis-anc v
   ...           | eq₀ , x₀ , vi₀ with reach Sᵒ (simulated Sᵒ) [] (EL.seenS x₀ vi₀) vi₀ tt
-  ...             | rs″ , mS with EL.found (at-func (batchSimultaneous e₀)) mB′ v rs″ mS | SL.out-go SL.none mS
-  ...               | rs′ , mE , longer , _ , laid | rx , mR , _ , en , laid′ with proj₁ (ranks-at (reads e₀)) mR
+  ...             | rs″ , mS with EL.found (at-func Bᵒ) mB′ v rs″ mS | SL.out-go SL.none mS
+  ...               | rs′ , mE , longer , _ , laid | rx , mR , _ , en , laid′ with proj₁ (ranks-at read) mR
   ...                 | rr , mr , refl = inj₂ (rr , mr , rank-prefix rs (placed s₀ rr) (subst (Prefix _≡_ (unrank rs)) at-rows (subst (λ w → Prefix _≡_ w rs′) (sym eq) longer)) (ranks-agree m mr) , ended′)
     where
       at-rows : rs′ ≡ unrank (placed s₀ rr)
@@ -257,9 +262,9 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
 
   -- And what is placed over a run read is shown.
   up : ∀ {rr} → Met (ranked R) rr → Σ _ λ rs → Met (ranked B) rs × rs ≡ placed s₀ rr × (Ends rr → Ends rs)
-  up {rr} mr with SL.in-go SL.none (proj₂ (ranks-at (reads e₀)) mr)
+  up {rr} mr with SL.in-go SL.none (proj₂ (ranks-at read) mr)
   ... | sc , mS , _ , en , laid with EL.Over.each-go sc mS (λ i → i) (λ _ → (λ _ → tt) , (λ _ → tt)) mS
-  ...   | rs₀ , mE , _ , en′ , laid′ , _ with proj₁ (ranks-at (batchSimultaneous e₀)) mE
+  ...   | rs₀ , mE , _ , en′ , laid′ , _ with proj₁ (ranks-at Bᵒ) mE
   ...     | rs , mb , refl = rs , mb , rank-eq rs (placed s₀ rr) (trans laid′ (trans (cong (eachRows proj₂) laid) (sym (unrank-placed s₀ rr)))) (ranks-agree mb mr) ,
                              λ i → ranked-ends rs (en′ (en (unrank-ends rr i)))
 
@@ -267,7 +272,7 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
   -- Over a run worth its reading
 
   module _ {X : EmissionSet (IE A)} (h : Hears X R) (RX : Runs X) where
-    private RR = runs-at (reads e₀)
+    private RR = runs-at read
 
     batches-of : Batches B X
     batches-of = sound , complete
@@ -290,7 +295,7 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
         joined-shed {rs} mr e = cong concat (trans (vals-stamped rs) (cong (L.map proj₂) (trans (cong stampedᴮ e) (placed-shed s₀ mr))))
 
         out′ : ∀ {rs} → Met B rs → Ends rs → _
-        out′ mB en with proj₁ (ranks-at (batchSimultaneous e₀)) mB
+        out′ mB en with proj₁ (ranks-at Bᵒ) mB
         ... | rs , m , refl with down m
         out′ mB () | .[] , m , refl | inj₁ refl
         out′ mB en | rs , m , refl | inj₂ (rr , mr , _ , f) with f (ranked-ends rs en)
@@ -301,7 +306,7 @@ module Layered {A : Set} (e₀ : Obs Timeline [] (IE A)) where
         into mX en with proj₁ (Runs.ranks RX) mX
         ... | rx , mx , refl with ends h RX RR mx (ranked-ends rx en)
         ...   | rr , mr , enr , eqv with up mr
-        ...     | rs , mb , e , enb = unrank rs , proj₂ (ranks-at (batchSimultaneous e₀)) mb , unrank-ends rs (enb enr) , trans (vals-stamped rx) (trans (sym eqv) (sym (joined-shed mr e)))
+        ...     | rs , mb , e , enb = unrank rs , proj₂ (ranks-at Bᵒ) mb , unrank-ends rs (enb enr) , trans (vals-stamped rx) (trans (sym eqv) (sym (joined-shed mr e)))
 
 ------------------------------------------------------------------------
 -- The elaborated run, batched
@@ -321,14 +326,14 @@ module _ {A : Set} (o : SObs [] A) where
       ; ranks   = ranks-x o
       }
 
+    by-begin : ∀ {y} → By IsBegin (elaborated o) y → Σ Pos λ s → elaborated o s (out begin) × instant s ≡ instant y
+    by-begin (s , _ , x , refl , same , _) = s , x , same
+
     module HR = Hearing (elaborate (plain o)) inv (early-core o)
-      (λ x v lt → by-begin (led-top (plain o) core ok-core x v lt)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
-      where
-        by-begin : ∀ {y} → By IsBegin (elaborated o) y → Σ Pos λ s → elaborated o s (out begin) × instant s ≡ instant y
-        by-begin (s , _ , x , refl , same , _) = s , x , same
+      (λ {y} x v lt → by-begin {y} (led-top (plain o) core ok-core x v lt)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
 
   batches : Batches (batched o) (elaborated o)
-  batches = Layered.batches-of (elaborate (plain o)) HR.hears runs
+  batches = Layered.batches-of (reads (elaborate (plain o))) HR.hears runs
 
   batcher-ends : EndsWith (batched o) (elaborated o)
-  batcher-ends = Layered.ends-of (elaborate (plain o)) HR.hears runs
+  batcher-ends = Layered.ends-of (reads (elaborate (plain o))) HR.hears runs

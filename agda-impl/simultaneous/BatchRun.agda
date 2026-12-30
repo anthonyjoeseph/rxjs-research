@@ -334,14 +334,14 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
     Shut : List (Pos × Ev (ℕ × Read A)) → Pos → Set
     Shut rr q = Σ Pos λ z → Σ ℕ λ n → Σ (Read A) λ r → (z , out (n , r)) ∈ rr × Closing r × instant z ≡ instant q
 
-    shut-there : ∀ {x rr q} → Shut rr q → Shut (x ∷ rr) q
-    shut-there (z , n , r , i , rest) = z , n , r , there i , rest
+    shut-there : ∀ q {x rr} → Shut rr q → Shut (x ∷ rr) q
+    shut-there q (z , n , r , i , rest) = z , n , r , there i , rest
 
     -- A batch no longer held was told over.
     shut : ∀ {c n q rr} → Run (ranked R) c rr → Hold c n q → heard rr ≡ [] → rank (just n) (values rr) ≡ nothing → Shut rr q
     shut [] _ _ ()
     shut (_∷_ {e = out (n , emit (value a))} _ run) _ ()
-    shut (_∷_ {e = out (n , emit begin)} ((((y , _) , _) , _) , v , aft , lst) run) hq e r = shut-there (shut run (keep hq y aft lst) e r)
+    shut {q = q} (_∷_ {e = out (n , emit begin)} ((((y , _) , _) , _) , v , aft , lst) run) hq e r = shut-there q (shut run (keep hq y aft lst) e r)
     shut (_∷_ {e = out (n , over)} ((((y , _) , _) , _) , v , aft , lst) run) hq e r = _ , n , over , here refl , c-over , stay hq y tt aft lst
     shut (_∷_ {e = out (n , done)} ((((y , _) , _) , _) , v , aft , lst) run) hq e r = _ , n , done , here refl , c-done , stay hq y tt aft lst
     shut (_∷_ {e = end} (((y , _) , _) , _) run) _ _ r with run-past-end {t = ranked R} y run
@@ -352,12 +352,12 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
     last-shut : ∀ {c m q n a rr} hs → Run (ranked R) c rr → heard rr ≡ hs ++ [ (rq q , n , a) ] → X q (out (value a)) → rank m (values rr) ≡ nothing → Shut rr q
     last-shut []       [] ()
     last-shut (_ ∷ _)  [] ()
-    last-shut [] (_∷_ {e = out (n , emit (value a))} {rs = rr} ((((y , rk) , _) , _) , _) run) e x r with heard rr in eq | e
-    ... | [] | refl = shut-there (shut run (take x rk) eq r)
-    last-shut (_ ∷ hs) (_∷_ {e = out (n , emit (value a))} _ run) e x r = shut-there (last-shut hs run (cong (L.drop 1) e) x r)
-    last-shut hs (_∷_ {e = out (n , emit begin)} _ run) e x r = shut-there (last-shut hs run e x r)
-    last-shut hs (_∷_ {e = out (n , over)} _ run) e x r       = shut-there (last-shut hs run e x r)
-    last-shut hs (_∷_ {e = out (n , done)} _ run) e x r       = shut-there (last-shut hs run e x r)
+    last-shut {q = q} [] (_∷_ {e = out (n , emit (value a))} {rs = rr} ((((y , rk) , _) , _) , _) run) e x r with heard rr in eq | e
+    ... | [] | refl = shut-there q (shut run (take x rk) eq r)
+    last-shut {q = q} (_ ∷ hs) (_∷_ {e = out (n , emit (value a))} _ run) e x r = shut-there q (last-shut hs run (cong (L.drop 1) e) x r)
+    last-shut {q = q} hs (_∷_ {e = out (n , emit begin)} _ run) e x r = shut-there q (last-shut hs run e x r)
+    last-shut {q = q} hs (_∷_ {e = out (n , over)} _ run) e x r       = shut-there q (last-shut hs run e x r)
+    last-shut {q = q} hs (_∷_ {e = out (n , done)} _ run) e x r       = shut-there q (last-shut hs run e x r)
     last-shut hs (_∷_ {e = end} (((y , _) , _) , _) run) e x r with run-past-end {t = ranked R} y run
     ... | refl = ⊥-elim (snoc≢[] hs _ (sym e))
     last-shut _ (_∷_ {e = skip}  (_ , () , _) _) _ _ _
@@ -473,13 +473,13 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
   private
     idle : ∀ (rr : List (Pos × Ev (ℕ × Read A))) → (∀ {t} → t ∈ heard rr → ⊥) → rank nothing (values rr) ≡ nothing
     idle [] _ = refl
-    idle ((k , out (n , emit (value a))) ∷ rr) none = ⊥-elim (none (here refl))
-    idle ((k , out (n , emit begin)) ∷ rr)     none = idle rr none
-    idle ((k , out (n , over)) ∷ rr)           none = idle rr none
-    idle ((k , out (n , done)) ∷ rr)           none = idle rr none
-    idle ((k , skip) ∷ rr)                     none = idle rr none
-    idle ((k , end) ∷ rr)                      none = idle rr none
-    idle ((k , pin _) ∷ rr)                    none = idle rr none
+    idle ((k , out (n , emit (value a))) ∷ rr) unheard = ⊥-elim (unheard (here refl))
+    idle ((k , out (n , emit begin)) ∷ rr)     unheard = idle rr unheard
+    idle ((k , out (n , over)) ∷ rr)           unheard = idle rr unheard
+    idle ((k , out (n , done)) ∷ rr)           unheard = idle rr unheard
+    idle ((k , skip) ∷ rr)                     unheard = idle rr unheard
+    idle ((k , end) ∷ rr)                      unheard = idle rr unheard
+    idle ((k , pin _) ∷ rr)                    unheard = idle rr unheard
 
     -- Past the end's telling, nothing is held.
     emptied : ∀ {c m z n rr} → Run (ranked R) c rr → (z , out (n , done)) ∈ rr → (∀ {t} → t ∈ heard rr → proj₁ t ≺ z) → rank m (values rr) ≡ nothing
