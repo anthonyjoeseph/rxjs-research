@@ -26,21 +26,21 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; skip; end; Proper; Work; at-out; on-out; at-end; _≺_; _≼_; Few;
   MapT; map-out; map-skip; LaneOf; module Op; module Joining; module Merge; module Scan; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneStart)
 open import simultaneous.LaneLayers using (few-row; few-tr; map-few; scan-few; join-few)
 open import simultaneous.ConcatThree using (module Mid)
 open import simultaneous.BurstFew using (conn-few-src; burst-few)
 open import simultaneous.LaneStart using (module C; Sh; laneAt; z₀; mm-eq; h₁-eq)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneStep; marked; piece; shareˢ; counted; framed; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneStep; marked; piece; shareˢ; counted; framed; laneSrc)
 
 module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 

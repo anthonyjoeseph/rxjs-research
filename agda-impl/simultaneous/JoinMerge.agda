@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to no�
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; Ev; out; skip; end; pin; EmissionSet; Superseded; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; plain-ix; module InvAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
@@ -38,7 +38,7 @@ open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.CutParts using (merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (ix0-first)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
@@ -61,7 +61,7 @@ open import simultaneous.LaneBd using (module LaneBd)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 -- A JOINER'S ROW, READ AS THE MERGE'S: every joiner's rows are the
 -- merge's, a completion or none where the merge completes.

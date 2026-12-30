@@ -26,8 +26,8 @@ open import Relation.Nullary using (does; ¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; _≟ᵖ_; root; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
 open import denotation.EmissionSet using (end; pin; _≼_)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
@@ -44,7 +44,7 @@ open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 open TabRows using (endAt; rowAt; endsAt)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
 
 ----------------------------------------------------------------------
 -- Lists related element by element

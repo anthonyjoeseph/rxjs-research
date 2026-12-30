@@ -20,14 +20,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext)
 open import denotation.Laws.Cut using (ix-asc; ix-back)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (_⊣_)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (spinRows)
@@ -44,7 +44,7 @@ open import simultaneous.Horizon using (free; module SpinB; module Cuts)
 open import simultaneous.HorizonCorr using (module SpinPair; module Sub; module Inter; Own; OwnPut)
 open import simultaneous.SpinKit using (S; sp→; sp←; lastL; lastL-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- The record

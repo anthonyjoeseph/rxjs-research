@@ -29,7 +29,7 @@ open import Relation.Nullary.Decidable using (decidable-stable)
 
 open import Tree using (switchᶠ; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin; Few; _≼_; _≺_; hot)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊕-injˡ)
@@ -43,7 +43,7 @@ import simultaneous.LaneStart as LaneStart
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; valuesOf)
 open import denotation.EmissionSet using (Superseded; Work)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB)
+open import simultaneous.SObs using (module Elaborate; Flat; laneB)
 open import denotation.Laws.Worlds using (ok-step)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Relations using (Met)
@@ -57,7 +57,7 @@ open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc; named-at)
 open import simultaneous.HeldLanes using (module CombLanes)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes; cut-switch; next-≼)
 
 module LaneWait (Φ : FlatCtx) where

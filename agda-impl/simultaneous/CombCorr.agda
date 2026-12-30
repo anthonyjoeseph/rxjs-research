@@ -28,7 +28,7 @@ open import Relation.Nullary using (¬_)
 import Tree
 open import Tree using (Obs; FlatOp; connected; flatMap)
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; skip; pin; end; EmissionSet; _≺_; _≼_; Rejoin; shown; heard; ended; late; enter)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox; capprox-is)
@@ -52,7 +52,7 @@ open import simultaneous.ListTR using (map-tr)
 open import simultaneous.NoPins using (NoPin; watch-np)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.RowInst using (Within; under)
-open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (Branch; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableDen using (DenOf; den; den-ex; tab-at; tab-func; den-cons; Admits)
 open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*)
@@ -63,7 +63,7 @@ open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TreeBounded using (listHot)
 open import simultaneous.WatchInst using (watch-in)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; watch)
+open Elaborate {C = Timeline} ending using (IE; AIE; watch)
 
 ------------------------------------------------------------------------
 -- The last of some positions

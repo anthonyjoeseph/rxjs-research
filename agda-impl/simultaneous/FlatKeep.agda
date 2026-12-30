@@ -26,7 +26,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; enter; out; end; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
@@ -34,7 +34,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
@@ -73,7 +73,7 @@ open import simultaneous.HeldBase using (EnvHeld; Ann; BEx; module Binds; KeptTo
 open import simultaneous.HeldFirst using (FirstBegun; IH; Own; ann-hot-end; End; Before)
 open import simultaneous.OwnKit using (drop-sub)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
+open Elaborate {C = Timeline} ending using (IE; AIE; react; combined; opening)
 
 module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where

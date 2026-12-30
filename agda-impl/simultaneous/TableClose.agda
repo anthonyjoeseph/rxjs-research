@@ -19,12 +19,12 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; pin; _≼_)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Modulus using (≼-trans)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; stable-over)
 open import simultaneous.TableKit using (TR)
@@ -36,7 +36,7 @@ open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; F
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
 
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.LayerGrow using (corr-grow; conn-in; conn-out; PlacedRow; MarkEv)

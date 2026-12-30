@@ -22,11 +22,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong
 
 open import Tree using (scan; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; end; pin) renaming (out to emit)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; Batching; module Elaborate)
 open import simultaneous.Readings using (stamped; closed)
 open import simultaneous.Protocol using (Fresh)
 import simultaneous.Spec as Spec
@@ -35,7 +35,7 @@ open import simultaneous.Prefixes using (prefix-++)
 open import simultaneous.Relations using (stamp₀; sourced; Met; values; joined; vals; Ends; EndsWith; elaborated; batched)
 open import simultaneous.Layers using (scans; scan-out; scan-in; each-out; each-in; map-back; take-last; beside-lone)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Step; bstep; bstart; bstep-held; completed-held; unbatched;
+open Elaborate {C = Timeline} ending using (IE; elaborate; Step; bstep; bstart; bstep-held; completed-held; unbatched;
   pending; asEmits; mark-step; restamp; marked; elab; E; unfinished; completing)
 
 ------------------------------------------------------------------------

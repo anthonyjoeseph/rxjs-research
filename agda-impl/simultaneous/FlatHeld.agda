@@ -25,15 +25,15 @@ open import Relation.Nullary using (¬_; does; Dec; yes; no)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; Mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.FlatLanes using (bump-at)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; onMark; begun; entered; bump; stopped; overed;
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; entered; bump; stopped; overed;
   cut; unpark; arrive; ended; burstOver; left; anyHolds; setAt; anew)
 
 -- A step from `s` to `s′`: holding routes after, it keeps the instant,

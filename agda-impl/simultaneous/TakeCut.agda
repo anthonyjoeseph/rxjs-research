@@ -28,11 +28,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _∙_; _⊕_)
 open import denotation.Laws.Worlds using (_⊑_; inside-⊑)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (T-not; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
 open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Simultaneity using (between)
 open import simultaneous.Attribution using (One; Shown; Live)
@@ -41,7 +41,7 @@ open import simultaneous.TableKit using (M; m-back; m-val; m-ee)
 open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
 open import simultaneous.Horizon using (sub-between)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
+open Elaborate {C = Timeline} ending using (IE; passes)
 
 inst-⊕ : ∀ x ys → instantOf (x ⊕ ys) ≡ instantOf x
 inst-⊕ (_ ∙ _) _ = refl

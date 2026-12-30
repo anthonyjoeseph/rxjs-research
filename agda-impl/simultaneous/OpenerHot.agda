@@ -39,10 +39,10 @@ open import simultaneous.WorldInst using (From; from; f-root; f-timer; f-hot; w-
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldBack using (ann-proper)
 open import simultaneous.InvReads using (inv-evʳ; src-reads; extᵛ; elab-reads)
-open import denotation.Events using (fresh)
+open import denotation.Events using (ending)
 open import denotation.Position using (_≟ᵖ_; root)
-open import simultaneous.SObs using (lone)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; closer)
+open import simultaneous.SObs using ()
+open Elaborate {C = Timeline} ending using (IE; AIE; closer)
 
 
 module OpenerHot (Φ : FlatCtx) where

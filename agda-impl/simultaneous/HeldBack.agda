@@ -34,7 +34,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; Path; Label; ix; last; sub; _⊕_; _<ᵖ_; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; enter; hot; Proper; Silent; hush; held; module Op; module Scan; _≺_; _≼_)
   renaming (ended to r-ended; late to r-late; shown to r-shown; heard to r-heard)
 open import denotation.EmissionSet using (Rejoin)
@@ -46,7 +46,7 @@ open import Function using (Equivalence)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import denotation.Laws.Worlds using (InvAt; Hots; Lawful; ok-step; PinBy)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-trans; ≺-trans; entered-few)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Relabel using (RowsAt; []ᵃ; _∷ᵃ_)
@@ -72,7 +72,7 @@ open import simultaneous.Layers using (module ScanLayer; scanRows; snoc-view; ru
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.FlatLayer using (ofVals)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; annotate; annStep; joinStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep)
 
 ------------------------------------------------------------------------
 -- Runs and lists

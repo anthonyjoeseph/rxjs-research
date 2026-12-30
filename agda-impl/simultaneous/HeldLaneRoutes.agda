@@ -31,7 +31,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; connected; takeWhile; flatMap; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; _≼_; _≺_; enter; hot; EmissionSet; Den; Ended; module Joining)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (InvAt; ⊕-injˡ; ⊕-identityʳ; full; ⊕-assoc)
@@ -58,7 +58,7 @@ open import simultaneous.ScanCount using (rowKind; markAct; row-cut; markQue; ro
 open import simultaneous.LaneCount using (kCut; kStart; module Count)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB; outerB; closeB; lanePart; burstPart)
+open import simultaneous.SObs using (module Elaborate; Flat; laneB; outerB; closeB; lanePart; burstPart)
 open import Data.Bool using (Bool; T; not; true; false)
 open import Data.Unit using (⊤)
 open import denotation.Position using (last)
@@ -80,7 +80,7 @@ open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
 
 -- A JOINER'S END: its outer has ended there, and every lane run, past its
 -- value and never cut.

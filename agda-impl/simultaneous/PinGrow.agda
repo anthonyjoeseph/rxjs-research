@@ -15,10 +15,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.LayerGrow using (PlacedRow)
@@ -26,7 +26,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableKit using (M)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module PinGrow {A : Set} {s s* s*′ : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late Hd : Pos → Set}
   {Pd P : EmissionSet A} {L* K* : EmissionSet (IE A)} (C : Corr s s* φ Put Late Hd Pd L*)

@@ -27,10 +27,10 @@ open import Relation.Nullary using (¬_; does)
 open import Relation.Nullary.Decidable using (dec-true)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; instant)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺→≼)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -50,7 +50,7 @@ open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
 open import simultaneous.HeldReal using (module CombReal)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Routes; count; begun; react)
+open Elaborate {C = Timeline} ending using (AIE; IE; Input; Routes; count; begun; react)
 
 -- A row other than a begin keeps the count's name, and a count of none.
 quiet-step : ∀ {B} (c : Routes) (x : IE B) → (Σ Pos λ n → x ≡ instEmit (mark begin) n)

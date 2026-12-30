@@ -20,12 +20,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 
@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
 open import denotation.Laws.Modulus using (upto; ≼-refl)
 open import simultaneous.TableKit using (Got; TR; M)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
 -- unpinned plain row on its image, a late skip put late instead, as

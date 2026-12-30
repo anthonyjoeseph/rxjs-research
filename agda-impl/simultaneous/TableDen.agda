@@ -21,7 +21,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; sub)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
@@ -34,7 +34,7 @@ open import quickcheck.Tabled using (rejoin)
 open import quickcheck.Tabled.Exact using (EnvRel; _∷_)
 import quickcheck.Tabled.Exact as Ex
 open import quickcheck.Tabled.Exact.Base using (Exactly; sound)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.TableCorr using (OkAt; okAt)
@@ -42,7 +42,7 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader; joinStep)
 open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
 
 -- Each cut's hots listed exactly off a lawful environment, so a table's

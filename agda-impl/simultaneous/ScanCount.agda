@@ -20,15 +20,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; Mark; begin; over; stop; outerOpen; outerClose; laneStart;
   laneDone; burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; isZero; Branch; outerB; laneB; closeB; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; isZero; Branch; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.LaneCount using (Kind; kStart; kDone; kCut; kOther; stepK)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
+open Elaborate {C = Timeline} ending
   using (IE; Out; Input; anyHolds; setAt; share; react; cut; unpark; ended; burstOver; left; begun; stopped; overed; arrive; bump)
 
 -- How a mark moves `active`,

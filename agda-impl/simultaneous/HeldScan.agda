@@ -14,20 +14,20 @@ open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; enter; module Op; module Scan; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (entered-reach; entered-few)
 open import denotation.Laws.Fold using (fold)
 open import adequacy.SubOne using (scan-reach)
 open import simultaneous.InstEmit using (instEmit; value; mark)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; HeldD)
 open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same)
 open import simultaneous.HeldMap using (module MapRun; mapRows)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE)
+open Elaborate {C = Timeline} ending using (IE; scanIE)
 
 ------------------------------------------------------------------------
 -- Runs

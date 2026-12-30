@@ -26,19 +26,19 @@ open import Data.List.Relation.Unary.All using (All; _∷_)
 
 open import Tree using (Obs; connect)
 open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; ends; bind; hotOf; connRows; module ConnL)
 open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻; bind⁻)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; Live)
 open import simultaneous.Listing using (listC; listC-is)
 open import simultaneous.TableKit using (TR; M)
 open import simultaneous.TableCorr using (Corr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A row only a context adds: a pin or a skip.
 MarkEv : ∀ {X : Set} → Ev X → Set

@@ -18,14 +18,14 @@ open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; mergeᶠ; of; merge)
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh; ofᴱ)
+open import denotation.Events using (Timeline; ending; ofᴱ)
 open import denotation.EmissionSet using (pin; Den; DenEnv; InE; on-out; enter; map-pin; module Op; module Joining)
 open import denotation.Laws.Cut using (capprox; capprox-is; listed-cut)
 open import denotation.Laws.Reads using (row-is)
 open import simultaneous.LaneEndSched using (pairs-is)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; concatˢ; each; past; trackers; drops; watch)
+open Elaborate {C = Timeline} ending using (AIE; concatˢ; each; past; trackers; drops; watch)
 
 NoPin : ∀ {X : Set} → Den X → Set
 NoPin d = ∀ q {k r} → enter d q k (pin r) → ⊥

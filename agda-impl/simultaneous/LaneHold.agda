@@ -27,10 +27,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; _≺_)
 open import denotation.Read using (Run) renaming (_∷_ to _∷ᴿ_)
-open import simultaneous.SObs using (lone; module Elaborate; Flat)
+open import simultaneous.SObs using (module Elaborate; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -48,7 +48,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
+open Elaborate {C = Timeline} ending using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
 
 module LaneHold (Φ : FlatCtx) where
   open FlatCtx Φ using (B; op; cs; M; c; p₀)

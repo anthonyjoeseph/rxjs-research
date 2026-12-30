@@ -27,12 +27,12 @@ import Relation.Nullary as Nl
 
 open import Tree using (Obs; map; merge; of; connected)
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Proper; module Op; hot; enter; DenEnv; Ev; out; end; Few; Silent; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Worlds using (Hots; Lawful; InvAt; ⊑-≼; ⊕-assoc; W⁼)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; cnt; nameOf; nm)
 open import simultaneous.HeldComb using (ev; ev-reads)
@@ -78,7 +78,7 @@ open import Data.Bool using (T; not)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; Input; trackers; drops; watch; concatˢ; each; annotate; going; fed) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; Input; trackers; drops; watch; concatˢ; each; annotate; going; fed) renaming (past to routes-past)
 
 -- A TRACKER'S ROW names its binder and the row it read: one `sub` below
 -- that row, the routes held past it, read where the trackers read that

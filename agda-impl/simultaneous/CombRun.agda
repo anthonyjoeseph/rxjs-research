@@ -20,12 +20,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong
 
 open import Tree using (Obs; mergeᶠ; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin; enter; ⟦_⟧; Den; module Op; DenEnv; Few; module Scan)
 open import denotation.Laws.Modulus using (entered-few)
 open import denotation.Read using ([]; _∷_; Visible)
 open import denotation.Laws.Worlds using (InvAt; GoodEnv; Ok; Hots; ⊕-assoc)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Layers using (run-row; snoc-view; scanRows; laneRows; eachRows; module ScanLayer; module EachLayer)
 open import simultaneous.Prefixes using (prefix-ext)
@@ -34,7 +34,7 @@ open import simultaneous.HeldComb using (ev; init; outRows; lay)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.ScanAcc using (module AccRun)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; each)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; each)
 
 -- AN EACH OF A SOURCE READ ANYWHERE: a run met of it is a prefix of what
 -- a run met of the source lays out, the one reaching the source row its

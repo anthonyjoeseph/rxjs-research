@@ -18,15 +18,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; cong)
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; sub; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; ended; EmissionSet; Den; hot; enter; Few; _≺_; _≼_; module Op)
 open import denotation.Laws.Worlds using (Lawful; Shows; hot-shows)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; laneB)
+open import simultaneous.SObs using (module Elaborate; Branch; laneB)
 open import simultaneous.FlatLanes using (Tg)
 import simultaneous.FlatLanes as FL
 open import simultaneous.BranchSplit using (SrcOf; OwnOf; K; kout; kskip; kend; mev; module BranchSplit)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Input)
+open Elaborate {C = Timeline} ending using (IE; Input)
 
 -- A lane's row, as the source tags it.
 Ln : ∀ {B} → IE B → Maybe (Input B)

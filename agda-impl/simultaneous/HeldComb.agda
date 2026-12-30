@@ -25,13 +25,13 @@ open import denotation.Read using (Run; _∷_; Visible)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; DenEnv; ⟦_⟧; approx)
 open import denotation.Laws.Reads using (Reads; approx-reads; sem-reads)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import simultaneous.HeldIn using (Upto; ++-split)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
-open import simultaneous.SObs using (Flat; flat; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; flat; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import Data.List.Properties using (foldl-++; ++-assoc; ++-identityʳ; ∷-injective; ++-conicalʳ)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ˡ; ∈-++⁺ʳ)
@@ -53,7 +53,7 @@ import Relation.Nullary as Nl
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Routed using (Held; Closes; Carried; cnt; Ex; ExI; nameOf; Early; Valued; opos; Routing; Idle)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Out; Input; react; each;
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Out; Input; react; each;
   cut; unpark; arrive; burstOver; left; begun; overed; stopped; onMark; share; anyHolds; setAt; bump)
   renaming (ended to laneEnded; stops to stopsᵒ)
 

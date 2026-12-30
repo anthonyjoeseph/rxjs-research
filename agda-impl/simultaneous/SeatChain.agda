@@ -23,12 +23,12 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≼_; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊑-≼; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Instants using (btw)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
@@ -47,7 +47,7 @@ open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.SeatUnder using (module SeatUnder)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

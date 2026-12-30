@@ -19,15 +19,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; _≺_)
 open import denotation.Read using (Run; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (≼-split)
-open import simultaneous.SObs using (Flat; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (BProj; brTag; drop)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; react; cut; left; anyHolds)
+open Elaborate {C = Timeline} ending using (IE; Out; react; cut; left; anyHolds)
 
 -- A visible row before one a run meets is met before it.
 opaque

@@ -17,11 +17,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; trans; subst; sy
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_)
 open import denotation.Laws.Worlds using (⊑-≼)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (TR)
@@ -32,7 +32,7 @@ open import simultaneous.TableFair using (Fair; fair; Live; clears; roots; seat-
 open import simultaneous.TableEnv using (RestAt; own-lane)
 open import simultaneous.PosDown using (lane-dn)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A row whose later child is twin to a pair, before it on both sides, is
 -- its creator.

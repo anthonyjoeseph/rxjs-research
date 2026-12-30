@@ -23,13 +23,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; sym; trans; subs
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; DenEnv; out; _≺_; _≼_)
 open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.Worlds using (Hots; Lawful; W⁼; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺→≼)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.SObs using (lone; module Elaborate; laneB)
+open import simultaneous.SObs using (module Elaborate; laneB)
 open import simultaneous.Routed using (ExI; exI-ext; exI-root)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
@@ -62,7 +62,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import denotation.EmissionSet using (enter; DenEnv; out; _≺_; _≼_)
 open import denotation.Laws.Worlds using (Hots; Lawful; W⁼; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-inside; ⊑-refl; ⊑-≼; ⊕-identityʳ; inside-⊑)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺→≼; ≼-or-≻; ≼-split; ≺-ext; ≺-trans; ≺-≼-≺)
-open import simultaneous.SObs using (lone; module Elaborate; laneB)
+open import simultaneous.SObs using (module Elaborate; laneB)
 open import simultaneous.OwnKit using (root-mid)
 open import simultaneous.Routed using (ExI; exI-ext; exI-root; Sync)
 open import Data.Bool.Properties using (T?)
@@ -77,7 +77,7 @@ open import simultaneous.HeldFirst using (before-grow)
 open import simultaneous.InstEmit using (mark; begin)
 open import denotation.Laws.Worlds using (⊕-assoc)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
 open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.FlatHold using (module CombHold)

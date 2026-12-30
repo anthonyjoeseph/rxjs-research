@@ -41,13 +41,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym;
 open import Relation.Nullary using (yes; no; ¬?)
 
 open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧; _≺_)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Readings using (instantOf; stamped; closed)
 open import simultaneous.Relations using (Met; values; ranked; Rank; Before; stampedᴮ; events; elaborated; batched; batchedObs)
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
@@ -57,7 +57,7 @@ open import simultaneous.Listing using (Listed; Listing)
 open import simultaneous.CutLimit using (listed)
 import simultaneous.Spec as Spec
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)
+open Elaborate {C = Timeline} ending using (elaborate; IE)
 open Equivalence using (to; from)
 
 ------------------------------------------------------------------------

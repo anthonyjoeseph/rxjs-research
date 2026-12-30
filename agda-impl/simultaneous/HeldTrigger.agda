@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; inside; _<ˡ_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; DenEnv; Ev; out; skip; pin; end; _≺_; _≼_; Dep; Reach;
   Ended; at-out; at-end; on-out; Rejoin; shown; heard; ended; late; module Op; module Values;
   module Bounded; module Merge)
@@ -35,7 +35,7 @@ open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok�
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺-ext; entered-reach)
 open import denotation.Laws.Worlds using (Ok; InvAt; Hots; GoodEnv; ok-step; ok-in; world-after; ⊕-assoc; ⊕-injˡ; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; Sync; Adm; adm-∪)
 open import simultaneous.Relabel using (held-same)
 open import simultaneous.HeldConnect using (early-inst; held-ex; same-refl; rows-refl; rootOf-ext)
@@ -45,7 +45,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (assoc³; of-two)
 open import simultaneous.LaneLocal using (inv-ev)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; blockˢ)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; blockˢ)
 
 ≺-part : ∀ p {a b} ys zs → a <ˡ b ≡ true → (p ⊕ (a ∷ ys)) ≺ (p ⊕ (b ∷ zs))
 ≺-part p ys zs h = Equivalence.from T-≡ (<ᵖ-part p ys zs h)

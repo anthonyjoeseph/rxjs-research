@@ -29,12 +29,12 @@ open import Relation.Nullary using (yes; no)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; flat; outerB; laneB; closeB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; flat; outerB; laneB; closeB; isZero; module Elaborate)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Out; Input; react; onMark; begun; entered; anew; bump;
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Out; Input; react; onMark; begun; entered; anew; bump;
   share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; stops; anyHolds; setAt)
 
 ------------------------------------------------------------------------

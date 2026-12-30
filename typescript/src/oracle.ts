@@ -41,36 +41,6 @@ const canon = (v: unknown): unknown =>
       : v !== null && typeof v === "object"
         ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, canon(x)]))
         : v;
-// A `fresh` name compares only by equality, and each runtime draws its
-// own: Agda's engines print a position or a counter, rxjs hands out a new
-// object.  So each trace's names are renamed in order of first sight.
-const isName = (v: unknown): v is { name: unknown } =>
-  v !== null && typeof v === "object" && !Array.isArray(v) && "name" in v;
-const nameList = (v: unknown): unknown[] =>
-  isName(v)
-    ? [v.name]
-    : Array.isArray(v)
-      ? v.flatMap(nameList)
-      : v !== null && typeof v === "object"
-        ? Object.values(v).flatMap(nameList)
-        : [];
-const renamed = (order: Map<unknown, number>, v: unknown): unknown =>
-  isName(v)
-    ? { name: order.get(v.name) }
-    : Array.isArray(v)
-      ? v.map((x) => renamed(order, x))
-      : v !== null && typeof v === "object"
-        ? Object.fromEntries(
-            Object.entries(v).map(([k, x]) => [k, renamed(order, x)]),
-          )
-        : v;
-const names = (t: Trace): Trace => ({
-  ...t,
-  events: renamed(
-    new Map([...new Set(nameList(t.events))].map((n, i) => [n, i])),
-    t.events,
-  ) as Event[],
-});
 type End = "completed" | "silent" | "cut";
 type Trace = { events: Event[]; end: End };
 type Row = {
@@ -149,11 +119,11 @@ const srxjsTrace = async (prog: Code): Promise<Trace> => {
   return traceOf(shown, end);
 };
 
-// The batched run read twice: its values at the times they leave, and its
-// batches.
+// The batched run read three ways: its values at the times they leave, its
+// batches at theirs, and its batches numbered.
 const batchedTraces = async (
   prog: Code,
-): Promise<{ values: Trace; batches: Trace }> => {
+): Promise<{ values: Trace; batches: Trace; batched: Trace }> => {
   const { shown, end } = await played(prog, (sch) =>
     toObservable(batchSimultaneous(compileProg(srxjs, sch, UNFOLD, prog))),
   );
@@ -162,6 +132,7 @@ const batchedTraces = async (
       shown.flatMap(({ t, v }) => v.map((a) => ({ t, v: a }))),
       end,
     ),
+    batched: traceOf(shown, end),
     batches: {
       events: shown.flatMap(({ v }, i): Event[] => [
         { tick: i },
@@ -179,9 +150,7 @@ const prefix = (xs: Event[], ys: Event[]): boolean =>
 
 // `quickcheck.Quickcheck.agrees`: a trace the budget cut only has to
 // be a prefix of the other, and of two cut traces either may be shorter.
-const agrees = (x: Trace, y: Trace): boolean =>
-  agreesRenamed(names(x), names(y));
-const agreesRenamed = (a: Trace, b: Trace): boolean =>
+const agrees = (a: Trace, b: Trace): boolean =>
   a.end === "cut" && b.end === "cut"
     ? prefix(a.events, b.events) || prefix(b.events, a.events)
     : a.end === "cut"
@@ -211,7 +180,7 @@ const cli = (
       : { out: r.stdout };
 };
 
-const show = (t: Trace): string => JSON.stringify(canon(names(t)));
+const show = (t: Trace): string => JSON.stringify(canon(t));
 
 // Where a stuck seed's listing got to: the last lines of its walk, which
 // the CLI writes unbuffered so a timeout keeps them.
@@ -229,58 +198,31 @@ const traced = (seed: number): string =>
     .map((l) => `\n    ${l}`)
     .join("");
 
-// The CLI's subcommands for one family of programs: the seed's program,
-// or its named one (`quickcheck.Quickcheck.named`).
-// `engines`: whether the CLI can run each engine's leg alone.
-// `share`: the fraction of the seeds the family runs.
-type Family = {
-  label: string;
-  prog: string;
-  code: string;
-  io: string;
-  engines: boolean;
-  share: number;
-};
-const families: Family[] = [
-  {
-    label: "",
-    prog: "prog",
-    code: "code",
-    io: "io",
-    engines: true,
-    share: 1,
-  },
-  {
-    label: "named ",
-    prog: "named",
-    code: "named-code",
-    io: "named-io",
-    engines: false,
-    share: 0.1,
-  },
-];
+// The fraction of the seeds whose batched run the IO engine plays too.
+const BATCHED = 0.1;
 
-const check = async (fam: Family, row: Row): Promise<string[]> => {
+const check = async (row: Row): Promise<string[]> => {
   const rx = await rxjsTrace(row.prog);
   const srx = await srxjsTrace(row.prog);
-  const { values, batches } = await batchedTraces(row.prog);
+  const { values, batches, batched } = await batchedTraces(row.prog);
   // The IO engine returns only once nothing is left to wait for, which a
   // looping program never reaches: its leg is skipped there.
-  const io = loops(row.prog) ? undefined : cli([fam.io, String(row.seed)]);
-  const ioTrace: Trace | undefined =
-    io?.failed === undefined && io !== undefined
-      ? (exactly(io.out) as Trace)
-      : undefined;
+  const engine = (command: string, name: string, want: Trace): string[] => {
+    const io = cli([command, String(row.seed)]);
+    if (io.failed !== undefined) return [`${name} ${io.failed}`];
+    const got = exactly(io.out) as Trace;
+    return agrees(got, want)
+      ? []
+      : [`${name} ${show(got)}`, `  wanted   ${show(want)}`];
+  };
   const bad = [
     ...(agrees(row.denote, rx) ? [] : [`denotation ${show(row.denote)}`]),
     ...(agrees(row.pure, rx) ? [] : [`pure       ${show(row.pure)}`]),
-    ...(io === undefined
+    ...(loops(row.prog) ? [] : engine("io", "io        ", rx)),
+    // the elaborated and batched program, each engine's own
+    ...(loops(row.prog) || row.seed % (1 / BATCHED) !== 0
       ? []
-      : ioTrace === undefined
-        ? [`io         ${io.failed}`]
-        : agrees(ioTrace, rx)
-          ? []
-          : [`io         ${show(ioTrace)}`]),
+      : engine("batched-io", "batched-io", batched)),
     // the QUICKCHECK leg: the pure semantics, against the denotation
     ...(agrees(row.denote, row.pure) ? [] : ["(denotation and pure disagree)"]),
     ...(row.table === undefined || row.table === null
@@ -301,15 +243,11 @@ const check = async (fam: Family, row: Row): Promise<string[]> => {
     : [...bad, `rxjs       ${show(rx)}`].map((l) => `  ${l}`);
 };
 
-// Whether every seed of one family agrees, its failures printed.
-const run = async (
-  fam: Family,
-  start: number,
-  count: number,
-): Promise<boolean> => {
+// Whether every seed agrees, its failures printed.
+const run = async (start: number, count: number): Promise<boolean> => {
   // The listing runs every seed's two Agda engines: one case's time each.
   const listing = cli(
-    [fam.prog, String(start), String(count)],
+    ["prog", String(start), String(count)],
     timeoutMs * Math.max(1, Math.ceil(count / 50)),
   );
   // A listing cut short is listed again a seed at a time, so a seed whose
@@ -323,13 +261,13 @@ const run = async (
       listing.failed === undefined ||
       acc.filter(({ listed }) => listed?.failed !== undefined).length >= 5
         ? acc
-        : [...acc, { seed: s, listed: cli([fam.prog, String(s), "1"]) }],
+        : [...acc, { seed: s, listed: cli(["prog", String(s), "1"]) }],
     [],
   );
   const stuck = single.filter(({ listed }) => listed?.failed !== undefined);
   stuck.forEach(({ seed, listed }) =>
     console.log(
-      `oracle: FAIL ${fam.label}seed ${seed}\n  prog       ${cli([fam.code, String(seed)]).out.trim()}\n  listing    ${listed?.failed}${fam.engines ? `\n  denote     ${cli(["denote", String(seed)]).failed ?? "finishes"}\n  pure       ${cli(["pure", String(seed)]).failed ?? "finishes"}\n  table      ${cli(["table", String(seed)]).failed ?? "finishes"}\n  walk${traced(seed)}` : ""}`,
+      `oracle: FAIL seed ${seed}\n  prog       ${cli(["code", String(seed)]).out.trim()}\n  listing    ${listed?.failed}\n  denote     ${cli(["denote", String(seed)]).failed ?? "finishes"}\n  pure       ${cli(["pure", String(seed)]).failed ?? "finishes"}\n  table      ${cli(["table", String(seed)]).failed ?? "finishes"}\n  walk${traced(seed)}`,
     ),
   );
   const rows = (
@@ -353,23 +291,23 @@ const run = async (
       };
     });
   const verdicts = await Promise.all(
-    rows.map(async (row) => ({ row, bad: await check(fam, row) })),
+    rows.map(async (row) => ({ row, bad: await check(row) })),
   );
   const failures = verdicts.filter(({ bad }) => bad.length > 0);
   failures.forEach(({ row, bad }) =>
     console.log(
-      `oracle: FAIL ${fam.label}seed ${row.seed}\n  prog       ${JSON.stringify(row.prog)}\n${bad.join("\n")}`,
+      `oracle: FAIL seed ${row.seed}\n  prog       ${JSON.stringify(row.prog)}\n${bad.join("\n")}`,
     ),
   );
   console.log(
-    `oracle: ${rows.length - failures.length}/${rows.length} ${fam.label}seeds agree`,
+    `oracle: ${rows.length - failures.length}/${rows.length} seeds agree`,
   );
   const tables = rows.flatMap((r) =>
     r.table === undefined || r.table === null ? [] : [r.table],
   );
   if (tables.length > 0)
     console.log(
-      `oracle: ${tables.length} ${fam.label}seeds tabled, ${tables.filter((t) => t.end !== "cut").length} uncut, ${tables.filter((t) => t.events.length > 0).length} with events`,
+      `oracle: ${tables.length} seeds tabled, ${tables.filter((t) => t.end !== "cut").length} uncut, ${tables.filter((t) => t.events.length > 0).length} with events`,
     );
   return failures.length === 0 && rows.length === count;
 };
@@ -377,10 +315,7 @@ const run = async (
 const main = async (): Promise<void> => {
   const count = Number(process.argv[2] ?? 1000);
   const start = Number(process.argv[3] ?? 0);
-  const ok = await families.reduce<Promise<boolean>>(async (acc, fam) => {
-    const before = await acc;
-    return (await run(fam, start, Math.ceil(count * fam.share))) && before;
-  }, Promise.resolve(true));
+  const ok = await run(start, count);
   process.exitCode = ok ? 0 : 1;
 };
 

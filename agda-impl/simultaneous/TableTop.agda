@@ -18,7 +18,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (Own)
@@ -26,12 +26,12 @@ open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableDen using (none; dbd)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.Listing using (listC)
 open import simultaneous.TableCorr using (Rel; module Rel; Every)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- The tables of one closed program and its elaboration

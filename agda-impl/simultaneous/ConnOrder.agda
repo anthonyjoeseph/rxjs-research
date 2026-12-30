@@ -20,13 +20,13 @@ open import Relation.Binary.PropositionalEquality using (refl; subst; sym)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
 open import denotation.Laws.Worlds using (⊑-≼; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
@@ -50,7 +50,7 @@ open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 open import simultaneous.ConnRows using (module ConnRow)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (AIE; elab; annotate)
 
 module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 

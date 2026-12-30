@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (of; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 import quickcheck.Tabled as Tb
@@ -33,13 +33,13 @@ open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OfRows using (of-rows; oi)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits; admits-row)
 open import simultaneous.TableKit using (Rows)
 open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.WatchInst using (IsMark)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; each; closing; closer; marked)
+open Elaborate {C = Timeline} ending using (IE; each; closing; closer; marked)
 
 module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (C : Pos) (ad : Admits D C) (N : ℕ)
   (stat : ∀ {k e} → Rows (lookupA (ρ N) (here refl)) k e → ∀ zs → (C ⊕ˡ zs) ≺ k)

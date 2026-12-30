@@ -23,8 +23,8 @@ open import Function using (module Equivalence)
 
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (cascade; Pos; ix; sub; last; root; _⊕_; _≟ᵖ_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part; <ᵖ-ix)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending; <ᵖ-part; <ᵖ-ix)
+open import simultaneous.SObs using (module Elaborate)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; skip; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊕-identityʳ)
 import denotation.Laws.Worlds as Wd
@@ -60,7 +60,7 @@ open import simultaneous.CombEnd using (module CombEnd; head-of)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; closer; closing; laneˢ; laneSrc)
 
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.

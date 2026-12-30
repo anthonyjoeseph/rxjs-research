@@ -40,10 +40,10 @@ open import simultaneous.DenRows using (hot-out)
 open import simultaneous.RealView using (module View; lane-at)
 open import simultaneous.Sends using (Derives; d-same; d-end; NoWrap; shape)
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.Events using (fresh)
-open import simultaneous.SObs using (lone)
+open import denotation.Events using (ending)
+open import simultaneous.SObs using ()
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; undone)
 
 -- What the take ends on is a `laneDone`, which wraps nothing.
 done-nw : ∀ {B} {v : IE B} → T (not (undone v)) → NoWrap (shape (out v))

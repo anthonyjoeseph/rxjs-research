@@ -21,14 +21,14 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; EmissionSet; Unpinned; out; end; _≺_; module Values)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ; ⊕-injʳ; plain-ix; inW; nest⁼; world-after; module InvAt; InvD)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Cut using (inv-sub)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
@@ -48,7 +48,7 @@ open import simultaneous.ConcatChain using (module ConcatChain)
 open import simultaneous.SeatPoints using (module SeatPoints)
 import simultaneous.SchedMap as SM
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 -- An end among a level's values' lanes', and its image.
 record EndOf {A : Set} (Nth : Pos → A → Set) (Row : ∀ {q a} → Nth q a → Set) (img : ∀ {q a} → Nth q a → Pos) (c* : Pos) : Set where

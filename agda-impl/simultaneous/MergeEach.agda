@@ -32,7 +32,7 @@ open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; of; connected)
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; Work; Ev; out; skip; end; pin; _≼_; _≺_; EmissionSet; enter; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; Hots; world-after; ⊑-trans; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺-ext; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺)
@@ -44,7 +44,7 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁻; ≟-true; ends⁺)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; of-is; connected-is)
 open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
@@ -63,7 +63,7 @@ open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 open import simultaneous.LaneEndSched using (tr-in; module Share)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
+open Elaborate {C = Timeline} ending using (IE; srcLane)
 
 -- A table tests no value where it lists none.
 outAt-f : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y e} → (∀ {e′} → TR m y e′ → e′ ≡ e) → (∀ {a} → ¬ e ≡ out a)

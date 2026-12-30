@@ -11,13 +11,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 import Relation.Nullary as Nl
 
 open import denotation.Position using (root; _≟ᵖ_; sub; _⊕_; instant; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; _≺_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer) renaming (here to here⁼)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Counts using (Shuts; s-value; s-done)
@@ -26,7 +26,7 @@ open import simultaneous.CombSent using (Closing; closing-mark; closing-value)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (root-inst; sandwich)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; react; combined; Out; onMark; anew; share; Input; opening)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; react; combined; Out; onMark; anew; share; Input; opening)
 
 -- A row below a step lies below what the step hangs on, unless it hangs
 -- on the step's own row.

@@ -9,10 +9,8 @@
 --                                semantics', the enumerator's, and its
 --                                values cut into batches by instant
 --   Oracle-CLI io SEED           the IO engine's trace of one seed
---   Oracle-CLI named FROM COUNT  as `prog`, over the seed's named program
---                                (`quickcheck.Quickcheck.named`)
---   Oracle-CLI named-code SEED   that program
---   Oracle-CLI named-io SEED     the IO engine's trace of it
+--   Oracle-CLI batched-io SEED   its trace of that program elaborated and
+--                                batched, a value a batch
 --   Oracle-CLI denote SEED       the denotation's trace of one seed, its
 --                                emission set listed
 --   Oracle-CLI pure SEED         the pure semantics' trace of one seed
@@ -44,11 +42,11 @@ open import denotation.Position using (_≟ⁱ_; root)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (outs)
 import simultaneous.Spec as Grouping
-open import quickcheck.Ty using (Ty; natᵗ; nameᵗ; _×ᵗ_; ⟦_⟧ᵀ)
+open import quickcheck.Ty using (natᵗ; listᵗ; ⟦_⟧ᵀ)
 open import quickcheck.Code using (Prog; showCode; toObs; timeline)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; depth; showTrace)
-open import quickcheck.Oracle using (denoteTrace; pureTrace; oracle; ioOp)
-open import quickcheck.Quickcheck using (prop; program; named)
+open import quickcheck.Oracle using (denoteTrace; pureTrace; batchedIO; oracle; ioOp)
+open import quickcheck.Quickcheck using (prop; program)
 open import quickcheck.Adversary using (cases)
 open import quickcheck.Tabled using (Listed; rows; listT; sort; proper; traceT; tableJSON; tableTrace)
 
@@ -93,14 +91,8 @@ private
   io : ℕ → IO ⊤
   io s = oracle ioOp 3 500 (program s)
 
-  namedᵗ : Ty
-  namedᵗ = natᵗ ×ᵗ nameᵗ
-
-  namedProg : ℕ → IO ⊤
-  namedProg s = putStrLn ("{\"seed\":" +++ showℕ s +++ ",\"prog\":" +++ showCode namedᵗ (named s)
-                          +++ ",\"denote\":" +++ showTrace namedᵗ (denoteTrace 3 (named s))
-                          +++ ",\"pure\":" +++ showTrace namedᵗ (pureTrace 3 500 (named s))
-                          +++ tabled namedᵗ (named s) +++ "}")
+  batched : ℕ → IO ⊤
+  batched s = batchedIO 3 (program s) >>= λ tr → putStrLn (showTrace (listᵗ natᵗ) tr)
 
   hand : List (String × Prog natᵗ) → IO ⊤
   hand []             = putStrLn "hand: done"
@@ -110,20 +102,14 @@ private
   nat = readMaybe 10
 
   usage : IO ⊤
-  usage = putStrLn "usage: Oracle-CLI prog FROM COUNT | Oracle-CLI code SEED | Oracle-CLI named FROM COUNT | Oracle-CLI named-code SEED | Oracle-CLI named-io SEED | Oracle-CLI denote SEED | Oracle-CLI pure SEED | Oracle-CLI table SEED | Oracle-CLI table-trace SEED | Oracle-CLI io SEED | Oracle-CLI hand"
+  usage = putStrLn "usage: Oracle-CLI prog FROM COUNT | Oracle-CLI code SEED | Oracle-CLI batched-io SEED | Oracle-CLI denote SEED | Oracle-CLI pure SEED | Oracle-CLI table SEED | Oracle-CLI table-trace SEED | Oracle-CLI io SEED | Oracle-CLI hand"
 
   dispatch : List String → IO ⊤
   dispatch ("prog" ∷ f ∷ c ∷ []) with nat f | nat c
   ... | just f′ | just c′ = each (mapL (f′ +_) (upTo c′)) prog
   ... | _       | _       = usage
-  dispatch ("named" ∷ f ∷ c ∷ []) with nat f | nat c
-  ... | just f′ | just c′ = each (mapL (f′ +_) (upTo c′)) namedProg
-  ... | _       | _       = usage
-  dispatch ("named-code" ∷ s ∷ []) with nat s
-  ... | just s′ = putStrLn (showCode namedᵗ (named s′))
-  ... | nothing = usage
-  dispatch ("named-io" ∷ s ∷ []) with nat s
-  ... | just s′ = oracle ioOp 3 500 (named s′)
+  dispatch ("batched-io" ∷ s ∷ []) with nat s
+  ... | just s′ = batched s′
   ... | nothing = usage
   dispatch ("code" ∷ s ∷ []) with nat s
   ... | just s′ = putStrLn (showCode natᵗ (program s′))

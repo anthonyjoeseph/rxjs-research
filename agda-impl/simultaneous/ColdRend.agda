@@ -26,20 +26,20 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; cold; of; empty)
 open import denotation.Position using (Pos; _≟ᵖ_; root; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; LaneOf; MapT; _≺_; _≼_;
   map-out; map-skip; map-pin; map-end; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over)
-open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv; cold-is; empty-is; of-is)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ListTR using (laneD; tr-at; at-tr; ent; merge-tr; map-tr; Of1; o₀; oₑ; of1)
 open import simultaneous.ColdOrder using (down; dn2; dn3; part; nest3; ≺-flat)
 open import simultaneous.ColdRows using (module At)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (render)
+open Elaborate {C = Timeline} ending using (render)
 
 ------------------------------------------------------------------------
 -- Three values

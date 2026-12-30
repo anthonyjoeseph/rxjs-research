@@ -134,14 +134,14 @@ open import simultaneous.Relabel using (endAt)
 open import simultaneous.HeldRead using (Rl-trans; under-ext; module AnnConn; ev-ann; ev-cn; CnO; Cn; Fm)
 open import simultaneous.HeldMap using (module MapRun)
 open import denotation.EmissionSet using (module Connecting)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Events using (<ᵖ-apart)
 open import simultaneous.ColdRuns using (run-has-ex; run-order)
 open import denotation.Laws.Modulus using (≼-or-≻)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import denotation.Position using (_≟ᵖ_; root)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 
 open import denotation.Laws.Worlds using (Ok)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
@@ -158,7 +158,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (if_then_else_)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; reader; annotate; annStep; joinStep; concatˢ; elab; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; reader; annotate; annStep; joinStep; concatˢ; elab; undone)
 
 -- A position past one below a row is past the row.
 below-≺ : ∀ y xs {w} → (y ⊕ xs) ≺ w → y ≺ w

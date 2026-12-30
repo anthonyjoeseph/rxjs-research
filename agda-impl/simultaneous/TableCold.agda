@@ -32,14 +32,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; last; _∙_; _⊕_; frame; cascade; instant; path; tick)
-open import denotation.Events using (Timeline; Events; From; fixed; fresh; start)
+open import denotation.Events using (Timeline; Events; From; fixed; ending; start)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; InE; at-out; at-skip; at-end; on-out; on-skip; _≺_; _≼_)
 open import denotation.Laws.ColdInv using (depth)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (Row; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Listing using (walkN; walkN-exact; listC; UncutEnv)
@@ -63,7 +63,7 @@ open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.TableDen using (Maps; Aligned; DenOf; dbd; Admits)
 open import simultaneous.HorizonTree using (bd; cold-bd)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ)
+open Elaborate {C = Timeline} ending using (IE; coldˢ)
 
 ------------------------------------------------------------------------
 -- A row's kind, and the kind a table lists at a position

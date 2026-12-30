@@ -27,15 +27,15 @@ import Relation.Nullary as Nl
 
 open import Tree using (Obs; FlatOp; mergeᶠ; flatMap; of; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; enter; DenEnv; module Op; out; end; Ended; module Scan; EmissionSet)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Count using (child)
 open import denotation.Laws.Worlds using (Hots; Ok; W; step; here; ⊑-cmp; ⊑-snoc⁺; ⊑-inside; ⊑-trans; ⊑-≼; ⊕-assoc; ⊕-identityʳ;
   plain-ix; InvAt; ok-step; _⊑_)
 open import denotation.Laws.Worlds.Leaves using (of-end)
-open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; react; combined; Routes; going; fed; closer; Out)
+open import simultaneous.SObs using (module Elaborate; outerB; laneB; closeB)
+open Elaborate {C = Timeline} ending using (IE; AIE; Input; react; combined; Routes; going; fed; closer; Out)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneDone)
 open import simultaneous.Routed using (Placed; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; passed)

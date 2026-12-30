@@ -21,8 +21,8 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (cascade; Pos; ix; root; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; end; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-identityʳ)
 import denotation.Laws.Worlds as Wd
@@ -54,7 +54,7 @@ open import simultaneous.SharePin using (module SharePin)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; closer; closing; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab; closer; closing; laneˢ; laneSrc)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -17,12 +17,12 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; out)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonTree using (bdP)
 open import simultaneous.Listing using (UncutEnv)
@@ -44,7 +44,7 @@ open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.SeatChain using (module SeatChain)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

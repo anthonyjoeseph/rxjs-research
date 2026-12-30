@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; MapT; map-out; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; at-end;
   _≺_; _≼_; Few; LaneOf; module Op; module Joining; module Values; module Bounded;
   module Merge; module Scan; module TakeWhile; module Connecting)
@@ -39,13 +39,13 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (conn-out; merge-out; map-out′; scan-out; bounded-out; hot-out; each-one)
 open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (tell-undone; tell-back)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; begin; burstEnd)
 open import simultaneous.LaneLayers using (Under; map-few; bd-lane-past; conn-few; few-row; few-tr; join-few; join-past; of-after;
   one-rows; scan-few; starts-after; take-few; under-ext; under-last; under-refl; under-trans;
   under-≺; under-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- The lane, as layers of operators over its children

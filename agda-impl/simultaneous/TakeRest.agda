@@ -28,12 +28,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _⊕_; sub; cascade)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Horizon using (Tag; past-child)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
@@ -51,7 +51,7 @@ open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; EnvTo; En
 open import simultaneous.TableFlat using (≼-ˡ)
 open import simultaneous.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
+open Elaborate {C = Timeline} ending using (IE; passes)
 
 -- Kept and not.
 T-no : ∀ {b} → T (not b) → ¬ T b

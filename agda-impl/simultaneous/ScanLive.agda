@@ -20,14 +20,14 @@ open import Relation.Nullary using (yes; no; does)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; isZero; lone; module Elaborate; outerB; laneB; closeB)
+open import simultaneous.SObs using (Flat; isZero; module Elaborate; outerB; laneB; closeB)
 open import simultaneous.HeldComb using (past; init)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (Routes; Out; Input; react; onMark; begun; entered;
+open Elaborate {C = Timeline} ending using (Routes; Out; Input; react; onMark; begun; entered;
   bump; share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; holds; setAt; anew)
 
 Row : Set → Set

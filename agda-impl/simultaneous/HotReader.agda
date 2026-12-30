@@ -34,14 +34,14 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.EmissionSet using (Ev; out; skip; end; Unpinned; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-≼-≺)
 open import denotation.Laws.Worlds using (⊑-≼; here)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; connected-is)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.HorizonTree using (bd; bdP)
@@ -58,7 +58,7 @@ open import simultaneous.TableRows using (RjRow; rejoin-inv; unpin)
 open import simultaneous.LaneEndSched using (emitAt)
 open import simultaneous.LaneEnd using (corr-end)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 
 -- The first of some positions, or a default.

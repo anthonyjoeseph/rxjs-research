@@ -19,14 +19,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; tick)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import denotation.Simultaneity using (effect-tick)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Maps; Aligned)
@@ -36,7 +36,7 @@ open import simultaneous.TableKit using (TR)
 open import simultaneous.SpinKit using (lastL; lastL-⊕)
 open import simultaneous.TableOf using (Step; at-ix; at-last; W; step; of-tab)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module _ (p p* : Pos) where
   open Made p p* []

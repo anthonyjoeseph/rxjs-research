@@ -19,14 +19,14 @@ open import Relation.Nullary using (does)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (Out; react; onMark; begun; entered; bump; stopped; overed;
+open Elaborate {C = Timeline} ending using (Out; react; onMark; begun; entered; bump; stopped; overed;
   cut; unpark; arrive; ended; burstOver; left; anyHolds; setAt; share; anew)
 
 -- Nothing parked, or a connect in scope holds a route of the instant.

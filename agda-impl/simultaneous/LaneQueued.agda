@@ -26,10 +26,10 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (DenEnv; out; end; enter; hot; _≺_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; isZero; laneB)
+open import simultaneous.SObs using (module Elaborate; Flat; isZero; laneB)
 open import Data.Nat.Properties using (m+n≡0⇒n≡0)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (_∧_)
@@ -95,7 +95,7 @@ open import denotation.Laws.Modulus using (T-not; ≼-split)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; react; each; laneˢ; cut; ended; anyHolds; undone)
+open Elaborate {C = Timeline} ending using (AIE; IE; Input; react; each; laneˢ; cut; ended; anyHolds; undone)
 
 -- A TAKE'S ROWS LIE BEFORE THE ROW IT FAILS AT, LEADING NONE OF IT.
 module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (iv : InvAt H s (enter d s)) where

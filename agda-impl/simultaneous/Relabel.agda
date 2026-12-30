@@ -22,19 +22,19 @@ open import Relation.Nullary.Decidable using (decidable-stable)
 open import Data.Maybe using (Maybe)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; _≺_)
 open import denotation.Read using (Visible; After; cursor)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Idle; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm; Routing; Early; Valued; opos)
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count)
+open Elaborate {C = Timeline} ending using (IE; Routes; count)
 
 ------------------------------------------------------------------------
 -- Same marks

@@ -23,12 +23,12 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Position using (Pos; cascade; ix; last; _∙_; _≟ᵖ_; instant; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; end; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-absurd; ≼-refl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; over)
 open import simultaneous.Routed using (Idle; nm; nameOf; cnt; nm-inst)
 open import simultaneous.Relations using (Met; values; values-++)
@@ -42,7 +42,7 @@ open import simultaneous.ColdClose using (cold-close)
 open import simultaneous.Instants using (btw)
 open import simultaneous.ColdRuns using (run-has-ex; after-in; values-∈; rise; B⁰; not-now; beg-name)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count; coldˢ)
+open Elaborate {C = Timeline} ending using (IE; count; coldˢ)
 
 ------------------------------------------------------------------------
 -- Runs

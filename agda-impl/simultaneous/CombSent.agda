@@ -24,7 +24,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (mergeᶠ; takeWhile; flatMap; of; map; connected)
 open import denotation.Position using (Pos; Path; Label; root; _≟ᵖ_; ix; last; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; EmissionSet; enter; DenEnv; ⟦_⟧; approx; out; end; Reach; InE; at-out; on-out;
   Ended; After; LaneOf; _≺_; _≼_; map-end; hot; coldAt; Rejoin; shown; ended; late; module Op; module TakeWhile; module Merge; module Bounded; module Values)
 open import denotation.Events using (ofᴱ; <ᵖ-part; <ᵖ-apart)
@@ -36,14 +36,14 @@ open import denotation.Laws.SchedGood using (module SchedGood)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; Lawful; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end; of-idx)
 open import simultaneous.TakeKit using (ix<last)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; of-mem; each-one; nth-row; module Cat)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; outerDone)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 import Data.List.Relation.Unary.All as All
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (E; IE; Routes; Input; going; fed; branch; closer; closing; marked; each; AIE; trackers; opening) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (E; IE; Routes; Input; going; fed; branch; closer; closing; marked; each; AIE; trackers; opening) renaming (past to routes-past)
 
 -- Where a two-way merge's `of` sends each side.
 tf-true : ∀ {s q} → enter (Op.of (true ∷ false ∷ [])) s q (out true) → q ≡ s ⊕ [ ix 0 ]

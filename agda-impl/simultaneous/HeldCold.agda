@@ -12,9 +12,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 
 open import Tree using (cold; empty; of; map; scan; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_; cascade)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; ⟦_⟧; DenEnv; approx)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Held; Early; PlacedD; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.LaneLocal using (inv-ev; emptyE; of-outer; shown-vis; Fit)
 open import denotation.Laws.Worlds using (InvAt; W; step; here; inW; plain-ix; plain-last; Plain; ⊑-snoc; ⊑-snoc⁺; ⊑-trans;
@@ -40,8 +40,8 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.EmissionSet using (_≺_)
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past; holds to holdsʳ)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past; holds to holdsʳ)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)

@@ -39,7 +39,7 @@ open import simultaneous.Attribution using (Live)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; flatMap; connect; connected)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≼_; _≺_; module Joining)
 open import denotation.Laws.Modulus using (⟨_⟩; upto; ≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans)
 import quickcheck.Tabled as Tb
@@ -49,7 +49,7 @@ open import Data.Maybe.Properties using (just-injective)
 open import simultaneous.TableRows using (merge-lane-out; lane-of; proper-in; rejoin-in; of-past; part-≺)
 open import denotation.Laws.Worlds using (InvAt; PinBy; world-after)
 open import quickcheck.Tabled using (hotOf; Row; rows; ends; anyᵇ; values; afterL; bind; lanes; rejoin; mergeRows)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; UncutEnv; connected-is)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (Same; same; Rel; Side; Corr; nl-ev; OkAt; okAt)
@@ -70,7 +70,7 @@ open import simultaneous.ElabUndone using (elab-undone)
 open import simultaneous.LaneEndSched using (laneXt; laneL; laneX; readerR; tr-in; module Share)
 open import simultaneous.LaneEnd using (corr-end; module Lane)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
+open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc; srcLane; closer; combined; watch)
 
 -- Two conditionals alike branch for branch.
 if-≡ : ∀ {X : Set} {b b′ : Bool} {x y x′ y′ : X} → b ≡ b′ → (b ≡ true → x ≡ x′) → (b ≡ false → y ≡ y′)

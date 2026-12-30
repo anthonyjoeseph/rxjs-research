@@ -22,7 +22,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≼-trans; ≺→≼; ≺-ext)
 open import denotation.Laws.Worlds using (module InvAt; world-after; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; inW; step; plain-ix; not-up; real-snoc)
@@ -41,7 +41,7 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (past-behind)
 open import simultaneous.Placed using (module Placing)
 open import simultaneous.SibPos using (sib-in; sib-out)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Admits; Aligned; admits-step; alignedAt-⊕; dbd; tab-at; under-w)
 open import simultaneous.TableEnv using (EnvR; HangFrom; HangTo; Out; Rest; RestAt; lw; lw*; maps)
@@ -53,7 +53,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (hang; Order; Ren; Tab; Tab*; asRoot; asRow; linked-l; linked-r; ord-down)
 open import simultaneous.TreeBounded using (env-lead; tree-placed)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
 
 -- PARTNERS ORDERED AGAINST BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT
 -- TOGETHER.

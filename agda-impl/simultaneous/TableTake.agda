@@ -24,7 +24,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; upto)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inside-⊑; ⊕-injˡ; ⊕-injʳ)
@@ -32,7 +32,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; takeRows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (module TakeX)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; PinPull; Stable; rel-pull; rel-put-pull; OkAt; Same; same; φ≡; nl→; lt→; put→; corr-≃; keys; in-keys)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TakeKit using (Run; Lab; lab; module Take)
@@ -41,7 +41,7 @@ open import simultaneous.TakeCut using (module TakeCut₀; module TakeCut)
 open import simultaneous.Horizon using (Tag; module Cuts; module TakeB; module TakeBd; past-child)
 open import simultaneous.HorizonCorr using (module Inter; module Sub; Own; OwnPut; PW)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; passes)
+open Elaborate {C = Timeline} ending using (IE; passes)
 
 ------------------------------------------------------------------------
 -- A table's takeWhile

@@ -14,9 +14,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (empty; of; map; flatMap; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_; Path; _∙_; instant)
-open import denotation.Events using (Timeline; <ᵖ-between; fresh; <ᵖ-part; <ᵖ-down)
+open import denotation.Events using (Timeline; <ᵖ-between; ending; <ᵖ-part; <ᵖ-down)
 open import denotation.EmissionSet using (hot; enter; ⟦_⟧; Den; module Op; Ev; out; end; Few; _≼_; EmissionSet; Proper; _≺_)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; Branch; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Idle; Ex; nameOf; nm; Valued; opos; cnt; Carried; c-done; c-over; nm-inst)
@@ -55,7 +55,7 @@ open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
 open import simultaneous.HeldComb using (ev; init; from; past)
 open import simultaneous.FlatSim using (tot)

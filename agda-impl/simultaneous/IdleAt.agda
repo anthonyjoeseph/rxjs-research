@@ -40,11 +40,11 @@ open import simultaneous.HeldRead using (Rl; held-src)
 open import simultaneous.HeldBase using (Src; s₀)
 open import simultaneous.HeldHot using (em)
 open import simultaneous.HeldTake using (name-ext)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE; AIE)
 
 -- THE LAWS OF A BINDER'S SOURCE where the binder subscribes it.
 module SrcLaws {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where

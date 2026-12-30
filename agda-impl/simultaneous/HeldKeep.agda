@@ -23,15 +23,15 @@ open import Relation.Nullary using (¬_; does)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; Branch; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; Branch; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (bump-at; bump-sp; does-no)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; onMark; begun; bump; stopped; overed;
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; bump; stopped; overed;
   cut; unpark; arrive; ended; burstOver; left; anyHolds; setAt)
 
 -- What a row read at `s` asks for the routes of `A` held to survive it.

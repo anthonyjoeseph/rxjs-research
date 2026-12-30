@@ -32,7 +32,7 @@ open import Data.Sum using (_⊎_)
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; Path; ix; sub; root; _≟ᵖ_; _⊕_; inside)
-open import denotation.Events using (Timeline; fresh; <ᵖ-down)
+open import denotation.Events using (Timeline; ending; <ᵖ-down)
 open import denotation.EmissionSet using (Ev; out; skip; pin; end; EmissionSet; Den; hot; enter; Reach; Rejoin; shown; heard; ended; late;
   Truncate; Seen; Few; LaneOf; _≺_; _≼_; at-out; on-out; MapT; map-out; map-skip; map-pin; map-end; module Op; module TakeWhile; module Merge;
   module Bounded; module Values)
@@ -51,14 +51,14 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈
 open import denotation.Laws.Shows using (∈-stable)
 open import denotation.Position using (_<ᵖ_)
 import Data.List as L
-open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.FlatLanes using (Tg; brTag; tagged; BProj; keep; drop)
 import simultaneous.FlatLanes as FL
 open import simultaneous.DenRows using (module Cat)
 open import simultaneous.Horizon using (sub-between)
 open import denotation.Prefixes using (prefixes; self-∈)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Input; going)
+open Elaborate {C = Timeline} ending using (IE; Input; going)
 
 -- The flatMap's own branches, in the order its `of` emits them.
 OwnOf : List Branch

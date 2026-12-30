@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≼-split)
@@ -32,14 +32,14 @@ open import simultaneous.CorrPlace using (module PlaceBy)
 open import simultaneous.InsideInst using (inside-inst)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Corr)
 open import simultaneous.TableFlat using (module TabRows; ≼-ˡ)
 open import simultaneous.TableKit using (TR; M; ends; m-back; m-val; m-ee)
 open import simultaneous.TablePos using (_⊕ˡ_; ord-ext; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 open TabRows using (endAt; endAt-I; endAt-E; outAt; outAt-t; outAt-E; live?)
 
 -- What the connect shows of a row of its source.

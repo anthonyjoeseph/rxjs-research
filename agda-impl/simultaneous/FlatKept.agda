@@ -34,11 +34,11 @@ import Relation.Nullary as Nl
 
 open import Tree using (FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Worlds using (InvAt; world-after; _⊑_; ⊑-≼; ⊑-refl; ⊕-injˡ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-irrefl; ≺-trans)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; Branch; isZero)
+open import simultaneous.SObs using (module Elaborate; Flat; Branch; isZero)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd;
   subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -59,7 +59,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; onMark; anew; share; setAt; begun)
+open Elaborate {C = Timeline} ending using (AIE; IE; Input; Out; react; onMark; anew; share; setAt; begun)
 
 -- A SCAN IS SPENT ONLY PAST AN OVER: no other mark sets it, a begin of
 -- another instant clears it.

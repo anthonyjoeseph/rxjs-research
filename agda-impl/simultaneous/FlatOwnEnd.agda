@@ -30,13 +30,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; out; end; _≺_; _≼_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; world-after⁼; Real; real-last; real-init; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
   shape; sh-root; sh-plain; sh-sub; sh-timer; nest⁼) renaming (here to here⁼)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans; ≺-irrefl; ≺-trans)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.Relations using (Met)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import simultaneous.Reach using (module Reached)
@@ -91,7 +91,7 @@ open import simultaneous.HeldBase using (EnvHeld; KeptTo; BEx; Leaves; lv-out; l
 open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; Begins; before-past; root-inst)
 open import simultaneous.OwnKit using (closing-opens; shuts-lv; shuts-of; vis-lv)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; react; combined; opening)
+open Elaborate {C = Timeline} ending using (IE; AIE; react; combined; opening)
 
 open import simultaneous.FlatOwn using (module OwnComb)
 

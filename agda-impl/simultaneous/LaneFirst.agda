@@ -29,12 +29,12 @@ import Data.Nat.Properties as ℕP
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant; cmpInstant) renaming (lt to lt′; eq to eq′; gt to gt′)
 open import denotation.Simultaneity using (eqⁱ; reflⁱ; gtⁱ)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
+open import denotation.Events using (Timeline; ending; <ᵖ-apart)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_; _≼_; Proper)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; W; step; timer; join; InvAt; plain-sub; step≢root; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-split)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (ExI; atI)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; module Binds; Outside; Fits; f-skip; f-pin; f-begin; begins; quiet)
@@ -49,8 +49,8 @@ open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.TimerClimb using (SameIx; same; pos-inj; module Climb)
 open import simultaneous.Layers using (from≺; to≺)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; holds)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; holds)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A begin of an instant holds it past.
 begin-holds : ∀ {X n} (af : AIE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true

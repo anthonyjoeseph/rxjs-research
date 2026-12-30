@@ -25,12 +25,12 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; of; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; flat; module Elaborate)
+open import simultaneous.SObs using (flat; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (_⊕ˡ_)
@@ -40,7 +40,7 @@ open import simultaneous.MergeEach using (below-before)
 open import simultaneous.OfRows using (OfRow; oi; oe; of-rows)
 open import simultaneous.FedRows using (Scope; hb; module Fed)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Input; Out; react; each; combined)
+open Elaborate {C = Timeline} ending using (IE; Routes; Input; Out; react; each; combined)
 
 ------------------------------------------------------------------------
 -- What each value sends, in turn

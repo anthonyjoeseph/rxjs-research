@@ -21,7 +21,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; module Joining)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
@@ -32,13 +32,13 @@ open import simultaneous.FedRows using (rj-fr)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (inst-ˡ)
 open import simultaneous.TableRows using (unpin)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (each)
+open Elaborate {C = Timeline} ending using (each)
 
 among : ∀ {X : Set} (rs : List (Pos × Ev X)) k → Dec (Σ (Ev X) λ e → (k , e) ∈ rs)
 among []             k = no λ { (_ , ()) }

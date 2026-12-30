@@ -21,13 +21,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; _≺_)
 open import denotation.Laws.Worlds using (Hots; W⁼; Real; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-cmp; ⊑-snoc; ⊑-refl; ⊑-≼; world-after⁼; real-last;
   inside-⊑)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext)
 open import simultaneous.HeldConnect using (rootOf-ext)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (ExI; Ex; exI-root)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.LaneDead using (module LaneDead)
@@ -50,7 +50,7 @@ import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
 module OwnCombH (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; trig; Γ) renaming (c to cₕ))
                 (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where

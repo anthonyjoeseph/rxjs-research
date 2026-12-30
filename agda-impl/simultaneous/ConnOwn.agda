@@ -14,12 +14,12 @@ open import Data.Maybe using (just; nothing)
 
 open import Tree using (Obs; connect)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; ⟦_⟧; approx; Ev)
 open import denotation.Laws using (good-cons; inv-⟦⟧; inv-approx)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Early)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst; module ConnRun)
@@ -33,7 +33,7 @@ open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE; AIE)
 
 -- A leaving row is visible.
 leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e

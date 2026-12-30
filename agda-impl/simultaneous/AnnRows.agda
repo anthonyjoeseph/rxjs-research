@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; map; scan; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Unpinned; Rejoin; shown; heard; ended; late; Work;
   MapT; _≺_; _≼_; map-out; map-skip; map-pin; map-end; module Scan; module Connecting)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-or-≻)
@@ -40,7 +40,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact using (rejoin-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; connected-is; Uncut; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.ListTR using (map-tr; scan-tr; tr-at; at-tr; self-exact; module NthAny; module AccOf)
@@ -54,7 +54,7 @@ open import simultaneous.ColdOrder using (down; dn2; part)
 open import simultaneous.TablePos using (after-ok)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; tab-at)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; annotate; annStep; Routes)
+open Elaborate {C = Timeline} ending using (IE; AIE; annotate; annStep; Routes)
 open ConnBd using (echoB; keptB)
 
 ------------------------------------------------------------------------

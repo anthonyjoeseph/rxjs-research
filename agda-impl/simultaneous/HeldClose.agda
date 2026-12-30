@@ -27,13 +27,13 @@ open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Seen; Den; enter; Reach; Ended; at-out; on-out; at-end; _≺_; _≼_; module Op; module Bounded)
 open import denotation.Read using (Run; []; _∷_; Visible; After; Least; cursor)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-antisym; ≼-or-≻; ≼-split; ≺-ext; ≺-≼-≺; ≼-trans)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
@@ -49,7 +49,7 @@ open import simultaneous.Layers using (after-≺; run-tail; cursor-snoc)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.TakeKit using (ix<last)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- Two lists split one list where each ends.
 split₂ : ∀ {B : Set} (xs ys r₁ : List B) {r₂} → xs ++ ys ≡ r₁ ++ r₂

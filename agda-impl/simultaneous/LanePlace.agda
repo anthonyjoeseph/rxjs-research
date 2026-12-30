@@ -24,13 +24,13 @@ open import Tree using (Obs; scan; connect)
 import Tree
 open import simultaneous.InstEmit using (laneStart; burstEnd; laneDone)
 open import denotation.Position using (Pos; Instant; ix; sub; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; end; enter; Proper; at-out; on-out; at-end; _≺_; module Op)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Cut using (capprox; Step; capprox-is)
 open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR)
@@ -43,7 +43,7 @@ open import simultaneous.LaneEnd using (module Lane)
 open import denotation.Laws.Worlds using (InvAt; PinBy)
 open import simultaneous.RowInst using (Within; under; of-in; empty-in; hot-in; proper-in; map-in; scan-in; take-in; merge-in; bounded-in)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
 module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
              {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)

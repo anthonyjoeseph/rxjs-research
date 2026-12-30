@@ -37,7 +37,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; switchᶠ; connected; of)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; DenEnv; Ev; hot; enter; out; end; skip; pin; Few; Work; Superseded; _≺_; _≼_; at-out;
   on-out; module Op; module Merge)
 open import denotation.Laws.Modulus using (entered-few; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≼-or-≻; ≼-split; ≺-irrefl; ≼-refl; ≺-absurd)
@@ -48,7 +48,7 @@ open import denotation.Laws.ShowsOps using (sk-of)
 import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Lift using (few-lift)
 open import adequacy.SubOne using (below-or-under)
-open import simultaneous.SObs using (lone; module Elaborate; laneB; Part; lanePart; burstPart)
+open import simultaneous.SObs using (module Elaborate; laneB; Part; lanePart; burstPart)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; burstEnd; valuesOf)
 open import simultaneous.HeldFirst using (sandwich)
 open import simultaneous.HeldConnEv using (shows-ev)
@@ -68,7 +68,7 @@ import simultaneous.LaneStart as LaneStart
 open import simultaneous.LaneStart using (laneAt; mm-eq; sv-eq)
 import simultaneous.BurstFew as BurstFew
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
 
 ------------------------------------------------------------------------
 -- Positions and instants

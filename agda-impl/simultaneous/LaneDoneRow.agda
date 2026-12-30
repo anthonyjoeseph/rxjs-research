@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; ix; sub; root; instant; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; end; Proper; _≺_; _≼_; Few; module Op)
 open import denotation.Laws.Modulus using (≺-trans; ≼-split; ≺-irrefl)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ)
@@ -34,7 +34,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (ix-asc)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneStart; laneDone)
 open import simultaneous.LaneLayers using (Under; under-refl; under-⊕; under-≺; few-tr)
 open import simultaneous.LaneSite using (between-under)
@@ -42,7 +42,7 @@ open import simultaneous.ConcatThree using (module Three)
 open import simultaneous.LaneStart using (module C; Sh; sh-past; laneAt; mm-eq; h₁-eq)
 open import simultaneous.LaneUp using (module Lift)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneStep; undone; marked; piece; shareˢ; counted; framed; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneStep; undone; marked; piece; shareˢ; counted; framed; laneSrc)
 
 -- A lawful set's row before a position under its end is at or before
 -- the end: past it, it would lie under the end.

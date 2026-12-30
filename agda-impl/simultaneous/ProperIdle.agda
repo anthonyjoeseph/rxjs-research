@@ -15,16 +15,16 @@ open import Data.Empty using (⊥)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root; _≟ᵖ_)
 open import denotation.EmissionSet using (Ev; end; EmissionSet; Proper; Few; Silent; _≺_)
 open import denotation.Read using (Run; Visible; cursor; loud)
 import denotation.Read as R
 open import denotation.Laws.Modulus using (≺-trans; ≼-or-≻; ≼-split)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Idle)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module _ {A : Set} {S : EmissionSet (IE A)}
          (quiet : ∀ {c y e} → S c end → S y e → c ≺ y → Silent e)

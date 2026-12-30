@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_; cascade; fired; _▸_; instant)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; enter; hot; _≺_; Proper; Silent; hush; held)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; Ok; InvAt; W; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊑-inside; ⊕-assoc; Real; real-init;
@@ -39,7 +39,7 @@ open import denotation.Laws.Worlds using (Hots; Ok; InvAt; W; _⊑_; ⊑-refl; �
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-antisym)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import simultaneous.HeldBase using (module OffAt; f-begin)
-open import simultaneous.SObs using (lone; module Elaborate; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (Mark; instEmit; mark; value; begin; completed; laneDone; outerDone; outerOpen)
 open import simultaneous.Routed using (Held; Routing; ExI; atI; pastI; nm; name-inst)
 open import simultaneous.Counts using (s-value; s-done)
@@ -103,8 +103,8 @@ open import denotation.Laws.Hush using (mono)
 open import denotation.Laws.Count using (⊑?)
 open import simultaneous.LaneLocal using (inv-ev)
 open import Data.Unit using (⊤)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; holds; opening; closing; elab)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; AIE; holds; opening; closing; elab)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A ROW OF A STREAM'S OWN WORLD WITH A HOT ROW ABOVE IT LIES UNDER THE
 -- SUBSCRIPTION, and the hot row above the subscription: the first own row

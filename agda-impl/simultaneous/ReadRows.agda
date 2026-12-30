@@ -27,13 +27,13 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of; scan; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Unpinned; Rejoin; shown; _≺_; module Merge;
   module Scan)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows)
@@ -47,7 +47,7 @@ open import simultaneous.HeldJoin using (jl-in)
 open import simultaneous.HeldRead using (JS; js-join; ann-just; ann-none)
 open import simultaneous.CombRows using (module EachOf)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; each; each₂; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; each; each₂; reader; joinStep)
 
 ------------------------------------------------------------------------
 -- Two lists from each value, from two lanes of their own

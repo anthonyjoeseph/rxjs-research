@@ -23,14 +23,15 @@ open import Data.Unit using (⊤; tt)
 open import IO.Primitive.Core using (pure; _>>=_)
 open import IO.Primitive.Finite using (putStrLn)
 
-import denotation.Events as Events
 open import denotation.Position using (Time; root)
 open import operation.PureObservable using () renaming (run to runᴾ)
-open import operation.Observable using (IORef; IOCold; Emit; Observable; subscribe; forkIO; Signal; newSignal; raise; await; newIORef; readIORef; writeIORef)
+open import operation.Observable using (IORef; Source; cold; Emit; Observable; subscribe; forkIO; Signal; newSignal; raise; await; newIORef; readIORef; writeIORef)
 open import quickcheck.Clock using (Clock; newClock; fire; fromTimeline)
 import Tree as T
-open import quickcheck.Ty using (⟦_⟧ᵀ)
-open import quickcheck.Code using (Leaf; Prog; toObs; timeline)
+open import simultaneous.InstEmit using (valuesOf)
+open import simultaneous.SObs using (module Elaborate)
+open import quickcheck.Ty using (listᵗ; ⟦_⟧ᵀ)
+open import quickcheck.Code using (Prog; toObs; timeline)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; completed; silent; cut; traceML; depth; showTrace)
 open import quickcheck.Tabled using (listT; traceT)
 
@@ -71,32 +72,27 @@ private
 -- subscribe burst on the engine's lock; it then fires every timer, and
 -- once none is left the log is read, newest first.  Never `cut`: a
 -- program that never finishes never returns.
-ioTraceWith : ∀ {t} → (∀ {A} → Observable A → IO ⊤) → ℕ → Prog t → IO (Trace ⟦ t ⟧ᵀ)
-ioTraceWith {t} sub u p =
-  newClock >>= λ ck → newIORef false >>= λ fin → newIORef [] >>= λ log → newIORef 0 >>= λ names → newSignal >>= λ over →
-  forkIO (sub (wrapped ck fin log over (toObs (leaf ck names) u p [] [] []))) >>= λ _ →
+ioTraceOf : ∀ {V} → (Clock → Observable V) → IO (Trace V)
+ioTraceOf {V} o =
+  newClock >>= λ ck → newIORef false >>= λ fin → newIORef [] >>= λ log → newSignal >>= λ over →
+  forkIO (subscribe (wrapped ck fin log over (o ck))) >>= λ _ →
   await over >>= λ _ →
   readIORef log >>= λ xs → readIORef fin >>= λ c →
   pure (logged nothing (reverse xs) ▸ (if c then completed else silent))
   where
-    -- the leaves, each name drawn from the run's supply
-    leaf : Clock → IORef ℕ → Leaf IOCold
-    leaf ck names .Leaf.scripted s = fromTimeline ck names (Leaf.scripted timeline s)
-    leaf ck names .Leaf.named      = fromTimeline ck names (Events.fresh (λ p → p))
-
-    doing : ∀ {A} → IO ⊤ → IOCold A
-    doing m = record { Internal = ⊤ ; create = λ e → record
+    doing : ∀ {A} → IO ⊤ → Source A
+    doing m = cold record { Internal = ⊤ ; create = λ e → record
       { subscription = m >>= λ _ → Emit.complete e ; teardown = λ _ → pure tt } }
 
-    wrapped : Clock → IORef Bool → IORef (List (Time × ⟦ t ⟧ᵀ)) → Signal → Observable ⟦ t ⟧ᵀ → Observable ⊤
+    wrapped : Clock → IORef Bool → IORef (List (Time × V)) → Signal → Observable V → Observable ⊤
     wrapped ck fin log over o = T.flatMap (T.mergeᶠ (just 1)) (λ b → if b then body else T.cold (doing (writeIORef fin true)))
                                   (T.of (true ∷ false ∷ []))
       where
-        tap : ⟦ t ⟧ᵀ → IOCold ⊤
+        tap : V → Source ⊤
         tap a = doing (readIORef (Clock.now ck) >>= λ s → readIORef log >>= λ xs → writeIORef log ((s , a) ∷ xs))
 
-        probe : IOCold ⊤
-        probe = record { Internal = ⊤ ; create = λ e → record
+        probe : Source ⊤
+        probe = cold record { Internal = ⊤ ; create = λ e → record
           { subscription = forkIO (Emit.closed e >>= λ _ → fire ck >>= λ _ → raise over) >>= λ _ → Emit.complete e
           ; teardown = λ _ → pure tt } }
 
@@ -106,8 +102,18 @@ ioTraceWith {t} sub u p =
 ------------------------------------------------------------------------
 -- One engine's trace, printed
 
+private
+  leaves : ∀ {t} → ℕ → Prog t → Clock → Observable ⟦ t ⟧ᵀ
+  leaves u p ck = toObs (λ s → fromTimeline ck (timeline s)) u p [] [] []
+
 ioTrace : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ t ⟧ᵀ)
-ioTrace = ioTraceWith subscribe
+ioTrace u p = ioTraceOf (leaves u p)
+
+-- The program elaborated and batched, its batches logged as they leave:
+-- what srxjs's `batchSimultaneous` is compared with.
+batchedIO : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ listᵗ t ⟧ᵀ)
+batchedIO u p = ioTraceOf λ ck → each valuesOf (batchSimultaneous (elaborate (leaves u p ck)))
+  where open Elaborate {C = Source} Source.ending using (each; elaborate; batchSimultaneous)
 
 data Engine : Set where
   denotational pureOp ioOp : Engine

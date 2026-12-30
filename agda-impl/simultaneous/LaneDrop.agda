@@ -27,12 +27,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; enter; _≺_)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (W; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
-open import simultaneous.SObs using (lone; module Elaborate; laneB; outerB; closeB)
+open import simultaneous.SObs using (module Elaborate; laneB; outerB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; value)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
@@ -67,8 +67,8 @@ import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 open import simultaneous.LaneHelp using (empty-at; timer-later)
 

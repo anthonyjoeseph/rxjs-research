@@ -29,14 +29,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; sub; _⊕_; inside; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; enter; _≼_; _≺_)
 open import denotation.Read using (Run) renaming (_∷_ to _∷ᴿ_)
 open import denotation.Laws.Worlds using (⊑-≼; InvAt; _⊑_; inside-⊑; ⊑-snoc; ⊕-assoc; ⊕-injˡ)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-≼-≺; ≺-irrefl; ≺-trans; ≺-ext; ≺→≼)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; laneB; outerB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; laneB; outerB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -63,7 +63,7 @@ open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; N
 open import Data.Bool.Properties using (¬-not)
 open import simultaneous.HeldTake using (ex-ext)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
+open Elaborate {C = Timeline} ending using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
 
 -- A branch's row met is a row of its projection, and back.
 opaque

@@ -30,7 +30,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
 open import denotation.Laws.Modulus using (≼-trans; ≺-trans; ≼-≺-≺; ≺-≼-≺; ≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≺-irrefl; AgreeTo; upto)
@@ -43,7 +43,7 @@ open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.HorizonTree using (bd; bdP)
 open import simultaneous.LaneEndSched using (laneX)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR)
@@ -64,7 +64,7 @@ open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.JoinMerge using (module JoinMerge)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
 
 ------------------------------------------------------------------------
 -- The first value past a position, among a list's, at or before one given.

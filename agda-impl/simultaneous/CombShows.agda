@@ -28,7 +28,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module Connecting)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≼-or-≻; ≺-ext)
@@ -46,7 +46,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.ListTR using (map-tr)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; den-cons)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableKit using (TR; Rows)
@@ -54,7 +54,7 @@ open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.WatchInst using (IsMark; Marks; opening-mark; react-mark; react-watch; react-val; mark-hid)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Out; react; combined; fed)
+open Elaborate {C = Timeline} ending using (IE; Routes; Out; react; combined; fed)
 
 private
   -- What is read at or before `c` lies before `c`'s end.

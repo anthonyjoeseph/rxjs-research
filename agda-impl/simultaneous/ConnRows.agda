@@ -22,12 +22,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; tran
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; cascade; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-≺-≺; ≺-absurd)
 open import denotation.Laws.Worlds using (W; module InvAt; inW; step; here; plain-ix; shrink; shrink⁼; _⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊕-injˡ; inside-⊑; flat-under)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.HorizonCorr using (Own; ix0-first)
 open import simultaneous.TableKit using (TR)
@@ -49,7 +49,7 @@ open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
+open Elaborate {C = Timeline} ending using (elab; annotate)
 
 module ConnRow {Γ A B} (cx : ConnCx Γ A B) where
 

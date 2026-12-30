@@ -24,7 +24,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; upto)
@@ -32,7 +32,7 @@ open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←)
 open JoinBd using (outerB; laneB; laneH)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
@@ -55,7 +55,7 @@ open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
 -- AN EXHAUST'S RUN OVER LISTED TABLES IS DECIDED: each value's lane
 -- listed past its subscription, the run read off the listing

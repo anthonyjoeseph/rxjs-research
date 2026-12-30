@@ -56,10 +56,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (connected)
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; nameOf)
@@ -87,7 +87,7 @@ open import simultaneous.Layers using (snoc-view; snoc≢[])
 open import denotation.EmissionSet using (LaneOf; Ended)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; annotate; annStep; joinStep; concatˢ; elab)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep; concatˢ; elab)
 
 -- A reader's scan state: whether it has met a row, its joins, its emit.
 JS : Set → Set

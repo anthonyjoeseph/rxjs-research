@@ -29,13 +29,13 @@ open import Data.List.Relation.Unary.All using (_∷_)
 
 open import Tree using (connected; empty)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; skip; pin; at-end; _≺_; _≼_; Ev)
 open import denotation.Laws.Modulus using (≼-split; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-≺-≺; ≺-≼-≺; ≼-trans)
 open import denotation.Laws.Worlds using (Hots; Ok; ok-step; InvAt; W; ⊑-snoc⁺; ⊑-inside; ⊑-trans; _⊑_; ⊑-refl; ⊑-≼)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; BEx; lv-out; lv-end; Opened; ev-undone; eh-u; Bound; Rows; Outside)
@@ -73,7 +73,7 @@ open import simultaneous.ReaderMoves using (reader-moves; off-world; sub-up; sub
 open import simultaneous.WorldInst using (w-map⁼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; undone; count; each; laneˢ)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; undone; count; each; laneˢ)
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]

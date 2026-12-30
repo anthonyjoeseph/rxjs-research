@@ -15,16 +15,16 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Tree using (mergeᶠ; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import simultaneous.CombSent using (module EachAt)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; DenEnv; module Op; out; end; Few; _≺_; at-out; on-out)
 open import denotation.Laws.Worlds using (Lawful; ⊕-assoc)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.DenRows using (merge-out; hot-out)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.HeldComb using (ev)
 import simultaneous.ValsRow as VR
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; each)
+open Elaborate {C = Timeline} ending using (IE; each)
 
 -- A VALUE OF THE OUTER'S VALUES, READ THROUGH A HOT, lies a value step
 -- below the hot's reading of a value row of it.

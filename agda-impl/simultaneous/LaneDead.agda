@@ -30,7 +30,7 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; cascade; fired; _▸_; instant)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Read using (Run)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; enter; hot; _≺_; _≼_)
 open import denotation.Laws.Count using (em)
@@ -38,7 +38,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (Hots; Ok; ok-step; ⊕-injˡ; W; _⊑_; ⊑-inside; InvD; InvAt)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads)
-open import simultaneous.SObs using (lone; module Elaborate; outerB; closeB; Flat)
+open import simultaneous.SObs using (module Elaborate; outerB; closeB; Flat)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
@@ -94,8 +94,8 @@ open import simultaneous.LaneHelp using (cnt-stable; bproj-++; bproj-det; open-b
 open import simultaneous.HeldFirst using (sandwich; root-inst; exI-at; ann-hot-end)
 open import simultaneous.ColdRuns using (values-∈)
 open import simultaneous.Shut using (r₀)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 
 -- A count naming n, not shut, is open at n.

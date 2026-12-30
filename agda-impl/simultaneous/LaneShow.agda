@@ -24,7 +24,7 @@ open import Relation.Nullary using (¬_; Dec)
 
 open import Tree using (Obs; connect; of)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_; inside)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; enter; Proper; Rejoin; shown; heard; _≺_; _≼_; Work; Bare; Unpinned;
   map-out; map-skip; at-out; on-out; at-end; Ended; module Op; module Merge; module Joining; module TakeWhile; module Connecting; module Scan)
 import denotation.EmissionSet as ES
@@ -36,7 +36,7 @@ open import denotation.Laws.Fold using (fold-dec)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
 open import simultaneous.DenRows using (hot-out)
@@ -50,7 +50,7 @@ open import simultaneous.LaneEndSched using (laneX; readerR; raw-in; tr-in; tr-o
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEnd using (Row; toRow; backR; mergeEndR; takeR⁻; passR; stepR; leftR; rowTR; module Lane)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone)
 
 -- Not an end, so work.
 work-of : ∀ {X : Set} (e : Ev X) → ¬ e ≡ end → Work e

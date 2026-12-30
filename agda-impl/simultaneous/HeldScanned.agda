@@ -14,9 +14,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (Obs; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _∙_; frame; cascade)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; DenEnv; Ev; out; end)
-open import simultaneous.SObs using (ext; lone; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Early; valued; Routing; r-begin; r-stop; r-over; r-subscribed; r-completed; nameOf; nm;
   Valued; opos; cnt)
@@ -38,7 +38,7 @@ open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (tt)
 import denotation.Laws.ShowsJoin as SJ
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
 open import simultaneous.HeldComb using (ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
 open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)

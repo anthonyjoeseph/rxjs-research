@@ -17,11 +17,11 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import denotation.Position using (Pos; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; From; fixed; fresh; start; timelineAt)
+open import denotation.Events using (Timeline; From; fixed; ending; start; timelineAt)
 open import denotation.EmissionSet using (InE; at-out; at-skip; at-end; on-out; on-skip)
 open import denotation.Laws.ColdInv using (depth)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ListTR using (o₀; of2)
 open import simultaneous.Horizon using (held)
@@ -30,7 +30,7 @@ open import simultaneous.HorizonTree using (BdEnv; bd; cold-bd)
 open import simultaneous.ColdRows using (module At)
 open import simultaneous.ColdCat using (module Cat)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (coldˢ; render)
+open Elaborate {C = Timeline} ending using (coldˢ; render)
 open JoinBd using (outerB; laneB; laneH)
 
 module Hang {A : Set} (n : ℕ) {Δ : List Set} (ρ : ℕ → All Tb.Listed Δ) (uρ : ∀ N → UncutEnv (ρ N)) (β : BdEnv Δ) (m : From A 0) (P : Pos) where

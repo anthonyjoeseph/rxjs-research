@@ -34,13 +34,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Values; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺→≼; ≼-trans; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Readings using (stamped)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
@@ -54,7 +54,7 @@ open import simultaneous.Reaching using (module Reaching; visible-unpinned)
 open import simultaneous.Approximants using (VE; single-values)
 open import simultaneous.CoreErase using (VX; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
+open Elaborate {C = Timeline} ending using (IE; elaborate)
 open Values using (Nth; Next; first; next)
 open Equivalence using (to; from)
 

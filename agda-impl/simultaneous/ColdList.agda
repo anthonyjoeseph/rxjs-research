@@ -26,7 +26,7 @@ open import Data.Unit using (tt)
 open import Function using (_⇔_; mk⇔; Equivalence)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; _<ˡ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; From; fixed; fresh)
+open import denotation.Events using (Timeline; From; fixed; ending)
 open import denotation.EmissionSet using (out; end; _≺_; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊕-assoc)
@@ -34,7 +34,7 @@ open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ColdRows using (module At)
@@ -43,7 +43,7 @@ open import simultaneous.ColdScan using (module Phase)
 open import simultaneous.ColdRend using (module Rnd)
 open import simultaneous.ListTR using (merge-tr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render)
 
 ------------------------------------------------------------------------
 -- Order under positions

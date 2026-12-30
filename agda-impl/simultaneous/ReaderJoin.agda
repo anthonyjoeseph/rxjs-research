@@ -30,12 +30,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; ix; sub; last; _⊕_; _≟ᵖ_; root; instant; _∙_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
+open import denotation.Events using (Timeline; ending; <ᵖ-apart)
 open import denotation.EmissionSet using (Den; Ev; out; end; skip; pin; enter; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import denotation.Laws.Worlds using (InvAt; ⊑-snoc⁺; ⊑-trans; ⊕-identityʳ; _⊑_; same-lead; ⊑-cmp; ⊑-≼; ⊕-cancelˡ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-trans; entered-few; ticks; ≺-≼-≺; ≼-refl; ≺→≼; ≼-trans)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; c-end; cnt)
 open import simultaneous.Shut using (r₀)
@@ -58,7 +58,7 @@ open import simultaneous.TimerFirst using (name-eq)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.Readings using (rootOf)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; annotate; joinStep; joins; count)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; annotate; joinStep; joins; count)
 
 -- A source row an annotation lists has its annotated row above it.
 ar-in : ∀ {X} {c ra} {sc : List (Pos × Ev (IE X))} {w x} → ARows c ra sc → (w , out x) ∈ sc

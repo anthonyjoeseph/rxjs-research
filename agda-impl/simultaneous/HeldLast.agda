@@ -26,7 +26,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
+open import denotation.Events using (Timeline; ending; inside-++; inside-self)
 open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≼_; _≺_; module Op; module TakeWhile)
 open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; late to r-late; shown to r-shown)
 open import denotation.Laws.Worlds using (InvAt; Real; real-init; nest⁼; world-after⁼; _⊑_; ⊑-trans; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊕-identityʳ;
@@ -34,7 +34,7 @@ open import denotation.Laws.Worlds using (InvAt; Real; real-init; nest⁼; world
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺→≼; ≼-or-≻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
-open import simultaneous.SObs using (lone; module Elaborate; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Ex)
@@ -51,7 +51,7 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneQueued using (module Queued)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Input; going; fed)
+open Elaborate {C = Timeline} ending using (AIE; Input; going; fed)
 
 module LastEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; B; op; L₁; M; P; c; env′; env₀; p₀; p₀₀; real; tk; σ₁; σ₂; σ₃)

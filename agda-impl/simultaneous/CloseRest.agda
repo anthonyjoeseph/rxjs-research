@@ -12,8 +12,8 @@ open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
@@ -30,7 +30,7 @@ open import simultaneous.ShareHangs using (module ShareHangs)
 open import simultaneous.TableClose using (module Closer)
 open import simultaneous.ShareRows using (module ShareRows)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module CloseRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

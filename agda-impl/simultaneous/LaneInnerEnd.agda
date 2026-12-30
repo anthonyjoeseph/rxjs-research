@@ -25,7 +25,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; of; flatMap)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; out; end; at-out; on-out; _≺_; _≼_; Few; Ended; module Op;
   module Values; module Bounded; module Merge; module Scan; module TakeWhile;
   module Connecting; module Joining; map-out; map-end)
@@ -36,12 +36,12 @@ open import denotation.Laws.Fold using (fold)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.CombSent using (reach-below)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (laneDone)
 open import simultaneous.LaneLayers using (starts-after)
 open import simultaneous.LaneStart using (module C; z₀; mm-eq)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- A joiner's end holds its every lane's

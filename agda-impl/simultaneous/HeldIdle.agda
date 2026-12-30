@@ -29,13 +29,13 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; scan)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; DenEnv; Ev; out; end; skip; pin; Few; _≼_; _≺_; Den; module Op; ⟦_⟧)
 open import denotation.Read using (After; Visible; cursor; _∷_)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ⊑-≼; InvAt; ⊕-assoc; ⊕-identityʳ; _⊑_)
 open import denotation.Laws.Modulus using (≺→≼; ≼-≺-≺)
 open import denotation.Laws.Shows using (few-down)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -57,7 +57,7 @@ open import simultaneous.Stretch using (module Stretched)
 open import simultaneous.SrcFew using (few-src)
 open import simultaneous.WaitIdle using (module CombWait; outRows-++)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Out; Input; Routes; react; each)
+open Elaborate {C = Timeline} ending using (AIE; IE; Out; Input; Routes; react; each)
 
 -- WHERE A RUN OF THE SCAN STOPS IN WHAT ITS SOURCE LAYS OUT: at the
 -- source's end, or inside one step's output, past every earlier step's.

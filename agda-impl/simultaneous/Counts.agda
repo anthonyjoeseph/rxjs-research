@@ -22,12 +22,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; instant; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Den; out; Few) renaming (enter to enter′)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Laws.Worlds using (InvAt)
 open import simultaneous.InstEmit using (instEmit; mark; stop; begin; value; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Idle; Carried; c-stop; c-value; c-done; cnt; nameOf; nm-inst; Ex; ExI; cl-done)
 open import simultaneous.Readings using (rootOf; instantOf)
@@ -37,7 +37,7 @@ open import simultaneous.Project using (run-prefix)
 open import simultaneous.Layers using (run-tail)
 open import simultaneous.LiveRuns using (pre-noend)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A row a dead instant never meets again: a value, or a completion.
 data Shuts {A : Set} : IE A → Set where

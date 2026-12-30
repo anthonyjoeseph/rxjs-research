@@ -18,14 +18,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; sub; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; ended; EmissionSet; Den; hot; enter; Few; _≺_; _≼_; module Op)
 open import denotation.Laws.Worlds using (Lawful; Shows; hot-shows)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB)
+open import simultaneous.SObs using (module Elaborate; Branch; outerB)
 open import simultaneous.FlatLanes using (Tg)
 open import simultaneous.BranchSplit using (SrcOf; OwnOf; K; kout; kskip; kend; mev; module BranchSplit)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Input; opening; count)
+open Elaborate {C = Timeline} ending using (IE; Input; opening; count)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 
 -- The outer's row, as the source tags it.

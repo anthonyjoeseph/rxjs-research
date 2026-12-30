@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst; subst₂)
 
 open import denotation.Position using (Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Seen; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
@@ -37,7 +37,7 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-refl; ≼-
 open import denotation.Simultaneity using (between)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; plain; Batching; batching; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; Batching; batching; module Elaborate)
 open import simultaneous.Readings using (stamped; instantOf; rootOf)
 open import simultaneous.Instants using (frame-below)
 open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; exempt-frame; nameStep; lastBegin; subStep; seenSub; Fresh; fresh-all; lb-snoc; ss-snoc; lb-view; seen-sub; named; sub-async; sub-first; done-last; module Leaves; module Split)
@@ -59,7 +59,7 @@ open import simultaneous.Layers using (run-row; at-func; cursor-snoc; cursor-in;
 open import simultaneous.Batcher using (released; released-held; after; after-snoc; Named; Good; stamped-++; stamped-asEmits)
 open import simultaneous.Marking using (Marked; Keeps; k-lane; unstamped; asEmits-[]; stays-empty; holds-value; first-out; late-seen; module Along)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
+open Elaborate {C = Timeline} ending using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
 
 ------------------------------------------------------------------------
 -- The protocol, read off the elaborated run

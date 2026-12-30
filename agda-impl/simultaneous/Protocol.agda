@@ -28,14 +28,14 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; cong₂; sym; trans; subst)
 
 open import denotation.Position using (Pos; root; frame; cascade; ix; sub; last; _∙_; _≟ᵖ_; _≟ⁱ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; ⟦_⟧; _≺_)
 open import denotation.Laws.Worlds using (here)
 open import denotation.Read using (Run; _∷_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺)
 open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; c-value; c-stop; c-over; c-done; r-begin; r-stop; r-over; r-subscribed; r-completed; Ex)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Instants using (frame-below)
@@ -49,7 +49,7 @@ open import denotation.Simultaneity using (between)
 open import simultaneous.Relations using (Met; values; values-++; elaborated; stamp₀; sourced)
 open import simultaneous.Layers using (at-func; run-tail; run-after; run-row; run-has; from≺; scans; scan-out; map-back)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Routes; count; restamp; marked; unfinished)
+open Elaborate {C = Timeline} ending using (IE; elaborate; Routes; count; restamp; marked; unfinished)
 
 ------------------------------------------------------------------------
 -- The run as the batcher reads it

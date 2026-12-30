@@ -18,15 +18,15 @@ open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerDone)
-open import simultaneous.SObs using (Flat; outerB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; outerB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (bump-at; bump-other)
 open import simultaneous.ScanAbove using (Keeps; keeps; quiet-keeps; unpark-keeps; stopped-cases; begun-cases)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (Out; Input; react; left; share; setAt)
+open Elaborate {C = Timeline} ending using (Out; Input; react; left; share; setAt)
 
 -- The scan at the name, holding an outer route.
 Up : Pos → Flat Pos → Set

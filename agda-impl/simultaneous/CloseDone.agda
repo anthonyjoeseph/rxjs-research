@@ -18,16 +18,16 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; module Op; _≺_)
 open import denotation.Laws.Worlds using (Lawful)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (Clo)
 open import simultaneous.CatDone using (module CatDone)
 open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; closer; closing; marked)
+open Elaborate {C = Timeline} ending using (IE; closer; closing; marked)
 
 -- `closing` tells one item at most, and never `outerDone`.
 Done : ∀ {B} → IE B → Set

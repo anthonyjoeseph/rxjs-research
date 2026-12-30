@@ -31,7 +31,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 
 open import Tree using (scan)
 open import denotation.Position using (Path; Pos; root; frame; _∙_; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
@@ -40,7 +40,7 @@ open import denotation.Simultaneity using (between)
 open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; plain; Batching; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; Batching; module Elaborate)
 open import simultaneous.Readings using (stamped; closed; instantOf)
 open import simultaneous.Protocol using (count-name; Stamps; stamps-of; carried-name; sub-frame; lastBegin; named; sub-first;
   done-last; sub-seen; done-before-end; sub-before; frame-closes; module Split)
@@ -63,7 +63,7 @@ open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; scan-met
 open import simultaneous.Batcher using (released; after; released-++; stamped-prefix; stamped-++; grouped-run; pending-one;
   closed-snoc)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
+open Elaborate {C = Timeline} ending using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
 open import Data.Nat using (_+_; _<_)
 open import Data.Nat.Properties using (m≤m+n; m≤n+m; <-irrefl)
 open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isLt; lexi)

@@ -26,7 +26,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; on-out; at-end; _≺_; Few; Truncate; Rejoin; shown;
   heard; ended; late; LaneOf; MapT; map-out; module Op; module Joining; module Bounded;
   module Connecting; module Scan; module Merge)
@@ -34,14 +34,14 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans)
 open import denotation.Laws.Truth using (Finite)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (burstEnd)
 open import simultaneous.LaneLayers using (Under; few-row; few-tr; map-few; scan-few; under-ext; under-refl; under-trans; under-⊕)
 open import simultaneous.LaneStart using (module C; Sh; z₀)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
 open import simultaneous.ConcatThree using (module Of3; o1; e1; r1)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneStep; marked; piece; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneStep; marked; piece; laneSrc)
 
 -- A connect's rows before `v`: its body's, and the first children of its
 -- source's.

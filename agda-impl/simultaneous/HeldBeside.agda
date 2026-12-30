@@ -30,7 +30,7 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; merge; cold)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Reach; Dep; Work; Den; enter; ⟦_⟧; _≺_; _≼_;
   at-out; on-out; at-skip; on-skip; module Merge)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
@@ -38,7 +38,7 @@ open import denotation.Laws.Modulus using (≼-split; ≼-or-≻)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-up; world-after)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
 open import simultaneous.Readings using (rootOf)
@@ -51,7 +51,7 @@ open import simultaneous.CombSent using (of-two)
 open import simultaneous.Layers using (module LoneLayer; after-≺; run-row)
 open import simultaneous.Project using (run-prefix)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; marked; unfinished; completing; count)
+open Elaborate {C = Timeline} ending using (IE; Routes; marked; unfinished; completing; count)
 
 -- Where the merge subscribes the completed program.
 sb₀ : Pos

@@ -34,9 +34,9 @@ open import Relation.Nullary using (¬_; Dec; yes; no; does)
 
 open import Tree using (FlatOp; switchᶠ; mergeᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.SObs using (Flat; Branch; laneB; outerB; closeB; lone; isZero; module Elaborate)
+open import simultaneous.SObs using (Flat; Branch; laneB; outerB; closeB; isZero; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.HeldComb using (past; init; begin-name)
@@ -46,7 +46,7 @@ open import simultaneous.FlatLanes using (Tg; ∧-l; ∧-t; bump-at; bump-sp)
 open import quickcheck.Tabled.Exact.Base using (≟-true)
 open import simultaneous.LaneEpoch using (cancelʳ; set; set-self; set-other; sumK; sum-zero; sum-set; begin-count; module Lanes)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; Input; react; onMark; ended; begun; entered;
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Input; react; onMark; ended; begun; entered;
   stopped; overed; cut; arrive; burstOver; left; unpark; anyHolds; bump; anew; setAt)
 
 ------------------------------------------------------------------------

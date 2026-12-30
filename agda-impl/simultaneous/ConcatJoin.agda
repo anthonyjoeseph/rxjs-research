@@ -17,10 +17,10 @@ open import Relation.Nullary using (Dec)
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; Ended)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Admits; Aligned)
@@ -32,7 +32,7 @@ open import simultaneous.ListTR using (ent)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeCorr using (module MergeCorr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.ConcatSched using (module ConcatSched)

@@ -30,11 +30,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; Ev; out; end; _≺_; _≼_; Proper)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (nameOf)
 open import simultaneous.LaneDead using (module LaneDead)
 open import simultaneous.HeldSrc using (module CombSrc)
@@ -64,7 +64,7 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
 
 module CombHold (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
                 (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where

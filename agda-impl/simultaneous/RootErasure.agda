@@ -52,7 +52,7 @@ open import Relation.Nullary using (yes; no)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; enter; approx)
 open import denotation.Laws.Limit using (at-stage)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-absurd)
@@ -61,7 +61,7 @@ open import denotation.Laws using (inv-approx)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Spent)
@@ -76,7 +76,7 @@ open import simultaneous.RootSame using (module Same)
 open import simultaneous.Settled using (module Run; module Reaches; reaches)
 open import simultaneous.TableTop using (Top; module Top; core₀)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate)
+open Elaborate {C = Timeline} ending using (IE; elab; elaborate)
 
 -- Lists kept for each cut up to one.
 module _ (f : ℕ → List Pos) where

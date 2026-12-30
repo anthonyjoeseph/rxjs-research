@@ -19,7 +19,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; end; enter; at-out; on-out; _≺_; module Op; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺-≼-≺)
 open import denotation.Laws.Nth using (module Nths)
@@ -27,7 +27,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Reads using (row-is)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.HorizonTree using (BdEnv; bd; Cut)
 open import simultaneous.HorizonJoin using (module CcJ; module JoinBd)
@@ -37,7 +37,7 @@ open import simultaneous.ListTR using (ent)
 open import simultaneous.TableDen using (DenOf; Admits; den-ex)
 open import simultaneous.LaneEndSched using (tr-in; tr-out; module Share)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (blockˢ)
+open Elaborate {C = Timeline} ending using (blockˢ)
 
 module ShareCut {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ) B) (fb : F true ≡ blockˢ)
   {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (c : Pos) (ac : Admits D c) (N : ℕ) where

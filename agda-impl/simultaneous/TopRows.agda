@@ -28,7 +28,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Tree using (Obs; scan)
 open import denotation.Position using (Pos; root; frame; _≟ᵖ_; instant; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; at-out; at-skip; on-out; on-skip;
   module Merge; module Connecting; module Scan)
 open import denotation.Read using (Run; _∷_; Visible) renaming ([] to []ʳ)
@@ -43,7 +43,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (stamp₀)
 open import simultaneous.Sends using (Wrap; w-sub; w-done; plain-sort)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; instant-≺; frame-least; frame-below)
@@ -58,7 +58,7 @@ open import simultaneous.HeldBeside using (sb₀; besideˢ; beside; module Besid
 open import simultaneous.HeldTrigger using (≺-part; module Two)
 open import simultaneous.HeldWrap using (completing-closed; module Closing)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; restamp; elab)
+open Elaborate {C = Timeline} ending using (IE; marked; unfinished; completing; wrapped; restamp; elab)
 
 ------------------------------------------------------------------------
 -- The frame

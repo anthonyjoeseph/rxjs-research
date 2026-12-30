@@ -26,12 +26,12 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; enter; out; end; at-out; on-out; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≺-trans; ≺-absurd; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; W⁼; Hots; here; inW; step; plain-ix; world-after; inside-⊑)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableTake using (failed?)
@@ -54,7 +54,7 @@ open import denotation.Laws.Reads using (row-is)
 open import simultaneous.ShareCut using (module ShareCut)
 open import simultaneous.TableFlat using (module Flat)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; laneˢ; laneSrc; shareˢ; counted; framed; piece; blockˢ; undone)
+open Elaborate {C = Timeline} ending using (IE; elab; laneˢ; laneSrc; shareˢ; counted; framed; piece; blockˢ; undone)
 
 module LaneBd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -22,14 +22,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; empty; of; flatMap; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; module Op)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; ok-step; ok-in)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneStart; valuesOf)
 open import simultaneous.Routed using (Held; Early)
 open import simultaneous.HeldComb using (ev)
@@ -45,7 +45,7 @@ open import Data.Unit using (tt)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (laneAt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; laneˢ; each)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneˢ; each)
 
 -- An `of`'s first value, at its first child.
 of-first : ∀ m {Γ X} (y : X) ys (ρ : DenEnv Γ) p → enter (ev m (of (y ∷ ys)) ρ) p (p ⊕ [ ix 0 ]) (out y)

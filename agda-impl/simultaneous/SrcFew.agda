@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; FlatOp; mergeᶠ; scan)
 open import denotation.Position using (Pos; Label; _∙_; ix; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; ofᴱ)
+open import denotation.Events using (Timeline; ending; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; skip; pin; end; Few; Reach; Dep; InE; on-out;
   _≺_; _≼_; module Op; module Scan; module Merge; ⟦_⟧)
 open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-ext; ≺-trans; reach-via; entered-reach; entered-few)
@@ -33,12 +33,12 @@ open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Shows using (∈-stable)
 open import denotation.Laws.Worlds using (first-child; InvAt; GoodEnv; Ok; Hots)
 open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldComb using (ev; init)
 open import simultaneous.LaneLayers using (acc-row)
 open import simultaneous.LaneLocal using (inv-ev)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; each)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; each)
 
 -- A POSITION'S PARENT: one label up.
 initˡ : List Label → List Label

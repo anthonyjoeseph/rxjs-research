@@ -18,7 +18,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; end; Unpinned; _≺_; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Worlds using (_⊑_; here)
@@ -26,7 +26,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
 open import quickcheck.Tabled.Exact.Base using (Exact)
 open import quickcheck.Tabled.Exact using (proper-exact)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (listC-ok; listC-exact; UncutEnv)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
@@ -44,7 +44,7 @@ open import simultaneous.ElabUndone using (env-ext; EnvU)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableRows using (proper⊆)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 
 -- The annotated hot rows: the elaborated source's own, rejoined under the

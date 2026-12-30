@@ -27,7 +27,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-apart; <ᵖ-between)
+open import denotation.Events using (Timeline; ending; <ᵖ-apart; <ᵖ-between)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; out; Proper; at-out; at-end; on-out; _≺_; _≼_; Few;
   MapT; map-out; module Op; module Joining; module Bounded; module Scan; module TakeWhile;
   module Connecting)
@@ -45,14 +45,14 @@ open import simultaneous.ElabUndone using (tell-back; tell-done)
 open import simultaneous.Layers using (to≺; from≺)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
 open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; conn-few; few-row; few-tr; join-past; map-few; of-after;
   scan-few; under-ext; under-refl; under-trans; under-≺; under-⊕)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (z₀; LanePieces; module LanePieces; module Core)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; laneˢ; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; laneˢ; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- A count folded over rows, in order

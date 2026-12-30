@@ -25,7 +25,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-trans; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_)
@@ -34,13 +34,13 @@ open import simultaneous.Instants using (btw)
 open import simultaneous.Readings using (instantOf; rootOf)
 open import simultaneous.RootDeep using (ok-root; backed; root-hold; root-off)
 open import simultaneous.RootSame using (module Same)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Settled using (reaches)
 open import simultaneous.TableCorr using (module Rel)
 open import simultaneous.TreeHeld using (Backed)
 open import simultaneous.TableTop using (Top; module Top)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- An instant's root leads its rows.
 root-⊑ : ∀ {b k} → b ≡ rootOf b → instantOf b ≡ instantOf k → b ⊑ k

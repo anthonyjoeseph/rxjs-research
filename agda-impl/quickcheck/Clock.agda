@@ -19,9 +19,9 @@ open import Data.Product using (_×_; _,_; Σ)
 open import Data.Unit using (⊤; tt)
 open import IO.Primitive.Core using (pure; _>>=_)
 
-open import denotation.Events using (From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; fresh; timelineAt)
-open import denotation.Position using (Pos; ix; root; _⊕_; Time)
-open import operation.Observable using (IORef; newIORef; readIORef; writeIORef; IOCold; Emit; fixIO′)
+open import denotation.Events using (From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; ending)
+open import denotation.Position using (Time)
+open import operation.Observable using (IORef; newIORef; readIORef; writeIORef; Source; cold; Emit; fixIO′)
 
 private
   infixl 1 _>>_
@@ -61,14 +61,13 @@ fire ck = fixIO′ (λ again _ → readIORef (Clock.timers ck) >>= λ where
 
 -- Frame 0 inline, then each later frame on a timer set where the burst
 -- before it ends.  A closed subscriber or a teardown stops the playing.
--- IO knows no positions, so a `fresh` leaf's name is drawn from `names`,
--- a supply shared by the run: a position no other draw returns, which is
--- all a name is read for.
-fromTimeline : ∀ {A} → Clock → IORef ℕ → Timeline A → IOCold A
-fromTimeline {A} ck names c = record
+-- What an instant's end owes is the engine's own to tell.
+fromTimeline : ∀ {A} → Clock → Timeline A → Source A
+fromTimeline     ck (ending a) = Source.ending a
+fromTimeline {A} ck (fixed m)  = cold record
   { Internal = IORef Bool
   ; create   = λ e → record
-      { subscription = newIORef false >>= λ off → named c >>= λ q → first e off (timelineAt c q) >> pure off
+      { subscription = newIORef false >>= λ off → first e off m >> pure off
       ; teardown     = λ off → writeIORef off true }
   }
   where
@@ -88,10 +87,6 @@ fromTimeline {A} ck names c = record
         step self (now , _ , done)     = Emit.complete e
         step self (now , _ , quiet)    = pure tt
         step self (now , _ , at t _ b) = after ck (t ∸ now) (unless off (burst e off (λ t′ m′ → self (t′ , suc t′ , m′)) t b))
-
-    named : Timeline A → IO Pos
-    named (fixed _) = pure root
-    named (fresh _) = readIORef names >>= λ n → writeIORef names (suc n) >> pure (root ⊕ (ix n ∷ []))
 
     first : Emit A → IORef Bool → From A 0 → IO ⊤
     first e off (at 0 _ b) = burst e off (λ t′ m′ → play e off t′ m′) 0 b

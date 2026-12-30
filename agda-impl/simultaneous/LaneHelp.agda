@@ -23,11 +23,11 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Tree using (empty)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _∙_; path; tick; frame; cascade; fired; _▸_; last)
 open import denotation.Simultaneity using (effect-tick; earlier-tick)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; _≺_; at-end)
 open import denotation.Laws.Worlds using (⊕-injˡ; W; W⁼; step; timer; join; inW)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
@@ -42,8 +42,8 @@ import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A WORLD'S POSITIONS LIE NO EARLIER IN TIME THAN THE WORLD, and a timer
 -- it creates fires strictly later than its creator.

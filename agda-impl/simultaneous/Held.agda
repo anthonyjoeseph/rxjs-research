@@ -19,9 +19,9 @@ open import Relation.Binary.PropositionalEquality using (refl; trans)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (hot; enter; ⟦_⟧; DenEnv; approx; spin; Few)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (elaborated)
 open import simultaneous.Routed using (Shut; Held; Early; ExI; atI; pastI; HeldD)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; ok-step; ⊑-refl)
@@ -65,7 +65,7 @@ open import simultaneous.LaneLocal using (Fit; FitD; held-fit; flatE; blockE; of
 open import denotation.EmissionSet using (EmissionSet; Proper)
 open import Data.Bool using (true; false)
 open import Data.Product using (proj₁; proj₂)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
 open import simultaneous.HeldComb using (ev; from)
 open import simultaneous.ReaderBegun using (held-connected)

@@ -46,9 +46,9 @@ open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; FlatOp; mergeᶠ; empty; of; map; takeWhile; flatMap; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; ⟦_⟧; DenEnv; approx; Few)
-open import simultaneous.SObs using (lone; Part; module Elaborate)
+open import simultaneous.SObs using (Part; module Elaborate)
 open import simultaneous.Routed using (Held; Early; Placed)
 open import denotation.Laws.Worlds using (here)
 import Data.List.Relation.Unary.All.Properties as AllP
@@ -93,9 +93,9 @@ open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (Obs; empty; of; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; Proper; ⟦_⟧; DenEnv; approx)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Held; Early)
 open import denotation.Laws.Worlds using (here)
 import Data.List.Relation.Unary.All.Properties as AllP
@@ -125,11 +125,11 @@ open import Data.Bool using (Bool)
 import Data.List.Relation.Unary.Any as Any
 open import Data.Sum using ([_,_]′)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.Events using (fresh)
+open import simultaneous.SObs using (module Elaborate)
+open import denotation.Events using (ending)
 open import denotation.Position using (root; _≟ᵖ_)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 
 -- A binder held under `cs` is held under more.

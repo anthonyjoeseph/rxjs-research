@@ -25,13 +25,13 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected; of; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; out; end; Few; Truncate; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; ok-step; ok-in; W⁼; inW; step; plain-ix) renaming (here to here⁼)
 open import simultaneous.Sends using (w⁼-in)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldConnEv using (shows-ev)
@@ -42,7 +42,7 @@ open import simultaneous.TrackShows using (pos; Jt; conn-ev; module Two)
 open import simultaneous.DenRows using (merge-out; each-one; of-mem; module Cat)
 open import simultaneous.CombSent using (tf-true; tf-false)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; drops; concatˢ; each)
+open Elaborate {C = Timeline} ending using (AIE; Routes; drops; concatˢ; each)
 
 -- Where a binder's drop sends its item, its hot ending at `y`: one `sub`
 -- under the end, down the concat's second lane.

@@ -29,7 +29,7 @@ open import Function using (Equivalence; _⇔_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; module InvAt)
@@ -41,7 +41,7 @@ open import simultaneous.HorizonJoinPair using (module JoinPair)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; Corr; nl-ev; off*-mark)
 open import simultaneous.TableKit using (TR)
@@ -60,7 +60,7 @@ open import simultaneous.ShareBd using (module ShareBd)
 open import simultaneous.PosDown using (bh-btw; past-ext; ext⇔; chain)
 open JoinBd using (outerB; laneB; laneH)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 -- A pair two guards meet cuts their parents alike: each parent
 -- lies just before its guard, which the pair lies over on neither side.

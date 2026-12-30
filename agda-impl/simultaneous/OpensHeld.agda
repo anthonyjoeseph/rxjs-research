@@ -19,8 +19,8 @@ open import denotation.Position using (Pos; instant)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; out; _≺_)
 open import denotation.Laws.Worlds using (InvAt)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.Events using (Timeline; fresh)
+open import simultaneous.SObs using (module Elaborate)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root; _≟ᵖ_)
 open import simultaneous.Routed using (Held; ExI; ex-exI; nameOf; Carried)
 open import simultaneous.Reach using (module Reached)
@@ -33,7 +33,7 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.HeldBase using (carried-vis)
 import Data.List as L
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE; AIE)
 
 -- A STREAM'S CARRIED ROW, outside the exempt instants, FOLLOWS A BEGIN OF
 -- ITS INSTANT.

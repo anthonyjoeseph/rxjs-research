@@ -28,17 +28,16 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; tra
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap;
   connect; connected; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; ix)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; Den; hot; Proper; DenEnv; enter; module Op; module DeferT; approx; ⟦_⟧; from)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; subscribed; valuesOf)
-open import simultaneous.SObs using (lone; ext; flat; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
-  module Elaborate)
+open import simultaneous.SObs using (ext; flat; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one)
 open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
 open import simultaneous.HeldComb using (ev; ev-reads)
 open import simultaneous.RealView using (module View; join-out)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;
+open Elaborate {C = Timeline} ending using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;
   joinStep; reader; laneStep; laneˢ; shareˢ; framed; piece; counted; closer; closing; opening; branch; combined; react; Out; Input;
   going; fed; blockˢ; flatMapˢ; each; marked; passes; render; mapIE; scanIE; concatˢ)
 

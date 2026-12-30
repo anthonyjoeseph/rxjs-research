@@ -33,11 +33,11 @@ open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label; sub; last)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; φ≡)
 open import simultaneous.TableKit using (TR)
@@ -51,7 +51,7 @@ open import simultaneous.MergeHeld using (module MergeHeld; lastWith-h; lastWith
 open import simultaneous.TableFlat using (lastWith; lastWith-∈)
 open import simultaneous.MergeCorr using (module MergeCorr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 

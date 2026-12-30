@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; Path; ix; last; sub; _⊕_; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; Ev; out; end; skip; pin; enter; hot; Proper; Silent; hush; held; module Merge; module Scan; _≺_; _≼_; Few; Reach; Rejoin; LaneOf)
   renaming (ended to r-ended; late to r-late; shown to r-shown; heard to r-heard)
 open import denotation.Read using (Run; []; _∷_; Visible; loud)
@@ -41,7 +41,7 @@ open import denotation.Laws.ShowsOps using (sk-scan)
 open import denotation.Laws.Lift using (few-lift)
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Modulus using (≼-split; ≺-≼-≺; ≺-trans; ≺-ext; ≺→≼; entered-few; entered-reach)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.HeldBase using (Bound; Ann; Gap)
 open import simultaneous.HeldComb using (ev)
@@ -56,7 +56,7 @@ open import simultaneous.FlatLayer using (ofVals; module Each₂)
 open import simultaneous.HeldBack using (NoEnd; ann-last; ann-run; cut; mvh; scan-++; scan-noend; late-in; src-ann; src-ann-end; module AnnRun; module AnnVals)
 open import simultaneous.HeldReadBack using (module Back)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; annotate; joinStep; joins)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; annotate; joinStep; joins)
 
 module Show {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
   open Back b p ng using (A; D; z; Sc; IA; LA; fuD; module SO; module O; lr; rl-lane; flat-snoc)

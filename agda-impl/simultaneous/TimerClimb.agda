@@ -26,12 +26,12 @@ import Data.Nat.Properties as ℕP
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_; cascade; fired; _▸_; instant)
 open import denotation.Laws.Truth using (instant-⊕)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (DenEnv; out; end; skip; pin; _≺_; _≼_; Proper)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (ok-step; W; InvAt; ⊑-inside; ⊑-trans; ⊑-refl; ⊑-snoc⁺; _⊑_; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-ext; ≼-split)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.Routed using (exI-root; ExI; ex-exI; nameOf)
 open import simultaneous.HeldBase using (outer-in; EnvHeld; Bound; Ann; module Binds; Binders; binder; Outside; Outer; Fits; f-skip; f-pin; f-begin; Off; Opened; quiet; begins)
@@ -44,7 +44,7 @@ open import simultaneous.TrackShows using (pos)
 open import simultaneous.TimerFirst using (module TimerFirst)
 open import simultaneous.Sends using (w-sub)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE)
+open Elaborate {C = Timeline} ending using (AIE)
 
 data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
   same : SameIx j j

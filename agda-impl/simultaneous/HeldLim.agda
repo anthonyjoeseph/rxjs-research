@@ -17,8 +17,8 @@ open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
 open import denotation.EmissionSet using (end; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; cursor; After; Visible)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺→≼; ≼-refl; ≺-trans; ≺-≼-≺)
@@ -27,7 +27,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Routed using (Shut; ShutEnd; Held; Idle)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module _ {X : Set} {t t′ : EmissionSet X} {Q : Pos} (ag : AgreeTo Q t t′) where
 

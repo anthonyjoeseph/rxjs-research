@@ -15,7 +15,7 @@ open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (connected)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.EmissionSet using (EmissionSet)
 open import denotation.Laws.Worlds using (⊑-refl)
@@ -28,13 +28,13 @@ open import simultaneous.HorizonTree using (BdEnv; bd)
 open import simultaneous.Hung using (mark-lead)
 open import simultaneous.PosDown using (bh-btw)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableDen using (Admits; DenOf; Maps; dbd; drow; w-mono⁼)
 open import simultaneous.TableEnv using (HangFrom; HangTo; World; both-held; elab-free; hot-at; plain-free)
 open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; hangs; watch; wcut)
 open import simultaneous.TablePos using (Order; _⊕ˡ_; asRoot; hang)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; reader)
+open Elaborate {C = Timeline} ending using (AIE; reader)
 
 -- No subscription reaches a mark of a hot's.
 mark-far : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z → ¬ World ρ N q z

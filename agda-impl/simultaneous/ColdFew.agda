@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; Instant; Label; Path; ix; last; root; frame; cascade; _∙_; _⊕_; _≟ᵖ_; instant; path; nested; fired)
   renaming (tick to tickᵖ)
-open import denotation.Events using (Timeline; fresh; From; done; quiet; at; Frame; emit; stall; close; Frame∞; From∞; frames; burst; start; timelineAt; ofᴱ; <ᵖ-part; ix-<)
+open import denotation.Events using (Timeline; ending; From; done; quiet; at; Frame; emit; stall; close; Frame∞; From∞; frames; burst; start; timelineAt; ofᴱ; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; skip; end; InE; at-out; at-skip; at-end; on-out; on-skip;
   _≺_; _≼_; Truncate; map-out; map-skip; map-pin; map-end; module Op; module Joining;
   module Values; module Bounded; module Merge; module Scan)
@@ -39,14 +39,14 @@ open import denotation.Laws.Worlds.Leaves using (of-reach; of-idx; ine-pin)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.Truth using (instant-⊑)
 open import simultaneous.Instants using (past-tick)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; phase; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render; phase; concatˢ)
 
 ------------------------------------------------------------------------
 -- Instants fired under a position

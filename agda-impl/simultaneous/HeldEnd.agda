@@ -27,13 +27,13 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; subst)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh; inside-++; inside-self)
+open import denotation.Events using (Timeline; ending; inside-++; inside-self)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≼_; _≺_)
 open import denotation.Read using (After; cursor; Run; Visible) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-cmp; ⊑-inside; inside-⊑; ⊕-assoc)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺-absurd; ≺→≼)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB; isZero)
+open import simultaneous.SObs using (module Elaborate; Flat; outerB; laneB; closeB; isZero)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
@@ -63,7 +63,7 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.FlatHeld using (past-app; react-done; past-fin; past-dies)
 open import simultaneous.ScanCount using (past-active)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; opening; Input; Out; react; ended)
+open Elaborate {C = Timeline} ending using (AIE; IE; opening; Input; Out; react; ended)
 
 module CombEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; A; B; op; f; s; cs; H₁; M; P; R; c; env′; g; tk; σ₁)

@@ -27,13 +27,13 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of; map; takeWhile)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Work; Rejoin; shown; heard; ended; late;
   MapT; map-out; map-skip; map-pin; map-end; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-ext; ≺-≼-≺; ≼-trans; ≼-antisym)
 open import denotation.Laws.Worlds using (InvAt; world-after)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; Branch; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (Branch; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (_⊕ˡ_)
@@ -44,7 +44,7 @@ open import simultaneous.AnnRows using (cd-tr)
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.OfRows using (take-tr; of-rows; oi; module MergeOf)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Input; branch; opening; own; fed; going)
+open Elaborate {C = Timeline} ending using (IE; Routes; Input; branch; opening; own; fed; going)
 
 ------------------------------------------------------------------------
 -- A hot read past its every row's subscription

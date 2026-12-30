@@ -20,7 +20,7 @@ open import Tree using (Obs; of; connected)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst; trans)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; skip; pin; end; Den; hot; enter; Proper; Few; _≺_; _≼_; ⟦_⟧; module Op;
   module Connect; module Connecting)
 open import denotation.Read using (Visible)
@@ -31,7 +31,7 @@ open import denotation.Laws.ShowsEv using (sk-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; Shows; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; cnt; nameOf; c-done)
 open import simultaneous.HeldTake using (module Holds; Inert; i-done)
@@ -45,7 +45,7 @@ open import simultaneous.HeldClose using (module CatClose; module Close; of-row�
 open import simultaneous.HeldTrigger using (≺-part)
 open import simultaneous.CombSent using (assoc³)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; completing; wrapped; concatˢ; count)
+open Elaborate {C = Timeline} ending using (IE; marked; unfinished; completing; wrapped; concatˢ; count)
 
 -- A TAKE CUT AFTER THE COMPLETION holds what its source holds.
 held-until : ∀ {X} (d : Den (IE X)) {H} p cs → InvAt H p (enter d p) → HeldTo unfinished (enter d p) cs

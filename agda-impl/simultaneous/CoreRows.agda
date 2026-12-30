@@ -33,7 +33,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Tree using (Obs; scan; map)
 open import denotation.Position using (Pos; Path; root; frame; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-split; <ᵖ-step)
+open import denotation.Events using (Timeline; ending; <ᵖ-split; <ᵖ-step)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; enter; ⟦_⟧; hot; _≺_; _≼_; module Values; module Connecting;
   module Scan)
 open import denotation.Laws using (inv-⟦⟧; good-cons)
@@ -58,10 +58,10 @@ open import simultaneous.CutLimit using (listed)
 open import simultaneous.Readings using (instantOf; parent; parent-snoc)
 open import simultaneous.Relations using (stamp₀; Before; Rank; Left; Over; Exits)
 open import simultaneous.Sends using (Wrap; w-done)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TopRows using (frame-first; failing; scan-row; module Top)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; marked; unfinished; wrapped; restamp)
+open Elaborate {C = Timeline} ending using (IE; marked; unfinished; wrapped; restamp)
 open Values using (Nth; first; next)
 open Equivalence using (to; from)
 

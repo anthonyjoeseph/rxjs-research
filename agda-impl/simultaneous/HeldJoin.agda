@@ -29,11 +29,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; ex-exI; Held; Carried; c-value; c-stop; c-over; c-done; c-end; cnt; Ex; ExI; nameOf; nm; root-inj)
@@ -43,7 +43,7 @@ open import simultaneous.Relabel using (Same; same-mark; same-value; EvSame; ev-
 open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (run-row)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; joins)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; joins)
 
 ------------------------------------------------------------------------
 -- Begins

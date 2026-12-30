@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; connect; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; end; skip; out; EmissionSet; Unpinned; pin; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-or-≻; ≼-refl; ≼-trans; ≺→≼; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊑-inside; inside-⊑; InvAt)
@@ -37,7 +37,7 @@ open import simultaneous.HotRows using (hot-ex)
 open import denotation.Laws.Count using (under-guard)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; anyᵇ)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; connected-wk; read-wk)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; OkAt; off*; off*-mark; Same; same; Corr; keys; in-keys)
 open import simultaneous.TableKit using (Rows; TR; ends; M)
@@ -68,7 +68,7 @@ open import simultaneous.TableKit using (m-end)
 open TabRows using (endAt; endAt-I; endAt-E)
 open import simultaneous.PosDown using (before-lane; ext⇔; lvl-sub*; pl-sub*)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; passes; joinStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; passes; joinStep)
 
 ------------------------------------------------------------------------
 -- The connect

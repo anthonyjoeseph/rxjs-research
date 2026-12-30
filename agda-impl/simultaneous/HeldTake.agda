@@ -32,7 +32,7 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; Den; enter; module Op; module TakeWhile; Unpinned;
   Seen; Few; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; Least; cursor)
@@ -41,7 +41,7 @@ open import denotation.Laws.Modulus using (T-not; few-ind; reach-few; entered-re
 open import denotation.Laws.Worlds using (InvD; InvAt; _⊑_; ⊑-trans; ⊑-inside; inside-⊑)
 open import adequacy.SubOne using (take-reach; below-or-under)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
@@ -54,7 +54,7 @@ open import simultaneous.HeldIn using (++-split)
 open import simultaneous.Layers using (cursor-snoc; after-≺)
 open import simultaneous.TakeKit using (apart; ix<last; module Take) renaming (Run to Shape; module Run to Shape)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count; passes)
+open Elaborate {C = Timeline} ending using (IE; count; passes)
 
 ------------------------------------------------------------------------
 -- Lists

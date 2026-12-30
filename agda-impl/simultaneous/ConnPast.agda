@@ -24,13 +24,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sub
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; InvAt)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt; off*-mark)
 open import simultaneous.TableKit using (Rows)
 open import simultaneous.Horizon using (held; sub-between; module Cuts)
@@ -48,7 +48,7 @@ open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
+open Elaborate {C = Timeline} ending using (elab; annotate)
 
 module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 

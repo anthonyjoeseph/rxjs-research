@@ -23,15 +23,15 @@ open import Relation.Nullary using (does; yes; no)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.ScanLive using (holds-at)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; Out; Input; react; onMark; begun; entered;
+open Elaborate {C = Timeline} ending using (IE; Routes; Out; Input; react; onMark; begun; entered;
   bump; share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; holds; setAt; anew; stops)
 
 Row : Set → Set

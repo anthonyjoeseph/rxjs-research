@@ -18,21 +18,21 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; Path; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; EmissionSet; Den; enter; Few; LaneOf; _≺_; _≼_; at-out; module Op;
   module TakeWhile; module Merge; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺→≼; ≺-≼-≺; ≼-refl; ≼-trans; ≼-or-≻; ≺-irrefl)
 open import denotation.Laws.Worlds using (⊕-assoc; Shows)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Lift using (few-lift)
-open import simultaneous.SObs using (lone; module Elaborate; Branch; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.BranchSplit using (OwnOf; idx; of-at; of-own; module Spots)
 open import simultaneous.HeldTrigger using (module Two)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; instant-≺)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (Input; going)
+open Elaborate {C = Timeline} ending using (Input; going)
 
 module OwnEnds {B : Set} (F C : Bool → Den (Maybe (Input B))) (G : Branch → Den (Maybe (Input B))) (P : Pos)
                (eqF : F false ≡ Op.flatMap (mergeᶠ (just 1)) C (Op.of (true ∷ false ∷ [])))

@@ -26,12 +26,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no; Dec)
 
 open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-between; <ᵖ-apart)
+open import denotation.Events using (Timeline; ending; <ᵖ-between; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-trans; ≺→≼; ≼-refl; ≼-≺-≺)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
 open import simultaneous.HeldBack using (src-ann; src-ann-end)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
@@ -55,8 +55,8 @@ open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Prefixes using (prefix-ext)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Routes; count; holds)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using () renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; holds)
+open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- Between a position and one below it: below it.
 between : ∀ {p q} zs → p ≺ q → q ≺ (p ⊕ zs) → Σ Path λ ws → q ≡ p ⊕ ws

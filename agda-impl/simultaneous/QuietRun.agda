@@ -21,17 +21,17 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (does)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; isZero; module Elaborate)
 open import simultaneous.FlatDrop using (NoBegin; NoBegins)
 open import simultaneous.FlatLanes using (bump-sp; ∧-t)
 open import simultaneous.HeldComb using (outRows; past; lay)
 open import simultaneous.ScanAbove using (Keeps; quiet-keeps; stopped-cases; cut-keeps; unpark-keeps; at-same)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; onMark; begun; overed; share; setAt)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; overed; share; setAt)
 
 -- A step keeping the instant, and the over once spent.
 Calm : Flat Pos → Flat Pos → Set

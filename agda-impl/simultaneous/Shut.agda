@@ -8,10 +8,10 @@ module simultaneous.Shut where
 open import Data.Product using (_,_)
 
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (Routes)
+open Elaborate {C = Timeline} ending using (Routes)
 
 -- No route yet.
 r₀ : Routes

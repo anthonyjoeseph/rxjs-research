@@ -42,7 +42,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap;
   connect; connected; defer)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; module TakeWhile; Rejoin; _≺_; _≼_; enter; Proper; module Op; module Connecting; at-end; end; At; Superseded; module ExhaustOn)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-refl; ≺-≼-≺; ≼-or-≻; ≼-split; AgreeTo-sym)
@@ -59,7 +59,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rejoin)
 open import quickcheck.Tabled.Exact using (truncate-exact; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.ElabUndone using (EnvU; AUndone; ann-u; elab-undone)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; Uncut; connected-is; spin-is; empty-is; of-is; map-is; scan-is; take-is)
@@ -86,7 +86,7 @@ open import simultaneous.HorizonJoin using (module JoinB; module JoinP)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←; cc-tr→; cc-tr←; sw-tr→; sw-tr←; ex-tr→; ex-tr←; conn-tr→; conn-tr←; defer-tr→; defer-tr←; module MarkB)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elab; annotate)
+open Elaborate {C = Timeline} ending using (elab; annotate)
 
 ------------------------------------------------------------------------
 -- A spent guard lists a spin

@@ -16,8 +16,7 @@
 -- every run passes whether or not it has a row there, and those any row
 -- of its run lies in, shown or not.  A reader meeting a row stamped 3
 -- has, in any of the three runs, passed three instants.  Nothing in a program can read a
--- stamp, and the elaboration carries names of its own that no relation
--- here reads.
+-- stamp.
 module simultaneous.Relations where
 
 open import Data.Bool using (Bool; true; false)
@@ -37,19 +36,18 @@ open import Function using (_⇔_)
 open import Data.List.Properties using (map-++)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong) renaming (trans to ≡-trans)
 
-open import denotation.Position using (_≟ᵖ_; Pos; Instant; root; frame)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Instant; root; frame)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Proper; Seen; _≺_; enter; ⟦_⟧)
 open import denotation.Read using (Meets; After)
-open import simultaneous.InstEmit using (valuesOf; begin; subscribed)
-open import Tree using (merge; cold)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.InstEmit using (valuesOf)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import simultaneous.Readings using (instantOf; stamped; closed)
+open import simultaneous.Readings using (instantOf; closed)
 open import simultaneous.Instants using (_≺ⁱ_)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (E; IE; elaborate; batchSimultaneous; elab; marked; completing)
+open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchSimultaneous)
 
 -- The program the author's stands for: elaborated, batched on top.
 batchedObs : ∀ {A} → SObs [] A → E [] (IE (List A))
@@ -62,14 +60,6 @@ events o = enter (⟦ plain o ⟧ []) root
 
 elaborated : ∀ {A} → SObs [] A → EmissionSet (IE A)
 elaborated o = enter (⟦ elaborate (plain o) ⟧ []) root
-
--- The elaboration's parts: the restamp's start, and the run told
--- completing beside the lane marking the end of its subscribe burst.
-stamp₀ : ∀ {A : Set} → Pos × IE A
-stamp₀ = root , marked begin
-
-sourced : ∀ {A : Set} → SObs [] A → E [] (IE A)
-sourced o = merge (completing (elab (λ i → i) (plain o))) (cold (lone (marked subscribed)))
 
 batched : ∀ {A} → SObs [] A → EmissionSet (IE (List A))
 batched o = enter (⟦ batchedObs o ⟧ []) root
@@ -142,13 +132,13 @@ stampedᴮ rs = L.map proj₂ (carried valuesOf rs)
 grouped : ∀ {A} → Bool → List (ℕ × A) → List (ℕ × List A)
 grouped ov ys = closed ov (batchSimultaneousᴰ ys)
 
--- The values the batches met carry, joined.
-joined : ∀ {A} → List (Pos × Ev (IE (List A))) → List A
-joined rs = concat (L.map proj₂ (stamped (values rs)))
-
 -- The values an elaborated run carries, marks dropped.
 vals : ∀ {A} → List (Pos × Ev (IE A)) → List A
-vals rs = L.map proj₂ (stamped (values rs))
+vals rs = L.concatMap valuesOf (values rs)
+
+-- The values the batches met carry, joined.
+joined : ∀ {A} → List (Pos × Ev (IE (List A))) → List A
+joined rs = concat (vals rs)
 
 ------------------------------------------------------------------------
 -- An instant over

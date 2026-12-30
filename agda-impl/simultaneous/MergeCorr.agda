@@ -28,7 +28,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 
 open import Tree using (Obs; FlatOp; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; sub; _⊕_; inside)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; EmissionSet; Ended; At; Superseded; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identityʳ)
@@ -39,7 +39,7 @@ open import simultaneous.Horizon using (past-child)
 open import simultaneous.HorizonJoin using (module JoinS)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (same-trans; OkAt; Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
@@ -58,7 +58,7 @@ open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.CorrPlace using (endedP?)
 open import simultaneous.LaneEndSched using (laneX)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
 
 -- An equivalence of equations, its sides rewritten.
 ⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)

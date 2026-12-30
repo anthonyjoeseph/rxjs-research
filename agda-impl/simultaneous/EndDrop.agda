@@ -35,12 +35,12 @@ import Relation.Nullary as Nl
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; Ev; out; end; Few; _≺_)
 open import denotation.Laws.Worlds using (InvAt; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; outerB; laneB; closeB)
+open import simultaneous.SObs using (module Elaborate; Flat; outerB; laneB; closeB)
 open import simultaneous.InstEmit using (instEmit; mark; begin; outerDone; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -70,7 +70,7 @@ open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.LaneDrop using (module LaneDrop)
 open import simultaneous.LaneDead using (module LaneDead)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE; Input; Out; react; opening)
+open Elaborate {C = Timeline} ending using (AIE; IE; Input; Out; react; opening)
 
 -- A row the scan sends closing an instant: a value, a completion, its end.
 data SRow {B : Set} : Ev (IE B) → Set where

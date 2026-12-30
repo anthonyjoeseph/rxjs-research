@@ -18,12 +18,12 @@ open import Relation.Binary.PropositionalEquality using (refl; cong; sym; subst)
 
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; _≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; here)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; OkAt; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
@@ -44,7 +44,7 @@ open import simultaneous.TableFair using () renaming (under to lane-of)
 open import simultaneous.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
 open import simultaneous.TableFlat using (if-≡; module TabRows)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 
 module ReaderRec {Γ A} n (s : Obs Timeline Γ A)

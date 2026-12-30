@@ -21,17 +21,17 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; sym; trans; subst)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import simultaneous.InstEmit using (instEmit; value; mark; completed)
 import simultaneous.InstEmit as Marks
-open import simultaneous.SObs using (SObs; Batching; batching; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; Batching; batching; module Elaborate)
 open import simultaneous.Routed using (Routing)
 open import simultaneous.Relations using (Met; values; elaborated)
 open import simultaneous.Protocol using (nameStep; lastBegin; subStep; lb-snoc; NameOk; Stamps; stamps-of; stamps-at; module Leaves)
 open import simultaneous.Readings using (stamped)
 open import simultaneous.Batcher using (after; after-snoc)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Step; bstep; bstart; pending; asEmits; mark-step)
+open Elaborate {C = Timeline} ending using (IE; Step; bstep; bstart; pending; asEmits; mark-step)
 
 -- No value among emits.
 Marked : ∀ {A : Set} → List (IE A) → Set

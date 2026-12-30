@@ -11,9 +11,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 
 open import Tree using (cold; map; scan; takeWhile)
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; enter; ⟦_⟧; approx; DenEnv)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.LaneLocal using (inv-ev)
 open import denotation.Laws.Worlds using (InvAt; here; plain-ix)
 import Data.List.Relation.Unary.All.Properties as AllP
@@ -57,7 +57,7 @@ open import Data.Product using (_×_; _,_; proj₁)
 open import denotation.Laws.Modulus using (≺-≼-≺)
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; run-row; held-runs)
 import Relation.Nullary as Nl

@@ -26,14 +26,14 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable using (decidable-stable)
 
 open import denotation.Position using (Pos; Instant; cascade; ix; last; _∙_; _⊕_; _≟ᵖ_; instant; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; skip; pin; end; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≼-split)
 open import denotation.Laws.Worlds using (⊑-inside)
 open import denotation.Laws.Truth using (instant-⊑)
 open import simultaneous.HeldComb using (ev; ShutRun; ShutEndRun)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Routed using (nm; nameOf; cnt; Carried; Ex; c-value; c-end; c-done; Closes; cl-end; cl-done; nm-inst)
@@ -47,7 +47,7 @@ open import simultaneous.ColdFew using (Fresh; fresh-self)
 open import simultaneous.ColdShape using (ColdRow; now-value; now-end; step-begin; step-value; step-over; step-end; cold-rows)
 open import simultaneous.ColdBegin using (same-≺; same-≺⁻; cold-vb; cold-ob; cold-eb)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Routes; count; coldˢ)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; coldˢ)
 
 ------------------------------------------------------------------------
 -- Runs and counts

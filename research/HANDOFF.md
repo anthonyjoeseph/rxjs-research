@@ -61,8 +61,9 @@ every `Held*` module and what only they use. Two facts:
 - [x] `InstEmit`, `SObs`
 - [x] the leaf: `Position`, `Events`, `EmissionSet`, `denotation/Laws`, `Flat`, `Key`
 - [x] the leaf in the engine, in `adequacy` and in the IO runtime
-- [ ] `quickcheck` (`Clock`, `Code`: `fresh` becomes a leaf heard ending, in the TypeScript oracle too), `composite`
-- [ ] `Relations` and what reads it
-- [ ] the erasure
+- [x] `quickcheck` and the TypeScript oracle: no names; the IO engine also plays the batched program
+- [x] `Readings`, `Relations`; every `open Elaborate` takes the leaf
+- [ ] `composite`
+- [ ] the erasure: CONVERT the existing cone of `simultaneous.TableRel`, do not rewrite it; its generic half (joins, tables, horizons) carries over
 - [ ] the batcher
 - [ ] delete what nothing reaches, this file with it; full gate

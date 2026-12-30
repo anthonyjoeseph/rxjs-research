@@ -26,7 +26,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _≟ᵖ_; root; isLt; cmpPath; lexi)
-open import denotation.Events using (Timeline; fresh; ofᴱ)
+open import denotation.Events using (Timeline; ending; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; end; InE; at-out; on-out; on-skip; _≺_; Reach; Truncate;
   Few; map-out; map-skip; map-pin; map-end; module Op; module Joining; module Bounded;
   module Merge; module Scan)
@@ -37,7 +37,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Simultaneity using (reflⁱ)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.CombSent using (assoc³)
 open import simultaneous.ColdFew using (Fresh; fresh-past; ⊑₂; f-end; module Pair; Rendered; RZ; Mint; mint-in; module Core; O;
@@ -45,7 +45,7 @@ open import simultaneous.ColdFew using (Fresh; fresh-past; ⊑₂; f-end; module
 import simultaneous.ColdFew as CF
 open import simultaneous.ColdShape using (ColdParts; parts; module Shape; lead-⊑; ROut; v-value; v-over)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; concatˢ; phase)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render; concatˢ; phase)
 
 -- Within one instant, by path.
 same-≺ : ∀ i x y → T (isLt (cmpPath x y)) → (i ∙ x) ≺ (i ∙ y)

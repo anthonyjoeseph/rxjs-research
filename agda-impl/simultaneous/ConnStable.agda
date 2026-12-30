@@ -25,13 +25,13 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (AgreeTo; upto; ≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-trans; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 import quickcheck.Tabled as Tb
 open import simultaneous.PosDown using (as-ah)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; Stable; rel-pull; rel-put-pull)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.HorizonCorr using (module Inter)
@@ -54,7 +54,7 @@ open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnHangs using (home-by; module ConnHangs)
 open import simultaneous.ConnPast using (module ConnPas)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
 
 module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
 

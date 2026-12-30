@@ -21,17 +21,17 @@ open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; merge)
 open import denotation.Position using (Instant; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (DenEnv; enter; module Op)
 open import denotation.Laws.Cut using (capprox; capprox-is; listed-cut)
 open import denotation.Laws.Reads using (row-is)
-open import simultaneous.SObs using (lone; Flat; isZero; module Elaborate)
+open import simultaneous.SObs using (Flat; isZero; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed; valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.LaneEndSched using (pairs-is)
 open import simultaneous.RowInst using (Within; under; of-in; empty-in; map-in; merge-in; bounded-in)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; opening; closing; closer; concatˢ; each; past; trackers; drops; watch; Out; stops; anyHolds; setAt; cut; unpark; arrive; ended; burstOver; left; stopped; begun; overed; onMark; react; bump; share)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; opening; closing; closer; concatˢ; each; past; trackers; drops; watch; Out; stops; anyHolds; setAt; cut; unpark; arrive; ended; burstOver; left; stopped; begun; overed; onMark; react; bump; share)
 
 module _ (P : Instant → Set) where
 

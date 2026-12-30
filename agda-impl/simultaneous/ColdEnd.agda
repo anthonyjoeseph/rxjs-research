@@ -31,7 +31,7 @@ open import Relation.Nullary.Decidable using (T?)
 
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _≟ᵖ_; _<ᵖ_; root; instant; path)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; Ev; out; end; at-end; on-out; on-skip; _≺_; _≼_; Reach; Dep;
   Ended; LaneOf; MapT; map-out; map-skip; map-pin; map-end; Truncate; module Op;
   module Joining; module Merge; module Scan; module Bounded; module Values)
@@ -41,7 +41,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Truth using (instant-⊑)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Instants using (≺-instant; instant-≺; btw)
 open import simultaneous.CombSent using (assoc³)
@@ -53,7 +53,7 @@ open import simultaneous.ColdBegin using (same-≺; rz; fm-backs)
 open import simultaneous.ColdRuns using (B⁰)
 open import simultaneous.ColdOrder using (⊕1-inj)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; concatˢ; phase)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render; concatˢ; phase)
 
 -- Before a position or at it.
 aft? : ∀ c y → c ≺ y ⊎ y ≼ c

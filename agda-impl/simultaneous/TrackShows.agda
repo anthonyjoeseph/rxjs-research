@@ -27,7 +27,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; map; connected; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-down)
+open import denotation.Events using (Timeline; ending; <ᵖ-down)
 open import denotation.EmissionSet using (EmissionSet; Den; Proper; module Op; hot; enter; DenEnv; Ev; out; skip; pin; end; Few;
   Truncate; Rejoin; shown; heard; ended; Bare; Work; LaneOf; MapT; map-out; map-skip; map-pin;
   map-end; module Merge; at-out; on-out; _≺_; _≼_)
@@ -42,12 +42,12 @@ open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Count using (em)
 open import denotation.Up using (up; up-⊕)
 import denotation.Laws.ShowsJoin as SJ
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldConnEv using (shows-ev)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Routes; trackers) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (AIE; Routes; trackers) renaming (past to routes-past)
 
 -- Where a binder stands among the binders: the index its tracker reports.
 pos : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → ℕ

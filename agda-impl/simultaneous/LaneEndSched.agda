@@ -24,7 +24,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connect)
 open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; ofᴱ)
+open import denotation.Events using (Timeline; ending; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
   at-end; on-out; _≺_; _≼_; Work; module Op; module Bounded; module Scan; module Values;
   module Joining)
@@ -40,7 +40,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Listing using (listC; listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up; up-⊕)
@@ -54,7 +54,7 @@ open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-o
 open import simultaneous.ElabUndone using (Undone; tell-undone)
 open import simultaneous.InstEmit using (begin; laneStart; laneDone; valuesOf)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
 
 ------------------------------------------------------------------------
 -- Where `laneˢ` puts things, subscribed at `st`

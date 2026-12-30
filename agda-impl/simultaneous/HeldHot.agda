@@ -32,13 +32,13 @@ open import Relation.Nullary using (¬_)
 open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; _∙_; Path; Label; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-down; <ᵖ-apart)
+open import denotation.Events using (Timeline; ending; <ᵖ-down; <ᵖ-apart)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end; Few; Reach; Proper; Rejoin; shown; heard; ended; late; hot; Bare; Unpinned;
   enter; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-antisym; ≺-ext; entered-few)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊕-identityʳ; ⊕-injˡ; Shows; full)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (parent; parent-snoc)
 open import simultaneous.Routed using (Held; Idle; cnt; nameOf; nm; opos; exI-ext)
@@ -48,7 +48,7 @@ open import simultaneous.HeldTake using (ex-ext)
 open import simultaneous.Layers using (to≺; from≺; last-met)
 import simultaneous.Layers as Layers
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- The positions a position lies under, itself included.
 heads : Path → List Path

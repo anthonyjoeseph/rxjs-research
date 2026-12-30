@@ -21,17 +21,17 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 
 open import Tree using (of)
 open import denotation.Position using (Pos; Label; ix; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-part; ix-<)
+open import denotation.Events using (Timeline; ending; ofᴱ; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; MapT; map-out; map-skip; map-pin; map-end; Den; enter; out; InE; at-out; on-out; at-end; _≺_; Few; Truncate; module Op;
   module Joining; module Bounded; module Scan; module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 open import denotation.Laws.Shows using (few-reach)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; value; begin; over; stop; outerOpen; outerClose; burstEnd; outerDone; subscribed; completed)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; undone; marked; piece)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; undone; marked; piece)
 
 ------------------------------------------------------------------------
 -- Positions below a position

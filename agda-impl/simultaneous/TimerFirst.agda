@@ -21,13 +21,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; _⊕_; _∙_; instant)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Read using (Run; Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-split; ≺-≼-≺)
 open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Laws.Truth using (instant-⊕)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Routed using (Held; Ex; Carried; c-value; c-stop; c-over; c-done; c-end; nameOf; nm-inst)
@@ -45,7 +45,7 @@ open import simultaneous.ColdRuns using (after-in)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using (run-row; run-has)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; IE)
+open Elaborate {C = Timeline} ending using (AIE; IE)
 
 -- One name, one instant.
 name-inst : ∀ y → instant (nameOf y) ≡ instant y

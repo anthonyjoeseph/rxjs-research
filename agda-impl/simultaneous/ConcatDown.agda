@@ -26,14 +26,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; _≺_; _≼_; module Values)
 open import denotation.Laws.Nth using (module Nths)
 import denotation.Laws.Join as LJ
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-trans)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-injˡ; ⊑-≼; ⊑-snoc⁺; ⊑-trans)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; okAt; Rel; nl-ev; rel-pull; φ≡)
@@ -57,7 +57,7 @@ open import simultaneous.ConcatSched using (module ConcatSched; endat)
 import simultaneous.CcTree as CC
 import simultaneous.SchedMap as SM
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
 
 module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

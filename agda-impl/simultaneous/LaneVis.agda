@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; ix; sub; last; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; hot; enter; out; end; Proper; _≺_; at-out; on-out; shown; heard; ended; late; module Op; module Bounded)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Worlds using (notT; W; W⁼; step; inW; here; plain-ix)
@@ -33,7 +33,7 @@ open import simultaneous.Sends using (NoWrap; shape)
 open import simultaneous.LaneUp using (module Lift)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.Routed using (Carried)
-open import simultaneous.SObs using (lone; Part; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone;
   subscribed; completed)
 open import simultaneous.DenRows using (merge-out; bounded-out; hot-out; each-one)
@@ -46,7 +46,7 @@ open import simultaneous.ConcatThree using (module Of3)
 open import simultaneous.LaneStart using (module C; Sh; laneAt; mm-eq; h₁-eq; sh-past; pc0-at; pc0-ls; pc0-be; pc0-rows; pc1; pc2; sh-b)
 open import simultaneous.LaneDoneRow using (p2→)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; laneSrc; shareˢ; counted; framed; piece; count; tell; undone)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneSrc; shareˢ; counted; framed; piece; count; tell; undone)
 
 -- A mark that moves no route.
 Silent : ∀ {B} → IE B → Set

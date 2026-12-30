@@ -29,7 +29,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; empty)
 open import denotation.Position using (Pos; ix; sub; root; _≟ᵖ_; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; DenEnv; hot; enter; out; end; Proper; at-out; on-out; _≺_; _≼_; module Op; module TakeWhile)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (W; W⁼; here; inW; step; timer; join; Real; real-init; world-after; _⊑_; ⊑-snoc; ⊑-snoc⁺;
@@ -39,7 +39,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (bounded-out; hot-out)
 open import simultaneous.LaneEndSched using (of-one)
 open import simultaneous.ElabUndone using (tell-back)
-open import simultaneous.SObs using (lone; lanePart; module Elaborate)
+open import simultaneous.SObs using (lanePart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; burstEnd)
 open import simultaneous.LaneLayers using (under-refl; under-trans; under-≺; under-⊕)
 open import simultaneous.LaneSite using (module S; module Inv; under-≼)
@@ -47,7 +47,7 @@ open import simultaneous.LaneInnerEnd using (inner-end)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (laneAt; Sh; lane-eq; h₁-eq)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; laneˢ; laneSrc; undone; marked; piece)
+open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; laneSrc; undone; marked; piece)
 
 ------------------------------------------------------------------------
 -- Under a subscription, its first child's world

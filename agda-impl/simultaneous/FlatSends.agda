@@ -49,7 +49,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Read using (Visible)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; out; end; skip; pin; Den; _≺_; _≼_; EmissionSet; module Scan; Truncate; MapT; map-out;
   Ev)
 open import denotation.Laws.Count using (reach-down)
@@ -61,7 +61,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; �
   W⁼; inW; step; plain-ix; plain-last; w-up; ⊑-snoc; ⊕-injʳ; ⊑-refl) renaming (here to here⁼)
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.JoinInv using (ix01)
-open import simultaneous.SObs using (lone; module Elaborate; Flat)
+open import simultaneous.SObs using (module Elaborate; Flat)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop)
 open import simultaneous.Routed using (Held)
 open import simultaneous.HeldComb using (ev)
@@ -79,7 +79,7 @@ open import denotation.Laws using (good-cons)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; d-end; w⁼-in;
   begin?; OwnRow)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate; opening) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate; opening) renaming (past to routes-past)
 
 ------------------------------------------------------------------------
 -- What a branch's row sends

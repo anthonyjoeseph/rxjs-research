@@ -33,11 +33,11 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; From; fixed; fresh)
+open import denotation.Events using (Timeline; From; fixed; ending)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (bind; scanRows; mapRows)
 open import Data.Maybe using (Maybe; just)
-open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; lone; ext; module Elaborate)
+open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.HorizonTree using (bd; bdP)
@@ -72,7 +72,7 @@ open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (instEmit; value; begin)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; passes; mapIE; scanIE; marked)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; passes; mapIE; scanIE; marked)
 
 ------------------------------------------------------------------------
 -- The connect

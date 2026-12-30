@@ -19,12 +19,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (Dec; yes; no)
 
 open import denotation.Position using (Pos; root; _<ᵖ_; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; Visible; _∷_; [])
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; few-ind)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (Met; elaborated)
 open import simultaneous.Listing using (Listing)
 open import simultaneous.CutLimit using (listed)
@@ -33,7 +33,7 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Reach using (module Reached)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
+open Elaborate {C = Timeline} ending using (IE; elaborate)
 
 visible-unpinned : ∀ {A} {e : Ev A} → Visible e → Unpinned e
 visible-unpinned {e = out _} _ = tt

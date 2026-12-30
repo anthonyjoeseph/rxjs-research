@@ -45,14 +45,14 @@ open import Data.List.Relation.Unary.Any using (there)
 
 open import Tree using (Obs; connect; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; instant; cascade; fired; _▸_; frame)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; hot; enter; Proper; DenEnv; module Op; module Connecting; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvD; _∪ʰ_; ok-step; W; InvAt; world-after; _⊑_; ⊑-inside; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; ≼-trans; ≼-split; ≼-refl; ≺-irrefl)
 open import denotation.Laws.Truth using (instant-⊑; instant-⊕)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Routed using (Early; ExI; atI; pastI)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
 open import simultaneous.SObs using (Branch; outerB; laneB; closeB)
@@ -92,7 +92,7 @@ open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last;
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
 
 -- A connect's body is exempt in the instants the connect is.
 body-exI : ∀ p {cs y} → ExI ((p ⊕ [ ix 0 ]) ∷ cs) y → ExI (p ∷ cs) y

@@ -20,13 +20,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; out; end; at-out; on-out; on-skip; _≺_; Reach; Truncate;
   module Op; module Joining; module Merge; module Scan)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Routed using (nm)
 open import simultaneous.ColdFew using (f-end; RZ; Mint; rv-raw; module Core)
@@ -36,7 +36,7 @@ open import simultaneous.ColdBegin using (same-≺; rz)
 open import simultaneous.ColdRuns using (B⁰)
 open import simultaneous.ColdEnd using (reach-on; cold-cdclose)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render; concatˢ)
 
 ------------------------------------------------------------------------
 -- The closes, from the cold's parts

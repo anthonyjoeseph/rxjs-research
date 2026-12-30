@@ -28,8 +28,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (mergeᶠ; cold; of; map)
 open import denotation.Position using (Pos; Label; ix; last; root; cascade; _∙_; _⊕_; _≟ᵖ_; instant; nested; fired; Root; _▸_; tickᴿ; _<ˡ_)
   renaming (tick to tickᵖ)
-open import denotation.Events using (Timeline; Events; fresh; From; done; quiet; at; Frame; emit; stall; close; Frame∞; From∞;
-  frames; burst; start; timelineAt; ofᴱ; <ᵖ-part; ix-<)
+open import denotation.Events using (Timeline; Events; ending; From; done; quiet; at; Frame; emit; stall; close; Frame∞; From∞; frames; burst; start; timelineAt; ofᴱ; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; enter; Ev; out; skip; end; pin; InE; at-out; at-skip; at-end;
   on-out; on-skip; _≺_; _≼_; map-out; map-skip; map-pin; map-end; module Op; module Joining; module Bounded; module Merge; module Scan)
 open import denotation.Read using (Visible)
@@ -41,7 +40,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Simultaneity using (same-timer)
 open import simultaneous.HeldComb using (ev)
-open import simultaneous.SObs using (lone; Tag; val; cdone; tick; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
 open import simultaneous.Routed using (nm)
 open import simultaneous.Instants using (below; ≺-instant; instant-≺; past-tick)
@@ -50,7 +49,7 @@ open import simultaneous.ColdFew using (Fresh; fresh-⊑; fresh-self; fresh-past
   start-lf; last-tick; O; o-row; o-under; module Pair; Ticks; Tickless; Rendered; Mint; module Core)
 import simultaneous.ColdFew as CF
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render; concatˢ)
 
 -- THE COLD'S ROWS, subscribed at `p`: its synchronous values and end lie
 -- in the subscribe burst, named `root`.  Each async step at `I` renders

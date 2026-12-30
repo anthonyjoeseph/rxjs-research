@@ -31,7 +31,7 @@ open import Relation.Nullary.Decidable using (decidable-stable; _⊎-dec_)
 
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_; _∙_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; enter; Ev; out; end; skip; pin; Few; _≼_; _≺_; module Op; module TakeWhile;
   Truncate)
 open import denotation.Read using (After; Visible; cursor; Run; _∷_)
@@ -39,7 +39,7 @@ open import denotation.Laws.Worlds using (InvAt; ⊑-≼; _⊑_; ⊕-cancelˡ; �
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; ≺-≼-≺; ≺→≼; ≼-split; ≺-trans; entered-few; few-ind)
 open import denotation.Laws.Shows using (few-down)
 open import denotation.Laws.Lift using (few-lift)
-open import simultaneous.SObs using (lone; module Elaborate; Flat; closeB; laneB)
+open import simultaneous.SObs using (module Elaborate; Flat; closeB; laneB)
 open import simultaneous.InstEmit using (instEmit; mark; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (nameOf; nm; cnt)
@@ -61,7 +61,7 @@ open import simultaneous.HeldBurst using (module CombBurst)
 open import Data.List.Relation.Unary.Any using (Any) renaming (map to any-map)
 open import simultaneous.InstEmit using (value)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; Input; Out; react; going; fed)
+open Elaborate {C = Timeline} ending using (AIE; Input; Out; react; going; fed)
 
 -- A RUN OF THE SOURCE WITH NO END LAYS OUT THE REST from where it stands.
 outRows-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥)

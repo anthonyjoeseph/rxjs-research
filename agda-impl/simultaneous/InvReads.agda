@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import Tree
 open import denotation.Position using (root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; hot; enter; DenEnv; approx; ⟦_⟧)
 open import denotation.Laws.Worlds using (InvD; InvAt; Lawful; _∪ʰ_; inv-widen)
 open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv; lim-inv)
@@ -32,12 +32,11 @@ open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.ColdInv using (cold-inv)
 open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.Cut using (capprox; Step; capprox-is; coldN-inv; spinN-inv)
-open import simultaneous.SObs using (lone; ext; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB;
-  module Elaborate)
+open import simultaneous.SObs using (ext; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.WorldInst using (w-map; w-map⁼)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone
+open Elaborate {C = Timeline} ending
   using (IE; AIE; elab; srcLane; laneSrc; laneˢ; blockˢ; concatˢ; closer; piece; framed; render; branch; own; fed; combined;
   watch; trackers; drops; annotate)
 

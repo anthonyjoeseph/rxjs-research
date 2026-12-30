@@ -19,18 +19,18 @@ open import Relation.Nullary using (¬_)
 open import Data.Empty using (⊥)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Closes; Carried; cnt; Ex; ExI; nameOf; Routing; Early; Valued; opos)
 open import denotation.Laws.Worlds using (_⊑_)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; count)
+open Elaborate {C = Timeline} ending using (IE; count)
 import Data.List as L
 
 -- Two ways to cut one list.

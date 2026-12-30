@@ -20,7 +20,7 @@ open import Relation.Nullary using (Dec; yes)
 
 open import Tree using (Obs; switchᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import adequacy.SubOne using (below-or-under)
@@ -32,7 +32,7 @@ open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; �
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Readings using (instantOf)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.MergeCorr using (dec; done-dec; sup?)
 open import simultaneous.InsideInst using (sw-inst-in; left-inst)
@@ -53,7 +53,7 @@ open import simultaneous.JoinSettle using (module JoinSettle)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

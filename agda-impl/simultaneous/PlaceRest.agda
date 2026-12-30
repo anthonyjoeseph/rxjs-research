@@ -20,10 +20,10 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Laws.Worlds using (_⊑_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; pin; Unpinned; EmissionSet; _≺_; module Scan)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
@@ -36,7 +36,7 @@ open import simultaneous.TablePos using (Linked; Lvl; Order; alike; cut; cut-put
 open import simultaneous.PosDown using (Aside)
 open import simultaneous.TableEnv using (Rest; module RestAt)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 open Scan using (ScanT; acc₀; acc; sval; sstep; send; spin)
 
 -- A row in place of another, of its kind.

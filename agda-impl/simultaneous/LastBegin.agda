@@ -26,12 +26,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.Position using (Pos; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end)
 open import denotation.Read using (Run; Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import simultaneous.InstEmit using (instEmit; mark; begin)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt)
@@ -40,7 +40,7 @@ open import simultaneous.ColdRuns using (run-order)
 open import simultaneous.HeldJoin using (cnt-begin; cnt-++; begin?; is-begin)
 open import simultaneous.HeldBase using (KeptTo)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A list ending in a row ends any list it is split into.
 last-in : ∀ {B : Set} (as bs : List B) {c cs z} → as ++ [ z ] ≡ bs ++ c ∷ cs → z ∈ c ∷ cs

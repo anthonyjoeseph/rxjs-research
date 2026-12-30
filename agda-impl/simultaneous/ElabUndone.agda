@@ -29,17 +29,17 @@ open import Relation.Nullary using (does)
 
 open import Tree using (Obs; Later; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT; approx; ⟦_⟧; from)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads; row-is)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (lone; ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
+open import simultaneous.SObs using (ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
 open import simultaneous.EvalRows using (module EvalRows)
 open import simultaneous.DenRows using (hot-out)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
+open Elaborate {C = Timeline} ending using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
   joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver;
   left; begun; stopped; overed; share; setAt; concatˢ; elabˡ; marked; closer; laneˢ; each; Out; Input; going; fed; bump)
 

@@ -18,7 +18,7 @@ import Relation.Nullary as Nl
 
 open import Tree using (Obs; flatMap; mergeᶠ; empty; of)
 open import denotation.Position using (root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (hot; enter; Proper; DenEnv; EmissionSet)
 open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; InvAt; W; W⁼; world-after; _⊑_; ⊑-inside; ⊑-cmp; ⊑-trans; ⊑-snoc; ⊑-snoc⁺;
   ⊑-refl; ⊑-≼; ok-step; ⊕-injˡ; ⊕-injʳ; ⊕-assoc; ⊕-identityʳ; inW; step; join; plain-ix; plain-last; plain-sub; step≢root; lead; l-root; l-in; l-hot;
@@ -32,11 +32,11 @@ open import simultaneous.CombFirst using (empty-row)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 open import simultaneous.ReaderMoves using (off-world; sub≢ix; sub≢last; sub-up; reader-moves)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (Own; OwnD; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; before-grow; before-up)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; srcLane)
+open Elaborate {C = Timeline} ending using (AIE; elab; srcLane)
 
 -- A held row, for an environment with a hot more and a subscription below.
 row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys

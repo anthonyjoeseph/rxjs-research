@@ -29,13 +29,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _≟ⁱ_; _<ᵖ_; _⊕_)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; InvAt; ⊕-injʳ)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺→≼; ≼-split; ≼-or-≻; ≺-ext)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Shown; One; Live)
@@ -58,7 +58,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 open import simultaneous.ElabUndone using (Undone; elab-undone)
 open import denotation.Laws.Cut using (capprox)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc; elab)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc; elab)
 
 -- A put on a row at or before an image, landing under it or where a
 -- connect shows it, lands at or before what is shown under the image.

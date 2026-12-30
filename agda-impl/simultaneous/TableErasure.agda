@@ -18,12 +18,12 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (root; _≟ᵖ_; ix)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; approx)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Attribution using (Every; One; Reads)
 open import simultaneous.Attributed using (Attribution)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys; rel-put-pull) renaming (Every to Everyᶜ)
@@ -36,7 +36,7 @@ open import simultaneous.RootErasure using (module Erased)
 open import simultaneous.TableRel using (rel)
 open import simultaneous.TableTop using (Top; topOf; core₀)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 -- THE CUTS CORRESPOND at every depth, read off the program's
 -- elaboration.

@@ -11,18 +11,18 @@ open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (refl; trans)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; module Op; Reach; DeferT; guard; body; out; end)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-inside; inside-⊑)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Sync; Ex; ExI; atI; pastI; Placed)
 open import simultaneous.Relabel using (held-same; Same; Rows≈)
 open import simultaneous.HeldConnect using (rootOf-ext; held-ex; same-refl; rows-refl)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- The body's burst lies in the defer's.
 sync-up : ∀ {p y} zs → Sync (p ⊕ zs) y → Sync p y

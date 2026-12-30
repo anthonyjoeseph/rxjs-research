@@ -25,15 +25,15 @@ open import Relation.Nullary using (does)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
   burstEnd; outerDone; subscribed; completed)
-open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; lone; module Elaborate)
+open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.FlatSim using (tot; NoCB; park; holdₖ; hold₀; cut₀; outer₀)
 open import simultaneous.HeldComb using (outRows; past; lay; lay-in)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; Out; Input; react; onMark; begun; entered;
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; entered;
   stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; share; bump)
 
 -- An output sending no begin.

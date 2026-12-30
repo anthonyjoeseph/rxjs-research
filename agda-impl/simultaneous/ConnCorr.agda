@@ -31,7 +31,7 @@ open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; _≟ⁱ_; ix; sub; last; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-or-≻; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-inside; inside-⊑; InvAt)
@@ -41,7 +41,7 @@ open import simultaneous.Listing using (listC-ok)
 open import simultaneous.Attribution using (Live; Shown; One)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt; Corr; nl-ev)
 open import simultaneous.Horizon using (T-not; not-T)
 open import simultaneous.TableKit using (Rows; TR; M; m-ss)
@@ -65,7 +65,7 @@ open import simultaneous.ConnHangs using (home-by; meet-swap)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
 
 -- THE FIRST UNPINNED ROW OF AN INSTANT, where there is one.
 First : ∀ {X : Set} → L.List (Pos × Ev X) → Instant → Set

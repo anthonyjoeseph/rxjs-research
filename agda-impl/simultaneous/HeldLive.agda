@@ -30,7 +30,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; connected)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (hot; out; end; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Worlds using (InvAt; PinBy; _⊑_; ⊑-trans; ⊑-≼; ⊑-snoc⁺; ⊑-cmp; nest⁼; plain-ix; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺→≼; ≼-or-≻; ≼-split; ≼-refl; entered-few)
@@ -40,7 +40,7 @@ open import Relation.Nullary.Decidable using (decidable-stable)
 open import simultaneous.Horizon using (sub-between; past-sub)
 open import simultaneous.RealView using (join-end)
 open import simultaneous.LaneQueued using (module Queued)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd;
   outerDone; subscribed; completed; valuesOf)
 open import simultaneous.LaneSplit using (Ln)
@@ -59,7 +59,7 @@ open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.FlatHeld using (queue-free; bounded?)
 open import adequacy.QueuedAt using (few-nth)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; each)
+open Elaborate {C = Timeline} ending using (AIE; each)
 
 module LiveEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; op; cs; M; c; env₀; p₀₀; σ₁; σ₂; σ₃)

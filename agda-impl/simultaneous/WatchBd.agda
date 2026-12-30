@@ -27,7 +27,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; flatMap; of)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; _≼_; module TakeWhile; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 import quickcheck.Tabled as Tb
@@ -37,10 +37,10 @@ open import simultaneous.HorizonTree using (BdEnv; EnvB; Cut; bd)
 open import simultaneous.ListTR using (of2; Of2; o₀; o₁)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OfRows using (of-rows; oi)
-open import simultaneous.SObs using (lone; outerB; laneB; closeB; module Elaborate)
+open import simultaneous.SObs using (outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableRows using (part-≺)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; Input; watch; trackers; drops; fed; own; going; combined; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; Input; watch; trackers; drops; fed; own; going; combined; concatˢ)
 
 ------------------------------------------------------------------------
 -- A join's hangs, its outer's or a value's lane's

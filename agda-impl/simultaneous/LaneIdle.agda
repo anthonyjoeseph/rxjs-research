@@ -28,14 +28,14 @@ open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; of; flatMap; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; instant; _⊕_)
-open import denotation.Events using (Timeline; fresh; inside-self)
+open import denotation.Events using (Timeline; ending; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; out; end; pin; Few; _≺_; _≼_; After; shown; module Op; module Bounded; module Merge; Ended)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≼-antisym)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.Read using ([]; _∷_; Run)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Hots; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-open import simultaneous.SObs using (lone; lanePart; burstPart; module Elaborate)
+open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd; begin)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (exI-root; Held; Early; Idle; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end;
@@ -86,7 +86,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; e
 open import denotation.Position using (sub; last)
 open import denotation.EmissionSet using (shown; ended; late; _≼_; skip; Dep)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; laneˢ; undone; counted; framed; shareˢ; count; laneStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneˢ; undone; counted; framed; shareˢ; count; laneStep)
 
 -- A take of the meaning or of an approximant is the take of its source's.
 ev-take : ∀ m {Γ X} (k : X → _) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → ev m (takeWhile true k o) ρ ≡ Op.takeWhile true k (ev m o ρ)

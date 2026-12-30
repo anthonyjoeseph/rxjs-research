@@ -19,14 +19,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 import Relation.Nullary as Nl
 
 open import denotation.Position using (Pos; Label; ix; last; sub; _⊕_; _≟ᵖ_; root)
-open import denotation.Events using (Timeline; fresh; inside-self)
+open import denotation.Events using (Timeline; ending; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; enter; hot; Proper; module Op; module Scan; _≺_; _≼_)
   renaming (ended to r-ended; late to r-late; shown to r-shown; heard to r-heard)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Worlds using (InvAt; Hots; Lawful; PinBy; ok-step)
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≺-irrefl; ≺-≼-≺; ≼-trans; ≺-trans; entered-few)
 open import denotation.Laws.HotInv using (hot-func; hot-flat; hot-quiet)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (cnt; Ex)
 open import simultaneous.Shut using (r₀)
@@ -49,7 +49,7 @@ open import simultaneous.HeldBack using (ARows; EndLast; NoEnd; Tl; []ᴬ; _∷�
   at-++; at-pre; cut; end-last; mvh; nil-eq; ofVals-at; ofVals-vals; pre-split; scan-++;
   scan-noend; t-end; t-nil; tl-end; late-in; ann-src)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; Routes; count; annotate; annStep; joinStep)
+open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep)
 
 -- A RUN THE READER MEETS OF BEGINS ALONE is a prefix of the joins the
 -- first source row past the subscription sends, all below that row, with
