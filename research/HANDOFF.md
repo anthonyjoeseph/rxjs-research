@@ -91,7 +91,9 @@ at `q ⊕ [ sub g ]`, `g` the body's subscription.
 - [x] the leaf in the engine, in `adequacy` and in the IO runtime
 - [x] `quickcheck` and the TypeScript oracle: no names; the IO engine also plays the batched program
 - [x] `Readings`, `Relations`; every `open Elaborate` takes the leaf
-- [ ] `composite`
+- [ ] `composite`: edited (`Shifted`, new `Ticks`), to be checked
 - [x] the erasure: `simultaneous.Erasure` and all below it
-- [ ] the batcher
-- [ ] delete what nothing reaches, this file with it; full gate
+- [ ] the batcher: written whole (`Told`, `Heeded`, `Heard`, `BatchList`,
+  `BatchRun`, `Batches`); check in that order and fix what Agda finds
+- [x] delete what nothing reaches; `make gate-cheap` is green
+- [ ] this file deleted; full gate; PR
