@@ -12,53 +12,73 @@ open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_]; concat; length
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; map-∘; ∷-injective)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; map-∘; map-id; map-++; ∷-injective)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
 import Data.List.Relation.Unary.All.Properties as All
 open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; suc; _≤_; _<_; _≡ᵇ_; z≤n; s≤s; s≤s⁻¹)
-open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ; ≤∧≢⇒<; ≤-reflexive; +-comm; ≤-trans; n≤1+n)
+open import Data.Nat using (ℕ; suc; _⊔_; _≤_; _<_; _≡ᵇ_; z≤n; s≤s; s≤s⁻¹)
+open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ; ≤∧≢⇒<; ≤-reflexive; +-comm; ≤-trans; n≤1+n; ⊔-identityʳ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 import Data.Sum as Sum
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (of; map; takeWhile; merge)
-open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; map-out)
+open import denotation.Position using (ix; last; _⊕_; root)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; map-out; map-skip; map-pin; map-end)
 open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (seen-at; run-past-end; prefix-end; prefix-values; laneRows)
 open import simultaneous.Prefixes using (prefix-trans; prefix-ext; prefix-++; prefix-self)
-open import simultaneous.Relations using (events; Met; outs; values; values-++; Ends)
+open import simultaneous.Relations using (events; Met; outs; outs-++; values; Ends)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Beside using (left-read)
-open import composite.Chain using (module Chain; in-outs)
+open import composite.Chain using (module Chain; in-outs; ends-snoc; later; at; Over)
 open import composite.Layout using (Rows; from; onto; begins; map-laid; mapRows; takeRows; takeWhile-laid)
+open import composite.Living using (live-of)
+open import composite.Onto using (chain-over)
 open import composite.Operators using (concatᵒ; notices; machine; bufferCount; filled; buffer; tokens; Token; item; cut; stop; going; held)
-open import composite.Runs using (Finishes; timed)
+open import composite.Turns using (values-timed; finished; over-finishes)
+open import composite.Runs using (Finishes; Live; timed)
 open import composite.Shapes using (Sized)
 open import composite.Through using (ofRows; of-run; of-most; machineRows; machine-laid; lane-values)
 
 ------------------------------------------------------------------------
 -- The values of the simplest programs
 
-ofRows-values : ∀ {A : Set} i (xs : List A) → values (ofRows i xs) ≡ xs
-ofRows-values i []       = refl
-ofRows-values i (x ∷ xs) = cong (x ∷_) (ofRows-values (suc i) xs)
+-- All of them at once.
+instantly : ∀ {A : Set} → List A → List (ℕ × A)
+instantly = L.map (0 ,_)
 
-of-values : ∀ {A} (xs : List A) {rx} → Met (events (of xs)) rx → Σ (List A) λ ws → xs ≡ values rx ++ ws × (Ends rx → values rx ≡ xs)
-of-values xs {rx} m = begun (prefix-ext most)
+ofRows-timed : ∀ {A : Set} i (xs : List A) → timed (ofRows i xs) ≡ instantly xs
+ofRows-timed i []       = refl
+ofRows-timed i (x ∷ xs) = cong ((0 , x) ∷_) (ofRows-timed (suc i) xs)
+
+timed-++ : ∀ {A : Set} (rs ss : Rows A) → timed (rs ++ ss) ≡ timed rs ++ timed ss
+timed-++ rs ss = trans (cong at (outs-++ rs ss)) (map-++ _ (outs rs) (outs ss))
+
+of-timed : ∀ {A} (xs : List A) {rx} → Met (events (of xs)) rx → Σ (List (ℕ × A)) λ ws → instantly xs ≡ timed rx ++ ws × (Ends rx → timed rx ≡ instantly xs)
+of-timed xs {rx} m = begun (prefix-ext most)
   where
     most = of-most xs m
 
-    begun : (Σ _ λ ws → ofRows 0 xs ≡ rx ++ ws) → Σ _ λ ws → xs ≡ values rx ++ ws × (Ends rx → values rx ≡ xs)
-    begun (ws , eq) = values ws , trans (sym (ofRows-values 0 xs)) (trans (cong values eq) (values-++ rx ws)) ,
-      λ e → trans (cong values (prefix-end (of-run xs) most e)) (ofRows-values 0 xs)
+    begun : (Σ _ λ ws → ofRows 0 xs ≡ rx ++ ws) → Σ _ λ ws → instantly xs ≡ timed rx ++ ws × (Ends rx → timed rx ≡ instantly xs)
+    begun (ws , eq) = timed ws , trans (sym (ofRows-timed 0 xs)) (trans (cong timed eq) (timed-++ rx ws)) ,
+      λ e → trans (cong timed (prefix-end (of-run xs) most e)) (ofRows-timed 0 xs)
+
+of-values : ∀ {A} (xs : List A) {rx} → Met (events (of xs)) rx → Σ (List A) λ ws → xs ≡ values rx ++ ws × (Ends rx → values rx ≡ xs)
+of-values xs {rx} m = let (ws , eq , full) = of-timed xs m in
+  L.map proj₂ ws , trans (sym (bare xs)) (trans (cong (L.map proj₂) eq) (trans (map-++ proj₂ (timed rx) ws) (cong (_++ L.map proj₂ ws) (sym (values-timed rx))))) ,
+  λ e → trans (values-timed rx) (trans (cong (L.map proj₂) (full e)) (bare xs))
+  where
+    bare : ∀ {X : Set} (xs : List X) → L.map proj₂ (instantly xs) ≡ xs
+    bare []       = refl
+    bare (x ∷ xs) = cong (x ∷_) (bare xs)
 
 module _ {A B : Set} (f : A → B) where
   mapRows-values : ∀ {t : EmissionSet A} {c rx} → Run t c rx → values (mapRows f rx) ≡ L.map f (values rx)
@@ -102,8 +122,8 @@ module _ {A : Set} (s t : SObs [] A) where
 
   -- What a run of `concatᵒ s t` is made of.
   data Joined (rs : Rows A) : Set where
-    first : ∀ {r₁} → ¬ Ends rs → Met (events s) r₁ → values rs ≡ values r₁ → Joined rs
-    both  : ∀ {vs r₂} → Finishes s vs → Met (events t) r₂ → values rs ≡ vs ++ values r₂ → (Ends rs → Ends r₂) → Joined rs
+    first : ∀ {r₁} → ¬ Ends rs → Met (events s) r₁ → timed rs ≡ timed r₁ → Joined rs
+    both  : ∀ {vs d r₂} → Over s vs d → Met (events t) r₂ → timed rs ≡ vs ++ later d (timed r₂) → (Ends rs → Ends r₂) → Joined rs
 
   private
     f : Bool → SObs [] A
@@ -111,22 +131,30 @@ module _ {A : Set} (s t : SObs [] A) where
 
     open Chain f (of (true ∷ false ∷ []))
 
-    two : ∀ {vs bs} → vs ≡ true ∷ false ∷ [] → Parts vs bs → Σ _ λ r₂ → Σ _ λ vs₁ → Finishes s vs₁ × Met (events t) r₂ × Ends r₂ × bs ≡ vs₁ ++ values r₂
-    two refl (_∷_ {vs = vs₁} p ((r₂ , m₂ , e₂ , refl) ∷ [])) = r₂ , vs₁ , p , m₂ , e₂ , cong (vs₁ ++_) (++-identityʳ (values r₂))
+    now : ∀ {X : Set} (xs : List (ℕ × X)) → later 0 xs ≡ xs
+    now = map-id
 
-    part : ∀ {rs r bs} as a {ws} → ¬ Ends rs → true ∷ false ∷ [] ≡ (as ∷ʳ a) ++ ws → Parts as bs → Met (events (f a)) r → values rs ≡ bs ++ values r → Joined rs
-    part []               .true  n refl []                          m eq = first n m eq
-    part (.true ∷ [])     .false n refl (_∷_ {vs = vs₁} p [])       m eq = both p m (trans eq (cong (_++ _) (++-identityʳ vs₁))) (λ e → ⊥-elim (n e))
-    part (_ ∷ _ ∷ [])     _      n ()   _                           _ _
-    part (_ ∷ _ ∷ _ ∷ _)  _      n ()   _                           _ _
+    two : ∀ {vs bs u} → vs ≡ (0 , true) ∷ (0 , false) ∷ [] → Parts 0 vs bs u
+        → Σ _ λ r₂ → Σ _ λ vs₁ → Σ ℕ λ d → Over s vs₁ d × Met (events t) r₂ × Ends r₂ × bs ≡ vs₁ ++ later d (timed r₂)
+    two refl (_∷_ {vs = vs₁} {d = d} p ((r₂ , c₂ , m₂ , refl , _) ∷ [])) = _ , vs₁ , d , p , m₂ , ends-snoc r₂ ,
+      cong₂ _++_ (now vs₁) (trans (++-identityʳ _) (cong (λ z → later z (timed (r₂ ++ [ (c₂ , end) ]))) (⊔-identityʳ d)))
+
+    part : ∀ {rs r bs u t₀} as a {ws} → ¬ Ends rs → (0 , true) ∷ (0 , false) ∷ [] ≡ (as ∷ʳ (t₀ , a)) ++ ws → Parts 0 as bs u → Met (events (f a)) r
+         → timed rs ≡ bs ++ later (u ⊔ t₀) (timed r) → Joined rs
+    part []               _ n refl []                                 m eq = first n m (trans eq (now _))
+    part (_ ∷ [])         _ n refl (_∷_ {vs = vs₁} {d = d} p [])      m eq =
+      both p m (trans eq (cong₂ _++_ (trans (++-identityʳ _) (now vs₁)) (cong (λ z → later z _) (⊔-identityʳ d)))) (λ e → ⊥-elim (n e))
+    part (_ ∷ _ ∷ [])     _ n ()   _                                  _ _
+    part (_ ∷ _ ∷ _ ∷ _)  _ n ()   _                                  _ _
 
   joined : ∀ {rs} → Met (events (concatᵒ s t)) rs → Joined rs
   joined {rs} m = made (chain m)
     where
       made : Reads rs → Joined rs
-      made (none refl)                                          = first (λ ()) [] refl
-      made (within {as = as} {a} n mx vals ps mr eq)            = let (ws , all , _) = of-values _ mx in part as a n (trans all (cong (_++ ws) vals)) ps mr eq
-      made (whole mx e ps) = let (_ , _ , all) = of-values _ mx ; (_ , _ , p , m₂ , e₂ , eq) = two (all e) ps in both p m₂ eq (λ _ → e₂)
+      made (none refl)                                     = first (λ ()) [] refl
+      made (within {as = as} {t₀} {a} n mx vals ps mr eq)  = let (ws , all , _) = of-timed _ mx in part as a n (trans all (cong (_++ ws) vals)) ps mr eq
+      made (whole refl (rx , c , mx , refl , _) ps e _)    =
+        let (_ , _ , all) = of-timed _ mx ; (_ , _ , _ , p , m₂ , e₂ , eq) = two (all (ends-snoc rx)) ps in both p m₂ (trans e eq) (λ _ → e₂)
 
 ------------------------------------------------------------------------
 -- What a machine shows
@@ -169,6 +197,11 @@ module _ {S A B : Set} (f : S → A → S × List B) where
           ended e = machine-ends _ rx (subst Ends eq e) , trans (cong values eq) (machine-values z [] mx)
             where eq = prefix-end (onto (machine-laid f z s) mx) p e
 
+-- The values of one run, then of another, however late.
+after-values : ∀ {A : Set} (r₁ : Rows A) d r₂ → L.map proj₂ (timed r₁ ++ later d (timed r₂)) ≡ values r₁ ++ values r₂
+after-values r₁ d r₂ = trans (map-++ proj₂ (timed r₁) (later d (timed r₂)))
+  (cong₂ _++_ (sym (values-timed r₁)) (trans (sym (map-∘ (timed r₂))) (sym (values-timed r₂))))
+
 ------------------------------------------------------------------------
 -- The values, then the completion
 
@@ -191,10 +224,10 @@ module _ {A B : Set} (f : A → B) (w : B) (s : SObs [] A) where
       word mx ex refl (_ ∷ []) refl _ eq = all mx ex eq
 
       made : Joined (map f s) (of [ w ]) rs → Told (values rs) (Ends rs)
-      made (first n m₁ eq) = let (rx , mx , vals , _) = map-read f s m₁ in some mx n (trans eq vals)
-      made (both (r₁ , m₁ , e₁ , refl) m₂ eq ends) =
+      made (first {r₁} n m₁ eq) = let (rx , mx , vals , _) = map-read f s m₁ in some mx n (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (trans (sym (values-timed r₁)) vals)))
+      made (both {d = d} {r₂} (r₁ , c , m₁ , refl , _) m₂ eq ends) =
         let (rx , mx , vals , ex) = map-read f s m₁ ; (_ , whole , full) = of-values [ w ] m₂ in
-        word mx (ex e₁) vals _ whole (λ e → full (ends e)) eq
+        word mx (ex (ends-snoc r₁)) vals _ whole (λ e → full (ends e)) (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (after-values (r₁ ++ [ (c , end) ]) d r₂)))
 
 ------------------------------------------------------------------------
 -- What the buffers hold
@@ -266,6 +299,55 @@ bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m
             every : concat (stepped (filled n) [] (values rx)) ≡ values ry
             every = trans (cong (λ w → concat (stepped (filled n) [] w)) eq) (held-all n [] (values ry))
 
+live-map : ∀ {A B} (f : A → B) (s : SObs [] A) → Live s → Live (map f s)
+live-map f s lv T = let (ks , h) = lv T in ks , λ { (map-out x , _) → h x ; (map-skip x , _) → h x ; (map-pin x , _) → h x ; (map-end x , _) → h x }
+
+concat-finishes : ∀ {A} (s t : SObs [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
+concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
+  where
+    f : Bool → SObs [] _
+    f b = if b then s else t
+
+    two : SObs [] Bool
+    two = of (true ∷ false ∷ [])
+
+    open Chain f two using ([]; _∷_)
+
+    live : ∀ b → Live (f b)
+    live true  = lvs
+    live false = lvt
+
+    go : ∀ {vs ws} → (Σ _ λ xs → Σ ℕ λ d → Over s xs d × L.map proj₂ xs ≡ vs) → (Σ _ λ ys → Σ ℕ λ e → Over t ys e × L.map proj₂ ys ≡ ws) → Finishes (concatᵒ s t) (vs ++ ws)
+    go (xs , d , p , refl) (ys , e , q , refl) = subst (Finishes (concatᵒ s t)) same (over-finishes (concatᵒ s t) (chain-over f two (live-of _) live ((root ⊕ [ ix 0 ] , out true) ∷ (root ⊕ [ ix 1 ] , out false) ∷ [] , root ⊕ [ last ] , of-run _ , refl , refl) (p ∷ (q ∷ []))))
+      where
+        same : L.map proj₂ (later 0 xs ++ later (d ⊔ 0) ys ++ []) ≡ L.map proj₂ xs ++ L.map proj₂ ys
+        same = trans (map-++ proj₂ (later 0 xs) _) (cong₂ _++_ (sym (map-∘ xs)) (trans (cong (L.map proj₂) (++-identityʳ _)) (sym (map-∘ ys))))
+
+machine-finishes : ∀ {S A B} (f : S → A → S × List B) z (s : SObs [] A) {vs} → Finishes s vs → Finishes (machine f z s) (stepped f z vs)
+machine-finishes f z s (rs , m , e , refl) = _ , onto (machine-laid f z s) m , ended (z , []) rs e , machine-values f z [] m
+  where
+    past : ∀ {B : Set} q i (ys : List B) {rs} → Ends rs → Ends (laneRows q i ys ++ rs)
+    past q i []       e = e
+    past q i (_ ∷ ys) e = there (past q (suc i) ys e)
+
+    ended : ∀ st rx → Ends rx → Ends (machineRows f st rx)
+    ended (z , l) ((q , out a) ∷ rx) (there e)  = past q 0 (proj₂ (f z a)) (ended (f z a) rx e)
+    ended st      ((q , end) ∷ rx)   _          = here refl
+    ended st      ((q , skip) ∷ rx)  (there e)  = ended st rx e
+    ended st      ((q , pin _) ∷ rx) (there e)  = ended st rx e
+
+bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
+bufferCount-finishes n s {vs} lv fin = _ , machine-finishes (filled n) [] (notices s) (concat-finishes (map just s) (of [ nothing ]) (live-map just s lv) (live-of _) (mapped fin) (_ , of-run _ , there (here refl) , refl)) , held-all n [] vs
+  where
+    mapped : ∀ {vs} → Finishes s vs → Finishes (map just s) (L.map just vs)
+    mapped (rs , m , e , refl) = _ , onto (map-laid just s) m , ended rs e , mapRows-values just m
+      where
+        ended : ∀ rx → Ends rx → Ends (mapRows just rx)
+        ended ((_ , end) ∷ _)    _         = here refl
+        ended ((_ , out _) ∷ rx) (there e) = there (ended rx e)
+        ended ((_ , skip) ∷ rx)  (there e) = ended rx e
+        ended ((_ , pin _) ∷ rx) (there e) = ended rx e
+
 bufferCount-sizes : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
 bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
   where
@@ -317,9 +399,6 @@ module _ {A : Set} (p : A → Bool) where
           ended : Ends rs → Halted rx × values rs ≡ through p (values rx)
           ended e = takeRows-ends rx (subst Ends eq e) , trans (cong values eq) (takeRows-values mx)
             where eq = prefix-end (onto (takeWhile-laid true p s) mx) q e
-
-values-timed : ∀ {A : Set} (rs : Rows A) → values rs ≡ L.map proj₂ (timed rs)
-values-timed rs = map-∘ (outs rs)
 
 filter-map : ∀ {X : Set} {p : X → Bool} (xs : List (ℕ × X)) → L.map proj₂ (filterᵇ (λ r → p (proj₂ r)) xs) ≡ filterᵇ p (L.map proj₂ xs)
 filter-map []                       = refl

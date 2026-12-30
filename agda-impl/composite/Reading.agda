@@ -23,7 +23,7 @@ open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-split; entered-few)
 open import denotation.Laws.Worlds using (InvAt; Ok)
 open import simultaneous.Layers using (after-≺; pinby-vis)
-open import simultaneous.Relations using (Met; values; events)
+open import simultaneous.Relations using (Met; events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Runs using (heard; _⊑_)
 open import composite.Transfer using (forth; back; EvR; out; end; flip; _⁻)
@@ -124,13 +124,6 @@ module _ {A} {M : Pos → Pos → Set} (on-time : ∀ {k k′} → M k k′ → 
   same-heard : ∀ {rs rs′ : List (Pos × Ev A)} → Read just M rs rs′ → heard rs ≡ heard rs′
   same-heard []              = refl
   same-heard (keep m refl r) = cong₂ _∷_ (cong (_, _) (on-time m)) (same-heard r)
-
-same-values : ∀ {A} {M : Pos → Pos → Set} {rs rs′ : List (Pos × Ev A)} → Read just M rs rs′ → values rs ≡ values rs′
-same-values []                        = refl
-same-values (keep {e = out _} _ refl r) = cong (_ ∷_) (same-values r)
-same-values (keep {e = skip} _ refl r)  = same-values r
-same-values (keep {e = pin _} _ refl r) = same-values r
-same-values (keep {e = end} _ refl r)   = same-values r
 
 -- Matched all through, a match either way.
 module Total {A} {M : Pos → Pos → Set} {X Y : EmissionSet A}

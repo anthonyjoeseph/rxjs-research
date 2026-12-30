@@ -12,7 +12,7 @@
 module composite.Laws where
 
 open import Data.Bool using (Bool; T)
-open import Data.List using ([]; [_]; concat; replicate; foldr)
+open import Data.List using ([]; [_]; replicate; foldr)
 import Data.List as L
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
@@ -33,31 +33,20 @@ open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; window; halves; diamond;
+open import composite.Operators using (switchMap; exhaustMap; concatᵒ; repeat; window; halves; diamond;
   delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
-open import composite.Shapes using (Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
+open import composite.Shapes using (Settled; AtMost; Latest; started; Rose; kids; preorder; levelorder)
 
 ------------------------------------------------------------------------
 -- Nothing lost, nothing reordered
 
 postulate
-  bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs
-    → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
-
   window-merges : ∀ {A X} (c : SObs [] X) (s : SObs [] A) {rs} → Met (events (window (mergeᶠ nothing) id c s)) rs
     → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (timed rs) (timed rs′)
                 × (Ends rs → Ends rs′ × timed rs ≡ timed rs′)
 
   partition-merges : ∀ {A} (p : A → Bool) (s : SObs [] A) → halves p s ≈ s
-
-------------------------------------------------------------------------
--- Two programs are the same program
-
-postulate
-  concatMap-assoc : ∀ {A B C} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
-    → Live (concatMap g (concatMap f s)) → Live (concatMap (λ a → concatMap g (f a)) s)
-    → SameValues (concatMap g (concatMap f s)) (concatMap (λ a → concatMap g (f a)) s)
 
 ------------------------------------------------------------------------
 -- Glitch-freedom

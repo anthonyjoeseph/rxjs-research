@@ -34,13 +34,8 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### A program subscribed elsewhere
 
-`composite.Flatten` reads one lane back as the program subscribed there; what is open is a sequence of lanes, one after another's end. Settled by the rows of a `concatᵒ`.
-Members: `repeat-concats`, `bufferCount-finishes`, `delay-finishes`.
-
-#### Lanes nested differently
-
-`concatMap`'s left nesting subscribes its lanes earlier than its right. Settled by reading a run of either as one lane's values after another's.
-Members: `concatMap-assoc`.
+`composite.Chain` and `composite.Onto` settle a sequence of lanes that never hang; what is open is one that may, and lanes that overlap. Settled by few rows of the one from few of the other.
+Members: `repeat-concats`, `delay-finishes`.
 
 #### A source shared by its own readers
 
