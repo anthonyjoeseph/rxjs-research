@@ -23,11 +23,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 
 open import Tree using (cold)
 open import denotation.Position using (Pos; ix; last; tick; nested; _▸_; tickᴿ)
-open import denotation.Events using (Timeline; timelineAt; From; Frame; done; quiet; at; emit; stall; close; Frame∞; From∞; module Frame∞; module From∞; frames; burst; start)
+open import denotation.Events using (Timeline; seat; tape; From; Frame; done; quiet; at; emit; stall; close; Frame∞; From∞; module Frame∞; module From∞; frames; burst; start)
 open import denotation.EmissionSet using (EmissionSet; out; skip; end; _≺_; InE; at-out; at-skip; at-end; on-out; on-skip)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺→≼; ≺-≼-≺)
-open import denotation.Laws.Worlds using (Ok; Hots; InvAt; Real; RealR)
+open import denotation.Laws.Worlds using (Ok; Hots; InvAt; Real; RealR; real-seat)
 open import denotation.Laws.ColdInv using (slot; burst-lb; cold-reach; next-real)
 open import operation.PureObservable using (module Machine; Tape; play; ending; opening; rest) renaming (over to tapeOver)
 open Machine using (Scope; coldS)
@@ -80,20 +80,22 @@ settle-cold {C = C} tk m to′ from′ ow =
 
 cold-sync : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} (x : Timeline A) q (ok : Ok (Hots (full sc)) q) (ad : Adm sc) → Owes C q
           → ∀ {E} → pendRows (full sc) (cold x) q ≈ E → Within Rg sc q (pendRows (full sc) (cold x) q)
-          → Sync sc Rg C (coldS true (opening q (timelineAt x q))) E
-cold-sync {sc = sc} {Rg} {C} x q ok ad ow eq wi = settle-cold (open-ticked q m (proj₁ ok)) eq to′ from′ owr
+          → Sync sc Rg C (coldS true (opening (seat x q) (tape x))) E
+cold-sync {sc = sc} {Rg} {C} x q ok ad ow eq wi = settle-cold (open-ticked u m ru) eq to′ from′ owr
   where
     open Entry sc (cold x) q ok ad
 
-    m = timelineAt x q
+    m = tape x
+    u = seat x q
+    ru = real-seat x q (proj₁ ok)
 
-    to′ : ∀ {r e} → S r e → InE (tapeE (opening q m)) r e
-    to′ y = subst (λ ev → InE ev _ _) (sym (open-tape q m)) (proj₁ y)
+    to′ : ∀ {r e} → S r e → InE (tapeE (opening u m)) r e
+    to′ y = subst (λ ev → InE ev _ _) (sym (open-tape u m)) (proj₁ y)
 
-    from′ : ∀ {r e} → InE (tapeE (opening q m)) r e → S r e
-    from′ y = let y′ = subst (λ ev → InE ev _ _) (open-tape q m) y in y′ , cold-reach q m (proj₁ ok) y′
+    from′ : ∀ {r e} → InE (tapeE (opening u m)) r e → S r e
+    from′ y = let y′ = subst (λ ev → InE ev _ _) (open-tape u m) y in y′ , cold-reach u m ru y′
 
-    owr : ∀ {r e} → InE (tapeE (opening q m)) r e → Owes C r × Rg r
+    owr : ∀ {r e} → InE (tapeE (opening u m)) r e → Owes C r × Rg r
     owr y = owed {C = C} ow (from′ y) , proj₂ wi (InvAt.world Io (from′ y)) (λ y₁ pl w le → InvAt.under Io y₁ (from′ y) pl w le)
 
 ------------------------------------------------------------------------

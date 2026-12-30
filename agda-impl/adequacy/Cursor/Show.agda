@@ -19,7 +19,7 @@ open import Relation.Nullary using (¬_; yes) renaming (no to nay)
 open import Data.Nat using (_<_)
 open import Data.Nat.Properties using (<-cmp)
 open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
-open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; inside; _<ᵖ_; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; shut; last; inside; _<ᵖ_; _⊕_)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 
 open import Tree using (Obs)
@@ -208,6 +208,7 @@ hot-past {r = r} {c} dj hc a with ≼-or-≻ (r ⊕ [ ix 2 ]) c
 ...   | ix i ∷ zs , refl = λ _ → dj hc (step here plain-ix) (⊑-inside {r ⊕ [ ix i ]} (zs , sym (⊕-assoc r [ ix i ] zs)))
 ...   | last ∷ zs , refl = λ _ → dj hc (step here plain-last) (⊑-inside {r ⊕ [ last ]} (zs , sym (⊕-assoc r [ last ] zs)))
 ...   | sub l ∷ zs , refl = λ _ → ≺-absurd {r ⊕ (sub l ∷ zs)} {r ⊕ [ ix 2 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] zs refl))
+...   | shut n l ∷ zs , refl = λ _ → ≺-absurd {r ⊕ (shut n l ∷ zs)} {r ⊕ [ ix 2 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] zs refl))
 
 -- A hot past an isle's first slot, read by a cursor within the call: past
 -- all it has reached, and owed there, since the hot is not the next slot.

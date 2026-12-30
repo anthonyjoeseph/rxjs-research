@@ -20,38 +20,45 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; Later)
 open import denotation.Position using (Label; ix; last; tick; root; nested; fired; _▸_; _⊕_)
-open import denotation.Events using (timelineAt; done; quiet; at)
+open import denotation.Events using (Timeline; fixed; seat; tape; done; quiet; at)
+import denotation.Events as Events
 open import denotation.Simultaneity using (effect-tick)
 open import operation.PureObservable using (PureObs; module Machine; play; ending; over)
 open Machine using (Ctx; inBody; St; pend; coldS; ofS; mapS; scanS; cutS; takeS; flatS; connS; joinS; cs; attAt; free;
                     closedUp; scopeOf; subscribing; absorbed; begin)
-open import adequacy.Apart.Cone using (Cone; tag; cone-trans; cone-up) renaming (pre to under)
-open import adequacy.Apart.Region using (cn; tl; pt; bk; cl; Sub; sub-refl; sub-down; sub-pt; sub-bk; sub-cl; f-tl; self)
-open import adequacy.Apart.Kit using (W; AS; stay; quit; grow; cl-pt; cl-cn; sub-child; sub-vals; base-in)
+open import adequacy.Apart.Cone using (Cone; tag; ends; cone-trans; cone-up) renaming (pre to under)
+open import adequacy.Apart.Region using (cn; tl; pt; bk; cl; Sub; sub-refl; sub-down; sub-pt; sub-bk; sub-in; f-tl; self)
+open import adequacy.Apart.Kit using (W; AS; stay; quit; grow; cl-pt; cl-cn; sub-child; sub-vals; child-in; vals-in; base-in)
 
--- A timer cascade a cold subscribed at `p` fires, under `p`.
-sub-cascade : ∀ {p} T → tick (p ⊕ [ last ]) < T
-            → Sub (tl (fired T (p ⊕ [ last ])) 0) (cl p)
-sub-cascade {p = p} T lt = sub-cl (f-tl _ _) (λ y iy → inc (base-in {fired T (p ⊕ [ last ])} iy)) (λ iy → out (base-in {fired T (p ⊕ [ last ])} iy))
+-- A timer cascade a cold playing from `q` fires, under the run.
+cascade-in : ∀ {p q} → Cone p q → ∀ t → Sub (tl (fired (tick q + suc t) (q ⊕ [ last ])) 0) (cl p)
+cascade-in {q = q} pq t = sub-in (f-tl _ _) pq (λ y iy → inc (base-in {fired T e} iy)) (λ iy → out (base-in {fired T e} iy))
   where
-    e = p ⊕ [ last ]
-    inc : ∀ {y} → (Σ Label λ l → Σ (List Label) λ ls → Cone (fired T e ▸ l ⊕ ls) y) → Cone p y
+    T = tick q + suc t
+    e = q ⊕ [ last ]
+    lt : tick e < T
+    lt = subst (_< T) (sym (effect-tick q [ last ])) (m<m+n (tick q) (s≤s z≤n))
+    inc : ∀ {y} → (Σ Label λ l → Σ (List Label) λ ls → Cone (fired T e ▸ l ⊕ ls) y) → Cone q y
     inc (l , ls , c) = cone-trans (tag ls lt (under [ last ])) c
-    out : (Σ Label λ l → Σ (List Label) λ ls → Cone (fired T e ▸ l ⊕ ls) p) → ⊥
+    out : (Σ Label λ l → Σ (List Label) λ ls → Cone (fired T e ▸ l ⊕ ls) q) → ⊥
     out (l , ls , c) = cone-up last [] (cone-trans (tag ls lt (self e)) c)
+
+-- A leaf's seat lies under its subscription.
+seat-cone : ∀ {A} (x : Timeline A) p → Cone p (seat x p)
+seat-cone (fixed _)  p = self p
+seat-cone (Events.ending _) p = ends [] (self p)
 
 module _ {R : Set} where
   begin-ap : ∀ {Γ A} (c : Ctx R Γ A) (o : PureObs Γ A) p → W c (pend o p) [ cl p ] → AS (begin c o p)
-  begin-ap c (cold x) p h with timelineAt x p
-  ... | done = grow c {t = pend (cold x) p} {t′ = coldS true (ending (p ⊕ [ last ]))} p [] [ cn (p ⊕ [ last ]) ] [] [] ↭-refl ↭-refl
-                 (sub-child last ∷ []) ([] ∷ []) h
-  ... | quiet = quit c {t = pend (cold x) p} {t′ = coldS true over} ⊆-refl h
-  ... | at zero _ b = grow c {t = pend (cold x) p} {t′ = coldS true (play (tick p) (nested p) 0 0 b)} p [] [ tl (nested p) 0 ] [] [] ↭-refl ↭-refl
-                        (sub-vals 0 ∷ []) ([] ∷ []) h
-  ... | at (suc t) le b =
-    grow c {t = pend (cold x) p} {t′ = coldS true (play (tick p) (fired (tick p + suc t) (p ⊕ [ last ])) 0 (suc t) b)} p []
-      [ tl (fired (tick p + suc t) (p ⊕ [ last ])) 0 ] [] [] ↭-refl ↭-refl
-      (sub-cascade (tick p + suc t) (subst (_< tick p + suc t) (sym (effect-tick p [ last ])) (m<m+n (tick p) (s≤s z≤n))) ∷ []) ([] ∷ []) h
+  begin-ap c (cold x) p h with seat x p | seat-cone x p | tape x
+  ... | q | pq | done = grow c {t = pend (cold x) p} {t′ = coldS true (ending (q ⊕ [ last ]))} p [] [ cn (q ⊕ [ last ]) ] [] [] ↭-refl ↭-refl
+                 (child-in pq last ∷ []) ([] ∷ []) h
+  ... | q | pq | quiet = quit c {t = pend (cold x) p} {t′ = coldS true over} ⊆-refl h
+  ... | q | pq | at zero _ b = grow c {t = pend (cold x) p} {t′ = coldS true (play (tick q) (nested q) 0 0 b)} p [] [ tl (nested q) 0 ] [] [] ↭-refl ↭-refl
+                        (vals-in pq 0 ∷ []) ([] ∷ []) h
+  ... | q | pq | at (suc t) le b =
+    grow c {t = pend (cold x) p} {t′ = coldS true (play (tick q) (fired (tick q + suc t) (q ⊕ [ last ])) 0 (suc t) b)} p []
+      [ tl (fired (tick q + suc t) (q ⊕ [ last ])) 0 ] [] [] ↭-refl ↭-refl (cascade-in pq t ∷ []) ([] ∷ []) h
   begin-ap c empty p h =
     grow c {t = pend empty p} {t′ = ofS 0 p []} p [] [ cn (p ⊕ [ last ]) ] [] [] ↭-refl ↭-refl (sub-child last ∷ []) ([] ∷ []) h
   begin-ap c (of []) p h =

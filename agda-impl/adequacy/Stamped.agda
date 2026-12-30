@@ -26,15 +26,19 @@ open import Level using (Lift; lift) renaming (suc to lsuc; zero to lzero)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer)
+open import Data.Bool.Properties using (T-≡)
+open import Function using (Equivalence)
 open import denotation.Position using (Pos; ix; last; tick; _<ᵖ_; _⊕_; _∙_; cascade; Root; nested; fired; _▸_; tickᴿ; _<ˡ_) renaming (sub to subᴱ)
 open import denotation.Simultaneity using (earlier-tick; step-tick)
-open import denotation.Events using (<ᵖ-below; <ᵖ-ix; <ᵖ-▸; <ᵖ-asym; From; From∞; done; quiet; at; emit; stall; close; timelineAt)
+open import denotation.Events using (<ᵖ-below; <ᵖ-ix; <ᵖ-▸; <ᵖ-asym; From; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; seat; tape)
+import denotation.Events as Events
 open import operation.PureObservable using (PureObs; module Machine; module Driver; opening; due; Tape; rest; play; ending) renaming (over to overT)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; Mode; Att; attAt; attached; Owe; free; cpAt; cutAt; overAt; Ev; nx; cp; Conf; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising;
                     unsub; cut; killAll; unsubIf; off; offL; offIf; feed; feedL; queued; inbox; same?; rise; run; begin; start; dequeue; admit; ended; shutAt; closed; closedUp; alive; settle;
                     search; found; Stepped; moved; starting; turn; quiet; Poke; gone; leaf; own; leafM; joinM)
-open import operation.Key using (Key; _<ᴷ_; at-<ᴷ) renaming (at to atᴷ)
+open import denotation.Laws.Worlds using (shut-after)
+open import operation.Key using (Key; _<ᴷ_; <ᴷ-trans; at-<ᴷ) renaming (at to atᴷ)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-least; found-plug)
 open import adequacy.Path using (Path; []; tau; val)
 
@@ -565,7 +569,7 @@ module _ {R : Set} where
   took-silent (moved k [] _)               (lift h) refl = h
   took-silent (moved k ((p , nx a) ∷ _) _) _ ()
   took-silent (moved k ((p , cp) ∷ _) _)   _ ()
-  took-silent (starting x p k) f refl = f _ (opening-ok p (timelineAt x p))
+  took-silent (starting x p k) f refl = f _ (opening-ok (seat x p) (tape x))
   took-silent (turn pk) h e = played-ok pk h e
   took-silent quiet _ ()
 
@@ -623,6 +627,14 @@ open-ahead q (at zero _ b) refl = trans (at-<ᴷ q _) (<ᵖ-below q [])
 open-ahead q done refl = trans (at-<ᴷ q _) (<ᵖ-below q [])
 open-ahead q quiet ()
 open-ahead q (at (suc t′) _ b) refl = trans (at-<ᴷ q _) (earlier-tick q (q ⊕ [ last ]) _ _ (m<m+n (tick q) (s≤s z≤n)))
+
+-- … from its seat, whether its subscription or that instant's end.
+seat-ahead : ∀ {A} (x : Timeline A) q {κ} → due (opening (seat x q) (tape x)) ≡ just κ → atᴷ q <ᴷ κ ≡ true
+seat-ahead (fixed m)         q d = open-ahead q m d
+seat-ahead (Events.ending a) q {κ} d =
+  <ᴷ-trans (atᴷ q) (atᴷ e) κ (trans (at-<ᴷ q e) (Equivalence.to T-≡ (shut-after q)))
+    (open-ahead e (tape (Events.ending a)) d)
+  where e = seat (Events.ending a) q
 
 -- A SUBSCRIBING RUN IS AT ITS SUBSCRIPTION: every conf a run reaches
 -- subscribing has a pending subscription in focus, owed where the run is.

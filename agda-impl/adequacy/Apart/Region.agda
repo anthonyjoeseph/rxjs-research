@@ -23,7 +23,7 @@ open import denotation.Position using (Pos; ix; last; _<ᵖ_; _⊕_; Root; _▸_
 open import denotation.Events using (<ᵖ-below; <ᵖ-irrefl; <ᵖ-split; <ᵖ-trans)
 open import operation.Key using (Key; at; after; _<ᴷ_; at-<ᴷ; <ᴷ-trans; ≮ᴷ-trans; clash; after-past; <ᴷ-asym; at-after₀; after-in)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
-open import adequacy.Apart.Cone using (Cone; pre; cone-trans; cone-up; cone-low; cone-past)
+open import adequacy.Apart.Cone using (Cone; pre; cone-trans; cone-up; cone-low; cone-ge; cone-past)
 
 ------------------------------------------------------------------------
 -- Keys
@@ -185,6 +185,16 @@ sub-cl {x} {p} fx inc op B nb (_ , fb) with kind B nb
                 , dis-in {B} {x} fx (λ y iB ix → proj₂ (far-out fB fb y iB) (inc y ix))
 ... | is-pt y refl = out-sub fx inc op (proj₂ fb) , dis-in fx (λ _ ())
 ... | is-bk j refl = low-in fx (λ y ix → cone-low j fb (inc y ix)) , dis-in fx (λ _ ())
+
+-- … wherever under the run it lies.
+sub-in : ∀ {x p q} → Fut x → Cone p q → (∀ y → In x y → Cone q y) → (In x q → ⊥) → Sub x (cl p)
+sub-in {x} {p} {q} fx pq inc op = sub-cl fx (λ y ix → cone-trans pq (inc y ix)) (out-not fx held)
+  where
+    held : In x p → ⊥
+    held ip with cone-ge pq | cone-ge (inc p ip)
+    ... | inj₂ refl | _         = op ip
+    ... | inj₁ _    | inj₂ refl = op ip
+    ... | inj₁ pq   | inj₁ qp   = clash (<ᵖ-trans p q p pq qp) (<ᵖ-irrefl p)
 
 -- An after inside the run's subtree.
 sub-pt : ∀ {y p} → Cone p y → Sub (pt y) (cl p)
