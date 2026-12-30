@@ -5,29 +5,24 @@
 module simultaneous.OfRows where
 
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
-open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length; lookup)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Nat.Properties using (+-suc; +-identityʳ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Unit using (tt)
-open import Function using (_⇔_; mk⇔; Equivalence)
+open import Data.Product using (_,_)
+open import Function using (_⇔_; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
-open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; of)
+open import Tree using (of)
 open import denotation.Position using (Pos; ix; last; _⊕_)
-open import denotation.Events using (Timeline; ofᴱ)
-open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺→≼)
+open import denotation.Events using (ofᴱ)
+open import denotation.EmissionSet using (Ev; out; end)
 import quickcheck.Tabled as Tb
-open import simultaneous.Listing using (listC; of-is; UncutEnv; walkN)
-open import simultaneous.ListTR using (laneD; ent; tr-at; at-tr)
+open import simultaneous.Listing using (listC; of-is; walkN)
+open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TableRows using (part-≺)
 
 ------------------------------------------------------------------------
 -- An `of`
