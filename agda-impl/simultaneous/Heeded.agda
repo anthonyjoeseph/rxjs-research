@@ -122,6 +122,12 @@ module _ {A : Set} where
     l-over : LaneR s (emit begin) (shutAt (up-lane s) ⊕ [ ix 0 ]) over
     l-beg  : LaneR s (emit begin) (low-lane s ⊕ [ ix 0 ]) (emit begin)
 
+  -- It shows it in its instant.
+  lane-by : ∀ s {r k r′} → LaneR s r k r′ → By s k
+  lane-by s l-self = by-ext s [ ix 0 ]
+  lane-by s l-over = shut-by s (ix 0)
+  lane-by s l-beg  = low-by s (ix 0)
+
   lane-out : ∀ r s {k r′} → enter (fH r) s k (out r′) → LaneR s r k r′
   lane-out (emit (value a)) s (at-out , _) = l-self
   lane-out (emit (value a)) s (on-out () , _)
@@ -195,10 +201,14 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   -- What is heeded.
   data HRow : Pos → Read A → Set where
     h-val  : ∀ {q a} → X q (out (value a)) → HRow (rq q) (emit (value a))
-    h-beg  : ∀ {q k} → X q (out begin) → HRow k (emit begin)
+    h-beg  : ∀ {q k} → X q (out begin) → By q k → HRow k (emit begin)
     h-over : ∀ {q} → X q (out begin) → HRow (oq q) over
     h-frm  : HRow qh over
     h-done : ∀ {c} → X c end → HRow (dq c) done
+
+  -- The lane of a row told runs in that row's instant.
+  in-lane : ∀ q {r k r′} → LaneR (tq q ⊕ [ ix 1 ]) r k r′ → By q k
+  in-lane q {k = k} l = by-trans {q} {tq q ⊕ [ ix 1 ]} {k} (by-trans {q} {tq q} {tq q ⊕ [ ix 1 ]} (by-ext q [ sub g ]) (by-ext (tq q) [ ix 1 ])) (lane-by (tq q ⊕ [ ix 1 ]) l)
 
   h-out : ∀ {k r} → H k (out r) → HRow k r
   h-out x with merge-out fH told₀ root x
@@ -209,10 +219,10 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   ...     | l-self = h-done y
   h-out x | _ , r , ox , l , _ | o-emit {v = value a} y with lane-out r _ l
   ...     | l-self = h-val y
-  h-out x | _ , r , ox , l , _ | o-emit {v = begin} y with lane-out r _ l
-  ...     | l-self = h-beg y
+  h-out x | _ , r , ox , l , _ | o-emit {q} {v = begin} y with lane-out r _ l
+  ...     | l-self = h-beg y (in-lane q l-self)
   ...     | l-over = h-over y
-  ...     | l-beg  = h-beg y
+  ...     | l-beg  = h-beg y (in-lane q l-beg)
 
   -- Below an earlier step comes before the burst's end.
   before-last : ∀ m zs → ((m ⊕ [ ix 0 ]) ⊕ zs) ≺ (m ⊕ [ last ])
@@ -274,7 +284,7 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   -- WHAT IS READ.
   data RRow : Pos → Ev (Read A) → Set where
     r-val  : ∀ {q a} → X q (out (value a)) → RRow (rq q) (out (emit (value a)))
-    r-beg  : ∀ {q k} → X q (out begin) → RRow k (out (emit begin))
+    r-beg  : ∀ {q k} → X q (out begin) → By q k → RRow k (out (emit begin))
     r-over : ∀ {q} → X q (out begin) → RRow (oq q) (out over)
     r-frm  : RRow qh (out over)
     r-done : ∀ {c} → X c end → RRow (dq c ⊕ [ ix 0 ]) (out done)
@@ -285,7 +295,7 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     where
       go : ∀ {k r} → T (going r) → HRow k r → RRow k (out r)
       go _ (h-val y)  = r-val y
-      go _ (h-beg y)  = r-beg y
+      go _ (h-beg y by) = r-beg y by
       go _ (h-over y) = r-over y
       go _ h-frm      = r-frm
       go () (h-done _)

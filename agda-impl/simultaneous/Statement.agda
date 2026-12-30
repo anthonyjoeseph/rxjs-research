@@ -5,9 +5,8 @@
 -- batched run, each batch stamped with the instant it leaves in, is the
 -- spec's grouping of the plain run, each value stamped with the instant
 -- it leaves in.  The stamps are the denotation's own
--- (`simultaneous.Relations`): no program can read one, and the
--- elaboration's names appear nowhere, so the batcher is held to a
--- property of stamps it never sees.
+-- (`simultaneous.Relations`): no program can read one, so the batcher is
+-- held to a property of stamps it never sees.
 --
 -- WHAT ONE EQUATION CLOSES.  Elaborating every program to `empty` fails
 -- it: the grouping is not empty.  Stamping every emit alike fails it:
@@ -46,8 +45,7 @@ open import denotation.EmissionSet using (EmissionSet)
 open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
-open import simultaneous.Batcher using (batcher-ends)
-open import simultaneous.Holding using (batches)
+open import simultaneous.Batches using (batches; batcher-ends)
 open import simultaneous.Erasure using (erases)
 
 ------------------------------------------------------------------------

@@ -1,9 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE BATCHER'S ROWS, UNDER THE RUN'S: an `each` over a `scan`, every
--- row of it hangs under a row of the elaborated run, every row of the run
--- with few before it has one of its own, and a batch is what the scan's
--- step released at the emit met there.
+-- THE BATCHER'S ROWS, UNDER WHAT IT READS: an `each` over a `scan`, every
+-- row of it hangs under a row read, and every row read with few before it
+-- has one of its own.
 module simultaneous.BatchRows where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -34,7 +33,6 @@ open import adequacy.SubOne using (acc-at)
 open import simultaneous.Relations using (Met; values; Ends)
 open import simultaneous.CutLimit using (listed)
 open import simultaneous.Layers using (at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
-open import simultaneous.TopRows using (scan-row)
 
 ------------------------------------------------------------------------
 -- A scan's row, back to the run it steps over
@@ -45,6 +43,23 @@ scan-src f z s (Scan.sval ac , _)  = _ , proj₂ (acc-at ac)
 scan-src f z s (Scan.sstep x , _)  = _ , x
 scan-src f z s (Scan.spin x , _)   = _ , x
 scan-src f z s (Scan.send x , _)   = _ , x
+
+-- Each value a run meets, the fold meets stepped.
+scanned : ∀ {A B : Set} (f : B → A → B) {t : EmissionSet A} {c rx q a} b → Run t c rx → (q , out a) ∈ rx
+        → Σ B λ b′ → (q , out (f b′ a)) ∈ scanRows f b rx
+scanned f b (_ ∷ _) (here refl) = b , here refl
+scanned f b (_∷_ {e = out a₁} _ run) (there m) with scanned f (f b a₁) run m
+... | b′ , m′ = b′ , there m′
+scanned f b (_∷_ {e = end} (((x , _) , _) , _) run) (there m) with run-past-end x run
+scanned f b (_∷_ {e = end} (((x , _) , _) , _) run) (there ()) | refl
+scanned f b (_∷_ {e = skip}  (_ , () , _) _) (there _)
+scanned f b (_∷_ {e = pin _} (_ , () , _) _) (there _)
+
+scan-row : ∀ {A B : Set} (f : B → A → B) z (s : Obs Timeline [] A) {q a} → at s q (out a) → Σ B λ b → at (scan f z s) q (out (f b a))
+scan-row f z s x with reach s (simulated s) []ʳ (seen-at s x tt) tt tt
+... | rs , m with ScanLayer.in-go f z (⟦ s ⟧ []ᴬ) root (at-func s) ScanLayer.none m
+...   | sc , run , _ , _ , refl with scanned f z m (∈-++⁺ʳ rs (here refl))
+...     | b , i = b , proj₁ (run-row run i)
 
 -- A row of the source is a row of the scan.
 scan-has : ∀ {A B : Set} (f : B → A → B) z (s : Obs Timeline [] A) {q e} → at s q e → Σ (Ev B) (at (scan f z s) q)
@@ -57,41 +72,10 @@ scan-has f z s {e = pin _} x = _ , ScanLayer.toSc f z (⟦ s ⟧ []ᴬ) root (at
 scan-few : ∀ {A B : Set} (f : B → A → B) z (s : Obs Timeline [] A) {q} → Few (at s) q → Few (at (scan f z s)) q
 scan-few f z s (ks , h) = ks , λ x lt → h (proj₂ (scan-src f z s x)) lt
 
--- The scan's last value is its source's, folded in.
-scan-snoc : ∀ {A B : Set} (f : B → A → B) {t : EmissionSet A} {c} b rx ys {q v} → Run t c rx → scanRows f b rx ≡ ys ++ [ (q , out v) ]
-          → Σ _ λ rx₀ → Σ A λ a → rx ≡ rx₀ ++ [ (q , out a) ] × v ≡ f (L.foldl f b (values rx₀)) a
-scan-snoc f b [] ys _ eq = ⊥-elim (snoc≢[] ys _ (sym eq))
-scan-snoc f b ((q , out a) ∷ []) [] _ refl = [] , a , refl , refl
-scan-snoc f b ((q , out a) ∷ (q′ , out a′) ∷ rx) [] _ ()
-scan-snoc f b ((q , out a) ∷ (q′ , end) ∷ rx) [] _ ()
-scan-snoc f b ((q , out a) ∷ (q′ , skip) ∷ rx) [] (_ ∷ (_ , () , _) ∷ _) _
-scan-snoc f b ((q , out a) ∷ (q′ , pin _) ∷ rx) [] (_ ∷ (_ , () , _) ∷ _) _
-scan-snoc f b ((q , out a) ∷ rx) (y ∷ ys) (_ ∷ run) eq with scan-snoc f (f b a) rx ys run (∷-injectiveʳ eq)
-... | rx₀ , a′ , refl , e = (q , out a) ∷ rx₀ , a′ , refl , e
-scan-snoc f b ((q , end) ∷ rx) [] _ ()
-scan-snoc f b ((q , end) ∷ rx) (y ∷ ys) _ eq = ⊥-elim (snoc≢[] ys _ (sym (∷-injectiveʳ eq)))
-scan-snoc f b ((q , skip) ∷ rx) _ ((_ , () , _) ∷ _) _
-scan-snoc f b ((q , pin _) ∷ rx) _ ((_ , () , _) ∷ _) _
-
--- A SCAN'S VALUE, BY THE RUN UP TO IT: its source met to that row, not
--- ended before it, the value the fold of what was met.
-scan-met : ∀ {A B : Set} (f : B → A → B) z (s : Obs Timeline [] A) {q v} → at (scan f z s) q (out v)
-         → Σ _ λ rx → Σ A λ a → Met (at s) (rx ++ [ (q , out a) ]) × v ≡ f (L.foldl f z (values rx)) a × (∀ {c} → (c , end) ∈ rx → ⊥)
-scan-met f z s {q} y with reach (scan f z s) (simulated (scan f z s)) []ʳ (seen-at (scan f z s) y tt) tt tt
-... | rs , m with ScanLayer.out-go f z (⟦ s ⟧ []ᴬ) root (at-func s) ScanLayer.none m
-...   | rx , run , _ , _ , eq with scan-snoc f z rx rs run (sym eq)
-...     | rx₀ , a , refl , e = rx₀ , a , run , e , λ {c} i →
-  vis-end-at s (proj₁ (run-row run (∈-++⁺ʳ rx₀ (here refl)))) tt (proj₁ (run-row run (∈-++⁺ˡ i))) (before-last rx₀ run i)
-
 ------------------------------------------------------------------------
 -- An each's rows, under its source's
 
--- A lane's row carries one of its list.
-of-mem : ∀ {Y : Set} p i (xs : List Y) {k b} → InE (ofᴱ p i xs) k (out b) → b ∈ xs
-of-mem p i []       ()
-of-mem p i (x ∷ xs) at-out     = here refl
-of-mem p i (x ∷ xs) (on-out y) = there (of-mem p (suc i) xs y)
-
+-- A run that ends has its end among its rows.
 ends-row : ∀ {A : Set} (rs : List (Pos × Ev A)) → Ends rs → Σ Pos λ c → (c , end) ∈ rs
 ends-row ((c , _) ∷ _) (here refl) = c , here refl
 ends-row (_ ∷ rs)      (there i) with ends-row rs i
@@ -127,11 +111,6 @@ module EachRows {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   home (M.rend () _ _ , _)
   home (M.rpass () _ _ , _)
   home (M.rhand () _ , _)
-
-  -- A value of the each is one of the list at its source row.
-  home-val : ∀ {k b} → E k (out b) → Σ Pos λ q → Σ X λ a → S q (out a) × b ∈ f a × Under q k
-  home-val y with vis y tt
-  ... | q , vlane {a = a} x z = q , a , x , of-mem (ln q) 0 (f a) z , on-lane {q} {a} z
 
   ----------------------------------------------------------------------
   -- A source row's own
