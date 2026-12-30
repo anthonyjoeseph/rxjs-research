@@ -138,7 +138,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- assembly over every lane, a lane running as its run says.
   module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 

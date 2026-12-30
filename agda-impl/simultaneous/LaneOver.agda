@@ -17,29 +17,25 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; ending)
+open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonTree using (bd)
-open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableDen using (Admits; Aligned; dbd)
 open import simultaneous.TableEnv using (EnvR; World; Out; lw; lw*; maps)
 open import simultaneous.TableFair using (BdFair; Fair; LinkedOn)
-open import simultaneous.TablePos using (asRoot; Ren; ⊑-⊕ˡ)
+open import simultaneous.TablePos using (asRoot; Ren)
 open import simultaneous.RowOut using (row-out)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
-
-open Elaborate {C = Timeline} ending using ()
 
 module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -58,9 +54,8 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     lane-val : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
     lane-val N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
 
-    val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ laneX (st* N q)
-    val*-⊑-lane N {q} xo = subst (λ w → val* N q ⊑ laneX w) (sym (lane-val N xo))
-      (⊑-trans (⊑-snoc⁺ (val* N q)) (⊑-⊕ˡ (val* N q ⊕ [ ix 1 ]) (ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]))))
+    val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ st* N q
+    val*-⊑-lane N {q} xo = subst (val* N q ⊑_) (sym (lane-val N xo)) (⊑-snoc⁺ (val* N q))
 
     -- THE SOURCE'S BOUNDARY'S PAIR, as the source's record has it.
     OBd : ℕ → Pos → Pos → Set₁
@@ -73,7 +68,7 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → oM N q (out a) → LFair N q asRoot z z*
     bd-lane N {z} {z*} {q} bf xo =
       subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRoot z z*) (lx-eq N xo)
-        (BdFair.below bf (_ , xo , tt , nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))
+        (BdFair.below bf (_ , xo , tt , nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) LS)
 
     -- NO MARK OF THE SOURCE'S LIES IN A LANE'S WORLD.
     mark-out : ∀ {N z q a} → Mark (BdO N) z → oM N q (out a) → ¬ World ρ N (q ⊕ [ ix 1 ]) z

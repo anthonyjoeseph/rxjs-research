@@ -13,7 +13,7 @@ open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
@@ -21,32 +21,36 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Position using (Pos; ix; sub; shut; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; Ev; pin; _≺_; _≼_; out; skip; end; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; inW; module InvAt)
-open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺→≼; ≼-split; ≼-or-≻)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; W⁼; Hots; inW; module InvAt;
+  shape; sh-root; sh-plain; sh-sub; sh-timer; sh-told; same-sub; plain-sub; step≢root; top; world-after; world-after⁼)
+open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺-irrefl; ≺→≼; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (sub-between)
 open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; _∪²_)
 open import simultaneous.TablePos using (Mode; asRow; asPut; Ren; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; ord-ext; Ahead)
 open import simultaneous.PosDown using (walk₂)
-open import simultaneous.TableDen using (Admits; Aligned; dlist; tab-at; w-mono⁼)
+open import simultaneous.TableDen using (Admits; Aligned; admits-at; den; dlist; tab-at; w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; Fair; BdFair)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; at-hot)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
-open import simultaneous.TableFlat using (module Flat)
+open import simultaneous.TableFlat using (corr-end; module Flat)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 open import simultaneous.JoinGenFair using (module JoinGenFair)
 open import simultaneous.SrcSeen using (EndSees; SrcShown)
 
--- A read under a source's image, and a lane's end's: the first ends at
--- the read where the image is no value's, the second never does.
+open Elaborate {C = Timeline} ending using (elab)
+
+-- A read under a source's image ends at the read where the image is no
+-- value's.
 src-read : ∀ b w {m c} → w ⊕ˡ (if b then sub c ∷ ix 0 ∷ [] else sub c ∷ []) ≡ m ⊕ [ sub c ] → m ≡ w
 src-read true  w {m} {c} eq = ⊥-elim (no (⊕-injʳ (w ⊕ [ sub c ]) m eq))
   where
@@ -54,10 +58,16 @@ src-read true  w {m} {c} eq = ⊥-elim (no (⊕-injʳ (w ⊕ [ sub c ]) m eq))
     no ()
 src-read false w {m} eq = sym (⊕-injˡ w m eq)
 
-end-read : ∀ b w {m c r} → b ≡ true → w ⊕ˡ (if b then sub r ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub r ∷ []) ≡ m ⊕ [ sub c ] → ⊥
-end-read true w {m} {c} {r} _ eq = no (⊕-injʳ (w ⊕ˡ (sub r ∷ ix 1 ∷ ix 0 ∷ [])) m eq)
+-- A read of `c` in a world has `c` in it.
+sub-in : ∀ {H : Pos → Set} {a m c} → W⁼ H a (m ⊕ [ sub c ]) → a ≡ m ⊕ [ sub c ] ⊎ W⁼ H a c
+sub-in {H} {a} {m} {c} v with shape v
+... | sh-root eq         = inj₁ (sym eq)
+... | sh-plain {x} _ pl eq = ⊥-elim (plain-sub pl (sym (⊕-injʳ m x eq)))
+... | sh-sub {x} u eq    = inj₂ (subst (W⁼ H a) (sym (same-sub {m} {x} eq)) u)
+... | sh-timer _ eq      = ⊥-elim (step≢root m _ eq)
+... | sh-told {e} _ eq   = ⊥-elim (no (⊕-injʳ m (top e) eq))
   where
-    no : last ≡ sub c → ⊥
+    no : ∀ {n x} → sub c ≡ shut n x → ⊥
     no ()
 
 module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -91,6 +101,20 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       ----------------------------------------------------------------------
       -- THE JOINER'S END.
 
+      -- A lane's end's image is no read of the joiner's subscription: a
+      -- lane reads what lies in its own world, past the joiner's.
+      lane-end-read : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k m} (xo : oM N q (out a)) → TR (LaneRec.tab (RC N xo)) k end → φL (RC N xo) k ≡ m ⊕ [ sub c₁ ] → ⊥
+      lane-end-read N {k = k} {m} xo y eq =
+        [ (λ e → ≺-irrefl {φL R k} (subst (_≺ φL R k) (trans e (sym eq)) (world-after w₀ (InvAt.real I y*))))
+        , (λ v → world-after⁼ v (proj₁ (admits-at Dh ad₁ N)) (proj₂ (SO.sub-after N xo))) ]′
+        (sub-in {m = m} (subst (W⁼ (Hots (den Dh N)) (RS* N xo)) eq (inW w₀)))
+        where
+          R = RC N xo
+          I = tab-at n (elab ρι² (f (LaneRec.a R))) {ρ*h} uρ*h Dh (LaneRec.adm* R) N
+          y* : TR (LaneRec.tab* R) (φL R k) end
+          y* = corr-end (Rel.corr (Out.rel (LaneRec.lane R)) N ⦃ rc-ok N xo ⦄) y
+          w₀ = InvAt.world I y*
+
       s-src-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {k m} → TR (Pd op N) k end → φ′ N k ≡ m ⊕ [ sub c₁ ] → oM N k end × m ≡ RO.φ N k
       s-src-end N {k} {m} x eq = go (j→ x)
         where
@@ -98,7 +122,7 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           go (Joining.oend x₀ _) = x₀ , src-read (outAt (Tab* n (wk ρι) s ρ*s sp* N) (RO.φ N k)) (RO.φ N k) (trans (sym (src-img N x₀ (λ ()) tt)) eq)
           go (Joining.lane _ _ _ _ ())
           go (Joining.lend xo _ y _ _ _) = let (y₀ , ly) = lane→ N xo y in
-            ⊥-elim (end-read (endAt (LaneRec.tab (RC N xo)) k) (φL (RC N xo) k) (endAt-I (LaneRec.tab (RC N xo)) (rt-tab N xo y₀)) (trans (sym (lane-img N xo y₀ ly)) eq))
+            ⊥-elim (lane-end-read N xo (rt-tab N xo y₀) (trans (sym (lane-img N xo y₀ ly)) eq))
           go (Joining.run () _)
           go (Joining.rend () _ _)
 

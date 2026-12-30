@@ -131,7 +131,7 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
              → (∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y) → N ≤ N′
              → TR (LaneRec.tab R′) k e → Unpinned e → ¬ RL R′ k → LClear N R′ (Rel.φ (Out.rel (LaneRec.lane R′)) N′ k)
              → TR (LaneRec.tab R) k e × ¬ RL R k × lφ R k ≡ lφ R′ k
-    row-pull {N} {N′} {k} {e} R@(laneRec a sa st _ _ _ _ _ _ _ _) R′@(laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′ un nl lc =
+    row-pull {N} {N′} {k} {e} R@(laneRec a sa st _ _ _ _ _ _ _) R′@(laneRec _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′ un nl lc =
       proj₁ pr , Same.nl→ (sm N k) (proj₁ (proj₂ pr)) ,
       trans (sym (Same.φ≡ (sm N k))) (proj₁ (proj₂ (proj₂ pr)))
       where
@@ -141,7 +141,7 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               → (∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y) → N ≤ N′
               → TR (LaneRec.tab R′) k e₀ → lPut R′ k l → LClear N R′ l
               → TR (LaneRec.tab R) k e₀ × lPut R k l × (RL R′ k → RL R k)
-    lput-pull {N} {N′} {k} {e₀} {l} (laneRec a sa st _ _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
+    lput-pull {N} {N′} {k} {e₀} {l} (laneRec a sa st _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
               (P′ , (e* , r , spin) , ef′ , sk′) lc =
       proj₁ pp , (Same.put→ (sm N k) (proj₁ (proj₂ pp)) , (e* , r₀ , λ x → spin (up x)) , trans end≡ ef′ , λ x → sk′ (up x))
       , λ l₀ → Same.lt→ (sm N k) (proj₂ (proj₂ (proj₂ pp)) l₀)
@@ -163,7 +163,7 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               → TR (LaneRec.tab R′) k (pin r) → lPut R′ k l
               → TR (LaneRec.tab* R′) l (pin r*) → LClear₀ N R′ r → LClear N R′ r* → LHeld N R′ r* l
               → TR (LaneRec.tab R) k (pin r) × lPut R k l
-    lpin-pull {N} {N′} {k} {r} {l} {r*} (laneRec a sa st _ _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
+    lpin-pull {N} {N′} {k} {r} {l} {r*} (laneRec a sa st _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′
               (P′ , _ , ef′ , _) yr lc₀ lc hc =
       y , (Same.put→ (sm N k) (proj₂ pp) , (pin r* , r₀ , λ _ → r* , refl) , trans end≡ ef′ , λ x → inj₂ (r , Rel.func R₁ x y))
       where

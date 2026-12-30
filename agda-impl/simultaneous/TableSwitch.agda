@@ -23,12 +23,10 @@ open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
-open import adequacy.SubOne using (below-or-under)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.HorizonJoin using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
-open import simultaneous.LaneEndSched using (laneX)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split; ≺→≼)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Readings using (instantOf)
 import quickcheck.Tabled as Tb
@@ -134,24 +132,18 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- the row (`val-ahead`).
     sw-put-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l} (xo : B.oM N q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
               → ¬ SOff N q k → B.lPut (B.RC N xo) k l → ¬ SOff* N (B.val* N q) l
-    sw-put-on N {q} {k = k} {l = l} xo y _ nc ((l′ , P′ , _ , fm , _) , _) (_ , _ , x* , l₁ , l₂) = sb (B.mg-val← N x*) l₁ l₂
+    sw-put-on N {q} {k = k} {l = l} xo y _ nc (P′ , _) (_ , _ , x* , l₁ , l₂) = sb (B.mg-val← N x*) l₁ l₂
       where
-        sa′ : ∀ {z x} → ¬ l′ ⊑ z → z ≺ (l′ ⊕ [ x ]) → z ≼ l′
-        sa′ {z} {x} nu h = [ (λ le → le) , (λ { (l″ , ls , eq) → ⊥-elim (nu (l″ ∷ ls , eq)) }) ]′ (below-or-under z l′ x h)
-
-        su : ∀ {z} → ¬ l′ ⊑ z → z ≺ l → z ≼ l′
-        su {z} nu lt = [ (λ e → sa′ nu (subst (z ≺_) e lt)) , (λ e → sa′ nu (subst (z ≺_) e lt)) ]′ fm
-
         sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ l → ⊥
         sb (q′ , a′ , x′ , refl) m₁ m₂ = nc (q′ , a′ , x′ , sql , sqk)
           where
             sql = Equivalence.from (PO.val≺ N xo x′) m₁
             sne : ¬ q′ ≡ q
             sne refl = ≺-irrefl {q} sql
-            sah : Ahead k l′ q′ (B.val* N q′)
+            sah : Ahead k l q′ (B.val* N q′)
             sah = as-ah (PO.val-ahead N xo y P′ x′ sne)
             snk : ¬ k ≺ q′
-            snk kq = su (proj₁ (proj₂ sah)) m₂ (Equivalence.to (proj₁ sah) kq)
+            snk kq = ≺→≼ {B.val* N q′} {l} m₂ (Equivalence.to (proj₁ sah) kq)
             sqk : q′ ≺ k
             sqk = [ (λ lt → lt) , (λ { refl → ⊥-elim (proj₂ (proj₂ (proj₂ sah)) (⊑-refl q′)) }) ]′ (≼-split {q′} {k} snk)
 

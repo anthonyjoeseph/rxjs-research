@@ -36,6 +36,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.InstEmit using (InstEmit)
 open import simultaneous.TableCorr using (Muted; muted-end; Side; OkAt; Rel; Corr; nl-ev)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asRow; asPut; Ren; Tab*; wk; Linked; Alike; Placed; hotMap; shownᵇ; Order; Ahead; Twin; _⊕ˡ_;
@@ -557,15 +558,15 @@ module JoinGenRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
              → ¬ Rel.Late (Out.rel (LaneRec.lane Rc)) N k′ → k ≺ k′ → ¬ l ⊑ (φL Rc k′) ⊎ l ≡ φL Rc k′
       lpa-in N Rc x pu x′ un′ nl′ lt = RL′.put-apart Rc N x (proj₁ pu) x′ un′ nl′ lt
 
-      -- A lane's put against its own later hand-off: the lane's own put
-      -- against the end, one label under the end's image.
       -- A lane's put shows nothing.
       lpa-mute : ∀ N (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k e l} → TR (LaneRec.tab Rc) k e → lPut Rc k l
-               → Σ (Ev (IE B)) λ e* → TR (LaneRec.tab* Rc) l e* × Muted e*
+               → Σ (Ev (InstEmit B)) λ e* → TR (LaneRec.tab* Rc) l e* × Muted e*
       lpa-mute N Rc x (pu , (e* , y , pn) , _ , sp) with sp x
       ... | inj₁ refl       = Corr.put-mute (Rel.corr (Out.rel (LaneRec.lane Rc)) N) x pu
       ... | inj₂ (r , refl) = e* , y , inj₂ (pn x)
 
+      -- A lane's put against its own later hand-off: the lane's own put
+      -- against the end, one label under the end's image.
       lpa-hsp : ∀ N (Rc : LaneRec N) ⦃ _ : OkAt (LaneRec.Sl Rc) N ⦄ {k e l c} → TR (LaneRec.tab Rc) k e → lPut Rc k l
               → TR (LaneRec.tab Rc) c end → k ≺ c → ¬ l ⊑ φL Rc c ⊎ l ≡ φL Rc c
               → ¬ l ⊑ (φL Rc c ⊕ˡ (ix 0 ∷ []))

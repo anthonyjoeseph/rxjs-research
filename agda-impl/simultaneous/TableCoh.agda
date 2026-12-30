@@ -38,7 +38,6 @@ open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; Admits; HotD; den-cons)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
@@ -119,13 +118,6 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tab-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.LaneRec.tab R ≡ P′.LaneRec.tab R′
     tab-x {N} x = cong₂ (λ b q → Tab n (f b) ρ q N) (LaneX.a≡ x) (LaneX.st≡ x)
 
-    out-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.outImage R y ≡ P′.LaneRec.outImage R′ y
-    out-x x y = cong₂ (λ u v → u ⊕ [ sub (READER v) ]) (LaneX.φ≡ x y) (LaneX.stE≡ x)
-
-    end-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.endImage R y ≡ P′.LaneRec.endImage R′ y
-    end-x x y = cong₂ (λ u v → (u ⊕ˡ (sub (READER v) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
-                      (LaneX.φ≡ x y) (LaneX.stE≡ x)
-
     -- A lane at alike subscriptions maps alike and is late alike in the
     -- two environments.
     lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dh st) (ad*′ : Admits X′.Dh st′)
@@ -161,26 +153,20 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         st≡ : P.qSt R c ≡ P′.qSt R′ c
         t≡ : P.ETab R N ≡ P′.ETab R′ N
-        t≡ = cong₂ (λ a u → Tab n (laneˢ (λ k c′ → laneSrc X.ρι² (f a) k c′)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)
-        st≡ = pick-x t≡ (end-x x c) (cong₂ endAt t≡ (end-x x c)) refl
+        t≡ = cong₂ (λ a u → Tab n (elab X.ρι² (f a)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)
+        st≡ = pick-x t≡ (LaneX.φ≡ x c) (cong₂ endAt t≡ (LaneX.φ≡ x c)) refl
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
         lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R c) (P′.qAd* R′ c) (P.qAd R cx) (P′.qAd R′ cx′)
                         (P.qAlX R c) (P′.qAlX R′ c) (P.qLkX R c) (P′.qLkX R′ c) N
 
     -- A lane's placement, alike.
     lput-x : ∀ {N y l} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.lPut R y l → P′.lPut R′ y l
-    lput-x {N} {y} {l} {R} {R′} x ((l′ , pu , e) , ne , sp) =
-      (l′ , LaneX.put→ x y pu , via (LaneX.a≡ x) (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
-      , λ {e′} x′ → sp (tr x′)
+    lput-x {N} {y} {l} {R} {R′} x (pu , (e* , y* , pn) , ne , sp) =
+      LaneX.put→ x y pu , (e* , subst (λ t → TR t l e*) (cong₂ (λ a u → Tab n (elab X.ρι² (f a)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)) y* , λ x′ → pn (tr x′))
+      , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne , λ x′ → sp (tr x′)
       where
         tr : ∀ {e′} → TR (P′.LaneRec.tab R′) y e′ → TR (P.LaneRec.tab R) y e′
         tr {e′} x′ = subst (λ t → TR t y e′) (sym (tab-x x)) x′
-        via : ∀ {b c u v} → b ≡ c → u ≡ v
-            → (u ≼ l′ × (l ≡ l′ ⊕ [ sub (READER u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P.tabE b u N) l′ e* × (l ≡ l′ ⊕ [ sub (READER u) ] → ¬ e* ≡ end)
-                × (∀ {r} → TR (P.LaneRec.tab R) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ]))
-            → v ≼ l′ × (l ≡ l′ ⊕ [ sub (READER v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P′.tabE c v N) l′ e* × (l ≡ l′ ⊕ [ sub (READER v) ] → ¬ e* ≡ end)
-                × (∀ {r} → TR (P′.LaneRec.tab R′) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ])
-        via refl refl (bd , fm , e* , yr , nd , pn) = bd , fm , e* , yr , nd , λ x′ → pn (tr x′)
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX
@@ -214,8 +200,8 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- give one image, the source read through its alike map.
     module _ (op : FlatOp) (lanes : ∀ N → List (P.LaneRec N)) (lanes′ : ∀ N → List (P′.LaneRec N)) where
       rowφ-x : ∀ {N y m m′ e e′} → PickX m m′ → PickX e e′ → P.Tabs.rowφ op lanes N y m e ≡ P′.Tabs.rowφ op lanes′ N y m′ e′
-      rowφ-x {N} {y} (just x) _ = if-≡ (cong (λ t → endAt t y) (tab-x x)) (λ _ → end-x x y) (λ _ → out-x x y)
-      rowφ-x {N} {y} nothing (just x) = cong (_⊕ [ ix 0 ]) (end-x x (up y))
+      rowφ-x {N} {y} (just x) _ = LaneX.φ≡ x y
+      rowφ-x {N} {y} nothing (just x) = cong (_⊕ [ ix 0 ]) (LaneX.φ≡ x (up y))
       rowφ-x {N} {y} nothing nothing =
         if-≡ {b = isMarker N y} {b′ = isMarker N y} refl (λ _ → cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 0 ]) (Same.φ≡ (os≡ N (up y))))
                   (λ _ → cong (P.srcAt N) (Same.φ≡ (os≡ N y)))

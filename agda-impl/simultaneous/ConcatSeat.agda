@@ -36,7 +36,6 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Cut using (inv-sub)
 open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
 open import denotation.Laws.JoinInv using (ix10)
-open import simultaneous.Sends using (w-in)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary using (¬_; Dec; does; yes; no)
 
@@ -362,7 +361,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         Pq = maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m
         w′ = proj₁ Pq
         go : Rooted′ N (proj₁ w′) → Rooted′ N (queuedRec N (proj₁ w′) (proj₂ w′) a)
-        go (q₀ , a₀ , r , w) = q₀ , a₀ , r , inW (w-in w (step (inW (IR.world (proj₁ w′) (proj₂ w′))) plain-ix))
+        go (q₀ , a₀ , r , w) = q₀ , a₀ , r , inW (nest w (step (inW (IR.world (proj₁ w′) (proj₂ w′))) plain-ix))
 
     rooted-recs : ∀ N es {acc} → (∀ {R} → R ∈ acc → Rooted′ N R) → ∀ {R} → R ∈ SR.recs N es acc → Rooted′ N R
     rooted-recs N []                     ra m = ra m
@@ -381,7 +380,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     seat-world : ∀ N {R y e} → R ∈ Seats N → TR (LaneRec.tab R) y e
                → Σ Pos λ q₀ → Σ A λ a₀ → TR (S N) q₀ (out a₀) × W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y
     seat-world N {R} m y with seats-rooted N m
-    ... | q₀ , a₀ , r , w = q₀ , a₀ , r , inW (w-in w (IR.world R y))
+    ... | q₀ , a₀ , r , w = q₀ , a₀ , r , inW (nest w (IR.world R y))
 
     -- A position no seat holds, or ends just above.
     unheld-c : ∀ N {y} → (∀ {q₀ a₀} → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y → ⊥) → holder (Seats N) y ≡ nothing
