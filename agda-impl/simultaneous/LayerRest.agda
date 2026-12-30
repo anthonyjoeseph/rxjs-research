@@ -22,7 +22,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (cascade; Pos; Label; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; out; _≺_)
+open import denotation.EmissionSet using (Ev; Unpinned; pin; out; end; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
@@ -40,6 +40,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
   PutPast)
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
+open import simultaneous.BodyRows using (module BodyRows)
 open import simultaneous.TableLayers using (module FlatRel)
 open import simultaneous.TableShare using (module Sharer)
 open import simultaneous.ShareRows using (module ShareRows)
@@ -110,12 +111,13 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     RO = Out.rel Os
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (sr-row; src-pin)
+    open BodyRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (core-body)
     open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-below; src-past; src-apart)
 
     -- A row the elaborated flatMap shows at a put of the body's is the
     -- body's there, alike.
     sr-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (SH.Q′ N) l e′ → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′
-    sr-row← N (_ , _ , y) z = sr-row y z
+    sr-row← N (_ , _ , y) z = sr-row (core-body y) z
 
     sh-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
     sh-un {e = out _} _ = tt

@@ -240,7 +240,7 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   Seen N k = Σ Pos λ l → instantOf l ≡ instantOf k × Near (CoreQ N) l
 
   shr-seen : ∀ {N k e} → Shr N k e → Seen N k
-  shr-seen {N} {k} x = core-near N (shr-hot {N} {k} x)
+  shr-seen {N} {k} x = core-near N {k} (shr-hot {N} {k} x)
 
   bod-near : ∀ {N l} → Near (CoreQ N) l → Near (listC (3 + N) n (body op) (ρ*h N) c₃) l
   bod-near (inj₁ (c , y , le))      = inj₁ (c , core-body y , le)

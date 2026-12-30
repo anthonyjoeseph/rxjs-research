@@ -56,6 +56,7 @@ open import simultaneous.PlaceNear using (near)
 open import simultaneous.SharePin using (module SharePin)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.SrcSteps using (src-seen)
+open import simultaneous.BodyRows using (module BodyRows)
 open import simultaneous.BodyTab using (module BodyTab)
 open import simultaneous.ShareHangs using (module ShareHangs)
 open import simultaneous.SrcSeen using (SrcShown)
@@ -96,6 +97,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     R = BO.rel′
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
+    open BodyRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (core-body)
     open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (share-keeps; share-only; src-keeps)
     open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-past; src-before)
 
@@ -283,7 +285,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
         pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ (sr-bd) sr-bd*
         pin-pull {N} {N′} {l = l} {r*} le x (inj₁ (pu@(_ , _ , yb) , w)) y c c* hc =
-          let (x₀ , pu₀) = Stable.pin-pull (Rel.stable R) le (row-pd x w) pu (sr-row yb y) (λ {b} {g} → c {b} {g})
+          let (x₀ , pu₀) = Stable.pin-pull (Rel.stable R) le (row-pd x w) pu (sr-row (core-body yb) y) (λ {b} {g} → c {b} {g})
                              (λ {b} {g} → body-clear {N} {r*} (λ {b} {g} → c* {b} {g}) {b} {g}) (λ {b} bd → hc {b} (share-keeps bd)) in
           pd-sub {op} {N} x₀ , inj₁ (pu₀ , _ , x₀)
         pin-pull {N} {N′} {k} {r} {r* = r*} le x (inj₂ ((r′ , xs) , l′ , pu , refl , e″ , yw)) y c c* hc = placed (tab-func n (flatMap op f s) uρ (lw env) ad {N′} (src-show op xs) x)

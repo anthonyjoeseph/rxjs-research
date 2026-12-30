@@ -16,7 +16,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; _<ˡ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; _<ˡ_; ix; sub; last; shut; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-ext; ≺-irrefl; ≺-absurd)
@@ -49,6 +49,7 @@ first-kid {z} {x} lt h = go (sub-between {x} {x ⊕ [ ix 0 ]} {z} ([ ix 0 ] , re
     go (ix (suc m) ∷ w , eq)   = past w refl eq
     go (sub q ∷ w , eq)        = past w refl eq
     go (last ∷ w , eq)         = past w refl eq
+    go (shut _ _ ∷ w , eq)     = past w refl eq
 
 module SharePin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

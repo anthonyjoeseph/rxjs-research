@@ -126,7 +126,7 @@ module BodyTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         grow {m} y with body-view y
         ... | inj₁ y′             = inj₁ y′
         ... | inj₂ (hd , inj₁ eq) = inj₂ (hd , λ _ → inj₁ (inj₁ eq))
-        ... | inj₂ (hd , inj₂ b)  = inj₂ (hd , λ lv → let (l , i , nr) = core-near N b in
+        ... | inj₂ (hd , inj₂ b)  = inj₂ (hd , λ lv → let (l , i , nr) = core-near N {m} b in
                 ⊎-map₁ (re-anchor {s* = c₁} {s*′ = c₃} {φ = Rel.φ R N} {Late = Late′ N} {L = TR (Pd op N)} {L* = TR (CoreQ N)} ins {m = m})
                   (near C (heard-in ρι ρ*) {m} {l} lv i nr))
 
@@ -136,18 +136,18 @@ module BodyTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     bod-stable : Stable Sp (λ N → TR (Pd op N)) (λ N → TR (BodQ N)) (Rel.φ R) Put′ Late′ (jbd op) bod-bd*
     bod-stable = record
-      { pull = λ {N} {N′} {k} le x un nl cl → Stable.pull S le x un nl (core-cl {N} {Rel.φ R N′ k} cl)
+      { pull = λ {N} {N′} {k} le x un nl cl → Stable.pull St le x un nl (core-cl {N} {Rel.φ R N′ k} cl)
       ; put-pull = λ {N} {N′} {k} {e} {l} le x (pu , e* , y) cl →
-          let (x₀ , pu₀ , lt) = Stable.put-pull S {l = l} le x pu (core-cl {N} {l} cl)
-          in x₀ , (pu₀ , e* , proj₂ (upto (Cuts.Bounded.fwd B {N} {l} (core-cl {N} {l} cl) le) (≼-refl {l})) y) , lt
+          let (x₀ , pu₀ , lt) = Stable.put-pull St {l = l} le x pu (core-cl {N} {l} cl)
+          in x₀ , (pu₀ , e* , proj₂ (upto (Cuts.Bounded.fwd Bb {N} {l} (core-cl {N} {l} cl) le) (≼-refl {l})) y) , lt
       ; pin-pull = λ {N} {N′} {k} {r} {l} {r*} le x (pu , _ , y) z cl cl* hc* →
           let z′ = body-core y z
               cl₀ = core-cl {N} {r*} cl*
-              (x₀ , pu₀) = Stable.pin-pull S le x pu z′ cl cl₀ (λ b → hc* (body-keeps b))
-          in x₀ , (pu₀ , pin r* , proj₂ (Cuts.Bounded.fwd-pin B {N} {r*} {l} cl₀ (λ b → hc* (body-keeps b)) le (≼-refl {l})) z′) }
+              (x₀ , pu₀) = Stable.pin-pull St le x pu z′ cl cl₀ (λ b → hc* (body-keeps b))
+          in x₀ , (pu₀ , pin r* , proj₂ (Cuts.Bounded.fwd-pin Bb {N} {r*} {l} cl₀ (λ b → hc* (body-keeps b)) le (≼-refl {l})) z′) }
       where
-        S = Rel.stable R
-        B = Rel.bounded* R
+        St = Rel.stable R
+        Bb = Rel.bounded* R
 
     bod-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (Pd op N)) (Late′ N)) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Put′ N)) (jbd op N) (bod-bd* N)
     bod-bcorr N = Wrap.corr (Own (TR (Pd op N)) (Late′ N)) (Rel.φ R N) (Rel.φ R N) (OwnPut (TR (Pd op N)) (Rel.Put R N)) (OwnPut (TR (Pd op N)) (Put′ N))
