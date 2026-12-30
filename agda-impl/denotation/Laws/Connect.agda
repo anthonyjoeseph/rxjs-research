@@ -21,12 +21,12 @@ open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import denotation.Position using (Pos; ix; sub; _⊕_; inside)
+open import denotation.Position using (Pos; ix; sub; _⊕_; _∙_; inside)
 open import denotation.Events using (<ᵖ-part; <ᵖ-between)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; Silent; hush; held; EmissionSet; _≺_; Den; hot; Truncate; Proper; module Connect; module Op)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-≼-≺; ≺-ext)
 open import denotation.Laws.Worlds
-  using (W; W⁼; step; timer; join; here; inW; plain-ix; Real; Ok; _∪ʰ_; Lawful; InvAt; InvD; ok-step;
+  using (W; W⁼; step; timer; join; told; top; top-leads; step≢root; first-child; here; inW; plain-ix; Real; Ok; _∪ʰ_; Lawful; InvAt; InvD; ok-step;
   real-snoc; shrink; shrink⁼; narrow; narrow⁼; ext≢; _⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-snoc;
   ⊑-inside; inside-⊑; diverge; same-lead; flat-under; world-anc; world-anc⁼; anc-≼; apart;
   anc-lead; Plain; widen⁼; nest⁼; w-up; PinBy; ⊑-unit; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ)
@@ -67,6 +67,10 @@ module Apart {A : Set} {H : Pos → Set} (σ′ : EmissionSet A) (p : Pos) (ok :
     ... | inj₂ refl = apart rp (world-anc⁼ bw) (world-anc (step sx pl))
     body-leads′ bw (timer t sx lt pl) le with ⊑-unit _ le
     ... | refl = apart rp (world-anc⁼ bw) (world-anc (timer t sx lt pl))
+    body-leads′ bw (told {e} sx) le with ⊑-snoc (top e) le
+    ... | inj₂ refl = apart rp (world-anc⁼ bw) (world-anc (told sx))
+    ... | inj₁ le′  with ⊑-unit _ le′
+    ...   | refl = body-leads bw sx (top-leads e)
     body-leads′ bw (join {h} (inj₁ hh) sx eh) le with ⊑-snoc h le
     ... | inj₁ le′  = proj₂ ok hh (narrow⁼ σ-wp bw) (⊑-inside le′)
     ... | inj₂ refl = apart rp (world-anc⁼ bw) (world-anc (join (inj₁ hh) sx eh))
@@ -74,13 +78,18 @@ module Apart {A : Set} {H : Pos → Set} (σ′ : EmissionSet A) (p : Pos) (ok :
     ... | inj₁ le′  = body-leads′ bw sh le′
     ... | inj₂ refl = apart rp (world-anc⁼ bw) (world-anc (join (inj₂ sh) sx eh))
 
-  -- A source row joined under `sub e`, between a source position and a
-  -- body position it leads.
+  -- Below its instant's root.
+  Below : Pos → Set
+  Below x = ∀ i → x ≡ (i ∙ []) → ⊥
+
+  -- A source row joined under `sub e`, at or below a source position; and,
+  -- unless that is its instant's root, whose end a body position may be
+  -- told, above a body position it leads.
   Through : Pos → Pos → Set
-  Through x y = Σ Pos λ h → Σ Pos λ e → Σ (Ev A) (σ′ h) × x ⊑ h × (h ⊕ [ sub e ]) ⊑ y
+  Through x y = Σ Pos λ h → Σ Pos λ e → Σ (Ev A) (σ′ h) × x ⊑ h × (Below x → (h ⊕ [ sub e ]) ⊑ y)
 
   later : ∀ {x y z} → Through x y → y ⊑ z → Through x z
-  later (h , e , σh , xh , hy) yz = h , e , σh , xh , ⊑-trans hy yz
+  later (h , e , σh , xh , hy) yz = h , e , σh , xh , λ dx → ⊑-trans (hy dx) yz
 
   -- A SOURCE POSITION LEADS A BODY POSITION ONLY THROUGH A JOINED ROW.
   mutual
@@ -96,8 +105,13 @@ module Apart {A : Set} {H : Pos → Set} (σ′ : EmissionSet A) (p : Pos) (ok :
     ... | inj₂ refl = ⊥-elim (apart rp (world-anc (step by pl)) (world-anc⁼ sx))
     source-leads′ sx (timer t by lt pl) le with ⊑-unit _ le
     ... | refl = ⊥-elim (apart rp (world-anc (timer t by lt pl)) (world-anc⁼ sx))
+    source-leads′ sx (told {e} by) le with ⊑-snoc (top e) le
+    ... | inj₂ refl = ⊥-elim (apart rp (world-anc (told by)) (world-anc⁼ sx))
+    ... | inj₁ le′  with ⊑-unit _ le′
+    ...   | refl with source-leads sx by (top-leads e)
+    ...     | h , d , σh , xh , _ = h , d , σh , xh , λ dx → ⊥-elim (dx _ refl)
     source-leads′ sx (join {h} {e} (inj₁ (inj₁ σh)) by eh) le with ⊑-snoc h le
-    ... | inj₁ le′  = h , e , σh , le′ , ⊑-refl (h ⊕ [ sub e ])
+    ... | inj₁ le′  = h , e , σh , le′ , λ _ → ⊑-refl (h ⊕ [ sub e ])
     ... | inj₂ refl = ⊥-elim (apart rp (world-anc (join (inj₁ (inj₁ σh)) by eh)) (world-anc⁼ sx))
     source-leads′ sx (join {h} (inj₁ (inj₂ hh)) by eh) le with ⊑-snoc h le
     ... | inj₁ le′  = ⊥-elim (proj₂ ok hh (shrink⁼ sx) (⊑-inside le′))
@@ -217,9 +231,9 @@ module _ {A B : Set} {H : Pos → Set} {s : Den A} {F : Den A → Den B}
 
   -- A body row is not a source row's first child, nor a source row.
   shown-body : ∀ {y e k e′} → β y e → σ k e′ → y ≡ k ⊕ [ ix 0 ] → ⊥
-  shown-body {k = k} b x refl with source-leads (sw x) (bw b) ([ ix 0 ] , refl)
-  ... | h , e , (_ , σh) , kh , (ms , eq) with same-lead Iσ x (proj₁ σh) kh
-  ...   | refl = diverge k [] ms (λ ()) (trans (⊕-identityʳ (k ⊕ [ ix 0 ])) eq)
+  shown-body {k = k} b x refl with source-leads (inW (step (sw x) plain-ix)) (bw b) (⊑-refl _)
+  ... | h , e , (_ , σh) , kh , hz with hz (step≢root k) | same-lead Iσ x (proj₁ σh) (⊑-trans (⊑-snoc⁺ k) kh)
+  ...   | ms , eq | refl = diverge k [] ms (λ ()) (trans (⊕-identityʳ (k ⊕ [ ix 0 ])) eq)
 
   fu : ∀ {y e e′} → V y e → V y e′ → e ≡ e′
   fu (vb b)         (vb b′)        = InvAt.func Iβ b b′
@@ -234,21 +248,16 @@ module _ {A B : Set} {H : Pos → Set} {s : Den A} {F : Den A → Den B}
   fl {y} {l = l} {ys} (vb b) (vs {k} x _ eq _) with ⊑-snoc k (l ∷ ys , sym eq)
   ... | inj₁ yk = body-leads (bw b) (sw x) yk
   ... | inj₂ e₂ = ext≢ y ys (trans eq (sym e₂))
-  fl {l = l} {ys} (vs {k} x _ refl _) (vb b) with source-leads (sw x) (bw b) (ix 0 ∷ l ∷ ys , ⊕-assoc k [ ix 0 ] (l ∷ ys))
-  ... | h , e , (_ , σh) , kh , (ms , eq) with same-lead Iσ x (proj₁ σh) kh
-  ...   | refl = diverge k (l ∷ ys) ms (λ ()) eq
+  fl {l = l} {ys} (vs {k} x _ refl _) (vb b) with source-leads (inW (step (sw x) plain-ix)) (bw b) (l ∷ ys , refl)
+  ... | h , e , (_ , σh) , kh , hz with hz (step≢root k) | same-lead Iσ x (proj₁ σh) (⊑-trans (⊑-snoc⁺ k) kh)
+  ...   | ms , eq | refl = diverge k (l ∷ ys) ms (λ ()) eq
   fl {l = l} {ys} (vs {k} x _ refl _) (vs {k′} x′ _ eq _) with ⊑-snoc k′ (l ∷ ys , sym eq)
   ... | inj₁ le = flat-under Iσ x x′ le
   ... | inj₂ e₂ = ext≢ (k ⊕ [ ix 0 ]) ys (trans eq (sym e₂))
 
   -- A row echoed while the body runs lies before the body's end.
   echo-before : ∀ {c k e′} → β c end → σ k e′ → Alive k → c ≺ (k ⊕ [ ix 0 ]) → ⊥
-  echo-before {c} {k} ce x a cy with <ᵖ-between k c [ ix 0 ] (Equivalence.to T-≡ (a ce)) (Equivalence.to T-≡ cy)
-  ... | zs , refl with source-leads (sw x) (bw ce) (zs , refl)
-  ...   | h , e , (_ , σh) , kh , (ms , eq) with same-lead Iσ x (proj₁ σh) kh
-  ...     | refl = ≺-absurd {k ⊕ zs} {k ⊕ [ ix 0 ]} cy
-                     (subst ((k ⊕ [ ix 0 ]) ≺_) (sym (trans eq (⊕-assoc k [ sub e ] ms)))
-                       (Equivalence.from T-≡ (<ᵖ-part k {ix 0} {sub e} [] ms refl)))
+  echo-before {k = k} ce _ a cy = first-child k (a ce) cy
 
   -- A body row lies past the connect.
   p-before : ∀ {c e} → β c e → p ≺ c

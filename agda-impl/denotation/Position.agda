@@ -19,10 +19,14 @@
 -- THE ORDER: instant first, then path.  Instants by tick, then by
 -- creator, so same-tick timers fire in creation order, as in rxjs, then
 -- by step; the subscribe frame before every cascade.  Paths
--- lexicographically, with three kinds of step: `ix i`, an operator's i-th effect; `sub p`, a
--- subject delivering to the subscriber that joined at `p`, so a
--- subject's subscribers come in the order they joined; `last`, after
--- every other effect — where a burst ends and its completion sits.
+-- lexicographically, with four kinds of step: `ix i`, an operator's
+-- i-th effect; `sub p`, a subject delivering to the subscriber that
+-- joined at `p`, so a subject's subscribers come in the order they
+-- joined; `last`, after an operator's every other effect — where a burst
+-- ends and its completion sits; `shut n p`, after all of these, the
+-- instant's end told to the subscriber that asked for it at `p`
+-- (`shutAt`), in the order they asked: those who ask while a round of
+-- them is being told are told in the next round.
 --
 -- A BURST'S ROOT is where its steps go: `nested p`, below `p` in its
 -- instant, or `fired t e`, a timer's frame, each step its own instant.
@@ -37,7 +41,7 @@ module denotation.Position where
 
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Nat using (ℕ; _<ᵇ_)
+open import Data.Nat using (ℕ; suc; _<ᵇ_)
 import Data.Nat as ℕ
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (refl)
@@ -57,6 +61,7 @@ data Label where
   ix   : ℕ → Label
   sub  : Pos → Label
   last : Label
+  shut : ℕ → Pos → Label
 
 data Instant where
   frame   : Instant                         -- the subscribe frame, tick 0
@@ -90,6 +95,18 @@ infixl 5 _⊕_
 _⊕_ : Pos → Path → Pos
 (i ∙ p) ⊕ q = i ∙ (p ++ q)
 
+-- Where the end of a position's instant is told to it: past everything of
+-- the instant that is not itself told its end.
+round : Pos → ℕ
+round (_ ∙ (shut n _ ∷ _)) = suc n
+round (_ ∙ [])             = 0
+round (_ ∙ (ix _ ∷ _))     = 0
+round (_ ∙ (sub _ ∷ _))    = 0
+round (_ ∙ (last ∷ _))     = 0
+
+shutAt : Pos → Pos
+shutAt p = instant p ∙ (shut (round p) p ∷ [])
+
 -- Where a burst's steps go.
 data Root : Set where
   nested : Pos → Root            -- below a position, in its instant
@@ -118,12 +135,22 @@ mutual
   ... | yes refl = yes refl
   ... | no ne    = no λ { refl → ne refl }
   last  ≟ˡ last  = yes refl
+  shut m p ≟ˡ shut n q with m ℕ.≟ n | p ≟ᵖ q
+  ... | yes refl | yes refl = yes refl
+  ... | no ne    | _        = no λ { refl → ne refl }
+  ... | yes _    | no ne    = no λ { refl → ne refl }
   ix _  ≟ˡ sub _ = no λ ()
   ix _  ≟ˡ last  = no λ ()
   sub _ ≟ˡ ix _  = no λ ()
   sub _ ≟ˡ last  = no λ ()
   last  ≟ˡ ix _  = no λ ()
   last  ≟ˡ sub _ = no λ ()
+  ix _  ≟ˡ shut _ _ = no λ ()
+  sub _ ≟ˡ shut _ _ = no λ ()
+  last  ≟ˡ shut _ _ = no λ ()
+  shut _ _ ≟ˡ ix _  = no λ ()
+  shut _ _ ≟ˡ sub _ = no λ ()
+  shut _ _ ≟ˡ last  = no λ ()
 
   _≟ⁱ_ : DecidableEquality Instant
   frame         ≟ⁱ frame         = yes refl
@@ -175,6 +202,13 @@ mutual
   cmpLabel last    (ix _)  = gt
   cmpLabel last    (sub _) = gt
   cmpLabel last    last    = eq
+  cmpLabel (ix _)   (shut _ _) = lt
+  cmpLabel (sub _)  (shut _ _) = lt
+  cmpLabel last     (shut _ _) = lt
+  cmpLabel (shut _ _) (ix _)   = gt
+  cmpLabel (shut _ _) (sub _)  = gt
+  cmpLabel (shut _ _) last     = gt
+  cmpLabel (shut m p) (shut n q) = lexi (cmpℕ m n) (cmpPos p q)
 
   cmpInstant : Instant → Instant → Cmp
   cmpInstant frame           frame           = eq

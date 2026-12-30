@@ -26,7 +26,6 @@ open import Tree using (Obs)
 open import denotation.Events using (Timeline; <ᵖ-step; <ᵖ-part; <ᵖ-split; inside-++; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; pin; _≺_; _≼_; Reach; Few; PDep; skip; module Connecting; module Joining; module Bounded; Den; After; end; MapT; map-pin; ⟦_⟧; module Scan; module TakeWhile)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-absurd; ≼-or-≻; ≺-trans; ≺-irrefl; ≼-refl; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≼-antisym)
-open import denotation.Laws.BoundedInv using (first-child)
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
 open import Data.Unit using (tt)
@@ -36,7 +35,7 @@ open import adequacy.Rows using (Frozen; full)
 open import adequacy.Cursor using (origin; bef; aft; Thru; Owes; Dom; Up; UpA; upa; Lifts; Onward; Bursts; _≈_; voc; NoFail; NoKill; Unkilled; Pol; Runs;
   Lane; polF; up; JoinF; JoinE; JInv; JRo; JRl; LanesIn; Sound; Behind; Parts; Flags; ConnE;
   Src; src-pend; src-on; src-shut; bursts; BurstsAt; AttFin)
-open import denotation.Laws.Worlds using (notT; Hots; Real; InvAt; W⁼; here; inW; step; timer; join; real-snoc; plain-ix; real-init; world-after; world-after⁼; inside-⊑; ⊑-inside; Disj; conv; plain-last; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ; step≢root)
+open import denotation.Laws.Worlds using (told; top; first-child; notT; Hots; Real; InvAt; W⁼; here; inW; step; timer; join; real-snoc; plain-ix; real-init; world-after; world-after⁼; inside-⊑; ⊑-inside; Disj; conv; plain-last; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ; step≢root)
 open import adequacy.Bound using (next-slot; in-slot; owes?; owes-≼)
 open import adequacy.Rows using (≼-≢)
 import denotation.Laws.Worlds as W
@@ -194,6 +193,8 @@ no-slot {c = c} _ here eq with ⊕-injʳ c c eq
 no-slot {c = c} rc (inW (step {x} w pl)) eq with ⊕-injˡ x c eq
 ... | refl = world-after⁼ w rc (≺-ext c [])
 no-slot {c = c} _ (inW (timer _ _ _ _)) eq = step≢root c _ (sym eq)
+no-slot {c = c} _ (inW (told {e} _)) eq with ⊕-injʳ (top e) c eq
+... | ()
 no-slot {c = c} _ (inW (join {h} _ _ _)) eq with ⊕-injʳ h c eq
 ... | ()
 

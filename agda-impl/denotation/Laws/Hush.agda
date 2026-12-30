@@ -31,7 +31,7 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; out; end; Silent; hush; held; EmissionSet; Den; hot; enter; Rejoin; shown; heard;
   ended; late; Proper; LaneOf; Ended; map-out; map-skip; map-pin; map-end; guard; body; DenEnv; approx; module Scan; module TakeWhile;
   module Joining; module Switch; module Exhaust; module Bounded; module Connect; module Op)
-open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; plain-ix; plain-last; Plain; Ok; Lawful; InvAt; InvD;
+open import denotation.Laws.Worlds using (told; W; W⁼; step; timer; join; here; inW; plain-ix; plain-last; Plain; Ok; Lawful; InvAt; InvD;
   Hots; GoodEnv; _∪ʰ_; _⊑_; ⊑-refl; ⊑-snoc; ⊑-inside; ⊕-identityʳ; ⊕-injʳ; ok-step; ok-in;
   real-snoc; widen; sib; l-root; l-in; l-hot; lead)
 open import denotation.Laws.Worlds.Leaves using (empty-inv; of-inv; spin-inv)
@@ -79,6 +79,7 @@ mutual
   mono : ∀ {H p w} → W (λ _ → ⊥) p w → W H p w
   mono (step w l)              = step (mono⁼ w) l
   mono (timer i w lt pl)       = timer i (mono⁼ w) lt pl
+  mono (told w)                = told (mono⁼ w)
   mono (join (inj₁ ()) _ _)
   mono (join (inj₂ v) w eh)    = join (inj₂ (mono v)) (mono⁼ w) eh
 

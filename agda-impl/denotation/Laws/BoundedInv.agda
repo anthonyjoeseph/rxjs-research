@@ -35,29 +35,18 @@ open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
 
-open import denotation.Position using (Pos; ix; sub; last; inside; _≟ᵖ_; _⊕_)
+open import denotation.Position using (Pos; ix; sub; last; shut; inside; _≟ᵖ_; _⊕_)
 open import denotation.Events using (<ᵖ-between; <ᵖ-part; <ᵖ-split)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; Work; Den; enter; After; Truncate;
   module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≼-antisym; ≼-or-≻; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-irrefl; ≺-absurd; ≼-false)
-open import denotation.Laws.Worlds using (Plain; plain-ix; W; W⁼; step; here; inW; Real; Ok; InvAt; InvD; _⊑_; real-snoc; ok-in; nest; nest⁼; nest-in; leads; w-up; not-up; sib; same-lead; flat-under; conv; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑; ext≢; PinBy; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ)
+open import denotation.Laws.Worlds using (first-child; Plain; plain-ix; W; W⁼; step; here; inW; Real; Ok; InvAt; InvD; _⊑_; real-snoc; ok-in; nest; nest⁼; nest-in; leads; w-up; not-up; sib; same-lead; flat-under; conv; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑; ext≢; PinBy; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.JoinInv using (ix01; ix10; below; module Kids; module Join)
 open import denotation.Laws.Nth using (module Nths)
 
 end≢pin : ∀ {C} {c} → PinBy {C} c end → ⊥
 end≢pin (_ , () , _)
-
--- Nothing lies strictly between a position and its first child.
-first-child : ∀ p {c} → p ≺ c → c ≺ (p ⊕ [ ix 0 ]) → ⊥
-first-child p {c} pc cp with <ᵖ-between p c [ ix 0 ] (Equivalence.to T-≡ pc) (Equivalence.to T-≡ cp)
-... | [] , refl = ≺-irrefl {p} (subst (p ≺_) (⊕-identityʳ p) pc)
-... | ix zero ∷ [] , refl = ≺-irrefl {p ⊕ [ ix 0 ]} cp
-... | ix zero ∷ w ∷ ws , refl =
-  ≺-absurd {p ⊕ (ix 0 ∷ w ∷ ws)} {p ⊕ [ ix 0 ]} cp (subst ((p ⊕ [ ix 0 ]) ≺_) (⊕-assoc p [ ix 0 ] (w ∷ ws)) (≺-ext (p ⊕ [ ix 0 ]) ws))
-... | ix (suc j) ∷ ws , refl = ≺-absurd {p ⊕ (ix (suc j) ∷ ws)} {p ⊕ [ ix 0 ]} cp (Equivalence.from T-≡ (<ᵖ-part p [] ws refl))
-... | sub e ∷ ws , refl = ≺-absurd {p ⊕ (sub e ∷ ws)} {p ⊕ [ ix 0 ]} cp (Equivalence.from T-≡ (<ᵖ-part p [] ws refl))
-... | last ∷ ws , refl = ≺-absurd {p ⊕ (last ∷ ws)} {p ⊕ [ ix 0 ]} cp (Equivalence.from T-≡ (<ᵖ-part p [] ws refl))
 
 -- One end to a reading.
 end-uniq : ∀ {C H s} {X : EmissionSet C} → InvAt H s X → ∀ {c c′} → X c end → X c′ end → c ≡ c′

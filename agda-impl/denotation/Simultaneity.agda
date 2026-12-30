@@ -27,7 +27,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong; cong₂)
 
-open import denotation.Position using (Pos; Path; ix; sub; last; frame; cascade; _∙_; instant; path; root; tick; _⊕_; nested; fired; _▸_;
+open import denotation.Position using (Pos; Path; ix; sub; last; shut; frame; cascade; _∙_; instant; path; root; tick; _⊕_; nested; fired; _▸_;
   tickᴿ; lt; eq; gt; cmpℕ; lexi; isLt; cmpLabel; cmpInstant; cmpPath; cmpPos; _<ˡ_; _<ⁱ_; _<ᵖ_)
 
 ------------------------------------------------------------------------
@@ -151,6 +151,14 @@ mutual
   eqˡ last    (ix _)  ()
   eqˡ last    (sub _) ()
   eqˡ last    last    _ = refl
+  eqˡ (ix _)   (shut _ _) ()
+  eqˡ (sub _)  (shut _ _) ()
+  eqˡ last     (shut _ _) ()
+  eqˡ (shut _ _) (ix _)   ()
+  eqˡ (shut _ _) (sub _)  ()
+  eqˡ (shut _ _) last     ()
+  eqˡ (shut m p) (shut n q) h with lexi-eq (cmpℕ m n) (cmpPos p q) h
+  ... | x , y = cong₂ shut (ℕ-≡ {m} {n} x) (eqᵖ p q y)
 
   eqⁱ : ∀ i j → cmpInstant i j ≡ eq → i ≡ j
   eqⁱ frame           frame           _ = refl
@@ -177,6 +185,7 @@ mutual
   reflˡ (ix n)  = ℕ-eq n
   reflˡ (sub p) = reflᵖ p
   reflˡ last    = refl
+  reflˡ (shut n p) = cong₂ lexi (ℕ-eq n) (reflᵖ p)
 
   reflⁱ : ∀ i → cmpInstant i i ≡ eq
   reflⁱ frame         = refl
@@ -204,6 +213,16 @@ mutual
   flipˡ last    (ix _)  ()
   flipˡ last    (sub _) ()
   flipˡ last    last    ()
+  flipˡ (ix _)   (shut _ _) _ = refl
+  flipˡ (sub _)  (shut _ _) _ = refl
+  flipˡ last     (shut _ _) _ = refl
+  flipˡ (shut _ _) (ix _)   ()
+  flipˡ (shut _ _) (sub _)  ()
+  flipˡ (shut _ _) last     ()
+  flipˡ (shut m p) (shut n q) h with lexi-lt (cmpℕ m n) (cmpPos p q) h
+  ... | inj₁ x = lexi-gt₁ (cmpℕ n m) (cmpPos q p) (ℕ-flip {m} {n} x)
+  ... | inj₂ (x , y) with ℕ-≡ {m} {n} x
+  ...   | refl = trans (lexi-eq₁ (cmpℕ m m) (cmpPos q p) x) (flipᵖ p q y)
 
   flipⁱ : ∀ i j → cmpInstant i j ≡ lt → cmpInstant j i ≡ gt
   flipⁱ frame           frame           ()
@@ -304,6 +323,28 @@ mutual
   ltˡ last    (ix _)  _       () _
   ltˡ last    (sub _) _       () _
   ltˡ last    last    _       () _
+  ltˡ (ix _)   _        (shut _ _) _  _  = refl
+  ltˡ (sub _)  _        (shut _ _) _  _  = refl
+  ltˡ last     _        (shut _ _) _  _  = refl
+  ltˡ (ix _)   (shut _ _) (ix _)   _  ()
+  ltˡ (sub _)  (shut _ _) (ix _)   _  ()
+  ltˡ (sub _)  (shut _ _) (sub _)  _  ()
+  ltˡ last     (shut _ _) (ix _)   _  ()
+  ltˡ last     (shut _ _) (sub _)  _  ()
+  ltˡ last     (shut _ _) last     _  ()
+  ltˡ (shut t p) (shut u q) (shut v r) h₁ h₂ =
+    lexi-trans (cmpℕ t u) (cmpℕ u v) (cmpℕ t v) (cmpPos p q) (cmpPos q r) (cmpPos p r)
+      (ℕ-trans {t} {u} {v})
+      (λ x y → subst (λ z → cmpℕ t z ≡ lt) (ℕ-≡ {u} {v} y) x)
+      (λ x y → subst (λ z → cmpℕ z v ≡ lt) (sym (ℕ-≡ {t} {u} x)) y)
+      (λ x y → subst (λ z → cmpℕ z v ≡ eq) (sym (ℕ-≡ {t} {u} x)) y)
+      (λ x y → ltᵖ p q r x y) h₁ h₂
+  ltˡ (shut _ _) (ix _)   _        () _
+  ltˡ (shut _ _) (sub _)  _        () _
+  ltˡ (shut _ _) last     _        () _
+  ltˡ (shut _ _) (shut _ _) (ix _)   _  ()
+  ltˡ (shut _ _) (shut _ _) (sub _)  _  ()
+  ltˡ (shut _ _) (shut _ _) last     _  ()
 
   ltⁱ : ∀ i j k → cmpInstant i j ≡ lt → cmpInstant j k ≡ lt → cmpInstant i k ≡ lt
   ltⁱ frame           frame           _               () _
@@ -358,6 +399,17 @@ mutual
   gtˡ (ix _)  last    ()
   gtˡ (sub _) last    ()
   gtˡ last    last    ()
+  gtˡ (ix _)   (shut _ _) ()
+  gtˡ (sub _)  (shut _ _) ()
+  gtˡ last     (shut _ _) ()
+  gtˡ (shut _ _) (ix _)   _ = refl
+  gtˡ (shut _ _) (sub _)  _ = refl
+  gtˡ (shut _ _) last     _ = refl
+  gtˡ (shut t p) (shut u q) h =
+    lexi-flip (cmpℕ t u) (cmpPos p q) (cmpℕ u t) (cmpPos q p) h
+      (ℕ-gt {t} {u})
+      (λ x → subst (λ z → cmpℕ z t ≡ eq) (ℕ-≡ {t} {u} x) (ℕ-eq t))
+      (λ x → gtᵖ p q x)
 
   gtⁱ : ∀ i j → cmpInstant i j ≡ gt → cmpInstant j i ≡ lt
   gtⁱ frame           frame           ()

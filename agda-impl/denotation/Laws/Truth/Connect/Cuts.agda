@@ -43,7 +43,7 @@ open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; ≺-trans; �
   ≺-ext; ticks; reach-few; entered-reach)
 open import denotation.Laws.Count using (Cov; cov-up; cov-down)
 open import denotation.Laws.Shows using (ShowsK; k-shows; cover; cov-∈; cov-few; lead-∈; few-down; few-reach; ∈-stable)
-open import denotation.Laws.Worlds using (W⁼; inW; Ok; Lawful; InvAt; InvD; Shows; _∪ʰ_; ok-step; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc;
+open import denotation.Laws.Worlds using (step≢root; W⁼; inW; Ok; Lawful; InvAt; InvD; Shows; _∪ʰ_; ok-step; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc;
   ⊑-snoc⁺; ⊑-cmp; ⊑-≼; ⊑-inside; inside-⊑; conv; plain-ix; world-after; ⊕-injˡ; ⊕-injʳ; not-up; sib; shrink⁼; narrow⁼;
   flat-under; same-lead)
   renaming (step to wstep)
@@ -233,9 +233,9 @@ module Side {A B : Set} {H : Pos → Set} {s : Den A} {F : Den A → Den B}
 
   -- A source row's first child leads no body row.
   img-body : ∀ {k e′ z e} → C.σ k e′ → C.β z e → (k ⊕ [ ix 0 ]) ⊑ z → ⊥
-  img-body {k} x b kz with LC.source-leads {s = s} {F = F} Is IF p ok (sw x) (inW (InvAt.world Iβ b)) (⊑-trans (⊑-snoc⁺ k) kz)
-  ... | h , _ , (_ , σh) , kh , hz with same-lead Iσ x (proj₁ σh) kh
-  ...   | refl = fork k (λ ()) kz hz
+  img-body {k} x b kz with LC.source-leads {s = s} {F = F} Is IF p ok (inW (wstep (sw x) plain-ix)) (inW (InvAt.world Iβ b)) kz
+  ... | h , _ , (_ , σh) , kh , hz with same-lead Iσ x (proj₁ σh) (⊑-trans (⊑-snoc⁺ k) kh)
+  ...   | refl = fork k (λ ()) kz (hz (step≢root k))
 
 ------------------------------------------------------------------------
 -- The connect, against the next
@@ -328,7 +328,7 @@ module Core {A B : Set} {H : Pos → Set} {s s′ : Den A} {F F′ : Den A → D
   body-under : ∀ {c y e} → TS.Cut c → Spun c y → C.β y e → Σ Pos λ h → Σ (Ev A) (Proper C.σ h) × Spun c h × h ⊑ y × h ≺ y
   body-under {c} {y} cc (i , cy) b
     with LC.source-leads {s = s} {F = F} Is IF p ok (inW (wstep (Placed.placed PS cc) plain-ix)) (inW (InvAt.world Iβ b)) cy
-  ... | h , g , xh , ch , hy = h , xh , (i , ch) , ⊑-trans (⊑-snoc⁺ h) hy , ≺-≼-≺ {h} {h ⊕ [ sub g ]} {y} (≺-ext h []) (⊑-≼ hy)
+  ... | h , g , xh , ch , hy = h , xh , (i , ch) , ⊑-trans (⊑-snoc⁺ h) (hy (step≢root c)) , ≺-≼-≺ {h} {h ⊕ [ sub g ]} {y} (≺-ext h []) (⊑-≼ (hy (step≢root c)))
 
   body-silent : ∀ {c y e} → TS.Cut c → Spun c y → C.β y e → Silent e
   body-silent cc sp b with body-under cc sp b

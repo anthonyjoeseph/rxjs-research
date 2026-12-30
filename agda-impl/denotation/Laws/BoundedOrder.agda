@@ -26,7 +26,7 @@ open import Relation.Nullary.Decidable.Core using (¬¬-excluded-middle)
 
 open import denotation.Events using (<ᵖ-between; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; out; end; After; _≺_; _≼_; module Bounded; module Values)
-open import denotation.Position using (Pos; ix; sub; last; _⊕_; _≟ᵖ_)
+open import denotation.Position using (Pos; ix; sub; last; shut; _⊕_; _≟ᵖ_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.JoinInv using (ix01; ix10)
@@ -52,6 +52,7 @@ split-kid r {c} rc = [ (λ le → [ (λ lt → inj₂ (between lt)) , (λ eq →
     ... | ix (suc (suc _)) ∷ ws , refl = ⊥-elim (≺-absurd {r ⊕ (ix (suc (suc _)) ∷ ws)} {r ⊕ [ ix 1 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] ws refl)))
     ... | sub _ ∷ ws , refl = ⊥-elim (≺-absurd {r ⊕ (sub _ ∷ ws)} {r ⊕ [ ix 1 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] ws refl)))
     ... | last ∷ ws , refl = ⊥-elim (≺-absurd {r ⊕ (last ∷ ws)} {r ⊕ [ ix 1 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] ws refl)))
+    ... | shut _ _ ∷ ws , refl = ⊥-elim (≺-absurd {r ⊕ (shut _ _ ∷ ws)} {r ⊕ [ ix 1 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] ws refl)))
 
 module Order {A B H at} (ok : Ok H at) (m : ℕ) (F : A → Den B) (fi : ∀ a → InvD H (F a)) {O : EmissionSet A} (Io : InvAt H at O) where
   open Bounded m F O

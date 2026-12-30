@@ -38,7 +38,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; ix; sub; last; _⊕_; inside)
+open import denotation.Position using (Pos; ix; sub; last; shut; _⊕_; inside)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; enter; After; Ended; Few; Dep; Reach; Truncate; Silent;
   hush; held; Work; _≺_; _≼_; module Joining)
@@ -64,6 +64,7 @@ under-c c ([] , refl)        = inj₁ (⊕-identityʳ c)
 under-c c (ix j ∷ r , refl)  = inj₂ (inj₁ (j , r , sym (⊕-assoc c [ ix j ] r)))
 under-c c (sub _ ∷ r , refl) = inj₂ (inj₂ λ _ → Equivalence.from T-≡ (<ᵖ-part c [] r refl))
 under-c c (last ∷ r , refl)  = inj₂ (inj₂ λ _ → Equivalence.from T-≡ (<ᵖ-part c [] r refl))
+under-c c (shut _ _ ∷ r , refl)  = inj₂ (inj₂ λ _ → Equivalence.from T-≡ (<ᵖ-part c [] r refl))
 
 lies-⊑ : ∀ {c y} → Lies c y → c ⊑ y
 lies-⊑ {c} (_ , l) = ⊑-trans (⊑-snoc⁺ c) l

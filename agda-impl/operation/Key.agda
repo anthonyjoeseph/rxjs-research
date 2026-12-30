@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (does; yes; no)
 
 open import Data.Nat using (zero; suc)
-open import denotation.Position using (Pos; Label; Instant; _∙_; _⊕_; ix; sub; last; _<ˡ_; _<ⁱ_; _<ᵖ_; _≟ˡ_; _≟ⁱ_; Cmp; lt; eq; gt;
+open import denotation.Position using (Pos; Label; Instant; _∙_; _⊕_; ix; sub; last; shut; _<ˡ_; _<ⁱ_; _<ᵖ_; _≟ˡ_; _≟ⁱ_; Cmp; lt; eq; gt;
   cmpℕ; lexi; isLt; isEq; cmpLabel; cmpInstant; cmpPath; cmpPos; instant; path; cascade)
 open import denotation.Flat using (FLabel; cmpFL; flat; flatᵗ; flatˡ; Ok; Okᵗ; ok-frame; ok-cascade; []; _∷_; cmp-flatˡ; cmp-flat)
 open import denotation.Simultaneity using (eqˡ; eqⁱ; reflˡ; reflⁱ; ltˡ; ltⁱ; gtˡ; gtⁱ; isLt-lt)
@@ -376,6 +376,7 @@ private
   past-attachᵗ []      (ix (suc (suc (suc n))) ∷ y)  h = none _ _ _ refl (lex-nil (labs y))
   past-attachᵗ []      (sub _ ∷ y)                   h = none _ _ _ refl (lex-nil (labs y))
   past-attachᵗ []      (last ∷ y)                    h = none _ _ _ refl (lex-nil (labs y))
+  past-attachᵗ []      (shut _ _ ∷ y)                  h = none _ _ _ refl (lex-nil (labs y))
   past-attachᵗ (a ∷ c) []                            ()
   past-attachᵗ (a ∷ c) (b ∷ y) h with xtri (lab b) (lab a)
   ... | inj₁ ba          = ⊥-elim (clash (ok₁ _ _ ba) h)
