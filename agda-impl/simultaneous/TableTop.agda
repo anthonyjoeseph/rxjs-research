@@ -22,7 +22,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (Own)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableDen using (none; dbd)
 open import simultaneous.TableKit using (TR)
@@ -55,7 +55,7 @@ core₀ = root ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 record Top {A} (n : ℕ) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) (p : Pos) : Set₁ where
   constructor topOf
   field
-    rel     : Rel Every (Plain n o) (At n e p) (bdP n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) p) root p
+    rel     : Rel Every (Plain n o) (At n e p) (bd n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) p) root p
     deaf    : ∀ {N m} → ¬ Rel.Hd rel N m
     partner : ∀ {N b g} → Rel.Bd rel N b g → Σ Pos λ b* → Σ Tag λ g* → Rel.Bd* rel N b* g*
             × (∀ {k} → Own (TR (Plain n o N)) (Rel.Late rel N) k → (Rel.φ rel N k ≺ b* → k ≺ b) × (instantOf b* ≡ instantOf (Rel.φ rel N k) → instantOf b ≡ instantOf k))

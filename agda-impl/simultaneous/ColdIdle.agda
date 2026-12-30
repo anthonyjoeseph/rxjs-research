@@ -29,7 +29,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≺-absurd; ≼-refl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; over)
 open import simultaneous.Routed using (Idle; nm; nameOf; cnt; nm-inst)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
@@ -72,10 +72,10 @@ mid q c w y qc cw wy eq with ≼-split {w} {y} wy
 ... | inj₁ wy′  = btw q w y (≼-≺-≺ {q} {c} {w} qc cw) wy′ eq
 
 -- Past an over, a route open was begun after it.
-reopen : ∀ {A} (a : List (Pos × Ev (IE A))) {y m b n k} → cnt (a ++ (y , out (instEmit (mark over) m)) ∷ b) ≡ (n , suc k)
-       → instEmit (mark begin) n ∈ values b
-reopen {A} a {y} {m} {b} eq with rise (count {A} (cnt a) (instEmit (mark over) m)) (values b)
-                               (trans (sym (trans (cong (L.foldl count r₀) (values-++ a ((y , out (instEmit (mark over) m)) ∷ b)))
+reopen : ∀ {A} (a : List (Pos × Ev (IE A))) {y m b n k} → cnt (a ++ (y , out begin) ∷ b) ≡ (n , suc k)
+       → begin ∈ values b
+reopen {A} a {y} {m} {b} eq with rise (count {A} (cnt a) begin) (values b)
+                               (trans (sym (trans (cong (L.foldl count r₀) (values-++ a ((y , out begin) ∷ b)))
                                                   (foldl-++ count r₀ (values a) _))) eq)
 ... | inj₁ i       = i
 ... | inj₂ (_ , ())

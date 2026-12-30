@@ -31,7 +31,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (W⁼; ⊕-injʳ; W; Disj; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺; inside-⊑; ⊑-cmp; ⊑-≼; ⊑-snoc)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (module Elaborate; laneB; outerB; closeB; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; value; laneStart; laneDone; outerDone; completed)
+open import simultaneous.InstEmit using (instEmit; begin; outerOpen; value; laneStart; laneDone; outerDone; completed)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (exI-root; ExI; pastI; ex-exI; cnt; nameOf; nm; Sync; name-inst)
@@ -200,10 +200,10 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- source row of the instant, which no outer or closer row is, the lanes'
   -- world holding none of their rows, and so the lane's.
   lane-timer : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n}
-             → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+             → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
              → ∀ {τ} → W LH (sub-at xo l) τ → rootOf y ≡ τ → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u begin
   lane-timer rx₀ r₁ {y} mt {n} bk {Q} xo l {τ} wτ rt nq with begin-src (run-prefix rx₀ (run-prefix (rx₀ ++ r₁) mt)) bk
   ... | q , b , qi = src-go b qi (proj₁ (run-row∈ mx₀ qi))
     where
@@ -217,22 +217,22 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       dj = proj₂ (lane-ok xo l)
 
       -- A source begin of the instant lies under the lane's timer.
-      at-τ : ∀ {q′ b′ n′} → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n′)))) → n′ ≡ nameOf Z → ∀ {c} zs → q′ ≡ c ⊕ zs → τ ⊑ c
+      at-τ : ∀ {q′ b′ n′} → M q′ (out (just (inj₁ (b′ , begin)))) → n′ ≡ nameOf Z → ∀ {c} zs → q′ ≡ c ⊕ zs → τ ⊑ c
       at-τ {q′} mq e {c} zs refl =
         subst (_⊑ c) (trans (cong (_∙ []) (trans (sym (instant-⊕ c zs)) (trans (name-inst {c ⊕ zs} {Z} (trans (sym (named mq)) e)) (instant-⊕ y [ sub LS.J ])))) rt)
           (root-⊑ c)
 
-      lane-at : ∀ {q′} → (q′ , out (Ln (instEmit (mark begin) n))) ∈ rx₀
-              → Σ Pos (λ Q′ → LaneEmit Q′ (q′ , out (Ln (instEmit (mark begin) n))) (instEmit (mark begin) n))
-              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+      lane-at : ∀ {q′} → (q′ , out (Ln begin)) ∈ rx₀
+              → Σ Pos (λ Q′ → LaneEmit Q′ (q′ , out (Ln begin)) begin)
+              → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u begin
       lane-at qi′ (Q′ , a″ , y′ , xo′ , refl , l′) =
-        _ , qi′ , subst (λ Q₀ → LaneEmit Q₀ (y′ ⊕ [ sub LS.J ] , out (Ln (instEmit (mark begin) n))) (instEmit (mark begin) n))
+        _ , qi′ , subst (λ Q₀ → LaneEmit Q₀ (y′ ⊕ [ sub LS.J ] , out (Ln begin)) begin)
                     (sym (lanes-lead xo xo′ l l′ wτ (at-τ (proj₁ (run-row∈ mx₀ qi′)) (sym nq) [ sub LS.J ] refl)
                       (shift⁻ mt (∈-++⁺ˡ (∈-++⁺ˡ qi′)) (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)) (met-before (rx₀ ++ r₁) mt (∈-++⁺ˡ qi′)))))
                     (a″ , y′ , xo′ , refl , l′)
 
-      src-go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , instEmit (mark begin) n)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , instEmit (mark begin) n))))
-             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+      src-go : ∀ b′ {q′} → (q′ , out (just (inj₁ (b′ , begin)))) ∈ rx₀ → M q′ (out (just (inj₁ (b′ , begin))))
+             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u begin
       src-go outerB qi′ mq = outer-sent mq |>′ λ (c , w , _ , σc , _ , eq) → ⊥-elim (dj (inj₂ (inj₁ (_ , σc))) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
       src-go closeB qi′ mq = close-sent mq |>′ λ (c , w , σc , eq) → ⊥-elim (dj (inj₁ (_ , σc)) wτ (⊑-inside (at-τ mq (sym nq) [ sub w ] eq)))
       src-go laneB qi′ _ = lane-at qi′ (row-emit (proj₁ (∈-∃++ qi′)) (subst (Met M) (proj₂ (proj₂ (∈-∃++ qi′))) mx₀))
@@ -245,7 +245,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- of its world began before the drop (`kept-at`), or a binder's row
   -- (`hot`), or its subscription's own instant, which it left.
   queued-core : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ∀ {n} → Dry (St rx₀) n
-              → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+              → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
               → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
               → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
               → (∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ (y ⊕ [ sub LS.J ]) → instantOf (y ⊕ [ sub LS.J ]) ≡ instantOf h
@@ -382,10 +382,10 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       Jr : rootOf (r ⊕ [ sub OS.J ]) ≡ rootOf r
       Jr = rootOf-ext r [ sub OS.J ]
 
-      opened : ∀ {a₁ n₁} xs ys → σ₁ r (out (instEmit (value a₁) n₁))
-             → r₁ ≡ xs ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n₁)))) ∷ ys → yE ⊑ r → ⊥
+      opened : ∀ {a₁ n₁} xs ys → σ₁ r (out (value a₁))
+             → r₁ ≡ xs ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin)))) ∷ ys → yE ⊑ r → ⊥
       opened {a₁} {n₁} xs ys σr₁ eq yr =
-        outer-gone rx₀ xs {ys ++ (Z , out (Ln x)) ∷ r₂} {r} {instEmit (value a₁) n₁}
+        outer-gone rx₀ xs {ys ++ (Z , out (Ln x)) ∷ r₂} {r} {value a₁}
           (subst (Met M) (trans (cong (λ u → rx₀ ++ (u ++ (Z , out (Ln x)) ∷ r₂)) eq) (cong (rx₀ ++_) (++-assoc xs _ _))) mx)
           s-value σr₁ (λ e′ → nx (exI-root (trans Jr (sym Zr)) e′)) J w aE (⊑-trans {yE} {r} yr (⊑-snoc⁺ r)) iE yi ey
           (trans (cong nm (trans Jr (sym Zr))) nq) d
@@ -471,9 +471,9 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- BEFORE IT, outside the exempt instants, NEVER COMES: the outer's end
   -- lies under the mark (`outer-ran`), so its count at the drop holds the
   -- instant (`begun`), and the scan's outer counter with it.
-  close-held : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest
+  close-held : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , begin)))) ∈ rest
              → ¬ ExI cs′ Z → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n
-             → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀) → ⊥
+             → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , begin)))) ∈ rx₀) → ⊥
   close-held rx₀ mx {Z} {n′} zi nx {n} nq d ob =
     ob λ bw →
       let (rsa , rsb , rs≡ , pa , _) = bproj-++ rx₀ pr
@@ -486,7 +486,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       S = St rx₀
 
       zrow : Row
-      zrow = (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′))))
+      zrow = (Z , out (just (inj₁ (closeB , begin))))
 
       sp = ∈-∃++ zi
 
@@ -507,16 +507,16 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ Z
       bz i = met-before (rx₀ ++ w′) {Z} {proj₂ zrow} {r₂} mt (∈-++⁺ˡ i)
 
-      nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ Z → instantOf k′ ≡ instantOf Z → ⊥
+      nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , begin″)))) → k′ ≺ Z → instantOf k′ ≡ instantOf Z → ⊥
       nod {k′} mk′ kz _ = ≺-irrefl {Z} (subst (_≺ Z) (od-one mk′ mz) kz)
 
       0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
       0≢suc ()
 
   -- `close-dropped`'s case: its row's rest and sender split by a left-hand side.
-  close-cut : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest
-            → (Σ (List Row) λ r₁ → Σ (List Row) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∷ r₂)
-            → (Σ Pos λ c → Σ Pos λ w → σ₂ c (out (instEmit (mark outerDone) n′)) × Z ≡ c ⊕ [ sub w ])
+  close-cut : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , begin)))) ∈ rest
+            → (Σ (List Row) λ r₁ → Σ (List Row) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (closeB , begin)))) ∷ r₂)
+            → (Σ Pos λ c → Σ Pos λ w → σ₂ c (out begin) × Z ≡ c ⊕ [ sub w ])
             → ¬ ExI cs′ Z
             → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l′
@@ -525,14 +525,14 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   close-cut rx₀ mx {_} {n′} zi (r₁ , r₂ , refl) (c₂ , w′ , σc , refl) nx J w {yE} aE rE iE {yD} yi ey {n} nq d =
     close-held rx₀ mx zi nx nq d λ κ →
       close-begun-inst (rx₀ ++ r₁) mt σc nx J w aE icE iE λ (w₀ , wi , wy) →
-        κ (w₀ , subst (λ m′ → (w₀ , out (just (inj₁ (outerB , instEmit (mark begin) m′)))) ∈ rx₀) nq
+        κ (w₀ , subst (λ m′ → (w₀ , out (just (inj₁ (outerB , begin)))) ∈ rx₀) nq
                   (pre-of rx₀ r₁ mt yi wi (≺-trans {w₀} {yE} {yD} wy ey)))
     where
       Z₀ : Pos
       Z₀ = c₂ ⊕ [ sub w′ ]
 
       zrow : Row
-      zrow = (Z₀ , out (just (inj₁ (closeB , instEmit (mark outerDone) n′))))
+      zrow = (Z₀ , out (just (inj₁ (closeB , begin))))
 
       mt : Met M ((rx₀ ++ r₁) ++ zrow ∷ r₂)
       mt = subst (Met M) (sym (++-assoc rx₀ r₁ (zrow ∷ r₂))) mx
@@ -544,7 +544,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- DROP, OF THE DROPPED INSTANT, outside the exempt instants: the outer
   -- began the mark's instant before the binder's end (`close-begun-inst`),
   -- so before the drop.
-  close-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest
+  close-dropped : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , begin)))) ∈ rest
                 → ¬ ExI cs′ Z
                 → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
                 → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l′
@@ -567,26 +567,26 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- The cases of an opening row in a run's rest, split around it by a
   -- left-hand side rather than a `with`, which normalises the context.
   outer-cut : ∀ rx₀ {rest Z n′} → Met M (rx₀ ++ rest)
-            → (Σ Pos λ c → Σ A λ a → Σ _ λ n″ → σ₁ c (out (instEmit (value a) n″)) × Z ≡ c ⊕ [ sub OS.J ] × outerB ≡ outerB × n′ ≡ n″)
-            → (Σ (List _) λ r₁ → Σ (List _) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (outerB , instEmit (mark outerOpen) n′)))) ∷ r₂)
+            → (Σ Pos λ c → Σ A λ a → Σ _ λ n″ → σ₁ c (out (value a″)) × Z ≡ c ⊕ [ sub OS.J ] × outerB ≡ outerB × n′ ≡ n″)
+            → (Σ (List _) λ r₁ → Σ (List _) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (outerB , begin)))) ∷ r₂)
             → ¬ ExI cs′ Z
             → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
             → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
             → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
             → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
   outer-cut rx₀ mx (c , a , n′ , σr , refl , refl , refl) (r₁′ , r₂ , refl) nx J w aE rE iE yi ey nq d =
-    outer-gone rx₀ r₁′ {r₂} {c} {instEmit (value a) n′} mx s-value σr nx J w aE rE iE yi ey nq d
+    outer-gone rx₀ r₁′ {r₂} {c} {value a} mx s-value σr nx J w aE rE iE yi ey nq d
 
   done-cut : ∀ rx₀ {rest Z n′} → Met M (rx₀ ++ rest)
-           → (Σ Pos λ c → σ₁ c (out (instEmit (mark completed) n′)) × Z ≡ c ⊕ [ sub OS.J ])
-           → (Σ (List _) λ r₁ → Σ (List _) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (outerB , instEmit (mark completed) n′)))) ∷ r₂)
+           → (Σ Pos λ c → σ₁ c (out begin) × Z ≡ c ⊕ [ sub OS.J ])
+           → (Σ (List _) λ r₁ → Σ (List _) λ r₂ → rest ≡ r₁ ++ (Z , out (just (inj₁ (outerB , begin)))) ∷ r₂)
            → ¬ ExI cs′ Z
            → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
            → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
            → ∀ {n} → nameOf Z ≡ n → Dry (St rx₀) n → ⊥
   done-cut rx₀ {n′ = n′} mx (c , σc , refl) (r₁′ , r₂ , refl) nx J w aE rE iE yi ey nq d =
-    outer-gone rx₀ r₁′ {r₂} {c} {instEmit (mark completed) n′} mx s-done σc nx J w aE rE iE yi ey nq d
+    outer-gone rx₀ r₁′ {r₂} {c} {begin} mx s-done σc nx J w aE rE iE yi ey nq d
 
   lane-cut : ∀ rx₀ {rest Z x} → Met M (rx₀ ++ rest)
            → (Σ (List _) λ r₁ → Σ (List _) λ r₂ → rest ≡ r₁ ++ (Z , out (Ln x)) ∷ r₂)
@@ -658,7 +658,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
   -- A READER'S BEGIN OF A BINDER TIMER'S INSTANT COPIES A BINDER ROW
   -- HOLDING THE INSTANT before or past it, whose tracker reports it first.
-  begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+  begin-copied : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , begin)))) ∈ rx
                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
                → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
@@ -680,9 +680,9 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   --   of the flatMap's tracker, so the scan can begin the instant from
   --   that copy first.
   root-in : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → (∀ {c} → (c , end) ∈ rx₀ → ⊥) → ∀ {n} → Dry (St rx₀) n
-          → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+          → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
           → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-          → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+          → ∀ {yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
           → nameOf yf ≡ n → ¬ ExI cs′ yf → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
           → ¬ ¬ ((yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀)
   root-in rx₀ mx ne {n} d bk J {t} {e} {l} w {yf} fa fb fi fn nf first κ =
@@ -718,7 +718,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- INSTANT STILL CARRIED: the binder's tracker reported its first begin
   -- of the instant before the drop, and each later report up to its gap
   -- row holds it, so its last report there is its drop.
-  end-wet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+  end-wet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
           → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
           → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
           → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → Rl Z yE → instant yE ≡ cascade t e l
@@ -727,7 +727,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
     src-ann-end b sE λ (_ , aN , _) →
       timer-begun J w (λ iy → un-cs (ex iy)) aN iN λ (yf , af , fa , fb , fi , first) →
         let fn  = trans (cong (λ i → nm (i ∙ [])) (trans fi (sym iZ))) nq
-            fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) fn)
+            fb′ = trans fb (cong (λ x → just begin) fn)
         in root-in rx₀ mx ne d bk J w fa fb′ fi fn (ex fi) first (wet aN fa fb′)
     where
       b = EnvHeld.bound eh J
@@ -772,7 +772,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       -- The binder's last report before the drop holds the instant: it is
       -- its first, or a later one up to the gap row, or its drop.
       wet : ∀ {rN} → Ann b yN (out (rN , nothing))
-          → ∀ {yf af} → Ann b yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n)
+          → ∀ {yf af} → Ann b yf (out af) → proj₂ af ≡ just begin
           → (yf ⊕ [ sub (Jt J Tt) ] , Tr (pos J) (routes-past af)) ∈ rx₀ → ⊥
       wet {rN} aN {yf} {af} fa fb fin with last-of (pos J) rx₀ fin
       ... | r′ , li@(xs , ys , y′ , eq , nj) = true≢false (trans (sym (last-holds op rx₀ ne (hd (≼-or-≻ y′ yF)) li)) dr)
@@ -852,7 +852,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   --   before the flatMap's tracker sees it: the scan begins the instant
   --   from that copy, the prefix ends short of the root's report, and a
   --   later reader joins the root's row, under no row of the copier's.
-  root-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+  root-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
                 → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
                 → ¬ ExI cs′ Z → nameOf Z ≡ n → Earlier rx₀ rest n Z → ¬ ¬ Root rx₀ n Z
 
@@ -868,7 +868,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
             shown (yr , ar , ra , rv , ru , ri) =
               timer-begun J w (λ {y} iy → un-cs (λ x → nx (exI-root (cong (_∙ []) (trans iy (trans (sym rc) (sym iz)))) x))) ra ri λ (yf , af , fa , fb , fi , first) →
               let fZ = trans fi (trans (sym rc) (sym iz))
-                  fb′ = trans fb (cong (λ x → just (instEmit (mark begin) x)) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
+                  fb′ = trans fb (cong (λ x → just begin) (trans (cong (λ i → nm (i ∙ [])) fZ) nq))
               in root-in rx₀ mx (ends-not rx₀ mx zi) d bk J w fa fb′ fi (trans (cong (λ i → nm (i ∙ [])) fZ) nq) (λ x → nx (exI-root (cong (_∙ []) fZ) x)) first λ fin →
                    κ (record { jR = J ; yf = yf ; af = af ; f-ann = fa ; f-begin = fb′ ; f-in = fin
                              ; yr = yr ; ar = ar ; r-ann = ra ; r-vis = rv ; r-under = ru ; f≼r = first ra tt ri })
@@ -986,7 +986,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
   -- A BINDER'S ROW A READER JOINS PAST THE DROP LEAVES A TRACKER HOLDING
   -- THE INSTANT THERE, which the drop rules out.
-  origin-ih : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+  origin-ih : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
             → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
             → ¬ ExI cs′ Z → nameOf Z ≡ n → Earlier rx₀ rest n Z → ⊥
   origin-ih rx₀ mx d bk zi oz hh hz iz nx nq ihE =
@@ -1032,7 +1032,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
   -- A BINDER'S ROW A READER JOINS PAST THE DROP LEAVES A TRACKER HOLDING
   -- THE INSTANT THERE, which the drop rules out.
-  origin-held : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+  origin-held : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (St rx₀) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
               → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ∀ {h e} → BH h → (h ⊕ [ sub e ]) ⊑ Z → instantOf Z ≡ instantOf h
               → ¬ ExI cs′ Z → nameOf Z ≡ n → ⊥
   origin-held rx₀ {rest} mx {n} d bk {Z} zi oz hh hz iz nx nq =
@@ -1045,10 +1045,10 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- subscription, which would make the value its burst's, a timer of the
   -- world, or a hot row.
   lane-began : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ∀ {n} → Dry (St rx₀) n
-             → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+             → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
              → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ rootOf y ≡ rootOf (sub-at xo l)
              → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n
-             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u (instEmit (mark begin) n)
+             → Σ Row λ u → u ∈ rx₀ × LaneEmit Q u begin
   lane-began rx₀ r₁ {y} mt lr d bk xo l ns nx nq =
     from-case (λ _ iy → ⊥-elim (ns (cong (_∙ []) iy)))
               (λ w iy → lane-timer rx₀ r₁ mt bk xo l (w-map bh-lh w) (cong (_∙ []) iy) nq)
@@ -1079,7 +1079,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- THE SCAN BEGAN, PAST THE DROP, outside the exempt instants: a
   -- binder's row the chain's base lane ended under is `origin-held`'s.
   queued-dead : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → LRow x → ∀ {n} → Dry (St rx₀) n
-              → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+              → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
               → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x)) → ¬ sub-at xo l ≡ Q ⊕ [ ix 1 ]
               → Sync (sub-at xo l) y → ¬ ExI cs′ (y ⊕ [ sub LS.J ]) → nameOf (y ⊕ [ sub LS.J ]) ≡ n → ⊥
   queued-dead rx₀ r₁ mt lr d bk xo l nq sy nx nqn =
@@ -1088,7 +1088,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
   -- A shown row's root, from its binder's begin at or before it.
   root-at : ∀ rx₀ {n Z Y} (Js : Y ∈ Γ) {h ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → Rl Z h
-          → (Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+          → (Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just begin
                × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀)
           → Root rx₀ n Z
   root-at rx₀ Js {h} {ar} ra rv hZ (yf , af , fa , fb , fh , fin) =
@@ -1111,8 +1111,8 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
       by-kind : Σ Set (λ Y → Σ (Y ∈ Γ) λ Js → BR Js h) → ⊥
       by-kind (_ , Js , out (_ , nothing) , pa)                        = shown Js (proj₁ pa) v-end
-      by-kind (_ , Js , out (_ , just (instEmit (value _) _)) , pa)    = shown Js (proj₁ pa) v-value
-      by-kind (_ , Js , out (_ , just (instEmit (mark _) _)) , pa)     = opener-quiet rx₀ mx zi oz nx J w Js pa q-mark hZ iH
+      by-kind (_ , Js , out (_ , just (value _)) , pa)    = shown Js (proj₁ pa) v-value
+      by-kind (_ , Js , out (_ , just begin) , pa)     = opener-quiet rx₀ mx zi oz nx J w Js pa q-mark hZ iH
       by-kind (_ , Js , skip , pa)                                     = opener-quiet rx₀ mx zi oz nx J w Js pa q-skip hZ iH
       by-kind (_ , Js , pin _ , pa)                                    = opener-quiet rx₀ mx zi oz nx J w Js pa q-pin hZ iH
       by-kind (_ , Js , end , pa)                                      = κ Js (proj₁ pa)

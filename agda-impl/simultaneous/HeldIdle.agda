@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; ⊑-≼; InvAt; ⊕
 open import denotation.Laws.Modulus using (≺→≼; ≼-≺-≺)
 open import denotation.Laws.Shows using (few-down)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (begin)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (nameOf; nm; cnt)
@@ -218,7 +218,7 @@ module CombIdle (Φ : FlatCtx) where
       Fq : Few R q
       Fq = few-down fy (⊑-≼ (_ , proj₂ under))
 
-      begin-q : ∀ {k N} → (k , out (instEmit (mark begin) N)) ∈ P′ → N ≡ nameOf q
+      begin-q : ∀ {k N} → (k , out begin) ∈ P′ → N ≡ nameOf q
       begin-q i with lay-in q 0 xs (in-lay i)
       ... | _ , _ , _ , refl , vi with react-sent op (past op init rx₀) x vi
       ...   | routed _ ex = named (subst (λ z → M q (out z)) ex mq)

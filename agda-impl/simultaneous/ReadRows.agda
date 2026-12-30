@@ -34,7 +34,7 @@ open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-
 open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (begin)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TableDen using (DenOf; Admits; tab-at; admits-row)
@@ -42,7 +42,7 @@ open import simultaneous.ListTR using (laneD; ent; merge-tr; scan-tr; self-exact
 open import simultaneous.MergeEach using (below-before)
 open import simultaneous.OfRows using (OfRow; oi; oe; of-rows)
 open import simultaneous.LaneEndSched using (emitAt)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.HeldJoin using (jl-in)
 open import simultaneous.HeldRead using (JS; js-join; ann-just; ann-none)
 open import simultaneous.CombRows using (module EachOf)
@@ -195,7 +195,7 @@ module EachTwo {Γ} {X Y : Set} n (f g : X → List Y) (s : Obs Timeline Γ X) {
 
 -- What a reader sends of itself: a begin.
 Begin : ∀ {A} → IE A → Set
-Begin x = Σ Pos λ m → x ≡ instEmit (mark begin) m
+Begin x = Σ Pos λ m → x ≡ begin
 
 private
   fst-begin : ∀ {A} (st : JS A) a i → Begin (lookup (proj₁ (proj₂ (joinStep st a))) i)

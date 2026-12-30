@@ -16,9 +16,10 @@ open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T)
 open import Data.Bool.Properties using (T?)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
+open import Function using (module Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
@@ -31,11 +32,12 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-�
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
+open import simultaneous.HotRows using (cd-tr; reader-under)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosPinch using (Kids; pinch; pinch-lane; lane-kids; apart-kids; pl-ahead; ahead-pl; pl-past)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; nl-ev; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono; Maps)
+open import simultaneous.TableDen using (Admits; Aligned; dlist; drow; row-free; admits-step; tab-at; w-mono; Maps)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown-un)
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
@@ -141,11 +143,12 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
     -- subscription lies there too, or the row is one of the reader's
     -- world, or leads an old hot's row.
     lane-live : ∀ {k e} → T₁ k e → ∀ {y e′ v ys} → SrcRows N y e′ → k ≡ y ⊕ˡ (sub v ∷ ys) → LiveS N y
-    lane-live {k} x {y} {_} {v} {ys} r eq with under-w (inW (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) (sub v ∷ ys , trans eq (⊕ˡ-⊕ y (sub v ∷ ys)))
-    ... | inj₁ (zs′ , e₁)                   = held S (here refl) {y} {_} {v} {ys} zs′ r (trans (⊕ˡ-⊕ q zs′) (trans (sym e₁) eq))
-    ... | inj₂ (inj₂ (_ , _ , hh , le , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le)
-    ... | inj₂ (inj₁ here)                  = held S (here refl) {y} {_} {v} {ys} (sub v ∷ ys) r refl
-    ... | inj₂ (inj₁ (inW w))               = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r) (w-mono (λ hh → N , inj₂ hh) w) (⊑-inside (⊑-refl y)))
+    lane-live {k} x {y} {_} {v} {ys} r eq
+      with reader-under (Equivalence.to (cd-tr (3 + N) n′ j (uρ N) q) x) (sub v ∷ ys , trans eq (⊕ˡ-⊕ y (sub v ∷ ys)))
+    ... | inj₁ refl                        = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r)
+                                               (w-mono (λ hh → N , inj₂ hh) (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) (⊑-inside (⊑-refl y)))
+    ... | inj₂ (inj₁ (_ , zs′ , e₁))       = held S (here refl) {y} {_} {v} {ys} zs′ r (trans (⊕ˡ-⊕ q zs′) (trans (sym e₁) eq))
+    ... | inj₂ (inj₂ (_ , _ , r′ , le))    = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) j r′ le)
 
     -- THE READER'S ROW CUTS THE NEW HOT ALIKE.
     old-cut : ∀ {k e} → T₁ k e → T (shownᵇ e) → Alike (Ψ′ Rs (here refl) N) (SrcRows N) k (Rel.φ R N k)

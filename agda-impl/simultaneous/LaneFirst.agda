@@ -35,7 +35,7 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; W; step; timer; join; InvAt; plain-sub; step≢root; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-split)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (begin)
 open import simultaneous.Routed using (ExI; atI)
 open import simultaneous.HeldBase using (EnvHeld; Bound; Ann; module Binds; Outside; Fits; f-skip; f-pin; f-begin; begins; quiet)
 open import simultaneous.HeldReader using (sub-exI)
@@ -53,7 +53,7 @@ open Elaborate {C = Timeline} ending using (holds)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A begin of an instant holds it past.
-begin-holds : ∀ {X n} (af : IE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true
+begin-holds : ∀ {X n} (af : IE X) → proj₂ af ≡ just begin → holds n (routes-past af) ≡ true
 begin-holds {X} {n} (r , just _) refl = subst (λ c → holds n c ≡ true) (sym (proj₂ (beg-open {X} r n))) (holds-suc n (proj₁ (beg-open {X} r n)))
 
 -- A position of a world one `sub` under another names a position before it.
@@ -136,7 +136,7 @@ module LaneFirst (Φ : FlatCtx) where
 
   -- A begin fits no stop of its instant, and a silent row is none.
   fits-stop : ∀ {Y n} {e′ : Ev (IE Y)} → Fits (begins n) e′ → Stops n e′ → ⊥
-  fits-stop {Y} {n} (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds {Y} {n} (r , just (instEmit (mark begin) n)) refl)) h)
+  fits-stop {Y} {n} (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds {Y} {n} (r , just begin) refl)) h)
     where
       tf : true ≡ false → ⊥
       tf ()
@@ -152,7 +152,7 @@ module LaneFirst (Φ : FlatCtx) where
   -- BEGIN, AT THAT INSTANT: the stop lies under a row of the instant's one
   -- timer binder, at or past the begin; past it, the stop is outside it.
   stop-at : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-          → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+          → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
           → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
           → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
           → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
@@ -229,7 +229,7 @@ module LaneFirst (Φ : FlatCtx) where
   -- NO BINDER STOPS HOLDING A TIMER BINDER'S INSTANT UNDER ITS FIRST
   -- BEGIN: a stop at a later instant lies past the begin and outside it.
   stop-outside : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+               → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
                → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
                → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
                → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
@@ -248,7 +248,7 @@ module LaneFirst (Φ : FlatCtx) where
   -- STOPS HOLDING ITS INSTANT UNDER IT: the instant is not the scan's
   -- subscription's, which a row of another binder's lies past.
   begin-under : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+              → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
               → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
               → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
               → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
@@ -265,7 +265,7 @@ module LaneFirst (Φ : FlatCtx) where
   -- begin: a report is of a row of that binder that holds it no longer,
   -- and a drop lies under the binder's end.
   begin-before : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-               → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+               → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
                → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
                → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
                → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true
@@ -324,7 +324,7 @@ module LaneFirst (Φ : FlatCtx) where
   --   binder's begin, and a later report of the other binder holds a later
   --   instant.
   begin-first : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
-              → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n) → instant yf ≡ cascade t e l
+              → ∀ {n yf af} → Ann (EnvHeld.bound eh J) yf (out af) → proj₂ af ≡ just begin → instant yf ≡ cascade t e l
               → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
               → (∀ {y′ e′} → Ann (EnvHeld.bound eh J) y′ e′ → Visible e′ → instant y′ ≡ cascade t e l → yf ≼ y′)
               → ∀ {Y} (Js : Y ∈ Γ) {hq aq} → Ann (EnvHeld.bound eh Js) hq (out aq) → (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true

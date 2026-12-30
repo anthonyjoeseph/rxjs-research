@@ -32,7 +32,7 @@ open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import simultaneous.InstEmit using (begin; completed; instEmit; value; mark; over; outerOpen; outerDone; laneDone)
+open import simultaneous.InstEmit using (begin; completed; instEmit; value; over; outerOpen; outerDone; laneDone)
 open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (⊤; tt)
 open import simultaneous.BranchSplit using (SrcOf; bview)
@@ -97,13 +97,13 @@ between-inst {y} {q} {z} yq qz zy with instantOf y ≟ⁱ instantOf q
 
 -- An opened outer row is a mark it was, unless it opens.
 opaque
-  open-mark : ∀ {A B} {x : IE A} {m n} → opening {B = B} x ≡ instEmit (mark m) n → (m ≡ outerOpen → ⊥) → x ≡ instEmit (mark m) n
-  open-mark {x = instEmit (value _) _} refl no = ⊥-elim (no refl)
-  open-mark {x = instEmit (mark _) _}  refl _  = refl
+  open-mark : ∀ {A B} {x : IE A} {m n} → opening {B = B} x ≡ begin → (m ≡ outerOpen → ⊥) → x ≡ begin
+  open-mark {x = value _} refl no = ⊥-elim (no refl)
+  open-mark {x = begin}  refl _  = refl
 
-open-value : ∀ {A B} {x : IE A} {a n} → opening {B = B} x ≡ instEmit (value a) n → ⊥
-open-value {x = instEmit (value _) _} ()
-open-value {x = instEmit (mark _) _}  ()
+open-value : ∀ {A B} {x : IE A} {a n} → opening {B = B} x ≡ value a → ⊥
+open-value {x = value _} ()
+open-value {x = begin}  ()
 
 -- A stream's proper rows show their hangs as it does.
 proper-shows : ∀ {A} {t : EmissionSet A} → Shows t → Shows (Proper t)
@@ -124,8 +124,8 @@ next-≼ J {w} (inj₂ refl) = ≺→≼ {w} {w ⊕ [ sub J ]} (≺-ext w [])
 
 -- What a branch's row opens past the scan unchanged: a value, or a completion.
 data Opens {A : Set} : IE A → Set where
-  o-value : ∀ {a n} → Opens (instEmit (value a) n)
-  o-done  : ∀ {n} → Opens (instEmit (mark completed) n)
+  o-value : ∀ {a n} → Opens (value a)
+  o-done  : ∀ {n} → Opens begin
 
 -- WHAT THE SCAN'S SOURCE MEETS, read past the three connects: a
 -- tracker's report, a branch's row re-keyed where the branch's reader
@@ -218,16 +218,16 @@ module CombSrc (Φ : FlatCtx) where
                                    (good-cons L g₂) (eh₄ {t}) q okq fq eq))
                (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep)))))
 
-  lane-named  : ∀ {q n} → σ₃ q (out (instEmit (mark begin) n)) → n ≡ nameOf q
+  lane-named  : ∀ {q n} → σ₃ q (out begin) → n ≡ nameOf q
   lane-named = Fit.fine lane-fit
 
-  lane-early  : ∀ {q a n} → σ₃ q (out (instEmit (value a) n)) → Early q
+  lane-early  : ∀ {q a n} → σ₃ q (out (value a)) → Early q
   lane-early = Fit.fine lane-fit
 
-  lane-late   : ∀ {q n} → σ₃ q (out (instEmit (mark over) n)) → Valued (rootOf q) × opos (rootOf q) ⊑ q
+  lane-late   : ∀ {q n} → σ₃ q (out begin) → Valued (rootOf q) × opos (rootOf q) ⊑ q
   lane-late = Fit.fine lane-fit
 
-  lane-done   : ∀ {q n} → σ₃ q (out (instEmit (mark completed) n)) → Early q
+  lane-done   : ∀ {q n} → σ₃ q (out begin) → Early q
   lane-done = Fit.fine lane-fit
 
   -- A lane's end lies before its step's over.
@@ -697,7 +697,7 @@ module CombSrc (Φ : FlatCtx) where
   -- past every branch reader's end, the closer's past its mark.
   done-before-end : ∀ {Q} → M Q end
                   → (Σ Path λ zs → Q ≡ P ⊕ zs)
-                    ⊎ ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ Q
+                    ⊎ ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , begin)))) × z ≺ Q
   done-before-end x with src-stop tk env′ m P x
   ... | _ , refl , _ , w-under zs = inj₁ (zs ++ [ last ] , ⊕-assoc P zs [ last ])
   ... | _ , refl , nf , w-past {c = c} zs _ _ a with ended-σ₁ {c} a | a closeB
@@ -713,7 +713,7 @@ module CombSrc (Φ : FlatCtx) where
 
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
              × (∀ {c} → enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) c end → z₁ ≺ c))
-         → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ (q ⊕ [ last ])
+         → ¬ ¬ Σ Pos λ z → Σ Pos λ n → M z (out (just (inj₁ (closeB , begin)))) × z ≺ (q ⊕ [ last ])
       go (z₁ , _ , r₁ , aft) ¬g =
         CS.Rows.Shown₀.shown-before CS.dpast shM4 shB3 shM2 shTW
           (λ r → proj₂ (InvAt.pinned I-fed r)) nf few (CS.dshow sh-σ₂) (r₁ , λ sc → ≺→≼ {z₁} {_} (aft sc)) zq
@@ -736,7 +736,7 @@ module CombSrc (Φ : FlatCtx) where
 
   close-done : ∀ {y v} → σ₁ y end → ¬ OE.TW.Failed v → Few CS.M′ v
              → ¬ ¬ Σ Pos λ z → instantOf z ≡ instantOf y
-               × (v ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) × z ≺ v)
+               × (v ≼ z ⊎ Σ Pos λ n → M z (out (just (inj₁ (closeB , begin)))) × z ≺ v)
   close-done {y} {v} ry nf fv ¬g = go (CD.FirstEnd.item-row ry (few-σ₁ ry tt) (InvAt.flat I-D₀))
     where
       go : Σ Pos (λ z₁ → instantOf z₁ ≡ instantOf y × enter (ev m (closer {B = B}) (hot σ₁ ∷ env₀)) (p₀ ⊕ [ ix 1 ]) z₁ (out (marked {B} outerDone))
@@ -763,7 +763,7 @@ module CombSrc (Φ : FlatCtx) where
             λ (_ , _ , m′ , _ , _ , pr) → case lt (pr refl) m′
 
   -- EVERY OUTER ROW THE SOURCE MEETS LIES BEFORE THE CLOSER'S `outerDone`.
-  outer-before-done : ∀ {k v z n} → M k (out (just (inj₁ (outerB , v)))) → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n))))
+  outer-before-done : ∀ {k v z n} → M k (out (just (inj₁ (outerB , v)))) → M z (out (just (inj₁ (closeB , begin))))
                     → k ≺ z
   outer-before-done mk mz with outer-sent mk | close-sent mz
   ... | y₁ , w , _ , σy , _ , refl | y₂ , w′ , σy′ , refl = CD.before-done σy (proj₁ σy′) (_ , refl) w w′
@@ -793,20 +793,20 @@ module CombSrc (Φ : FlatCtx) where
       end-split : (Σ _ λ u → Σ _ λ v → rx₁ ≡ u ++ [ (c , end) ] ++ v) → ⊥
       end-split (u , v , eq) = past-nonnil v (end-last I-M u (subst (Met M) (trans (cong (_++ (q , e) ∷ rx₂) eq) (++-assoc u ((c , end) ∷ v) _)) mx))
 
-  named : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark begin) n)))) → n ≡ nameOf q
+  named : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → n ≡ nameOf q
   named x with m-rows x tt
   ... | outer {q = c} {w = w} y eq with refl ← open-mark eq (λ ()) =
     trans (Held.named H₁ (proj₁ y)) (cong nm (sym (rootOf-ext c [ sub w ])))
   ... | lane {q = c} {w = w} y  = trans (lane-named y) (cong nm (sym (rootOf-ext c [ sub w ])))
   ... | close y = ⊥-elim (closing-mark (close-marks y) (λ ()) (λ ()))
 
-  late : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark over) n)))) → Valued (rootOf q) × opos (rootOf q) ⊑ q
+  late : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → Valued (rootOf q) × opos (rootOf q) ⊑ q
   late x with m-rows x tt
   ... | outer {w = w} y eq with refl ← open-mark eq (λ ()) = late-ext [ sub w ] (Held.late H₁ (proj₁ y))
   ... | lane {w = w} y = late-ext [ sub w ] (lane-late y)
   ... | close y = ⊥-elim (closing-mark (close-marks y) (λ ()) (λ ()))
 
-  mdone : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark completed) n)))) → Early q
+  mdone : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → Early q
   mdone x with m-rows x tt
   ... | outer {w = w} y eq with refl ← open-mark eq (λ ()) = early-inst [ sub w ] (Held.done H₁ (proj₁ y))
   ... | lane {w = w} y = early-inst [ sub w ] (lane-done y)
@@ -822,7 +822,7 @@ module CombSrc (Φ : FlatCtx) where
 
   -- An `outerDone` the run meets is the closer's: the outer routes none,
   -- and a lane sends none.
-  done-closeB : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark outerDone) n)))) → b ≡ closeB
+  done-closeB : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → b ≡ closeB
   done-closeB x with m-rows x tt
   ... | outer y eq with () ← Held.routing H₁ (subst (λ z → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) _ (out z)) (open-mark eq (λ ())) (proj₁ y))
   ... | lane y = ⊥-elim (Fit.fine lane-fit y)
@@ -846,7 +846,7 @@ module CombSrc (Φ : FlatCtx) where
     name-in : ∀ {k} → nameOf k ≡ nameOf z → In k
     name-in {k} e′ = trans (sym (nm-inst (instantOf k))) (trans (cong instant e′) (nm-inst (instantOf z)))
 
-    begin-name : ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx₁ → In k → n ≡ nameOf z
+    begin-name : ∀ {k b n} → (k , out (just (inj₁ (b , begin)))) ∈ rx₁ → In k → n ≡ nameOf z
     begin-name {k} i ik = trans (named (row∈ i)) (in-name {k} ik)
 
     name-begin : ∀ {k b} → (k , out (just (inj₁ (b , instEmit (mark begin) (nameOf z))))) ∈ rx₁ → In k
@@ -884,9 +884,9 @@ module CombSrc (Φ : FlatCtx) where
   -- at least as many as the outer's rows `rs` count, unless the scan is
   -- spent.  `Ov` is what an over of that instant met leaves behind.
   outer-held-at : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ Z → (∀ {k e′} → (k , e′) ∈ rx₁ → k ≺ Z)
-                → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf Z → Ov)
+                → (∀ {k b n} → (k , out (just (inj₁ (b , begin)))) ∈ rx₁ → instantOf k ≡ instantOf Z → Ov)
                 → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
-                → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ Z → instantOf k ≡ instantOf Z → ⊥)
+                → (∀ {k n} → M k (out (just (inj₁ (closeB , begin)))) → k ≺ Z → instantOf k ≡ instantOf Z → ⊥)
                 → ∀ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs → ∀ {k} → cnt rs ≡ (nameOf Z , suc k)
                 → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf Z × Σ ℕ λ k → Flat.outer (proj₁ (past op init rx₁)) ≡ suc k
   outer-held-at rx₁ {W} Ov mw Z before ovf res nod rs pr cov =
@@ -904,7 +904,7 @@ module CombSrc (Φ : FlatCtx) where
       mx = run-prefix rx₁ mw
 
       -- Only the closer sends an `outerDone`.
-      nod′ : ∀ {k b n} → M k (out (just (inj₁ (b , instEmit (mark outerDone) n)))) → k ≺ Z → instantOf k ≡ instantOf Z → ⊥
+      nod′ : ∀ {k b n} → M k (out (just (inj₁ (b , begin)))) → k ≺ Z → instantOf k ≡ instantOf Z → ⊥
       nod′ r kz ik with done-closeB r
       ... | refl = nod r kz ik
 
@@ -940,9 +940,9 @@ module CombSrc (Φ : FlatCtx) where
   -- THE SCAN'S OUTER COUNTER HOLDS THE OUTER'S ROUTES OF THE NEXT ROW'S
   -- INSTANT, read at that row.
   outer-held : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
-             → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
+             → (∀ {k b n} → (k , out (just (inj₁ (b , begin)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
              → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
-             → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
+             → (∀ {k n} → M k (out (just (inj₁ (closeB , begin)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
              → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
                 → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
              → Flat.at (proj₁ (past op init rx₁)) ≡ nameOf z × Σ ℕ λ k → Flat.outer (proj₁ (past op init rx₁)) ≡ suc k
@@ -953,9 +953,9 @@ module CombSrc (Φ : FlatCtx) where
     in outer-held-at rx₁ Ov mt z (met-before rx₁ mt) ovf res nod rs pr cov
 
   outer-hold : ∀ rx₁ {z e rx₂} (Ov : Set) → Met M (rx₁ ++ (z , e) ∷ rx₂)
-             → (∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
+             → (∀ {k b n} → (k , out (just (inj₁ (b , begin)))) ∈ rx₁ → instantOf k ≡ instantOf z → Ov)
              → (Flat.spent (proj₁ (past op init rx₁)) ≡ false ⊎ Ov → Flat.spent (proj₁ (past op init rx₁)) ≡ false)
-             → (∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
+             → (∀ {k n} → M k (out (just (inj₁ (closeB , begin)))) → k ≺ z → instantOf k ≡ instantOf z → ⊥)
              → (∀ {rs′} → BProj outerB (opening {A} {B}) OS.J (rx₁ ++ (z , e) ∷ []) rs′ → Met σ₁ rs′
                 → Σ _ λ rs → BProj outerB (opening {A} {B}) OS.J rx₁ rs × Σ ℕ λ k → cnt rs ≡ (nameOf z , suc k))
              → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
@@ -991,7 +991,7 @@ module CombSrc (Φ : FlatCtx) where
   ... | outer _ eq = ⊥-elim (open-value eq)
   outer-tot rx₁ {q} mt (o-done {n = n}) nx = outer-floor rx₁ ⊥ mt carried ovf [ (λ f → f) , ⊥-elim ]′ nx
     where
-      carried : ∀ x₀ → opening {A} {B} x₀ ≡ instEmit (mark completed) n → Carried (out x₀)
+      carried : ∀ x₀ → opening {A} {B} x₀ ≡ begin → Carried (out x₀)
       carried x₀ eq rewrite open-mark eq (λ ()) = c-done
 
       done-Q : Early q
@@ -1004,16 +1004,16 @@ module CombSrc (Φ : FlatCtx) where
         in ≺-absurd {k} {q} kq (≺-≼-≺ {q} {opos (rootOf q)} {k} qo (subst (λ r → opos r ≼ k) rq (⊑-≼ ok′)))
 
   -- AN OUTER OVER: the scan, not spent, counts the over's route.
-  outer-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (outerB , instEmit (mark over) n)))) ∷ rx₂)
+  outer-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (outerB , begin)))) ∷ rx₂)
              → Flat.spent (proj₁ (past op init rx₁)) ≡ false → ¬ Ex cs′ q
              → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
   outer-over rx₁ mt sp = outer-floor rx₁ ⊤ mt carried (λ _ _ _ → tt) (λ _ → sp)
     where
-      carried : ∀ {n} x₀ → opening {A} {B} x₀ ≡ instEmit (mark over) n → Carried (out x₀)
+      carried : ∀ {n} x₀ → opening {A} {B} x₀ ≡ begin → Carried (out x₀)
       carried x₀ eq rewrite open-mark eq (λ ()) = c-over
 
   -- The closer sends no over.
-  close-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (closeB , instEmit (mark over) n)))) ∷ rx₂) → ⊥
+  close-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (closeB , begin)))) ∷ rx₂) → ⊥
   close-over rx₁ mt with m-rows (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl)))) tt
   ... | close y = closing-mark (close-marks y) (λ ()) (λ ())
 

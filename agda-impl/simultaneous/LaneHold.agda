@@ -31,8 +31,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; _≺_)
 open import denotation.Read using (Run) renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.SObs using (module Elaborate; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Routed using (Ex; Sync; Carried; cnt; nameOf; nm)
@@ -59,7 +58,7 @@ module LaneHold (Φ : FlatCtx) where
 
   -- The overs met before a row, of its instant, leave `Ov`.
   OvBefore : List Row → Pos → Set → Set
-  OvBefore rx₁ q Ov = ∀ {k b n} → (k , out (Tg b (instEmit (mark over) n))) ∈ rx₁ → instantOf k ≡ instantOf q → Ov
+  OvBefore rx₁ q Ov = ∀ {k b n} → (k , out (Tg b begin)) ∈ rx₁ → instantOf k ≡ instantOf q → Ov
 
   -- And the scan is live past them.
   Live? : List Row → Set → Set
@@ -67,7 +66,7 @@ module LaneHold (Φ : FlatCtx) where
 
   -- A LANE'S STOP ENDS A ROUTE IT COUNTS: the lane's count is its
   -- program's, whose stops end a route it holds.
-  lane-exact : ∀ {q a} → RO q (out a) → ∀ {rs} → Met (RV.Lane op q a) rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+  lane-exact : ∀ {q a} → RO q (out a) → ∀ {rs} → Met (RV.Lane op q a) rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
              → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
   lane-exact xo mt r₁ r₂ refl = Counts.stp (lane-counts-own xo (proj₁ (run-row∈ mt (∈-++⁺ʳ r₁ (here refl))))) r₁ (pre r₁ r₂ mt)
 
@@ -78,39 +77,39 @@ module LaneHold (Φ : FlatCtx) where
   lane-covered xo mt r₁ r₂ refl l c ns nx = Counts.cov (lane-counts-own xo l) r₁ (pre r₁ r₂ mt) c [ ns , nx ]′
 
   -- A lane starts at none of the rows before its start.
-  first-start : ∀ {q a y n} pre → RO q (out a) → RV.Lane op q a y (out (instEmit (mark laneStart) n))
+  first-start : ∀ {q a y n} pre → RO q (out a) → RV.Lane op q a y (out begin)
               → (∀ {k e} → (k , e) ∈ pre → k ≺ (y ⊕ [ sub LS.J ])) → (Σ _ λ x → x ∈ pre × LaneMark laneStart q x) → ⊥
   first-start pre xo l bf (_ , i₀ , (a′ , y₀ , n₀ , xo₀ , refl , l₀)) = start-twice xo l xo₀ l₀ (bf i₀)
 
   -- No begin of a lane comes before its `laneStart`.
-  no-begin : ∀ xs {rest q a y n} → Met M (xs ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark laneStart) n))) ∷ rest)
-           → RO q (out a) → RV.Lane op q a y (out (instEmit (mark laneStart) n))
-           → ∀ {u n′} → u ∈ xs → LaneEmit q u (instEmit (mark begin) n′) → ⊥
+  no-begin : ∀ xs {rest q a y n} → Met M (xs ++ (y ⊕ [ sub LS.J ] , out (Ln begin)) ∷ rest)
+           → RO q (out a) → RV.Lane op q a y (out begin)
+           → ∀ {u n′} → u ∈ xs → LaneEmit q u begin → ⊥
   no-begin xs mt xo l {u} i lu with ∈-∃++ i
   ... | a₁ , b₁ , refl = first-start a₁ xo l (λ i₀ → met-before (a₁ ++ u ∷ b₁) mt (∈-++⁺ˡ i₀))
                            (find (started a₁ (subst (Met M) (++-assoc a₁ (u ∷ b₁) _) mt) lu tt (λ ()) (λ ())))
 
   -- A LANE COUNTS NOTHING BEFORE ITS `laneStart`: a begin of it would
   -- follow a `laneStart` of it, and it starts once.
-  start-own : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q n c} → LaneEmit q x (instEmit (mark laneStart) n) → OC q xs c
+  start-own : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q n c} → LaneEmit q x begin → OC q xs c
             → proj₂ c ≡ 0
   start-own xs {rest = rest} mt {q} (a , y , xo , refl , l) oc = aux oc (λ i lu → no-begin xs mt xo l i lu)
     where
-      step : ∀ {c} v → proj₂ c ≡ 0 → (∀ {n′} → v ≡ instEmit (mark begin) n′ → ⊥) → proj₂ (count {B} c v) ≡ 0
-      step (instEmit (mark begin) _) _ nb = ⊥-elim (nb refl)
-      step (instEmit (mark stop) _)  z _  = cong (ℕ._∸ 1) z
-      step (instEmit (mark over) _)  _ _  = refl
-      step (instEmit (value _) _)    z _  = z
-      step (instEmit (mark outerOpen) _)    z _ = z
-      step (instEmit (mark outerClose) _)   z _ = z
-      step (instEmit (mark laneStart) _)    z _ = z
+      step : ∀ {c} v → proj₂ c ≡ 0 → (∀ {n′} → v ≡ begin → ⊥) → proj₂ (count {B} c v) ≡ 0
+      step begin _ nb = ⊥-elim (nb refl)
+      step begin  z _  = cong (ℕ._∸ 1) z
+      step begin  _ _  = refl
+      step (value _)    z _  = z
+      step begin    z _ = z
+      step begin   z _ = z
+      step begin    z _ = z
       step (instEmit (mark (laneDone _)) _) z _ = z
-      step (instEmit (mark burstEnd) _)     z _ = z
-      step (instEmit (mark outerDone) _)    z _ = z
-      step (instEmit (mark subscribed) _)   z _ = z
-      step (instEmit (mark completed) _)    z _ = z
+      step begin     z _ = z
+      step begin    z _ = z
+      step begin   z _ = z
+      step begin    z _ = z
 
-      aux : ∀ {pre c} → OC q pre c → (∀ {u n′} → u ∈ pre → LaneEmit q u (instEmit (mark begin) n′) → ⊥) → proj₂ c ≡ 0
+      aux : ∀ {pre c} → OC q pre c → (∀ {u n′} → u ∈ pre → LaneEmit q u begin → ⊥) → proj₂ c ≡ 0
       aux oc[] _ = refl
       aux (oc-out oc _) nb = aux oc (λ i → nb (∈-++⁺ˡ i))
       aux (oc-in {p₀} {_} {x₀} {v} oc l′) nb =
@@ -126,13 +125,13 @@ module LaneHold (Φ : FlatCtx) where
     in k , trans (sym (cnt-lane oc)) e
 
   -- A LANE'S STOP ENDS A ROUTE OF ITS OWN INSTANT THE LANE COUNTS.
-  stop-own : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q n c} → LaneEmit q x (instEmit (mark stop) n) → OC q xs c
+  stop-own : ∀ xs {x rest} → Met M (xs ++ x ∷ rest) → ∀ {q n c} → LaneEmit q x begin → OC q xs c
            → proj₁ c ≡ nameOf (proj₁ x) × ¬ proj₂ c ≡ 0
   stop-own xs mt {q} {n} le@(a , y , xo , refl , l) oc =
     trans (sym (cong proj₁ c≡)) (trans name (cong nm (sym (rootOf-ext y [ sub LS.J ])))) ,
     λ z → 0≢suc (trans (sym z) (trans (sym (cong proj₂ c≡)) (proj₂ (lane-exact xo rn (lane-rows oc) [] refl))))
     where
-      rn : Met (RV.Lane op q a) (lane-rows oc ++ [ (y , out (instEmit (mark stop) n)) ])
+      rn : Met (RV.Lane op q a) (lane-rows oc ++ [ (y , out begin) ])
       rn = own-snoc xs mt xo oc le
 
       c≡ = cnt-lane oc

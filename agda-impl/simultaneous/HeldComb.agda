@@ -30,7 +30,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; 
 open import denotation.Laws.Reads using (Reads; approx-reads; sem-reads)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import simultaneous.HeldIn using (Upto; ++-split)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over)
 open import simultaneous.SObs using (Flat; flat; module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import Data.List.Properties using (foldl-++; ++-assoc; ++-identityʳ; ∷-injective; ++-conicalʳ)
@@ -95,7 +95,7 @@ outRows op o ((q , pin _) ∷ rx)  = outRows op o rx
 ShutRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
 ShutRun cs rs = ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
               → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-              → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+              → ∀ {y a j} → (y , out (value a)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- …nor its end.
 ShutEndRun : ∀ {A : Set} → List Pos → List (Pos × Ev (IE A)) → Set
@@ -108,7 +108,7 @@ record RunHeld {A : Set} (cs : List Pos) (rs : List (Pos × Ev (IE A))) : Set wh
   field
     covered : ∀ r₁ {y e} r₂ → rs ≡ r₁ ++ (y , e) ∷ r₂ → Carried e → ¬ Ex cs y
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
-    exact   : ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+    exact   : ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     shut    : ShutRun cs rs
     shut-end : ShutEndRun cs rs
@@ -126,12 +126,12 @@ runs-prefix {rs = rs} ext h = record
 
 -- Held is its rows' facts and every run's.
 held-runs : ∀ {A} {t : EmissionSet (IE A)} {cs}
-          → (∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y)
-          → (∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m)
-          → (∀ {y a n} → t y (out (instEmit (value a) n)) → Early y)
+          → (∀ {y n} → t y (out begin) → n ≡ nameOf y)
+          → (∀ {y m n} → t y (out begin) → Routing m)
+          → (∀ {y a n} → t y (out (value a)) → Early y)
           → (∀ {y} → t y end → Early y)
-          → (∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y)
-          → (∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y)
+          → (∀ {y n} → t y (out begin) → Early y)
+          → (∀ {y n} → t y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y)
           → Idle t
           → (∀ {rs} → Met t rs → RunHeld cs rs)
           → Held t cs
@@ -228,7 +228,7 @@ trim op o ((q , out x) ∷ rx) rs₀ {y} {e} ext eq | inj₂ (m , e₁ , e₂) w
 record Local {B : Set} (cs : List Pos) (c : Routes) (y : Pos) (e : Ev (IE B)) : Set where
   field
     carried : Carried e → ¬ Ex cs y → Σ ℕ λ k → c ≡ (nameOf y , suc k)
-    stops   : ∀ {n} → e ≡ out (instEmit (mark stop) n) → Σ ℕ λ k → proj₂ c ≡ suc k
+    stops   : ∀ {n} → e ≡ out begin → Σ ℕ λ k → proj₂ c ≡ suc k
 
 -- What every row of a list owes, each from the count the rows before it
 -- leave.
@@ -407,12 +407,12 @@ private
   module Step {B : Set} (cs : List Pos) (m : Pos) (K : ℕ) (q : Pos)
               (rt : ∀ j → rootOf (q ⊕ (ix 1 ∷ ix j ∷ [])) ≡ rootOf q) (cur : K ≡ 0 ⊎ m ≡ nameOf q) where
 
-    quiet : ∀ {mk n} → (mk ≡ stop → ⊥) → (mk ≡ over → ⊥) → (mk ≡ completed → ⊥) → Locals cs (m , K) (lay {B} q 0 (instEmit (mark mk) n ∷ []))
+    quiet : ∀ {mk n} → (mk ≡ stop → ⊥) → (mk ≡ over → ⊥) → (mk ≡ completed → ⊥) → Locals cs (m , K) (lay {B} q 0 (begin ∷ []))
     quiet ns no nd = record { carried = λ { c-stop → ⊥-elim (ns refl) ; c-over → ⊥-elim (no refl) ; c-done → ⊥-elim (nd refl) }
                             ; stops = λ { refl → ⊥-elim (ns refl) } } , _
 
     -- A completion read is passed on, finding a route where the read did.
-    done-l : ∀ n → (¬ Ex cs q → Σ ℕ λ k → K ≡ suc k) → Locals cs (m , K) (lay {B} q 0 (instEmit (mark completed) n ∷ []))
+    done-l : ∀ n → (¬ Ex cs q → Σ ℕ λ k → K ≡ suc k) → Locals cs (m , K) (lay {B} q 0 (begin ∷ []))
     done-l n vo = record { carried = λ { c-done ne → let k , e = vo (λ x → ne (ex-lay cs q 0 rt x)) in k , open-at {m = m} {K = K} {q = q} 0 rt cur e }
                          ; stops = λ () } , _
 
@@ -479,18 +479,18 @@ private
 -- a value or a live over it reads finds a route.
 step-local : ∀ {B} op cs (o : Out B) c q x → Inv c (proj₁ o)
            → (proj₂ c ≡ 0 ⊎ proj₁ c ≡ nameOf q)
-           → (∀ {b n} → x ≡ just (inj₁ (b , instEmit (mark begin) n)) → n ≡ nameOf q)
-           → (∀ {b a n} → x ≡ just (inj₁ (b , instEmit (value a) n)) → ¬ Ex cs q → Σ ℕ λ k → proj₂ c ≡ suc k)
-           → (∀ {b n} → x ≡ just (inj₁ (b , instEmit (mark over) n)) → Flat.spent (proj₁ o) ≡ false → ¬ Ex cs q
+           → (∀ {b n} → x ≡ just (inj₁ (b , begin)) → n ≡ nameOf q)
+           → (∀ {b a n} → x ≡ just (inj₁ (b , value a)) → ¬ Ex cs q → Σ ℕ λ k → proj₂ c ≡ suc k)
+           → (∀ {b n} → x ≡ just (inj₁ (b , begin)) → Flat.spent (proj₁ o) ≡ false → ¬ Ex cs q
               → Σ ℕ λ k → proj₂ c ≡ suc k)
-           → (∀ {b n} → x ≡ just (inj₁ (b , instEmit (mark completed) n)) → ¬ Ex cs q → Σ ℕ λ k → proj₂ c ≡ suc k)
+           → (∀ {b n} → x ≡ just (inj₁ (b , begin)) → ¬ Ex cs q → Σ ℕ λ k → proj₂ c ≡ suc k)
            → (∀ j → rootOf (q ⊕ (ix 1 ∷ ix j ∷ [])) ≡ rootOf q)
            → Locals cs c (lay q 0 (proj₂ (react op o x)))
 step-local op cs (s , _) (m , K) q nothing iv cur bn vo oo dn rt = _
-step-local op cs (s , _) (m , K) q (just (inj₁ (b , instEmit (value v) n))) iv cur bn vo oo dn rt =
+step-local op cs (s , _) (m , K) q (just (inj₁ (b , value v))) iv cur bn vo oo dn rt =
   record { carried = λ { c-value ne → let k , e = vo refl (λ x → ne (ex-lay cs q 0 rt x)) in k , open-at {m = m} {K = K} {q = q} 0 rt cur e }
          ; stops = λ () } , _
-step-local op cs (s , _) (m , K) q (just (inj₁ (b , instEmit (mark mk) n))) iv cur bn vo oo dn rt =
+step-local op cs (s , _) (m , K) q (just (inj₁ (b , begin))) iv cur bn vo oo dn rt =
   Step.mark-l cs m K q rt cur op b mk n s iv (λ { sp refl → oo refl sp }) λ { refl → dn refl }
 step-local op cs (s , _) (m , K) q (just (inj₂ (i , r))) iv cur bn vo oo dn rt =
   Step.unpark-l cs m K q rt cur root (record s { live = setAt i r (Flat.live s) }) (≤-trans (parked≤ s) (inv-tot iv))
@@ -567,8 +567,8 @@ private
   sends-mark op b s completed     n = s-one _
 
 sends-react : ∀ {B} op (o : Out B) x → Sends (proj₂ (react op o x))
-sends-react op (s , _) (just (inj₁ (b , instEmit (value v) n))) = s-one _
-sends-react op (s , _) (just (inj₁ (b , instEmit (mark m) n)))  = sends-mark op b s m n
+sends-react op (s , _) (just (inj₁ (b , value v))) = s-one _
+sends-react op (s , _) (just (inj₁ (b , begin)))  = sends-mark op b s m n
 sends-react op (s , _) (just (inj₂ (i , r)))                    = sends-unpark root (record s { live = setAt i r (Flat.live s) })
 sends-react op (s , _) nothing                                  = s-nil
 
@@ -660,39 +660,39 @@ zero-trim op o c ((q , out x) ∷ rx) rs₀ {y} {e} ext eq ne z | inj₂ (m , e�
 
 -- No begin among the rows.
 NoBegin : ∀ {A} → List (Pos × Ev (IE A)) → Set
-NoBegin rs = ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ rs → ⊥
+NoBegin rs = ∀ {k n} → (k , out begin) ∈ rs → ⊥
 
 -- A begin names the route it counts.
-begin-name : ∀ {A} (c : Routes) n → proj₁ (count {A} c (instEmit (mark begin) n)) ≡ n
+begin-name : ∀ {A} (c : Routes) n → proj₁ (count {A} c begin) ≡ n
 begin-name (m , k) n with n ≟ᵖ m
 ... | Nl.yes e = sym e
 ... | Nl.no _  = refl
 
 private
 
-  is-begin : ∀ {A} (x : IE A) → Σ Pos (λ n → x ≡ instEmit (mark begin) n) ⊎ (∀ n → x ≡ instEmit (mark begin) n → ⊥)
-  is-begin (instEmit (value _) _)          = inj₂ λ _ ()
-  is-begin (instEmit (mark begin) n)       = inj₁ (n , refl)
-  is-begin (instEmit (mark stop) _)        = inj₂ λ _ ()
-  is-begin (instEmit (mark over) _)        = inj₂ λ _ ()
-  is-begin (instEmit (mark outerOpen) _)   = inj₂ λ _ ()
-  is-begin (instEmit (mark outerClose) _)  = inj₂ λ _ ()
-  is-begin (instEmit (mark laneStart) _)   = inj₂ λ _ ()
+  is-begin : ∀ {A} (x : IE A) → Σ Pos (λ n → x ≡ begin) ⊎ (∀ n → x ≡ begin → ⊥)
+  is-begin (value _)          = inj₂ λ _ ()
+  is-begin begin       = inj₁ (n , refl)
+  is-begin begin        = inj₂ λ _ ()
+  is-begin begin        = inj₂ λ _ ()
+  is-begin begin   = inj₂ λ _ ()
+  is-begin begin  = inj₂ λ _ ()
+  is-begin begin   = inj₂ λ _ ()
   is-begin (instEmit (mark (laneDone _)) _) = inj₂ λ _ ()
-  is-begin (instEmit (mark burstEnd) _)    = inj₂ λ _ ()
-  is-begin (instEmit (mark outerDone) _)   = inj₂ λ _ ()
-  is-begin (instEmit (mark subscribed) _)  = inj₂ λ _ ()
-  is-begin (instEmit (mark completed) _)   = inj₂ λ _ ()
+  is-begin begin    = inj₂ λ _ ()
+  is-begin begin   = inj₂ λ _ ()
+  is-begin begin  = inj₂ λ _ ()
+  is-begin begin   = inj₂ λ _ ()
 
 ------------------------------------------------------------------------
 -- What the source promises
 
 record CombIn {B : Set} (D : Pos → Set) (op : FlatOp) (M : EmissionSet (Maybe (Input B))) (cs : List Pos) : Set where
   field
-    named  : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark begin) n)))) → n ≡ nameOf q
-    early  : ∀ {q b a n} → M q (out (just (inj₁ (b , instEmit (value a) n)))) → Early q
+    named  : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → n ≡ nameOf q
+    early  : ∀ {q b a n} → M q (out (just (inj₁ (b , value a)))) → Early q
     ends   : ∀ {q} → M q end → Early q
-    late   : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark over) n)))) → Valued (rootOf q) × opos (rootOf q) ⊑ q
-    done   : ∀ {q b n} → M q (out (just (inj₁ (b , instEmit (mark completed) n)))) → Early q
+    late   : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → Valued (rootOf q) × opos (rootOf q) ⊑ q
+    done   : ∀ {q b n} → M q (out (just (inj₁ (b , begin)))) → Early q
     runs   : ∀ {rx} → Met M rx → Upto D rx → RunHeld cs (outRows op init rx)
 

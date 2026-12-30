@@ -41,7 +41,7 @@ module _ {Γ A B} n (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
 
     -- A lane's hang, the lane subscribed past `p` and off it.
     lane-off : ∀ {v q} → Admits D q → W⁼ (Hots (den D N)) p q → O.Past q → ∀ {b t} → bd n (g v) ρ uρ (dbd D) q N b t → ¬ p ⊑ b
-    lane-off {v} {q} aq w ps x with tree-placed false n (g v) ρ uρ D q aq x
+    lane-off {v} {q} aq w ps x with tree-placed n (g v) ρ uρ D q aq x
     ... | inj₂ env = env-lead D a env here
     ... | inj₁ own = proj₂ (O.world-off (λ h → h) ps (proj₁ (proj₁ aq)) (Placing.Own.world own) (Placing.Own.real own))
 

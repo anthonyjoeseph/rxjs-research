@@ -55,7 +55,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.TableCorr using (Same; same; Rel; Side; Corr; nl-ev; OkAt; okAt)
 open import simultaneous.TableKit using (TR; got-bind)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP; join-bd; Cut)
+open import simultaneous.HorizonTree using (bd; join-bd; Cut)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.TableSide using (tab-side)
@@ -450,7 +450,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab
     ttD : HotD (lw* env) tt-tab
-    ttD = listHot false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ttD = listHot n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   Ds : DenOf ρ*s
   Ds = den-cons ttD
@@ -458,12 +458,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding tt-tab uρ*s ttD
     ad₄ : Admits Ds (p* ⊕ [ ix 0 ])
-    ad₄ = admits-body false n (empty {A = ⊤}) uρ* (lw* env) p* ad*
+    ad₄ = admits-body n (empty {A = ⊤}) uρ* (lw* env) p* ad*
 
   opaque
     unfolding sh-tab
     shD : HotD Ds sh-tab
-    shD = listHot false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    shD = listHot n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   Dh : DenOf ρ*h
   Dh = den-cons shD
@@ -477,12 +477,12 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding sh-tab uρ*h shD
     ad₃ : Admits Dh c₃
-    ad₃ = admits-body false n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
+    ad₃ = admits-body n shared uρ*s Ds (p* ⊕ [ ix 0 ]) ad₄
 
   opaque
     unfolding cl-tab
     clD : HotD Dh cl-tab
-    clD = listHot false n closer uρ*h Dh c₃ ad₃
+    clD = listHot n closer uρ*h Dh c₃ ad₃
 
   Dc : DenOf ρ*c
   Dc = den-cons clD
@@ -490,7 +490,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   opaque
     unfolding cl-tab uρ*c clD
     ad₂ : Admits Dc c₂
-    ad₂ = admits-body false n closer uρ*h Dh c₃ ad₃
+    ad₂ = admits-body n closer uρ*h Dh c₃ ad₃
 
   ad₁ : Admits Dc c₁
   ad₁ = admits-step Dc ad₂
@@ -536,13 +536,13 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- THE FLATMAP'S OWN HANGS are its join's, and the unpinned flatMap's with them.
   jbd : FlatOp → ℕ → Pos → Tag → Set
-  jbd op = join-bd op p (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdP n (f v) ρ uρ (dbd (lw env)) q)
+  jbd op = join-bd op p (Cut n s ρ p) (bd n s ρ uρ (dbd (lw env)) p) (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd (lw env)) q)
 
   jtree : ∀ op → Cuts.Bounded (λ N → TR (P op N)) (jbd op)
   jtree op = own-bounded true n op f s ρ uρ (lw env) p ad
 
   -- The source's boundaries are the flatMap's.
-  src-jbd : ∀ op {N b g} → bdP n s ρ uρ (dbd (lw env)) p N b g → jbd op N b g
+  src-jbd : ∀ op {N b g} → bd n s ρ uρ (dbd (lw env)) p N b g → jbd op N b g
   src-jbd (mergeᶠ nothing)  x = JoinBd.outerB x
   src-jbd (mergeᶠ (just k)) x = JoinBd.outerB x
   src-jbd switchᶠ           x = JoinBd.outerB x
@@ -588,9 +588,9 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   module PdB (op : FlatOp) where
     private
       module B  = Cuts.Bounded (jtree op)
-      module SB = Cuts.Bounded (tree-bounded true n s ρ uρ (lw env) p ad)
+      module SB = Cuts.Bounded (tree-bounded n s ρ uρ (lw env) p ad)
       module PC = Cuts (λ N → TR (Pd op N)) (jbd op)
-      module SC = Cuts (Cut n s ρ p) (bdP n s ρ uρ (dbd (lw env)) p)
+      module SC = Cuts (Cut n s ρ p) (bd n s ρ uρ (dbd (lw env)) p)
 
     move : ∀ {N₁ N₂ y e} → (TR (P op N₁) y e → TR (P op N₂) y e)
          → (∀ {r} → Cut n s ρ p N₂ y (pin r) → Cut n s ρ p N₁ y (pin r))
@@ -652,7 +652,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     ; pin-after = λ {N} x → pin-after-ok (3 + N) n (flatMap op f s) (uρ N) p (pd-sub {op} {N} x) }
 
   core-side : ∀ op → Side (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd* op) c₁
-  core-side op = tab-side false n (core op) ρ*c uρ*c Dc c₁ ad₁
+  core-side op = tab-side n (core op) ρ*c uρ*c Dc c₁ ad₁
 
   -- The source's values read by `each` at the share's reader.
   eachS : Obs Timeline (IE B ∷ IE A ∷ ⊤ ∷ Δ) A
@@ -789,7 +789,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- A lane's trigger, listed off its lawful source, and the lane's
     -- elaborated subscription admissible under it.
     listHotOf : ∀ st → Admits Dc st → HotD Dc (trig st)
-    listHotOf st a = listHot false n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
+    listHotOf st a = listHot n (empty {A = ⊤}) uρ*c Dc (laneL st) (admits-ix Dc 1 (admits-ix Dc 0 a))
 
     -- The same, opaque: the listing runs over a closed program, so
     -- normalising it (a `with`'s context, a record's field type) costs

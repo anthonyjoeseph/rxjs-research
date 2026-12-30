@@ -47,7 +47,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Den; enter;
 open import denotation.Read using (Visible; After; cursor)
 open import Data.Maybe using (nothing)
 open import Data.List.Membership.Propositional using (_∈_)
-open import simultaneous.InstEmit using (Mark; instEmit; value; mark; begin; stop; over; subscribed; completed; laneDone)
+open import simultaneous.InstEmit using (Mark; instEmit; value; begin; stop; over; subscribed; completed; laneDone)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
@@ -149,12 +149,12 @@ cnt rs = L.foldl count r₀ (values rs)
 Shut : ∀ {A : Set} → List Pos → EmissionSet (IE A) → Set
 Shut cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
           → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-          → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+          → ∀ {y a j} → (y , out (value a)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
 
 -- What closes an instant: its end, or a completion.
 data Closes {A : Set} : Ev (IE A) → Set where
   cl-end  : Closes end
-  cl-done : ∀ {n} → Closes (out (instEmit (mark completed) n))
+  cl-done : ∀ {n} → Closes (out begin)
 
 -- A dead instant stays dead to the end: nothing closes it after, outside
 -- the exempt instants.
@@ -165,10 +165,10 @@ ShutEnd cs t = ∀ {rs} → Met t rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ �
 
 -- A row a route carries: a value, a stop, an over, a completion, and the end.
 data Carried {A : Set} : Ev (IE A) → Set where
-  c-value : ∀ {a n} → Carried (out (instEmit (value a) n))
-  c-stop  : ∀ {n} → Carried (out (instEmit (mark stop) n))
-  c-over  : ∀ {n} → Carried (out (instEmit (mark over) n))
-  c-done  : ∀ {n} → Carried (out (instEmit (mark completed) n))
+  c-value : ∀ {a n} → Carried (out (value a))
+  c-stop  : ∀ {n} → Carried (out begin)
+  c-over  : ∀ {n} → Carried (out begin)
+  c-done  : ∀ {n} → Carried (out begin)
   c-end   : Carried end
 
 -- A mark read above a flatMap: never one a flatMap's scan consumes.
@@ -192,18 +192,18 @@ Idle t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥) → �
 -- stopped twice.
 record Held {A : Set} (t : EmissionSet (IE A)) (cs : List Pos) : Set where
   field
-    named   : ∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+    named   : ∀ {y n} → t y (out begin) → n ≡ nameOf y
     covered : ∀ {rs} → Met t rs → ∀ r₁ {y e} r₂ → rs ≡ r₁ ++ (y , e) ∷ r₂ → Carried e → ¬ Ex cs y
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
-    exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+    exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
+    routing : ∀ {y m n} → t y (out begin) → Routing m
     shut    : Shut cs t
     shut-end : ShutEnd cs t
-    early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
+    early   : ∀ {y a n} → t y (out (value a)) → Early y
     ends    : ∀ {y} → t y end → Early y
-    done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
-    late    : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+    done    : ∀ {y n} → t y (out begin) → Early y
+    late    : ∀ {y n} → t y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     idle    : Idle t
 
 -- Held at every admissible subscription, exempt for its own burst and
@@ -215,7 +215,7 @@ HeldD H F d cs = ∀ p → Ok H p → F p → Early p → Held (enter d p) (p �
 -- A row a lane can hang on: a value, or an end a queued lane waits for,
 -- and the `laneDone` a lane's end follows.
 data Shown {A : Set} : Ev (IE A) → Set where
-  s-value : ∀ {a n} → Shown (out (instEmit (value a) n))
+  s-value : ∀ {a n} → Shown (out (value a))
   s-done  : ∀ {k n} → Shown (out (instEmit (mark (laneDone k)) n))
   s-end   : Shown end
 

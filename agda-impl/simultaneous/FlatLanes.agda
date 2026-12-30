@@ -33,8 +33,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; EmissionSet; out; end; skip; pin)
 open import denotation.Read using (Run; []; _∷_; loud)
 open import denotation.Laws.Worlds using (InvAt; pinby-silent)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart;
-  laneDone; burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.HeldComb using (past; init)
@@ -364,16 +363,16 @@ onMark-own {B} {b} cb op subscribed n s cm ck L = quiet {B} op b b subscribed n 
 onMark-own {B} {b} cb op completed  n s cm ck L = quiet {B} op b b completed n s (λ ()) (λ ()) (λ ()) L
 
 react-own : ∀ {B b} → Counted b → ∀ op (o : Out B) v c → Within b (proj₁ o) c → Within b (proj₁ (react op o (just (inj₁ (b , v))))) (count c v)
-react-own cb op o (instEmit (value _) n) c L = L
-react-own cb op o (instEmit (mark m) n) (cm , ck) L = onMark-own cb op m n (proj₁ o) cm ck L
+react-own cb op o (value _) c L = L
+react-own cb op o begin (cm , ck) L = onMark-own cb op m n (proj₁ o) cm ck L
 
 -- Another branch's row is not this one's.
 other : ∀ {B} b b′ {v} → brTag {B} b (out (Tg b′ v)) ≡ nothing → b′ ≡ b → ⊥
 other b .b nl refl = tagged b nl
 
 react-other : ∀ {B} b op (o : Out B) x c → brTag {B} b (out x) ≡ nothing → Within b (proj₁ o) c → Within b (proj₁ (react op o x)) c
-react-other b op o (just (inj₁ (b′ , instEmit (value _) n))) c _  L = L
-react-other b op o (just (inj₁ (b′ , instEmit (mark m) n)))  c nl L = onMark-other op b b′ m n (proj₁ o) (other b b′ nl) L
+react-other b op o (just (inj₁ (b′ , value _))) c _  L = L
+react-other b op o (just (inj₁ (b′ , begin)))  c nl L = onMark-other op b b′ m n (proj₁ o) (other b b′ nl) L
 react-other b op o (just (inj₂ (j , r))) c _ L =
   within-same (same-trans (same ≤-refl ≤-refl refl refl) (unpark-same root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }))) L
 react-other b op o nothing c _ L = L

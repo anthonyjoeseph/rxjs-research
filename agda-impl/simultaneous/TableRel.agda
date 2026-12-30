@@ -40,7 +40,7 @@ open import Data.Maybe using (Maybe; just)
 open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
 open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps; dbd; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
@@ -70,7 +70,7 @@ open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnCx using (ConnCx)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
-open import simultaneous.InstEmit using (instEmit; value; begin)
+open import simultaneous.InstEmit using (value; begin)
 
 open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE; marked)
 
@@ -228,8 +228,8 @@ opaque
     let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
         e  = listC-at (3 +_) n (map f s) ρ p
         e* = listC-at (3 +_) n (map (mapIE f) (elab ρι s)) ρ* p*
-        S  = side-at e refl (tab-side true n (map f s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false n (elab ρι (map f s)) ρ* uρ* (lw* env) p* a*)
+        S  = side-at e refl (tab-side n (map f s) ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side n (elab ρι (map f s)) ρ* uρ* (lw* env) p* a*)
     in out-at e e* refl refl (map-tab f (Out.rel O) S S*) (map-order f (Out.rel O) S S* (Out.rest O)) (Out.hears O)
 
   map-coh : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (map f s) (map-rel n f s Fs)
@@ -242,8 +242,8 @@ opaque
     let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
         e  = listC-at (3 +_) n (scan f z s) ρ p
         e* = scanned-at n f z (elab ρι s) ρ* p*
-        S  = side-at e refl (tab-side true n (scan f z s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false n (elab ρι (scan f z s)) ρ* uρ* (lw* env) p* a*)
+        S  = side-at e refl (tab-side n (scan f z s) ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side n (elab ρι (scan f z s)) ρ* uρ* (lw* env) p* a*)
         uP = λ N → listC-ok (3 + N) n s (uρ N) p
         uQ = λ N → listC-ok (3 + N) n (elab ρι s) (uρ* N) p*
     in out-at e e* refl refl (scan-tab f z (Out.rel O) uP uQ S S*) (scan-order f z (Out.rel O) uP uQ S S* (Out.rest O)) (Out.hears O)
@@ -258,8 +258,8 @@ opaque
     let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
         e  = listC-at (3 +_) n (takeWhile i q s) ρ p
         e* = listC-at (3 +_) n (takeWhile i (passes q) (elab ρι s)) ρ* p*
-        S  = side-at e refl (tab-side true n (takeWhile i q s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false n (elab ρι (takeWhile i q s)) ρ* uρ* (lw* env) p* a*)
+        S  = side-at e refl (tab-side n (takeWhile i q s) ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side n (elab ρι (takeWhile i q s)) ρ* uρ* (lw* env) p* a*)
     in out-at e e* refl refl (take-tab i q (Out.rel O) S S*) (take-order i q (Out.rel O) S S* (Out.rest O)) (λ h → Out.hears O (take-hears i q (Out.rel O) S S* h))
 
   take-coh : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (takeWhile i q s) (take-rel n i q s Fs)
@@ -286,11 +286,11 @@ module DeferRel {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l))
   G : Guard p p* (Out.rel O)
   G = defer-guard p p* (Out.rel O) (Out.rest O) lk
 
-  S : Side (Deferred p (Tab n (Later.force l) ρ (p ⊕ [ ix 1 ]))) (bdP n (Later.force l) ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) p
-  S = side-at (listC-at (3 +_) (suc n) (defer l) ρ p) refl (tab-side true (suc n) (defer l) ρ uρ (lw env) p a)
+  S : Side (Deferred p (Tab n (Later.force l) ρ (p ⊕ [ ix 1 ]))) (bd n (Later.force l) ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) p
+  S = side-at (listC-at (3 +_) (suc n) (defer l) ρ p) refl (tab-side (suc n) (defer l) ρ uρ (lw env) p a)
 
   S* : Side (Deferred p* (Tab* n ρι (Later.force l) ρ* (p* ⊕ [ ix 1 ]))) (bd n (elab ρι (Later.force l)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) p*
-  S* = side-at (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) refl (tab-side false (suc n) (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
+  S* = side-at (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) refl (tab-side (suc n) (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
 
 opaque
   defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
@@ -314,8 +314,8 @@ opaque
   cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (plain (cold (fixedˢ m)))
   cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     let e  = listC-at (3 +_) n (cold (fixed m)) ρ p
-        S  = side-at e refl (tab-side true n (cold (fixed m)) ρ uρ (lw env) p a)
-        S* = tab-side false n (elab ρι (cold (fixed m))) ρ* uρ* (lw* env) p* a*
+        S  = side-at e refl (tab-side n (cold (fixed m)) ρ uρ (lw env) p a)
+        S* = tab-side n (elab ρι (cold (fixed m))) ρ* uρ* (lw* env) p* a*
     in out-at e refl refl refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (linked-ticks {Ψ = maps env} {ρ} lk) S S*) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* al lk S S*) (λ ())
 
   cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (plain (cold (fixedˢ m))) (cold-rel n m)
@@ -325,9 +325,9 @@ opaque
   of-rel n xs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     let e  = listC-at (3 +_) n (of xs) ρ p
         e* = listC-at (3 +_) n (elab ρι (of xs)) ρ* p*
-        S  = side-at e refl (tab-side true n (of xs) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false n (elab ρι (of xs)) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (of-tab xs (λ x → instEmit (value x) root) (λ _ → refl) p p* S S*) (of-order xs _ _ (maps env) ρ p p* S S* al lk) (λ ())
+        S  = side-at e refl (tab-side n (of xs) ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side n (elab ρι (of xs)) ρ* uρ* (lw* env) p* a*)
+    in out-at e e* refl refl (of-tab xs (λ x → value x) (λ _ → refl) p p* S S*) (of-order xs _ _ (maps env) ρ p p* S S* al lk) (λ ())
 
   of-coh : ∀ {Γ A} n (xs : List A) → Coh {Γ} n (of xs) (of-rel n xs)
   of-coh n xs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (of xs) ρ p) (listC-at (3 +_) n (elab ρι (of xs)) ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
@@ -336,9 +336,9 @@ opaque
   empty-rel n ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     let e  = listC-at (3 +_) n empty ρ p
         e* = listC-at (3 +_) n empty ρ* p*
-        S  = side-at e refl (tab-side true n empty ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false n empty ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (of-tab [] (λ x → instEmit (value x) root) (λ _ → refl) p p* S S*) (of-order [] _ _ (maps env) ρ p p* S S* al lk) (λ ())
+        S  = side-at e refl (tab-side n empty ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side n empty ρ* uρ* (lw* env) p* a*)
+    in out-at e e* refl refl (of-tab [] (λ x → value x) (λ _ → refl) p p* S S*) (of-order [] _ _ (maps env) ρ p p* S S* al lk) (λ ())
 
   empty-coh : ∀ {Γ A} n → Coh {Γ} {A} n empty (empty-rel n)
   empty-coh n ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n empty ρ p) (listC-at (3 +_) n empty ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
@@ -347,8 +347,8 @@ opaque
   spin-rel l ρ uρ ρι ρ* uρ* env p p* a a* al lk =
     let e  = listC-at (3 +_) zero (defer l) ρ p
         e* = listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*
-        S  = side-at e refl (tab-side true zero (defer l) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side false zero (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
+        S  = side-at e refl (tab-side zero (defer l) ρ uρ (lw env) p a)
+        S* = side-at e* refl (tab-side zero (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
     in out-at e e* refl refl (spin-tab p p* S S*) (spin-order (maps env) ρ p p* S S* al lk) (λ ())
 
   spin-coh : ∀ {Γ A} (l : Later Timeline Γ A) → Coh zero (defer l) (spin-rel l)

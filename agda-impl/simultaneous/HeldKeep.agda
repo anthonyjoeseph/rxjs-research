@@ -25,8 +25,7 @@ open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; Branch; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (bump-at; bump-sp; does-no)
@@ -36,30 +35,30 @@ open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun
 
 -- What a row read at `s` asks for the routes of `A` held to survive it.
 Keeps : ∀ {B} → Pos → Flat Pos → Maybe (Input B) → Set
-Keeps A s (just (inj₁ (_ , instEmit (mark begin) n)))        = n ≡ A
+Keeps A s (just (inj₁ (_ , begin)))        = n ≡ A
 Keeps A s (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) = ¬ Flat.queue s ≡ 0 ⊎ (Flat.finished s ≡ true × Flat.active s ∸ 1 ≡ 0)
-Keeps A s (just (inj₁ (_ , instEmit (mark burstEnd) _)))     = Flat.dead s ≡ true
+Keeps A s (just (inj₁ (_ , begin)))     = Flat.dead s ≡ true
 Keeps A s _                                                 = ⊤
 
 -- What a row asks for the instant and a spent mark to survive it.
 Names : ∀ {B} → Pos → Maybe (Input B) → Set
-Names A (just (inj₁ (_ , instEmit (mark begin) n))) = n ≡ A
+Names A (just (inj₁ (_ , begin))) = n ≡ A
 Names A _                                           = ⊤
 
 -- A row names `A` when, being a begin, it names `A`.
-names-of : ∀ {B A} (x : Maybe (Input B)) → (∀ {b n} → x ≡ just (inj₁ (b , instEmit (mark begin) n)) → n ≡ A) → Names A x
-names-of (just (inj₁ (_ , instEmit (mark begin) n)))        e = e refl
-names-of (just (inj₁ (_ , instEmit (mark stop) n)))         e = tt
-names-of (just (inj₁ (_ , instEmit (mark over) n)))         e = tt
-names-of (just (inj₁ (_ , instEmit (mark outerOpen) n)))    e = tt
-names-of (just (inj₁ (_ , instEmit (mark outerClose) n)))   e = tt
-names-of (just (inj₁ (_ , instEmit (mark laneStart) n)))    e = tt
+names-of : ∀ {B A} (x : Maybe (Input B)) → (∀ {b n} → x ≡ just (inj₁ (b , begin)) → n ≡ A) → Names A x
+names-of (just (inj₁ (_ , begin)))        e = e refl
+names-of (just (inj₁ (_ , begin)))         e = tt
+names-of (just (inj₁ (_ , begin)))         e = tt
+names-of (just (inj₁ (_ , begin)))    e = tt
+names-of (just (inj₁ (_ , begin)))   e = tt
+names-of (just (inj₁ (_ , begin)))    e = tt
 names-of (just (inj₁ (_ , instEmit (mark (laneDone _)) n))) e = tt
-names-of (just (inj₁ (_ , instEmit (mark burstEnd) n)))     e = tt
-names-of (just (inj₁ (_ , instEmit (mark outerDone) n)))    e = tt
-names-of (just (inj₁ (_ , instEmit (mark subscribed) n)))   e = tt
-names-of (just (inj₁ (_ , instEmit (mark completed) n)))    e = tt
-names-of (just (inj₁ (_ , instEmit (value _) n)))           e = tt
+names-of (just (inj₁ (_ , begin)))     e = tt
+names-of (just (inj₁ (_ , begin)))    e = tt
+names-of (just (inj₁ (_ , begin)))   e = tt
+names-of (just (inj₁ (_ , begin)))    e = tt
+names-of (just (inj₁ (_ , value _)))           e = tt
 names-of (just (inj₂ _))                                    e = tt
 names-of nothing                                            e = tt
 
@@ -73,7 +72,7 @@ Along op A o rx = ∀ r₁ {q x} r₂ → rx ≡ r₁ ++ (q , out x) ∷ r₂ �
 
 -- An over a run reads.
 OverIn : ∀ {B} → List (Pos × Ev (Maybe (Input B))) → Set
-OverIn rx = Σ _ λ r₁ → Σ Pos λ q → Σ Branch λ b → Σ Pos λ n → Σ _ λ r₂ → rx ≡ r₁ ++ (q , out (just (inj₁ (b , instEmit (mark over) n)))) ∷ r₂
+OverIn rx = Σ _ λ r₁ → Σ Pos λ q → Σ Branch λ b → Σ Pos λ n → Σ _ λ r₂ → rx ≡ r₁ ++ (q , out (just (inj₁ (b , begin)))) ∷ r₂
 
 private
   -- A step that keeps the instant and an over's mark, and the routes
@@ -170,10 +169,10 @@ private
   ... | false = mv (same-then (same refl refl refl) (cut-same (Flat.outer s) n (record s { finished = true ; outer = 0 })))
 
   IsOver : ∀ {B} → Maybe (Input B) → Set
-  IsOver {B} x = Σ Branch λ b → Σ Pos λ n → x ≡ just (inj₁ (b , instEmit (mark over) n))
+  IsOver {B} x = Σ Branch λ b → Σ Pos λ n → x ≡ just (inj₁ (b , begin))
 
-  onMark-mv : ∀ {B} op A b m n s → Keeps {B} A s (just (inj₁ (b , instEmit (mark m) n))) → Flat.at s ≡ A
-            → Moved s (proj₁ (onMark {B} op b s m n)) (IsOver {B} (just (inj₁ (b , instEmit (mark m) n))))
+  onMark-mv : ∀ {B} op A b m n s → Keeps {B} A s (just (inj₁ (b , begin))) → Flat.at s ≡ A
+            → Moved s (proj₁ (onMark {B} op b s m n)) (IsOver {B} (just (inj₁ (b , begin))))
   onMark-mv op A b begin         n s k a = begun-mv A b n s k a
   onMark-mv op A b stop          n s k a = stopped-mv b n s (if Flat.spent s then 0 else _)
   onMark-mv op A b over          n s k a = overed-mv (b , n , refl) n s
@@ -188,8 +187,8 @@ private
   onMark-mv op A b completed     n s k a = mv (same refl refl refl)
 
   react-mv : ∀ {B} op A (o : Out B) x → Keeps A (proj₁ o) x → Flat.at (proj₁ o) ≡ A → Moved (proj₁ o) (proj₁ (react op o x)) (IsOver x)
-  react-mv op A o (just (inj₁ (b , instEmit (value v) n))) k a = mv (same refl refl refl)
-  react-mv op A o (just (inj₁ (b , instEmit (mark m) n)))  k a = onMark-mv op A b m n (proj₁ o) k a
+  react-mv op A o (just (inj₁ (b , value v))) k a = mv (same refl refl refl)
+  react-mv op A o (just (inj₁ (b , begin)))  k a = onMark-mv op A b m n (proj₁ o) k a
   react-mv op A o (just (inj₂ (j , r)))                    k a = mv (same-then (same refl refl refl) (unpark-same root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })))
   react-mv op A o nothing                                  k a = mv (same refl refl refl)
 
@@ -217,7 +216,7 @@ private
   burst-kept true  n s = kept refl (λ z → z)
   burst-kept false n s = kthen (kept refl (λ z → z)) (cut-same (Flat.held s) n (record s { held = 0 }))
 
-  onMark-kept : ∀ {B} op A b m n s → Names {B} A (just (inj₁ (b , instEmit (mark m) n))) → Flat.at s ≡ A
+  onMark-kept : ∀ {B} op A b m n s → Names {B} A (just (inj₁ (b , begin))) → Flat.at s ≡ A
               → Kept s (proj₁ (onMark {B} op b s m n))
   onMark-kept op A b begin         n s k a = kp (begun-mv {Ov = ⊤} A b n s k a)
   onMark-kept op A b stop          n s k a = kp (stopped-mv {Ov = ⊤} b n s (if Flat.spent s then 0 else _))
@@ -233,8 +232,8 @@ private
   onMark-kept op A b completed     n s k a = kept refl (λ z → z)
 
   react-kept : ∀ {B} op A (o : Out B) x → Names A x → Flat.at (proj₁ o) ≡ A → Kept (proj₁ o) (proj₁ (react op o x))
-  react-kept op A o (just (inj₁ (b , instEmit (value v) n))) k a = kept refl (λ z → z)
-  react-kept op A o (just (inj₁ (b , instEmit (mark m) n)))  k a = onMark-kept op A b m n (proj₁ o) k a
+  react-kept op A o (just (inj₁ (b , value v))) k a = kept refl (λ z → z)
+  react-kept op A o (just (inj₁ (b , begin)))  k a = onMark-kept op A b m n (proj₁ o) k a
   react-kept op A o (just (inj₂ (j , r)))                    k a = kp (mv {Ov = ⊤} (same-then (same refl refl refl) (unpark-same root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }))))
   react-kept op A o nothing                                  k a = kept refl (λ z → z)
 

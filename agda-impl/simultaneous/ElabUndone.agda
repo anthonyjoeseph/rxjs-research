@@ -33,8 +33,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; Den; hot; Proper; DenEnv; enter; module DeferT; approx; ⟦_⟧; from)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 open import denotation.Laws.Reads using (Eval; Reads; approx-reads; sem-reads; capprox-reads; row-is)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (ext; Tag; val; cdone; tick; Flat; isZero; module Elaborate)
 open import simultaneous.EvalRows using (module EvalRows)
 open import simultaneous.DenRows using (hot-out)
@@ -46,48 +45,48 @@ open Elaborate {C = Timeline} ending using (IE; E; Routes; elab; srcLane; annota
 
 -- A lane's tell ends a lane just where its emit does.
 tell-undone : ∀ {X} r (e : IE X) → undone (tell r e) ≡ undone e
-tell-undone r (instEmit (value _) _)        = refl
+tell-undone r (value _)        = refl
 tell-undone r (instEmit (mark (laneDone _)) _) = refl
-tell-undone r (instEmit (mark begin) _)      = refl
-tell-undone r (instEmit (mark over) _)       = refl
-tell-undone r (instEmit (mark stop) _)       = refl
-tell-undone r (instEmit (mark outerOpen) _)  = refl
-tell-undone r (instEmit (mark outerClose) _) = refl
-tell-undone r (instEmit (mark laneStart) _)  = refl
-tell-undone r (instEmit (mark burstEnd) _)   = refl
-tell-undone r (instEmit (mark outerDone) _)  = refl
-tell-undone r (instEmit (mark subscribed) _) = refl
-tell-undone r (instEmit (mark completed) _)  = refl
+tell-undone r begin      = refl
+tell-undone r begin       = refl
+tell-undone r begin       = refl
+tell-undone r begin  = refl
+tell-undone r begin = refl
+tell-undone r begin  = refl
+tell-undone r begin   = refl
+tell-undone r begin  = refl
+tell-undone r begin = refl
+tell-undone r begin  = refl
 
 -- What a lane tells that ends no lane is what it read.
 tell-back : ∀ {X} r (e : IE X) {a} → tell r e ≡ a → T (undone a) → e ≡ a
 tell-back r (instEmit (mark (laneDone _)) _) refl ()
-tell-back r (instEmit (value _) _)        q _ = q
-tell-back r (instEmit (mark begin) _)      q _ = q
-tell-back r (instEmit (mark over) _)       q _ = q
-tell-back r (instEmit (mark stop) _)       q _ = q
-tell-back r (instEmit (mark outerOpen) _)  q _ = q
-tell-back r (instEmit (mark outerClose) _) q _ = q
-tell-back r (instEmit (mark laneStart) _)  q _ = q
-tell-back r (instEmit (mark burstEnd) _)   q _ = q
-tell-back r (instEmit (mark outerDone) _)  q _ = q
-tell-back r (instEmit (mark subscribed) _) q _ = q
-tell-back r (instEmit (mark completed) _)  q _ = q
+tell-back r (value _)        q _ = q
+tell-back r begin      q _ = q
+tell-back r begin       q _ = q
+tell-back r begin       q _ = q
+tell-back r begin  q _ = q
+tell-back r begin q _ = q
+tell-back r begin  q _ = q
+tell-back r begin   q _ = q
+tell-back r begin  q _ = q
+tell-back r begin q _ = q
+tell-back r begin  q _ = q
 
 -- A told `laneDone` carries its lane's routes.
 tell-done : ∀ {X} r (e : IE X) {kd n} → tell r e ≡ instEmit (mark (laneDone kd)) n → kd ≡ proj₂ r
 tell-done r (instEmit (mark (laneDone _)) _) refl = refl
-tell-done r (instEmit (value _) _)        ()
-tell-done r (instEmit (mark begin) _)      ()
-tell-done r (instEmit (mark over) _)       ()
-tell-done r (instEmit (mark stop) _)       ()
-tell-done r (instEmit (mark outerOpen) _)  ()
-tell-done r (instEmit (mark outerClose) _) ()
-tell-done r (instEmit (mark laneStart) _)  ()
-tell-done r (instEmit (mark burstEnd) _)   ()
-tell-done r (instEmit (mark outerDone) _)  ()
-tell-done r (instEmit (mark subscribed) _) ()
-tell-done r (instEmit (mark completed) _)  ()
+tell-done r (value _)        ()
+tell-done r begin      ()
+tell-done r begin       ()
+tell-done r begin       ()
+tell-done r begin  ()
+tell-done r begin ()
+tell-done r begin  ()
+tell-done r begin   ()
+tell-done r begin  ()
+tell-done r begin ()
+tell-done r begin  ()
 
 -- No row of `d` ends a lane.
 Undone : ∀ {X} → Den (IE X) → Set
@@ -113,9 +112,9 @@ env-ext uh eu (there i)   = eu i
 -- holds of every route, value and completion: each sends routes, or an
 -- emit it read.
 module Sent {B : Set} (P : IE B → Set)
-  (p-begin : ∀ n → P (instEmit (mark begin) n)) (p-stop : ∀ n → P (instEmit (mark stop) n))
-  (p-over : ∀ n → P (instEmit (mark over) n)) (p-value : ∀ v n → P (instEmit (value v) n))
-  (p-done : ∀ n → P (instEmit (mark completed) n)) where
+  (p-begin : ∀ n → P begin) (p-stop : ∀ n → P begin)
+  (p-over : ∀ n → P begin) (p-value : ∀ v n → P (value v))
+  (p-done : ∀ n → P begin) where
 
   -- A list each of whose emits satisfies `P`.
   Sends : List (IE B) → Set
@@ -180,7 +179,7 @@ module Sent {B : Set} (P : IE B → Set)
   ... | false = sd-one (p-over n)
 
   -- A mark the scan reads is sent on only as a subscribe or completion.
-  onMark-u : ∀ op b s m n → (m ≡ subscribed → P (instEmit (mark m) n)) → Sends (proj₂ (onMark op b s m n))
+  onMark-u : ∀ op b s m n → (m ≡ subscribed → P begin) → Sends (proj₂ (onMark op b s m n))
   onMark-u op b s begin      n _ = begun-u b n s
   onMark-u op b s stop       n _ = stopped-u b n s (if Flat.spent s then 0 else share b s)
   onMark-u op b s over       n _ = overed-u n s
@@ -196,29 +195,29 @@ module Sent {B : Set} (P : IE B → Set)
   onMark-u op b s completed  n _ = sd-one (p-done n)
 
   -- THE SCAN SENDS A VALUE, ROUTES, OR A SUBSCRIBE IT READ.
-  react-sends : ∀ op (st : Out B) inp → (∀ {br m n} → inp ≡ just (inj₁ (br , instEmit (mark m) n)) → m ≡ subscribed → P (instEmit (mark m) n))
+  react-sends : ∀ op (st : Out B) inp → (∀ {br m n} → inp ≡ just (inj₁ (br , begin)) → m ≡ subscribed → P begin)
               → Sends (proj₂ (react op st inp))
-  react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) _ (here refl) = p-value v nm
-  react-sends op (s , _) (just (inj₁ (br , instEmit (value v) nm))) _ (there ())
-  react-sends op (s , _) (just (inj₁ (br , instEmit (mark m) nm))) u i = onMark-u op br s m nm (u refl) i
+  react-sends op (s , _) (just (inj₁ (br , value v))) _ (here refl) = p-value v nm
+  react-sends op (s , _) (just (inj₁ (br , value v))) _ (there ())
+  react-sends op (s , _) (just (inj₁ (br , begin))) u i = onMark-u op br s m nm (u refl) i
   react-sends op (s , _) (just (inj₂ (ix′ , r))) _ i = unpark-u root (record s { live = setAt ix′ r (Flat.live s) }) i
   react-sends op (s , _) nothing _ ()
 
   joins-u : (r : Routes) (e : IE B) → Sends (joins r e)
-  joins-u (m , k) (instEmit (value _) _) i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark begin) n) i with does (n ≟ᵖ m)
+  joins-u (m , k) (value _) i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin i with does (n ≟ᵖ m)
   ... | true  = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark begin) n) () | false
-  joins-u (m , k) (instEmit (mark over) _)       i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark stop) _)       i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark outerOpen) _)  i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark outerClose) _) i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark laneStart) _)  i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin () | false
+  joins-u (m , k) begin       i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin       i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin  i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin  i = sd-rep k (p-begin m) i
   joins-u (m , k) (instEmit (mark (laneDone _)) _)   i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark burstEnd) _)   i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark outerDone) _)  i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark subscribed) _) i = sd-rep k (p-begin m) i
-  joins-u (m , k) (instEmit (mark completed) _)  i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin   i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin  i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin i = sd-rep k (p-begin m) i
+  joins-u (m , k) begin  i = sd-rep k (p-begin m) i
 
   -- A reader's step sends routes, or the emit it met.
   join-u : ∀ (β : Bool × (List (IE B) × List (IE B))) (a : IE B) (b : Bool) {y}
@@ -238,11 +237,11 @@ module Sent {B : Set} (P : IE B → Set)
 module U {B : Set} = Sent {B} (λ y → T (undone y)) (λ _ → tt) (λ _ → tt) (λ _ → tt) (λ _ _ → tt) (λ _ → tt)
 
 -- A subscribe ends no lane.
-u-sub : ∀ {B} {inp : Maybe (Input B)} {br m n} → inp ≡ just (inj₁ (br , instEmit (mark m) n)) → m ≡ subscribed → T (undone {B} (instEmit (mark m) n))
+u-sub : ∀ {B} {inp : Maybe (Input B)} {br m n} → inp ≡ just (inj₁ (br , begin)) → m ≡ subscribed → T (undone {B} begin)
 u-sub _ refl = tt
 
 -- A mark ends no lane at any type, or at every one.
-mark-u : ∀ {A B} m n → T (undone {A} (instEmit (mark m) n)) → T (undone {B} (instEmit (mark m) n))
+mark-u : ∀ {A B} m n → T (undone {A} begin) → T (undone {B} begin)
 mark-u begin      _ u = u
 mark-u over       _ u = u
 mark-u stop       _ u = u
@@ -256,12 +255,12 @@ mark-u subscribed _ u = u
 mark-u completed  _ u = u
 
 mapIE-u : ∀ {A B} (f : A → B) (x : IE A) → T (undone x) → T (undone (mapIE f x))
-mapIE-u f (instEmit (value _) _) u = tt
-mapIE-u f (instEmit (mark m) n)  u = mark-u m n u
+mapIE-u f (value _) u = tt
+mapIE-u f begin  u = mark-u m n u
 
 scanIE-u : ∀ {A B} (f : B → A → B) (st : B × IE B) (x : IE A) → T (undone x) → T (undone (proj₂ (scanIE f st x)))
-scanIE-u f st (instEmit (value _) _) u = tt
-scanIE-u f st (instEmit (mark m) n)  u = mark-u m n u
+scanIE-u f st (value _) u = tt
+scanIE-u f st begin  u = mark-u m n u
 
 -- An annotated step shows the emit it met.
 ann-step : ∀ {A} (st : Routes × IE A) (a : Maybe (IE A)) {r y} → (r , just y) ≡ proj₂ (annStep st a) → a ≡ just y
@@ -291,7 +290,7 @@ module Over (𝓔 : Eval) (R : Reads 𝓔) where
   ... | here refl = tt
   ... | there ()
   render-u (true , val a) env p r with merge-r _ _ env p r
-  ... | q , m , _ , l , _ with of-r (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ []) env l
+  ... | q , m , _ , l , _ with of-r (begin ∷ value a ∷ begin ∷ []) env l
   ...   | here refl                 = tt
   ...   | there (here refl)         = tt
   ...   | there (there (here refl)) = tt

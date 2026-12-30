@@ -54,7 +54,7 @@ open import simultaneous.TableCorr using (Rel; Corr; Same; same; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.HorizonTree using (BdEnv; bd; bdP)
+open import simultaneous.HorizonTree using (BdEnv; bd)
 
 open Elaborate {C = Timeline} ending using (IE; elab)
 open import simultaneous.TablePos using (asRow; asRead; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; hang; π; ψ)
@@ -313,7 +313,7 @@ record Out {Γ Δ A} (n : ℕ) (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.List
            (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (Ψ : Maps Γ) (Sp : ℕ → Set) (D : DenOf ρ) (D* : DenOf ρ*) (p p* : Pos) : Set₁ where
   constructor out
   field
-    rel   : Rel Sp (Tab n o ρ p) (Tab* n ρι o ρ* p*) (bdP n o ρ uρ (dbd D) p) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*) p p*
+    rel   : Rel Sp (Tab n o ρ p) (Tab* n ρι o ρ* p*) (bd n o ρ uρ (dbd D) p) (bd n (elab ρι o) ρ* uρ* (dbd D*) p*) p p*
     rest  : Rest Ψ ρ rel
     hears : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m
 
@@ -405,7 +405,7 @@ Coh {Γ} n o F = ∀ (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ)
 -- where the two trees do.
 out-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
            {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
-       → Tab n o ρ p ≡ P → Tab* n ρι o ρ* p* ≡ Q → bdP n o ρ uρ (dbd D) p ≡ H → bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*
+       → Tab n o ρ p ≡ P → Tab* n ρι o ρ* p* ≡ Q → bd n o ρ uρ (dbd D) p ≡ H → bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*
        → (R : Rel Sp P Q H H* p p*) → Rest Ψ ρ R → (∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m)
        → Out n o ρ uρ ρι ρ* uρ* Ψ Sp D D* p p*
 out-at refl refl refl refl R r h = out R r h
@@ -413,7 +413,7 @@ out-at refl refl refl refl R r h = out R r h
 -- And reads a hot as its relation does.
 off-at : ∀ {Γ Δ A X n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
            {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*} {i : X ∈ Γ}
-           (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+           (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bd n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
            {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N}
        → OffRel Ψ ρ i R N → OffRel Ψ ρ i (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) N
 off-at refl refl refl refl o = o
@@ -423,7 +423,7 @@ off-at refl refl refl refl o = o
 same-at : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ uρ′ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
             {uρ* uρ*′ : ∀ N → UncutEnv (ρ* N)} {Ψ Ψ′ : Maps Γ} {Sp Sp′} {D D′ : DenOf ρ} {D* D*′ : DenOf ρ*} {p p* P Q H H′ H* H*′}
             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q)
-            (b : bdP n o ρ uρ (dbd D) p ≡ H) (b′ : bdP n o ρ uρ′ (dbd D′) p ≡ H′)
+            (b : bd n o ρ uρ (dbd D) p ≡ H) (b′ : bd n o ρ uρ′ (dbd D′) p ≡ H′)
             (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*) (b*′ : bd n (elab ρι o) ρ* uρ*′ (dbd D*′) p* ≡ H*′)
             {R : Rel Sp P Q H H* p p*} {R′ : Rel Sp′ P Q H′ H*′ p p*} {r : Rest Ψ ρ R} {r′ : Rest Ψ′ ρ R′}
             {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {h′ : ∀ {N m} → Rel.Hd R′ N m → Heard ρι ρ* N m} {N y}
@@ -434,14 +434,14 @@ same-at refl refl refl refl refl refl s = s
 -- And such a record maps as its relation does, both ways.
 same-out : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
              {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
-             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bd n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
              {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
          → Same (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) R N y
 same-out refl refl refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)
 
 out-same : ∀ {Γ Δ A n} {o : Obs Timeline Γ A} {ρ : ℕ → All Tb.Listed Γ} {uρ : ∀ N → UncutEnv (ρ N)} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ}
              {uρ* : ∀ N → UncutEnv (ρ* N)} {Ψ : Maps Γ} {Sp} {D : DenOf ρ} {D* : DenOf ρ*} {p p* P Q H H*}
-             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bdP n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
+             (e : Tab n o ρ p ≡ P) (e* : Tab* n ρι o ρ* p* ≡ Q) (b : bd n o ρ uρ (dbd D) p ≡ H) (b* : bd n (elab ρι o) ρ* uρ* (dbd D*) p* ≡ H*)
              {R : Rel Sp P Q H H* p p*} {r : Rest Ψ ρ R} {h : ∀ {N m} → Rel.Hd R N m → Heard ρι ρ* N m} {N y}
          → Same R (Out.rel (out-at {uρ = uρ} {uρ* = uρ*} {D = D} {D*} e e* b b* R r h)) N y
 out-same refl refl refl refl = same refl (λ nl → nl) (λ l → l) (λ pl → pl)

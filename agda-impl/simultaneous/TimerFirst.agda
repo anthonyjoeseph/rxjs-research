@@ -28,8 +28,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-trans; ≼-split; ≺
 open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Laws.Truth using (instant-⊕)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Routed using (Held; Ex; Carried; c-value; c-stop; c-over; c-done; c-end; nameOf; nm-inst)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
@@ -93,8 +92,8 @@ module TimerFirst {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
 
   -- What the first shown row of an instant shows.
   data Opens (y₁ : Pos) : Maybe (IE X) → Set where
-    o-begin : ∀ {n} → n ≡ nameOf y₁ → Opens y₁ (just (instEmit (mark begin) n))
-    o-sub   : ∀ {n} → Opens y₁ (just (instEmit (mark subscribed) n))
+    o-begin : ∀ {n} → n ≡ nameOf y₁ → Opens y₁ (just begin)
+    o-sub   : ∀ {n} → Opens y₁ (just begin)
 
   -- A SHOWN ROW NO ROW OF ITS INSTANT IS SHOWN BEFORE OPENS IT: a carried
   -- row holds a route of its instant, begun earlier in the source's run,
@@ -129,24 +128,24 @@ module TimerFirst {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
           nq = trans (sym (Held.named HS sq)) (cong proj₁ ck)
 
       go : ∀ {me′} e′ → AnnEv me′ e′ → Met (Src b) (pre ++ [ (w , e′) ]) → (Opens y₁ me′ → ⊥) → ⊥
-      go (out (instEmit (mark begin) n)) ann-just sr k = k (o-begin (trans (Held.named HS (sw-of sr)) (sym (nameOf-rl qw))))
-      go (out (instEmit (mark subscribed) n)) ann-just sr k = k o-sub
-      go (out (instEmit (value _) _)) ann-just sr _ = carried sr c-value
-      go (out (instEmit (mark stop) _)) ann-just sr _ = carried sr c-stop
-      go (out (instEmit (mark over) _)) ann-just sr _ = carried sr c-over
-      go (out (instEmit (mark completed) _)) ann-just sr _ = carried sr c-done
+      go (out begin) ann-just sr k = k (o-begin (trans (Held.named HS (sw-of sr)) (sym (nameOf-rl qw))))
+      go (out begin) ann-just sr k = k o-sub
+      go (out (value _)) ann-just sr _ = carried sr c-value
+      go (out begin) ann-just sr _ = carried sr c-stop
+      go (out begin) ann-just sr _ = carried sr c-over
+      go (out begin) ann-just sr _ = carried sr c-done
       go end ann-none sr _ = carried sr c-end
-      go (out (instEmit (mark outerOpen) _)) ann-just sr _ with Held.routing HS (sw-of sr)
+      go (out begin) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
-      go (out (instEmit (mark outerClose) _)) ann-just sr _ with Held.routing HS (sw-of sr)
+      go (out begin) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
-      go (out (instEmit (mark laneStart) _)) ann-just sr _ with Held.routing HS (sw-of sr)
+      go (out begin) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
       go (out (instEmit (mark (laneDone _)) _)) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
-      go (out (instEmit (mark burstEnd) _)) ann-just sr _ with Held.routing HS (sw-of sr)
+      go (out begin) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
-      go (out (instEmit (mark outerDone) _)) ann-just sr _ with Held.routing HS (sw-of sr)
+      go (out begin) ann-just sr _ with Held.routing HS (sw-of sr)
       ... | ()
 
   -- An end lies past the annotation's nothing, of its instant.

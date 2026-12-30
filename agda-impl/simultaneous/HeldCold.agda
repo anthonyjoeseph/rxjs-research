@@ -53,7 +53,7 @@ open import simultaneous.Routed using (Ex)
 open import denotation.Laws.Worlds using (inside-⊑)
 import Relation.Nullary as Nl
 open import Data.Product using (Σ; proj₂)
-open import simultaneous.InstEmit using (instEmit; value; mark; over)
+open import simultaneous.InstEmit using (value; begin; over)
 open import simultaneous.Routed using (nameOf; Valued; opos; ExI; atI)
 open import simultaneous.Layers using (run-tail) renaming (run-row to run-row∈)
 open import simultaneous.Readings using (rootOf)
@@ -149,7 +149,7 @@ sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = end}   x = cold-fit m 
 -- below its subscription, in its instant, and none is a mark.
 module Quiet {A : Set} (t : EmissionSet (IE A)) (p : Pos) (cs : List Pos) (ep : Early p)
              (below : ∀ {y e} → t y e → Visible e → Σ Path λ zs → y ≡ p ⊕ zs)
-             (no-mark : ∀ {y m n} → t y (out (instEmit (mark m) n)) → ⊥) where
+             (no-mark : ∀ {y m n} → t y (out begin) → ⊥) where
 
   in-burst : ∀ {y e} → t y e → Visible e → Ex (p ∷ cs) y
   in-burst x v with below x v
@@ -172,7 +172,7 @@ module Quiet {A : Set} (t : EmissionSet (IE A)) (p : Pos) (cs : List Pos) (ep : 
     (λ mt _ _ _ _ → inj₁ (cong proj₂ (quiet-fold {A} r₀ _ (λ i → no-mark (proj₁ (run-row∈ mt i))))))
     runs
     where
-      early : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
+      early : ∀ {y a n} → t y (out (value a)) → Early y
       early x with below x tt
       ... | zs , refl = early-inst zs ep
       ends : ∀ {y} → t y end → Early y
@@ -184,20 +184,20 @@ of-vals : ∀ {X} p i (ys : List X) {y v} → InE (ofᴱ p i ys) y (out v) → v
 of-vals p i (_ ∷ ys) at-out     = here refl
 of-vals p i (_ ∷ ys) (on-out r) = there (of-vals p (suc i) ys r)
 
-of-mark : ∀ {X} p (xs : List X) {y m n} → InE (ofᴱ p 0 (L.map (λ x → instEmit (value x) root) xs)) y (out (instEmit (mark m) n)) → ⊥
-of-mark p xs r with ∈-map⁻ (λ x → instEmit (value x) root) (of-vals p 0 _ r)
+of-mark : ∀ {X} p (xs : List X) {y m n} → InE (ofᴱ p 0 (L.map (λ x → value x) xs)) y (out begin) → ⊥
+of-mark p xs r with ∈-map⁻ (λ x → value x) (of-vals p 0 _ r)
 ... | _ , _ , ()
 
 -- `of` SENDS ITS OWN ROWS: values and an end, one step below it.
-of-nw : ∀ {A} p (xs : List A) {y} e → InE (ofᴱ p 0 (L.map (λ x → instEmit (value x) root) xs)) y e → NoWrap (shape e)
-of-nw p xs (out (instEmit (mark _) _))  x = ⊥-elim (of-mark p xs x)
-of-nw p xs (out (instEmit (value _) _)) x = tt
+of-nw : ∀ {A} p (xs : List A) {y} e → InE (ofᴱ p 0 (L.map (λ x → value x) xs)) y e → NoWrap (shape e)
+of-nw p xs (out begin)  x = ⊥-elim (of-mark p xs x)
+of-nw p xs (out (value _)) x = tt
 of-nw p xs skip                         x = tt
 of-nw p xs end                          x = tt
 of-nw p xs (pin _)                      x = tt
 
 of-sends : ∀ {A B} (S : Sort) p (xs : List A) → (∀ {y} s → NoWrap s → OwnRow B p y → Sort.Fit S y s)
-         → ∀ {y e} → InE (ofᴱ p 0 (L.map (λ x → instEmit (value x) root) xs)) y e → Sort.Fit S y (shape e)
+         → ∀ {y e} → InE (ofᴱ p 0 (L.map (λ x → value x) xs)) y e → Sort.Fit S y (shape e)
 of-sends S p xs own {e = e} x with of-idx p 0 _ x | of-nw p xs e x
 ... | inj₁ (_ , _ , refl) | nw = own (shape e) nw (inj₁ (step here plain-ix))
 ... | inj₂ refl           | nw = own (shape e) nw (inj₁ (step here plain-last))
@@ -275,16 +275,16 @@ held-of (just n) ρ xs = ih
 -- WHAT EACH ROW OF THE COLD HOLDS, read off its shape.
 module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e) where
 
-  named : ∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named : ∀ {y n} → t y (out begin) → n ≡ nameOf y
   named x with row x tt
   ... | step-begin _ = refl
 
-  routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
+  routing : ∀ {y m n} → t y (out begin) → Routing m
   routing x with row x tt
   ... | step-begin _ = r-begin
   ... | step-over _  = r-over
 
-  early : Early p → ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
+  early : Early p → ∀ {y a n} → t y (out (value a)) → Early y
   early ep x with row x tt
   ... | now-value {l} _ zs = early-inst (l ∷ zs) ep
   ... | step-value {t} {e} {i} _ = λ _ → same-≺ (cascade t e (ix i)) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 1 ∷ []) (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 2 ∷ []) tt , λ { (_ , ()) }
@@ -294,15 +294,15 @@ module ColdHeld {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} �
   ... | now-end {l} _ zs = early-inst (l ∷ zs) ep
   ... | step-end _   = λ ()
 
-  late : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+  late : ∀ {y n} → t y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
   late x with row x tt
   ... | step-over _ = valued , [] , refl
 
-  no-stop : ∀ {y n} → t y (out (instEmit (mark stop) n)) → ⊥
+  no-stop : ∀ {y n} → t y (out begin) → ⊥
   no-stop x with row x tt
   ... | ()
 
-  done : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
+  done : ∀ {y n} → t y (out begin) → Early y
   done x with row x tt
   ... | ()
 
@@ -395,10 +395,10 @@ module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env
       ... | inj₁ wy        = ⊥-elim (OffAt.src-off eh k (OffAt.src-world⁼ eh (proj₁ off) (OffAt.fresh-at eh fr) wy) s)
       ... | inj₂ (yp , py) = reads-up (EnvHeld.bound eh k) (each-at (proj₂ off) k s yp) (subst (p ⊑_) (sym eq) py)
 
-no-begin : ∀ {A n} → Shown {A} (out (instEmit (mark begin) n)) → ⊥
+no-begin : ∀ {A n} → Shown {A} (out begin) → ⊥
 no-begin ()
 
-no-over : ∀ {A n} → Shown {A} (out (instEmit (mark over) n)) → ⊥
+no-over : ∀ {A n} → Shown {A} (out begin) → ⊥
 no-over ()
 
 placed-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env
@@ -414,17 +414,17 @@ placed-cold m ρ c env cs g eh p ok fr ep x sh with cold-rows m c env p x (shown
                           (inW (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x)) (fresh-past (⊑-refl p) f)
 
 shown-map : ∀ {A B} (f : A → B) (x : IE A) → Shown (out (mapIE f x)) → Shown {A} (out x)
-shown-map f (instEmit (value _) _) _      = s-value
-shown-map f (instEmit (mark _) _)  s-done = s-done
+shown-map f (value _) _      = s-value
+shown-map f begin  s-done = s-done
 
 shown-scan : ∀ {A B} (f : B → A → B) st (x : IE A) → Shown (out (proj₂ (scanIE f st x))) → Shown {A} (out x)
-shown-scan f st (instEmit (value _) _) _      = s-value
-shown-scan f st (instEmit (mark _) _)  s-done = s-done
+shown-scan f st (value _) _      = s-value
+shown-scan f st begin  s-done = s-done
 
 -- A value a takeWhile stops on is a value: marks pass.
 fails-shown : ∀ {X} (kp : X → Bool) {x : IE X} → T (not (passes kp x)) → Shown (out x)
-fails-shown kp {instEmit (value _) _} _ = s-value
-fails-shown kp {instEmit (mark _) _} ()
+fails-shown kp {value _} _ = s-value
+fails-shown kp {begin} ()
 
 placed-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {W F} → PlacedD W F d → PlacedD W F (Op.map (mapIE f) d)
 placed-map-den f d pl p ok fp ep (map-out {a = x} t , _) sh = pl p ok fp ep t (shown-map f x sh)
@@ -440,8 +440,8 @@ placed-scan-den f z d pl p ok fp ep (map-end (Scan.send r , _) , _) s-end = pl p
 -- source row's position and shape.
 sends-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                 (eh : EnvHeld ρ env cs) → SendsD eh d → SendsD eh (Op.map (mapIE f) d)
-sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = instEmit (value _) _} t , _) = sd S p ok fr ep bd own cl t
-sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = instEmit (mark _) _} t , _)  = sd S p ok fr ep bd own cl t
+sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = value _} t , _) = sd S p ok fr ep bd own cl t
+sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = begin} t , _)  = sd S p ok fr ep bd own cl t
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-skip t , _)                          = sd S p ok fr ep bd own cl t
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-pin t , _)                           = sd S p ok fr ep bd own cl t
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-end t , _)                           = sd S p ok fr ep bd own cl t
@@ -449,8 +449,8 @@ sends-map-den f d eh sd S p ok fr ep bd own cl (map-end t , _)                  
 sends-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                  (eh : EnvHeld ρ env cs) → SendsD eh d → SendsD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
 sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-out t , _) with scan-out (scanIE f) z d p t
-... | _ , instEmit (value _) _ , r , refl = sd S p ok fr ep bd own cl r
-... | _ , instEmit (mark _) _  , r , refl = sd S p ok fr ep bd own cl r
+... | _ , value _ , r , refl = sd S p ok fr ep bd own cl r
+... | _ , begin  , r , refl = sd S p ok fr ep bd own cl r
 sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-skip (Scan.sstep r , _) , _) = sd S p ok fr ep bd own cl r
 sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-pin (Scan.spin r , _) , _)   = sd S p ok fr ep bd own cl r
 sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-end (Scan.send r , _) , _)   = sd S p ok fr ep bd own cl r
@@ -461,14 +461,14 @@ sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-end (Scan.send r , _) , _
 sends-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                  (eh : EnvHeld ρ env cs) → InvD (Hots env) d → SendsD eh d → SendsD eh (Op.takeWhile incl (passes kp) d)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.pass t _ _ , _) = sd S p ok fr ep bd own cl t
-sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {q = q} {a = instEmit (value _) _} t _ _ _ , _) =
+sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {q = q} {a = value _} t _ _ _ , _) =
   Sort.down S (cl λ {h} hb qh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
     (sd S p ok fr ep bd own cl t) (⊑-snoc⁺ q)
-sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {a = instEmit (mark _) _} t () _ _ , _)
-sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {q = q} {a = instEmit (value _) _} t _ _ , _) =
+sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {a = begin} t () _ _ , _)
+sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {q = q} {a = value _} t _ _ , _) =
   Sort.down S (cl λ {h} hb qh _ → ⊥-elim (proj₂ ok (Binds.bh-env eh hb) (InvAt.world (iv p ok) t) (⊑-inside {q} {h} qh)))
     (Sort.derive S (sd S p ok fr ep bd own cl t) (d-value tt)) (⊑-snoc⁺ q)
-sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {a = instEmit (mark _) _} t () _ , _)
+sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.stop {a = begin} t () _ , _)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.step t _ , _)   = sd S p ok fr ep bd own cl t
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.tend t _ , _)   = sd S p ok fr ep bd own cl t
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.left t _ _ , _) = sd S p ok fr ep bd own cl t

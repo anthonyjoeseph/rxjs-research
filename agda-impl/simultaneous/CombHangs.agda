@@ -79,10 +79,10 @@ module CombHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   uρᵇ = bodyU n (core op) {ρ*c} uρ*c c₂
 
   Dᵇ : DenOf ρᵇ
-  Dᵇ = den-cons (listHot false n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
+  Dᵇ = den-cons (listHot n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
 
   ad₀ : Admits Dᵇ c₀
-  ad₀ = admits-body false n (core op) {ρ*c} uρ*c Dc c₂ ad₂
+  ad₀ = admits-body n (core op) {ρ*c} uρ*c Dc c₂ ad₂
 
   -- The combined run's hangs, the scan's end among its rows, and a
   -- `nothing` before a position: the scan has stopped there.
@@ -250,7 +250,7 @@ module CombHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   keeps {N} {b} {g} x = ConnBd.bodyB (comb-bd← n op tk uρᵇ (dbd Dᵇ) {c₀} g (fed-lane n op tk uρᵇ (dbd Dᵇ) {c₀} x) unstopped)
     where
       unstopped : ¬ Stopped N (hold g b)
-      unstopped st = let (l , y , lt) = stop-end st in tree-ends false n (core op) ρ*c uρ*c Dc c₁ ad₁ x y lt
+      unstopped st = let (l , y , lt) = stop-end st in tree-ends n (core op) ρ*c uρ*c Dc c₁ ad₁ x y lt
 
   -- And every one of a hot in scope's the scan has not stopped before.
   watched : ∀ {N b g} → EnvB ιβ* N b g → ¬ Stopped N (hold g b) → InBd N b g

@@ -38,7 +38,7 @@ open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
 open import simultaneous.Attribution using (Shown; One)
-open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (value; begin; valuesOf)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR)
@@ -302,8 +302,8 @@ module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map
 
   -- A shown value ends no lane, so the scan tells it as it read it.
   one-undone : ∀ (a : IE B) → One valuesOf a → T (undone a)
-  one-undone (instEmit (value _) _) _ = tt
-  one-undone (instEmit (mark _) _) (_ , ())
+  one-undone (value _) _ = tt
+  one-undone begin (_ , ())
 
   one-nm : ∀ {a : IE B} → One valuesOf a → ¬ valuesOf a ≡ []
   one-nm {a} (b , eq) e = one-none (trans (sym eq) e)

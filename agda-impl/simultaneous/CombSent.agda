@@ -39,7 +39,7 @@ open import simultaneous.TakeKit using (ix<last)
 open import simultaneous.SObs using (module Elaborate; Branch; outerB; laneB; closeB)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; of-mem; each-one; nth-row; module Cat)
-open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; outerDone)
+open import simultaneous.InstEmit using (value; begin; outerClose; outerDone)
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 import Data.List.Relation.Unary.All as All
 
@@ -222,30 +222,30 @@ hots-at (coldAt _ ∷ ρ) (there k)   eq   tc = hots-at ρ k eq tc
 
 -- What the closer sends: a bracket's close, then the outer's end.
 data Closing {B : Set} : IE B → Set where
-  c-close : ∀ {n} → Closing (instEmit (mark outerClose) n)
-  c-done  : ∀ {n} → Closing (instEmit (mark outerDone) n)
+  c-close : ∀ {n} → Closing begin
+  c-done  : ∀ {n} → Closing begin
 
-closing-mark : ∀ {B} {m n} → Closing {B} (instEmit (mark m) n) → (m ≡ outerClose → ⊥) → (m ≡ outerDone → ⊥) → ⊥
+closing-mark : ∀ {B} {m n} → Closing {B} begin → (m ≡ outerClose → ⊥) → (m ≡ outerDone → ⊥) → ⊥
 closing-mark c-close a _ = a refl
 closing-mark c-done  _ b = b refl
 
-closing-value : ∀ {B} {a n} → Closing {B} (instEmit (value a) n) → ⊥
+closing-value : ∀ {B} {a n} → Closing {B} (value a) → ⊥
 closing-value ()
 
 closer-marks : ∀ m {Δ A B} (env : DenEnv (IE A ∷ Δ)) s {q x} → enter (ev m (closer {Δ} {A} {B}) env) s q (out x) → Closing x
 closer-marks nothing env s r with Cat.cat-out _ s r
 ... | inj₁ l with each-one closing (lookup env (here refl)) _ l
-...   | _ , instEmit (value _) _ , _ , here refl = c-close
-...   | _ , instEmit (value _) _ , _ , there ()
-...   | _ , instEmit (mark _) _ , _ , ()
+...   | _ , value _ , _ , here refl = c-close
+...   | _ , value _ , _ , there ()
+...   | _ , begin , _ , ()
 closer-marks nothing env s r | inj₂ (_ , l) with of-mem _ 0 (marked outerDone ∷ []) (proj₁ l)
 ... | here refl = c-done
 ... | there ()
 closer-marks (just n) env s r with Cat.cat-out _ s r
 ... | inj₁ l with each-one closing (lookup env (here refl)) _ l
-...   | _ , instEmit (value _) _ , _ , here refl = c-close
-...   | _ , instEmit (value _) _ , _ , there ()
-...   | _ , instEmit (mark _) _ , _ , ()
+...   | _ , value _ , _ , here refl = c-close
+...   | _ , value _ , _ , there ()
+...   | _ , begin , _ , ()
 closer-marks (just n) env s r | inj₂ (_ , l) with of-mem _ 0 (marked outerDone ∷ []) (proj₁ l)
 ... | here refl = c-done
 ... | there ()

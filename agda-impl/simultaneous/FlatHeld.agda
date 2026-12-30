@@ -27,8 +27,7 @@ open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; Mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; Mark; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.FlatLanes using (bump-at)
@@ -156,8 +155,8 @@ private
 
 -- ONE ROW READ.
 react-step : ∀ {B} op (o : Out B) x → Step (LD x) (proj₁ o) (proj₁ (react op o x))
-react-step op o (just (inj₁ (b , instEmit (value v) n))) = keep refl refl
-react-step op o (just (inj₁ (b , instEmit (mark m) n)))  =
+react-step op o (just (inj₁ (b , value v))) = keep refl refl
+react-step op o (just (inj₁ (b , begin)))  =
   step-map (λ { (kd , refl) → b , kd , n , refl }) (onMark-step op b m n (proj₁ o))
 react-step op o (just (inj₂ (j , r)))                    = unpark-step root (proj₁ o) (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) refl refl
 react-step op o nothing                                  = keep refl refl
@@ -303,8 +302,8 @@ private
   onMark-q op nb b completed     n s = qk refl
 
   react-q : ∀ {B} op → (∀ k → ¬ op ≡ mergeᶠ (just k)) → ∀ (o : Out B) x → Q (proj₁ o) (proj₁ (react op o x))
-  react-q op nb o (just (inj₁ (b , instEmit (value v) n))) = qk refl
-  react-q op nb o (just (inj₁ (b , instEmit (mark m) n)))  = onMark-q op nb b m n (proj₁ o)
+  react-q op nb o (just (inj₁ (b , value v))) = qk refl
+  react-q op nb o (just (inj₁ (b , begin)))  = onMark-q op nb b m n (proj₁ o)
   react-q op nb o (just (inj₂ (j , r)))                    = qs (Q.qrun (unpark-q root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })))
   react-q op nb o nothing                                  = qk refl
 
@@ -331,7 +330,7 @@ record Fin (D : Set) (s s′ : Flat Pos) : Set where
 
 -- The row a scan reads an `outerDone` from.
 OD : ∀ {B} → Maybe (Input B) → Set
-OD x = Σ Branch λ b → Σ Pos λ n → x ≡ just (inj₁ (b , instEmit (mark outerDone) n))
+OD x = Σ Branch λ b → Σ Pos λ n → x ≡ just (inj₁ (b , begin))
 
 private
   fkeep : ∀ {D s s′} → Flat.finished s′ ≡ Flat.finished s → Fin D s s′
@@ -419,25 +418,25 @@ private
   mark-on op b subscribed    n s h = h
   mark-on op b completed     n s h = h
 
-  od-of : ∀ {B} b {m} n → m ≡ outerDone → OD {B} (just (inj₁ (b , instEmit (mark m) n)))
+  od-of : ∀ {B} b {m} n → m ≡ outerDone → OD {B} (just (inj₁ (b , begin)))
   od-of b n refl = b , n , refl
 
 -- ONE ROW READ: only an `outerDone` finishes the scan.
 react-fin : ∀ {B} op (o : Out B) x → Fin (OD x) (proj₁ o) (proj₁ (react op o x))
-react-fin op o (just (inj₁ (b , instEmit (value v) n))) = fkeep refl
-react-fin op o (just (inj₁ (b , instEmit (mark m) n)))  =
+react-fin op o (just (inj₁ (b , value v))) = fkeep refl
+react-fin op o (just (inj₁ (b , begin)))  =
   fin λ t → [ inj₁ , (λ e → inj₂ (od-of b n e)) ]′ (Fin.frun (onMark-fin op b m n (proj₁ o)) t)
 react-fin op o (just (inj₂ (j , r)))                    = fkeep (unpark-fin root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }))
 react-fin op o nothing                                  = fkeep refl
 
 -- AN `outerDone` FINISHES THE SCAN,
-react-done : ∀ {B} op (o : Out B) b n → Flat.finished (proj₁ (react op o (just (inj₁ (b , instEmit (mark outerDone) n))))) ≡ true
+react-done : ∀ {B} op (o : Out B) b n → Flat.finished (proj₁ (react op o (just (inj₁ (b , begin))))) ≡ true
 react-done op (s , _) b n = left-fin n (record s { finished = true })
 
 -- and no row read past it unfinishes it.
 react-on : ∀ {B} op (o : Out B) x → Flat.finished (proj₁ o) ≡ true → Flat.finished (proj₁ (react op o x)) ≡ true
-react-on op o (just (inj₁ (b , instEmit (value v) n))) h = h
-react-on op o (just (inj₁ (b , instEmit (mark m) n)))  h = mark-on op b m n (proj₁ o) h
+react-on op o (just (inj₁ (b , value v))) h = h
+react-on op o (just (inj₁ (b , begin)))  h = mark-on op b m n (proj₁ o) h
 react-on op o (just (inj₂ (j , r)))                    h = trans (unpark-fin root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })) h
 react-on op o nothing                                  h = h
 
@@ -563,22 +562,22 @@ private
 
 -- ONE ROW READ, no `laneDone`: none dead stays none dead.
 react-dead : ∀ {B} op (o : Out B) x → ¬ LD x → Flat.dead (proj₁ o) ≡ false → Flat.dead (proj₁ (react op o x)) ≡ false
-react-dead op o (just (inj₁ (b , instEmit (value v) n))) nd h = h
-react-dead op o (just (inj₁ (b , instEmit (mark m) n)))  nd h = onMark-dead op b m n (proj₁ o) (λ { (kd , refl) → nd (b , kd , n , refl) }) h
+react-dead op o (just (inj₁ (b , value v))) nd h = h
+react-dead op o (just (inj₁ (b , begin)))  nd h = onMark-dead op b m n (proj₁ o) (λ { (kd , refl) → nd (b , kd , n , refl) }) h
 react-dead op o (just (inj₂ (j , r)))                    nd h = trans (unpark-dead root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })) h
 react-dead op o nothing                                  nd h = h
 
 -- ONE ROW READ, no `laneStart`: one dead stays dead,
-react-dies : ∀ {B} op (o : Out B) x → (∀ {b n} → ¬ x ≡ just (inj₁ (b , instEmit (mark laneStart) n)))
+react-dies : ∀ {B} op (o : Out B) x → (∀ {b n} → ¬ x ≡ just (inj₁ (b , begin)))
            → Flat.dead (proj₁ o) ≡ true → Flat.dead (proj₁ (react op o x)) ≡ true
-react-dies op o (just (inj₁ (b , instEmit (value v) n))) ns h = h
-react-dies op o (just (inj₁ (b , instEmit (mark m) n)))  ns h = onMark-on op b m n (proj₁ o) (λ { refl → ns refl }) h
+react-dies op o (just (inj₁ (b , value v))) ns h = h
+react-dies op o (just (inj₁ (b , begin)))  ns h = onMark-on op b m n (proj₁ o) (λ { refl → ns refl }) h
 react-dies op o (just (inj₂ (j , r)))                    ns h = trans (unpark-dead root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })) h
 react-dies op o nothing                                  ns h = h
 
 -- and so across a run with none and no end.
 past-dies : ∀ {B} op (o : Out B) rx → (∀ {c} → (c , end) ∈ rx → ⊥)
-          → (∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark laneStart) n)))) ∈ rx → ⊥)
+          → (∀ {q b n} → (q , out (just (inj₁ (b , begin)))) ∈ rx → ⊥)
           → Flat.dead (proj₁ o) ≡ true → Flat.dead (proj₁ (past op o rx)) ≡ true
 past-dies op o []                 ne ns h = h
 past-dies op o ((q , out x) ∷ rx) ne ns h =
@@ -588,7 +587,7 @@ past-dies op o ((q , skip) ∷ rx)  ne ns h = past-dies op o rx (λ i → ne (th
 past-dies op o ((q , pin _) ∷ rx) ne ns h = past-dies op o rx (λ i → ne (there i)) (λ i → ns (there i)) h
 
 -- A `laneStart` read: none dead.
-start-dead : ∀ {B} op (o : Out B) b n → Flat.dead (proj₁ (react op o (just (inj₁ (b , instEmit (mark laneStart) n))))) ≡ false
+start-dead : ∀ {B} op (o : Out B) b n → Flat.dead (proj₁ (react op o (just (inj₁ (b , begin))))) ≡ false
 start-dead op o b n = refl
 
 -- A run read with no `laneDone` and no end: none dead stays none dead.
@@ -602,7 +601,7 @@ past-dead op o ((q , pin _) ∷ rx) ne nl h = past-dead op o rx (λ i → ne (th
 
 -- A `burstEnd` read holding routes, none dead: it stops them all.
 burst-clears : ∀ {B} op (o : Out B) b n → ¬ Flat.held (proj₁ o) ≡ 0 → Flat.dead (proj₁ o) ≡ false
-             → Flat.held (proj₁ (react op o (just (inj₁ (b , instEmit (mark burstEnd) n))))) ≡ 0
+             → Flat.held (proj₁ (react op o (just (inj₁ (b , begin))))) ≡ 0
 burst-clears op (s , _) b n nz df with Flat.held s | Flat.dead s
 ... | zero  | _     = ⊥-elim (nz refl)
 burst-clears op (s , _) b n nz () | suc _ | true
@@ -619,18 +618,18 @@ thru-split op o ((q , pin _) ∷ ra) ne th       = thru-split op o ra (λ i → 
 
 -- Whether a row is a `laneDone`.
 ld? : ∀ {B} (x : Maybe (Input B)) → Dec (LD x)
-ld? (just (inj₁ (b , instEmit (value _) _)))           = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark begin) _)))        = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark over) _)))         = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark stop) _)))         = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark outerOpen) _)))    = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark outerClose) _)))   = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark laneStart) _)))    = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark burstEnd) _)))     = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark outerDone) _)))    = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , value _)))           = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))        = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))         = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))         = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))    = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))   = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))    = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))     = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))    = no λ { (_ , _ , _ , ()) }
 ld? (just (inj₁ (b , instEmit (mark (laneDone kd)) n))) = yes (b , kd , n , refl)
-ld? (just (inj₁ (b , instEmit (mark subscribed) _)))   = no λ { (_ , _ , _ , ()) }
-ld? (just (inj₁ (b , instEmit (mark completed) _)))    = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))   = no λ { (_ , _ , _ , ()) }
+ld? (just (inj₁ (b , begin)))    = no λ { (_ , _ , _ , ()) }
 ld? (just (inj₂ _))                                    = no λ { (_ , _ , _ , ()) }
 ld? nothing                                            = no λ { (_ , _ , _ , ()) }
 

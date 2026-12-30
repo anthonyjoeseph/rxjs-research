@@ -73,7 +73,7 @@ open import Tree using (connected)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step; ⊑-inside; inside-⊑; ⊑-trans; _⊑_)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; over; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Early; Ex; ExI; atI; pastI; exI-ext; Sync; nameOf; r-begin; Routing; Valued; opos)
 open import simultaneous.Readings using (rootOf)
@@ -424,7 +424,7 @@ module Reader {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
   exRI : ∀ {y′ y} → Rl y′ y → ExI (s₀ b ∷ Bound.outer b) y → ExI (p ∷ cs) y′
   exRI (zs , refl) e = liftI (exI-ext zs e)
 
-  named : ∀ {y n} → T′ y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named : ∀ {y n} → T′ y (out begin) → n ≡ nameOf y
   named x with read-row b p x
   ... | inj₁ (y₀ , _ , (zs , refl) , s , same-mark e) = trans (e refl) (trans (Held.named HS s) (sym (name-ext y₀ zs)))
   ... | inj₂ (refl , _) = refl
@@ -531,7 +531,7 @@ module Reader {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
       e₂≡ = InvAt.func IS (subst (λ v → Src b v e₂) y₂≡ s₂) sw
 
       bq : (ys , out (instEmit (mark begin) (proj₁ (cnt X₀)))) ∈ X₀
-      bq = subst (λ n → (ys , out (instEmit (mark begin) n)) ∈ X₀) (trans nw nx) (by run iq rq)
+      bq = subst (λ n → (ys , out begin) ∈ X₀) (trans nw nx) (by run iq rq)
 
       cut : (Σ _ λ a → Σ _ λ c → r₂ ≡ a ++ [ (w , e₁) ] ++ c) → ⊥
       cut (a , c , refl) =
@@ -716,8 +716,8 @@ module Reader {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
 
   -- A run of joins alone names the source's route at the row they join,
   -- which the source's idle names: the position lies below that row.
-  name-of : ∀ (ys : List (Pos × Ev (IE X))) q {e} x n → e ≡ out x → x ≡ instEmit (mark begin) n → proj₁ (cnt (ys ++ [ (q , e) ])) ≡ n
-  name-of ys q _ n refl refl = trans (cong proj₁ (cnt-++ ys [ (q , out (instEmit (mark begin) n)) ])) (begin-name {A = X} (cnt ys) n)
+  name-of : ∀ (ys : List (Pos × Ev (IE X))) q {e} x n → e ≡ out x → x ≡ begin → proj₁ (cnt (ys ++ [ (q , e) ])) ≡ n
+  name-of ys q _ n refl refl = trans (cong proj₁ (cnt-++ ys [ (q , out begin) ])) (begin-name {A = X} (cnt ys) n)
 
   part-goal : ∀ {rs′ ys q e w} → rs′ ≡ ys ++ [ (q , e) ] → Met T′ rs′ → Begins rs′ → (∀ {c} → (c , end) ∈ rs′ → ⊥) → Few T′ w
             → After (cursor nothing rs′) w → (∀ {y e′} → T′ y e′ → Visible e′ → After (cursor nothing rs′) y → w ≼ y) → Goal rs′ w
@@ -787,19 +787,19 @@ module Reader {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
     ; late    = late
     ; idle    = idle }
     where
-      routing : ∀ {y m n} → T′ y (out (instEmit (mark m) n)) → Routing m
+      routing : ∀ {y m n} → T′ y (out begin) → Routing m
       routing x with read-row b p x
       ... | inj₁ (_ , _ , _ , s , same-mark _) = Held.routing HS s
       ... | inj₂ (refl , _) = r-begin
-      early : ∀ {y a n} → T′ y (out (instEmit (value a) n)) → Early y
+      early : ∀ {y a n} → T′ y (out (value a)) → Early y
       early x with read-row b p x
       ... | inj₁ (_ , _ , (zs , refl) , s , same-value) = early-inst zs (Held.early HS s)
       ... | inj₂ (() , _)
-      done : ∀ {y n} → T′ y (out (instEmit (mark completed) n)) → Early y
+      done : ∀ {y n} → T′ y (out begin) → Early y
       done x with read-row b p x
       ... | inj₁ (_ , _ , (zs , refl) , s , same-mark _) = early-inst zs (Held.done HS s)
       ... | inj₂ (() , _)
-      late : ∀ {y n} → T′ y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+      late : ∀ {y n} → T′ y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
       late x with read-row b p x
       ... | inj₁ (y₀ , _ , (zs , refl) , s , same-mark _) =
         let (v , o) = Held.late HS s
@@ -857,7 +857,7 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env
   Read y x = Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE A)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
              × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
 
-  read-val : ∀ {y a n} → Read y (instEmit (value a) n) → Fresh eh y
+  read-val : ∀ {y a n} → Read y (value a) → Fresh eh y
   read-val (q₁ , r , _ , aq , pq , (ws , refl) , inj₁ refl) = joined aq a-value pq ws
   read-val (_ , _ , _ , _ , _ , _ , inj₂ (() , _))
 

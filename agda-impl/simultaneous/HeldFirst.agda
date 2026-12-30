@@ -85,10 +85,10 @@ open import simultaneous.HeldBase using (Ann; BEx; BeforeB; Binders; Bound; Clea
 -- BEFORE THE BINDER'S END: the instant's first begin reached it from the
 -- timer, ahead of the end.
 FirstBegun : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-FirstBegun {Γ} {cs = cs} eh t p = ∀ {b n} → t b (out (instEmit (mark begin) n)) → Nl.¬ ExI (p ∷ cs) b
+FirstBegun {Γ} {cs = cs} eh t p = ∀ {b n} → t b (out begin) → Nl.¬ ExI (p ∷ cs) b
   → ∀ {Y} (J : Y ∈ Γ) {tm ev l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev ▸ l′)
   → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev l′
-  → Nl.¬ Nl.¬ Σ Pos λ w → t w (out (instEmit (mark begin) n)) × w ≼ b × w ≺ yE × instant w ≡ instant b
+  → Nl.¬ Nl.¬ Σ Pos λ w → t w (out begin) × w ≼ b × w ≺ yE × instant w ≡ instant b
 
 FirstD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 FirstD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → FirstBegun eh (enter d p) p
@@ -108,9 +108,9 @@ SendsD {Γ} {env = env} eh d = ∀ (S : Sort) p → Ok (Hots env) p → Fresh eh
 fits-a : ∀ {X k} (e : Ev (IE X)) → FitsS k (ashape e) → Fits k e
 fits-a skip                                    s-skip  = f-skip
 fits-a (pin _)                                 s-pin   = f-pin
-fits-a (out (_ , just (instEmit (mark _) _)))  s-begin = f-begin
-fits-a (out (_ , just (instEmit (mark _) _)))  (s-mark nw ne) = f-mark nw ne
-fits-a (out (_ , just (instEmit (value _) _))) ()
+fits-a (out (_ , just begin))  s-begin = f-begin
+fits-a (out (_ , just begin))  (s-mark nw ne) = f-mark nw ne
+fits-a (out (_ , just (value _))) ()
 fits-a (out (_ , nothing))                     ()
 fits-a end                                     ()
 
@@ -256,13 +256,13 @@ shown-ext eh {w = w} zs (x , bx , xw) = x , bx , ⊑-trans {x} {w} {w ⊕ zs} xw
 
 -- Joined late by one subscription, joined late by another.
 shown-late : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {s s′ w}
-          → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)
+          → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just begin)) → yb ≼ s′ → yb ≼ s)
           → ShownBy eh s′ w → ShownBy eh s w
 shown-late {Γ} eh {s} {s′} f (x , bx , xw) =
   x , binders Γ (LateRow eh s′) (λ j (a , ax , yb , r , ab , np , va , th) → binder Γ (LateRow eh s) j (a , ax , yb , r , ab , f j ab np , va , th)) bx , xw
 
 before-map : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {s s′ h w}
-           → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just (instEmit (mark begin) n))) → yb ≼ s′ → yb ≼ s)
+           → (∀ {X} (j : X ∈ Γ) {yb r n} → Ann (EnvHeld.bound eh j) yb (out (r , just begin)) → yb ≼ s′ → yb ≼ s)
            → Before eh s′ h w → Before eh s h w
 before-map eh f (inj₁ lt) = inj₁ lt
 before-map eh {s} {s′} f (inj₂ sb) = inj₂ (shown-late eh {s} {s′} f sb)

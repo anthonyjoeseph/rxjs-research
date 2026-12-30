@@ -21,7 +21,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; end; Few; _≺_; _≼_)
 open import denotation.Read using (Visible; After; cursor)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
@@ -44,18 +44,18 @@ IdleTo keep t = ∀ {rs} → Met t rs → (∀ {c} → (c , end) ∈ rs → ⊥)
 -- failing `keep`.  What a take needs of its source.
 record HeldTo {X : Set} (keep : IE X → Bool) (t : EmissionSet (IE X)) (cs : List Pos) : Set where
   field
-    named   : ∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+    named   : ∀ {y n} → t y (out begin) → n ≡ nameOf y
     covered : ∀ {rs} → Met t rs → ∀ r₁ {y e} r₂ → rs ≡ r₁ ++ (y , e) ∷ r₂ → Carried e → ¬ Ex cs y
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
-    exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+    exact   : ∀ {rs} → Met t rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
+    routing : ∀ {y m n} → t y (out begin) → Routing m
     shut    : Shut cs t
     shut-end : ShutEnd cs t
-    early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
+    early   : ∀ {y a n} → t y (out (value a)) → Early y
     ends    : ∀ {y} → t y end → Early y
-    done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
-    late    : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+    done    : ∀ {y n} → t y (out begin) → Early y
+    late    : ∀ {y n} → t y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     idle    : IdleTo keep t
 
 held-to : ∀ {X : Set} {keep : IE X → Bool} {t cs} → Held t cs → HeldTo keep t cs

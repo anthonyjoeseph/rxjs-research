@@ -20,7 +20,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerDone)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerDone)
 open import simultaneous.SObs using (Flat; outerB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.FlatLanes using (bump-at; bump-other)
@@ -36,10 +36,10 @@ Up N s = Flat.at s ≡ N × Σ ℕ λ k → Flat.outer s ≡ suc k
 data Calm {B : Set} (N : Pos) : Maybe (Input B) → Set where
   c-none  : Calm N nothing
   c-track : ∀ {x} → Calm N (just (inj₂ x))
-  c-value : ∀ {b v n} → Calm N (just (inj₁ (b , instEmit (value v) n)))
-  c-begin : ∀ {b} → ¬ b ≡ outerB → Calm N (just (inj₁ (b , instEmit (mark begin) N)))
-  c-stop  : ∀ {b n} → ¬ b ≡ outerB → Calm N (just (inj₁ (b , instEmit (mark stop) n)))
-  c-mark  : ∀ {b m n} → ¬ m ≡ begin → ¬ m ≡ stop → ¬ m ≡ over → ¬ m ≡ outerDone → Calm N (just (inj₁ (b , instEmit (mark m) n)))
+  c-value : ∀ {b v n} → Calm N (just (inj₁ (b , value v)))
+  c-begin : ∀ {b} → ¬ b ≡ outerB → Calm N (just (inj₁ (b , begin)))
+  c-stop  : ∀ {b n} → ¬ b ≡ outerB → Calm N (just (inj₁ (b , begin)))
+  c-mark  : ∀ {b m n} → ¬ m ≡ begin → ¬ m ≡ stop → ¬ m ≡ over → ¬ m ≡ outerDone → Calm N (just (inj₁ (b , begin)))
 
 up-keeps : ∀ {N s s′} → Keeps s s′ → Up N s → Up N s′
 up-keeps (keeps a _ o) (a′ , k , o′) = trans a a′ , k , trans o o′
@@ -64,7 +64,7 @@ left-keep n s h  | true = refl
 left-keep n s () | false
 
 done-up : ∀ {B N} op (o : Out B) {b} n → (isZero (Flat.active (proj₁ o)) ∧ isZero (Flat.queue (proj₁ o))) ≡ true
-        → Up N (proj₁ o) → Up N (proj₁ (react op o (just (inj₁ (b , instEmit (mark outerDone) n)))))
+        → Up N (proj₁ o) → Up N (proj₁ (react op o (just (inj₁ (b , begin)))))
 done-up op (s , _) n h u = subst (Up _) (sym (left-keep n (record s { finished = true }) h)) u
 
 past-up : ∀ {B N} op (o : Out B) rs → (∀ {k x} → (k , out x) ∈ rs → Calm N x) → Up N (proj₁ o) → Up N (proj₁ (past op o rs))

@@ -20,7 +20,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; 
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import denotation.Laws.Modulus using (entered-reach)
 open import adequacy.SubOne using (map-reach)
-open import simultaneous.InstEmit using (instEmit; value; mark)
+open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (HeldD)
@@ -102,8 +102,8 @@ module MapRun {A B : Set} (g : A → B) (d : Den A) (p : Pos) where
 -- Held through a map
 
 same-mapIE : ∀ {A B : Set} {f : A → B} (x : IE A) → Same (mapIE f x) x
-same-mapIE (instEmit (value _) _) = same-value
-same-mapIE (instEmit (mark _) _)  = same-mark (λ _ → refl)
+same-mapIE (value _) = same-value
+same-mapIE begin  = same-mark (λ _ → refl)
 
 -- The rows met of a map of marks relabel its source's.
 rows-mapIE : ∀ {A B : Set} {f : A → B} {t : EmissionSet (IE A)} {c sc} → Run t c sc → Rows≈ (mapRows (mapIE f) sc) sc

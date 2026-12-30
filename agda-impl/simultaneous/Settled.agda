@@ -45,7 +45,7 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.Carry using (live-ag)
 open import simultaneous.CutLimit using (cut-exact; cuts-reach)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (Cut; bdM)
+open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.Listing using (Listing; listed-ag; listed-exact; listC; listC-ok)
 open import simultaneous.RootDeep using (few-clear)
 open import simultaneous.TableCorr using (keys; in-keys)
@@ -92,7 +92,7 @@ module Along {X : Set} {c : ℕ → EmissionSet X} {Bd : ℕ → Pos → Tag →
 ------------------------------------------------------------------------
 -- The run
 
-module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok : Admits none p) where
+module Run (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok : Admits none p) where
   run : EmissionSet X
   run = enter (approx n R []) p
 
@@ -105,12 +105,12 @@ module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok 
   cut = Cut n R (λ _ → []) p
 
   Bd : ℕ → Pos → Tag → Set
-  Bd = bdM m n R (λ _ → []) (λ _ → tt) (dbd none) p
+  Bd = bd n R (λ _ → []) (λ _ → tt) (dbd none) p
 
   open Prefix cut Bd public
 
   bounded : Cuts.Bounded cut Bd
-  bounded = tree-bounded m n R (λ _ → []) (λ _ → tt) none p ok
+  bounded = tree-bounded n R (λ _ → []) (λ _ → tt) none p ok
 
   open Along bounded public
 

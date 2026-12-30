@@ -124,7 +124,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     cb-bd* = tbd n (inner op) {ρ*c} uρ*c Dc c₂
 
     cb-side* : Side Q′ cb-bd* c₂
-    cb-side* = tab-side false n (inner op) ρ*c uρ*c Dc c₂ ad₂
+    cb-side* = tab-side n (inner op) ρ*c uρ*c Dc c₂ ad₂
 
     -- THE PLAIN FLATMAP'S HANGS: the lanes' flatMap's, and every hot's in
     -- scope while the flatMap runs, as the scan watches each.

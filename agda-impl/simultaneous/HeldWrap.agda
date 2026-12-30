@@ -29,8 +29,7 @@ open import denotation.Laws using (inv-⟦⟧; good-cons)
 open import denotation.Laws.Shows using (k-shows)
 open import denotation.Laws.ShowsEv using (sk-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; InvD; Ok; Lawful; Shows; _∪ʰ_; ok-step; world-after; full; ⊕-assoc)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; HeldD; Early; Ex; ExI; atI; pastI; cnt; nameOf; c-done)
@@ -53,18 +52,18 @@ held-until : ∀ {X} (d : Den (IE X)) {H} p cs → InvAt H p (enter d p) → Hel
 held-until {X} d p cs iv h = Holds.holds true unfinished d cs p iv h fails fcov fearly
   where
     fails : ∀ {x : IE X} → T (not (unfinished x)) → Inert x
-    fails {instEmit (mark completed) _}  _ = i-done
-    fails {instEmit (value _) _}         ()
-    fails {instEmit (mark begin) _}      ()
-    fails {instEmit (mark stop) _}       ()
-    fails {instEmit (mark over) _}       ()
-    fails {instEmit (mark outerOpen) _}  ()
-    fails {instEmit (mark outerClose) _} ()
-    fails {instEmit (mark laneStart) _}  ()
+    fails {begin}  _ = i-done
+    fails {value _}         ()
+    fails {begin}      ()
+    fails {begin}       ()
+    fails {begin}       ()
+    fails {begin}  ()
+    fails {begin} ()
+    fails {begin}  ()
     fails {instEmit (mark (laneDone _)) _}   ()
-    fails {instEmit (mark burstEnd) _}   ()
-    fails {instEmit (mark outerDone) _}  ()
-    fails {instEmit (mark subscribed) _} ()
+    fails {begin}   ()
+    fails {begin}  ()
+    fails {begin} ()
 
     fcov : ∀ {rs} → Met (enter d p) rs → ∀ r₁ {y x} r₂ → rs ≡ r₁ ++ (y , out x) ∷ r₂ → T (not (unfinished x)) → ¬ Ex cs y
          → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
@@ -167,7 +166,7 @@ held-completing s p cs ok h = held-conn D closing Is IF p ok cs sh (held-in (hel
 -- its completion's first effect lies before `w` too.
 completing-closed : ∀ {A} (s : Obs Timeline [] (IE A)) p → Ok (Hots []ᵉ) p → ∀ {w c}
                   → Few (enter (⟦ completing s ⟧ []ᵉ) p) w → enter (⟦ completing s ⟧ []ᵉ) p c end → c ≺ w
-                  → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) p f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w
+                  → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) p f (out begin) × (f ⊕ [ ix 0 ]) ≺ w
 completing-closed s p ok {w} {c} Fw (Connecting.body y , _) cw =
   let (f , x , fc) = CC.closes y
       fw = ≺-trans {f} {f ⊕ [ ix 0 ]} {w} (≺-ext f {ix 0} []) (≺-trans {f ⊕ [ ix 0 ]} {c} {w} fc cw)

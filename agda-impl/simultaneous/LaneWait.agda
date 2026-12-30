@@ -40,7 +40,7 @@ open import simultaneous.HeldLanes using (bproj-mem)
 open import simultaneous.Layers using (run-tail; run-after; run-++; cursor-snoc; pinby-vis) renaming (run-row to run-row∈)
 open import simultaneous.HeldLim using (run-below)
 import simultaneous.LaneStart as LaneStart
-open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; valuesOf)
+open import simultaneous.InstEmit using (instEmit; begin; value; laneDone; laneStart; valuesOf)
 open import denotation.EmissionSet using (Superseded; Work)
 open import denotation.Read using (Visible; After; cursor; Run) renaming (_∷_ to _∷ᴿ_; [] to []ᴿ)
 open import simultaneous.SObs using (module Elaborate; Flat; laneB)
@@ -69,7 +69,7 @@ module LaneWait (Φ : FlatCtx) where
 
   -- EVERY OUTER VALUE BEFORE THE WAIT HAD ITS `outerOpen` MET.
   Caught : List Row → Pos → Set
-  Caught rx₁ w = ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → (r ⊕ [ sub OS.J ]) ≺ w → ¬ ¬ Any (OpenMark (ro-at r)) rx₁
+  Caught rx₁ w = ∀ {r a n} → σ₁ r (out (value a)) → (r ⊕ [ sub OS.J ]) ≺ w → ¬ ¬ Any (OpenMark (ro-at r)) rx₁
 
   -- BEFORE A WAIT PAST THE LANES' CURSOR AND BEFORE THEIR NEXT, THE REAL
   -- FLATMAP'S ROWS ARE THE LANES': an end before one would be a lanes'

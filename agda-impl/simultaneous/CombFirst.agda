@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (Hots; Ok; ok-step; InvAt; W; ⊑-snoc�
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Truth using (instant-⊕; instant-⊑)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; valuesOf)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; value; valuesOf)
 open import simultaneous.Routed using (exI-ext; exI-root; cnt; Held; Early; ExI; atI; pastI; Sync; Ex; ex-exI; nameOf)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; BEx; lv-out; lv-end; Opened; ev-undone; eh-u; Bound; Rows; Outside)
 open import simultaneous.HeldFirst using (IH; FirstBegun; Own; OwnH; HeldRow; Begins; Before; shown-ext; before-up; before-grow; ann-hot-vis; End; end-hot; exI-at)
@@ -115,7 +115,7 @@ unmove sh rs qs₁ qs₂ eq i | _ , [] , _ , _ , ()
 unmove sh rs qs₁ qs₂ eq i | _ , _ ∷ _ ∷ _ , _ , _ , ()
 
 -- A begin moves its route, so it is no frame mark.
-begin-moves : ∀ {B} n → (∀ r → count {B} r (instEmit (mark begin) n) ≡ r) → ⊥
+begin-moves : ∀ {B} n → (∀ r → count {B} r begin ≡ r) → ⊥
 begin-moves {B} n h with beg-open {B} (n , 0) n
 ... | k , e with trans (sym e) (h (n , 0))
 ...   | ()
@@ -169,10 +169,10 @@ module CombFirst (Φ : FlatCtx) where
     Ln = enter (LO.fL a) s′
 
     -- A begin of the take is its merge's, before any failure.
-    take-in : ∀ {b n} → Ln b (out (instEmit (mark begin) n)) → Mg b (out (instEmit (mark begin) n)) × Nl.¬ TB.Failed b
+    take-in : ∀ {b n} → Ln b (out begin) → Mg b (out begin) × Nl.¬ TB.Failed b
     take-in x = go (proj₁ (subst (λ d → enter d s′ _ _) (ev-take m undone (LI.merged a) (hot σ₂ ∷ hot σ₁ ∷ env₀)) x))
       where
-        go : ∀ {b n} → TB.TakeT b (out (instEmit (mark begin) n)) → Mg b (out (instEmit (mark begin) n)) × Nl.¬ TB.Failed b
+        go : ∀ {b n} → TB.TakeT b (out begin) → Mg b (out begin) × Nl.¬ TB.Failed b
         go (TB.pass mx _ nF)  = mx , nF
         go (TB.fail _ () _ _)
 
@@ -182,7 +182,7 @@ module CombFirst (Φ : FlatCtx) where
 
     -- A BEGIN OF THE LANE IS NAMED FOR ITS INSTANT: it is its program's,
     -- one `sub` up.
-    begin-named : ∀ {b n} → Ln b (out (instEmit (mark begin) n)) → n ≡ nameOf b
+    begin-named : ∀ {b n} → Ln b (out begin) → n ≡ nameOf b
     begin-named {b} {n} x =
       [ (λ rd → let (k₀ , eb , σk₀) = HR.src-vis (proj₁ rd) tt
                     (eS , okS , fS) = runs-at (proj₂ prog-runs)
@@ -215,7 +215,7 @@ module CombFirst (Φ : FlatCtx) where
       [ (λ rd → let (k₀ , eb , σk₀) = HR.src-vis (proj₁ rd) tt in at k₀ eb (proj₁ σk₀) nF)
       , (λ (sv , _) → ⊥-elim (begin-moves {B} n sv)) ]′ (rows-vis mx)
       where
-        at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out (instEmit (mark begin) n)) → Nl.¬ TB.Failed b → ⊥
+        at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out begin) → Nl.¬ TB.Failed b → ⊥
         at k₀ eb sk₀ nF =
           let (eS , okS , fS) = runs-at (proj₂ prog-runs)
               nx′ : Nl.¬ ExI (C0.s₁ ∷ cs) k₀
@@ -229,7 +229,7 @@ module CombFirst (Φ : FlatCtx) where
                  le = subst (HR.shift w ≼_) (sym eb) (shift-≼ sw sk₀ wk₀)
              in rows-shown (HR.lift-vis sw tt) λ mw →
                   κ ( HR.shift w
-                    , [ (λ lt → take-out nF mw lt) , (λ eq → subst (λ y → Ln y (out (instEmit (mark begin) n))) (sym eq) x) ]′ (≼-split {HR.shift w} {b} le)
+                    , [ (λ lt → take-out nF mw lt) , (λ eq → subst (λ y → Ln y (out begin)) (sym eq) x) ]′ (≼-split {HR.shift w} {b} le)
                     , le
                     , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-hot pw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE)))
                     , trans (instant-⊕ w [ sub z ]) (trans iw ik₀) )
@@ -253,7 +253,7 @@ module CombFirst (Φ : FlatCtx) where
                       (⊑-snoc⁺ SP.cb {ix 1})
         lst : Listed (eh₄ {tS}) C0.s₁ k
         lst = [ inj₁ , (λ (ks , nh) → inj₂ (⊑-trans ks s⊑s₁ , λ {X} → nh {X})) ]′ L
-        at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out (instEmit (mark begin) n)) → ⊥
+        at : ∀ k₀ → b ≡ HR.shift k₀ → Sh k₀ (out begin) → ⊥
         at k₀ eb sk₀ with ⊑-snoc k₀ (subst (k ⊑_) eb kb)
         ... | inj₁ kk₀ =
           IH.unlisted (hf a ρ₄) (hot tS ∷ hot σ₂ ∷ hot σ₁ ∷ env₀) cs (good-cons Lt g₂) (eh₄ {tS}) C0.s₁
@@ -290,9 +290,9 @@ module CombFirst (Φ : FlatCtx) where
     -- A RUN OF THE MERGE, READ FOR ITS FRAME'S ROWS, IS THE FRAME'S RUN:
     -- thinned of the rows that move no route (`MT.thin`), it keeps the
     -- row it shuts on, which is carried, and a begin (`MT.begun`).
-    run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ rs₁
+    run-frame : ∀ rs₁ rs₂ {y x} → Met Mg ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → Shuts x → ∀ {yb n} → (yb , out begin) ∈ rs₁
               → Nl.¬ Nl.¬ Σ (List (Pos × Ev (IE B))) λ qs₁ → Σ (List (Pos × Ev (IE B))) λ qs₂
-                → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out (instEmit (mark begin) n)) ∈ qs₁
+                → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) × cnt qs₁ ≡ cnt rs₁ × (yb , out begin) ∈ qs₁
     run-frame rs₁ rs₂ {y} {x} mg sx {yb} {n} bq κ = frame (MT.thin mg ne)
       where
         Rw : Set
@@ -304,7 +304,7 @@ module CombFirst (Φ : FlatCtx) where
         my : Mg y (out x)
         my = proj₁ (run-row mg (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl)))
 
-        mb : Mg yb (out (instEmit (mark begin) n))
+        mb : Mg yb (out begin)
         mb = proj₁ (run-row mg (∈-++⁺ˡ (∈-++⁺ˡ bq)))
 
         cut : ∀ r₁′ → Met HR.Rd (r₁′ ++ [ (y , out x) ])
@@ -326,11 +326,11 @@ module CombFirst (Φ : FlatCtx) where
       × y ≡ HR.shift k₀ × yb ≡ HR.shift kb
 
     -- A RUN OF THE FRAME IS ITS PROGRAM'S, one `sub` up (`rd-prog`).
-    run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out (instEmit (mark begin) n)) ∈ qs₁
-                → Unshifted qs₁ y x yb (out (instEmit (mark begin) n))
+    run-unshift : ∀ qs₁ qs₂ {y x} → Met HR.Rd ((qs₁ ++ qs₂) ++ [ (y , out x) ]) → ∀ {yb n} → (yb , out begin) ∈ qs₁
+                → Unshifted qs₁ y x yb (out begin)
     run-unshift qs₁ qs₂ {y} {x} mq {yb} {n} bq = from-rd (rd-prog mq)
       where
-        E = out (instEmit (mark begin) n)
+        E = out begin
 
         from-um : ∀ {rs} → Met (Prog C0.s₁) rs
                 → (Σ (List (Pos × Ev (IE B))) λ ps₁ → Σ (List (Pos × Ev (IE B))) λ ps₂ → Σ Pos λ k₀ → Σ Pos λ kb
@@ -547,7 +547,7 @@ module CombFirst (Φ : FlatCtx) where
              lt′ = subst (HR.shift kb ≺_) (sym ey) (HR.down sb (proj₁ σk₀) kbk)
          in rows-shown (HR.lift-vis sb tt) λ mb →
               κ (( HR.shift kb
-                , subst (λ n → Ln (HR.shift kb) (out (instEmit (mark begin) n))) nm (take-out nF mb lt′)
+                , subst (λ n → Ln (HR.shift kb) (out begin)) nm (take-out nF mb lt′)
                 , lt′ , before-shift Js E pb kbh
                 , λ rs₁ rs₂ mt zc bi → run-shuts rs₁ rs₂ mt sx zc bi λ (qs₁ , qs₂ , k₀′ , kb′ , mq , zq , bq , _ , _ , ey′ , eb′) →
                     let k₀q = ⊕-injˡ k₀′ k₀ (trans (sym ey′) ey)
@@ -598,7 +598,7 @@ module CombFirst (Φ : FlatCtx) where
                      (≺-trans {HR.shift kb} {HR.shift E₀} (HR.down sb se (≺-≼-≺ {kb} {c} {E₀} kbc cE)) (≺-ext (HR.shift E₀) {l} zs′))
          in rows-shown (HR.lift-vis sb tt) λ mb →
               κ (( HR.shift kb
-                , subst (λ k → Ln (HR.shift kb) (out (instEmit (mark begin) k))) (inst-name {c} {y} ic) (take-out nF mb lt′)
+                , subst (λ k → Ln (HR.shift kb) (out begin)) (inst-name {c} {y} ic) (take-out nF mb lt′)
                 , ≺-≼-≺ {HR.shift kb} {v₂} {y} lt′ (⊑-≼ vy)
                 , before-shift Js E pb kbh
                 , λ rs₁ rs₂ mt zc bi → ld-prog rs₁ rs₂ mt bi λ (E′ , se′ , _ , _ , rp₁ , rp₂ , mpE , ce , q₀ , r₀q , bp) →
@@ -606,7 +606,7 @@ module CombFirst (Φ : FlatCtx) where
                         kbq = ⊕-injˡ q₀ kb (sym r₀q)
                     in kp rp₁ rp₂ (subst (λ v → Met (Prog C0.s₁) ((rp₁ ++ rp₂) ++ [ (v , end) ])) cq mpE) (trans (cong proj₂ (sym ce)) zc)
                           (subst (λ v → (v , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁) kbq
-                            (subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp)) ))
+                            (subst (λ k → (q₀ , out begin) ∈ rp₁) (cong proj₁ ce) bp)) ))
 
 
     -- THE LANE OWNS WHAT ITS PROGRAM OWNS of a binder's end, or of a held
@@ -703,7 +703,7 @@ module CombFirst (Φ : FlatCtx) where
       λ (wb , lb , wy , wh , kp) → κ (wb , from lb , wy , subst (λ c → Before eh c h wb) eq wh , λ rs₁ rs₂ mt → kp rs₁ rs₂ (Alike.run to from mt))
 
   -- A LANE'S BEGIN IS NAMED FOR ITS INSTANT.
-  lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out (instEmit (mark begin) n)) → n ≡ nameOf b
+  lane-named : ∀ {Q a b n} (xo : RO Q (out a)) → RV.Lane op Q a b (out begin) → n ≡ nameOf b
   lane-named {Q} {a} xo l = let (s′ , oks , fs , es , to , _) = LI.lane-sub op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ ep₁ xo l in
     Sub.begin-named a s′ oks fs es (to l)
 
@@ -789,6 +789,6 @@ module CombFirst (Φ : FlatCtx) where
              in lane-first x₀ lw lw (λ { (atI r) → ne r ; (pastI x) → nx (pastI (exI-at {y = S} {w} (sym iw) x)) }) J wt aE (trans iw iy) iE
                   λ (w′ , lw′ , w′w , w′E , _) →
                     κ (inj₂ (q₀ , a₀ , w′ , x₀ , rn , nc
-                            , subst (λ z → RV.Lane op q₀ a₀ w′ (out (instEmit (mark begin) z))) (inst-name {y₀} {S} iy₀) lw′
+                            , subst (λ z → RV.Lane op q₀ a₀ w′ (out begin)) (inst-name {y₀} {S} iy₀) lw′
                             , ≼-≺-≺ {w′} {w} {S} w′w (≺-trans {w} {y₀} {S} wy₀ (≺-trans {y₀} {c₀} {S} y₀c₀ c₀S))
                             , w′E))

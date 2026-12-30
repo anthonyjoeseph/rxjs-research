@@ -54,7 +54,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.TrackShows using (pos; Jt)
 open import simultaneous.ScanLive using (last-holds; LastIn)
 open import simultaneous.HeldScanned using (run-before)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import simultaneous.HeldBase using (EnvHeld; KeptTo; Ann; Leaves)
 open import simultaneous.HeldFirst using (FirstBegun; IH; Own; Prior)
 open import simultaneous.HeldBase using (Src)
@@ -174,8 +174,8 @@ module CombHold (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; 
   -- report in a cut is the begin's or a later one, of an annotated row at
   -- or before `g` (`snoc-≼`); a drop lies under the end, past the row.
   late-hold : ∀ {Y} (k : Y ∈ Γ) {g q yf rf n}
-            → Ann (EnvHeld.bound eh k) yf (out (rf , just (instEmit (mark begin) n))) → Jt k Tt ≺ yf
-            → M (yf ⊕ [ sub (Jt k Tt) ]) (Tr (pos k) (routes-past {Y} (rf , just (instEmit (mark begin) n))))
+            → Ann (EnvHeld.bound eh k) yf (out (rf , just begin)) → Jt k Tt ≺ yf
+            → M (yf ⊕ [ sub (Jt k Tt) ]) (Tr (pos k) (routes-past {Y} (rf , just begin)))
             → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → yf ≼ ya → ya ≼ g → holds n (routes-past a) ≡ true)
             → (∀ {ya a} → Ann (EnvHeld.bound eh k) ya (out a) → ya ≺ q → ya ≼ g)
             → (∀ {yE} → Ann (EnvHeld.bound eh k) yE end → q ≺ yE)
@@ -188,7 +188,7 @@ module CombHold (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; 
       t  = yf ⊕ [ sub (Jt k Tt) ]
 
       af′ : IE Y
-      af′ = rf , just (instEmit (mark begin) n)
+      af′ = rf , just begin
 
       no-true : true ≡ false → ⊥
       no-true ()

@@ -20,19 +20,21 @@ open import Data.List.Relation.Unary.All using (All; lookup) renaming ([] to []�
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (zero; suc)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (Pos; ix; inside; _⊕_)
+open import denotation.Position using (Pos; _∙_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; tape; seat; ofᴱ; inside-++; inside-self)
 open import denotation.EmissionSet using (out; pin; EmissionSet; Den; hot; DenEnv; enter; Rejoin; shown; heard; ended; late; InE;
   at-out; at-end; on-out; spin; MapT; map-out; map-skip; map-pin; map-end; guard; body; _≺_;
   _≼_; module Scan; module TakeWhile; module Joining; module Bounded; module Connecting; At)
 open import denotation.Laws.Cut using (capprox; capprox-is; Step; ine-unpinned)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-≺-≺)
-open import denotation.Laws.Worlds using (⊕-assoc; ⊑-≼; inside-⊑; seat-≽)
+open import denotation.Laws.Worlds using (step≢root; ⊕-assoc; ⊑-≼; inside-⊑; seat-≽)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using (EnvRel; []; _∷_; truncate-exact; rejoin-exact)
 open import quickcheck.Tabled.Exact.Base using (sound)
@@ -41,14 +43,23 @@ open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.TableKit using (TR; Rows)
 
+-- Below its instant's root.
+Low : Pos → Set
+Low r = ∀ i → ¬ r ≡ (i ∙ [])
+
+-- Its pins name its own subscription, or a position below a root: nothing
+-- under it is subscribed at a root.
 record PastRows {X : Set} (p : Pos) (t : EmissionSet X) : Set where
   constructor placed
   field
     after : ∀ {k e} → t k e → p ≼ k
-    pins  : ∀ {k r} → t k (pin r) → p ≼ r × T (inside r k)
+    pins  : ∀ {k r} → t k (pin r) → p ≼ r × T (inside r k) × (r ≡ p ⊎ Low r)
 open PastRows public
 
 private
+  step-low : ∀ x l → Low (x ⊕ [ l ])
+  step-low x l i = step≢root x i
+
   up : ∀ {p q} ys → p ≼ q → p ≼ (q ⊕ ys)
   up {p} {q} ys h = ≼-trans {p} {q} {q ⊕ ys} h (⊑-≼ {q} {q ⊕ ys} (ys , refl))
 
@@ -56,10 +67,10 @@ private
   strict {p} {q} ys lt = up {p} {q} ys (≺→≼ {p} {q} lt)
 
 -- A set of fewer rows, subscribed no earlier.
-placed-sub : ∀ {X : Set} {p q} {t t′ : EmissionSet X} → p ≼ q → (∀ {k e} → t′ k e → t k e) → PastRows q t → PastRows p t′
-placed-sub {p = p} {q} pq f P = placed
+placed-sub : ∀ {X : Set} {p q} {t t′ : EmissionSet X} → p ≼ q → (q ≡ p ⊎ Low q) → (∀ {k e} → t′ k e → t k e) → PastRows q t → PastRows p t′
+placed-sub {p = p} {q} pq lo f P = placed
   (λ {k} x → ≼-trans {p} {q} {k} pq (after P (f x)))
-  (λ {_} {r} x → let (qr , i) = pins P (f x) in ≼-trans {p} {q} {r} pq qr , i)
+  (λ {_} {r} x → let (qr , i , l) = pins P (f x) in ≼-trans {p} {q} {r} pq qr , i , [ (λ e → subst (λ z → z ≡ p ⊎ Low z) (sym e) lo) , inj₂ ]′ l)
 
 -- Every hot in scope, wherever it is joined.
 EnvPlaced : ∀ {Γ} → DenEnv Γ → Set₁
@@ -73,7 +84,7 @@ rejoin-placed p = placed
   (λ { (shown _ () _) })
 
 hot-placed : ∀ {X : Set} (t : EmissionSet X) p → PastRows p (enter (hot t) p)
-hot-placed t p = placed-sub (≼-refl {p}) proj₁ (rejoin-placed p {t})
+hot-placed t p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (rejoin-placed p {t})
 
 map-placed : ∀ {X Y : Set} {f : X → Y} {p} {t : EmissionSet X} → PastRows p t → PastRows p (MapT f t)
 map-placed P = placed (λ { (map-out x) → after P x ; (map-skip x) → after P x ; (map-pin x) → after P x ; (map-end x) → after P x })
@@ -106,7 +117,7 @@ module _ {A B : Set} {Lane : Pos → A → EmissionSet B} {o : EmissionSet A} {O
 
 -- A lane at its value's second child.
 at-placed : ∀ {A B : Set} {f : A → Pos → EmissionSet B} {p q a} → p ≼ q → PastRows (q ⊕ [ ix 1 ]) (f a (q ⊕ [ ix 1 ])) → PastRows p (At f q a)
-at-placed {p = p} {q} pq F = placed-sub (up {p} {q} _ pq) proj₁ F
+at-placed {p = p} {q} pq F = placed-sub (up {p} {q} _ pq) (inj₂ (step-low q _)) proj₁ F
 
 -- A bounded merge's lane, at its value's second child or a freeing end's.
 bounded-placed : ∀ {A B : Set} j {f : A → Den B} {p} {t : EmissionSet A} → PastRows p t → (∀ a s → PastRows s (enter (f a) s))
@@ -122,8 +133,13 @@ bounded-placed j {f} {p} {t} P F = join-placed P λ x → placed
     begun {q = q} pq (freed _ _)                    = up {p} {q} _ pq
     begun {q = q} pq (queued {c} _ lt _ _ _) = strict {p} {c} _ (≼-≺-≺ {p} {q} {c} pq lt)
 
+    low : ∀ {i q ls s} → Starts i q ls s → Low s
+    low {q = q} (room _)           = step-low q _
+    low {q = q} (freed _ _)        = step-low q _
+    low (queued {c} _ _ _ _ _)     = step-low c _
+
     at-start : ∀ {i q ls s a} → p ≼ q → Starts i q ls s → PastRows p (enter (f a) s)
-    at-start {a = a} pq st = placed-sub (begun pq st) (λ y → y) (F a _)
+    at-start {a = a} pq st = placed-sub (begun pq st) (inj₂ (low st)) (λ y → y) (F a _)
 
 conn-placed : ∀ {A B : Set} {p} {σ : EmissionSet A} {β : EmissionSet B} → PastRows (p ⊕ [ ix 1 ]) σ → PastRows (p ⊕ [ ix 0 ]) β
             → PastRows p (Connecting.ConnT p σ β)
@@ -131,14 +147,14 @@ conn-placed {p = p} {σ} {β} S B = placed
   (λ { (body y) → after B′ y ; (burst {k} x _) → up {p} {k} _ (after S′ x) ; (echo {k} x _ _ _) → up {p} {k} _ (after S′ x)
      ; (kept {k} x _ _ _) → up {p} {k} _ (after S′ x) })
   (λ { (body y) → pins B′ y
-     ; (burst {k} x i) → ≼-refl {p} , under k i
-     ; (kept {k} {p′} x _ _ i) → proj₁ (pins S′ x) , Equivalence.from T-≡ (inside-++ p′ k [ ix 0 ] (Equivalence.to T-≡ i)) })
+     ; (burst {k} x i) → ≼-refl {p} , under k i , inj₁ refl
+     ; (kept {k} {p′} x _ _ i) → proj₁ (pins S′ x) , Equivalence.from T-≡ (inside-++ p′ k [ ix 0 ] (Equivalence.to T-≡ i)) , proj₂ (proj₂ (pins S′ x)) })
   where
     open Connecting p σ β
     S′ : PastRows p σ
-    S′ = placed-sub (up {p} {p} _ (≼-refl {p})) (λ x → x) S
+    S′ = placed-sub (up {p} {p} _ (≼-refl {p})) (inj₂ (step-low p _)) (λ x → x) S
     B′ : PastRows p β
-    B′ = placed-sub (up {p} {p} _ (≼-refl {p})) (λ x → x) B
+    B′ = placed-sub (up {p} {p} _ (≼-refl {p})) (inj₂ (step-low p _)) (λ x → x) B
 
     -- A burst step lies under the source's subscription, so the connect's.
     under : ∀ k → T (inside (p ⊕ [ ix 1 ]) k) → T (inside p (k ⊕ [ ix 0 ]))
@@ -164,21 +180,21 @@ mutual
   step-placed K n (cold c)          E p = leaf-placed (λ {k} x → ≼-trans {p} {seat c p} {k} (seat-≽ c p) (≺→≼ {seat c p} {k} (past-start (seat c p) (tape c) x))) (λ { ((x , _) , _) → x })
   step-placed K n empty             E p = leaf-placed (λ { at-end → up {p} {p} _ (≼-refl {p}) }) proj₁
   step-placed K n (of xs)           E p = leaf-placed (of-after p 0 xs) proj₁
-  step-placed K n (map f s)         E p = placed-sub (≼-refl {p}) proj₁ (map-placed (cut-placed K n s E p))
-  step-placed K n (scan f z s)      E p = placed-sub (≼-refl {p}) proj₁ (scan-placed (cut-placed K n s E p))
-  step-placed K n (takeWhile i q s) E p = placed-sub (≼-refl {p}) proj₁ (take-placed (cut-placed K n s E p))
-  step-placed K n (flatMap (mergeᶠ nothing) f s)  E p = placed-sub (≼-refl {p}) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
+  step-placed K n (map f s)         E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (map-placed (cut-placed K n s E p))
+  step-placed K n (scan f z s)      E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (scan-placed (cut-placed K n s E p))
+  step-placed K n (takeWhile i q s) E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (take-placed (cut-placed K n s E p))
+  step-placed K n (flatMap (mergeᶠ nothing) f s)  E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
   step-placed K n (flatMap (mergeᶠ (just j)) f s) E p =
-    placed-sub (≼-refl {p}) proj₁ (bounded-placed j (cut-placed K n s E p) (λ a q → cut-placed K n (f a) E q))
-  step-placed K n (flatMap switchᶠ f s)           E p = placed-sub (≼-refl {p}) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
-  step-placed K n (flatMap exhaustᶠ f s)          E p = placed-sub (≼-refl {p}) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
-  step-placed K n (connect s b)     E p = placed-sub (≼-refl {p}) proj₁ (conn-placed (cut-placed K n s E (p ⊕ [ ix 1 ]))
+    placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (bounded-placed j (cut-placed K n s E p) (λ a q → cut-placed K n (f a) E q))
+  step-placed K n (flatMap switchᶠ f s)           E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
+  step-placed K n (flatMap exhaustᶠ f s)          E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (join-placed (cut-placed K n s E p) (lane-placed K n f s E p))
+  step-placed K n (connect s b)     E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (conn-placed (cut-placed K n s E (p ⊕ [ ix 1 ]))
     (cut-placed K n b (λ { (here refl) q → hot-placed _ q ; (there i) q → E i q }) (p ⊕ [ ix 0 ])))
   step-placed K n (connected i)     E p = E i p
   step-placed K zero    (defer l)   E p = placed (λ { ((spin i , _) , _) → up {p} {p} _ (≼-refl {p}) }) (λ { ((() , _) , _) })
-  step-placed K (suc n) (defer l)   E p = placed-sub (≼-refl {p}) proj₁ (placed
+  step-placed K (suc n) (defer l)   E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (placed
     (λ { guard → up {p} {p} _ (≼-refl {p}) ; (body x) → after B x }) (λ { (body x) → pins B x }))
-    where B = placed-sub (up {p} {p} _ (≼-refl {p})) (λ x → x) (cut-placed K n (Later.force l) E (p ⊕ [ ix 1 ]))
+    where B = placed-sub (up {p} {p} _ (≼-refl {p})) (inj₂ (step-low p _)) (λ x → x) (cut-placed K n (Later.force l) E (p ⊕ [ ix 1 ]))
 
   lane-placed : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : DenEnv Γ} → EnvPlaced ρ → ∀ p {q a}
               → enter (capprox K n s ρ) p q (out a) → PastRows p (At (λ a → enter (capprox K n (f a) ρ)) q a)
@@ -200,4 +216,4 @@ rows-placed (L ∷ᵃ ρ) (there i)   p = rows-placed ρ i p
 -- SO ARE A LISTED TABLE'S.
 listed-placed : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p → PastRows p (TR (listC K n o ρ p))
 listed-placed K n o {ρ} u p with listC-ok K n o u p
-... | L , eq , uL = placed-sub (≼-refl {p}) (λ x → sound (listC-exact K n o (rows-ex ρ) p eq uL) (tr-at eq x)) (cut-placed K n o (rows-placed ρ) p)
+... | L , eq , uL = placed-sub (≼-refl {p}) (inj₁ refl) (λ x → sound (listC-exact K n o (rows-ex ρ) p eq uL) (tr-at eq x)) (cut-placed K n o (rows-placed ρ) p)

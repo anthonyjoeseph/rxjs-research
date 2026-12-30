@@ -33,7 +33,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; ⟦_⟧;
 open import denotation.Laws.Worlds using (here)
 open import denotation.Read using (Run; _∷_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≺-≼-≺)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
+open import simultaneous.InstEmit using (InstEmit; instEmit; value; begin)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Routed using (Held; Valued; opos; nm; nameOf; Carried; c-value; c-stop; c-over; c-done; r-begin; r-stop; r-over; r-subscribed; r-completed; Ex)
@@ -94,7 +94,7 @@ Stamps a []       = ⊤
 Stamps a (w ∷ ws) = NameOk a w × Stamps (nameStep a w) ws
 
 restamp-ok : ∀ {A : Set} a (e : IE A) k → NameOk a (proj₂ (restamp (a , e) k)) × proj₁ (restamp (a , e) k) ≡ nameStep a (proj₂ (restamp (a , e) k))
-restamp-ok a e (instEmit (value _) _)             = refl , refl
+restamp-ok a e (value _)             = refl , refl
 restamp-ok a e (instEmit (mark Marks.begin) _)      = tt , refl
 restamp-ok a e (instEmit (mark Marks.over) _)       = refl , refl
 restamp-ok a e (instEmit (mark Marks.stop) _)       = refl , refl
@@ -134,7 +134,7 @@ count-name (m , k) (instEmit (mark Marks.begin) n ∷ xs) with n ≟ᵖ m
 ... | no _     = count-name (n , 1) xs
 count-name (m , k) (instEmit (mark Marks.stop) _ ∷ xs)  = count-name (m , k ∸ 1) xs
 count-name (m , k) (instEmit (mark Marks.over) _ ∷ xs)  = count-name (m , 0) xs
-count-name r       (instEmit (value _) _ ∷ xs)            = count-name r xs
+count-name r       (value _ ∷ xs)            = count-name r xs
 count-name r       (instEmit (mark Marks.subscribed) _ ∷ xs) = count-name r xs
 count-name r       (instEmit (mark Marks.completed) _ ∷ xs)        = count-name r xs
 count-name r       (instEmit (mark Marks.outerOpen) _ ∷ xs)  = count-name r xs
@@ -149,7 +149,7 @@ count-name r       (instEmit (mark Marks.outerDone) _ ∷ xs)  = count-name r xs
 
 -- An emit is a subscribe mark, or leaves the burst flag alone.
 sub-view : ∀ {A : Set} (x : IE A) → (Σ Pos λ m → x ≡ instEmit (mark Marks.subscribed) m) ⊎ (∀ b → subStep b x ≡ b)
-sub-view (instEmit (value _) _)             = inj₂ λ _ → refl
+sub-view (value _)             = inj₂ λ _ → refl
 sub-view (instEmit (mark Marks.subscribed) m) = inj₁ (m , refl)
 sub-view (instEmit (mark Marks.begin) _)      = inj₂ λ _ → refl
 sub-view (instEmit (mark Marks.over) _)       = inj₂ λ _ → refl
@@ -164,7 +164,7 @@ sub-view (instEmit (mark Marks.completed) _)  = inj₂ λ _ → refl
 
 -- An emit is a begin, or leaves the name alone.
 begin-view : ∀ {A : Set} (x : IE A) → (Σ Pos λ n → x ≡ instEmit (mark Marks.begin) n) ⊎ (∀ a → nameStep a x ≡ a)
-begin-view (instEmit (value _) _)             = inj₂ λ _ → refl
+begin-view (value _)             = inj₂ λ _ → refl
 begin-view (instEmit (mark Marks.begin) n)      = inj₁ (n , refl)
 begin-view (instEmit (mark Marks.subscribed) _) = inj₂ λ _ → refl
 begin-view (instEmit (mark Marks.over) _)       = inj₂ λ _ → refl
@@ -207,16 +207,16 @@ lb-view a (x ∷ xs) with lb-view (nameStep a x) xs
 ...   | inj₂ k          = inj₁ (trans e (k a))
 
 -- No value of instant `i` next.
-fresh-all : ∀ {A : Set} i (ys : List (IE A)) → (∀ {a j} → instEmit (value a) j ∈ ys → i ≢ j) → Fresh i (stamped ys)
+fresh-all : ∀ {A : Set} i (ys : List (IE A)) → (∀ {a j} → value a ∈ ys → i ≢ j) → Fresh i (stamped ys)
 fresh-all i []                          h = tt
-fresh-all i (instEmit (value a) j ∷ ys) h = h (here refl)
-fresh-all i (instEmit (mark _) _ ∷ ys)  h = fresh-all i ys (λ m → h (there m))
+fresh-all i (value a ∷ ys) h = h (here refl)
+fresh-all i (begin ∷ ys)  h = fresh-all i ys (λ m → h (there m))
 
 -- No value at all.
-none-stamped : ∀ {A : Set} (ys : List (IE A)) → (∀ {a j} → instEmit (value a) j ∈ ys → ⊥) → stamped ys ≡ []
+none-stamped : ∀ {A : Set} (ys : List (IE A)) → (∀ {a j} → value a ∈ ys → ⊥) → stamped ys ≡ []
 none-stamped []                          h = refl
-none-stamped (instEmit (value a) j ∷ ys) h = ⊥-elim (h (here refl))
-none-stamped (instEmit (mark _) _ ∷ ys)  h = none-stamped ys (λ m → h (there m))
+none-stamped (value a ∷ ys) h = ⊥-elim (h (here refl))
+none-stamped (begin ∷ ys)  h = none-stamped ys (λ m → h (there m))
 
 ------------------------------------------------------------------------
 -- A run, split at an emit
@@ -308,10 +308,10 @@ module _ {A} (o : SObs [] A) where
   sub-one y y′ = trans (sub-at y) (sym (sub-at y′))
 
   sub-async : ∀ {ks m k a j} → elaborated o ks (out (instEmit (mark Marks.subscribed) m))
-            → elaborated o k (out (instEmit (value a) j)) → ks ≺ k → Async k
+            → elaborated o k (out (value a)) → ks ≺ k → Async k
   sub-async {k = k} y v lt fr = ≺-absurd {k} {B.m₁} (frame-m₁ v (λ ()) fr) (subst (_≺ k) (sub-at y) lt)
 
-  done-last : ∀ {kv a n kc m} → elaborated o kv (out (instEmit (value a) n))
+  done-last : ∀ {kv a n kc m} → elaborated o kv (out (value a))
             → elaborated o kc (out (instEmit (mark Marks.completed) m)) → kv ≺ kc
   done-last v c = before-done v (λ ()) c
 
@@ -340,8 +340,8 @@ module _ {A} (o : SObs [] A) where
   -- mark or the completion.
   -- The later row is needed: a `defer` looping in its own subscribe sends
   -- frame values with no end, and no mark after them.
-  frame-closes : ∀ {q a j b} → elaborated o q (out (instEmit (value a) j)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
-               → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out (instEmit (mark m) n))
+  frame-closes : ∀ {q a j b} → elaborated o q (out (value a)) → instantOf q ≡ frame → Async b → Few (elaborated o) b
+               → Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → elaborated o s (out begin)
                  × (m ≡ Marks.subscribed ⊎ m ≡ Marks.completed) × q ≺ s × instantOf s ≡ frame
   frame-closes {b = b} v fr as F with sub-or-done (frame-first {B.m₁} {b} refl as) F
   ... | inj₁ (n , z)          = B.m₁ , _ , n , z , inj₁ refl , frame-m₁ v (λ ()) fr , refl
@@ -402,8 +402,8 @@ sub-named {A} o {k} {n} xk = at (stamp-at o xk)
 
 -- Every emit is named for its instant.
 named : ∀ {A} (o : SObs [] A) {k x} → elaborated o k (out x) → instantOf (InstEmit.instant x) ≡ instantOf k
-named o {x = instEmit (value _) _} xk = carried-named o xk c-value
-named o {k} {instEmit (mark m) n} xk with Held.routing (held o) xk
+named o {x = value _} xk = carried-named o xk c-value
+named o {k} {begin} xk with Held.routing (held o) xk
 ... | r-begin      = trans (cong instantOf (Held.named (held o) xk)) (name-instant k)
 ... | r-stop       = carried-named o xk c-stop
 ... | r-over       = carried-named o xk c-over
@@ -417,7 +417,7 @@ one-name o xk xk′ same = trans (Held.named (held o) xk) (trans (cong (λ i →
 
 -- An instant's values precede its overs: the value lies before where
 -- the over is sent from, the over at or under it.
-over-last : ∀ {A} (o : SObs [] A) {kv a n ko m} → elaborated o kv (out (instEmit (value a) n))
+over-last : ∀ {A} (o : SObs [] A) {kv a n ko m} → elaborated o kv (out (value a))
           → elaborated o ko (out (instEmit (mark Marks.over) m)) → instantOf kv ≡ instantOf ko → kv ≺ ko
 over-last o {kv} xv xo eq =
   ≺-≼-≺ {kv} (subst (λ I → kv ≺ opos I) em (proj₁ (Held.early (held o) xv (subst Valued (sym em) (proj₁ lt))))) (⊑-≼ (proj₂ lt))
@@ -447,7 +447,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
     row = proj₁ (run-row run (∈-++⁺ʳ r₁ (here refl)))
 
     -- A value next lies past `k`, at a row of its own.
-    next : ∀ {a j} → instEmit (value a) j ∈ ys → Σ Pos λ q → X q (out (instEmit (value a) j)) × k ≺ q
+    next : ∀ {a j} → value a ∈ ys → Σ Pos λ q → X q (out (value a)) × k ≺ q
     next h with val-in r₂ (subst (λ zs → _ ∈ zs) (sym vs₂) h)
     ... | q , m = q , proj₁ (run-row run (∈-++⁺ʳ r₁ (there m))) , run-past r₁ run m
 
@@ -466,11 +466,11 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   ... | r₁ , r₂ , k , eq , e₁ , e₂ = record { r₁ = r₁ ; r₂ = r₂ ; k = k ; run = subst (Run X nothing) eq mx ; vs₁ = e₁ ; vs₂ = e₂ }
 
   -- An async value is named for no frame.
-  async-name : ∀ {q a j} → X q (out (instEmit (value a) j)) → Async q → j ≢ root
+  async-name : ∀ {q a j} → X q (out (value a)) → Async q → j ≢ root
   async-name y as refl = as (sym (named o y))
 
   -- Past the subscribe mark, a value is named for no frame.
-  past-sub : ∀ xs {w ys} → (h : Around xs w ys) → seenSub xs ≡ true → ∀ {a j} → instEmit (value a) j ∈ ys → j ≢ root
+  past-sub : ∀ xs {w ys} → (h : Around xs w ys) → seenSub xs ≡ true → ∀ {a j} → value a ∈ ys → j ≢ root
   past-sub xs h s v with seen-sub false xs s
   ... | inj₁ ()
   ... | inj₂ (m , hm) with Around.prev h hm | Around.next h v
@@ -498,7 +498,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   sub-fresh xs n ys e with around xs _ ys e
   ... | h = fresh-all root ys λ v eq → case v eq
     where
-      case : ∀ {a j} → instEmit (value a) j ∈ ys → root ≡ j → ⊥
+      case : ∀ {a j} → value a ∈ ys → root ≡ j → ⊥
       case v refl with Around.next h v
       ... | q , y , kq = async-name y (sub-async o (Around.row h) y kq) refl
 
@@ -512,7 +512,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   ... | h = fresh-all (lastBegin root xs) ys λ v eq → case v eq
     where
       kb = Around.k h
-      case : ∀ {a j} → instEmit (value a) j ∈ ys → lastBegin root xs ≡ j → ⊥
+      case : ∀ {a j} → value a ∈ ys → lastBegin root xs ≡ j → ⊥
       case {a} {j} v eq with Around.next h v | lb-view root xs
       ... | q , y , kq | inj₁ e₀ =
         past-sub xs h (begin-late xs n ys e) v (trans (sym eq) e₀)
@@ -527,7 +527,7 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   ... | h = fresh-all (lastBegin root xs) ys λ v eq → case v eq
     where
       ko = Around.k h
-      case : ∀ {a j} → instEmit (value a) j ∈ ys → lastBegin root xs ≡ j → ⊥
+      case : ∀ {a j} → value a ∈ ys → lastBegin root xs ≡ j → ⊥
       case {a} {j} v eq with Around.next h v | lb-view root xs
       ... | q , y , kq | inj₁ e₀ = past-sub xs h s v (trans (sym eq) e₀)
       ... | q , y , kq | inj₂ hb with Around.prev h hb
@@ -540,6 +540,6 @@ module Leaves {A : Set} (o : SObs [] A) {rx} (mx : Met (elaborated o) rx) where
   completed-end xs n ys e with around xs _ ys e
   ... | h = none-stamped ys λ v → case v
     where
-      case : ∀ {a j} → instEmit (value a) j ∈ ys → ⊥
+      case : ∀ {a j} → value a ∈ ys → ⊥
       case v with Around.next h v
       ... | q , y , kq = ≺-absurd {Around.k h} {q} kq (done-last o y (Around.row h))

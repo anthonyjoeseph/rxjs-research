@@ -38,7 +38,7 @@ open import simultaneous.TableDen using (Maps; HotD; hbd; hev; den; Admits; Hots
 open import simultaneous.TableFair using (Abroad; EnvCut; Fair; Hung; Meet)
 open import simultaneous.TableEnv using (relMap; Out; HotR; EnvR; maps; lw; lw*)
 open import simultaneous.TreeBounded using (listHot; admits-body)
-open import simultaneous.HorizonTree using (bd; bdP; _∷ᵇ_)
+open import simultaneous.HorizonTree using (bd; _∷ᵇ_)
 open import simultaneous.HotTag using (hot-bd)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableRows using (proper⊆)
@@ -106,7 +106,7 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- What the new hot hangs at: its source's boundaries, and the burst's
   -- held by its subscription.
   HB : ℕ → Pos → Tag → Set
-  HB = hot-bd true (p ⊕ [ ix 1 ]) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]))
+  HB = hot-bd true (p ⊕ [ ix 1 ]) (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]))
 
   Src : (ℕ → Set) → Set₁
   Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
@@ -115,10 +115,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   -- naming them unfolded exhausts the heap.
   opaque
     hD : HotD (lw env) (λ N → hotOf (σ N))
-    hD = listHot true n s uρ (lw env) p a
+    hD = listHot n s uρ (lw env) p a
 
     hD* : HotD (lw* env) (λ N → hotOf (σ* N))
-    hD* = listHot false n (elab ρι s) uρ* (lw* env) p* a*
+    hD* = listHot n (elab ρι s) uρ* (lw* env) p* a*
 
   D′ = den-cons hD
   D*′ = den-cons hD*
@@ -148,10 +148,10 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
 
     -- The body admissible where the connect is.
     body-ad : Admits D′ (p ⊕ [ ix 0 ])
-    body-ad = admits-body true n s uρ (lw env) p a
+    body-ad = admits-body n s uρ (lw env) p a
 
     body-ad* : Admits D*′ (p* ⊕ [ ix 0 ])
-    body-ad* = admits-body false n (elab ρι s) uρ* (lw* env) p* a*
+    body-ad* = admits-body n (elab ρι s) uρ* (lw* env) p* a*
 
   -- The source's hot maps its rows as the source's record does, and is
   -- late where it is; only a pin or a late row is placed.

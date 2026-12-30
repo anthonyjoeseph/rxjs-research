@@ -18,7 +18,7 @@ import Relation.Nullary as Nl
 open import denotation.Position using (Pos; instant)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; out; _≺_)
 open import denotation.Laws.Worlds using (InvAt)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root; _≟ᵖ_)
@@ -50,5 +50,5 @@ opens-held d p IS hd {y} {e} x c nx k = Reached.reach d p IS x (carried-vis c) �
     ...   | inj₂ (_ , _ , ())
     ...   | inj₁ (w , i) = k (w , xw , run-before rs run i′ , name-eq {w} {y} (sym (Held.named hd xw)))
       where
-        i′ = subst (λ n → (w , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ eq) i
+        i′ = subst (λ n → (w , out begin) ∈ rs) (cong proj₁ eq) i
         xw = proj₁ (run-row run (∈-++⁺ˡ i′))

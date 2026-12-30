@@ -142,8 +142,8 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   private
     cmb-anc : ∀ {N l e} → Cmb N l e → Anc (c₂ ⊕ [ ix 0 ]) l
-    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot false n (core op) uρ*c Dc c₂ ad₂))
-                                              (admits-body false n (core op) uρ*c Dc c₂ ad₂) N) z)
+    cmb-anc {N} z = world-anc (InvAt.world (tab-at n cmb (bodyU n (core op) {ρ*c} uρ*c c₂) (den-cons (listHot n (core op) uρ*c Dc c₂ ad₂))
+                                              (admits-body n (core op) uρ*c Dc c₂ ad₂) N) z)
 
   cor-anc : ∀ {N l e} → Cor N l e → Anc c₁ l
   cor-anc {N} y = world-anc (InvAt.world (tab-at n (core op) uρ*c Dc ad₁ N) y)

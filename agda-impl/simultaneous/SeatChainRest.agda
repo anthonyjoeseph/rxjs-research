@@ -24,7 +24,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; pl
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonTree using (bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.PosDown using (down; lvl-sub*)
@@ -200,7 +200,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
 
     -- No mark of the source's lies in a lane's world, nor one of a lane's
     -- in that of a lane queued under it.
-    src-out : ∀ N {z q a} {xo : oM N q (out a)} → Mark (bdP n s ρ uρ (dbd (lw env)) p N) z → Chain N xo → ¬ World ρ N (RS N xo) z
+    src-out : ∀ N {z q a} {xo : oM N q (out a)} → Mark (bd n s ρ uρ (dbd (lw env)) p N) z → Chain N xo → ¬ World ρ N (RS N xo) z
     src-out N {z} {xo = xo} mk (own _ e _) w = row-out n s uρ (lw env) ad {N} mk xo (subst (λ v → World ρ N v z) e w)
     src-out N mk (queued B C) w = src-out N mk C (nest⁼ (behind-world N B) w)
 

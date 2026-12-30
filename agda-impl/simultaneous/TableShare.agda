@@ -36,7 +36,7 @@ open import simultaneous.TableDen using (Aligned; DenOf; Admits; dbd; tab-func; 
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
-open import simultaneous.HorizonTree using (bd; bdP; module FlatW)
+open import simultaneous.HorizonTree using (bd; module FlatW)
 
 open Elaborate {C = Timeline} ending using (IE; elab; each; closer; watch)
 
@@ -70,7 +70,7 @@ open import Data.List.Relation.Unary.Any using (any?)
 -- one, two spellings of its table are told alike by running it.
 module ElabSide {Γ Δ A} n (ρι : Ren Γ Δ) (o : Obs Timeline Γ A) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) p (a : Admits D p) where
   elab-side : Side (Tab* n ρι o ρ* p) (bd n (elab ρι o) ρ* uρ* (dbd D) p) p
-  elab-side = tab-side false n (elab ρι o) ρ* uρ* D p a
+  elab-side = tab-side n (elab ρι o) ρ* uρ* D p a
 
 module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -89,7 +89,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- the closer's.
     sr-bd cz-bd* : ℕ → Pos → Tag → Set
     cz-bd* = CloseTab.cz-bd* op Os Ls Lc al lk
-    sr-bd = bdP n (flatMap op f s) ρ uρ (dbd (lw env)) p
+    sr-bd = bd n (flatMap op f s) ρ uρ (dbd (lw env)) p
 
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) sr-bd cz-bd* p c₃
     R = CloseTab.rel′ op Os Ls Lc al lk
@@ -310,7 +310,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-after-φ {N} {k} x u nl = ≼-trans {p*} {c₃} {φ′ N k} (≼-ˡ p* (ix 0 ∷ ix 0 ∷ [])) (Rel.after-φ R (pd-keep {op} {N} x u) u (nl-pd x u nl))
 
     sr-side : Side P′ sr-bd p
-    sr-side = tab-side true n (flatMap op f s) ρ uρ (lw env) p ad
+    sr-side = tab-side n (flatMap op f s) ρ uρ (lw env) p ad
 
     sr-side* : Side Q′ sr-bd* p*
     sr-side* = ES.elab-side where module ES = ElabSide n ρι (flatMap op f s) ρ* uρ* (lw* env) p* ad*

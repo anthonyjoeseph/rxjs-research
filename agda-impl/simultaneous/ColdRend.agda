@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
   map-out; map-skip; map-pin; map-end; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 import quickcheck.Tabled as Tb
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over)
+open import simultaneous.InstEmit using (InstEmit; value; begin; over)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv; cold-is; empty-is; of-is)
 open import simultaneous.TableKit using (TR)
@@ -96,7 +96,7 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
 
   -- A late value's lane, under the minted name.
   fv : A → Pos → Obs Timeline Δ (InstEmit Pos A)
-  fv a m = of (instEmit (mark begin) m ∷ instEmit (value a) m ∷ instEmit (mark over) m ∷ [])
+  fv a m = of (begin ∷ value a ∷ begin ∷ [])
 
   module V (a : A) (q : Pos) where
     s : Pos
@@ -106,16 +106,16 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
     L₀ = s ⊕ [ ix 0 ] ⊕ [ ix 1 ]
 
     Row3 : Pos → Ev (InstEmit Pos A) → Set
-    Row3 = Of3 L₀ (instEmit (mark begin) s) (instEmit (value a) s) (instEmit (mark over) s)
+    Row3 = Of3 L₀ begin (value a) begin
 
     open Merge (laneD K n (fv a) ρ) (Mint s) using (JoinT; Done; val; step; opin; oend; opass; lane; lend; lpass; hand; left; run; rend; rpass; rhand)
 
     private
       r3-to : ∀ {k e} → TR (listC K n (fv a s) ρ L₀) k e → Row3 k e
-      r3-to = Equivalence.to (of3 K n (instEmit (mark begin) s) (instEmit (value a) s) (instEmit (mark over) s) {ρ = ρ} L₀)
+      r3-to = Equivalence.to (of3 K n begin (value a) begin {ρ = ρ} L₀)
 
       r3-fr : ∀ {k e} → Row3 k e → TR (listC K n (fv a s) ρ L₀) k e
-      r3-fr = Equivalence.from (of3 K n (instEmit (mark begin) s) (instEmit (value a) s) (instEmit (mark over) s) {ρ = ρ} L₀)
+      r3-fr = Equivalence.from (of3 K n begin (value a) begin {ρ = ρ} L₀)
 
       r3-pin : ∀ {k r} → Row3 k (pin r) → ⊥
       r3-pin ()
@@ -192,7 +192,7 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   private
     -- A late completion: the minted name's `begin`.
     gb : Pos → InstEmit Pos A
-    gb m = instEmit (mark begin) m
+    gb m = begin
 
     c-to : ∀ {q k e} → MapT gb (Mint (q ⊕ [ ix 1 ])) k e → Rend q (true , cdone) k e
     c-to (map-out x) with mint-to x
@@ -209,11 +209,11 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
     c-fr r-end = map-end (mint-fr mnₑ)
 
     -- An early value.
-    s-to : ∀ {q a k e} → Of1 (q ⊕ [ ix 1 ]) (instEmit (value a) root) k e → Rend q (false , val a) k e
+    s-to : ∀ {q a k e} → Of1 (q ⊕ [ ix 1 ]) (value a) k e → Rend q (false , val a) k e
     s-to o₀ = r-sv
     s-to oₑ = r-end
 
-    s-fr : ∀ {q a k e} → Rend q (false , val a) k e → Of1 (q ⊕ [ ix 1 ]) (instEmit (value a) root) k e
+    s-fr : ∀ {q a k e} → Rend q (false , val a) k e → Of1 (q ⊕ [ ix 1 ]) (value a) k e
     s-fr r-sv  = o₀
     s-fr r-end = oₑ
 
@@ -226,7 +226,7 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
     e-fr {q} = at-tr (empty-is K n (q ⊕ [ ix 1 ])) (here refl)
 
   rend-to : ∀ q x {k e} → TR (listC K n (render x) ρ (q ⊕ [ ix 1 ])) k e → Rend q x k e
-  rend-to q (false , val a) t = s-to (Equivalence.to (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) t)
+  rend-to q (false , val a) t = s-to (Equivalence.to (of1 K n (value a) {ρ = ρ} (q ⊕ [ ix 1 ])) t)
   rend-to q (true  , val a) t = V.v-to a q (Equivalence.to (merge-tr K n (fv a) (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) t)
   rend-to q (true  , cdone) t = c-to (Equivalence.to (map-tr K n gb (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) t)
   rend-to q (false , cdone) t = e-to t
@@ -234,7 +234,7 @@ module Rnd {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : 
   rend-to q (false , tick)  t = e-to t
 
   rend-fr : ∀ q x {k e} → Rend q x k e → TR (listC K n (render x) ρ (q ⊕ [ ix 1 ])) k e
-  rend-fr q (false , val a) r = Equivalence.from (of1 K n (instEmit (value a) root) {ρ = ρ} (q ⊕ [ ix 1 ])) (s-fr r)
+  rend-fr q (false , val a) r = Equivalence.from (of1 K n (value a) {ρ = ρ} (q ⊕ [ ix 1 ])) (s-fr r)
   rend-fr q (true  , val a) r = Equivalence.from (merge-tr K n (fv a) (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (V.v-fr a q r)
   rend-fr q (true  , cdone) r = Equivalence.from (map-tr K n gb (cold (fresh (λ p → p))) uρ (q ⊕ [ ix 1 ])) (c-fr r)
   rend-fr q (false , cdone) r-end = e-fr

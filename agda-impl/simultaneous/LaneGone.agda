@@ -31,7 +31,7 @@ open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Worlds using (⊕-injˡ; W; _⊑_; ⊑-inside; InvAt; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (module Elaborate; outerB; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneStart; value)
+open import simultaneous.InstEmit using (instEmit; begin; laneStart; value)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (cnt; exI-root; atI; Held; ExI; pastI; exI-ext; ex-exI; nameOf; nm-inst)
@@ -103,7 +103,7 @@ open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- AN ANNOTATED BEGIN IS OF ITS ROW'S NAME: its source row's
 -- (`Held.named`), above it.
-ann-named : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {yb r n} → Ann b yb (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf yb
+ann-named : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {yb r n} → Ann b yb (out (r , just begin)) → n ≡ nameOf yb
 ann-named b ab with ann-row b ab
 ... | pre , _ , _ , mt , _ , lr , ann-just = trans (Held.named (SrcLaws.HS b) (proj₁ (run-row∈ mt (∈-++⁺ʳ pre (here refl))))) (sym (nameOf-rl lr))
 
@@ -128,13 +128,13 @@ vis-begun b {y} {r} {me} ay vy nx κ with ann-row b ay
 ...     | inj₂ (_ , _ , ())
 ...     | inj₁ (q , qi₀) =
   src-ann b sq λ (rb , aq) →
-    κ ( q ⊕ [ sub (AnnConn.sb b) ] , rb , subst (λ n → Ann b (q ⊕ [ sub (AnnConn.sb b) ]) (out (rb , just (instEmit (mark begin) n)))) nq aq
+    κ ( q ⊕ [ sub (AnnConn.sb b) ] , rb , subst (λ n → Ann b (q ⊕ [ sub (AnnConn.sb b) ]) (out (rb , just begin))) nq aq
       , trans (instant-⊕ q [ sub (AnnConn.sb b) ]) (trans (name-inst {q} {w} (sym (Held.named (SrcLaws.HS b) sq))) (sym (inst-rl lr)))
       , w , e , sw , lr
       , past-sub {q} {q ⊕ [ sub (AnnConn.sb b) ]} {w} ([ sub (AnnConn.sb b) ] , refl) (≺→≼ {q} {w} qw) (unflat (SrcLaws.IS b) sq sw qw) )
   where
     qi : (q , out (instEmit (mark begin) (nameOf w))) ∈ pre
-    qi = subst (λ n → (q , out (instEmit (mark begin) n)) ∈ pre) (cong proj₁ ck) qi₀
+    qi = subst (λ n → (q , out begin) ∈ pre) (cong proj₁ ck) qi₀
 
     sq : Src b q (out (instEmit (mark begin) (nameOf w)))
     sq = proj₁ (run-row∈ mt (∈-++⁺ˡ qi))
@@ -195,9 +195,9 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- A DRY SCAN AT THE NAME OF A CASCADE INSTANT SENT A BEGIN OF IT: it
   -- starts at the root, and only a begin it sends moves it.
   dry-begun : ∀ rx₀ {n} → Dry (St rx₀) n → ∀ {Z} → nameOf Z ≡ n → ∀ {t e l} → instant Z ≡ cascade t e l
-            → Σ Pos λ w → (w , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+            → Σ Pos λ w → (w , out begin) ∈ outRows op init rx₀
   dry-begun rx₀ {n} d {Z} nq iZ with at-sent op init rx₀
-  ... | inj₂ (w , i) = w , subst (λ a → (w , out (instEmit (mark begin) a)) ∈ outRows op init rx₀) (proj₁ d) i
+  ... | inj₂ (w , i) = w , subst (λ a → (w , out begin) ∈ outRows op init rx₀) (proj₁ d) i
   ... | inj₁ e = ⊥-elim (frame≢ (trans (cong instant (trans (sym e) (trans (proj₁ d) (sym nq)))) (trans (nm-inst (instant Z)) iZ)))
     where
       frame≢ : ∀ {t′ e′ l′} → frame ≡ cascade t′ e′ l′ → ⊥
@@ -253,7 +253,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   lane-gone rx₀ r₁ {y} mt lr {Q} xo l ns nx J w {yE} aE rE iE {yD} yi ey {n} nq d =
     lane-begun-end (rx₀ ++ r₁) mt lr xo l ns nx J w aE rE iE λ (u , ui , uy , leb) →
       dead-at rx₀ r₁ mt d nq (kept-at rx₀ r₁ mt nq xo l (pre-of rx₀ r₁ mt yi ui (≺-trans {proj₁ u} {yE} {yD} uy ey))
-         (subst (λ m′ → LaneEmit Q u (instEmit (mark begin) m′)) nq leb)
+         (subst (λ m′ → LaneEmit Q u begin) nq leb)
          λ rs₁ rs₂ m′ z bq iq → lane-row-shut lr xo l ns (λ ex → nx (pastI (pastI (pastI (pastI (pastI (exI-ext [ sub LS.J ] ex))))))) rs₁ rs₂ m′ z bq iq)
 
   -- AN OUTER'S CLOSING ROW UNDER A BINDER TIMER'S END, PAST THAT BINDER'S
@@ -267,7 +267,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   outer-gone rx₀ r₁′ {r₂′} {r} {v} mx sv σr nx J w {yE} aE rE iE {yD} yi ey {n} nq d =
     outer-begun-end (rx₀ ++ r₁′) mx′ sv σr nx J w aE rE iE λ (w₀ , wi , wy) →
     outer-kept rx₀ r₁′ mx d sv σr nq nx λ κ →
-         κ (w₀ , subst (λ m′ → (w₀ , out (just (inj₁ (outerB , instEmit (mark begin) m′)))) ∈ rx₀) nq
+         κ (w₀ , subst (λ m′ → (w₀ , out (just (inj₁ (outerB , begin)))) ∈ rx₀) nq
                    (pre-of rx₀ r₁′ mx′ yi wi (≺-trans {w₀} {yE} {yD} wy ey)))
     where
       mx′ : Met M ((rx₀ ++ r₁′) ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ r₂′)
@@ -309,7 +309,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                 (Rl-trans {(k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]} {k ⊕ [ sub (AnnConn.sb b) ]} {k} ([ ix 1 ] , refl) ([ sub (AnnConn.sb b) ] , refl))
     in
     vis-begun b aN v-end (λ e → nx (exI-root rNh e)) λ (yb , rb , ab , iyb , w , e , sw , rlw , ybw) →
-      κ ( yb , rb , subst (λ n → Ann b yb (out (rb , just (instEmit (mark begin) n)))) (cong nmʳ rNh) ab
+      κ ( yb , rb , subst (λ n → Ann b yb (out (rb , just begin))) (cong nmʳ rNh) ab
         , ≺→≼ {yb} {h} (≺-≼-≺ {yb} {k} {h} (subst (yb ≺_) (Holds.src-one b sw sE rlw rNk) ybw) (⊑-≼ kh))
         , trans iyb (cong instant rNh) )
 
@@ -381,7 +381,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- past it not holding the instant: the last report there is the begin's
   -- or a later one, and the prefix holds what it holds (`last-holds`).
   dry-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {n} → Dry (St rx₀) n
-               → ∀ {X} (j : X ∈ Γ) {yf} {af : IE X} → proj₂ af ≡ just (instEmit (mark begin) n)
+               → ∀ {X} (j : X ∈ Γ) {yf} {af : IE X} → proj₂ af ≡ just begin
                → (yf ⊕ [ sub (Jt j Tt) ] , Tr (pos j) (routes-past af)) ∈ rx₀
                → (∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → (yf ⊕ [ sub (Jt j Tt) ]) ≺ y″ → holds n r″ ≡ true) → ⊥
   dry-reported rx₀ {rest} mx zi {n} d j {yf} {af} fb fin later with last-of (pos j) rx₀ fin
@@ -492,7 +492,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- the `nothing` the end follows, of the end's instant (`src-ann-end`),
   -- past every value (`ann-last`).
   js-holds : ∀ {Y} (Js : Y ∈ Γ) {yf af ya a h e₁ Z n}
-           → Ann (EnvHeld.bound eh Js) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n)
+           → Ann (EnvHeld.bound eh Js) yf (out af) → proj₂ af ≡ just begin
            → Ann (EnvHeld.bound eh Js) ya (out a) → yf ≺ ya
            → Ann (EnvHeld.bound eh Js) h end → (h ⊕ [ sub e₁ ]) ⊑ Z → nameOf Z ≡ n → ¬ ExI cs′ Z
            → holds n (routes-past a) ≡ true
@@ -534,9 +534,9 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   begin-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ¬ ExI cs′ Z
                  → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → instant yE ≡ instant Z
-                 → ∀ {Y} (Js : Y ∈ Γ) {yb rb n} → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) n))) → instant yb ≡ instant yE
+                 → ∀ {Y} (Js : Y ∈ Γ) {yb rb n} → Ann (EnvHeld.bound eh Js) yb (out (rb , just begin)) → instant yb ≡ instant yE
                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-                 → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+                 → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just begin
                         × yf ≼ yb × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   begin-reported rx₀ {rest} mx {Z} zi nx J w {yE} aE iE iEZ Js {yb} ab ibE {yD} yi ey κ =
     end-opened J w (sub-exI (λ i → there (there (there (there (there i)))))) nx aE (sym iEZ) iE λ oE →
@@ -562,13 +562,13 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
               → ∀ {Y} (Js : Y ∈ Γ) {h ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → yE ⊑ h → h ⊑ Z
               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
               → ∀ {n} → nameOf Z ≡ n
-              → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+              → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just begin
                      × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   react-begun rx₀ mx {Z} zi nx J w {yE} aE iE Js {h} ra rv yh hZ yi ey {n} nq κ =
     ann-begun Js ra (inj₁ (_ , refl , rv)) (λ x → nx (exI-root (cong (_∙ []) ihZ) (sub-exI (λ i → there (there (there (there (there i))))) x)))
       λ (yb , rb , ab , ybh , ibh) →
         begin-reported rx₀ mx zi nx J w aE iE (trans (sym ihE) ihZ) Js
-          (subst (λ k → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) k)))) (trans (sym (nameOf-rl hZ)) nq) ab)
+          (subst (λ k → Ann (EnvHeld.bound eh Js) yb (out (rb , just begin))) (trans (sym (nameOf-rl hZ)) nq) ab)
           (trans ibh ihE) yi ey λ (yf , af , fa , fb , fyb , fin) →
             κ (yf , af , fa , fb , ≼-trans {yf} {yb} {h} fyb ybh , fin)
     where
@@ -587,13 +587,13 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l
            → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → yE ⊑ h → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ Z
            → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → ∀ {n} → nameOf Z ≡ n
-           → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+           → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just begin
                   × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   js-first rx₀ mx {Z} zi nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey {n} nq κ =
     ann-begun Js aH (inj₂ refl) (λ x → nx (exI-root (cong (_∙ []) ihZ) (sub-exI (λ i → there (there (there (there (there i))))) x)))
       λ (yb , rb , ab , _ , ibh) →
         begin-reported rx₀ mx zi nx J w aE iE (trans (sym ihE) ihZ) Js
-          (subst (λ k → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) k))))
+          (subst (λ k → Ann (EnvHeld.bound eh Js) yb (out (rb , just begin)))
              (trans (sym (nameOf-rl {h ⊕ [ sub e₁ ]} {h} ([ sub e₁ ] , refl))) (trans (sym (nameOf-rl hz)) nq)) ab)
           (trans ibh ihE) yi ey λ (yf , af , fa , fb , _ , fin) → κ (yf , af , fa , fb , fin)
     where
@@ -661,7 +661,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       hd : h ≺ yd
       hd = let (yE , aE , ey) = drop-past Js dp early in subst (_≺ yd) (end-uniq (IAn Js) aE aH) ey
 
-      lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
+      lq : ∀ {u wb} (le : LaneEmit Q u begin) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
       out≢end : ∀ {Y} {a} → _≡_ {A = Ev (IE Y)} (out a) end → ⊥
@@ -669,7 +669,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
       kept : Begins eh (sub-at xo l) (RV.Lane op Q a′) y (out x) h → ⊥
       kept (wb , lb , wy , wh , kp) =
-        lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out (instEmit (mark begin) k))) nm lb) wy λ (u , ui , uq , le) →
+        lane-met (rx₀ ++ r₁) mt xo l (subst (λ k → RV.Lane op Q a′ wb (out begin)) nm lb) wy λ (u , ui , uq , le) →
           [ (λ ui₀ → dead-at rx₀ r₁ mt d nq (λ {c₀} → kept-past rx₀ r₁ mt nq xo l ui₀ le
                (λ rs₁ rs₂ m′ → subst (λ v → proj₂ (cnt rs₁) ≡ 0 → (v , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
                                  (lq le uq) (kp rs₁ rs₂ m′)) {c₀}))
@@ -717,8 +717,8 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                   xn : nameOf x′ ≡ n
                   xn = trans (sym (nameOf-rl {wb} {x′} x′w)) (trans (nameOf-rl {wb} {h} hw) hn)
 
-                  fb : just (instEmit (mark begin) (nameOf x′)) ≡ just (instEmit (mark begin) n)
-                  fb = cong (λ k → just (instEmit (mark begin) k)) xn
+                  fb : just (instEmit (mark begin) (nameOf x′)) ≡ just begin
+                  fb = cong (λ k → just begin) xn
 
                   jy : Jt j Tt ≺ yb
                   jy = jt-late j mZ (name-inst {yb} {Z} (trans (sym (ann-named b ab)) (trans xn (sym nq)))) nx
@@ -811,7 +811,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       mx₀ : Met M rx₀
       mx₀ = run-prefix rx₀ mx
 
-      go : ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af) → proj₂ af ≡ just (instEmit (mark begin) n)
+      go : ∀ {yf af} → Ann (EnvHeld.bound eh Js) yf (out af) → proj₂ af ≡ just begin
          → (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀ → ⊥
       go {yf} {af} fa fb fin = dry-reported rx₀ mx zi d Js fb fin later
         where

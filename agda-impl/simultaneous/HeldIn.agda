@@ -22,7 +22,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; _≼_)
 open import denotation.Read using (Visible; After; cursor)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values)
@@ -55,22 +55,22 @@ IdleIn D t = ∀ {rs} → Met t rs → Upto D rs → (∀ {c} → (c , end) ∈ 
 
 record HeldIn {A : Set} (D : Pos → Set) (t : EmissionSet (IE A)) (cs : List Pos) : Set where
   field
-    named   : ∀ {y n} → t y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+    named   : ∀ {y n} → t y (out begin) → n ≡ nameOf y
     covered : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ {y e} r₂ → rs ≡ r₁ ++ (y , e) ∷ r₂ → Carried e → ¬ Ex cs y
             → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
-    exact   : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+    exact   : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
-    routing : ∀ {y m n} → t y (out (instEmit (mark m) n)) → Routing m
+    routing : ∀ {y m n} → t y (out begin) → Routing m
     shut    : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (L.foldl count r₀ (values r₁)) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (L.foldl count r₀ (values r₁))))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+            → ∀ {y a j} → (y , out (value a)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
     shut-end : ∀ {rs} → Met t rs → Upto D rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
             → ∀ {y e} → (y , e) ∈ r₂ → Closes e → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
-    early   : ∀ {y a n} → t y (out (instEmit (value a) n)) → Early y
+    early   : ∀ {y a n} → t y (out (value a)) → Early y
     ends    : ∀ {y} → t y end → Early y
-    done    : ∀ {y n} → t y (out (instEmit (mark completed) n)) → Early y
-    late    : ∀ {y n} → t y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+    done    : ∀ {y n} → t y (out begin) → Early y
+    late    : ∀ {y n} → t y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     idle    : IdleIn D t
 
 -- What holds everywhere holds where `D` does.

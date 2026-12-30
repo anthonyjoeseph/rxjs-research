@@ -37,7 +37,7 @@ open import simultaneous.HeldConnect using (early-inst; rootOf-ext)
 open import denotation.Laws using (good-cons)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.List.Relation.Unary.Any using (there)
-open import simultaneous.InstEmit using (begin; stop; subscribed; completed; laneStart; laneDone; burstEnd; instEmit; value; mark; over; outerOpen; outerClose; outerDone)
+open import simultaneous.InstEmit using (begin; stop; subscribed; completed; laneStart; laneDone; burstEnd; instEmit; value; over; outerOpen; outerClose; outerDone)
 open import Data.Product using (Σ; _,_)
 open import Data.Unit using (⊤; tt)
 import denotation.Laws.ShowsJoin as SJ
@@ -476,18 +476,18 @@ held-⟦⟧ ρ (defer l)         = held-lim ρ l λ n → held-approx n ρ (defe
 
 -- The restamp renames only what no count reads: a begin keeps its own.
 same-restamp : ∀ {A} → Relabels (restamp {A})
-same-restamp st (instEmit (value _) _)        = same-value
-same-restamp st (instEmit (mark begin) _)      = same-mark (λ _ → refl)
-same-restamp st (instEmit (mark stop) _)       = same-mark λ ()
-same-restamp st (instEmit (mark over) _)       = same-mark λ ()
-same-restamp st (instEmit (mark outerOpen) _)  = same-mark λ ()
-same-restamp st (instEmit (mark outerClose) _) = same-mark λ ()
-same-restamp st (instEmit (mark laneStart) _)  = same-mark λ ()
+same-restamp st (value _)        = same-value
+same-restamp st begin      = same-mark (λ _ → refl)
+same-restamp st begin       = same-mark λ ()
+same-restamp st begin       = same-mark λ ()
+same-restamp st begin  = same-mark λ ()
+same-restamp st begin = same-mark λ ()
+same-restamp st begin  = same-mark λ ()
 same-restamp st (instEmit (mark (laneDone _)) _)   = same-mark λ ()
-same-restamp st (instEmit (mark burstEnd) _)   = same-mark λ ()
-same-restamp st (instEmit (mark outerDone) _)  = same-mark λ ()
-same-restamp st (instEmit (mark subscribed) _) = same-mark λ ()
-same-restamp st (instEmit (mark completed) _)  = same-mark λ ()
+same-restamp st begin   = same-mark λ ()
+same-restamp st begin  = same-mark λ ()
+same-restamp st begin = same-mark λ ()
+same-restamp st begin  = same-mark λ ()
 
 -- A closed program is read under no binder.
 no-binders : EnvHeld {Γ = []} (λ i → i) []ᵉ []

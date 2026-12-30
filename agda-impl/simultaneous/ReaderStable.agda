@@ -31,10 +31,10 @@ open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.AnnBd using (annotate-to)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.ElabRead using (module ElabRead)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HotHangs using (read-bd←)
 open import simultaneous.HotReader using (false≢true; module ReaderTab)
 open import simultaneous.LaneEnd using (corr-end)
@@ -74,13 +74,13 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
   -- The reader's boundaries, its hot's; the elaborated reader's, its
   -- tree's.
   rd-bd : ℕ → Pos → Tag → Set
-  rd-bd = bdP n′ (connected (here refl)) ρ′ uρ′ (dbd D′) q
+  rd-bd = bd n′ (connected (here refl)) ρ′ uρ′ (dbd D′) q
 
   rd-bd* : ℕ → Pos → Tag → Set
   rd-bd* = bd n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ (dbd D*′) q*
 
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
-  rd-bounded* ad* = tree-bounded false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
+  rd-bounded* ad* = tree-bounded n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
 
   Clearᵣ Clear₀ : ℕ → Pos → Set
   Clearᵣ = Cuts.Clear (λ N → TR (Q N)) rd-bd*

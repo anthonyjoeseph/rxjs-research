@@ -27,8 +27,7 @@ open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.FlatSim using (tot; NoCB; park; holdₖ; hold₀; cut₀; outer₀)
 open import simultaneous.HeldComb using (outRows; past; lay; lay-in)
@@ -37,11 +36,11 @@ open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun
 
 -- An output sending no begin.
 NoBegin : ∀ {B} → List (IE B) → Set
-NoBegin xs = ∀ {n} → instEmit (mark begin) n ∈ xs → ⊥
+NoBegin xs = ∀ {n} → begin ∈ xs → ⊥
 
 -- Rows sending no begin.
 NoBegins : ∀ {B} → List (Pos × Ev (IE B)) → Set
-NoBegins rs = ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ rs → ⊥
+NoBegins rs = ∀ {k n} → (k , out begin) ∈ rs → ⊥
 
 -- A step from `s` keeping the counters empty: at the instant, live, and
 -- sending no begin.
@@ -182,8 +181,8 @@ onMark-step op b completed  n s nc = same refl refl refl λ { (here ()) ; (there
 -- EVERY STEP LEAVING THE COUNTERS EMPTY AND LIVE KEPT THEM SO, OR FOUND
 -- NO CONNECT IN SCOPE HOLDING THE INSTANT.
 react-step : ∀ {B} op (o : Out B) x → NoCB x → Step (proj₁ o) (react op o x)
-react-step op o (just (inj₁ (b , instEmit (value v) n))) nc = same refl refl refl λ { (here ()) ; (there ()) }
-react-step op o (just (inj₁ (b , instEmit (mark m) n)))  nc = onMark-step op b m n (proj₁ o) (λ { refl refl → nc refl })
+react-step op o (just (inj₁ (b , value v))) nc = same refl refl refl λ { (here ()) ; (there ()) }
+react-step op o (just (inj₁ (b , begin)))  nc = onMark-step op b m n (proj₁ o) (λ { refl refl → nc refl })
 react-step op o (just (inj₂ (j , r)))                    nc = unpark-step _ root refl refl refl
 react-step op o nothing                                  nc = same refl refl refl nb-nil
 

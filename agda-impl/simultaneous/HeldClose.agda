@@ -34,7 +34,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; �
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; completed; begin; value)
+open import simultaneous.InstEmit using (instEmit; begin; completed; value)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; exI-ext; Held; Idle; Ex; ExI; cnt; nameOf; r-completed; c-end)
@@ -260,7 +260,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
              (r-few  : ∀ {q e} → R q e → Few R q) where
 
   mk₀ : IE A
-  mk₀ = instEmit (mark completed) n₀
+  mk₀ = begin
 
   open CloseRuns R mk₀ proper func r-few public
 
@@ -299,10 +299,10 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | refl , refl , refl with at-close run (nx-at (ix 1 ∷ last ∷ []) (subst (λ z → ¬ Ex cs z) (⊕-assoc cb [ ix 1 ] [ last ]) nx))
         ...   | k , h = k , trans (cnt-mk r (mpos cb)) (trans h (cong (λ n → n , suc k) (sym (nm-f cb))))
 
-    exact : ∀ {rs} → Met U rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark _) n)) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+    exact : ∀ {rs} → Met U rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     exact m = ext (shape₀ m)
       where
-        ext : ∀ {rs} → Shape nothing rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark _) n)) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+        ext : ∀ {rs} → Shape nothing rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
         ext (open′ run _) r₁ r₂ eq = Held.exact H run r₁ r₂ eq
         ext (shut {cb} {r} {t} run yc tl) r₁ {y} {n} r₂ eq with ++-split′ r ((mpos cb , out mk₀) ∷ t) r₁ _ r₂ eq
         ... | inj₂ (m , refl , refl) = Held.exact H run r₁ (m ++ [ (cb , end) ]) (++-assoc r₁ (_ ∷ m) [ (cb , end) ])
@@ -315,12 +315,12 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
       where
         sht : ∀ {rs} → Shape nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+            → ∀ {y a j} → (y , out (value a)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
         sht (open′ run _) r₁ r₂ eq z bq vy rt = Held.shut H run r₁ r₂ eq z bq vy rt
         sht (shut {cb} {r} {t} run yc tl) r₁ r₂ eq z bq vy rt with split₂ r ((mpos cb , out mk₀) ∷ t) r₁ eq
         ... | inj₁ (m , refl , e₂) = λ _ → gone (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
           where
-            gone : ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ (mpos cb , out mk₀) ∷ t → ⊥
+            gone : ∀ {y a j} → (y , out (value a)) ∈ (mpos cb , out mk₀) ∷ t → ⊥
             gone (here ())
             gone (there x) = no-out tl x
         ... | inj₂ (m , refl , refl) with ∈-++⁻ m vy
@@ -346,7 +346,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
 
         -- What the closing rows before a cut add: no count, no begin.
         pre-mk : ∀ {cb t} m {r₂} → Tail cb t → (mpos cb , out mk₀) ∷ t ≡ m ++ r₂
-               → (∀ r → cnt (r ++ m) ≡ cnt r) × (∀ {q n} → (q , out (instEmit (mark begin) n)) ∈ m → ⊥)
+               → (∀ r → cnt (r ++ m) ≡ cnt r) × (∀ {q n} → (q , out begin) ∈ m → ⊥)
         pre-mk []                _     _    = (λ r → cong cnt (++-identityʳ r)) , λ ()
         pre-mk (_ ∷ [])          _     refl = (λ r → cnt-mk r _) , λ { (here ()) ; (there ()) }
         pre-mk (_ ∷ _ ∷ [])      t-fin refl = (λ r → from-++ _ r _) , λ { (here ()) ; (there (here ())) ; (there (there ())) }
@@ -368,7 +368,7 @@ module Close {A : Set} (R : EmissionSet (IE A)) (n₀ : Pos)
         ... | _ , nb  | inj₂ x = nb x
         ... | cc , _  | inj₁ x with in-cl tl (subst (_ ∈_) (sym e₂) (∈-++⁺ʳ m vy))
         ...   | ry , ex = Held.shut-end H run r [ (cb , end) ] refl (trans (cong proj₂ (sym (cc r))) z)
-                            (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ r) (cong proj₁ (cc r)) x) (here refl) cl-end
+                            (subst (λ n → (q , out begin) ∈ r) (cong proj₁ (cc r)) x) (here refl) cl-end
                             (trans (sym ry) rt) (λ x′ → nx (ex x′))
 
     Goal : List (Pos × Ev (IE A)) → Pos → Set
@@ -657,10 +657,10 @@ module CatClose {A : Set} (G : Bool → Den (IE A)) (P n₀ : Pos)
                 (r-late : ∀ {k e} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k e → (P ⊕ [ last ]) ≺ k)
                 (r-nopin : ∀ {k r} → enter (G true) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k (pin r) → ⊥)
                 (of-row : ∀ {s y e} → enter (G false) s y e
-                        → (y ≡ s ⊕ [ ix 0 ] × e ≡ out (instEmit (mark completed) n₀)) ⊎ (y ≡ s ⊕ [ last ] × e ≡ end))
-                (of-val : ∀ s → enter (G false) s (s ⊕ [ ix 0 ]) (out (instEmit (mark completed) n₀)))
+                        → (y ≡ s ⊕ [ ix 0 ] × e ≡ out begin) ⊎ (y ≡ s ⊕ [ last ] × e ≡ end))
+                (of-val : ∀ s → enter (G false) s (s ⊕ [ ix 0 ]) (out begin))
                 (of-end : ∀ s → enter (G false) s (s ⊕ [ last ]) end) where
-  open CatRuns G P (instEmit (mark completed) n₀) proper func r-few r-late r-nopin of-row of-val of-end public
+  open CatRuns G P begin proper func r-few r-late r-nopin of-row of-val of-end public
   open Close R n₀ proper func r-few using (module Holds)
 
   held : ∀ {cs} → Held R cs → Held C cs

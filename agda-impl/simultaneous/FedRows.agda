@@ -40,7 +40,7 @@ open import simultaneous.TablePos using (_⊕ˡ_)
 open import simultaneous.TableRows using (unpin; part-≺)
 open import simultaneous.TableDen using (DenOf; Admits; admits-row; tab-at)
 open import simultaneous.ListTR using (map-tr)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.OfRows using (take-tr; of-rows; oi; module MergeOf)
 

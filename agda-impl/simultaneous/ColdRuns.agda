@@ -34,8 +34,7 @@ open import denotation.Laws.Worlds using (⊑-inside)
 open import denotation.Laws.Truth using (instant-⊑)
 open import simultaneous.HeldComb using (ev; ShutRun; ShutEndRun)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Routed using (nm; nameOf; cnt; Carried; Ex; c-value; c-end; c-done; Closes; cl-end; cl-done; nm-inst)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
@@ -78,42 +77,42 @@ values-∈ ((q , pin _) ∷ rs) m           = P.map₂ there (values-∈ rs m)
 values-∈ ((q , end) ∷ rs)   m           = P.map₂ there (values-∈ rs m)
 
 -- Rows with no mark leave the count as it was.
-quiet-fold : ∀ {A} c (rs : List (Pos × Ev (IE A))) → (∀ {y m n} → (y , out (instEmit (mark m) n)) ∈ rs → ⊥)
+quiet-fold : ∀ {A} c (rs : List (Pos × Ev (IE A))) → (∀ {y m n} → (y , out begin) ∈ rs → ⊥)
            → L.foldl count c (values rs) ≡ c
 quiet-fold c []                                      h = refl
-quiet-fold c ((y , out (instEmit (value a) n)) ∷ rs) h = quiet-fold c rs (λ i → h (there i))
-quiet-fold c ((y , out (instEmit (mark m) n)) ∷ rs)  h = ⊥-elim (h (here refl))
+quiet-fold c ((y , out (value a)) ∷ rs) h = quiet-fold c rs (λ i → h (there i))
+quiet-fold c ((y , out begin) ∷ rs)  h = ⊥-elim (h (here refl))
 quiet-fold c ((y , end) ∷ rs)                        h = quiet-fold c rs (λ i → h (there i))
 quiet-fold c ((y , skip) ∷ rs)                       h = quiet-fold c rs (λ i → h (there i))
 quiet-fold c ((y , pin _) ∷ rs)                      h = quiet-fold c rs (λ i → h (there i))
 
 -- A begin opens its route.
-beg-open : ∀ {A} c n → Σ ℕ λ k → count {A} c (instEmit (mark begin) n) ≡ (n , suc k)
+beg-open : ∀ {A} c n → Σ ℕ λ k → count {A} c begin ≡ (n , suc k)
 beg-open (m , k) n with n ≟ᵖ m
 ... | yes refl = k , refl
 ... | no _     = 0 , refl
 
 -- An open route was opened by a begin of it, or was open already.
 rise-step : ∀ {A} c (x : IE A) {n} → proj₁ (count c x) ≡ n → 0 < proj₂ (count c x)
-          → x ≡ instEmit (mark begin) n ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
-rise-step (m , k) (instEmit (mark begin) n′) e lt with n′ ≟ᵖ m
-... | yes refl = inj₁ (cong (λ z → instEmit (mark begin) z) e)
-... | no _     = inj₁ (cong (λ z → instEmit (mark begin) z) e)
-rise-step (m , zero)  (instEmit (mark stop) _) e ()
-rise-step (m , suc k) (instEmit (mark stop) _) e lt = inj₂ (e , s≤s z≤n)
-rise-step (m , k) (instEmit (mark over) _)       e ()
-rise-step (m , k) (instEmit (mark outerOpen) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark outerClose) _) e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark laneStart) _)  e lt = inj₂ (e , lt)
+          → x ≡ begin ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
+rise-step (m , k) begin e lt with n′ ≟ᵖ m
+... | yes refl = inj₁ (cong (λ z → begin) e)
+... | no _     = inj₁ (cong (λ z → begin) e)
+rise-step (m , zero)  begin e ()
+rise-step (m , suc k) begin e lt = inj₂ (e , s≤s z≤n)
+rise-step (m , k) begin       e ()
+rise-step (m , k) begin  e lt = inj₂ (e , lt)
+rise-step (m , k) begin e lt = inj₂ (e , lt)
+rise-step (m , k) begin  e lt = inj₂ (e , lt)
 rise-step (m , k) (instEmit (mark (laneDone _)) _)   e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark burstEnd) _)   e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark outerDone) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark subscribed) _) e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (mark completed) _)  e lt = inj₂ (e , lt)
-rise-step (m , k) (instEmit (value _) _)         e lt = inj₂ (e , lt)
+rise-step (m , k) begin   e lt = inj₂ (e , lt)
+rise-step (m , k) begin  e lt = inj₂ (e , lt)
+rise-step (m , k) begin e lt = inj₂ (e , lt)
+rise-step (m , k) begin  e lt = inj₂ (e , lt)
+rise-step (m , k) (value _)         e lt = inj₂ (e , lt)
 
 rise : ∀ {A} c (xs : List (IE A)) {n k} → L.foldl count c xs ≡ (n , suc k)
-     → instEmit (mark begin) n ∈ xs ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
+     → begin ∈ xs ⊎ (proj₁ c ≡ n × 0 < proj₂ c)
 rise c []       refl = inj₂ (refl , s≤s z≤n)
 rise c (x ∷ xs) eq with rise (count c x) xs eq
 ... | inj₁ i        = inj₁ (there i)
@@ -123,20 +122,20 @@ rise c (x ∷ xs) eq with rise (count c x) xs eq
 
 -- A count's name is the one it started under, or a begin's of it.
 name-step : ∀ {A} c (x : IE A) → proj₁ (count c x) ≡ proj₁ c ⊎ x ≡ instEmit (mark begin) (proj₁ (count c x))
-name-step (m , k) (instEmit (mark begin) n) with n ≟ᵖ m
+name-step (m , k) begin with n ≟ᵖ m
 ... | yes refl = inj₁ refl
 ... | no _     = inj₂ refl
-name-step (m , k) (instEmit (mark stop) _)       = inj₁ refl
-name-step (m , k) (instEmit (mark over) _)       = inj₁ refl
-name-step (m , k) (instEmit (mark outerOpen) _)  = inj₁ refl
-name-step (m , k) (instEmit (mark outerClose) _) = inj₁ refl
-name-step (m , k) (instEmit (mark laneStart) _)  = inj₁ refl
+name-step (m , k) begin       = inj₁ refl
+name-step (m , k) begin       = inj₁ refl
+name-step (m , k) begin  = inj₁ refl
+name-step (m , k) begin = inj₁ refl
+name-step (m , k) begin  = inj₁ refl
 name-step (m , k) (instEmit (mark (laneDone _)) _) = inj₁ refl
-name-step (m , k) (instEmit (mark burstEnd) _)   = inj₁ refl
-name-step (m , k) (instEmit (mark outerDone) _)  = inj₁ refl
-name-step (m , k) (instEmit (mark subscribed) _) = inj₁ refl
-name-step (m , k) (instEmit (mark completed) _)  = inj₁ refl
-name-step (m , k) (instEmit (value _) _)         = inj₁ refl
+name-step (m , k) begin   = inj₁ refl
+name-step (m , k) begin  = inj₁ refl
+name-step (m , k) begin = inj₁ refl
+name-step (m , k) begin  = inj₁ refl
+name-step (m , k) (value _)         = inj₁ refl
 
 name-by : ∀ {A} c (xs : List (IE A)) → proj₁ (L.foldl count c xs) ≡ proj₁ c ⊎ instEmit (mark begin) (proj₁ (L.foldl count c xs)) ∈ xs
 name-by c []       = inj₁ refl
@@ -144,7 +143,7 @@ name-by c (x ∷ xs) with name-by (count c x) xs
 ... | inj₂ i = inj₂ (there i)
 ... | inj₁ e with name-step c x
 ...   | inj₁ e′ = inj₁ (trans e e′)
-...   | inj₂ bx = inj₂ (here (sym (trans bx (cong (λ n → instEmit (mark begin) n) (sym e)))))
+...   | inj₂ bx = inj₂ (here (sym (trans bx (cong (λ n → begin) (sym e)))))
 
 dec-open : ∀ (c : Routes) n → Dec (Σ ℕ λ k → c ≡ (n , suc k))
 dec-open (m , zero)  n = no λ { (_ , ()) }
@@ -180,7 +179,7 @@ not-now : ∀ {p J zs ws} → p ⊕ zs ≡ (J ∙ ws) → Fresh p J → ⊥
 not-now {p} {J} {zs} eq f = fresh-self (subst (Fresh p) (trans (cong instant (sym eq)) (instant-⊑ {p} {p ⊕ zs} (zs , refl))) f)
 
 -- A begin, and the step it opens.
-beg-name : ∀ {A p q n} → ColdRow {A} p q (out (instEmit (mark begin) n)) → Σ Instant λ K → q ≡ B⁰ K × n ≡ nm (K ∙ []) × Fresh p K
+beg-name : ∀ {A p q n} → ColdRow {A} p q (out begin) → Σ Instant λ K → q ≡ B⁰ K × n ≡ nm (K ∙ []) × Fresh p K
 beg-name (step-begin f) = _ , refl , refl , f
 
 module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t y e → Visible e → ColdRow p y e)
@@ -208,14 +207,14 @@ module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t 
   at-beg (step-end _)   ()
 
   -- A value of a fresh instant is its step's.
-  val-at : ∀ {K y a j} → ColdRow {A} p y (out (instEmit (value a) j)) → rootOf y ≡ (K ∙ []) → Fresh p K
+  val-at : ∀ {K y a j} → ColdRow {A} p y (out (value a)) → rootOf y ≡ (K ∙ []) → Fresh p K
          → y ≡ (K ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 1 ∷ [])) × j ≡ nm (K ∙ [])
   val-at (now-value {l} _ zs) ro f =
     ⊥-elim (fresh-self (subst (Fresh p) (trans (sym (cong instant ro)) (cong instant (rootOf-ext p (l ∷ zs)))) f))
   val-at (step-value _) refl f = refl , refl
 
   -- Rows between a step's begin and its later rows hold no mark.
-  mid-mark : ∀ {k mk n J y} → ColdRow {A} p k (out (instEmit (mark mk) n)) → instant k ≡ J → B⁰ J ≺ k → k ≺ y → NoOv J y → ⊥
+  mid-mark : ∀ {k mk n J y} → ColdRow {A} p k (out begin) → instant k ≡ J → B⁰ J ≺ k → k ≺ y → NoOv J y → ⊥
   mid-mark (step-begin {t′} {e′} {l} _) refl bk _ _ = ≺-irrefl {B⁰ (cascade t′ e′ l)} bk
   mid-mark (step-over _) eq _ ky noov = noov eq ky
 
@@ -238,7 +237,7 @@ module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t 
       run′ : Run t (cursor nothing a) ((B⁰ J , Bg J) ∷ (m ++ (y , e) ∷ r₂))
       run′ = run-tail a (subst (Run t nothing) (++-assoc a ((B⁰ J , Bg J) ∷ m) ((y , e) ∷ r₂)) mt)
 
-      quiet : ∀ {k mk n} → (k , out (instEmit (mark mk) n)) ∈ m → ⊥
+      quiet : ∀ {k mk n} → (k , out begin) ∈ m → ⊥
       quiet {k} i with run′
       ... | _ ∷ run =
         let bk = run-after run (∈-++⁺ˡ i)
@@ -275,7 +274,7 @@ module Runs {A : Set} (p : Pos) (t : EmissionSet (IE A)) (row : ∀ {y e} → t 
                          (trans (sym (trans (cong (L.foldl count r₀) (values-++ r₁ r₂a)) (foldl-++ count r₀ (values r₁) (values r₂a)))) ek)
   ...         | inj₂ (_ , lt) = lt0 z lt
   ...         | inj₁ m with values-∈ r₂a m
-  ...           | q′ , m′ with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ʳ r₁ (∈-++⁺ˡ {ys = (y , out (instEmit (value a) j)) ∷ r₂b} m′))))) tt)
+  ...           | q′ , m′ with beg-name (row (proj₁ (run-row mt (inr eq (∈-++⁺ʳ r₁ (∈-++⁺ˡ {ys = (y , out (value a)) ∷ r₂b} m′))))) tt)
   ...             | K′ , refl , eqK , _ =
     ≺-irrefl {B⁰ K} (subst (λ z → B⁰ K ≺ B⁰ z) (sym (trans (sym (nm-inst K)) (trans (cong instant eqK) (nm-inst K′))))
                       (run-order r₁ (subst (Met t) eq mt) bq (∈-++⁺ˡ m′)))

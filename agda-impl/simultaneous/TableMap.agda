@@ -26,7 +26,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; mapRow; mapRows)
-open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
+open import simultaneous.InstEmit using (valuesOf; value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
@@ -257,12 +257,12 @@ ev-tab f g lift back R = EvTab.rel′ f g lift back R
 
 private
   vals-map : ∀ {A B : Set} (f : A → B) (x : IE A) {a} → valuesOf x ≡ a ∷ [] → valuesOf (mapIE f x) ≡ f a ∷ []
-  vals-map f (instEmit (value b) n) refl = refl
-  vals-map f (instEmit (mark m) n) ()
+  vals-map f (value b) refl = refl
+  vals-map f begin ()
 
   shown-map : ∀ {A B : Set} (f : A → B) (e′ : Ev (IE A)) → Shown (One valuesOf) (ev (mapIE f) e′) → Shown (One valuesOf) e′
-  shown-map f (out (instEmit (value a) n)) _ = a , refl
-  shown-map f (out (instEmit (mark m) n)) (_ , ())
+  shown-map f (out (value a)) _ = a , refl
+  shown-map f (out begin) (_ , ())
   shown-map f end _ = tt
   shown-map f skip ()
   shown-map f (pin r) ()

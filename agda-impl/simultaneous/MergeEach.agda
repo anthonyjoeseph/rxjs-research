@@ -50,7 +50,7 @@ open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; value; begin; valuesOf)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
 open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
 open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
@@ -129,29 +129,29 @@ unpin-out {e₀ = pin _} ()
 -- An `of` of one emit's values: its end at the subscription's last, its
 -- value, if any, at the first child.
 ofv-end : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q → TR (listC K n (of (valuesOf x)) ρ q) (q ⊕ [ last ]) end
-ofv-end K n x@(instEmit (value a) _) q = at-tr (of-is K n (valuesOf x) q) (there (here refl))
-ofv-end K n x@(instEmit (mark _) _)  q = at-tr (of-is K n (valuesOf x) q) (here refl)
+ofv-end K n x@(value a) q = at-tr (of-is K n (valuesOf x) q) (there (here refl))
+ofv-end K n x@begin  q = at-tr (of-is K n (valuesOf x) q) (here refl)
 
 ofv-end⁻ : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k} → TR (listC K n (of (valuesOf x)) ρ q) k end → k ≡ q ⊕ [ last ]
-ofv-end⁻ K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-end⁻ K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | there (here refl) = refl
-ofv-end⁻ K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-end⁻ K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl = refl
 
 -- Its rows lie in its subscription's instant.
 ofv-inst : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k e} → TR (listC K n (of (valuesOf x)) ρ q) k e → instantOf k ≡ instantOf q
-ofv-inst K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-inst K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl         = inst-⊕ q [ ix 0 ]
 ... | there (here refl) = inst-⊕ q [ last ]
-ofv-inst K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-inst K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl         = inst-⊕ q [ last ]
 
 ofv-val : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k b} → TR (listC K n (of (valuesOf x)) ρ q) k (out b)
         → k ≡ q ⊕ [ ix 0 ] × valuesOf x ≡ b ∷ []
-ofv-val K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-val K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl = refl , refl
 ... | there (there ())
-ofv-val K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-val K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | there ()
 
 -- A row matched by an elaborated value is a value it reads.

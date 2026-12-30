@@ -32,8 +32,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-ext; ≼-t
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; ⊑-cmp; _⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼; ⊕-assoc)
 open import simultaneous.HeldBack using (src-ann; src-ann-end)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Routing; Ex; ExI; atI; pastI; exI-root; ex-exI; Carried; nm; cnt; nameOf; c-value; c-stop; c-over; c-done; c-end; cl-end; root-inj)
@@ -96,37 +95,37 @@ held-false n k e with trans (sym (holds-suc n k)) e
 -- A count holding no instant `n` past one row that held it: a begin of
 -- another instant, or a drop to zero of this one.
 drop : ∀ {X n} (c : Routes) (x : IE X) → holds n c ≡ true → holds n (count c x) ≡ false
-     → (Σ Pos λ n′ → x ≡ instEmit (mark begin) n′ × (n′ ≡ n → ⊥)) ⊎ (proj₁ (count c x) ≡ n × proj₂ (count c x) ≡ 0)
+     → (Σ Pos λ n′ → x ≡ begin × (n′ ≡ n → ⊥)) ⊎ (proj₁ (count c x) ≡ n × proj₂ (count c x) ≡ 0)
 drop {X} {n} (m , k) x h h′ with holds-at {n} {m , k} h
 ... | refl , nz = go k nz x h′
   where
     go : ∀ k → (k ≡ 0 → ⊥) → (x : IE X) → holds n (count (n , k) x) ≡ false
-       → (Σ Pos λ n′ → x ≡ instEmit (mark begin) n′ × (n′ ≡ n → ⊥)) ⊎ (proj₁ (count (n , k) x) ≡ n × proj₂ (count (n , k) x) ≡ 0)
+       → (Σ Pos λ n′ → x ≡ begin × (n′ ≡ n → ⊥)) ⊎ (proj₁ (count (n , k) x) ≡ n × proj₂ (count (n , k) x) ≡ 0)
     go zero    nz _ _ = ⊥-elim (nz refl)
-    go (suc k) _  (instEmit (mark begin) n′) e = bc (beg-open {X} (n , suc k) n′) (n′ ≟ᵖ n)
+    go (suc k) _  begin e = bc (beg-open {X} (n , suc k) n′) (n′ ≟ᵖ n)
       where
-        bc : (Σ ℕ λ j → count {X} (n , suc k) (instEmit (mark begin) n′) ≡ (n′ , suc j)) → Dec (n′ ≡ n)
-           → (Σ Pos λ n″ → instEmit (mark begin) n′ ≡ instEmit (mark begin) n″ × (n″ ≡ n → ⊥))
-             ⊎ (proj₁ (count {X} (n , suc k) (instEmit (mark begin) n′)) ≡ n × proj₂ (count {X} (n , suc k) (instEmit (mark begin) n′)) ≡ 0)
+        bc : (Σ ℕ λ j → count {X} (n , suc k) begin ≡ (n′ , suc j)) → Dec (n′ ≡ n)
+           → (Σ Pos λ n″ → begin ≡ begin″ × (n″ ≡ n → ⊥))
+             ⊎ (proj₁ (count {X} (n , suc k) begin) ≡ n × proj₂ (count {X} (n , suc k) begin) ≡ 0)
         bc (j , ce) (yes eqn) = ⊥-elim (held-false n j
                                   (trans (cong (holds n) (trans (cong (λ m → (m , suc j)) (sym eqn)) (sym ce))) e))
         bc _        (no ne)   = inj₁ (n′ , refl , ne)
-    go (suc zero)    _ (instEmit (mark stop) _) e = inj₂ (refl , refl)
-    go (suc (suc k)) _ (instEmit (mark stop) _) e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark over) _)            e = inj₂ (refl , refl)
-    go (suc k) _ (instEmit (mark outerOpen) _)       e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark outerClose) _)      e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark laneStart) _)       e = ⊥-elim (held-false n k e)
+    go (suc zero)    _ begin e = inj₂ (refl , refl)
+    go (suc (suc k)) _ begin e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin            e = inj₂ (refl , refl)
+    go (suc k) _ begin       e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin      e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin       e = ⊥-elim (held-false n k e)
     go (suc k) _ (instEmit (mark (laneDone _)) _)    e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark burstEnd) _)        e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark outerDone) _)       e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark subscribed) _)      e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (mark completed) _)       e = ⊥-elim (held-false n k e)
-    go (suc k) _ (instEmit (value _) _)              e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin        e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin       e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin      e = ⊥-elim (held-false n k e)
+    go (suc k) _ begin       e = ⊥-elim (held-false n k e)
+    go (suc k) _ (value _)              e = ⊥-elim (held-false n k e)
 
 -- A row an annotated row shows past a lane.
 data Kind {X : Set} : Ev (IE X) → Set where
-  k-value : ∀ {a j} → Kind (out (instEmit (value a) j))
+  k-value : ∀ {a j} → Kind (out (value a))
   k-end   : Kind end
 
 kind : ∀ {X r me} {e : Ev (IE X)} → Vis (r , me) → AnnEv me e → Kind e
@@ -176,9 +175,9 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   -- holds it still.
   module Walk {n q} {rs : List Row} (mt : Met (Src b) rs)
               (fin : ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-                   → (q , out (instEmit (mark begin) n)) ∈ r₁ → ⊥) where
+                   → (q , out begin) ∈ r₁ → ⊥) where
 
-    fails : ∀ P {w e rest} → rs ≡ P ++ (w , e) ∷ rest → (q , out (instEmit (mark begin) n)) ∈ P
+    fails : ∀ P {w e rest} → rs ≡ P ++ (w , e) ∷ rest → (q , out begin) ∈ P
           → holds n (cnt P) ≡ true → holds n (cnt (P ++ [ (w , e) ])) ≡ false → ⊥
     fails P {w} {e} {rest} eq bq h h′ = go e eq h′
       where
@@ -199,7 +198,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
               (trans (cong proj₂ (from-++ r₀ P [ (w , out x) ])) z) (trans (cong proj₁ (from-++ r₀ P [ (w , out x) ])) nm)
               (∈-++⁺ˡ bq)
 
-    walk : ∀ P (M : List Row) {N} → rs ≡ (P ++ M) ++ N → (q , out (instEmit (mark begin) n)) ∈ P
+    walk : ∀ P (M : List Row) {N} → rs ≡ (P ++ M) ++ N → (q , out begin) ∈ P
          → holds n (cnt P) ≡ true → holds n (cnt (P ++ M)) ≡ true
     walk P [] eq bq h = subst (λ l → holds n (cnt l) ≡ true) (sym (++-identityʳ P)) h
     walk P ((w , e) ∷ M) {N} eq bq h with holds n (cnt (P ++ [ (w , e) ])) in hx
@@ -212,7 +211,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   -- drop's own row.
   fin-at : ∀ {n q pr wr e} → Met (Src b) (pr ++ [ (wr , e) ]) → Kind e → nameOf wr ≡ n → ¬ ExI cs₀ wr
          → ∀ r₁ r₂ → pr ++ [ (wr , e) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-         → (q , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+         → (q , out begin) ∈ r₁ → ⊥
   fin-at {pr = pr} {wr} {e} mt k nw nx r₁ [] eq z _ _ =
     absurd (proj₂ (Held.covered HS mt pr [] refl (carried k) (λ ex → nx (ex-exI ex))))
       (trans (cong proj₂ (trans (sym (quiet k)) (cong cnt (trans eq (++-identityʳ r₁))))) z)
@@ -231,7 +230,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       rq : rootOf wr ≡ rootOf q
       rq = root-inj {wr} {q} (trans nw (Held.named HS (proj₁ (run-row mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))))))
       bq′ : (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-      bq′ = subst (λ m → (q , out (instEmit (mark begin) m)) ∈ r₁) (sym nmq) bq
+      bq′ = subst (λ m → (q , out begin) ∈ r₁) (sym nmq) bq
       go : Kind e → (wr , e) ∈ u ∷ us → ⊥
       go k-value win = Held.shut HS mt r₁ (u ∷ us) eq z bq′ win rq nx
       go k-end   win = Held.shut-end HS mt r₁ (u ∷ us) eq z bq′ win cl-end rq nx
@@ -257,8 +256,8 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       hRf : holds n (cnt Rf) ≡ true
       hRf = subst (λ r → holds n r ≡ true) (past-cnt {pre = pf} {w = wf} cf ef′) hf
       bq-of : (Σ Pos λ q → (q , out (instEmit (mark begin) (proj₁ (cnt Rf)))) ∈ Rf)
-            ⊎ (proj₁ (cnt Rf) ≡ proj₁ r₀ × Σ ℕ λ i → proj₂ r₀ ≡ suc i) → Σ Pos λ q → (q , out (instEmit (mark begin) n)) ∈ Rf
-      bq-of (inj₁ (q , i)) = q , subst (λ m → (q , out (instEmit (mark begin) m)) ∈ Rf) (proj₁ (holds-at {n} {cnt Rf} hRf)) i
+            ⊎ (proj₁ (cnt Rf) ≡ proj₁ r₀ × Σ ℕ λ i → proj₂ r₀ ≡ suc i) → Σ Pos λ q → (q , out begin) ∈ Rf
+      bq-of (inj₁ (q , i)) = q , subst (λ m → (q , out begin) ∈ Rf) (proj₁ (holds-at {n} {cnt Rf} hRf)) i
       bq-of (inj₂ (_ , _ , ()))
       pos : Σ ℕ λ k → proj₂ (cnt Rf) ≡ suc k
       pos with proj₂ (cnt Rf) | proj₂ (holds-at {n} {cnt Rf} hRf)
@@ -274,7 +273,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       nxw : ¬ ExI cs₀ wr
       nxw x = nx (exI-root (sym lZ) x)
       fin : ∀ r₁ r₂ → pr ++ [ (wr , er) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-          → (proj₁ Q , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+          → (proj₁ Q , out begin) ∈ r₁ → ⊥
       fin = fin-at {q = proj₁ Q} mtr (kind vr er′) nw nxw
 
   -- The source's exempt instants are the binder's.
@@ -319,31 +318,31 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       go : ∀ {me′ e} → Met (Src b) (pr ++ [ (w , e) ]) → AnnEv me′ e
          → (holds (nameOf h) r ∨ holds (nameOf h) (routes-past (r , me′))) ≡ true
       go mt′ ann-none = or-l (before mt′ c-end)
-      go mt′ (ann-just {e = instEmit (value _) _})        = or-l (before mt′ c-value)
-      go mt′ (ann-just {e = instEmit (mark stop) _})      = or-l (before mt′ c-stop)
-      go mt′ (ann-just {e = instEmit (mark over) _})      = or-l (before mt′ c-over)
-      go mt′ (ann-just {e = instEmit (mark completed) _}) = or-l (before mt′ c-done)
-      go mt′ (ann-just {e = instEmit (mark begin) n}) with beg-open {X} r n
+      go mt′ (ann-just {e = value _})        = or-l (before mt′ c-value)
+      go mt′ (ann-just {e = begin})      = or-l (before mt′ c-stop)
+      go mt′ (ann-just {e = begin})      = or-l (before mt′ c-over)
+      go mt′ (ann-just {e = begin}) = or-l (before mt′ c-done)
+      go mt′ (ann-just {e = begin}) with beg-open {X} r n
       ... | k , ce = or-r (holds (nameOf h) r)
                        (subst (λ q → holds (nameOf h) q ≡ true) (sym ce)
                          (subst (λ m → holds m (n , suc k) ≡ true) (trans (Held.named HS (sw mt′)) (sym nhw)) (holds-suc n k)))
-      go mt′ (ann-just {e = instEmit (mark subscribed) _}) = ⊥-elim (Bound.unsub b (s₀ b) (sw mt′))
-      go mt′ (ann-just {e = instEmit (mark outerOpen) _}) with Held.routing HS (sw mt′)
+      go mt′ (ann-just {e = begin}) = ⊥-elim (Bound.unsub b (s₀ b) (sw mt′))
+      go mt′ (ann-just {e = begin}) with Held.routing HS (sw mt′)
       ... | ()
-      go mt′ (ann-just {e = instEmit (mark outerClose) _}) with Held.routing HS (sw mt′)
+      go mt′ (ann-just {e = begin}) with Held.routing HS (sw mt′)
       ... | ()
-      go mt′ (ann-just {e = instEmit (mark laneStart) _}) with Held.routing HS (sw mt′)
+      go mt′ (ann-just {e = begin}) with Held.routing HS (sw mt′)
       ... | ()
       go mt′ (ann-just {e = instEmit (mark (laneDone _)) _}) with Held.routing HS (sw mt′)
       ... | ()
-      go mt′ (ann-just {e = instEmit (mark burstEnd) _}) with Held.routing HS (sw mt′)
+      go mt′ (ann-just {e = begin}) with Held.routing HS (sw mt′)
       ... | ()
-      go mt′ (ann-just {e = instEmit (mark outerDone) _}) with Held.routing HS (sw mt′)
+      go mt′ (ann-just {e = begin}) with Held.routing HS (sw mt′)
       ... | ()
 
   -- A BINDER'S MARK IS A ROUTING MARK: its source's (`ann-row`), which
   -- routes no other (`Held.routing`).
-  ann-routing : ∀ {h r m n} → Ann b h (out (r , just (instEmit (mark m) n))) → Routing m
+  ann-routing : ∀ {h r m n} → Ann b h (out (r , just begin)) → Routing m
   ann-routing ah with ann-row b ah
   ... | pr , _ , _ , mt , _ , _ , ann-just = Held.routing HS (proj₁ (run-row mt (∈-++⁺ʳ pr (here refl))))
 
@@ -385,7 +384,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   -- The run up to the later row extends the annotated row's by at least
   -- that row, so no cut reaches it.
   ann-held : ∀ {yf rf n yb ya a w e′ pr g₀ e}
-           → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
+           → Ann b yf (out (rf , just begin)) → Rl yf yb → Src b yb (out begin)
            → Ann b ya (out a) → yf ≼ ya → Rl ya w → Src b w e′ → w ≺ g₀ → Met (Src b) (pr ++ [ (g₀ , e) ])
            → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
                → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
@@ -402,7 +401,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       (subst (λ l → holds n (cnt l) ≡ true) (sym eM)
         (Walk.walk {n = n} {q = yb} mta fin′ Rf M (trans eM (sym (++-identityʳ (Rf ++ M)))) (∈-++⁺ʳ pf (here refl)) hRf))
     where
-      Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
+      Rf = pf ++ [ (yb , out begin) ]
 
       hRf : holds n (cnt Rf) ≡ true
       hRf = let (k , ce) = beg-open {X} rf n
@@ -422,19 +421,19 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       ...   | [] , eq = ⊥-elim (≺-irrefl {w} (subst (w ≺_) (cong proj₁ (∷ʳ-injectiveʳ pr pa (trans eq (++-identityʳ Pa)))) wg))
 
       fin′ : ∀ r₁ r₂ → Pa ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-           → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+           → (yb , out begin) ∈ r₁ → ⊥
       fin′ r₁ r₂ eq z nm′ bi with nonempty r₂ (proj₁ ext) (proj₁ (proj₂ ext))
       ... | u , us , ne =
         let (ws , pe) = init-cut pr {ys = r₁} {z = u} {zs = us}
                           (trans (proj₂ (proj₂ ext)) (trans (cong (_++ _) eq) (trans (++-assoc r₁ r₂ _) (cong (r₁ ++_) ne))))
         in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pe mtr) z
-              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
+              (subst (λ m → (yb , out begin) ∈ r₁) (sym nm′) bi)
 
   -- …AND AT AN ANNOTATED ROW OF THE LATER ROW ITSELF, when that row leaves
   -- the count as it was: the count there is the one past every row before
   -- it, which `Walk` reaches as in `ann-held`.
   ann-held-at : ∀ {yf rf n yb ya a g₀ e}
-              → Ann b yf (out (rf , just (instEmit (mark begin) n))) → Rl yf yb → Src b yb (out (instEmit (mark begin) n))
+              → Ann b yf (out (rf , just begin)) → Rl yf yb → Src b yb (out begin)
               → Ann b ya (out a) → yf ≼ ya → Rl ya g₀ → Src b g₀ e → yb ≺ g₀ → (∀ c → from c [ (g₀ , e) ] ≡ c)
               → (∀ rs₁ rs₂ → Met (Src b) ((rs₁ ++ rs₂) ++ [ (g₀ , e) ]) → proj₂ (cnt rs₁) ≡ 0
                   → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
@@ -454,7 +453,7 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       (subst (λ l → holds n (cnt l) ≡ true) (sym pe)
         (Walk.walk {n = n} {q = yb} mta fin Rf M (cong (_++ [ (g₀ , e) ]) pe) (∈-++⁺ʳ pf (here refl)) hRf))
     where
-      Rf = pf ++ [ (yb , out (instEmit (mark begin) n)) ]
+      Rf = pf ++ [ (yb , out begin) ]
 
       hRf : holds n (cnt Rf) ≡ true
       hRf = let (k , ce) = beg-open {X} rf n
@@ -467,15 +466,15 @@ module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
       pe = proj₂ (init-cut pa {ys = Rf} {z = u} {zs = us} eM)
 
       fin : ∀ r₁ r₂ → pa ++ [ (g₀ , e) ] ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0 → proj₁ (cnt r₁) ≡ n
-          → (yb , out (instEmit (mark begin) n)) ∈ r₁ → ⊥
+          → (yb , out begin) ∈ r₁ → ⊥
       fin r₁ (v ∷ vs) eq z nm′ bi =
         let (ws , pw) = init-cut pa {ys = r₁} {z = v} {zs = vs} eq
         in nz r₁ ws (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) pw mta) z
-              (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ r₁) (sym nm′) bi)
-      fin r₁ [] eq z nm′ bi with ∈-++⁻ pa (subst ((yb , out (instEmit (mark begin) n)) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
+              (subst (λ m → (yb , out begin) ∈ r₁) (sym nm′) bi)
+      fin r₁ [] eq z nm′ bi with ∈-++⁻ pa (subst ((yb , out begin) ∈_) (sym (trans eq (++-identityʳ r₁))) bi)
       ... | inj₂ (here e′) = ≺-irrefl {g₀} (subst (_≺ g₀) (cong proj₁ e′) ybg)
       ... | inj₁ i = nz pa [] (subst (λ l → Met (Src b) (l ++ [ (g₀ , e) ])) (sym (++-identityʳ pa)) mta) z′
-                       (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ pa) (sym nm″) i)
+                       (subst (λ m → (yb , out begin) ∈ pa) (sym nm″) i)
         where
           same : cnt r₁ ≡ cnt pa
           same = trans (cong cnt (sym (trans eq (++-identityʳ r₁)))) (trans (from-++ r₀ pa [ (g₀ , e) ]) (st (cnt pa)))

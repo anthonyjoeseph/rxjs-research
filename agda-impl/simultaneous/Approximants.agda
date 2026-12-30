@@ -44,7 +44,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws using (inv-approx; inv-⟦⟧) renaming (from to within)
 open import denotation.Laws.Truth using (Opens; Finite)
 open import denotation.Laws.Truthful using (reached; never-lies; finite-true)
-open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (value; begin; valuesOf)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Over; Left; events)
@@ -247,8 +247,8 @@ core o = enter (⟦ coreˢ o ⟧ []) core₀
 
 -- One value or none off each elaborated emit.
 single-values : ∀ {A} → Single {IE A} valuesOf
-single-values (instEmit (value a) _) = inj₂ (a , refl)
-single-values (instEmit (mark _) _)  = inj₁ refl
+single-values (value a) = inj₂ (a , refl)
+single-values begin  = inj₁ refl
 
 -- THE ELABORATION CARRIES THE PLAIN RUN, at each approximant: each
 -- unpinned plain row at or before the end is carried by the elaborated

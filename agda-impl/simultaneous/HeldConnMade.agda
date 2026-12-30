@@ -9,7 +9,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using (lookup; _∷_) renaming ([] to []ᵉ)
 open import Data.Maybe using (Maybe; nothing; just)
-open import simultaneous.InstEmit using (instEmit; mark)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import Data.Nat using (ℕ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
@@ -281,22 +281,22 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ �
       noext (l ∷ ls) eq = InvAt.flat IS sb (subst (λ z → Src nb z e₀) eq sw)
 
   -- A begin of the new binder's: its source's, copied below it.
-  begin-of : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n)))
-           → Σ Pos λ w → Src nb w (out (instEmit (mark begin) n)) × w ⊑ b
+  begin-of : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just begin))
+           → Σ Pos λ w → Src nb w (out begin) × w ⊑ b
   begin-of a with ann-row nb a
   ... | pre , w , _ , run , _ , rl , ann-just = w , proj₁ (run-row⁺ pre run) , rl
 
-  ann-name : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf b
+  ann-name : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just begin)) → n ≡ nameOf b
   ann-name a = let (w , sw , wb) = begin-of a in
     trans (Held.named (IH.holds hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂) sw) (sym (nameOf-rl wb))
 
   -- IN AN OLDER BINDER'S TIMER INSTANT, the new binder's begin has its
   -- source's first begin, copied below it, at or before it and before
   -- that binder's end, the end being a hot row no source row leads.
-  first-read-new : ∀ {Y} (j : Y ∈ Γ) {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
+  first-read-new : ∀ {Y} (j : Y ∈ Γ) {b r n} → AnnAt m ρ s env p b (out (r , just begin)) → Nl.¬ ExI (p ∷ cs) b
                  → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j′ → Rows (bd j′)) (there j)) (Bound.at (bd (there j)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
                  → ∀ {yE} → Opened (bd (there j)) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-                 → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+                 → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just begin)) × w ≼ b × w ≺ yE × instant w ≡ instant b
   first-read-new j {b} {r} {n} a nx wt {yE} aE ib iE k with begin-of a
   ... | w , sw , wb =
     IH.first hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ sw (nx′ wb nx) j wt (open-narrow aE) (trans (sym (instant-⊑ wb)) ib) iE λ (w′ , sw′ , w′w , w′E , iw′) →
@@ -304,8 +304,8 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ �
     where
       off : ∀ {q e} → Src nb q e → Nl.¬ q ⊑ yE
       off sq (ys , eq) = proj₂ ok₂ (ann-hot-vis eh j (Opened.ann aE) (Opened.vis aE)) (InvAt.world IS sq) (⊑-inside (ys , eq))
-      pick : ∀ {w′ r′} → w′ ≼ w → w′ ≺ yE → Src nb w′ (out (instEmit (mark begin) n))
-           → AnnAt m ρ s env p (w′ ⊕ [ sub (AnnConn.sb nb) ]) (out (r′ , just (instEmit (mark begin) n))) → instant w′ ≡ instant w → ⊥
+      pick : ∀ {w′ r′} → w′ ≼ w → w′ ≺ yE → Src nb w′ (out begin)
+           → AnnAt m ρ s env p (w′ ⊕ [ sub (AnnConn.sb nb) ]) (out (r′ , just begin)) → instant w′ ≡ instant w → ⊥
       pick {w′} {r′} w′w w′E sw′ ab iw′ with ≼-split {w′} {w} w′w
       ... | inj₂ refl = k (b , r , a , ≼-refl {b} , past-sub wb (≺→≼ {w} {yE} w′E) (off sw) , refl)
       ... | inj₁ lt   =
@@ -315,12 +315,12 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ �
 
   -- IN AN INSTANT OF THE NEW BINDER'S OWN TIMER, where it ends, its begin
   -- has the earlier of itself and the begin its end follows.
-  first-own-new : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
+  first-own-new : ∀ {b r n} → AnnAt m ρ s env p b (out (r , just begin)) → Nl.¬ ExI (p ∷ cs) b
                 → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) (here refl)) (Bound.at (bd (here refl)) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
                 → ∀ {yE} → Opened (bd (here refl)) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-                → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+                → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → AnnAt m ρ s env p w (out (r′ , just begin)) × w ≼ b × w ≺ yE × instant w ≡ instant b
   first-own-new {b} {r} {n} a nx _ {yE} o ib _ k =
-    [ (λ le → k (yf , Opened.rf o , subst (λ n′ → AnnAt m ρ s env p yf (out (Opened.rf o , just (instEmit (mark begin) n′)))) nE (Opened.first o)
+    [ (λ le → k (yf , Opened.rf o , subst (λ n′ → AnnAt m ρ s env p yf (out (Opened.rf o , just begin))) nE (Opened.first o)
                 , le , Opened.before o , trans (Opened.same o) (sym ib)))
     , (λ lt → k (b , r , a , ≼-refl {b} , ≺-trans {b} {yf} {yE} lt (Opened.before o) , refl))
     ]′ (≼-or-≻ yf b)
@@ -331,16 +331,16 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ �
 
   -- AN OLDER BINDER HAS NO ROW IN THE NEW ONE'S TIMER INSTANT: it would
   -- lie, a hot row, inside the new binder's world.
-  first-old : ∀ {X} (i : X ∈ Γ) {b r n} → Ann (EnvHeld.bound eh i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
+  first-old : ∀ {X} (i : X ∈ Γ) {b r n} → Ann (EnvHeld.bound eh i) b (out (r , just begin)) → Nl.¬ ExI (p ∷ cs) b
             → ∀ {t ev′ l′} → W BH (p ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
             → ∀ {yE} → Opened nb yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (EnvHeld.bound eh i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+            → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (EnvHeld.bound eh i) w (out (r′ , just begin)) × w ≼ b × w ≺ yE × instant w ≡ instant b
   first-old i {b} a nx w aE iy iE = ⊥-elim (proj₂ (ok-step p ok) (ann-hot eh i a) (w-map bh-env w) (⊑-inside (under-root b (trans iy iE))))
 
-  fb : ∀ {X Y} (i : X ∈ A ∷ Γ) (J : Y ∈ A ∷ Γ) {b r n} → Ann (bd i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI (p ∷ cs) b
+  fb : ∀ {X Y} (i : X ∈ A ∷ Γ) (J : Y ∈ A ∷ Γ) {b r n} → Ann (bd i) b (out (r , just begin)) → Nl.¬ ExI (p ∷ cs) b
      → ∀ {t ev′ l′} → W (Outside (A ∷ Γ) (λ j → Rows (bd j)) J) (Bound.at (bd J) ⊕ [ ix 1 ]) (fired t ev′ ▸ l′)
      → ∀ {yE} → Opened (bd J) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev′ l′
-     → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bd i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+     → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bd i) w (out (r′ , just begin)) × w ≼ b × w ≺ yE × instant w ≡ instant b
   fb (here refl) (here refl) = first-own-new
   fb (here refl) (there j)   = first-read-new j
   fb (there i)   (here refl) = first-old i
@@ -421,7 +421,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ �
   -- NO BINDER BEGINS UNDER A LISTED SUBSCRIPTION: the new binder's begin
   -- is its source's, which lies past every listed subscription or under
   -- one the source sees as listed.
-  unl : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y r n} → Ann (bd i) y (out (r , just (instEmit (mark begin) n))) → c ⊑ y → ⊥
+  unl : ∀ {c} → c ∈ p ∷ cs → ∀ {X} (i : X ∈ A ∷ Γ) {y r n} → Ann (bd i) y (out (r , just begin)) → c ⊑ y → ⊥
   unl {c} ci (here refl) a cy with begin-of a
   ... | w , sw , wy with ⊑-cmp c w cy wy
   ...   | inj₁ cw = IH.unlisted hs env cs g eh (s₀ nb) ok₂ fr₂ ep₂ sw (lst ci) cw
@@ -742,8 +742,8 @@ first-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev nothing (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (Op.connect S F) p w (out (instEmit (mark begin) n′))
+    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out begin)
+       → enter (Op.connect S F) p w (out begin)
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
 first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
   IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
@@ -759,8 +759,8 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok₀ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (just n) (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n′))
-       → enter (Op.connect S F) p w (out (instEmit (mark begin) n′))
+    up : ∀ {w} → w ≼ y → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out begin)
+       → enter (Op.connect S F) p w (out begin)
     up {w} wy xw = [ (λ lt → ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt) , (λ { refl → Connecting.body xb , rr }) ]′ (≼-split {w} {y} wy)
 
 -- A CONNECT'S BEGIN IS ITS BODY'S, under the binders widened by the new
@@ -776,7 +776,7 @@ module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ �
   open Binds eh′ using () renaming (BH to BH′; bh-env to bh-env′; bind-inv to bind-inv′)
 
   unl-body : (Lw : Lawful σ) (ok₀ : Ok (Hots (hot σ ∷ env)) (p ⊕ [ ix 0 ])) (ep₀ : Early (p ⊕ [ ix 0 ]))
-           → ∀ {y n} → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) y (out (instEmit (mark begin) n))
+           → ∀ {y n} → enter (ev m (elab (ext ρ) b) (hot σ ∷ env)) (p ⊕ [ ix 0 ]) y (out begin)
            → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
   unl-body Lw ok₀ ep₀ xb (inj₁ ci) cy = IH.unlisted (hb _) _ (p ∷ cs) (good-cons Lw g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ ep₀ xb (inj₁ (there ci)) cy
   unl-body Lw ok₀ ep₀ {y} xb {c} (inj₂ (cp , none)) cy =

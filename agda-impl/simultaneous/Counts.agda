@@ -26,7 +26,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Den; out; Few) renaming (enter to enter′)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Laws.Worlds using (InvAt)
-open import simultaneous.InstEmit using (instEmit; mark; stop; begin; value; completed)
+open import simultaneous.InstEmit using (instEmit; begin; stop; value; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Idle; Carried; c-stop; c-value; c-done; cnt; nameOf; nm-inst; Ex; ExI; cl-done)
@@ -41,8 +41,8 @@ open Elaborate {C = Timeline} ending using (IE)
 
 -- A row a dead instant never meets again: a value, or a completion.
 data Shuts {A : Set} : IE A → Set where
-  s-value : ∀ {a j} → Shuts (instEmit (value a) j)
-  s-done  : ∀ {n} → Shuts (instEmit (mark completed) n)
+  s-value : ∀ {a j} → Shuts (value a)
+  s-done  : ∀ {n} → Shuts begin
 
 shuts-carried : ∀ {A} {v : IE A} → Shuts v → Carried (out v)
 shuts-carried s-value = c-value
@@ -54,7 +54,7 @@ shuts-carried s-done  = c-done
 record Counts {A : Set} (t : EmissionSet (IE A)) (X Z : Pos → Set) : Set where
   field
     cov : ∀ r₁ {y v} → Met t (r₁ ++ [ (y , out v) ]) → Carried (out v) → ¬ X y → Σ ℕ λ k → cnt r₁ ≡ (nameOf y , suc k)
-    stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out (instEmit (mark stop) n)) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+    stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out begin) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
     -- A dead instant stays dead (`Shut`, `ShutEnd`), read up to the row.
     sht : ∀ r₁ r₂ {y v} → Met t ((r₁ ++ r₂) ++ [ (y , out v) ]) → Shuts v → proj₂ (cnt r₁) ≡ 0
         → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁ → rootOf y ≡ rootOf q → ¬ Z y → ⊥
@@ -111,7 +111,7 @@ counts-at {A} {B} {t = t} {t′} {Y} {Y′} {Z} {Z′} R nmR exR exZ back C = re
       subst₂ (λ a b → Σ ℕ λ k → a ≡ (b , suc k)) (sym (cntAt e₁)) (sym (nmR r))
         (Counts.cov C r₁ (pre r₁ r₂₀ run) (carried-same s c) λ ex → nx (exR r ex))
 
-    stp : ∀ r₁′ {y n} → Met t′ (r₁′ ++ [ (y , out (instEmit (mark stop) n)) ]) → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
+    stp : ∀ r₁′ {y n} → Met t′ (r₁′ ++ [ (y , out begin) ]) → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
     stp r₁′ m with back m
     ... | rs , run , eq with splitAt eq r₁′ _ refl
     ...   | r₁ , r₂ , refl , e₁ , e₂ with headAt e₂
@@ -133,7 +133,7 @@ counts-at {A} {B} {t = t} {t′} {Y} {Y′} {Z} {Z′} R nmR exR exZ back C = re
     ...     | r₁ , r₂ , refl , e₁ , _ with memAt e₁ bq
     ...       | _ , _ , bq′ , rq , same-mark e =
       Counts.sht C r₁ r₂ run (shuts-same sm sv) (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
-        (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′)
+        (subst (λ n → (_ , out begin) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′)
         (trans (sym (rtR ry)) (trans iq (rtR rq))) (λ ex → nx (exZ ry ex))
 
 -- A TAKE COUNTS WHAT ITS SOURCE COUNTS, where the count carries no row it

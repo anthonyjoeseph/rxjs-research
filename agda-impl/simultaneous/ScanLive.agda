@@ -22,8 +22,7 @@ open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; isZero; module Elaborate; outerB; laneB; closeB)
 open import simultaneous.HeldComb using (past; init)
 
@@ -160,8 +159,8 @@ mark-live op b s subscribed    n = refl
 mark-live op b s completed     n = refl
 
 react-live : ∀ {B} op (o : Out B) x → (∀ {i r} → x ≡ just (inj₂ (i , r)) → ⊥) → Live (proj₁ o) (react op o x)
-react-live op o (just (inj₁ (b , instEmit (value v) n))) _ = refl
-react-live op o (just (inj₁ (b , instEmit (mark m) n)))  _ = mark-live op b (proj₁ o) m n
+react-live op o (just (inj₁ (b , value v))) _ = refl
+react-live op o (just (inj₁ (b , begin)))  _ = mark-live op b (proj₁ o) m n
 react-live op o (just (inj₂ _))                          nt = ⊥-elim (nt refl)
 react-live op o nothing                                  _ = refl
 

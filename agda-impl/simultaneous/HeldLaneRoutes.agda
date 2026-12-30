@@ -50,7 +50,7 @@ open import simultaneous.HeldLim using (run-below)
 import simultaneous.LaneStart as LaneStart
 open import simultaneous.ColdIdle using (aft-or-in)
 open import simultaneous.CombSent using (src-op; closing-mark)
-open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; laneStart; begin; burstEnd; outerOpen; valuesOf)
+open import simultaneous.InstEmit using (instEmit; begin; value; laneDone; laneStart; burstEnd; outerOpen; valuesOf)
 open import simultaneous.Project using (run-prefix)
 open import denotation.EmissionSet using (Ev; Superseded; Seen)
 open import Data.Maybe using (just)
@@ -269,14 +269,14 @@ module LaneRoutes (Φ : FlatCtx) where
 
   -- AN `outerOpen` THE SCAN MEETS IS AN OUTER VALUE'S, at the source's
   -- reading of the outer's row.
-  open-at : ∀ {c′ x k n} → σ₁ c′ (out x) → k ≡ c′ ⊕ [ sub OS.J ] → opening {A} {B} x ≡ instEmit (mark outerOpen) n
-          → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × outerB ≡ outerB × n ≡ n′
-  open-at {x = instEmit (value a) n′} σc refl refl = _ , a , n′ , σc , refl , refl , refl
-  open-at {x = instEmit (mark _) _}   σc _    refl = ⊥-elim (open-routing (Held.routing H₁ (proj₁ σc)))
+  open-at : ∀ {c′ x k n} → σ₁ c′ (out x) → k ≡ c′ ⊕ [ sub OS.J ] → opening {A} {B} x ≡ begin
+          → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (value a)) × k ≡ c ⊕ [ sub OS.J ] × outerB ≡ outerB × n ≡ n′
+  open-at {x = value a} σc refl refl = _ , a , n′ , σc , refl , refl , refl
+  open-at {x = begin}   σc _    refl = ⊥-elim (open-routing (Held.routing H₁ (proj₁ σc)))
 
   opaque
-    open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ∈ rx
-             → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (instEmit (value a) n′)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
+    open-row : ∀ {rx} → Met M rx → ∀ {k b n} → (k , out (just (inj₁ (b , begin)))) ∈ rx
+             → Σ Pos λ c → Σ A λ a → Σ _ λ n′ → σ₁ c (out (value a)) × k ≡ c ⊕ [ sub OS.J ] × b ≡ outerB × n ≡ n′
     open-row mt {b = laneB} i with lane-sent (proj₁ (run-row∈ mt i))
     ... | _ , _ , σc , _ = ⊥-elim (σ₃-open σc)
     open-row mt {b = closeB} i with close-sent (proj₁ (run-row∈ mt i))
@@ -317,11 +317,11 @@ module LaneRoutes (Φ : FlatCtx) where
   -- A CUT THE SWITCH'S SCAN MEETS IS AN OUTER VALUE'S `outerOpen`, at the
   -- source's reading of the outer's row.
   cut-row : ∀ {rx} → Met M rx → ∀ {x} → x ∈ rx → rowKind markAct switchᶠ x ≡ kCut
-          → Σ Pos λ c → Σ A λ a → Σ _ λ n → σ₁ c (out (instEmit (value a) n)) × proj₁ x ≡ c ⊕ [ sub OS.J ] × Σ _ λ v → M (c ⊕ [ sub OS.J ]) (out v)
-  cut-row mt {k , out (just (inj₁ (b , instEmit (mark mk) n)))} i kc with open-cut mk kc
+          → Σ Pos λ c → Σ A λ a → Σ _ λ n → σ₁ c (out (value a)) × proj₁ x ≡ c ⊕ [ sub OS.J ] × Σ _ λ v → M (c ⊕ [ sub OS.J ]) (out v)
+  cut-row mt {k , out (just (inj₁ (b , begin)))} i kc with open-cut mk kc
   ... | refl with open-row mt i
   ...   | c , a , _ , σc , refl , refl , refl = c , a , _ , σc , refl , _ , proj₁ (run-row∈ mt i)
-  cut-row mt {_ , out (just (inj₁ (_ , instEmit (value _) _)))} i ()
+  cut-row mt {_ , out (just (inj₁ (_ , value _)))} i ()
   cut-row mt {_ , out (just (inj₂ _))} i ()
   cut-row mt {_ , out nothing} i ()
   cut-row mt {_ , end} i ()
@@ -361,7 +361,7 @@ module LaneRoutes (Φ : FlatCtx) where
       x₀≺xc = subst ((y₀ ⊕ [ sub LS.J ]) ≺_) pc (met-before (xs ++ ys₁) {proj₁ xc} {proj₂ xc} {ys₂ ++ W} (subst (Met M) eqL mt) (∈-++⁺ˡ i₀))
 
       q≺y₀ : q ≺ y₀
-      q≺y₀ = ≺-trans {q} {q ⊕ [ ix 1 ]} {y₀} (≺-ext q []) (proj₂ (subst (λ o′ → RV.Lane o′ q a y₀ (out (instEmit (mark laneStart) n))) op≡ l))
+      q≺y₀ = ≺-trans {q} {q ⊕ [ ix 1 ]} {y₀} (≺-ext q []) (proj₂ (subst (λ o′ → RV.Lane o′ q a y₀ (out begin)) op≡ l))
 
       q≺ : q ≺ ro-at c
       q≺ = [ (λ le → ⊥-elim (≺-absurd {y₀ ⊕ [ sub LS.J ]} {c ⊕ [ sub OS.J ]} x₀≺xc
@@ -618,7 +618,7 @@ module LaneRoutes (Φ : FlatCtx) where
   lane-live xs mt le u nl nb = live-of xs mt le (started xs mt le u nl nb)
 
   emit-live : ∀ rx₁ {W} → Met M (rx₁ ++ W) → ∀ xs x ys → rx₁ ≡ xs ++ x ∷ ys
-            → ∀ {q n} → LaneEmit q x (instEmit (mark begin) n) → AC.Live [] xs q
+            → ∀ {q n} → LaneEmit q x begin → AC.Live [] xs q
   emit-live rx₁ mt xs x ys eq le = lane-live xs (split-met rx₁ mt xs x ys eq) le tt (λ ()) (λ ())
 
   -- Rows of a met run keep their order.
@@ -847,10 +847,10 @@ module LaneRoutes (Φ : FlatCtx) where
       lane≢outer refl ()
 
       go : ∀ x₀ → x₀ ∈ rx₁ → LaneMark laneStart q x₀ → ∀ r″ {a″ n″} → σ₁ r″ (out (instEmit (value a″) n″)) → q′ ≡ ro-at r″ → ∀ xs₁ xs₂
-         → rx₁ ≡ xs₁ ++ (r″ ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n″)))) ∷ xs₂ → AC.CutIn [] rx₁ q
+         → rx₁ ≡ xs₁ ++ (r″ ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin″)))) ∷ xs₂ → AC.CutIn [] rx₁ q
       go x₀ i₀ (a , y₀ , n₀ , xo , refl , l) r″ {n″ = n″} σr″ q″≡ xs₁ xs₂ E = xs₁ , (o′ ∷ xs₂) , E , start , here kc
         where
-          o′ = (r″ ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n″))))
+          o′ = (r″ ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin″))))
 
           kc : rowKind markAct op o′ ≡ kCut
           kc = subst (λ o₀ → markAct o₀ outerOpen ≡ kCut) (sym op≡) refl
@@ -859,9 +859,9 @@ module LaneRoutes (Φ : FlatCtx) where
           mt′ = subst (Met M) (trans (cong (_++ W) E) (++-assoc xs₁ (o′ ∷ xs₂) W)) mt
 
           -- The lane's start, a row of the lanes,
-          σs : σ₃ y₀ (out (instEmit (mark laneStart) n₀))
+          σs : σ₃ y₀ (out begin)
           σs = let (y′ , e′ , _ , σs′) = lane-mark (run-prefix rx₁ mt) i₀ (inj₁ refl)
-               in subst (λ w → σ₃ w (out (instEmit (mark laneStart) n₀))) (sym (⊕-injˡ y₀ y′ e′)) σs′
+               in subst (λ w → σ₃ w (out begin)) (sym (⊕-injˡ y₀ y′ e′)) σs′
 
           -- which no later value had cut.
           y₀≼ : y₀ ≼ ro-at r″
@@ -870,7 +870,7 @@ module LaneRoutes (Φ : FlatCtx) where
             in nc₀ (subst (λ w → RV.CutAt op w y₀) (sym (start-one (a₀ , y₀ , n₀ , xo₀ , refl , l₀) (a , y₀ , n₀ , xo , refl , l)))
                      (subst (λ o₀ → RV.CutAt o₀ q y₀) (sym op≡) (q′ , a′ , xo′ , qq′ , subst (_≺ y₀) (sym q″≡) lt)))
 
-          mc : M (r″ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark outerOpen) n″))))
+          mc : M (r″ ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin″))))
           mc = proj₁ (run-row∈ mt (∈-++⁺ˡ (subst (o′ ∈_) (sym E) (∈-++⁺ʳ xs₁ (here refl)))))
 
           -- So the mark lies past the lane's start.

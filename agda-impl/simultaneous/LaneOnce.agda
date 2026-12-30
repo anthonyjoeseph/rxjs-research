@@ -30,7 +30,7 @@ open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; laneStart; valuesOf)
+open import simultaneous.InstEmit using (value; begin; laneStart; valuesOf)
 open import simultaneous.Routed using (Held; Early)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldConnect using (early-inst)
@@ -77,7 +77,7 @@ record LaneCtx : Set₁ where
     env₀ : DenEnv Θ
     g₂   : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)
     L₁   : Lawful t₁
-    tv   : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r
+    tv   : ∀ {r b n} → t₁ r (out (value b)) → Early r
     te   : EndsEarly t₁
     tp   : Placed Fr t₁
     ad   : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
@@ -204,7 +204,7 @@ module LaneOnce (Λ : LaneCtx) where
     blk (just _) {s′} l with each-one (λ _ → []) (hot tS) s′ l
     ... | _ , _ , _ , ()
 
-    share-mark : ∀ {mk} → (Routing mk → ⊥) → ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out (instEmit (mark mk) n)) → ⊥
+    share-mark : ∀ {mk} → (Routing mk → ⊥) → ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out begin) → ⊥
     share-mark nr r with bounded-out 1 fc dQ Q (flat-at m (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ [])) env′ Q r)
     ... | _ , true  , _ , _ , _ , _ , (l , _) = blk m l
     ... | _ , false , i , s′ , _ , (N , St) , (l , _) =
@@ -214,17 +214,17 @@ module LaneOnce (Λ : LaneCtx) where
       where
         O = of-outer m _ env′ ad′ Q okQ fQ eQ
 
-    share-quiet : ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out (instEmit (mark laneStart) n)) → ⊥
+    share-quiet : ∀ {y n} → enter (ev m (flatMap (mergeᶠ (just 1)) (x a lanePart) (of (true ∷ false ∷ []))) env′) Q y (out begin) → ⊥
     share-quiet = share-mark (λ ())
 
   -- A LANE STARTS ONCE: its two `laneStart`s, read at one admissible, early
   -- subscription, are where its frame shows its first mark.
   start-once : ∀ p → Ok (Hots env₂) p → Fr p → Early p → ∀ {q a y y′ n n′} → enter dR p q (out a)
-             → View.Lane fL (enter dR p) op q a y (out (instEmit (mark laneStart) n)) → View.Lane fL (enter dR p) op q a y′ (out (instEmit (mark laneStart) n′))
+             → View.Lane fL (enter dR p) op q a y (out begin) → View.Lane fL (enter dR p) op q a y′ (out begin)
              → y ≡ y′
   start-once p ok fp ep {a = a} xo l l′ with lane-sub₂ op p ok fp ep xo l l′
   ... | s , oks , fs , es , r , r′ = trans (at r) (sym (at r′))
     where
       open Share a s oks fs es using (share-quiet)
-      at : ∀ {y n} → enter (fL a) s y (out (instEmit (mark laneStart) n)) → y ≡ LaneStart.C.startAt (λ i → ρ₄ i) (f a) env₂ m s
+      at : ∀ {y n} → enter (fL a) s y (out begin) → y ≡ LaneStart.C.startAt (λ i → ρ₄ i) (f a) env₂ m s
       at = LaneStart.lane-start-at (λ i → ρ₄ i) (f a) env₂ m s share-quiet

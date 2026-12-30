@@ -20,7 +20,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (entered-reach; entered-few)
 open import denotation.Laws.Fold using (fold)
 open import adequacy.SubOne using (scan-reach)
-open import simultaneous.InstEmit using (instEmit; value; mark)
+open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; HeldD)
@@ -87,8 +87,8 @@ Relabels : ∀ {A B X : Set} → (X × IE B → IE A → X × IE B) → Set
 Relabels g = ∀ c x → Same (proj₂ (g c x)) x
 
 same-scanIE : ∀ {A B : Set} (f : B → A → B) → Relabels (scanIE f)
-same-scanIE f st (instEmit (value _) _) = same-value
-same-scanIE f st (instEmit (mark _) _)  = same-mark (λ _ → refl)
+same-scanIE f st (value _) = same-value
+same-scanIE f st begin  = same-mark (λ _ → refl)
 
 -- A run of a relabelling scan is its source's, row for row.
 module ScanBack {A B X : Set} (g : X × IE B → IE A → X × IE B) (sm : Relabels g) (z : X × IE B) (d : Den (IE A)) (p : Pos) where

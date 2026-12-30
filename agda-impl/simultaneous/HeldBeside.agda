@@ -37,7 +37,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (Hots; InvAt; inW; plain-ix; w-up; not-up; world-after)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; subscribed; completed)
+open import simultaneous.InstEmit using (begin; value; stop; over; subscribed; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; Held; Ex; ExI; atI; pastI; Carried; Routing; Early; Valued; opos; cnt; nameOf; r-subscribed)
@@ -66,7 +66,7 @@ beside s = ⟦ besideˢ s ⟧ []ᵉ
 
 module Beside {A : Set} (s : Obs Timeline [] (IE A))
               (closed : ∀ {w c} → Few (enter (⟦ completing s ⟧ []ᵉ) sb₀) w → enter (⟦ completing s ⟧ []ᵉ) sb₀ c end → c ≺ w
-                      → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) sb₀ f (out (instEmit (mark completed) n)) × (f ⊕ [ ix 0 ]) ≺ w) where
+                      → Σ Pos λ f → Σ Pos λ n → enter (⟦ completing s ⟧ []ᵉ) sb₀ f (out begin) × (f ⊕ [ ix 0 ]) ≺ w) where
 
   mkS : IE A
   mkS = marked subscribed
@@ -341,16 +341,16 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
     where
       module H = Held H
 
-      named : ∀ {y n} → C y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+      named : ∀ {y n} → C y (out begin) → n ≡ nameOf y
       named x with classify (proj₁ x)
       ... | src y _ = H.named y
 
-      routing : ∀ {y m n} → C y (out (instEmit (mark m) n)) → Routing m
+      routing : ∀ {y m n} → C y (out begin) → Routing m
       routing x with classify (proj₁ x)
       ... | src y _ = H.routing y
       ... | mk _    = r-subscribed
 
-      early : ∀ {y a n} → C y (out (instEmit (value a) n)) → Early y
+      early : ∀ {y a n} → C y (out (value a)) → Early y
       early x with classify (proj₁ x)
       ... | src y _ = H.early y
 
@@ -358,11 +358,11 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
       ends x with classify (proj₁ x)
       ... | src _ ne = ⊥-elim (ne refl)
 
-      done : ∀ {y n} → C y (out (instEmit (mark completed) n)) → Early y
+      done : ∀ {y n} → C y (out begin) → Early y
       done x with classify (proj₁ x)
       ... | src y _ = H.done y
 
-      late : ∀ {y n} → C y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+      late : ∀ {y n} → C y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
       late x with classify (proj₁ x)
       ... | src y _ = H.late y
 
@@ -381,14 +381,14 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
       covered m r₁ r₂ eq c nx with H.covered (met-back m) (thin r₁) (thin r₂) (split m r₁ r₂ eq λ { refl → no-carry c }) c (λ ex → nx (ex-up ex))
       ... | k , ce = k , trans (sym (pre m r₁ eq)) ce
 
-      exact : ∀ {rs} → Met C rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+      exact : ∀ {rs} → Met C rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂ → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
       exact m r₁ r₂ eq with H.exact (met-back m) (thin r₁) (thin r₂) (split m r₁ r₂ eq λ ())
       ... | k , ce = k , trans (sym (cong proj₂ (pre m r₁ eq))) ce
 
       shut : Shut (root ∷ []) C
       shut m r₁ r₂ eq z {q} bq {y} vy iq nx =
         H.shut (met-back m) (thin r₁) (thin r₂) (trans (cong thin eq) (thin-++ r₁ r₂)) (trans (cong proj₂ ct) z)
-          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) iq (λ ex → nx (exI-up ex))
+          (subst (λ n → (q , out begin) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) iq (λ ex → nx (exI-up ex))
         where
           ct = pre m r₁ eq
           rq = run-row m (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))
@@ -399,7 +399,7 @@ module Beside {A : Set} (s : Obs Timeline [] (IE A))
       shut-end : ShutEnd (root ∷ []) C
       shut-end m r₁ r₂ eq z {q} bq {y} vy ce iq nx =
         H.shut-end (met-back m) (thin r₁) (thin r₂) (trans (cong thin eq) (thin-++ r₁ r₂)) (trans (cong proj₂ ct) z)
-          (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) ce iq (λ ex → nx (exI-up ex))
+          (subst (λ n → (q , out begin) ∈ thin r₁) (sym (cong proj₁ ct)) (thin-∈ bq nq)) (thin-∈ vy ny) ce iq (λ ex → nx (exI-up ex))
         where
           off : ∀ {e} → Closes e → e ≡ out mkS → ⊥
           off cl-end ()

@@ -21,8 +21,7 @@ open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past)
 
@@ -109,8 +108,8 @@ private
   onMark-park op b completed  n s p = p
 
   react-park : ∀ {B} op (o : Out B) x → Parks (proj₁ o) → Parks (proj₁ (react op o x))
-  react-park op o (just (inj₁ (b , instEmit (value v) n))) p = p
-  react-park op o (just (inj₁ (b , instEmit (mark m) n)))  p = onMark-park op b m n (proj₁ o) p
+  react-park op o (just (inj₁ (b , value v))) p = p
+  react-park op o (just (inj₁ (b , begin)))  p = onMark-park op b m n (proj₁ o) p
   react-park op o (just (inj₂ (j , r)))                    p = unpark-park root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) })
   react-park op o nothing                                  p = p
 

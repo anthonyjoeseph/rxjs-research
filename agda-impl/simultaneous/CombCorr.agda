@@ -38,7 +38,7 @@ open import denotation.Laws.Worlds using (_⊑_; InvAt; PinBy)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; rows; ends)
 open import quickcheck.Tabled.Exact.Base using (ends⁻; ends⁺; fromT)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.CombImage using (module Path; module Carry; PutC; echoEv)
 open import simultaneous.CombShows using (module Showing)
 open import simultaneous.FedRows using (hb; mapEv; mp-to; mp-fr)
@@ -299,7 +299,7 @@ module CombCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       uρᵇ = bodyU n (core op) {ρ*c} uρ*c c₂
 
       Dᵇ : DenOf (bodyρ n (core op) {ρ*c} uρ*c c₂)
-      Dᵇ = den-cons (listHot false n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
+      Dᵇ = den-cons (listHot n (core op) {ρ*c} uρ*c Dc c₂ ad₂)
 
       w-nopin : ∀ {k r} → ¬ S.Wt k (pin r)
       w-nopin = watch-nopin n (wk (wk (wk (wk ρι)))) {bodyρ n (core op) {ρ*c} uρ*c c₂} uρᵇ Dᵇ N S.watchAt (λ z → just (inj₂ z))

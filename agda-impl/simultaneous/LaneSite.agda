@@ -46,7 +46,7 @@ open import simultaneous.Layers using (to≺; from≺)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; burstEnd)
 open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; conn-few; few-row; few-tr; join-past; map-few; of-after;
   scan-few; under-ext; under-refl; under-trans; under-≺; under-⊕)
 import simultaneous.LaneStart as LaneStart

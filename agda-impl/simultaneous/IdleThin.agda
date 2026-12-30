@@ -41,7 +41,7 @@ open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Idle; cnt; nameOf; nm; Carried; c-stop)
 open import simultaneous.Readings using (rootOf)
-open import simultaneous.InstEmit using (instEmit; mark; stop; begin)
+open import simultaneous.InstEmit using (instEmit; begin; stop)
 open import simultaneous.Counts using (Counts; Shuts; shuts-carried)
 open import simultaneous.LiveRuns using (pre-noend)
 open import simultaneous.HeldTo using (Unfailed; IdleTo)
@@ -166,7 +166,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
 
   -- A begin moves a route, so the thinned run keeps it.
   opaque
-    begun : ∀ {q n} → t q (out (instEmit (mark begin) n)) → u q (out (instEmit (mark begin) n))
+    begun : ∀ {q n} → t q (out begin) → u q (out begin)
     begun {n = n} x = [ (λ y → y) , (λ p → ⊥-elim (moves n n (proj₁ p (n , 0)))) ]′ (vis x)
 
   -- A RUN MET UP TO A ROW THE PROGRAM HOLDS is the program's, its silent
@@ -192,7 +192,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
         ... | r₁′ , m′ , e , _ with Counts.cov C r₁′ m′ c nx
         ...   | k , e′ = k , trans e e′
 
-        stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out (instEmit (mark stop) n)) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
+        stp : ∀ r₁ {y n} → Met t (r₁ ++ [ (y , out begin) ]) → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
         stp r₁ m with moved r₁ m c-stop
         ... | r₁′ , m′ , e , _ = subst (λ r → Σ ℕ λ k → proj₂ r ≡ suc k) (sym e) (Counts.stp C r₁′ m′)
 
@@ -202,7 +202,7 @@ module Thin {X : Set} (keep : IE X → Bool) (t u : EmissionSet (IE X)) {H : Pos
         ... | _ , m′ , _ , th₁₂ with split r₁ th₁₂
         ...   | r₁′ , r₂′ , refl , th₁ =
           Counts.sht C r₁′ r₂′ m′ sv (trans (cong proj₂ (sym (fold th₁ r₀))) z)
-            (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ r₁′) (cong proj₁ (fold th₁ r₀))
+            (subst (λ n → (q , out begin) ∈ r₁′) (cong proj₁ (fold th₁ r₀))
               (kept th₁ bq (begun (proj₁ (run-row m (∈-++⁺ˡ (∈-++⁺ˡ bq)))))))
             iq nx
 

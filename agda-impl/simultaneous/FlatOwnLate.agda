@@ -67,14 +67,14 @@ open import simultaneous.OwnKit using (root-mid)
 open import simultaneous.Routed using (ExI; exI-ext; exI-root; Sync)
 open import Data.Bool.Properties using (T?)
 open import denotation.Position using (inside)
-open import simultaneous.InstEmit using (instEmit; value)
+open import simultaneous.InstEmit using (value)
 open import simultaneous.HeldBase using (EnvHeld; BEx; binder; module Binds)
 open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; OwnH; HeldRow; Begins; end-hot)
 open import Data.Unit using (⊤)
 open import simultaneous.TimerClimb using (in-binders; outer-cmp; module Climb)
 open import simultaneous.HeldBase using (Ann; Bound)
 open import simultaneous.HeldFirst using (before-grow)
-open import simultaneous.InstEmit using (mark; begin)
+open import simultaneous.InstEmit using (begin)
 open import denotation.Laws.Worlds using (⊕-assoc)
 
 open Elaborate {C = Timeline} ending using (IE) renaming (past to routes-past)
@@ -195,11 +195,11 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
   -- flatMap's and under a binder's begin; the trigger owns the value
   -- (`TOH`).
   outer-deep : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h) → ∀ {e₁}
-             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
+             → ∀ {r a n} → σ₁ r (out (value a)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
              → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
-             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
+             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin)) → yj ≺ r → p ≺ yj
              → ∀ {g₀ e} → BH g₀ → W⁼ HO (cₕ ⊕ [ ix 1 ]) e → e ≺ g₀ → ∀ {l zs} → g₀ ≡ h ⊕ (l ∷ zs) → (g₀ ⊕ [ sub e ]) ⊑ r
-             → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
+             → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (value a)) h
   outer-deep Js {h} E hr {r = r} σr rr npr rg nx j ab yr py {g₀} {e} bg v lt′ eq jx =
     TOH Js E (held-row Js E bg eq (λ x → nx (exI-root (sym (rt g₀r)) x)) (λ ci cg → ⊥-elim (value-unlisted σr j ab yr py ci (⊑-trans cg g₀r))))
       (w-lift⁼ ho-lift ho-pw v) lt′ jx rr (lv-out s-value) (proj₁ σr) nx
@@ -213,11 +213,11 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
   -- itself the trigger owns (`TO`); a deeper one, `outer-deep`.
   outer-hot : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
             → ∀ {e₁}
-            → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
+            → ∀ {r a n} → σ₁ r (out (value a)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
             → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
-            → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
+            → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin)) → yj ≺ r → p ≺ yj
             → ∀ {g₀ e} → HO g₀ → W⁼ HO (cₕ ⊕ [ ix 1 ]) e → e ≺ g₀ → h ⊑ g₀ → (g₀ ⊕ [ sub e ]) ⊑ r
-            → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
+            → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (value a)) h
   outer-hot Js E hr σr rr npr rg nx _ _ _ _ (inj₁ (_ , s₀)) v lt′ hg jx =
     ⊥-elim (npr (⊑-trans {p} (subst (p ⊑_) (sym (empty-pos m env (p ⊕ [ ix 1 ]) (proj₁ s₀))) (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ (p ⊕ [ ix 1 ]))))
                   (⊑-trans (⊑-snoc⁺ _) jx)))
@@ -234,10 +234,10 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
   -- value only through the subscription, which the value lies off.
   outer-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
                → ∀ {e₁}
-               → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
+               → ∀ {r a n} → σ₁ r (out (value a)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
                → h ⊑ r → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
-               → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
-               → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (instEmit (value a) n)) h
+               → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin)) → yj ≺ r → p ≺ yj
+               → Nl.¬ Nl.¬ Begins eh p Tᵒ r (out (value a)) h
   outer-joined Js {h} E hr {r = r} σr rr npr hr⊑ rg nx j ab yr py with hop (inW (outer-reads (proj₁ σr))) hr⊑
   ... | h-root _ br = ⊥-elim (npr (⊑-trans {p} (⊑-trans {p} (⊑-snoc⁺ p) (⊑-snoc⁺ cₕ)) br))
   ... | h-in v = ⊥-elim (proj₂ ok-o (inj₂ (end-hot eh E)) (w-map ho-h v) (⊑-inside (⊑-refl h)))
@@ -251,10 +251,10 @@ module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; t
   -- (`outer-ahead`); the value is not the end, a hot row.
   outer-owns : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (hr : HeldRow eh p h)
              → ∀ {e₁}
-             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
+             → ∀ {r a n} → σ₁ r (out (value a)) → rootOf r ≡ rootOf p → Nl.¬ p ⊑ r
              → r ≺ (HeldRow.g hr ⊕ [ sub e₁ ]) → Nl.¬ ExI (BEx (EnvHeld.bound eh Js)) r
-             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
-             → Nl.¬ Nl.¬ (Begins eh p Tᵒ r (out (instEmit (value a) n)) h ⊎ Exempt h r)
+             → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin)) → yj ≺ r → p ≺ yj
+             → Nl.¬ Nl.¬ (Begins eh p Tᵒ r (out (value a)) h ⊎ Exempt h r)
   outer-owns Js {h} E hr {e₁} {r} {a} {n} σr rr npr rg nx j ab yr py κ with ≼-or-≻ h r
   ... | inj₂ rh = outer-ahead σr npr rh λ where
       (inj₁ b)  → κ (inj₁ b)

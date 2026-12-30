@@ -31,8 +31,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺→≼)
 open import simultaneous.SObs using (module Elaborate; Flat; Branch; outerB; laneB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
@@ -53,24 +52,24 @@ open import simultaneous.HeldReal using (module CombReal)
 open Elaborate {C = Timeline} ending using (IE; Input; Routes; count; begun; react)
 
 -- A row other than a begin keeps the count's name, and a count of none.
-quiet-step : ∀ {B} (c : Routes) (x : IE B) → (Σ Pos λ n → x ≡ instEmit (mark begin) n)
+quiet-step : ∀ {B} (c : Routes) (x : IE B) → (Σ Pos λ n → x ≡ begin)
            ⊎ (proj₁ (count c x) ≡ proj₁ c × (proj₂ c ≡ 0 → proj₂ (count c x) ≡ 0))
-quiet-step c       (instEmit (value _) _)          = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark begin) n)       = inj₁ (n , refl)
-quiet-step (m , k) (instEmit (mark stop) _)        = inj₂ (refl , λ z → cong (_∸ 1) z)
-quiet-step (m , k) (instEmit (mark over) _)        = inj₂ (refl , λ _ → refl)
-quiet-step c       (instEmit (mark outerOpen) _)   = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark outerClose) _)  = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark laneStart) _)   = inj₂ (refl , λ z → z)
+quiet-step c       (value _)          = inj₂ (refl , λ z → z)
+quiet-step c       begin       = inj₁ (n , refl)
+quiet-step (m , k) begin        = inj₂ (refl , λ z → cong (_∸ 1) z)
+quiet-step (m , k) begin        = inj₂ (refl , λ _ → refl)
+quiet-step c       begin   = inj₂ (refl , λ z → z)
+quiet-step c       begin  = inj₂ (refl , λ z → z)
+quiet-step c       begin   = inj₂ (refl , λ z → z)
 quiet-step c       (instEmit (mark (laneDone _)) _) = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark burstEnd) _)    = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark outerDone) _)   = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark subscribed) _)  = inj₂ (refl , λ z → z)
-quiet-step c       (instEmit (mark completed) _)   = inj₂ (refl , λ z → z)
+quiet-step c       begin    = inj₂ (refl , λ z → z)
+quiet-step c       begin   = inj₂ (refl , λ z → z)
+quiet-step c       begin  = inj₂ (refl , λ z → z)
+quiet-step c       begin   = inj₂ (refl , λ z → z)
 
 -- Rows whose every begin is of one name keep a count of it of that name.
 name-stays : ∀ {B} N c (rs : List (Pos × Ev (IE B))) → proj₁ c ≡ N
-           → (∀ {p n} → (p , out (instEmit (mark begin) n)) ∈ rs → n ≡ N) → proj₁ (from c rs) ≡ N
+           → (∀ {p n} → (p , out begin) ∈ rs → n ≡ N) → proj₁ (from c rs) ≡ N
 name-stays N c []                 h nb = h
 name-stays N c ((p , end) ∷ rs)   h nb = name-stays N c rs h (λ i → nb (there i))
 name-stays N c ((p , skip) ∷ rs)  h nb = name-stays N c rs h (λ i → nb (there i))
@@ -83,20 +82,20 @@ name-stays {B} N c ((p , out x) ∷ rs) h nb with quiet-step c x
 -- count of none of it only at a begin, before which the count stays none.
 -- A count of none of a name rises first at a begin of it.
 Rise : ∀ {B} → Pos → List (Pos × Ev (IE B)) → Set
-Rise N rs = Σ _ λ u → Σ Pos λ p″ → Σ _ λ w → rs ≡ u ++ (p″ , out (instEmit (mark begin) N)) ∷ w × from (N , 0) u ≡ (N , 0)
+Rise N rs = Σ _ λ u → Σ Pos λ p″ → Σ _ λ w → rs ≡ u ++ (p″ , out begin) ∷ w × from (N , 0) u ≡ (N , 0)
 
 rise-cons : ∀ {B} N (r : Pos × Ev (IE B)) {rs} → from (N , 0) (r ∷ []) ≡ (N , 0) → Rise N rs → Rise N (r ∷ rs)
 rise-cons N r f₁ (u , p″ , w , refl , fu) = r ∷ u , p″ , w , refl , trans (from-++ (N , 0) (r ∷ []) u) (trans (cong (λ c → from c u) f₁) fu)
 
 opaque
-  first-rise : ∀ {B} N (rs : List (Pos × Ev (IE B))) → (∀ {p n} → (p , out (instEmit (mark begin) n)) ∈ rs → n ≡ N)
+  first-rise : ∀ {B} N (rs : List (Pos × Ev (IE B))) → (∀ {p n} → (p , out begin) ∈ rs → n ≡ N)
              → ¬ proj₂ (from (N , 0) rs) ≡ 0 → Rise N rs
   first-rise N [] nb nz = ⊥-elim (nz refl)
   first-rise N ((p , end) ∷ rs)   nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
   first-rise N ((p , skip) ∷ rs)  nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
   first-rise N ((p , pin _) ∷ rs) nb nz = rise-cons N _ refl (first-rise N rs (λ i → nb (there i)) nz)
   first-rise N ((p , out x) ∷ rs) nb nz with quiet-step (N , 0) x
-  ... | inj₁ (n , refl) = [] , p , rs , cong (λ n′ → (p , out (instEmit (mark begin) n′)) ∷ rs) (nb (here refl)) , refl
+  ... | inj₁ (n , refl) = [] , p , rs , cong (λ n′ → (p , out begin) ∷ rs) (nb (here refl)) , refl
   ... | inj₂ (e₁ , e₂) =
     rise-cons N _ (cong₂ _,_ e₁ (e₂ refl))
       (first-rise N rs (λ i → nb (there i)) (λ z → nz (subst (λ c → proj₂ (from c rs) ≡ 0) (sym (cong₂ _,_ e₁ (e₂ refl))) z)))
@@ -105,7 +104,7 @@ opaque
 -- instant's routes are over.
 opaque
   begun-view : ∀ {B} b n (s : Flat Pos) → proj₂ (begun {B} b n s) ≡ []
-             ⊎ (proj₂ (begun {B} b n s) ≡ instEmit (mark begin) n ∷ [] × (does (n ≟ᵖ Flat.at s) ∧ Flat.spent s) ≡ false)
+             ⊎ (proj₂ (begun {B} b n s) ≡ begin ∷ [] × (does (n ≟ᵖ Flat.at s) ∧ Flat.spent s) ≡ false)
   begun-view b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
   ... | true  = inj₁ refl
   ... | false = inj₂ (refl , refl)
@@ -126,7 +125,7 @@ module CombShut (Φ : FlatCtx) where
 
   -- A value the scan reads is a lane's: the outer's open, the closer's close.
   opaque
-    value-lane : ∀ {y b′ a j} → M y (out (just (inj₁ (b′ , instEmit (value a) j)))) → b′ ≡ laneB
+    value-lane : ∀ {y b′ a j} → M y (out (just (inj₁ (b′ , value a)))) → b′ ≡ laneB
     value-lane {b′ = laneB} x = refl
     value-lane {b′ = outerB} x with m-rows x tt
     ... | outer _ eq = ⊥-elim (open-value eq)
@@ -139,15 +138,15 @@ module CombShut (Φ : FlatCtx) where
   ... | r₁ , r₂ , eq = nocb rx₁ mx r₁ r₂ eq
 
   -- A begin the scan sends is named for its row.
-  out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx → n ≡ nameOf k
+  out-named : ∀ {rx} → Met M rx → ∀ {k n} → (k , out begin) ∈ outRows op init rx → n ≡ nameOf k
   out-named {rx} mx i with laid-in op init rx i
   ... | laid rx₁ {q} {x} rx₂ {j} refl vi with react-sent op (past op init rx₁) x vi
   ...   | routed _ refl = trans (named (proj₁ (run-row rx₁ mx))) (cong nm (sym (rootOf-ext q (ix 1 ∷ ix j ∷ []))))
 
   -- Every begin between a begin and a value of its instant is of it.
   between-N : ∀ {rx} → Met M rx → ∀ r₁ r₂a {q y e r₂b N} → outRows op init rx ≡ r₁ ++ r₂a ++ (y , e) ∷ r₂b
-            → (q , out (instEmit (mark begin) N)) ∈ r₁ → rootOf y ≡ rootOf q
-            → ∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ r₂a → n ≡ N
+            → (q , out begin) ∈ r₁ → rootOf y ≡ rootOf q
+            → ∀ {p′ n} → (p′ , out begin) ∈ r₂a → n ≡ N
   between-N {rx} mx r₁ r₂a {q} {y} {e} {r₂b} {N} eq bq iq {p′} {n} bp =
     trans (out-named mx (in-rs (∈-++⁺ʳ r₁ (∈-++⁺ˡ bp))))
       (trans (cong (λ i → nm (i ∙ [])) (sym inst)) (sym (out-named mx (in-rs (∈-++⁺ˡ bq)))))
@@ -182,15 +181,15 @@ module CombShut (Φ : FlatCtx) where
 
   -- What a re-begin's step lays out, read at its lone row: the run before
   -- it, the run after it, and the counters it was sent at.
-  begun-at : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+  begun-at : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
            → ∀ rs₀ L₀ {p′ ext ext′}
-           → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+           → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
            → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
-           → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
-           → proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
+           → L₀ ++ (p′ , out begin) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
+           → proj₂ (begun b N (proj₁ (past op init rx₀))) ≡ begin ∷ []
            → (does (N ≟ᵖ Flat.at (proj₁ (past op init rx₀))) ∧ Flat.spent (proj₁ (past op init rx₀))) ≡ false
            → rs₀ ≡ outRows op init rx₀
-             × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
+             × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rx₂
              × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
              × tot (proj₁ (past op init rx₀)) ≡ 0
   begun-at rx₀ {q} {b} {N} {rx₂} mx rs₀ L₀ eq c0 e₁ e₄ e1 h =
@@ -201,26 +200,26 @@ module CombShut (Φ : FlatCtx) where
         sp = trans (sym (cong (_∧ Flat.spent S) (dec-true (N ≟ᵖ N) refl))) (trans (cong (λ a → does (N ≟ᵖ a) ∧ Flat.spent S) atN) h)
         ext≡ = ∷-injectiveʳ (++-cancelˡ (outRows op init rx₀) _ _
                  (trans (cong (_++ _) (sym rs≡)) (trans eq (trans (rest-rows rx₀ mx)
-                   (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂) e1)))))
+                   (cong (λ l → outRows op init rx₀ ++ lay q 0 l ++ outRows op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rx₂) e1)))))
     in rs≡ , ext≡ , atN , sp , t0
 
   -- A RE-BEGIN THE SCAN SENDS AT EMPTY COUNTERS is the lone row of its
   -- source row's step, sent with its instant not over.
   Rebegun : List (Pos × Ev (IE B)) → Pos → List (Pos × Ev (IE B)) → Set
-  Rebegun rs₀ N ext = Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₀ → Σ Pos λ q → Σ Branch λ b → Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+  Rebegun rs₀ N ext = Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₀ → Σ Pos λ q → Σ Branch λ b → Σ (List (Pos × Ev (Maybe (Input B)))) λ rx₂ → Met M (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
               × rs₀ ≡ outRows op init rx₀
-              × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂
+              × ext ≡ outRows op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rx₂
               × N ≡ Flat.at (proj₁ (past op init rx₀)) × Flat.spent (proj₁ (past op init rx₀)) ≡ false
               × tot (proj₁ (past op init rx₀)) ≡ 0
 
   opaque
-    rebegun-view : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+    rebegun-view : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
                  → ∀ rs₀ L₀ {p′ ext ext′}
-                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+                 → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
                  → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
-                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
+                 → L₀ ++ (p′ , out begin) ∷ ext′ ≡ lay q 0 (proj₂ (begun b N (proj₁ (past op init rx₀))))
                  → (proj₂ (begun {B = B} b N (proj₁ (past op init rx₀))) ≡ [])
-                   ⊎ (proj₂ (begun {B = B} b N (proj₁ (past op init rx₀))) ≡ instEmit (mark begin) N ∷ []
+                   ⊎ (proj₂ (begun {B = B} b N (proj₁ (past op init rx₀))) ≡ begin ∷ []
                       × (does (N ≟ᵖ Flat.at (proj₁ (past op init rx₀))) ∧ Flat.spent (proj₁ (past op init rx₀))) ≡ false)
                  → Rebegun rs₀ N ext
     rebegun-view rx₀ {q} mx rs₀ L₀ eq c0 e₁ e₄ (inj₁ e0) = ⊥-elim (nonempty L₀ (trans e₄ (cong (lay q 0) e0)))
@@ -228,32 +227,32 @@ module CombShut (Φ : FlatCtx) where
 
     rebegun-sent : ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
                  → ∀ rs₀ L₀ {p′ N ext ext′}
-                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
+                 → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
                  → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
-                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
-                 → Sent x (instEmit (mark begin) N)
+                 → L₀ ++ (p′ , out begin) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+                 → Sent x begin
                  → Rebegun rs₀ N ext
     rebegun-sent rx₀ mx rs₀ L₀ {N = N} eq c0 e₁ e₄ (routed {b = b} _ refl) =
       rebegun-view rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (begun-view b N (proj₁ (past op init rx₀)))
 
     rebegun-laid : ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
                  → ∀ rs₀ L₀ {p′ N ext ext′}
-                 → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
+                 → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init (rx₀ ++ (q , out x) ∷ rx₂)
                  → cnt rs₀ ≡ (N , 0) → rs₀ ≡ outRows op init rx₀ ++ L₀
-                 → L₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
-                 → (Σ ℕ λ j′ → Σ (IE B) λ v → p′ ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × out (instEmit (mark begin) N) ≡ out v
+                 → L₀ ++ (p′ , out begin) ∷ ext′ ≡ lay q 0 (proj₂ (react op (past op init rx₀) x))
+                 → (Σ ℕ λ j′ → Σ (IE B) λ v → p′ ≡ q ⊕ (ix 1 ∷ ix j′ ∷ []) × out begin ≡ out v
                       × v ∈ proj₂ (react op (past op init rx₀) x))
                  → Rebegun rs₀ N ext
     rebegun-laid rx₀ {x = x} mx rs₀ L₀ eq c0 e₁ e₄ (_ , _ , _ , refl , vi) =
       rebegun-sent rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (react-sent op (past op init rx₀) x vi)
 
-    rebegun-cut : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
-                → cnt rs₀ ≡ (N , 0) → CutLay op init rx rs₀ p′ (out (instEmit (mark begin) N)) ext
+    rebegun-cut : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init rx
+                → cnt rs₀ ≡ (N , 0) → CutLay op init rx rs₀ p′ (out begin) ext
                 → Rebegun rs₀ N ext
     rebegun-cut mx rs₀ ext eq c0 (inj₁ (_ , _ , _ , _ , ()))
     rebegun-cut mx rs₀ {p′} ext eq c0 (inj₂ (rx₀ , q , x , rx₂ , L₀ , ext′ , refl , e₁ , e₄)) =
       rebegun-laid rx₀ mx rs₀ L₀ eq c0 e₁ e₄ (lay-in q 0 _ (subst ((p′ , _) ∈_) e₄ (∈-++⁺ʳ L₀ (here refl))))
 
-    rebegun : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
+    rebegun : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init rx
             → cnt rs₀ ≡ (N , 0) → Rebegun rs₀ N ext
     rebegun {rx} mx rs₀ ext eq c0 = rebegun-cut mx rs₀ ext eq c0 (cut-lay op init rx rs₀ ext eq)

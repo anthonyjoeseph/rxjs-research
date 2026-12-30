@@ -38,8 +38,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import denotation.Laws.Count using (em)
 open import simultaneous.SObs using (Flat; laneB; outerB; closeB; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.ScanCount using (rowKind; markAct; pstep; past-snoc)
 open import simultaneous.LaneCount using (kStart; kDone; kCut; kOther; module Count)
@@ -122,8 +121,8 @@ within-mono : ∀ {b s n S S′} → Within b s (n , S) → S ≤ S′ → Withi
 within-mono (within sp le nm) l = within sp (≤-trans le l) nm
 
 -- A begin starts its count afresh unless it is of the count's own name.
-begin-count : ∀ {A} (c : Routes) n₁ → (proj₁ c ≡ n₁ × count {A} c (instEmit (mark begin) n₁) ≡ (proj₁ c , suc (proj₂ c)))
-                                     ⊎ (¬ proj₁ c ≡ n₁ × count {A} c (instEmit (mark begin) n₁) ≡ (n₁ , 1))
+begin-count : ∀ {A} (c : Routes) n₁ → (proj₁ c ≡ n₁ × count {A} c begin ≡ (proj₁ c , suc (proj₂ c)))
+                                     ⊎ (¬ proj₁ c ≡ n₁ × count {A} c begin ≡ (n₁ , 1))
 begin-count (m , k) n₁ with n₁ ≟ᵖ m
 ... | yes refl = inj₁ (refl , refl)
 ... | no ne    = inj₂ ((λ e → ne (sym e)) , refl)
@@ -146,9 +145,9 @@ cut-mark _          completed  ()
 
 -- A CUT EMPTIES THE LANES COUNTER.
 cut-lanes : ∀ {B} op (o : Out B) x → rowKind markAct op x ≡ kCut → Flat.lanes (proj₁ (pstep op o x)) ≡ 0
-cut-lanes op (s , os) (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with cut-mark op m eq
+cut-lanes op (s , os) (k , out (just (inj₁ (b , begin)))) eq with cut-mark op m eq
 ... | refl , refl = n≤0⇒n≡0 (Same.lowL (cut-same (Flat.lanes s) n (record s { active = 0 ; lanes = 0 })))
-cut-lanes op o (k , out (just (inj₁ (b , instEmit (value _) _)))) ()
+cut-lanes op o (k , out (just (inj₁ (b , value _)))) ()
 cut-lanes op o (k , out (just (inj₂ _))) ()
 cut-lanes op o (k , out nothing) ()
 cut-lanes op o (k , end)   ()
@@ -234,7 +233,7 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
              (le-row : ∀ {q x v} → LE q x v → Σ Pos λ k → x ≡ (k , out (Tg laneB v)))
              (le-one : ∀ {q q′ x v v′} → LE q x v → LE q′ x v′ → q ≡ q′)
              (dn-le : ∀ {q x} → Dn q x → Σ _ λ kd → Σ _ λ n → LE q x (instEmit (mark (laneDone kd)) n))
-             (emit-live : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n} → LE q x (instEmit (mark begin) n) → AC.Live [] xs q)
+             (emit-live : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n} → LE q x begin → AC.Live [] xs q)
              (done-told : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q kd n c} → LE q x (instEmit (mark (laneDone kd)) n) → OC q xs c
                         → proj₂ c ≤ kd) where
 
@@ -338,17 +337,17 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
 
     module _ (xs : List Row) (k : Pos) (ys : List Row) (q₀ : Pos) (E : Ep xs) (i₀ : q₀ ∈ Ep.K E) where
 
-      begin-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB (instEmit (mark begin) n₁))) ∷ ys)
-                → LE q₀ (k , out (Tg laneB (instEmit (mark begin) n₁))) (instEmit (mark begin) n₁)
-                → Ep (xs ++ [ (k , out (Tg laneB (instEmit (mark begin) n₁))) ])
+      begin-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB begin)) ∷ ys)
+                → LE q₀ (k , out (Tg laneB begin)) begin
+                → Ep (xs ++ [ (k , out (Tg laneB begin)) ])
       begin-row n₁ eq le₀ = body (n₁ ≟ᵖ n)
         where
-          open LaneRow xs k (instEmit (mark begin) n₁) ys eq q₀ le₀ E i₀
+          open LaneRow xs k begin ys eq q₀ le₀ E i₀
 
           nk : rowKind markAct op x ≡ kCut → ⊥
           nk ()
 
-          nd : ∀ {kd n₂} → instEmit (mark begin) n₁ ≡ instEmit (mark (laneDone kd)) n₂ → ⊥
+          nd : ∀ {kd n₂} → begin ≡ instEmit (mark (laneDone kd)) n₂ → ⊥
           nd ()
 
           lv : AC.Live [] (xs ++ [ x ]) q₀
@@ -367,10 +366,10 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
 
               W′ = within-mono W₁ (begin-eq (sumK K e′) e₀ S (sum-set K (suc e₀) e u i₀))
 
-              f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁)) (e′ q₀)
-              f {c} _ (le , nmd , _) = subst (R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁))) (sym (set-self q₀ (suc e₀) e)) r′
+              f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n (xs ++ [ x ]) q₀ (count {B} c begin) (e′ q₀)
+              f {c} _ (le , nmd , _) = subst (R n (xs ++ [ x ]) q₀ (count {B} c begin)) (sym (set-self q₀ (suc e₀) e)) r′
                 where
-                  r′ : R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁)) (suc e₀)
+                  r′ : R n (xs ++ [ x ]) q₀ (count {B} c begin) (suc e₀)
                   r′ with begin-count {B} c n₁
                   ... | inj₁ (pc , ceq) = subst (λ c′ → R n (xs ++ [ x ]) q₀ c′ (suc e₀)) (sym ceq) (s≤s le , inj₂ (trans pc n₁≡n) , inj₂ lv)
                   ... | inj₂ (pc≢ , ceq) = subst (λ c′ → R n (xs ++ [ x ]) q₀ c′ (suc e₀)) (sym ceq)
@@ -390,10 +389,10 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
 
               W′ = within-mono W₁ (≤-reflexive (sym sum₁))
 
-              f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n₁ (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁)) (e′ q₀)
-              f {c} _ _ = subst (R n₁ (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁))) (sym (set-self q₀ 1 (λ _ → 0))) r′
+              f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n₁ (xs ++ [ x ]) q₀ (count {B} c begin) (e′ q₀)
+              f {c} _ _ = subst (R n₁ (xs ++ [ x ]) q₀ (count {B} c begin)) (sym (set-self q₀ 1 (λ _ → 0))) r′
                 where
-                  r′ : R n₁ (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark begin) n₁)) 1
+                  r′ : R n₁ (xs ++ [ x ]) q₀ (count {B} c begin) 1
                   r′ with begin-count {B} c n₁
                   ... | inj₁ (pc , ceq) = subst (λ c′ → R n₁ (xs ++ [ x ]) q₀ c′ 1) (sym ceq) (s≤s z≤n , inj₂ pc , inj₂ lv)
                   ... | inj₂ (_ , ceq)  = subst (λ c′ → R n₁ (xs ++ [ x ]) q₀ c′ 1) (sym ceq) (s≤s z≤n , inj₂ refl , inj₂ lv)
@@ -401,37 +400,37 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
               g : ∀ {q c} → ¬ q ≡ q₀ → R n xs q c (e q) → R n₁ (xs ++ [ x ]) q c (e′ q)
               g {q} {c} ne′ _ = subst (R n₁ (xs ++ [ x ]) q c) (sym (set-other 1 (λ _ → 0) ne′)) zero-R
 
-      stop-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB (instEmit (mark stop) n₁))) ∷ ys)
-               → LE q₀ (k , out (Tg laneB (instEmit (mark stop) n₁))) (instEmit (mark stop) n₁)
-               → Ep (xs ++ [ (k , out (Tg laneB (instEmit (mark stop) n₁))) ])
+      stop-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB begin)) ∷ ys)
+               → LE q₀ (k , out (Tg laneB begin)) begin
+               → Ep (xs ++ [ (k , out (Tg laneB begin)) ])
       stop-row n₁ eq le₀ = build n e′ (within-mono W₀ (stop-le (sumK K e′) e₀ S (sum-set K (e₀ ∸ 1) e u i₀))) f
                              (keep nk e′ refl (λ ne′ → set-other (e₀ ∸ 1) e ne′))
         where
-          open LaneRow xs k (instEmit (mark stop) n₁) ys eq q₀ le₀ E i₀
+          open LaneRow xs k begin ys eq q₀ le₀ E i₀
 
           nk : rowKind markAct op x ≡ kCut → ⊥
           nk ()
 
-          nd : ∀ {kd n₂} → instEmit (mark stop) n₁ ≡ instEmit (mark (laneDone kd)) n₂ → ⊥
+          nd : ∀ {kd n₂} → begin ≡ instEmit (mark (laneDone kd)) n₂ → ⊥
           nd ()
 
           e′ : Pos → ℕ
           e′ = set q₀ (e₀ ∸ 1) e
 
-          f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark stop) n₁)) (e′ q₀)
-          f {c} _ (le , nmd , lv′) = subst (R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark stop) n₁))) (sym (set-self q₀ (e₀ ∸ 1) e))
+          f : ∀ {c} → OC q₀ xs c → R n xs q₀ c e₀ → R n (xs ++ [ x ]) q₀ (count {B} c begin) (e′ q₀)
+          f {c} _ (le , nmd , lv′) = subst (R n (xs ++ [ x ]) q₀ (count {B} c begin)) (sym (set-self q₀ (e₀ ∸ 1) e))
             ( ∸-monoˡ-≤ 1 le
             , [ (λ z → inj₁ (cong (_∸ 1) z)) , inj₂ ]′ nmd
             , [ (λ z → inj₁ (cong (_∸ 1) z)) , (λ l → inj₂ (live₀ nk nd l)) ]′ lv′ )
 
-      over-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB (instEmit (mark over) n₁))) ∷ ys)
-               → LE q₀ (k , out (Tg laneB (instEmit (mark over) n₁))) (instEmit (mark over) n₁)
-               → Ep (xs ++ [ (k , out (Tg laneB (instEmit (mark over) n₁))) ])
+      over-row : ∀ n₁ (eq : rx ≡ xs ++ (k , out (Tg laneB begin)) ∷ ys)
+               → LE q₀ (k , out (Tg laneB begin)) begin
+               → Ep (xs ++ [ (k , out (Tg laneB begin)) ])
       over-row n₁ eq le₀ = build n e′ (within-mono W₀ z≤n)
-                             (λ {c} _ _ → subst (R n (xs ++ [ x ]) q₀ (count {B} c (instEmit (mark over) n₁))) (sym (set-self q₀ 0 e)) zero-R)
+                             (λ {c} _ _ → subst (R n (xs ++ [ x ]) q₀ (count {B} c begin)) (sym (set-self q₀ 0 e)) zero-R)
                              (keep nk e′ refl (λ ne′ → set-other 0 e ne′))
         where
-          open LaneRow xs k (instEmit (mark over) n₁) ys eq q₀ le₀ E i₀
+          open LaneRow xs k begin ys eq q₀ le₀ E i₀
 
           nk : rowKind markAct op x ≡ kCut → ⊥
           nk ()
@@ -494,12 +493,12 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
       -- A lane row, by its emit.
       lane-row : ∀ v (eq : rx ≡ xs ++ (k , out (Tg laneB v)) ∷ ys) → LE q₀ (k , out (Tg laneB v)) v
                → Ep (xs ++ [ (k , out (Tg laneB v)) ])
-      lane-row (instEmit (value w) n₁)        eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark begin) n₁)     eq le₀ = begin-row n₁ eq le₀
-      lane-row (instEmit (mark stop) n₁)      eq le₀ = stop-row n₁ eq le₀
-      lane-row (instEmit (mark over) n₁)      eq le₀ = over-row n₁ eq le₀
+      lane-row (value w)        eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin     eq le₀ = begin-row n₁ eq le₀
+      lane-row begin      eq le₀ = stop-row n₁ eq le₀
+      lane-row begin      eq le₀ = over-row n₁ eq le₀
       lane-row (instEmit (mark (laneDone kd)) n₁) eq le₀ = done-row kd n₁ eq le₀
-      lane-row (instEmit (mark outerOpen) n₁) eq le₀ with markAct op outerOpen in kx
+      lane-row begin eq le₀ with markAct op outerOpen in kx
       ... | kCut   = cut-row _ eq le₀ kx
       ... | kStart = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ c → kS (trans (sym kx) c))
         where kS : kStart ≡ kCut → ⊥
@@ -510,12 +509,12 @@ module Lanes {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
       ... | kOther = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ c → kO (trans (sym kx) c))
         where kO : kOther ≡ kCut → ⊥
               kO ()
-      lane-row (instEmit (mark outerClose) n₁) eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark laneStart) n₁)  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark burstEnd) n₁)   eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark outerDone) n₁)  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark subscribed) n₁) eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
-      lane-row (instEmit (mark completed) n₁)  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin   eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
+      lane-row begin  eq le₀ = idle-row _ eq le₀ (λ _ → refl) (λ ()) (λ ())
 
     ------------------------------------------------------------------------
     -- Any other row

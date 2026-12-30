@@ -60,16 +60,6 @@ open ConnBd using (echoB; keptB)
 ------------------------------------------------------------------------
 -- A reader
 
--- A reader's rows are its hot's, rejoined.
-cd-tr : ∀ {Γ} {X : Set} K n (i : X ∈ Γ) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-  → TR (listC K n (connected i) ρ p) k e ⇔ Rejoin p (Rows (lookup ρ i)) k e
-cd-tr {X = X} K n i {ρ} uρ p = go (listC-ok K n (connected i) uρ p)
-  where
-    go : Σ (Tb.Listed X) (λ x → listC K n (connected i) ρ p ≡ just x × Uncut x) → ∀ {k e} → TR (listC K n (connected i) ρ p) k e ⇔ Rejoin p (Rows (lookup ρ i)) k e
-    go (_ , eq , u) with trans (sym (connected-is K n i p)) eq
-    ... | refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-      where ex = rejoin-exact {l = lookup ρ i} {t = Rows (lookup ρ i)} (λ _ → record { sound = λ m → m ; complete = λ m → m }) p u
-
 ------------------------------------------------------------------------
 -- The annotation
 

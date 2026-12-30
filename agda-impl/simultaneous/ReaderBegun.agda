@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (DenEnv; enter; out; end; _≺_)
 open import denotation.Laws.Worlds using (GoodEnv; ok-step; ⊑-inside; W; InvAt; _⊑_; ⊑-≼; ⊑-snoc⁺; ⊑-trans)
 open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-≼-≺)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import simultaneous.Routed using (ExI; atI; pastI; nameOf)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.Relations using (Met)
@@ -214,11 +214,11 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env 
 
   -- A begin the reader copies from an annotated begin: the binder's first
   -- begin of the instant, copied, or the subscription's instant.
-  from : ∀ {q₁ r n y} → Ann b q₁ (out (r , just (instEmit (mark begin) n))) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ])
-       → T′ y (out (instEmit (mark begin) n)) → Nl.¬ ExI (p ∷ cs) y
+  from : ∀ {q₁ r n y} → Ann b q₁ (out (r , just begin)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ])
+       → T′ y (out begin) → Nl.¬ ExI (p ∷ cs) y
        → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
        → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant y ≡ instant yE → instant yE ≡ cascade tm ev′ l′
-       → Nl.¬ Nl.¬ Σ Pos λ w → T′ w (out (instEmit (mark begin) n)) × w ≼ y × w ≺ yE × instant w ≡ instant y
+       → Nl.¬ Nl.¬ Σ Pos λ w → T′ w (out begin) × w ≼ y × w ≺ yE × instant w ≡ instant y
   from {q₁} {_} {n} {y} aq pq yq x nx J wt {yE} aE iy iE k =
     EnvHeld.first eh i J aq (λ e → nx (pastI (ext qy e))) wt aE iq iE λ (wb , r′ , ab , wq , wE , iw) →
     [ (λ le → nx (atI (root-inst {y} {p} (trans (instant-⊑ qy) (trans (sym iw) (at-p wb le pq iw))))))
@@ -229,7 +229,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env 
       qy = ⊑-trans (⊑-snoc⁺ q₁) yq
       iq : instant q₁ ≡ instant yE
       iq = trans (sym (instant-⊑ qy)) iy
-      pick : ∀ {wb r′} → p ≺ wb → Ann b wb (out (r′ , just (instEmit (mark begin) n))) → wb ≼ q₁ → wb ≺ yE → instant wb ≡ instant q₁ → ⊥
+      pick : ∀ {wb r′} → p ≺ wb → Ann b wb (out (r′ , just begin)) → wb ≼ q₁ → wb ≺ yE → instant wb ≡ instant q₁ → ⊥
       pick {wb} pw ab wq wE iw with ≼-split {wb} {q₁} wq
       ... | inj₂ refl = k (y , x , ≼-refl {y} , past-sub qy (≺→≼ {q₁} {yE} wE) (off J wt aq aE (trans iq iE) wE) , refl)
       ... | inj₁ lt   =
@@ -240,7 +240,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env 
   -- A READER BEGINS NO INSTANT UNDER A LISTED POSITION: its begins are
   -- the binder's, copied or joined past the subscription, and a binder
   -- begins under none.
-  unlisted : ∀ {y n} → T′ y (out (instEmit (mark begin) n)) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
+  unlisted : ∀ {y n} → T′ y (out begin) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
   unlisted x {c} L cy with read-at b p x
   ... | q₁ , r , me , aq , pq , yq , how with ⊑-cmp c q₁ cy (⊑-trans (⊑-snoc⁺ q₁) yq)
   ...   | inj₂ qc = ≺-irrefl {p} (≺-≼-≺ {p} {q₁} {p} pq (≼-trans {q₁} {c} {p} (⊑-≼ qc) (listed-≼ eh fr L)))
@@ -296,7 +296,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
     joined : ∀ {q₁ r} me → Ann b q₁ (out (r , me)) → Rl y (q₁ ⊕ [ sub p ])
            → Derives (ashape (out (r , me))) (sh-mark begin (nameOf y))
     joined nothing                          aq yq = d-none λ ()
-    joined (just (instEmit (value _) _))    aq yq = d-value λ ()
+    joined (just (value _))    aq yq = d-value λ ()
     joined (just (instEmit (mark m′) n′))   aq yq with begin? m′
     ... | inj₂ nb   = d-mark nb (λ ()) (λ ())
     ... | inj₁ refl with ann-row b aq
@@ -385,7 +385,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : 
   read-own : ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → Covered b → Begun c
   read-own {c} ce pc rc cov k =
     join-begun b p ng ce pc rc cov shows λ (yb , x , yc , ry) →
-      k (yb , subst (λ n → T′ yb (out (instEmit (mark begin) n))) nm (to-rd b p ng x) , ≺-trans {yb} {c} {c ⊕ [ sub p ]} yc (≺-ext c []) , yc , ry)
+      k (yb , subst (λ n → T′ yb (out begin)) nm (to-rd b p ng x) , ≺-trans {yb} {c} {c ⊕ [ sub p ]} yc (≺-ext c []) , yc , ry)
     where
       nm : nameOf c ≡ nameOf (c ⊕ [ sub p ])
       nm = sym (nameOf-rl {c ⊕ [ sub p ]} {c} ([ sub p ] , refl))
@@ -395,7 +395,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : 
                                     , ≺-trans {Wv w} {c} {c ⊕ [ sub p ]} vc (≺-ext c []) , vc , trans (rl-root (wv w)) rw )
         where
           aw′ : Ann b w (out (r , just (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))))
-          aw′ = subst (λ n → Ann b w (out (r , just (instEmit (mark begin) n)))) nm aw
+          aw′ = subst (λ n → Ann b w (out (r , just begin))) nm aw
           vc = before w ce wc aw′
 
   -- Its own end keeps the begin it follows: the reader keeps its source's
@@ -480,7 +480,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : 
       wy = ⊑-trans {w} {c} {y} wc (⊑-trans {c} {c ⊕ [ sub p ]} {y} (⊑-snoc⁺ c) hz)
 
       xb : T′ (Wv ya) (out (instEmit (mark begin) (nameOf y)))
-      xb = subst (λ n → T′ (Wv ya) (out (instEmit (mark begin) n))) (sym (nameOf-rl {y} {w} wy))
+      xb = subst (λ n → T′ (Wv ya) (out begin)) (sym (nameOf-rl {y} {w} wy))
              (to-rd b p ng (Show.val-row b p ng pa aa))
 
       yc : ya ≺ c
@@ -545,7 +545,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : 
           wy = ⊑-trans {w} {c} {y} wc (⊑-trans {c} {c ⊕ [ sub p ]} {y} (⊑-snoc⁺ c) hz)
 
           aq′ : ∀ {q} → nameOf q ≡ nameOf w → Ann b ya (out (r , just (instEmit (mark begin) (nameOf q))))
-          aq′ nq = subst (λ n → Ann b ya (out (r , just (instEmit (mark begin) n)))) (sym nq) aa
+          aq′ nq = subst (λ n → Ann b ya (out (r , just begin))) (sym nq) aa
 
           th : ∀ {pr q} → Met (Src b) (pr L.++ [ (w , e₁) ]) → nameOf q ≡ nameOf w → q ≼ c → Through eh i ya q
           th {q = q} mtr nq qc {ya′} {a′} an f g =

@@ -33,7 +33,7 @@ open import simultaneous.SObs using (module Elaborate; Flat; isZero; laneB)
 open import Data.Nat.Properties using (m+n≡0⇒n≡0)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (_∧_)
-open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; burstEnd)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Routed using (Ex; Sync; nameOf)
@@ -205,7 +205,7 @@ module Queued (Φ : FlatCtx) where
       dones : ∀ a {k b kd n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark (laneDone kd)) n))) ∷ c
             → let S = proj₁ (past op (react op (past op init r₁) xd) a) in
               ¬ Flat.queue S ≡ 0 ⊎ (Flat.finished S ≡ true × Flat.active S ℕ.∸ 1 ≡ 0)
-      bursts : ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark burstEnd) n))) ∷ c
+      bursts : ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b begin)) ∷ c
              → Flat.dead (proj₁ (past op (react op (past op init r₁) xd) a)) ≡ true
 
   -- The scan past the base's `laneDone`.
@@ -505,7 +505,7 @@ module Queued (Φ : FlatCtx) where
     bd : op ≡ mergeᶠ (just (proj₁ (CH.bounded op x₁ l₁ nq₁)))
     bd = proj₂ (CH.bounded op x₁ l₁ nq₁)
 
-    ro : Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a₁) n)) × q₁ ≡ ro-at r
+    ro : Σ Pos λ r → Σ _ λ n → σ₁ r (out (value a₁)) × q₁ ≡ ro-at r
     ro = ro-row x₁
 
     -- The first lane's value comes before the base's `laneDone`.
@@ -518,7 +518,7 @@ module Queued (Φ : FlatCtx) where
     -- The first lane starts past the base's end, so after its `laneDone`.
     late : ∀ {x} → x ∈ r₁ → LaneMark laneStart q₁ x → ⊥
     late i (a′ , ys , n , xo′ , refl , l′) =
-      let l″ = subst (λ b → RV.Lane op q₁ b ys (out (instEmit (mark laneStart) n))) (sym (ro-func x₁ xo′)) l′
+      let l″ = subst (λ b → RV.Lane op q₁ b ys (out begin)) (sym (ro-func x₁ xo′)) l′
           rw = CH.sub-row op x₁ l₁ l″
           sy : (c₀ ⊕ [ ix 1 ]) ≺ ys
           sy = subst (_≺ ys) sub₁ (world-after (InvAt.world (CH.sub-inv op x₁ l₁) rw) (InvAt.real (CH.sub-inv op x₁ l₁) rw))
@@ -692,7 +692,7 @@ module Queued (Φ : FlatCtx) where
         in inj₁ (subst (λ S → ¬ Flat.queue (proj₁ S) ≡ 0) past≡ (Waits.waiting (r₁ ++ (d , out xd) ∷ a) mt″ xo′ lc ld yc refl nx))
 
   -- A LANE'S `burstEnd` LIES BEFORE ITS `laneDone`: its take keeps it.
-  burst-first : ∀ {q a yb yd n kd n′} (xo : RO q (out a)) → RV.Lane op q a yb (out (instEmit (mark burstEnd) n))
+  burst-first : ∀ {q a yb yd n kd n′} (xo : RO q (out a)) → RV.Lane op q a yb (out begin)
               → RV.Lane op q a yd (out (instEmit (mark (laneDone kd)) n′)) → yd ≺ yb → ⊥
   burst-first {yb = yb} {yd} xo lb ld lt =
     [ (λ e → ≺-irrefl {yb} (subst (_≺ yb) (sym e) lt))
@@ -711,8 +711,8 @@ module Queued (Φ : FlatCtx) where
   -- `burstEnd`; the queued lane's burst holds its row; and a lane
   -- subscribed under the queued lane's end lies past that row.
   burst-none : ∀ rx₁ (T : Target rx₁) r₁ {d xd} r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ → Base (Target.sb T) d xd
-             → ∀ {q a y n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark burstEnd) n))
-             → (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark burstEnd) n))) ∈ r₂ → ⊥
+             → ∀ {q a y n} → RO q (out a) → RV.Lane op q a y (out begin)
+             → (y ⊕ [ sub LS.J ] , out (Ln begin)) ∈ r₂ → ⊥
   burst-none rx₁ T r₁ {d} {xd} r₂ refl B₀ {q} {a} {y} {n} xo lb i =
     [ (λ (eq , ea) → base-burst eq ea xo lb) , beyond ]′
       (CH.under-ended op bd (CH.Base.x₀ Bs) (CH.Base.l₀ Bs) xo lb (λ ()) AB.ww (past-base rx₁ T r₁ r₂ refl B₀ (proj₁ order) (proj₂ order)))
@@ -732,7 +732,7 @@ module Queued (Φ : FlatCtx) where
       order = run-btw r₁ r₂ (subst (Met M) (++-assoc r₁ ((d , out xd) ∷ r₂) ((z , out (Ln v)) ∷ rx₂)) mt) i
 
       base-burst : ∀ {q′ a′} → q′ ≡ CH.Base.q₀ Bs → a′ ≡ CH.Base.a₀ Bs → (xo′ : RO q′ (out a′))
-                 → RV.Lane op q′ a′ y (out (instEmit (mark burstEnd) n)) → ⊥
+                 → RV.Lane op q′ a′ y (out begin) → ⊥
       base-burst refl refl xo′ lb′ =
         [ (λ e → ≺-irrefl {d} (subst (d ≺_) (trans (cong J e) (sym (Base.at₀ B₀))) (proj₁ order)))
         , (λ (lt , nl) → ≺-irrefl {d} (≺-trans {d} {J y} {d} (proj₁ order)
@@ -745,7 +745,7 @@ module Queued (Φ : FlatCtx) where
         burst-first x′ lb (proj₁ (proj₂ (proj₂ (proj₂ (lane-end-done x′ le)))))
           (≺-≼-≺ {proj₁ (lane-end-done x′ le)} {c′} {y} (proj₂ (proj₂ (proj₂ (proj₂ (lane-end-done x′ le))))) (lane-burst-own x′ le tt syn lb))
 
-      queued : ∀ {q′ a′} → q′ ≡ Target.Q T → a′ ≡ Target.a T → RV.Lane op q′ a′ y (out (instEmit (mark burstEnd) n)) → ⊥
+      queued : ∀ {q′ a′} → q′ ≡ Target.Q T → a′ ≡ Target.a T → RV.Lane op q′ a′ y (out begin) → ⊥
       queued refl refl lb′ =
         [ (λ yt → ≺-irrefl {J y} (≺-trans {J y} {z} {J y} (proj₂ order)
                     (snoc-lead (sub LS.J) yt (⊑-refl y) (row-flat (Target.xo T) (Target.l T) lb′ yt))))
@@ -761,7 +761,7 @@ module Queued (Φ : FlatCtx) where
 
   -- NO BURST'S END IS READ PAST THE BASE.
   hand-bursts : ∀ rx₁ (T : Target rx₁) r₁ {d xd} r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ → Base (Target.sb T) d xd
-              → ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark burstEnd) n))) ∷ c
+              → ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b begin)) ∷ c
               → Flat.dead (After r₁ xd a) ≡ true
   hand-bursts rx₁ T r₁ r₂ sp B₀ a {k} {b} {n} c eq =
     ⊥-elim (bursts-at rx₁ T r₁ r₂ sp B₀ a c eq
@@ -770,8 +770,8 @@ module Queued (Φ : FlatCtx) where
         (λ ()) (λ ()) (λ ()) (λ ())))
     where
       bursts-at : ∀ rx₁ (T : Target rx₁) r₁ {d xd} r₂ → rx₁ ≡ r₁ ++ (d , out xd) ∷ r₂ → Base (Target.sb T) d xd
-                → ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b (instEmit (mark burstEnd) n))) ∷ c
-                → Σ Pos (λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out (instEmit (mark burstEnd) n))) → ⊥
+                → ∀ a {k b n} c → r₂ ≡ a ++ (k , out (Tg b begin)) ∷ c
+                → Σ Pos (λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out begin)) → ⊥
       bursts-at rx₁ T r₁ r₂ sp B₀ a c eq (y , refl , refl , σb) =
         burst-none rx₁ T r₁ r₂ sp B₀ (proj₁ (proj₂ (proj₂ (σ₃-lane σb)))) (proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (σ₃-lane σb))))))
           (subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))

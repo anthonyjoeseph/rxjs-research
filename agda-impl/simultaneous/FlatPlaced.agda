@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (Hots; Ok; W; step; here; ⊑-cmp; ⊑-
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.SObs using (module Elaborate; outerB; laneB; closeB)
 open Elaborate {C = Timeline} ending using (IE; Input; react; combined; Routes; going; fed; closer; Out)
-open import simultaneous.InstEmit using (instEmit; value; mark; laneDone)
+open import simultaneous.InstEmit using (instEmit; value; begin; laneDone)
 open import simultaneous.Routed using (Placed; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; passed)
 open import simultaneous.HeldComb using (ev; init)
@@ -118,12 +118,12 @@ module ScanSent {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) wh
 -- THE SCAN'S ROWS, over any source: each value one lane below a branch
 -- value's row, each end the source's or a lane's past it.
 module ScanPlaced {B : Set} (op : FlatOp) (d : Den (Maybe (Input B))) (P : Pos) (F : Pos → Set)
-                  (fv : ∀ {q b v n} → enter d P q (out (just (inj₁ (b , instEmit (value v) n)))) → ∀ zs → F (q ⊕ zs))
+                  (fv : ∀ {q b v n} → enter d P q (out (just (inj₁ (b , value v)))) → ∀ zs → F (q ⊕ zs))
                   (fe : ∀ {k} → enter d P k end → F k)
                   (fl : ∀ {q a} → enter d P q (out a) → Ended (enter d P) ((q ⊕ [ ix 1 ]) ⊕ [ last ]) → ⊥) where
   open ScanSent op d P
 
-  value-at : ∀ {y v n} → Σ Pos (λ q → Σ (Maybe (Input B)) λ x → enter d P q (out x) × Sent x (instEmit (value v) n)
+  value-at : ∀ {y v n} → Σ Pos (λ q → Σ (Maybe (Input B)) λ x → enter d P q (out x) × Sent x (value v)
                                      × Σ ℕ λ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ]) → F y
   value-at {v = v} {n} (q , _ , dq , passed refl , j , refl) =
     subst F (sym (⊕-assoc q [ ix 1 ] [ ix j ])) (fv dq (ix 1 ∷ ix j ∷ []))
@@ -174,7 +174,7 @@ module FlatPlaced (Φ : FlatCtx) where
   deep₂ (r , _) = closer-good m σ₁ env₀ L₁ Deep deep-ext (λ y → deep₁ y s-end) (p₀ ⊕ [ ix 1 ]) (deep-snoc (deep-snoc deep-c)) r
 
   -- A branch's value: only the real flatMap's, one join below its row.
-  fv : ∀ {q b v n} → M q (out (just (inj₁ (b , instEmit (value v) n)))) → Deep q
+  fv : ∀ {q b v n} → M q (out (just (inj₁ (b , value v)))) → Deep q
   fv {b = outerB} x with outer-sent x
   ... | _ , _ , _ , _ , o , _ = ⊥-elim (open-value o)
   fv {b = laneB} x with lane-sent x

@@ -44,7 +44,7 @@ open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv; connected-is)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.ListTR using (tr-at)
 open import denotation.Up using (up; up-⊕)
@@ -98,7 +98,7 @@ module ReaderTab {Γ A} n (s : Obs Timeline Γ A)
 
   -- The source's record and its two tables.
   R₀ : Rel Sp₀ (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
-           (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
+           (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
            (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
   R₀ = Out.rel Rs
 

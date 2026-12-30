@@ -40,7 +40,7 @@ open import simultaneous.DenRows using (conn-out; merge-out; map-out′; scan-ou
 open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (tell-undone; tell-back)
 open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; begin; burstEnd)
+open import simultaneous.InstEmit using (instEmit; begin; laneStart; laneDone; burstEnd)
 open import simultaneous.LaneLayers using (Under; map-few; bd-lane-past; conn-few; few-row; few-tr; join-few; join-past; of-after;
   one-rows; scan-few; starts-after; take-few; under-ext; under-last; under-refl; under-trans;
   under-≺; under-⊕)
@@ -76,8 +76,8 @@ record LanePieces (B : Set) : Set₁ where
     -- nor does its share.
     sh-b   : ∀ h p {y a} → enter (SH burstPart h) p y (out a) → ⊥
     -- The burst part's first piece shows no `laneStart`, nor the lane part's third.
-    pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
-    pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out (instEmit (mark laneStart) n)) → ⊥
+    pc0-b  : ∀ h h′ s {y n} → enter (PC burstPart 0 h h′) s y (out begin) → ⊥
+    pc2-l  : ∀ h h′ s {y n} → enter (PC lanePart 2 h h′) s y (out begin) → ⊥
     -- Either part's first piece's rows are its mark and its end, the lane
     -- part's mark its `laneStart`.
     pc0-rows : ∀ k h h′ s {y e} → enter (PC k 0 h h′) s y e → y ≡ s ⊕ [ ix 0 ] ⊎ y ≡ s ⊕ [ last ]
@@ -253,12 +253,12 @@ module Core {B : Set} (Π : LanePieces B) where
 
     -- What shows `laneStart` in the frame is the lane part's first piece's
     -- mark, when the share shows none.
-    fr-start : ∀ {y n} → enter (Fr k h h′) P y (out (instEmit (mark laneStart) n)) → (∀ {p y n} → enter h′ p y (out (instEmit (mark laneStart) n)) → ⊥)
+    fr-start : ∀ {y n} → enter (Fr k h h′) P y (out begin) → (∀ {p y n} → enter h′ p y (out begin) → ⊥)
              → k ≡ lanePart × y ≡ V₀
     fr-start r hn with bounded-out 1 f (Op.of (0 ∷ 1 ∷ 2 ∷ [])) P r
     ... | q , j , i , s , oq , sb , (l , _) = go k refl oq sb l
       where
-        go : ∀ k′ → k′ ≡ k → ∀ {q j i s y n} → O q (out j) → Bd.Sub i q s j → enter (f j) s y (out (instEmit (mark laneStart) n)) → k ≡ lanePart × y ≡ V₀
+        go : ∀ k′ → k′ ≡ k → ∀ {q j i s y n} → O q (out j) → Bd.Sub i q s j → enter (f j) s y (out begin) → k ≡ lanePart × y ≡ V₀
         go lanePart refl (at-out , _) (nth , st) l with nth-zero nth
         ... | refl with starts-0 st
         ...   | refl with pc0-at k h h′ S₀ l
@@ -314,7 +314,7 @@ module Core {B : Set} (Π : LanePieces B) where
 
   -- What a part's connect shows as `laneStart` is the lane part's frame's
   -- first mark, when its share shows none.
-  down-start : ∀ k P {y n} → enter (Sv k) P y (out (instEmit (mark laneStart) n)) → (∀ {p y n} → enter (H₂ P k) p y (out (instEmit (mark laneStart) n)) → ⊥)
+  down-start : ∀ k P {y n} → enter (Sv k) P y (out begin) → (∀ {p y n} → enter (H₂ P k) p y (out begin) → ⊥)
              → k ≡ lanePart × y ≡ Frame.V₀ k (H₁ P) (H₂ P k) (Bp P)
   down-start k P svr hn =
     let (st , a₀ , _ , fa , ea) = ct-read k P svr
@@ -331,8 +331,8 @@ module Core {B : Set} (Π : LanePieces B) where
          nl nb
          (λ { refl r → sh-b (H₁ P) _ (proj₁ (proj₁ (proj₂ (hot-out r)))) })
 
-  h₂-no : ∀ P k → (∀ {y n} → enter (SH k (H₁ P)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
-        → ∀ {p y n} → enter (H₂ P k) p y (out (instEmit (mark laneStart) n)) → ⊥
+  h₂-no : ∀ P k → (∀ {y n} → enter (SH k (H₁ P)) ((P ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out begin) → ⊥)
+        → ∀ {p y n} → enter (H₂ P k) p y (out begin) → ⊥
   h₂-no P k hn r = hn (proj₁ (proj₁ (proj₂ (hot-out r))))
 
   -- Where a lane shows its `laneStart`.
@@ -341,12 +341,12 @@ module Core {B : Set} (Π : LanePieces B) where
 
   -- A LANE SHOWS `laneStart` AT ONE PLACE, when its lane part's share shows
   -- none.
-  start-at : ∀ s → (∀ {y n} → enter (SH lanePart (H₁ (laneAt s))) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
-           → ∀ {y n} → enter LaneD s y (out (instEmit (mark laneStart) n)) → y ≡ startAt s
+  start-at : ∀ s → (∀ {y n} → enter (SH lanePart (H₁ (laneAt s))) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out begin) → ⊥)
+           → ∀ {y n} → enter LaneD s y (out begin) → y ≡ startAt s
   start-at s hn (TakeWhile.pass r _ _ , _) = part (merge-out Sv (Op.of (lanePart ∷ burstPart ∷ [])) s r)
     where
       part : ∀ {y n} → (Σ Pos λ kq → Σ Part λ k → enter (Op.of (lanePart ∷ burstPart ∷ [])) s kq (out k)
-               × enter (Sv k) (kq ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) × (kq ⊕ [ ix 1 ]) ≺ y) → y ≡ startAt s
+               × enter (Sv k) (kq ⊕ [ ix 1 ]) y (out begin) × (kq ⊕ [ ix 1 ]) ≺ y) → y ≡ startAt s
       part (_ , _ , (at-out , _) , svr , _) = proj₂ (down-start lanePart (laneAt s) svr (h₂-no (laneAt s) lanePart hn))
       part (_ , _ , (on-out at-out , _) , svr , _) = ⊥-elim (burst≢lane (proj₁ (down-start burstPart _ svr (h₂-no _ burstPart (sh-b _ _)))))
       part (_ , _ , (on-out (on-out ()) , _) , _ , _)
@@ -606,13 +606,13 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
       emp (just _) (() , _)
   ... | _ , _ , _ , _ , (on-out (on-out ()) , _) , _ , _
 
-  pc0-b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
+  pc0-b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s y (out begin) → ⊥
   pc0-b nothing  h h′ s (r , _) with of-one s _ r
   ... | _ , ()
   pc0-b (just _) h h′ s (r , _) with of-one s _ r
   ... | _ , ()
 
-  pc2-l : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark laneStart) n)) → ⊥
+  pc2-l : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out begin) → ⊥
   pc2-l nothing  h h′ s (r , _) with of-one s _ r
   ... | _ , ()
   pc2-l (just _) h h′ s (r , _) with of-one s _ r
@@ -692,10 +692,10 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
 
   -- A LANE SHOWS `laneStart` AT ONE PLACE, when its lane part's share shows
   -- none.
-  lane-start-at : ∀ m s → (∀ {y n} → enter (ev m (Sh lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark laneStart) n)) → ⊥)
-                → ∀ {y n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out (instEmit (mark laneStart) n)) → y ≡ C.startAt m s
-  lane-start-at nothing  s hn {y} {n} r = C.start-at nothing s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq nothing) r)
-  lane-start-at (just k) s hn {y} {n} r = C.start-at (just k) s hn (subst (λ d → enter d s y (out (instEmit (mark laneStart) n))) (lane-eq (just k)) r)
+  lane-start-at : ∀ m s → (∀ {y n} → enter (ev m (Sh lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out begin) → ⊥)
+                → ∀ {y n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y (out begin) → y ≡ C.startAt m s
+  lane-start-at nothing  s hn {y} {n} r = C.start-at nothing s hn (subst (λ d → enter d s y (out begin)) (lane-eq nothing) r)
+  lane-start-at (just k) s hn {y} {n} r = C.start-at (just k) s hn (subst (λ d → enter d s y (out begin)) (lane-eq (just k)) r)
 
   -- A LANE SHOWS ITS `laneStart`, below its subscription's first child.
   lane-start-row : ∀ m s → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s (C.startAt m s) (out (marked laneStart)) × Under (s ⊕ [ ix 0 ]) (C.startAt m s)

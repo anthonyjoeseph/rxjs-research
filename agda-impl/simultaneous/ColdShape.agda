@@ -41,7 +41,7 @@ open import denotation.Laws.Truth using (instant-⊑)
 open import denotation.Simultaneity using (same-timer)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; value; over)
 open import simultaneous.Routed using (nm)
 open import simultaneous.Instants using (below; ≺-instant; instant-≺; past-tick)
 open import simultaneous.CombSent using (assoc³)
@@ -68,7 +68,7 @@ lead-⊑ : ∀ {p y} → Lead p y → p ⊑ y
 lead-⊑ {p} (_ , _ , u) = ⊑-trans (⊑-snoc⁺ p) u
 
 data ColdRow {A : Set} (p : Pos) : Pos → Ev (IE A) → Set where
-  now-value  : ∀ {l} → Plain l → ∀ zs {a} → ColdRow p (p ⊕ (l ∷ zs)) (out (instEmit (value a) root))
+  now-value  : ∀ {l} → Plain l → ∀ zs {a} → ColdRow p (p ⊕ (l ∷ zs)) (out (value a))
   now-end    : ∀ {l} → Plain l → ∀ zs → ColdRow p (p ⊕ (l ∷ zs)) end
   step-begin : ∀ {t e l} → Fresh p (cascade t e l) → ColdRow p (cascade t e l ∙ (ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ []))
                                      (out (instEmit (mark begin) (nm (cascade t e l ∙ []))))
@@ -147,14 +147,14 @@ start-be s (at (suc t) le b) x      x′     = frames-be {t = 1} (tickᵖ s) (s 
 -- What a render shows
 
 data VRow {A : Set} (a : A) (s : Pos) : Pos → IE A → Set where
-  v-begin : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 0 ∷ [])) (instEmit (mark begin) s)
-  v-value : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])) (instEmit (value a) s)
-  v-over  : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 2 ∷ [])) (instEmit (mark over) s)
+  v-begin : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 0 ∷ [])) begin
+  v-value : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])) (value a)
+  v-over  : VRow a s (s ⊕ (ix 0 ∷ ix 1 ∷ ix 2 ∷ [])) begin
 
 ROut : ∀ {A} → Bool × Tag A → Pos → Pos → IE A → Set
-ROut (false , val a) s y v = y ≡ s ⊕ [ ix 0 ] × v ≡ instEmit (value a) root
+ROut (false , val a) s y v = y ≡ s ⊕ [ ix 0 ] × v ≡ value a
 ROut (true  , val a) s y v = VRow a s y v
-ROut (true  , cdone) s y v = y ≡ s ⊕ [ ix 0 ] × v ≡ instEmit (mark begin) s
+ROut (true  , cdone) s y v = y ≡ s ⊕ [ ix 0 ] × v ≡ begin
 ROut _               s y v = ⊥
 
 IsVal : ∀ {A} → Tag A → Set
@@ -188,7 +188,7 @@ record ColdParts (A : Set) : Set₁ where
     fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e
     fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e
     r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y
-    r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → CF.Late x
+    r-begin  : ∀ x s {y n} → enter (R x) s y (out begin) → CF.Late x
     lf-row   : ∀ s {y e} → enter (Fc true) s y e → Leaf s y e
     lf-val   : ∀ s {y v} → enter (Fc true) s y (out v) → IsVal v
     lf-uniq  : ∀ s {c c′} → enter (Fc true) s c end → enter (Fc true) s c′ end → c ≡ c′
@@ -460,8 +460,8 @@ module Shape {A : Set} (Π : ColdParts A) where
     ------------------------------------------------------------------------
     -- The renders
 
-    now-v : ∀ {y} {a : A} → Lead p y → ColdRow p y (out (instEmit (value a) root))
-    now-v {a = a} (l , pl , zs , refl) = subst (λ y → ColdRow p y (out (instEmit (value a) root))) (sym (⊕-assoc p [ l ] zs)) (now-value pl zs)
+    now-v : ∀ {y} {a : A} → Lead p y → ColdRow p y (out (value a))
+    now-v {a = a} (l , pl , zs , refl) = subst (λ y → ColdRow p y (out (value a))) (sym (⊕-assoc p [ l ] zs)) (now-value pl zs)
 
     now-e : ∀ {y} → Lead p y → ColdRow {A} p y end
     now-e (l , pl , zs , refl) = subst (λ y → ColdRow {A} p y end) (sym (⊕-assoc p [ l ] zs)) (now-end pl zs)
@@ -583,22 +583,22 @@ be-map c s (map-skip (x , _) , _) (map-end (x′ , _) , _) = start-be s (timelin
 be-map c s (map-pin (x , _) , _)  _                       = ⊥-elim (ine-pin x)
 be-map c s (map-end (x , _) , _)  (map-end (x′ , _) , _) = start-be s (timelineAt c s) x x′
 
-three-out : ∀ {X : Set} s (a : X) {y v} → InE (ofᴱ ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (instEmit (mark begin) s ∷ instEmit (value a) s ∷ instEmit (mark over) s ∷ [])) y (out v)
+three-out : ∀ {X : Set} s (a : X) {y v} → InE (ofᴱ ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (begin ∷ value a ∷ begin ∷ [])) y (out v)
           → VRow a s y v
-three-out s a at-out                   = subst (λ y → VRow a s y (instEmit (mark begin) s)) (sym (assoc³ s (ix 0) (ix 1) (ix 0))) v-begin
-three-out s a (on-out at-out)          = subst (λ y → VRow a s y (instEmit (value a) s)) (sym (assoc³ s (ix 0) (ix 1) (ix 1))) v-value
-three-out s a (on-out (on-out at-out)) = subst (λ y → VRow a s y (instEmit (mark over) s)) (sym (assoc³ s (ix 0) (ix 1) (ix 2))) v-over
+three-out s a at-out                   = subst (λ y → VRow a s y begin) (sym (assoc³ s (ix 0) (ix 1) (ix 0))) v-begin
+three-out s a (on-out at-out)          = subst (λ y → VRow a s y (value a)) (sym (assoc³ s (ix 0) (ix 1) (ix 1))) v-value
+three-out s a (on-out (on-out at-out)) = subst (λ y → VRow a s y begin) (sym (assoc³ s (ix 0) (ix 1) (ix 2))) v-over
 three-out s a (on-out (on-out (on-out ())))
 
 rv-out : ∀ {X : Set} (a : X) s {y v}
-       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s y (out v)
+       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s y (out v)
        → VRow a s y v
 rv-out a s (Joining.lane (at-out , _) _ ((l , _) , _) _ _ , _) = three-out s a l
 rv-out a s (Joining.lane (on-out (on-skip ()) , _) _ _ _ _ , _)
 rv-out a s (Joining.run () _ , _)
 
 cd-out : ∀ {X : Set} s {y v} → enter (Op.map (λ n → instEmit {A = X} (mark begin) n) (Op.cold Mint)) s y (out v)
-       → y ≡ s ⊕ [ ix 0 ] × v ≡ instEmit (mark begin) s
+       → y ≡ s ⊕ [ ix 0 ] × v ≡ begin
 cd-out s (map-out (at-out , _) , _)              = refl , refl
 cd-out s (map-out (on-out (on-skip ()) , _) , _)
 

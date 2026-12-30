@@ -29,7 +29,7 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-irrefl; ≺-trans; ≼-o
 open import denotation.Laws.Worlds using (Lawful; _⊑_; ⊑-≼; ⊑-snoc⁺; ⊑-trans; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Count using (child)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; value; begin; valuesOf)
 
 -- Past `v`, a position it does not lead lies past all of `v`'s extensions.
 child* : ∀ {v q} ys → v ≺ q → v ⊑ q ⊎ (v ⊕ ys) ≺ q
@@ -83,9 +83,9 @@ module _ {N A : Set} (t : EmissionSet (InstEmit N A)) (Lt : Lawful t) (p : Pos) 
 
     -- A lane's rows: its value, then its end.
     of1 : ∀ (x : InstEmit N A) s {k e} → InE (ofᴱ s 0 (valuesOf x)) k e → k ≡ s ⊕ [ ix 0 ] ⊎ k ≡ s ⊕ [ last ]
-    of1 (instEmit (value _) _) s at-out          = inj₁ refl
-    of1 (instEmit (value _) _) s (on-out at-end) = inj₂ refl
-    of1 (instEmit (mark _) _)  s at-end          = inj₂ refl
+    of1 (value _) s at-out          = inj₁ refl
+    of1 (value _) s (on-out at-end) = inj₂ refl
+    of1 begin  s at-end          = inj₂ refl
 
   -- A VALUE THE READING SHOWS PRECEDES ITS END, where every hot value row
   -- precedes every hot end.
@@ -215,8 +215,8 @@ module _ {N A : Set} (t : EmissionSet (InstEmit N A)) (Lt : Lawful t) (p : Pos) 
 
       -- Each lane of a value read before `c`'s has ended by `c`'s reading.
       lane-end : ∀ (x′ : InstEmit N A) s → InE (ofᴱ s 0 (valuesOf x′)) (s ⊕ [ last ]) end
-      lane-end (instEmit (value _) _) s = on-out at-end
-      lane-end (instEmit (mark _) _)  s = at-end
+      lane-end (value _) s = on-out at-end
+      lane-end begin  s = at-end
 
       lanes-ended : ∀ {q x′} → O q (out x′) → q ≺ K → Ended (LaneOf f q x′) K
       lanes-ended {x′ = x′} oq lt with orow-out oq
@@ -230,7 +230,7 @@ module _ {N A : Set} (t : EmissionSet (InstEmit N A)) (Lt : Lawful t) (p : Pos) 
               (≺-ext c []))
 
     -- THE READING SHOWS `c`'s VALUE AT `W`.
-    vals-at : ∀ {a n} → e₀ ≡ out (instEmit (value a) n) → enter (Op.flatMap (mergeᶠ nothing) f (hot t)) p W (out a)
+    vals-at : ∀ {a n} → e₀ ≡ out (value a) → enter (Op.flatMap (mergeᶠ nothing) f (hot t)) p W (out a)
     vals-at {a} eq = MJ.lane (hrow eq) tt ((at-out , of-reach S 0 (a ∷ []) {S ⊕ [ ix 0 ]} {out a}) , ≺-ext S []) (λ ()) tt
                    , rows (c ∷ ks) , λ r lt _ → jbefore cW r lt
 

@@ -23,8 +23,7 @@ open import Relation.Nullary using (does)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; isZero; module Elaborate)
 open import simultaneous.FlatDrop using (NoBegin; NoBegins)
 open import simultaneous.FlatLanes using (bump-sp; ∧-t)
@@ -79,8 +78,8 @@ mark-quiet op b completed     n s nb = refl , λ e → e
 
 -- A STEP SENDING NO BEGIN IS CALM.
 react-quiet : ∀ {B} op (o : Out B) x → NoBegin (proj₂ (react op o x)) → Calm (proj₁ o) (proj₁ (react op o x))
-react-quiet op o (just (inj₁ (b , instEmit (value v) n))) nb = refl , λ e → e
-react-quiet op o (just (inj₁ (b , instEmit (mark m) n)))  nb = mark-quiet op b m n (proj₁ o) nb
+react-quiet op o (just (inj₁ (b , value v))) nb = refl , λ e → e
+react-quiet op o (just (inj₁ (b , begin)))  nb = mark-quiet op b m n (proj₁ o) nb
 react-quiet {B} op o (just (inj₂ (i , r)))                nb =
   keeps-calm (unpark-keeps {B} root (record (proj₁ o) { live = setAt i r (Flat.live (proj₁ o)) }))
 react-quiet op o nothing                                  nb = refl , λ e → e
@@ -99,7 +98,7 @@ run-quiet op o ((q , pin _) ∷ rx)  nb = run-quiet op o rx nb
 -- READS NO BEGIN OF THE INSTANT.
 nb-begin : ∀ {B} op (o : Out B) rx {k b N} → Flat.at (proj₁ o) ≡ N → NoBegins (outRows op o rx)
          → Flat.spent (proj₁ (past op o rx)) ≡ false → (∀ {c} → (c , end) ∈ rx → ⊥)
-         → (k , out (just (inj₁ (b , instEmit (mark begin) N)))) ∈ rx → ⊥
+         → (k , out (just (inj₁ (b , begin)))) ∈ rx → ⊥
 nb-begin op o ((q , out x) ∷ rx) {b = b} {N} at nb sp ne (here refl) = t≢f (trans (sym (proj₂ calm spent₁)) sp)
   where
     bs = begun-sent b N (proj₁ o) (lay-nb⁻ q 0 _ (λ i → nb (∈-++⁺ˡ i)))

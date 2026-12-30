@@ -37,8 +37,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
 open import simultaneous.SObs using (Flat; Branch; laneB; outerB; closeB; isZero; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.HeldComb using (past; init; begin-name)
 open import simultaneous.ScanCount using (markAct; pstep; past-snoc)
 open import simultaneous.LaneCount using (kStart; kDone; kCut; kOther)
@@ -217,27 +216,27 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
               (lane-of : ∀ xs k v ys → rx ≡ xs ++ (k , out (Tg laneB v)) ∷ ys → ¬ ¬ Σ Pos λ q → LE q (k , out (Tg laneB v)) v)
               (le-row : ∀ {q x v} → LE q x v → Σ Pos λ k → x ≡ (k , out (Tg laneB v)))
               (le-one : ∀ {q q′ x v v′} → LE q x v → LE q′ x v′ → q ≡ q′)
-              (st-le : ∀ {q x} → St q x → Σ Pos λ n → LE q x (instEmit (mark laneStart) n))
+              (st-le : ∀ {q x} → St q x → Σ Pos λ n → LE q x begin)
               (le-dn : ∀ {q x kd n} → LE q x (instEmit (mark (laneDone kd)) n) → Dn q x)
               (done-lane : ∀ xs k b kd n ys → rx ≡ xs ++ (k , out (Tg b (instEmit (mark (laneDone kd)) n))) ∷ ys → b ≡ laneB)
-              (stop-live : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n} → LE q x (instEmit (mark stop) n) → AC.Live [] xs q)
+              (stop-live : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n} → LE q x begin → AC.Live [] xs q)
               (done-live : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q kd n} → LE q x (instEmit (mark (laneDone kd)) n) → AC.Live [] xs q)
               (done-told : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q kd n c} → LE q x (instEmit (mark (laneDone kd)) n) → OC q xs c
                          → proj₂ c ≡ kd)
-              (start-own : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n c} → LE q x (instEmit (mark laneStart) n) → OC q xs c → proj₂ c ≡ 0)
-              (stop-own : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → InN x → ∀ {q n c} → LE q x (instEmit (mark stop) n) → OC q xs c
+              (start-own : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → ∀ {q n c} → LE q x begin → OC q xs c → proj₂ c ≡ 0)
+              (stop-own : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → InN x → ∀ {q n c} → LE q x begin → OC q xs c
                         → proj₁ c ≡ N × ¬ proj₂ c ≡ 0)
               (done-own : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → InN x → ∀ {q kd n c} → LE q x (instEmit (mark (laneDone kd)) n) → OC q xs c
                         → proj₂ c ≡ 0 ⊎ proj₁ c ≡ N)
-              (named-in : ∀ xs k b n ys → rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) n))) ∷ ys
-                        → InN (k , out (Tg b (instEmit (mark begin) n))) → n ≡ N)
-              (in-named : ∀ xs k b ys → rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) N))) ∷ ys
-                        → InN (k , out (Tg b (instEmit (mark begin) N))))
+              (named-in : ∀ xs k b n ys → rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys
+                        → InN (k , out (Tg b begin)) → n ≡ N)
+              (in-named : ∀ xs k b ys → rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys
+                        → InN (k , out (Tg b begin)))
               (fwd-in : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → Any InN xs → InN x)
               (init-in : root ≡ N → ∀ {x} → x ∈ rx → InN x) where
 
     OverIn : Row → Set
-    OverIn x = InN x × Σ Pos λ k → Σ Branch λ b → Σ Pos λ n → x ≡ (k , out (Tg b (instEmit (mark over) n)))
+    OverIn x = InN x × Σ Pos λ k → Σ Branch λ b → Σ Pos λ n → x ≡ (k , out (Tg b begin))
 
     -- A live lane's own count of `N` is within its share.
     Ent : List Row → Pos → ℕ → Set
@@ -286,7 +285,7 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
       inx : Fl xs → Flat.at (Sc xs) ≡ N → InN x
       inx F a = [ fwd-in xs x ys eq , (λ r → init-in r x-in) ]′ (Fl.atN F a)
 
-      back : ∀ {q} → AC.Live [] (xs ++ [ x ]) q → (∀ {n} → LE q x (instEmit (mark laneStart) n) → ⊥) → AC.Live [] xs q
+      back : ∀ {q} → AC.Live [] (xs ++ [ x ]) q → (∀ {n} → LE q x begin → ⊥) → AC.Live [] xs q
       back (o , si , nd , nc) nst with ++⁻ xs si
       ... | inj₁ si′       = o , si′ , (λ d → nd (++⁺ˡ d)) , (λ c → nc (cut-snoc x c))
       ... | inj₂ (here st) = ⊥-elim (nst (proj₂ (st-le st)))
@@ -321,7 +320,7 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
       keep′ = via (Keep (Sc xs))
 
       -- A row whose emit leaves a count as it is.
-      fin-q : (F : Fl xs) → ∀ {k b v₀} → x ≡ (k , out (Tg b v₀)) → (∀ c → count c v₀ ≡ c) → (∀ {n} → instEmit (mark laneStart) n ≡ v₀ → ⊥)
+      fin-q : (F : Fl xs) → ∀ {k b v₀} → x ≡ (k , out (Tg b v₀)) → (∀ c → count c v₀ ≡ c) → (∀ {n} → begin ≡ v₀ → ⊥)
             → ∀ {q c₀ v} → OC q xs c₀ → LE q x v → AC.Live [] (xs ++ [ x ]) q → proj₁ (count c₀ v) ≡ N → proj₂ (count c₀ v) ≤ Fl.sh F q
       fin-q F refl cq ns {q} {c₀} oc l lv nm with le-emit l
       ... | refl , refl rewrite cq c₀ = Fl.ent F q oc (back lv (λ l′ → ns (proj₁ (le-emit l′)))) nm
@@ -341,10 +340,10 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
 
     private
       isStart : IE B → Bool
-      isStart (instEmit (mark laneStart) _) = true
+      isStart begin = true
       isStart _                             = false
 
-      ns-of : ∀ {n v} → isStart v ≡ false → instEmit (mark laneStart) n ≡ v → ⊥
+      ns-of : ∀ {n v} → isStart v ≡ false → begin ≡ v → ⊥
       ns-of f e = (not-¬ refl) (trans (cong isStart e) f)
 
       o≢l : outerB ≡ laneB → ⊥
@@ -369,13 +368,13 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     ------------------------------------------------------------------------
     -- A begin
 
-    begin-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) n))) ∷ ys) → Fl xs
-              → ¬ ¬ Fl (xs ++ [ (k , out (Tg b (instEmit (mark begin) n))) ])
+    begin-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) → Fl xs
+              → ¬ ¬ Fl (xs ++ [ (k , out (Tg b begin)) ])
     begin-row xs k b n ys eq F with n ≟ᵖ N
     ... | no n≢ = λ κ → κ (other (subst (Begun b n (Sc xs)) (sym (sc≡ xs x ys eq)) (begun-cls b n (Sc xs))))
       where
         x : Row
-        x = (k , out (Tg b (instEmit (mark begin) n)))
+        x = (k , out (Tg b begin))
 
         nat : ¬ Flat.at (Sc xs) ≡ N
         nat a = n≢ (named-in xs k b n ys eq (inx xs x ys eq F a))
@@ -393,8 +392,8 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
           (λ at′ → ⊥-elim (n≢ (trans (sym a′) at′)))
     ... | yes refl = by-branch b eq
       where
-        grow : ∀ {b} (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) N))) ∷ ys) (F : Fl xs) (sh′ : Pos → ℕ)
-             → let x = (k , out (Tg b (instEmit (mark begin) N))) in
+        grow : ∀ {b} (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) (F : Fl xs) (sh′ : Pos → ℕ)
+             → let x = (k , out (Tg b begin)) in
                (∀ {q} → ¬ q ∈ Fl.K F → sh′ q ≡ 0)
              → (∀ {q c₀ v} → OC q xs c₀ → LE q x v → AC.Live [] (xs ++ [ x ]) q → proj₁ (count c₀ v) ≡ N → proj₂ (count c₀ v) ≤ sh′ q)
              → (∀ {q} → (∀ {v} → LE q x v → ⊥) → sh′ q ≡ Fl.sh F q)
@@ -413,30 +412,30 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
             (λ sp _ → ⊥-elim ((not-¬ refl) (trans (sym sp) sp′)))
             (λ _ → inj₁ (++⁺ʳ xs (here (in-named xs k b ys eq))))
           where
-            flo′ : Dec (Flat.at (Sc xs) ≡ N) → sumK K sh′ ≤ Flat.lanes (Sc (xs ++ [ (k , out (Tg b (instEmit (mark begin) N))) ]))
+            flo′ : Dec (Flat.at (Sc xs) ≡ N) → sumK K sh′ ≤ Flat.lanes (Sc (xs ++ [ (k , out (Tg b begin)) ]))
             flo′ (yes a) = let (spf , ln) = same (sym a) in
               subst (_≤ _) (sym S≡) (≤-trans (+-monoʳ-≤ (bl b) (fo spf a)) (≤-reflexive ln))
             flo′ (no na) = subst (_≤ _) (sym (trans S≡ (trans (cong (bl b +_) (nl na)) (+-identityʳ (bl b))))) bl≤
 
-        bc : ∀ {b} (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) N))) ∷ ys)
-           → Begun b N (Sc xs) (Sc (xs ++ [ (k , out (Tg b (instEmit (mark begin) N))) ]))
+        bc : ∀ {b} (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys)
+           → Begun b N (Sc xs) (Sc (xs ++ [ (k , out (Tg b begin)) ]))
         bc {b} eq = subst (Begun b N (Sc xs)) (sym (sc≡ xs _ ys eq)) (begun-cls b N (Sc xs))
 
-        quiet : ∀ {b} → (b ≡ laneB → ⊥) → bl b ≡ 0 → (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) N))) ∷ ys)
-              → Fl (xs ++ [ (k , out (Tg b (instEmit (mark begin) N))) ])
+        quiet : ∀ {b} → (b ≡ laneB → ⊥) → bl b ≡ 0 → (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys)
+              → Fl (xs ++ [ (k , out (Tg b begin)) ])
         quiet {b} nb z eq = grow eq F (Fl.sh F) (Fl.outK F) (λ _ l → ⊥-elim (nb (proj₂ (le-emit l)))) (λ _ → refl)
           (sym (cong (_+ sumK (Fl.K F) (Fl.sh F)) z)) (bc eq)
 
-        by-branch : ∀ b (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark begin) N))) ∷ ys)
-                  → ¬ ¬ Fl (xs ++ [ (k , out (Tg b (instEmit (mark begin) N))) ])
+        by-branch : ∀ b (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys)
+                  → ¬ ¬ Fl (xs ++ [ (k , out (Tg b begin)) ])
         by-branch outerB eq = λ κ → κ (quiet o≢l refl eq)
         by-branch closeB eq = λ κ → κ (quiet c≢l refl eq)
         by-branch laneB eq = λ κ → lane-of xs k _ ys eq λ (q₀ , l₀) → κ (lane q₀ l₀ (ensure q₀ F))
           where
             x : Row
-            x = (k , out (Tg laneB (instEmit (mark begin) N)))
+            x = (k , out (Tg laneB begin))
 
-            lane : ∀ q₀ → LE q₀ x (instEmit (mark begin) N) → Σ (Fl xs) (λ F′ → q₀ ∈ Fl.K F′) → Fl (xs ++ [ x ])
+            lane : ∀ q₀ → LE q₀ x begin → Σ (Fl xs) (λ F′ → q₀ ∈ Fl.K F′) → Fl (xs ++ [ x ])
             lane q₀ l₀ (F′@(fl K sh u oK en _ _ _ _) , i₀) = grow eq F′ sh′ oK′ fin fout S≡ (bc eq)
               where
                 sh′ : Pos → ℕ
@@ -460,21 +459,21 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     ------------------------------------------------------------------------
     -- A stop
 
-    stop-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark stop) n))) ∷ ys) → Fl xs
-             → ¬ ¬ Fl (xs ++ [ (k , out (Tg b (instEmit (mark stop) n))) ])
+    stop-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) → Fl xs
+             → ¬ ¬ Fl (xs ++ [ (k , out (Tg b begin)) ])
     stop-row xs k outerB n ys eq F κ =
       κ (keep-row xs x ys eq F (keep′ xs x ys eq (stop-other outerB n (Sc xs) (if Flat.spent (Sc xs) then 0 else Flat.outer (Sc xs)) o≢l))
          (fin-none xs x ys eq F (λ l → o≢l (proj₂ (le-emit l)))))
-      where x = (k , out (Tg outerB (instEmit (mark stop) n)))
+      where x = (k , out (Tg outerB begin))
     stop-row xs k closeB n ys eq F κ =
       κ (keep-row xs x ys eq F (keep′ xs x ys eq (stop-other closeB n (Sc xs) (if Flat.spent (Sc xs) then 0 else 0) c≢l))
          (fin-none xs x ys eq F (λ l → c≢l (proj₂ (le-emit l)))))
-      where x = (k , out (Tg closeB (instEmit (mark stop) n)))
+      where x = (k , out (Tg closeB begin))
     stop-row xs k laneB n ys eq F κ =
       lane-of xs k _ ys eq λ (q₀ , l₀) → oc-total q₀ xs λ (c₀ , oc₀) → κ (lane q₀ l₀ c₀ oc₀ (ensure q₀ F))
       where
         x : Row
-        x = (k , out (Tg laneB (instEmit (mark stop) n)))
+        x = (k , out (Tg laneB begin))
 
         sl = stop-lane {B} n (Sc xs) (if Flat.spent (Sc xs) then 0 else Flat.lanes (Sc xs))
 
@@ -487,7 +486,7 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
         sp≡ : Flat.spent (Sc (xs ++ [ x ])) ≡ Flat.spent (Sc xs)
         sp≡ = via xs x ys eq (λ t → Flat.spent t ≡ Flat.spent (Sc xs)) (proj₂ (proj₂ sl))
 
-        lane : ∀ q₀ → LE q₀ x (instEmit (mark stop) n) → ∀ c₀ → OC q₀ xs c₀ → Σ (Fl xs) (λ F′ → q₀ ∈ Fl.K F′) → Fl (xs ++ [ x ])
+        lane : ∀ q₀ → LE q₀ x begin → ∀ c₀ → OC q₀ xs c₀ → Σ (Fl xs) (λ F′ → q₀ ∈ Fl.K F′) → Fl (xs ++ [ x ])
         lane q₀ l₀ c₀ oc₀ (F′@(fl K sh u oK en nl fo ovv aN) , i₀) =
           fl K sh′ u oK′ (ent-by xs x ys eq F′ sh′ fin fout)
             (λ na → zero-of S′≤ (nl (λ a → na (trans at≡ a))))
@@ -521,8 +520,8 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     ------------------------------------------------------------------------
     -- An over
 
-    over-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark over) n))) ∷ ys) → Fl xs
-             → Fl (xs ++ [ (k , out (Tg b (instEmit (mark over) n))) ])
+    over-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) → Fl xs
+             → Fl (xs ++ [ (k , out (Tg b begin)) ])
     over-row xs k b n ys eq F@(fl K sh u oK en nl fo ovv aN) =
       fl K sh u oK (ent-by xs x ys eq F sh fin (λ _ → refl))
         (λ na → nl (λ a → na (trans at≡ a)))
@@ -531,7 +530,7 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
         (λ a → Sum.map₁ ++⁺ˡ (aN (trans (sym at≡) a)))
       where
         x : Row
-        x = (k , out (Tg b (instEmit (mark over) n)))
+        x = (k , out (Tg b begin))
 
         os = over-scan {B} n (Sc xs)
 
@@ -606,12 +605,12 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     ------------------------------------------------------------------------
     -- An outer's value: a switch's cut
 
-    open-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark outerOpen) n))) ∷ ys) → Fl xs
-             → Fl (xs ++ [ (k , out (Tg b (instEmit (mark outerOpen) n))) ])
+    open-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) → Fl xs
+             → Fl (xs ++ [ (k , out (Tg b begin)) ])
     open-row xs k b n ys eq F = by (markAct op outerOpen) refl
       where
         x : Row
-        x = (k , out (Tg b (instEmit (mark outerOpen) n)))
+        x = (k , out (Tg b begin))
 
         quiet : (markAct op outerOpen ≡ kCut → ⊥) → Fl (xs ++ [ x ])
         quiet nc = keep-row xs x ys eq F (keep′ xs x ys eq (quiet-keep op b outerOpen n (Sc xs) (λ ()) (λ ()) (λ ()) (λ ()) nc))
@@ -647,19 +646,19 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     ------------------------------------------------------------------------
     -- Every other row
 
-    quiet-row : ∀ xs k b m n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark m) n))) ∷ ys) (F : Fl xs)
+    quiet-row : ∀ xs k b m n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) (F : Fl xs)
               → (m ≡ begin → ⊥) → (m ≡ stop → ⊥) → (m ≡ over → ⊥) → (∀ {kd} → m ≡ laneDone kd → ⊥) → (markAct op m ≡ kCut → ⊥)
-              → (∀ c → count {B} c (instEmit (mark m) n) ≡ c) → isStart (instEmit (mark m) n) ≡ false
-              → Fl (xs ++ [ (k , out (Tg b (instEmit (mark m) n))) ])
+              → (∀ c → count {B} c begin ≡ c) → isStart begin ≡ false
+              → Fl (xs ++ [ (k , out (Tg b begin)) ])
     quiet-row xs k b m n ys eq F nb ns no′ nd nc cq st =
       keep-row xs _ ys eq F (keep′ xs _ ys eq (quiet-keep op b m n (Sc xs) nb ns no′ nd nc)) (fin-q xs _ ys eq F refl cq (ns-of st))
 
-    start-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b (instEmit (mark laneStart) n))) ∷ ys) (F : Fl xs)
-              → Fl (xs ++ [ (k , out (Tg b (instEmit (mark laneStart) n))) ])
-    start-row xs k b n ys eq F = keep-row xs (k , out (Tg b (instEmit (mark laneStart) n))) ys eq F (keep′ xs (k , out (Tg b (instEmit (mark laneStart) n))) ys eq (quiet-keep {B} op b laneStart n (Sc xs) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))) fin
+    start-row : ∀ xs k b n ys (eq : rx ≡ xs ++ (k , out (Tg b begin)) ∷ ys) (F : Fl xs)
+              → Fl (xs ++ [ (k , out (Tg b begin)) ])
+    start-row xs k b n ys eq F = keep-row xs (k , out (Tg b begin)) ys eq F (keep′ xs (k , out (Tg b begin)) ys eq (quiet-keep {B} op b laneStart n (Sc xs) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()))) fin
       where
-        fin : ∀ {q c v} → OC q xs c → LE q (k , out (Tg b (instEmit (mark laneStart) n))) v
-            → AC.Live [] (xs ++ [ (k , out (Tg b (instEmit (mark laneStart) n))) ]) q → proj₁ (count c v) ≡ N
+        fin : ∀ {q c v} → OC q xs c → LE q (k , out (Tg b begin)) v
+            → AC.Live [] (xs ++ [ (k , out (Tg b begin)) ]) q → proj₁ (count c v) ≡ N
             → proj₂ (count c v) ≤ Fl.sh F q
         fin oc l _ _ with le-emit l
         ... | refl , _ = ≤-trans (≤-reflexive (start-own xs _ ys eq l oc)) z≤n
@@ -668,23 +667,23 @@ module Floor {B : Set} (op : FlatOp) (Own : Pos → Set) (St Dn : Pos → Pos ×
     no-le nt l = nt (proj₂ (le-row l))
 
     step : ∀ xs x ys → rx ≡ xs ++ x ∷ ys → Fl xs → ¬ ¬ Fl (xs ++ [ x ])
-    step xs (k , out (just (inj₁ (b , instEmit (mark begin) n)))) ys eq F = begin-row xs k b n ys eq F
-    step xs (k , out (just (inj₁ (b , instEmit (mark stop) n)))) ys eq F = stop-row xs k b n ys eq F
-    step xs (k , out (just (inj₁ (b , instEmit (mark over) n)))) ys eq F κ = κ (over-row xs k b n ys eq F)
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F = begin-row xs k b n ys eq F
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F = stop-row xs k b n ys eq F
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ = κ (over-row xs k b n ys eq F)
     step xs (k , out (just (inj₁ (b , instEmit (mark (laneDone kd)) n)))) ys eq F = done-row xs k b kd n ys eq F
-    step xs (k , out (just (inj₁ (b , instEmit (mark outerOpen) n)))) ys eq F κ = κ (open-row xs k b n ys eq F)
-    step xs (k , out (just (inj₁ (b , instEmit (mark laneStart) n)))) ys eq F κ = κ (start-row xs k b n ys eq F)
-    step xs (k , out (just (inj₁ (b , instEmit (mark outerClose) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ = κ (open-row xs k b n ys eq F)
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ = κ (start-row xs k b n ys eq F)
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ =
       κ (quiet-row xs k b outerClose n ys eq F (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ _ → refl) refl)
-    step xs (k , out (just (inj₁ (b , instEmit (mark burstEnd) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ =
       κ (quiet-row xs k b burstEnd n ys eq F (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ _ → refl) refl)
-    step xs (k , out (just (inj₁ (b , instEmit (mark outerDone) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ =
       κ (quiet-row xs k b outerDone n ys eq F (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ _ → refl) refl)
-    step xs (k , out (just (inj₁ (b , instEmit (mark subscribed) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ =
       κ (quiet-row xs k b subscribed n ys eq F (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ _ → refl) refl)
-    step xs (k , out (just (inj₁ (b , instEmit (mark completed) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , begin)))) ys eq F κ =
       κ (quiet-row xs k b completed n ys eq F (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ _ → refl) refl)
-    step xs (k , out (just (inj₁ (b , instEmit (value w) n)))) ys eq F κ =
+    step xs (k , out (just (inj₁ (b , value w)))) ys eq F κ =
       κ (keep-row xs _ ys eq F (keep′ xs _ ys eq (keep refl refl refl)) (fin-q xs _ ys eq F refl (λ _ → refl) (ns-of refl)))
     step xs (k , out (just (inj₂ (i , r)))) ys eq F κ =
       κ (keep-row xs x ys eq F (keep′ xs x ys eq (conn-keep op i r (Sc xs) (proj₂ (past op init xs)))) (fin-none xs x ys eq F (no-le (λ ()))))

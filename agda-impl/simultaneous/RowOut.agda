@@ -25,7 +25,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; �
 import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (module Cuts)
 open import simultaneous.HorizonConn using (Mark; mark)
-open import simultaneous.HorizonTree using (bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HotTag using (HotW; burstH; keepH)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.Placed using (module Placing)
@@ -36,24 +36,24 @@ open import simultaneous.TablePos using (Tab)
 open import simultaneous.TreeBounded using (env-lead; tree-bounded; tree-placed)
 
 row-out : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
-        → ∀ {N z y e} → Mark (bdP n o ρ uρ (dbd D) p N) z → TR (Tab n o ρ p N) y e → ¬ World ρ N (y ⊕ [ ix 1 ]) z
+        → ∀ {N z y e} → Mark (bd n o ρ uρ (dbd D) p N) z → TR (Tab n o ρ p N) y e → ¬ World ρ N (y ⊕ [ ix 1 ]) z
 row-out n o {ρ} uρ D {p} ad {N} {z} (b , g , bd , at) x w₀ =
-  [ (λ own → Placing.Own.under own x plain-ix w zb) , (λ e → env-lead D (admits-row n o uρ D ad {N} x) e w zb) ]′ (tree-placed true n o ρ uρ D p ad bd)
+  [ (λ own → Placing.Own.under own x plain-ix w zb) , (λ e → env-lead D (admits-row n o uρ D ad {N} x) e w zb) ]′ (tree-placed n o ρ uρ D p ad bd)
   where
     w = w-mono⁼ (hot-at ρ (λ i r → drow D i r)) w₀
     zb : z ⊑ b
-    zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Bounded.held-under (tree-bounded true n o ρ uρ D p ad) bd }) ]′ at
+    zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Bounded.held-under (tree-bounded n o ρ uρ D p ad) bd }) ]′ at
 
 -- No row lies over a mark.
 row-gap : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {p} → Admits D p
-        → ∀ {N z y e} → Mark (bdP n o ρ uρ (dbd D) p N) z → TR (Tab n o ρ p N) y e → ¬ y ⊑ z
-row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₁ refl) x    = Cuts.Bounded.gap (tree-bounded true n o ρ uρ D p ad) bd x
+        → ∀ {N z y e} → Mark (bd n o ρ uρ (dbd D) p N) z → TR (Tab n o ρ p N) y e → ¬ y ⊑ z
+row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₁ refl) x    = Cuts.Bounded.gap (tree-bounded n o ρ uρ D p ad) bd x
 row-gap n o {ρ} uρ D {p} ad (_ , _ , bd , inj₂ refl) x le = Cuts.Bounded.gap T₀ bd x (⊑-trans le (Cuts.Bounded.held-under T₀ bd))
-  where T₀ = tree-bounded true n o ρ uρ D p ad
+  where T₀ = tree-bounded n o ρ uρ D p ad
 
 -- Nor over a mark of its hot's, held in the burst by the subscription.
 hot-gap : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) {r} → Admits D r
-        → ∀ {N z y e} → Mark (HotW r (bdP n o ρ uρ (dbd D) r) N) z → TR (Tab n o ρ r N) y e → ¬ y ⊑ z
+        → ∀ {N z y e} → Mark (HotW r (bd n o ρ uρ (dbd D) r) N) z → TR (Tab n o ρ r N) y e → ¬ y ⊑ z
 hot-gap n o uρ D ad (_ , _ , burstH bd _ , inj₁ refl) x    = row-gap n o uρ D ad (mark bd) x
 hot-gap n o uρ D {r} ad {N} {_} {y} (_ , _ , burstH _ _ , inj₂ refl) x le = ≺-irrefl {r} (≺-≼-≺ {r} {y} {r} (world-after (InvAt.world I x) (InvAt.real I x)) (⊑-≼ le))
   where I = tab-at n o uρ D ad N

@@ -46,7 +46,7 @@ open import simultaneous.HotTag using (hot-src)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; src-out; src-held; conn-gap-at; conn-gap-sb; conn-gap-bs;
   conn-apart)
 open import simultaneous.CutParts using (conn-tr→; conn-tr←)
-open import simultaneous.HorizonTree using (bd; bdP; BdEnv)
+open import simultaneous.HorizonTree using (bd; BdEnv)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; module ConnParts; module ConnPair)
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
@@ -258,11 +258,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     open ConnHangs n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk using (module SR; ann-src; ann-of; src-home)
 
     Rb : Rel Sp Bp (Tab* n (ext ρι) b ρ*′ (p* ⊕ [ ix 0 ]))
-             (bdP n b ρ′ uρ′ (dbd D′) (p ⊕ [ ix 0 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ (dbd D*′) (p* ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+             (bd n b ρ′ uρ′ (dbd D′) (p ⊕ [ ix 0 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ (dbd D*′) (p* ⊕ [ ix 0 ])) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     Rb = Out.rel Ob
 
     RS : Rel Sp (Tab n s ρ (p ⊕ [ ix 1 ])) (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]))
-             (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
+             (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
     RS = Out.rel Rs
 
     σc : ℕ → EmissionSet A
@@ -322,13 +322,13 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-ann-bd* = bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])
 
     ct-ann-bounded* : Cuts.Bounded σc* ct-ann-bd*
-    ct-ann-bounded* = tree-bounded false n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)
+    ct-ann-bounded* = tree-bounded n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)
 
     ct-ann-out* : ∀ {N b g} → ct-ann-bd* N b g → b ≺ p* ⊎ (p* ⊕ [ ix 1 ]) ≺ b
-    ct-ann-out* {N} {b} {g} = src-out false ρ* uρ* (lw* env) n (annotate (elab ρι s)) p* a* (tree-placed false n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) {N} {b} {g}
+    ct-ann-out* {N} {b} {g} = src-out ρ* uρ* (lw* env) n (annotate (elab ρι s)) p* a* (tree-placed n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) {N} {b} {g}
 
     ct-ann-held* : ∀ {N b q} → ct-ann-bd* N b (held q) → T (inside (p* ⊕ [ ix 1 ]) b) → (p* ⊕ [ ix 1 ]) ≼ q
-    ct-ann-held* {N} {b} {q} = src-held false ρ* uρ* (lw* env) n (annotate (elab ρι s)) p* a* (tree-placed false n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) {N} {b} {q}
+    ct-ann-held* {N} {b} {q} = src-held ρ* uρ* (lw* env) n (annotate (elab ρι s)) p* a* (tree-placed n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) {N} {b} {q}
 
     ct-conn→  : ∀ {N y e} → TR (P N) y e → Connecting.ConnT p (σc N) (βc N) y e
     ct-conn→ {N} {y} {e} = conn-tr→ n s b uρ p {N} {y} {e}
@@ -344,39 +344,39 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- The source's hangs: its tree's.
     ct-src-out  : ∀ {N b g} → Rel.Bd RS N b g → b ≺ p ⊎ (p ⊕ [ ix 1 ]) ≺ b
-    ct-src-out {N} {b} {g} x = src-out true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {g}
+    ct-src-out {N} {b} {g} x = src-out ρ uρ (lw env) n s p a (tree-placed n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {g}
       x
 
     ct-src-held : ∀ {N b q} → Rel.Bd RS N b (held q) → T (inside (p ⊕ [ ix 1 ]) b) → (p ⊕ [ ix 1 ]) ≼ q
-    ct-src-held {N} {b} {q} x = src-held true ρ uρ (lw env) n s p a (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {q}
+    ct-src-held {N} {b} {q} x = src-held ρ uρ (lw env) n s p a (tree-placed n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) {N} {b} {q}
       x
 
     -- THE SOURCE'S BOUNDARIES AND THE BODY'S ROWS, and back, both sides:
     -- the tree's gaps (`conn-gap-sb`, `conn-gap-bs`), over the hot.
     ct-gap-sb : ∀ {N b g y e} → Rel.Bd RS N b g → βc N y e → ¬ y ⊑ b
-    ct-gap-sb x y = conn-gap-sb true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x y
+    ct-gap-sb x y = conn-gap-sb ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row
+      (tree-placed n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x y
 
     -- Nor does anything the body reaches.
     ct-gap-at : ∀ {N b g w} → Rel.Bd RS N b g → World ρ′ N (p ⊕ [ ix 0 ]) w → ¬ w ⊑ b
-    ct-gap-at x w = conn-gap-at true ρ uρ (lw env) n s p a hD hD-row
-      (tree-placed true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
+    ct-gap-at x w = conn-gap-at ρ uρ (lw env) n s p a hD hD-row
+      (tree-placed n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a)) x (w-mono⁼ (hot-at ρ′ (λ i r → drow D′ i r)) w)
 
     ct-gap-sb* : ∀ {N b g y e} → ct-ann-bd* N b g → βc* N y e → ¬ y ⊑ b
-    ct-gap-sb* x y = conn-gap-sb false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
-      (tree-placed false n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) x y
+    ct-gap-sb* x y = conn-gap-sb ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
+      (tree-placed n (annotate (elab ρι s)) ρ* uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*)) x y
 
     ct-gap-bs : ∀ {N b g k e} → Rel.Bd Rb N b g → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
-    ct-gap-bs x k = conn-gap-bs true ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row sgap
-      (tree-placed true n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) x k
+    ct-gap-bs x k = conn-gap-bs ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row sgap
+      (tree-placed n b ρ′ uρ′ D′ (p ⊕ [ ix 0 ]) body-ad) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD N b′ g → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N) k e → ¬ k ⊑ b′
-        sgap {N} {b′} {g} x′ = Cuts.Bounded.gap (tree-bounded true n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a))
+        sgap {N} {b′} {g} x′ = Cuts.Bounded.gap (tree-bounded n s ρ uρ (lw env) (p ⊕ [ ix 1 ]) (admits-step (lw env) a))
           (proj₂ (hot-src true (subst (λ B → B N b′ g) hD-bd x′)))
 
     ct-gap-bs* : ∀ {N b g k e} → Rel.Bd* Rb N b g → σc* N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ b
-    ct-gap-bs* x k = conn-gap-bs false ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row sgap
-      (tree-placed false n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) x k
+    ct-gap-bs* x k = conn-gap-bs ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row sgap
+      (tree-placed n (elab (ext ρι) b) ρ*′ uρ*′ D*′ (p* ⊕ [ ix 0 ]) body-ad*) x k
       where
         sgap : ∀ {N b′ g k e} → hbd hD* N b′ g → σc* N k e → ¬ k ⊑ b′
         sgap {N} {b′} {g} x′ = Cuts.Bounded.gap ct-ann-bounded* (subst (λ B → B N b′ g) hD*-bd x′)
@@ -835,18 +835,18 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     ct-bd* = CB*.CBd
 
     -- They are the two trees'.
-    ct-hangs : bdP n (connect s b) ρ uρ (dbd (lw env)) p ≡ ct-bd
-    ct-hangs = cong (λ (β : BdEnv (A ∷ Γ)) → ConnBd.CBd p (λ N → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n b ρ′ (p ⊕ [ ix 0 ]) N)) (bdP n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bdP n b ρ′ uρ′ β (p ⊕ [ ix 0 ]))) (sym D′-bd)
+    ct-hangs : bd n (connect s b) ρ uρ (dbd (lw env)) p ≡ ct-bd
+    ct-hangs = cong (λ (β : BdEnv (A ∷ Γ)) → ConnBd.CBd p (λ N → TR (Tab n s ρ (p ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n b ρ′ (p ⊕ [ ix 0 ]) N)) (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) (bd n b ρ′ uρ′ β (p ⊕ [ ix 0 ]))) (sym D′-bd)
 
     ct-hangs* : bd n (elab ρι (connect s b)) ρ* uρ* (dbd (lw* env)) p* ≡ ct-bd*
     ct-hangs* = cong (λ (β : BdEnv _) → ConnBd.CBd p* (λ N → TR (Tab n (annotate (elab ρι s)) ρ* (p* ⊕ [ ix 1 ]) N)) (λ N → TR (Tab n (elab (ext ρι) b) ρ*′ (p* ⊕ [ ix 0 ]) N)) (bd n (annotate (elab ρι s)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) (bd n (elab (ext ρι) b) ρ*′ uρ*′ β (p* ⊕ [ ix 0 ]))) (sym D*′-bd)
 
     -- Each side's own facts: its table's, bounded by the connect's hangs.
     ct-side : Side P ct-bd p
-    ct-side = side-at refl ct-hangs (tab-side true n (connect s b) ρ uρ (lw env) p a)
+    ct-side = side-at refl ct-hangs (tab-side n (connect s b) ρ uρ (lw env) p a)
 
     ct-side* : Side Q ct-bd* p*
-    ct-side* = side-at refl ct-hangs* (tab-side false n (elab ρι (connect s b)) ρ* uρ* (lw* env) p* a*)
+    ct-side* = side-at refl ct-hangs* (tab-side n (elab ρι (connect s b)) ρ* uρ* (lw* env) p* a*)
 
     ct-func* : ∀ {N y e e′} → TR (Q N) y e → TR (Q N) y e′ → e ≡ e′
     ct-func* = Side.func ct-side*

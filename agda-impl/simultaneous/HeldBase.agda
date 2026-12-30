@@ -166,7 +166,7 @@ Gap b = GapIn (Ann b)
 
 -- An annotated row a reader's lane can hang on: a value, or the end.
 data AShown {X : Set} : Ev (IE X) → Set where
-  a-value : ∀ {r a n} → AShown (out (r , just (instEmit (value a) n)))
+  a-value : ∀ {r a n} → AShown (out (r , just (value a)))
   a-end   : AShown end
 
 -- A binder's rows, as its hot shows them.
@@ -236,15 +236,15 @@ data Kind : Set where
 data Fits {X : Set} : Kind → Ev (IE X) → Set where
   f-skip  : ∀ {k} → Fits k skip
   f-pin   : ∀ {k r} → Fits k (pin r)
-  f-begin : ∀ {r n} → Fits (begins n) (out (r , just (instEmit (mark begin) n)))
-  f-mark  : ∀ {r m n} → Nl.¬ Wrap m → Nl.¬ Ender m → Fits marks (out (r , just (instEmit (mark m) n)))
+  f-begin : ∀ {r n} → Fits (begins n) (out (r , just begin))
+  f-mark  : ∀ {r m n} → Nl.¬ Wrap m → Nl.¬ Ender m → Fits marks (out (r , just begin))
 
 -- A program's row a kind admits, before its annotation.
 data FitsI {X : Set} : Kind → Ev (IE X) → Set where
   i-skip  : ∀ {k} → FitsI k skip
   i-pin   : ∀ {k r} → FitsI k (pin r)
-  i-begin : ∀ {n} → FitsI (begins n) (out (instEmit (mark begin) n))
-  i-mark  : ∀ {m n} → Nl.¬ Wrap m → Nl.¬ Ender m → FitsI marks (out (instEmit (mark m) n))
+  i-begin : ∀ {n} → FitsI (begins n) (out begin)
+  i-mark  : ∀ {m n} → Nl.¬ Wrap m → Nl.¬ Ender m → FitsI marks (out begin)
 
 -- A shape a kind admits.
 data FitsS : Kind → Shape → Set where
@@ -259,11 +259,11 @@ fits-or k           skip                                      nf = s-skip
 fits-or k           (pin _)                                   nf = s-pin
 fits-or k           end                                       nf = ⊥-elim (nf λ ())
 fits-or k           (out (_ , nothing))                       nf = ⊥-elim (nf λ ())
-fits-or k           (out (_ , just (instEmit (value _) _)))   nf = ⊥-elim (nf λ ())
-fits-or marks       (out (_ , just (instEmit (mark _) _)))    nf =
+fits-or k           (out (_ , just (value _)))   nf = ⊥-elim (nf λ ())
+fits-or marks       (out (_ , just begin))    nf =
   s-mark (λ w → nf λ { (f-mark nw _) → nw w }) (λ en → nf λ { (f-mark _ ne) → ne en })
-fits-or quiet       (out (_ , just (instEmit (mark _) _)))    nf = ⊥-elim (nf λ ())
-fits-or (begins n′) (out (_ , just (instEmit (mark m) n)))    nf with begin? m | n ≟ᵖ n′
+fits-or quiet       (out (_ , just begin))    nf = ⊥-elim (nf λ ())
+fits-or (begins n′) (out (_ , just begin))    nf with begin? m | n ≟ᵖ n′
 ... | inj₁ refl | yes refl = s-begin
 ... | inj₁ refl | no ne    = ⊥-elim (nf λ { f-begin → ne refl })
 ... | inj₂ nb   | _        = ⊥-elim (nf λ { f-begin → nb refl })
@@ -316,7 +316,7 @@ data Leaves {A : Set} : Ev (IE A) → Set where
 
 -- What an annotated row past a lane can show: a value, or the end.
 data Vis {X : Set} : IE X → Set where
-  v-value : ∀ {r a k} → Vis (r , just (instEmit (value a) k))
+  v-value : ∀ {r a k} → Vis (r , just (value a))
   v-end   : ∀ {r} → Vis (r , nothing)
 
 leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
@@ -360,7 +360,7 @@ record Opened {X} {d : Den (IE X)} {cs} (b : Bound d cs) (yE : Pos) : Set where
     yf     : Pos
     {rf}   : Routes
     {nf}   : Pos
-    first  : Ann b yf (out (rf , just (instEmit (mark begin) nf)))
+    first  : Ann b yf (out (rf , just begin))
     before : yf ≺ yE
     same   : instant yf ≡ instant yE
 
@@ -389,16 +389,16 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : 
           → ∀ {y e} → Ann (bound i) y e → Sort.Fit S y (ashape e)
     -- A BINDER'S BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
     -- instants, HAS A BEGIN OF ITS NAME AT OR BEFORE IT, BEFORE THE END.
-    first : ∀ {X Y} (i : X ∈ Γ) (J : Y ∈ Γ) {b r n} → Ann (bound i) b (out (r , just (instEmit (mark begin) n))) → Nl.¬ ExI cs b
+    first : ∀ {X Y} (i : X ∈ Γ) (J : Y ∈ Γ) {b r n} → Ann (bound i) b (out (r , just begin)) → Nl.¬ ExI cs b
           → ∀ {t ev l′} → W (Outside Γ (λ j → Rows (bound j)) J) (Bound.at (bound J) ⊕ [ ix 1 ]) (fired t ev ▸ l′)
           → ∀ {yE} → Opened (bound J) yE → instant b ≡ instant yE → instant yE ≡ cascade t ev l′
-          → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bound i) w (out (r′ , just (instEmit (mark begin) n))) × w ≼ b × w ≺ yE × instant w ≡ instant b
+          → Nl.¬ Nl.¬ Σ Pos λ w → Σ Routes λ r′ → Ann (bound i) w (out (r′ , just begin)) × w ≼ b × w ≺ yE × instant w ≡ instant b
     -- NO LISTED SUBSCRIPTION LIES OVER A BINDER'S END in an instant the
     -- binder is not exempt for.
     clear : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y} → Ann (bound i) y end → Sync c y → ExI (BEx (bound i)) y
     -- NO BINDER BEGINS AN INSTANT UNDER A LISTED SUBSCRIPTION: begins
     -- start at timers, and a listed subscription's burst holds none.
-    unlisted : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y r n} → Ann (bound i) y (out (r , just (instEmit (mark begin) n))) → c ⊑ y → ⊥
+    unlisted : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y r n} → Ann (bound i) y (out (r , just begin)) → c ⊑ y → ⊥
     -- A binder's row under a listed subscription is under the binder's
     -- own subscription too: a later one lies in no binder's burst.
     within : ∀ {c} → c ∈ cs → ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → c ⊑ y → c ⊑ Bound.at (bound i)
@@ -528,7 +528,7 @@ Listed {Γ} {cs = cs} eh p c = c ∈ cs ⊎ (c ⊑ p × (∀ {X} (i : X ∈ Γ) 
 
 -- A STREAM BEGINS NO INSTANT UNDER A POSITION LISTED FOR `p`.
 UnlistedAt : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
-UnlistedAt eh t p = ∀ {y n} → t y (out (instEmit (mark begin) n)) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
+UnlistedAt eh t p = ∀ {y n} → t y (out begin) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
 
 UnlistedD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 UnlistedD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → UnlistedAt eh (enter d p) p

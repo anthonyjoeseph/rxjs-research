@@ -34,7 +34,7 @@ open import simultaneous.CutAlike using (env-cut)
 open import simultaneous.Horizon using (Tag; held; module ConnBd)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q; mark-gap)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HotTag using (burstH; keepH)
 open import simultaneous.Hung using (hung-seat)
 open import simultaneous.Listing using (UncutEnv)
@@ -74,7 +74,7 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A1; A1*; to-src; ct-sib-fair)
 
   private
-    RS : Rel Sp (Tab n s ρ A1) (Tab* n ρι s ρ* A1*) (bdP n s ρ uρ (dbd (lw env)) A1) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) A1*) A1 A1*
+    RS : Rel Sp (Tab n s ρ A1) (Tab* n ρι s ρ* A1*) (bd n s ρ uρ (dbd (lw env)) A1) (bd n (elab ρι s) ρ* uρ* (dbd (lw* env)) A1*) A1 A1*
     RS = Out.rel Rs
 
     RR : Rest (maps env) ρ RS
@@ -85,7 +85,7 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
 
     -- The plain source's tree's boundaries.
     Bd : ℕ → Pos → Tag → Set
-    Bd = bdP n s ρ uρ (dbd (lw env)) A1
+    Bd = bd n s ρ uρ (dbd (lw env)) A1
 
   -- The source's own partners.
   module SR (N : ℕ) = Inter (Own (TR (Tab n s ρ A1 N)) (Rel.Late RS N)) (Rel.φ RS N) (OwnPut (TR (Tab n s ρ A1 N)) (Rel.Put RS N)) (Rel.Bd RS N) (Rel.Bd* RS N)
@@ -118,7 +118,7 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   -- the source's own in its source's world, and no scope boundary under
   -- the connect.
   src-deep : ∀ {N b* g} → Rel.Bd* RS N b* g → T (inside B1* b*) → T (inside A1* b*)
-  src-deep {N} {b*} bd* ins with tree-placed false n (elab ρι s) ρ* uρ* (lw* env) A1* (admits-step (lw* env) (admits-step (lw* env) a*)) bd*
+  src-deep {N} {b*} bd* ins with tree-placed n (elab ρι s) ρ* uρ* (lw* env) A1* (admits-step (lw* env) (admits-step (lw* env) a*)) bd*
   ... | inj₂ sc = ⊥-elim (env-lead (lw* env) a* sc (inW (step W.here plain-ix)) (inside-⊑ B1* b* ins))
   ... | inj₁ own with under-w (inW (Placing.Own.world own)) (inside-⊑ B1* b* ins)
   ...   | inj₁ le                       = ⊑-inside le

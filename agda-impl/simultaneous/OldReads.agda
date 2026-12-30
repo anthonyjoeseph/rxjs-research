@@ -14,10 +14,11 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
+open import Function using (module Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
@@ -35,12 +36,13 @@ open import simultaneous.ConnOld using (module ConnOld)
 open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.HotOff using (Lone; OffHot)
 open import simultaneous.HotReads using (InLane; fair-clears; module Reader; module Reading)
+open import simultaneous.HotRows using (cd-tr; reader-under)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; lane-or-over)
 open import simultaneous.PosPinch using (pinch; pinch-put; pl-ahead; up-as; up-tw)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; under-w; w-mono)
+open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; w-mono)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; free;
   good; hangs; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
@@ -92,28 +94,22 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   ----------------------------------------------------------------------
   -- Under a source row
 
-  -- A source row over a reader's row is over the reader's subscription,
-  -- or under it.
-  src-under : ∀ {y e k e′} → T₁ y e → SrcRows N k e′ → k ⊑ y → (k ⊑ q × Σ (List Label) λ zs → y ≡ q ⊕ˡ zs) ⊎ q ⊑ k
-  src-under {y} {k = k} x r le with under-w (inW (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) le
-  ... | inj₂ (inj₂ (_ , _ , hh , le′ , _)) = let (_ , i , _ , r′) = dlist (lw env) {N} hh in ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) i r′ le′)
-  ... | inj₂ (inj₁ here)                   = inj₂ (⊑-refl k)
-  ... | inj₂ (inj₁ (inW w))                = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r) (w-mono (λ hh → N , inj₂ hh) w) (⊑-inside (⊑-refl k)))
-  ... | inj₁ (zs , e) with ⊑-cmp {k} {q} {y} le (zs , e)
-  ...   | inj₁ kq = inj₁ (kq , zs , trans e (sym (⊕ˡ-⊕ q zs)))
-  ...   | inj₂ qk = inj₂ qk
+  -- A source row over a reader's row is over the reader's subscription.
+  src-under : ∀ {y e k e′} → T₁ y e → SrcRows N k e′ → k ⊑ y → k ⊑ q × Σ (List Label) λ zs → y ≡ q ⊕ˡ zs
+  src-under {y} {k = k} x r le with reader-under (Equivalence.to (cd-tr (3 + N) n′ j (uρ N) q) x) le
+  ... | inj₁ refl                      = ⊥-elim (proj₂ (proj₁ ad′) (N , drow D′ (here refl) r)
+                                           (w-mono (λ hh → N , inj₂ hh) (InvAt.world (tab-at n′ (connected j) uρ (lw env) ad N) x)) (⊑-inside (⊑-refl k)))
+  ... | inj₂ (inj₁ (kq , zs , e))      = kq , zs , trans e (sym (⊕ˡ-⊕ q zs))
+  ... | inj₂ (inj₂ (_ , _ , r′ , le′)) = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) j r′ le′)
 
   -- A live one, so in one of its lanes; and no put one.
   live-in : ∀ {y e k} → T₁ y e → LiveS N k → k ⊑ y → InLane k y
   live-in x lv@(_ , r , _) le with src-under x r le
-  ... | inj₂ qk              = ⊥-elim (leads (free S) (here refl) lv qk)
-  ... | inj₁ (kq , zs , refl) with over S (here refl) lv kq
+  ... | kq , zs , refl with over S (here refl) lv kq
   ...   | v , ys , e = v , ys L.++ zs , lane-dn {q} {_} {v} {ys} zs e
 
   hid-off : ∀ {y e k m} → T₁ y e → Hidden k m → ¬ k ⊑ y
-  hid-off x hd@((_ , r) , _) le with puts (clears S) refl (here refl) hd | src-under x r le
-  ... | _ , nkq , _ , _ | inj₁ (kq , _) = nkq kq
-  ... | _ , _ , nqk , _ | inj₂ qk       = nqk qk
+  hid-off x hd@((_ , r) , _) le = proj₁ (proj₂ (puts (clears S) refl (here refl) hd)) (proj₁ (src-under x r le))
 
   ----------------------------------------------------------------------
   -- Against the source's rows

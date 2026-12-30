@@ -25,8 +25,7 @@ open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; Few; _≺_)
 open import denotation.Read using (Visible; After; cursor)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Shut using (r₀)
@@ -41,8 +40,8 @@ open Elaborate {C = Timeline} ending using (IE; count)
 
 -- `x′` is `x` with at most its value, or a name no count reads, changed.
 data Same {A B : Set} : IE B → IE A → Set where
-  same-mark  : ∀ {m n n′} → (m ≡ begin → n′ ≡ n) → Same (instEmit (mark m) n′) (instEmit (mark m) n)
-  same-value : ∀ {a b n n′} → Same (instEmit (value b) n′) (instEmit (value a) n)
+  same-mark  : ∀ {m n n′} → (m ≡ begin → n′ ≡ n) → Same begin begin
+  same-value : ∀ {a b n n′} → Same (value b) (value a)
 
 data EvSame {A B : Set} : Ev (IE B) → Ev (IE A) → Set where
   ev-out : ∀ {x′ x} → Same x′ x → EvSame (out x′) (out x)
@@ -57,20 +56,20 @@ data Rows≈ {A B : Set} : List (Pos × Ev (IE B)) → List (Pos × Ev (IE A)) �
 
 count-same : ∀ {A B : Set} r {x′ : IE B} {x : IE A} → Same x′ x → count r x′ ≡ count r x
 count-same r                        (same-value)                   = refl
-count-same (m , k) {instEmit (mark begin) n} (same-mark e) with e refl
+count-same (m , k) {begin} (same-mark e) with e refl
 ... | refl with does (n ≟ᵖ m)
 ...   | true  = refl
 ...   | false = refl
-count-same r {instEmit (mark stop) _}       (same-mark _) = refl
-count-same r {instEmit (mark over) _}       (same-mark _) = refl
-count-same r {instEmit (mark outerOpen) _}  (same-mark _) = refl
-count-same r {instEmit (mark outerClose) _} (same-mark _) = refl
-count-same r {instEmit (mark laneStart) _}  (same-mark _) = refl
+count-same r {begin}       (same-mark _) = refl
+count-same r {begin}       (same-mark _) = refl
+count-same r {begin}  (same-mark _) = refl
+count-same r {begin} (same-mark _) = refl
+count-same r {begin}  (same-mark _) = refl
 count-same r {instEmit (mark (laneDone _)) _}   (same-mark _) = refl
-count-same r {instEmit (mark burstEnd) _}   (same-mark _) = refl
-count-same r {instEmit (mark outerDone) _}  (same-mark _) = refl
-count-same r {instEmit (mark subscribed) _} (same-mark _) = refl
-count-same r {instEmit (mark completed) _}  (same-mark _) = refl
+count-same r {begin}   (same-mark _) = refl
+count-same r {begin}  (same-mark _) = refl
+count-same r {begin} (same-mark _) = refl
+count-same r {begin}  (same-mark _) = refl
 
 fold-same : ∀ {A B : Set} r {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → Rows≈ rs′ rs
           → L.foldl count r (values rs′) ≡ L.foldl count r (values rs)
@@ -183,7 +182,7 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
     nm-R : ∀ {y′ y} → R y′ y → nameOf y′ ≡ nameOf y
     nm-R r = cong nm (rt r)
 
-    early : ∀ {y a n} → t′ y (out (instEmit (value a) n)) → Early y
+    early : ∀ {y a n} → t′ y (out (value a)) → Early y
     early x with row x
     ... | _ , _ , r , y , same-value = eaR r (Held.early H y)
 
@@ -191,19 +190,19 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
     ends x with end-row x
     ... | _ , r , y = eaR r (Held.ends H y)
 
-    done : ∀ {y n} → t′ y (out (instEmit (mark completed) n)) → Early y
+    done : ∀ {y n} → t′ y (out begin) → Early y
     done x with row x
     ... | _ , _ , r , y , same-mark _ = eaR r (Held.done H y)
 
-    late : ∀ {y n} → t′ y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+    late : ∀ {y n} → t′ y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
     late x with row x
     ... | _ , _ , r , y , same-mark _ = subst Valued (sym (rt r)) (proj₁ (Held.late H y)) , laR r (proj₂ (Held.late H y))
 
-    named : ∀ {y n} → t′ y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+    named : ∀ {y n} → t′ y (out begin) → n ≡ nameOf y
     named x with row x
     ... | _ , _ , r , y , same-mark e = trans (e refl) (trans (Held.named H y) (sym (nm-R r)))
 
-    routing : ∀ {y m n} → t′ y (out (instEmit (mark m) n)) → Routing m
+    routing : ∀ {y m n} → t′ y (out begin) → Routing m
     routing x with row x
     ... | _ , _ , _ , y , same-mark _ = Held.routing H y
 
@@ -216,7 +215,7 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
       subst₂ (λ a b → Σ ℕ λ k → a ≡ (b , suc k)) (sym (cntAt e₁)) (sym (nm-R r))
         (Held.covered H run r₁ r₂₀ refl (carried-same s c) λ ex → nx (exR r ex))
 
-    exact : ∀ {rs′} → Met t′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out (instEmit (mark stop) n)) ∷ r₂′
+    exact : ∀ {rs′} → Met t′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out begin) ∷ r₂′
           → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
     exact m r₁′ r₂′ e with back m
     ... | rs , run , eq with splitAt eq r₁′ _ e
@@ -230,7 +229,7 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
     ...   | r₁ , r₂ , refl , e₁ , e₂ with memAt e₁ bq | memAt e₂ vy
     ...     | _ , _ , bq′ , rq , same-mark e | _ , _ , vy′ , ry , same-value =
       Held.shut H run r₁ r₂ refl (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
-        (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′
+        (subst (λ n → (_ , out begin) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′
         (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
 
     shut-end : ShutEnd cs′ t′
@@ -239,7 +238,7 @@ held-move {A} {t = t} {t′} {cs} {cs′} R rt exR exRI eaR laR row end-row back
     ...   | r₁ , r₂ , refl , e₁ , e₂ with memAt e₁ bq | rowAt e₂ vy
     ...     | _ , _ , bq′ , rq , same-mark e | _ , _ , vy′ , ry , s =
       Held.shut-end H run r₁ r₂ refl (subst (λ r → proj₂ r ≡ 0) (cntAt e₁) z)
-        (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′ (closes-same s ce)
+        (subst (λ n → (_ , out begin) ∈ r₁) (trans (sym (e refl)) (cong proj₁ (cntAt e₁))) bq′) vy′ (closes-same s ce)
         (trans (sym (rt ry)) (trans iq (rt rq))) (λ ex → nx (exRI ry ex))
 
 -- A relabelling that every row of its source a reader could wait on

@@ -132,6 +132,6 @@ module Closer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     rel′ : Rel Sp P′ Q′ cb-bd cz-bd* p c₃
     rel′ = record
-      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side false n (body op) ρ*h uρ*h Dh c₃ ad₃
+      { φ = φ′ ; Put = Put′ ; Late = Late′ ; Hd = Heard ρι ρ* ; corr = cz-corr ; side = Rel.side R ; side* = tab-side n (body op) ρ*h uρ*h Dh c₃ ad₃
       ; bcorr = cz-bcorr ; after-φ = cz-after-φ
       ; stable = stable-over R (Rel.bounded R) close-keeps (λ x → _ , x , λ un → un) (λ x → x) (λ x → x) (λ {N} x pl y → cz-pin-row N x pl y) }

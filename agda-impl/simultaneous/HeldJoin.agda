@@ -31,8 +31,7 @@ open import Relation.Nullary using (¬_; yes; no)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Shut using (r₀)
@@ -49,21 +48,21 @@ open Elaborate {C = Timeline} ending using (IE; Routes; count; joins)
 -- Begins
 
 data IsBegin {A : Set} : IE A → Set where
-  is-begin : ∀ {n} → IsBegin (instEmit (mark begin) n)
+  is-begin : ∀ {n} → IsBegin begin
 
 begin? : ∀ {A} (x : IE A) → IsBegin x ⊎ ¬ IsBegin x
-begin? (instEmit (value _) _)        = inj₂ λ ()
-begin? (instEmit (mark begin) _)      = inj₁ is-begin
-begin? (instEmit (mark stop) _)       = inj₂ λ ()
-begin? (instEmit (mark over) _)       = inj₂ λ ()
-begin? (instEmit (mark outerOpen) _)  = inj₂ λ ()
-begin? (instEmit (mark outerClose) _) = inj₂ λ ()
-begin? (instEmit (mark laneStart) _)  = inj₂ λ ()
+begin? (value _)        = inj₂ λ ()
+begin? begin      = inj₁ is-begin
+begin? begin       = inj₂ λ ()
+begin? begin       = inj₂ λ ()
+begin? begin  = inj₂ λ ()
+begin? begin = inj₂ λ ()
+begin? begin  = inj₂ λ ()
 begin? (instEmit (mark (laneDone _)) _)   = inj₂ λ ()
-begin? (instEmit (mark burstEnd) _)   = inj₂ λ ()
-begin? (instEmit (mark outerDone) _)  = inj₂ λ ()
-begin? (instEmit (mark subscribed) _) = inj₂ λ ()
-begin? (instEmit (mark completed) _)  = inj₂ λ ()
+begin? begin   = inj₂ λ ()
+begin? begin  = inj₂ λ ()
+begin? begin = inj₂ λ ()
+begin? begin  = inj₂ λ ()
 
 -- A begin of the routes' name, for each route held.
 held-begins : ∀ {A} → Routes → List (IE A)
@@ -75,18 +74,18 @@ jl r (out x) = joins r x
 jl r _       = held-begins r
 
 joins-nb : ∀ {A} r (x : IE A) → ¬ IsBegin x → joins r x ≡ held-begins r
-joins-nb (m , k) (instEmit (value _) _)        _  = refl
-joins-nb (m , k) (instEmit (mark begin) _)      nb = ⊥-elim (nb is-begin)
-joins-nb (m , k) (instEmit (mark stop) _)       _  = refl
-joins-nb (m , k) (instEmit (mark over) _)       _  = refl
-joins-nb (m , k) (instEmit (mark outerOpen) _)  _  = refl
-joins-nb (m , k) (instEmit (mark outerClose) _) _  = refl
-joins-nb (m , k) (instEmit (mark laneStart) _)  _  = refl
+joins-nb (m , k) (value _)        _  = refl
+joins-nb (m , k) begin      nb = ⊥-elim (nb is-begin)
+joins-nb (m , k) begin       _  = refl
+joins-nb (m , k) begin       _  = refl
+joins-nb (m , k) begin  _  = refl
+joins-nb (m , k) begin _  = refl
+joins-nb (m , k) begin  _  = refl
 joins-nb (m , k) (instEmit (mark (laneDone _)) _)   _  = refl
-joins-nb (m , k) (instEmit (mark burstEnd) _)   _  = refl
-joins-nb (m , k) (instEmit (mark outerDone) _)  _  = refl
-joins-nb (m , k) (instEmit (mark subscribed) _) _  = refl
-joins-nb (m , k) (instEmit (mark completed) _)  _  = refl
+joins-nb (m , k) begin   _  = refl
+joins-nb (m , k) begin  _  = refl
+joins-nb (m , k) begin _  = refl
+joins-nb (m , k) begin  _  = refl
 
 -- The first row met is not a begin: the joins are the routes held.
 NoBegin : ∀ {A} → Ev (IE A) → Set
@@ -101,7 +100,7 @@ jl-nb r end     _  = refl
 -- The joins are the routes held, or none.
 jl-rep : ∀ {A} r (e : Ev (IE A)) → jl r e ≡ [] ⊎ jl r e ≡ held-begins r
 jl-rep (m , k) (out x) with begin? x
-jl-rep (m , k) (out (instEmit (mark begin) n)) | inj₁ is-begin with n ≟ᵖ m
+jl-rep (m , k) (out begin) | inj₁ is-begin with n ≟ᵖ m
 ... | yes _ = inj₂ refl
 ... | no _  = inj₁ refl
 jl-rep r (out x) | inj₂ nb = inj₂ (joins-nb r x nb)
@@ -146,39 +145,39 @@ begin-name (m , k) n with n ≟ᵖ m
 
 -- Past a mark no reader routes by, a count holding nothing still does,
 nb-zero : ∀ {A} (x : IE A) c → proj₂ c ≡ 0 → ¬ IsBegin x → proj₂ (count c x) ≡ 0
-nb-zero (instEmit (value _) _)        (m , .0) refl _  = refl
-nb-zero (instEmit (mark begin) _)      _        _    nb = ⊥-elim (nb is-begin)
-nb-zero (instEmit (mark stop) _)       (m , .0) refl _  = refl
-nb-zero (instEmit (mark over) _)       (m , .0) refl _  = refl
-nb-zero (instEmit (mark outerOpen) _)  (m , .0) refl _  = refl
-nb-zero (instEmit (mark outerClose) _) (m , .0) refl _  = refl
-nb-zero (instEmit (mark laneStart) _)  (m , .0) refl _  = refl
+nb-zero (value _)        (m , .0) refl _  = refl
+nb-zero begin      _        _    nb = ⊥-elim (nb is-begin)
+nb-zero begin       (m , .0) refl _  = refl
+nb-zero begin       (m , .0) refl _  = refl
+nb-zero begin  (m , .0) refl _  = refl
+nb-zero begin (m , .0) refl _  = refl
+nb-zero begin  (m , .0) refl _  = refl
 nb-zero (instEmit (mark (laneDone _)) _)   (m , .0) refl _  = refl
-nb-zero (instEmit (mark burstEnd) _)   (m , .0) refl _  = refl
-nb-zero (instEmit (mark outerDone) _)  (m , .0) refl _  = refl
-nb-zero (instEmit (mark subscribed) _) (m , .0) refl _  = refl
-nb-zero (instEmit (mark completed) _)  (m , .0) refl _  = refl
+nb-zero begin   (m , .0) refl _  = refl
+nb-zero begin  (m , .0) refl _  = refl
+nb-zero begin (m , .0) refl _  = refl
+nb-zero begin  (m , .0) refl _  = refl
 
 -- keeps its name, and holds a route only where it held one before.
 nb-back : ∀ {A} (x : IE A) c {j} → ¬ IsBegin x → proj₂ (count c x) ≡ suc j
         → proj₁ (count c x) ≡ proj₁ c × Σ ℕ λ i → proj₂ c ≡ suc i
-nb-back (instEmit (value _) _)        (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark begin) _)      _                 nb e = ⊥-elim (nb is-begin)
-nb-back (instEmit (mark stop) _)       (m , suc (suc k)) nb e = refl , suc k , refl
-nb-back (instEmit (mark stop) _)       (m , suc zero)    nb ()
-nb-back (instEmit (mark stop) _)       (m , zero)        nb ()
-nb-back (instEmit (mark over) _)       (m , k)           nb ()
-nb-back (instEmit (mark outerOpen) _)  (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark outerClose) _) (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark laneStart) _)  (m , k)           nb e = refl , _ , e
+nb-back (value _)        (m , k)           nb e = refl , _ , e
+nb-back begin      _                 nb e = ⊥-elim (nb is-begin)
+nb-back begin       (m , suc (suc k)) nb e = refl , suc k , refl
+nb-back begin       (m , suc zero)    nb ()
+nb-back begin       (m , zero)        nb ()
+nb-back begin       (m , k)           nb ()
+nb-back begin  (m , k)           nb e = refl , _ , e
+nb-back begin (m , k)           nb e = refl , _ , e
+nb-back begin  (m , k)           nb e = refl , _ , e
 nb-back (instEmit (mark (laneDone _)) _)   (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark burstEnd) _)   (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark outerDone) _)  (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark subscribed) _) (m , k)           nb e = refl , _ , e
-nb-back (instEmit (mark completed) _)  (m , k)           nb e = refl , _ , e
+nb-back begin   (m , k)           nb e = refl , _ , e
+nb-back begin  (m , k)           nb e = refl , _ , e
+nb-back begin (m , k)           nb e = refl , _ , e
+nb-back begin  (m , k)           nb e = refl , _ , e
 
 -- Begins of one name, counted on from that name.
-rep-from : ∀ {A} m j k → L.foldl count (m , j) (replicate {A = IE A} k (instEmit (mark begin) m)) ≡ (m , j + k)
+rep-from : ∀ {A} m j k → L.foldl count (m , j) (replicate {A = IE A} k begin) ≡ (m , j + k)
 rep-from m j zero    = cong (m ,_) (sym (+-identityʳ j))
 rep-from {A} m j (suc k) =
   trans (cong (λ c → L.foldl count c (replicate k _)) (begin-same {A} m j))
@@ -204,12 +203,12 @@ opaque
   ... | inj₁ (q′ , i) = inj₁ (q′ , there i)
   ... | inj₂ (n≡ , i , e′) with begin? x
   ...   | inj₁ (is-begin {n}) =
-    inj₁ (q , subst (λ n′ → (q , out (instEmit (mark begin) n′)) ∈ ((q , out x) ∷ rs)) (sym (trans n≡ (begin-name {A} c n))) (here refl))
+    inj₁ (q , subst (λ n′ → (q , out begin) ∈ ((q , out x) ∷ rs)) (sym (trans n≡ (begin-name {A} c n))) (here refl))
   ...   | inj₂ nb = let (n₁ , j) = nb-back x c nb e′ in inj₂ (trans n≡ n₁ , j)
 
 -- A run of begins holds a route.
 Begins : ∀ {A} → List (Pos × Ev (IE A)) → Set
-Begins rs = ∀ {y e} → (y , e) ∈ rs → Σ Pos λ n → e ≡ out (instEmit (mark begin) n)
+Begins rs = ∀ {y e} → (y , e) ∈ rs → Σ Pos λ n → e ≡ out begin
 
 begins-pos : ∀ {A} c y (e : Ev (IE A)) rs → Begins ((y , e) ∷ rs) → Σ ℕ λ k → proj₂ (L.foldl count c (values ((y , e) ∷ rs))) ≡ suc k
 begins-pos {A} c y e rs bs with bs (here refl)
@@ -251,12 +250,12 @@ rep-sim {A} (m , suc k) = inj₁ (trans (cong (λ c → L.foldl count c (replica
 -- The joins and the first row met, against the routes held and that row.
 sim-head : ∀ {A} r (x′ x : IE A) → Same x′ x → Sim (L.foldl count r₀ (joins r x ++ [ x′ ])) (count r x) (joins r x ++ [ x′ ])
 sim-head r x′ x s with begin? x
-sim-head {A} (m , k) x′ (instEmit (mark begin) n) s | inj₁ is-begin with n ≟ᵖ m
+sim-head {A} (m , k) x′ begin s | inj₁ is-begin with n ≟ᵖ m
 ... | yes refl =
   subst (λ d → Sim d (n , suc k) (held-begins {A} (n , k) ++ [ x′ ])) (sym (foldl-++ count r₀ (held-begins (n , k)) [ x′ ]))
     (subst (λ d → Sim (count (L.foldl count r₀ (held-begins {A} (n , k))) x′) d (held-begins (n , k) ++ [ x′ ])) (begin-same {A} n k)
-      (sim-step x′ (instEmit (mark begin) n) s (rep-sim {A} (n , k))))
-sim-head {A} (m , k) (instEmit (mark begin) n′) (instEmit (mark begin) n) (same-mark e) | inj₁ is-begin | no ne with e refl
+      (sim-step x′ begin s (rep-sim {A} (n , k))))
+sim-head {A} (m , k) begin begin (same-mark e) | inj₁ is-begin | no ne with e refl
 ... | refl = inj₁ (begin-zero {A} root n′)
 sim-head {A} r x′ x s | inj₂ nb rewrite joins-nb r x nb =
   subst (λ d → Sim d (count r x) (held-begins {A} r ++ [ x′ ])) (sym (foldl-++ count r₀ (held-begins r) [ x′ ])) (sim-step x′ x s (rep-sim {A} r))
@@ -296,7 +295,7 @@ data Joined {A : Set} (t : EmissionSet (IE A)) (R : Pos → Pos → Set) (cs′ 
          → (∀ {q e′} → (q , e′) ∈ js → R q y) → RowsAt R rs₁′ ((y , e) ∷ rs) → Joined t R cs′ (js ++ rs₁′)
 
 -- The rows past the joins.
-split-begins : ∀ {A} (js rs₁′ r₁′ : List (Pos × Ev (IE A))) {y e′} r₂′ → Begins js → (∀ {n} → e′ ≡ out (instEmit (mark begin) n) → ⊥)
+split-begins : ∀ {A} (js rs₁′ r₁′ : List (Pos × Ev (IE A))) {y e′} r₂′ → Begins js → (∀ {n} → e′ ≡ out begin → ⊥)
              → js ++ rs₁′ ≡ r₁′ ++ (y , e′) ∷ r₂′ → Σ _ λ r₁″ → r₁′ ≡ js ++ r₁″ × rs₁′ ≡ r₁″ ++ (y , e′) ∷ r₂′
 split-begins []       rs₁′ r₁′       r₂′ _  _  eq = r₁′ , refl , eq
 split-begins (j ∷ js) rs₁′ []        r₂′ bs nb eq with ∷-injective eq
@@ -337,7 +336,7 @@ sim-cons r {r₁ᵗ = r₁ᵗ} {y′ = y′} {r₁ᵗ′ = r₁ᵗ′} js jeq ((
 ------------------------------------------------------------------------
 -- What the reader holds
 
-carried-nb : ∀ {A} {e : Ev (IE A)} → Carried e → ∀ {n} → e ≡ out (instEmit (mark begin) n) → ⊥
+carried-nb : ∀ {A} {e : Ev (IE A)} → Carried e → ∀ {n} → e ≡ out begin → ⊥
 carried-nb c-value ()
 carried-nb c-stop  ()
 carried-nb c-over  ()
@@ -404,7 +403,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
             (rt  : ∀ {y′ y} → R y′ y → rootOf y′ ≡ rootOf y)
             (exR : ∀ {y′ y} → R y′ y → Ex cs y → Ex cs′ y′)
             (exRI : ∀ {y′ y} → R y′ y → ExI cs y → ExI cs′ y′)
-            (named′ : ∀ {y n} → t′ y (out (instEmit (mark begin) n)) → n ≡ nameOf y)
+            (named′ : ∀ {y n} → t′ y (out begin) → n ≡ nameOf y)
             (back : ∀ {rs′} → Met t′ rs′ → ¬ ¬ Joined t R cs′ rs′)
             (H : Held t cs) where
 
@@ -426,7 +425,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
            → Σ ℕ λ k → cnt r₁′ ≡ (nameOf y , suc k)
   covered′ m r₁′ r₂′ eq c nx = named-stable λ h → back m λ j → h (covered-j j r₁′ r₂′ eq c nx)
 
-  exact-j : ∀ {rs′} → Joined t R cs′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out (instEmit (mark stop) n)) ∷ r₂′
+  exact-j : ∀ {rs′} → Joined t R cs′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out begin) ∷ r₂′
           → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
   exact-j j r₁′ {y} {n} r₂′ eq with j
   ... | j-late h = ⊥-elim (out-end (proj₁ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ (here refl))))))
@@ -449,18 +448,18 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
             → Σ Pos λ q₀ → (q₀ , out (instEmit (mark begin) (proj₁ (cnt (pre ++ r₁))))) ∈ (pre ++ r₁) × rootOf q₀ ≡ rootOf q
   src-begin {pre} {e₀ = e₀} {js = js} {r₁″ = r₁″} {r₁} {q} run jeq ra₁ m incl bq neq with ∈-++⁻ js bq
   ... | inj₂ i with memAt ra₁ i
-  ...   | q₀ , instEmit (mark begin) n₀ , i₀ , rq , same-mark e with e refl
-  ...     | refl = q₀ , ∈-++⁺ʳ pre (subst (λ n → (q₀ , out (instEmit (mark begin) n)) ∈ r₁) neq i₀) , sym (rt rq)
+  ...   | q₀ , begin , i₀ , rq , same-mark e with e refl
+  ...     | refl = q₀ , ∈-++⁺ʳ pre (subst (λ n → (q₀ , out begin) ∈ r₁) neq i₀) , sym (rt rq)
   src-begin {pre} {e₀ = e₀} {js = js} {r₁″ = r₁″} {r₁} {q} run jeq ra₁ m incl bq neq | inj₁ i with mem-of jeq i
   ...   | x , refl , xi with jl-in (cnt pre) e₀ xi
   ...     | x≡ , k , ck with cnt-begin r₀ pre ck
   ...       | inj₂ (_ , _ , ())
   ...       | inj₁ (q₀ , i₀) =
-    q₀ , ∈-++⁺ˡ (subst (λ n → (q₀ , out (instEmit (mark begin) n)) ∈ pre) (trans (sym N≡) neq) i₀) ,
+    q₀ , ∈-++⁺ˡ (subst (λ n → (q₀ , out begin) ∈ pre) (trans (sym N≡) neq) i₀) ,
     root-inj {q₀} {q} (trans (sym (Held.named H (proj₁ (run-row run (∈-++⁺ˡ i₀)))))
                     (trans (sym N≡) (named′ (proj₁ (run-row m (incl bq))))))
     where
-      begin-inj : ∀ {n n′} → instEmit {A = A} (mark begin) n ≡ instEmit (mark begin) n′ → n ≡ n′
+      begin-inj : ∀ {n n′} → instEmit {A = A} (mark begin) n ≡ begin → n ≡ n′
       begin-inj refl = refl
       N≡ : proj₁ (cnt (js ++ r₁″)) ≡ proj₁ (cnt pre)
       N≡ = begin-inj x≡
@@ -470,7 +469,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
             → L.map proj₂ js ≡ L.map out (jl (cnt pre) e₀) → RowsAt R rs₁′ ((y₀ , e₀) ∷ rs)
             → ∀ r₁′ r₂′ → js ++ rs₁′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
             → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
-            → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → (∀ {y₂} → R y y₂ → ¬ ExI cs y₂) → ⊥
+            → ∀ {y a j} → (y , out (value a)) ∈ r₂′ → rootOf y ≡ rootOf q → (∀ {y₂} → R y y₂ → ¬ ExI cs y₂) → ⊥
   shut-read {pre} {y₀} {e₀} {rs} {js} {rs₁′} m run jeq ra r₁′ r₂′ eq z bq vy iq nxs with ++-split js rs₁′ r₁′ r₂′ eq
   ... | inj₂ (mm , js≡ , _) =
     zero-suc (trans (sym z) (proj₂ (begins-held (λ i → js-begins {r = cnt pre} {e₀} jeq (subst (_ ∈_) (sym js≡) (∈-++⁺ˡ i))) bq)))
@@ -486,19 +485,19 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
     Held.shut H run (pre ++ (y₁ , e₁) ∷ r₁ᵗ) r₂ (trans (cong (pre ++_) eq₂) (sym (++-assoc pre ((y₁ , e₁) ∷ r₁ᵗ) r₂)))
       (trans (sym (cong proj₂ ceq)) z) bq₀ vy₂ (trans (sym (rt ry)) (trans iq (sym iq₀))) (nxs ry)
 
-  exact′ : ∀ {rs′} → Met t′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out (instEmit (mark stop) n)) ∷ r₂′
+  exact′ : ∀ {rs′} → Met t′ rs′ → ∀ r₁′ {y n} r₂′ → rs′ ≡ r₁′ ++ (y , out begin) ∷ r₂′
          → Σ ℕ λ k → proj₂ (cnt r₁′) ≡ suc k
   exact′ m r₁′ r₂′ eq = suc-stable λ h → back m λ j → h (exact-j j r₁′ r₂′ eq)
 
   shut-j : ∀ {rs′} → Met t′ rs′ → Joined t R cs′ rs′ → ∀ r₁′ r₂′ → rs′ ≡ r₁′ ++ r₂′ → proj₂ (cnt r₁′) ≡ 0
          → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁′)))) ∈ r₁′
-         → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
+         → ∀ {y a j} → (y , out (value a)) ∈ r₂′ → rootOf y ≡ rootOf q → ¬ ExI cs′ y → ⊥
   shut-j m jd r₁′ r₂′ eq z {q} bq {y} {a} {j} vy iq nx with jd
   ... | j-late h = out-end (proj₁ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
     where out-end : out (instEmit {A = A} (value a) j) ≡ end → ⊥
           out-end ()
   ... | j-part h = val-begin (proj₂ (h (subst ((y , _) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
-    where val-begin : ∀ {n} → out (instEmit {A = A} (value a) j) ≡ out (instEmit (mark begin) n) → ⊥
+    where val-begin : ∀ {n} → out (instEmit {A = A} (value a) j) ≡ out begin → ⊥
           val-begin ()
   ... | j-read run jeq _ ra = shut-read m run jeq ra r₁′ r₂′ eq z bq vy iq (λ ry ex → nx (exRI ry ex))
 
@@ -533,7 +532,7 @@ module Join {A : Set} {t t′ : EmissionSet (IE A)} {cs cs′ : List Pos} (R : P
   shut-end-j m (j-late h) r₁′ r₂′ eq z bq {y} {e} vy ce iq nx = nx (ex-exI (proj₂ (h (subst ((y , e) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy)))))
   shut-end-j m (j-part h) r₁′ r₂′ eq z bq {y} {e} vy ce iq nx = not-begin ce (proj₂ (h (subst ((y , e) ∈_) (sym eq) (∈-++⁺ʳ r₁′ vy))))
     where
-      not-begin : ∀ {e′ n} → Closes {A = A} e′ → e′ ≡ out (instEmit (mark begin) n) → ⊥
+      not-begin : ∀ {e′ n} → Closes {A = A} e′ → e′ ≡ out begin → ⊥
       not-begin cl-end  ()
       not-begin cl-done ()
   shut-end-j m (j-read run jeq _ ra) r₁′ r₂′ eq z bq vy ce iq nx = shut-end-read m run jeq ra r₁′ r₂′ eq z bq vy ce iq (λ ry ex → nx (exRI ry ex))

@@ -30,7 +30,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; pin; end)
 open import denotation.Read using (Run; Visible)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Relations using (Met)
@@ -69,11 +69,11 @@ snoc-eq fu xs ys rx ry with run-det fu rx ry
 ... | inj₂ p = sym (snoc-side ys xs rx (prefix-split p))
 
 BeginOf : ∀ {A} → Pos → Pos × Ev (IE A) → Set
-BeginOf N x = proj₂ x ≡ out (instEmit (mark begin) N)
+BeginOf N x = proj₂ x ≡ out begin
 
 beg? : ∀ {A} N (x : Pos × Ev (IE A)) → Dec (BeginOf N x)
 beg? N (q , out x) with begin? x
-beg? N (q , out (instEmit (mark begin) n)) | inj₁ is-begin with n ≟ᵖ N
+beg? N (q , out begin) | inj₁ is-begin with n ≟ᵖ N
 ... | yes refl = yes refl
 ... | no ne    = no λ { refl → ne refl }
 beg? N (q , out x) | inj₂ nb = no λ { refl → nb is-begin }
@@ -84,7 +84,7 @@ beg? N (q , end)   = no λ ()
 -- The last begin of a name in a list.
 last-of : ∀ {A} N (rs : List (Pos × Ev (IE A))) → Any (BeginOf N) rs
         → Σ (List (Pos × Ev (IE A))) λ pre → Σ Pos λ yb → Σ (List (Pos × Ev (IE A))) λ post
-          → rs ≡ pre ++ (yb , out (instEmit (mark begin) N)) ∷ post × All (λ x → ¬ BeginOf N x) post
+          → rs ≡ pre ++ (yb , out begin) ∷ post × All (λ x → ¬ BeginOf N x) post
 last-of N (x ∷ xs) a with any? (beg? N) xs | a
 ... | yes a′ | _ with last-of N xs a′
 ...   | pre , yb , post , eq , al = x ∷ pre , yb , post , cong (x ∷_) eq , al
@@ -94,18 +94,18 @@ last-of N (x ∷ xs) a       | no na | there a′  = ⊥-elim (na a′)
 -- THE LAST BEGIN OF A HELD COUNT IS KEPT TO THE NEXT ROW.
 kept-last : ∀ {A} {t : EmissionSet (IE A)} → (∀ {y e e′} → t y e → Visible e → t y e′ → Visible e′ → e ≡ e′)
           → ∀ {rs y e N k} → Met t (rs ++ [ (y , e) ]) → cnt rs ≡ (N , suc k)
-          → Σ Pos λ yb → (yb , out (instEmit (mark begin) N)) ∈ rs × KeptTo t yb y e
+          → Σ Pos λ yb → (yb , out begin) ∈ rs × KeptTo t yb y e
 kept-last {A} {t} fu {rs} {y} {e} {N} {k} m c with cnt-begin r₀ rs (cong proj₂ c)
 ... | inj₂ (_ , _ , ())
-... | inj₁ (q , i) with last-of N rs (Any.map (λ { refl → refl }) (subst (λ n → (q , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ c) i))
+... | inj₁ (q , i) with last-of N rs (Any.map (λ { refl → refl }) (subst (λ n → (q , out begin) ∈ rs) (cong proj₁ c) i))
 ...   | pre , yb , post , refl , al = yb , ∈-++⁺ʳ pre (here refl) , kept
   where
     kept : KeptTo t yb y e
     kept rs₁ rs₂ m′ z mb with snoc-eq fu (rs₁ ++ rs₂) _ m′ m
     ... | eq′ with cnt-begin (cnt rs₁) rs₂ (trans (cong proj₂ (sym (cnt-++ rs₁ rs₂))) (trans (cong (λ r → proj₂ (cnt r)) eq′) (cong proj₂ c)))
     ...   | inj₂ (_ , j , z′) = 0≢1+n (trans (sym z) z′)
-    ...   | inj₁ (q′ , i₂) with ∈-++⁻ pre (subst (λ r → (q′ , out (instEmit (mark begin) N)) ∈ r) eq′
-                               (∈-++⁺ʳ rs₁ (subst (λ n → (q′ , out (instEmit (mark begin) n)) ∈ rs₂)
+    ...   | inj₁ (q′ , i₂) with ∈-++⁻ pre (subst (λ r → (q′ , out begin) ∈ r) eq′
+                               (∈-++⁺ʳ rs₁ (subst (λ n → (q′ , out begin) ∈ rs₂)
                                  (trans (cong proj₁ (sym (cnt-++ rs₁ rs₂))) (trans (cong (λ r → proj₁ (cnt r)) eq′) (cong proj₁ c))) i₂)))
     ...     | inj₁ ip          = ≺-absurd {yb} {q′} (run-order rs₁ (subst (Met t) (++-assoc rs₁ rs₂ [ (y , e) ]) m′) mb (∈-++⁺ˡ i₂))
                                    (run-order pre (subst (Met t) (++-assoc pre _ [ (y , e) ]) m) ip (here refl))

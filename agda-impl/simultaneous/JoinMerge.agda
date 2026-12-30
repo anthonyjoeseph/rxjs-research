@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; Ev; out; skip;
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; plain-ix; module InvAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
 open JoinBd using (laneB; laneH)
 open import simultaneous.TreeBounded using (tree-bounded)
@@ -115,7 +115,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
-      BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
+      BdLM  N q a = bd n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
       BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
       -- A value's elaborated lane, read at its schedule's subscription.
@@ -177,9 +177,9 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       hold .G.Hold.gap-l* = λ N xo b₀ y → mg-gap* N (mg-laneB* N xo b₀) y
       hold .G.Hold.held-l = λ N xo b₀ y yr → mg-gap N (mg-laneB N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jtree (mergeᶠ nothing)) (mg-laneB N xo b₀)))
       hold .G.Hold.held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (Side.bounded (core-side (mergeᶠ nothing))) (mg-laneB* N xo b₀)))
-      hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
+      hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
       hold .G.Hold.held-in-l* = λ N {q} {a} xo b₀ →
-            Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
+            Cuts.Bounded.held-in (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
       hold .G.Hold.o-fair = λ N bf xo → LO.bd-lane N bf xo
       hold .G.Hold.o-out = λ N mk xo → LO.mark-out {N} mk xo
       hold .G.Hold.l-out = λ { _ _ _ (under₁ (mkBehind _ _ _ () _ _ _)) ; _ _ _ (under⁺ (mkBehind _ _ _ () _ _ _) _) }

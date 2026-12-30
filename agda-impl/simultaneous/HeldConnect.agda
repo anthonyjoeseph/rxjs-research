@@ -31,7 +31,7 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-≼-≺; �
 open import denotation.Laws.Worlds using (Shows; full; Ok; InvD; InvAt; Lawful; _∪ʰ_; ok-step; _⊑_; inside-⊑; ⊑-snoc⁺; ⊑-trans; ⊑-inside; world-after; world-after⁼; in-world; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import adequacy.Up using (conn-reach)
-open import simultaneous.InstEmit using (instEmit; value; mark)
+open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Readings using (rootOf; parent; parent-snoc)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; Idle; Sync; Ex; ExI; atI; pastI; Early; Before; Valued; opos)
@@ -344,8 +344,8 @@ module ConnRun {A B : Set} {H : Pos → Set} (s : Den A) (F : Den A → Den B)
 -- Held through a connect
 
 same-refl : ∀ {A} (x : IE A) → Same x x
-same-refl (instEmit (value _) _) = same-value
-same-refl (instEmit (mark _) _)  = same-mark (λ _ → refl)
+same-refl (value _) = same-value
+same-refl begin  = same-mark (λ _ → refl)
 
 rows-refl : ∀ {A} {c} {t : EmissionSet (IE A)} {rs} → Run t c rs → Rows≈ rs rs
 rows-refl []                                = []

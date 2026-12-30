@@ -42,7 +42,7 @@ open import simultaneous.CutParts using (conn-tr→; conn-tr←)
 open import simultaneous.FedRows using (Scope; hb; mp-to)
 open import simultaneous.HorizonTree using (bodyρ; bodyU)
 open import simultaneous.HotSeat using (Seat; module HotFacts)
-open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (value; begin; valuesOf)
 open import simultaneous.ListTR using (map-tr)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.Readings using (instantOf)
@@ -174,9 +174,9 @@ module Scanned {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
 
       lane-seen : ∀ {l} x st i → K l (out x) → One valuesOf (lookup (proj₂ (react op st (just (inj₁ (laneB , x))))) i)
                 → Seen (l ⊕ [ sub (rb laneB) ] ⊕ [ ix 1 ] ⊕ [ ix (toℕ i) ]) (lookup (proj₂ (react op st (just (inj₁ (laneB , x))))) i)
-      lane-seen (instEmit (value v) m) st fz                y _  = _ , _ , y , refl , refl
-      lane-seen (instEmit (value v) m) st (fs ())       y _
-      lane-seen (instEmit (mark w) m)  st i                 y sh = ⊥-elim (hidden st (just (inj₁ (laneB , instEmit (mark w) m))) (react-mark op st laneB (instEmit (mark w) m) (w , m , refl)) i sh)
+      lane-seen (value v) st fz                y _  = _ , _ , y , refl , refl
+      lane-seen (value v) st (fs ())       y _
+      lane-seen begin  st i                 y sh = ⊥-elim (hidden st (just (inj₁ (laneB , begin))) (react-mark op st laneB begin (w , m , refl)) i sh)
 
     q-shown : (∀ {k x} → Cl k (out x) → IsMark x) → ∀ {l e} → Q l e → Shown (One valuesOf) e
             → (Σ Pos λ l₀ → Σ (IE B) λ x → K l₀ (out x) × l ≡ l₀ ⊕ˡ (sub (rb laneB) ∷ ix 1 ∷ ix 0 ∷ []) × e ≡ out x)
@@ -294,5 +294,5 @@ module Showing {A B Θ} n (op : FlatOp) (tk : Obs Timeline (Scope A B Θ) (ℕ �
       ... | (skip , _ , ())
       ... | (pin _ , _ , ())
 
-  open Scanned n op tk (bodyU n o uρ c₂) (den-cons (listHot false n o uρ D c₂ ad)) c₂ (admits-body false n o uρ D c₂ ad) N
+  open Scanned n op tk (bodyU n o uρ c₂) (den-cons (listHot n o uρ D c₂ ad)) c₂ (admits-body n o uρ D c₂ ad) N
     seats Fa.I Fa.row Fa.hears (conn-tr← n o (combined op tk) uρ c₂) (conn-tr→ n o (combined op tk) uρ c₂) public

@@ -40,7 +40,7 @@ open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.ScanPast using (run-catch)
 open import simultaneous.Routed using (Held; Early; nameOf; nm; cnt; ExI; Ex; exI-root; Sync)
 open import simultaneous.Readings using (rootOf; instantOf)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; outerDone; laneStart)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; value; outerDone; laneStart)
 open import simultaneous.FlatLanes using (BProj)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.HeldRead using (ann-end)
@@ -159,7 +159,7 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
 
   -- An outer begin the source met lies in the outer rows it projects.
   outer-in : ∀ {rx rs w n} → BProj outerB (opening {A} {B}) OS.J rx rs
-           → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx → (w , out (instEmit (mark begin) n)) ∈ rs
+           → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin)))) ∈ rx → (w , out begin) ∈ rs
   outer-in {w = w} pr i with bproj-in pr i
   ... | y , x , kq , vq , j with ⊕-injˡ w y kq | open-begin {A} {B} (sym vq)
   ...   | refl | refl = j
@@ -199,7 +199,7 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
       mxZ : Met M ((rx₀ ++ r₁) ++ (Z , out (just (inj₁ (outerB , opening x₀)))) ∷ r₂)
       mxZ = subst (Met M) (sym (++-assoc rx₀ r₁ _)) mx′
 
-      nod : ∀ {k′ n′} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) → k′ ≺ Z → instantOf k′ ≡ instantOf Z → ⊥
+      nod : ∀ {k′ n′} → M k′ (out (just (inj₁ (closeB , begin)))) → k′ ≺ Z → instantOf k′ ≡ instantOf Z → ⊥
       nod {k′} mk kZ _ = ≺-irrefl {Z} (≺-trans {Z} {k′} {Z} (outer-before-done (proj₁ (run-row∈ mxZ (∈-++⁺ʳ (rx₀ ++ r₁) (here refl)))) mk) kZ)
 
       0≢suc : ∀ {j} → 0 ≡ suc j → ⊥
@@ -227,19 +227,19 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- The outer's count at a cut ahead of a value the outer keeps its begin
   -- to holds the begin's instant (`begun-at`).  The two equations are
   -- matched in small helpers, so neither abstracts `seat-kept`'s context.
-  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+  seat-begun : ∀ {yb r a₀ n₀ rx₀ a′ n′} → σ₁ r (out (value a₀)) → KeptTo T₀ yb r (out (value a₀))
              → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀
-             → out (instEmit (value a₀) n₀) ≡ out (instEmit (value a′) n′)
+             → out (value a₀) ≡ out (instEmit (value a′) n′)
              → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ])
              → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n′)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf r , suc k)
   seat-begun {yb} {r} {a₀} {n₀} σr kp ybi refl rs₁ pr rσ =
     begun-at {rs₁ = []} rσ bi refl λ z b →
-      kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (instEmit (value a₀) n₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ))
+      kp rs₁ [] (subst (λ z′ → Met T₀ (z′ ++ [ (r , out (value a₀)) ])) (sym (++-identityʳ rs₁)) (σ₁-run rσ))
         z b
     where
       bi = [ (λ i → i) , (λ { (here ()) ; (there ()) }) ]′ (∈-++⁻ rs₁ (outer-in pr ybi))
 
-  seat-cv : ∀ {yb r a₀ n₀ rx₀ N} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+  seat-cv : ∀ {yb r a₀ n₀ rx₀ N} → σ₁ r (out (value a₀)) → KeptTo T₀ yb r (out (value a₀))
           → (yb ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r))))) ∈ rx₀ → nameOf r ≡ N
           → ∀ {r′ a′ n′} → σ₁ r′ (out (instEmit (value a′) n′)) → ro-at r ≡ ro-at r′
           → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₀ (rs₁ ++ [ (r′ , out (instEmit (value a′) n′)) ])
@@ -252,7 +252,7 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
       same refl σr″ = seat-begun σr kp ybi (InvAt.func I₁ (proj₁ σr) (proj₁ σr″))
 
   -- The body of `seat-kept`, at a lane read from its subscription's root.
-  seat-at : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+  seat-at : ∀ {yb r a₀ n₀} → σ₁ r (out (value a₀)) → KeptTo T₀ yb r (out (value a₀))
           → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
           → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
           → rootOf y ≡ rootOf (sub-at xo l) → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x)))) → sub-at xo l ⊑ y
@@ -297,7 +297,7 @@ module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- (`outer-kept`); past it, the outer's route of the value holds the
   -- burst (`room-tot-at`), its count ahead of the value kept
   -- (`begun-at`).  A timer fires past the burst's instant.
-  seat-kept : ∀ {yb r a₀ n₀} → σ₁ r (out (instEmit (value a₀) n₀)) → KeptTo T₀ yb r (out (instEmit (value a₀) n₀))
+  seat-kept : ∀ {yb r a₀ n₀} → σ₁ r (out (value a₀)) → KeptTo T₀ yb r (out (value a₀))
             → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) (nameOf r)))))
             → ∀ {y x} (xo : RO (ro-at r) (out a₀)) (l : RV.Lane op (ro-at r) a₀ y (out x)) → sub-at xo l ≡ ro-at r ⊕ [ ix 1 ]
             → rootOf y ≡ rootOf (sub-at xo l) → M (y ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , x))))

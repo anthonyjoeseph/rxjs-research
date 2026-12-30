@@ -62,7 +62,7 @@ open import denotation.Laws.Worlds using (Hots; GoodEnv; Ok; Lawful; W; _⊑_; �
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.JoinInv using (ix01)
 open import simultaneous.SObs using (module Elaborate; Flat)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop)
+open import simultaneous.InstEmit using (value; begin; stop)
 open import simultaneous.Routed using (Held)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.FlatSim using (Sent; react-sent; passed; routed; minted)
@@ -85,18 +85,18 @@ open Elaborate {C = Timeline} ending using (IE; Out; react; begun; holds; setAt;
 -- What a branch's row sends
 
 -- A begin sends only itself.
-begun-sends : ∀ {B} b n s {v} → v ∈ proj₂ (begun {B} b n s) → v ≡ instEmit (mark begin) n
+begun-sends : ∀ {B} b n s {v} → v ∈ proj₂ (begun {B} b n s) → v ≡ begin
 begun-sends b n s i with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s | i
 ... | false | here refl = refl
 
 -- A BRANCH'S ROW SENDS WHAT IT SHOWS: a value itself; a begin itself; a
 -- mark other than a begin itself or a stop.
 branch-der : ∀ {B} op (st : Out B) b u {v} → v ∈ proj₂ (react op st (just (inj₁ (b , u)))) → Derives (shape (out u)) (shape (out v))
-branch-der op st b (instEmit (value w) n) (here refl) = d-same
-branch-der op st b (instEmit (mark mk) n) {v} iv with begin? mk
+branch-der op st b (value w) (here refl) = d-same
+branch-der op st b begin {v} iv with begin? mk
 ... | inj₁ refl with begun-sends b n (proj₁ st) iv
 ...   | refl = d-same
-branch-der op st b (instEmit (mark mk) n) {v} iv | inj₂ nb with react-sent op st (just (inj₁ (b , instEmit (mark mk) n))) iv
+branch-der op st b begin {v} iv | inj₂ nb with react-sent op st (just (inj₁ (b , begin))) iv
 ...   | routed _ refl = d-same
 ...   | minted        = d-mark nb (λ ()) (λ ())
 
@@ -193,8 +193,8 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
 
   -- The scan opens on an outer row as it shows it.
   open-der : ∀ {Z} (x : IE A) → Derives (shape (out x)) (shape (out (opening {B = Z} x)))
-  open-der (instEmit (value _) _) = d-value (λ ())
-  open-der (instEmit (mark _) _)  = d-same
+  open-der (value _) = d-value (λ ())
+  open-der begin  = d-same
 
   -- The closer answers an outer value or end with a mark.
   ans-der : ∀ {e : Ev (IE A)} {s′} → Answered e → NoWrap s′ → Derives (shape e) s′
@@ -404,13 +404,13 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
 
   -- A route the reported begin's binder held before it is of the begin's
   -- instant: its source idles between instants.
-  binder-at : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+  binder-at : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just begin)
             → ∀ {m} → holds m (proj₁ (Report.a R)) ≡ true → m ≡ n′
   binder-at {n′ = n′} R e {m} h with ann-row (EnvHeld.bound eh (Report.j R)) (Report.ann R)
   ... | pre , w , ev′ , mt , r≡ , _ , ae = go ev′ (subst (λ me → AnnEv me ev′) (cong proj₂ e) ae) mt
     where
       b = EnvHeld.bound eh (Report.j R)
-      go : ∀ ev′ → AnnEv (just (instEmit (mark begin) n′)) ev′ → Met (Src b) (pre ++ [ (w , ev′) ]) → m ≡ n′
+      go : ∀ ev′ → AnnEv (just begin) ev′ → Met (Src b) (pre ++ [ (w , ev′) ]) → m ≡ n′
       go _ ann-just mt′ with holds-at {m} {cnt pre} (subst (λ c → holds m c ≡ true) r≡ h)
       ... | pm , nz = [ (λ z → ⊥-elim (nz z))
                       , (λ nw → trans (sym pm) (trans nw (sym (Held.named (SrcLaws.HS b) (proj₁ (run-row mt′ (∈-++⁺ʳ pre (here refl))))))))
@@ -418,7 +418,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
 
   -- What the reported binder's index held before its report is of the
   -- begin's instant.
-  prior : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+  prior : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just begin)
         → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
         → ∀ {m} → holds m (entry i (Flat.live (St rx₁))) ≡ true → m ≡ n′
   prior {i = i} R e rx₁ mx {m} h with live-last op init rx₁ i (end-free rx₁ mx) h
@@ -428,7 +428,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
 
   -- A REPORTED BEGIN LEAVES THE PARK HELD: nothing parked, or its instant
   -- held still, by the begin or by another.
-  parks : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
+  parks : ∀ {q i r rt n′} (R : Report q i r) → Report.a R ≡ (rt , just begin)
         → ∀ rx₁ {rx₂} → Met M (rx₁ ++ (q , out (just (inj₂ (i , r)))) ∷ rx₂)
         → Parked (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) })
   parks {i = i} {r} {n′ = n′} R e rx₁ mx = go (past-park {B} op init rx₁ (init-park {B})) (Flat.at (St rx₁) ≟ᵖ n′)
@@ -441,8 +441,8 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
       go (inj₂ h) (no ne)  = inj₂ (setAt-keeps i r _ h λ hi → ne (prior R e rx₁ mx hi))
 
   -- The stop a reported begin's row would send, laid out by a run.
-  at-laid : ∀ {q i r rx y′ n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′)) → M q (out (just (inj₂ (i , r))))
-          → Met M rx → Laid op init rx y′ (out (instEmit (mark stop) n)) → ∀ {j} → y′ ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
+  at-laid : ∀ {q i r rx y′ n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just begin) → M q (out (just (inj₂ (i , r))))
+          → Met M rx → Laid op init rx y′ (out begin) → ∀ {j} → y′ ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
   at-laid {q} {i} {r} R e dq mx (laid rx₁ {q′} rx₂ {j′} refl vi) ey with ⊕-injˡ q′ q (⊕-injˡ (q′ ⊕ [ ix 1 ]) (q ⊕ [ ix 1 ]) (trans (⊕-assoc q′ [ ix 1 ] [ ix j′ ]) ey))
   ... | refl with InvAt.func I-M (proj₁ (run-row mx (∈-++⁺ʳ rx₁ (here refl)))) dq
   ...   | refl = unpark-free {B} (record (St rx₁) { live = setAt i r (Flat.live (St rx₁)) }) (parks R e rx₁ mx) vi
@@ -450,22 +450,22 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   -- A BINDER'S BEGIN, REPORTED, RELEASES NO PARKED LANE: the scan parks
   -- only while a route of its instant is held, and the begin holds its
   -- own instant, its binder before it no other.
-  report-begin : ∀ {q i r y n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just (instEmit (mark begin) n′))
-               → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r)))) → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
+  report-begin : ∀ {q i r y n rt n′} (R : Report q i r) → Report.a R ≡ (rt , just begin)
+               → scanned y (out begin) → M q (out (just (inj₂ (i , r)))) → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → ⊥
   report-begin {y = y} {n} R e sy dq j ey =
     Reached.reach (ev m (combined op tk) env′) P (inv-ev m (combined op tk) env′ g₃ P ok₃) sy tt λ (rs , mt) →
       comb-run m op src env′ P g₃ ok₃ mt λ (rx , mx , ext , eq) →
-        at-laid R e dq mx (laid-in op init rx (subst ((y , out (instEmit (mark stop) n)) ∈_) eq (∈-++⁺ˡ (∈-++⁺ʳ rs (here refl))))) ey
+        at-laid R e dq mx (laid-in op init rx (subst ((y , out begin) ∈_) eq (∈-++⁺ˡ (∈-++⁺ʳ rs (here refl))))) ey
 
   -- A REPORTED ROW SENDS A STOP derived from the binder's row, below it.
-  report-der : ∀ {q i r y n} (R : Report q i r) → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
+  report-der : ∀ {q i r y n} (R : Report q i r) → scanned y (out begin) → M q (out (just (inj₂ (i , r))))
              → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Derives (ashape (out (Report.a R))) (sh-mark stop n)
   report-der R r dq j eq = der (Report.a R) λ e → report-begin R e r dq j eq
     where
-      der : ∀ (a : IE (Report.X R)) → (∀ {rt n′} → a ≡ (rt , just (instEmit (mark begin) n′)) → ⊥) → Derives (ashape (out a)) (sh-mark stop _)
+      der : ∀ (a : IE (Report.X R)) → (∀ {rt n′} → a ≡ (rt , just begin) → ⊥) → Derives (ashape (out a)) (sh-mark stop _)
       der (_ , nothing)                      _  = d-none λ ()
-      der (_ , just (instEmit (value _) _))  _  = d-value λ ()
-      der (_ , just (instEmit (mark mk) _))  nb with begin? mk
+      der (_ , just (value _))  _  = d-value λ ()
+      der (_ , just begin)  nb with begin? mk
       ... | inj₁ refl = ⊥-elim (nb refl)
       ... | inj₂ b    = d-mark b (λ ()) (λ ())
 
@@ -511,14 +511,14 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
 
   -- A DROP'S STOPS FIT: under its binder's end, where that end fits; or,
   -- for a binder ended before the drops read it, in the own world.
-  drop-sends : ∀ {q i r y n} → Dropped q i → proj₂ r ≡ 0 → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
+  drop-sends : ∀ {q i r y n} → Dropped q i → proj₂ r ≡ 0 → scanned y (out begin) → M q (out (just (inj₂ (i , r))))
              → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
   drop-sends (_ , _ , _ , _ , _ , inj₂ o) _ _ _ j refl = own (sh-mark stop _) (λ ()) (inj₁ (step (inW (step (w⁼-in td-own o) plain-ix)) plain-ix))
   drop-sends {q} (_ , jb , _ , _ , _ , inj₁ (w , yE , pE , eq)) _ _ dq j refl =
     Sort.down S (drop-clear dq eq j) (Sort.derive S (bo jb (proj₁ pE)) (d-end (λ ())))
       (⊑-trans {yE} (sub w ∷ ix 1 ∷ ix 0 ∷ [] , eq) (ix 1 ∷ ix j ∷ [] , ⊕-assoc q [ ix 1 ] [ ix j ]))
 
-  report-sends : ∀ {q i r y n} (R : Report q i r) → scanned y (out (instEmit (mark stop) n)) → M q (out (just (inj₂ (i , r))))
+  report-sends : ∀ {q i r y n} (R : Report q i r) → scanned y (out begin) → M q (out (just (inj₂ (i , r))))
                → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Sort.Fit S y (sh-mark stop n)
   report-sends R r dq j refl =
     Sort.down S (report-clear R dq j) (Sort.derive S (bo (Report.j R) (Report.ann R)) (report-der R r dq j refl)) (below (Report.sits R))

@@ -40,7 +40,7 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≼-≺-≺; 
 open import denotation.Laws.Shows using (few-down)
 open import denotation.Laws.Lift using (few-lift)
 open import simultaneous.SObs using (module Elaborate; Flat; closeB; laneB)
-open import simultaneous.InstEmit using (instEmit; mark; outerDone)
+open import simultaneous.InstEmit using (begin; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (nameOf; nm; cnt)
 open import simultaneous.Readings using (rootOf; instantOf)
@@ -291,8 +291,8 @@ module CombWait (Φ : FlatCtx) where
     few : Few₃ v
     few = few-shown fewM λ σk kv κ → SL.shown-before σk kv λ (z , e″ , mo , st , zv , _) → κ (z , e″ , mo , st , zv)
 
-    mk : ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → (r ⊕ [ sub OS.J ]) ≺ v
-       → ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (instEmit (value a) n)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
+    mk : ∀ {r a n} → σ₁ r (out (value a)) → (r ⊕ [ sub OS.J ]) ≺ v
+       → ∀ {z e″} → z ≡ r ⊕ [ sub OS.J ] → e″ ≡ out (OS.g (value a)) → OS.M′ z e″ → Any (OpenMark (ro-at r)) rx
     mk {r} {a} {n} σr Jv refl refl m′ = any-map (λ eq → subst (OpenMark (ro-at r)) eq (a , r , n , σr , refl , refl)) (met-clear rx C (toM m′) tt Jv)
 
   -- THE OUTER'S COUNTER IS OF A CLEAR WAIT'S INSTANT, OR NONE.  The outer,
@@ -318,7 +318,7 @@ module CombWait (Φ : FlatCtx) where
       idle-at fu au lu = [ (λ z → ⊥-elim (ℕP.0≢1+n (trans (sym z) ck))) , (λ n → n) ]′ (outer-idle mr (λ i → bproj-end pr i) fu au lu)
 
       -- The closer's `outerDone` before the wait was met, the outer counted.
-      done-at : ∀ {z n} → M z (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z ≺ v → instantOf z ≡ instantOf v
+      done-at : ∀ {z n} → M z (out (just (inj₁ (closeB , begin)))) → z ≺ v → instantOf z ≡ instantOf v
       done-at {z} {n} mz zv =
         let (r₁ , r₂ , eq) = ∈-∃++ (met-clear rx C mz tt zv)
         in done-met-at r₁ (subst (Met M) eq met) (subst (λ r → ¬ Flat.outer (proj₁ (past op init r)) ≡ 0) eq nz)

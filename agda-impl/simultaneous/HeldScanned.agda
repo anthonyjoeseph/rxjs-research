@@ -33,7 +33,7 @@ open import Data.List using (_++_; [_])
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥-elim)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import simultaneous.InstEmit using (begin; stop; subscribed; completed; laneStart; laneDone; burstEnd; instEmit; value; mark; over; outerOpen; outerClose; outerDone)
+open import simultaneous.InstEmit using (begin; stop; subscribed; completed; laneStart; laneDone; burstEnd; value; over; outerOpen; outerClose; outerDone)
 open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (tt)
 import denotation.Laws.ShowsJoin as SJ
@@ -128,17 +128,17 @@ module Scanned (m : Maybe ℕ) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B)))
   met-laid {y} {e} x vi k = reach x vi λ (rs , mt) → comb-run m op s ρ P g ok mt λ (rx , mx , ext , eq) →
     k (rx , mx , laid-in op init rx (subst ((y , e) ∈_) eq (∈-++⁺ˡ (∈-++⁺ʳ rs (here refl)))))
 
-  named-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out begin) → n ≡ nameOf y
   named-laid mx (laid rx₁ {q = c} {x = x} rx₂ {j = j} refl vi) with react-sent op (past op init rx₁) x vi
   ... | routed _ refl = trans (CombIn.named ci mq) (cong nm (sym (rootOf-ext c (ix 1 ∷ ix j ∷ []))))
     where mq = proj₁ (run-row rx₁ mx)
 
-  routing-laid : ∀ {rx y m n} → Met M rx → Laid op init rx y (out (instEmit (mark m) n)) → Routing m
+  routing-laid : ∀ {rx y m n} → Met M rx → Laid op init rx y (out begin) → Routing m
   routing-laid mx (laid rx₁ {x = x} rx₂ refl vi) with react-sent op (past op init rx₁) x vi
   ... | routed r refl = r
   ... | minted        = r-stop
 
-  early-laid : ∀ {rx y a n} → Met M rx → Laid op init rx y (out (instEmit (value a) n)) → Early y
+  early-laid : ∀ {rx y a n} → Met M rx → Laid op init rx y (out (value a)) → Early y
   early-laid mx (laid rx₁ {x = x} rx₂ {j = j} refl vi) with react-sent op (past op init rx₁) x vi
   ... | passed refl = early-inst (ix 1 ∷ ix j ∷ []) (CombIn.early ci mq)
     where mq = proj₁ (run-row rx₁ mx)
@@ -146,32 +146,32 @@ module Scanned (m : Maybe ℕ) {Γ B} op (s : Obs Timeline Γ (Maybe (Input B)))
   ends-laid : ∀ {rx y} → Met M rx → Laid op init rx y end → Early y
   ends-laid mx (ended rx₁ rx₂ refl) = CombIn.ends ci (proj₁ (run-row rx₁ mx))
 
-  late-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+  late-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
   late-laid mx (laid rx₁ {x = x} rx₂ {j = j} refl vi) with react-sent op (past op init rx₁) x vi
   ... | routed _ refl = late-ext (ix 1 ∷ ix j ∷ []) (CombIn.late ci mq)
     where mq = proj₁ (run-row rx₁ mx)
 
-  done-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out (instEmit (mark completed) n)) → Early y
+  done-laid : ∀ {rx y n} → Met M rx → Laid op init rx y (out begin) → Early y
   done-laid mx (laid rx₁ {x = x} rx₂ {j = j} refl vi) with react-sent op (past op init rx₁) x vi
   ... | routed _ refl = early-inst (ix 1 ∷ ix j ∷ []) (CombIn.done ci mq)
     where mq = proj₁ (run-row rx₁ mx)
 
-  named : ∀ {y n} → S y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named : ∀ {y n} → S y (out begin) → n ≡ nameOf y
   named x = decidable-stable (_ ≟ᵖ _) λ ng → met-laid x tt λ (_ , mx , l) → ng (named-laid mx l)
 
-  routing : ∀ {y m n} → S y (out (instEmit (mark m) n)) → Routing m
+  routing : ∀ {y m n} → S y (out begin) → Routing m
   routing x = routing-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (routing-laid mx l)
 
-  early : ∀ {y a n} → S y (out (instEmit (value a) n)) → Early y
+  early : ∀ {y a n} → S y (out (value a)) → Early y
   early x = early-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (early-laid mx l)
 
   ends : ∀ {y} → S y end → Early y
   ends x = early-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (ends-laid mx l)
 
-  late : ∀ {y n} → S y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+  late : ∀ {y n} → S y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
   late x = late-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (late-laid mx l)
 
-  done : ∀ {y n} → S y (out (instEmit (mark completed) n)) → Early y
+  done : ∀ {y n} → S y (out begin) → Early y
   done x = early-stable λ ng → met-laid x tt λ (_ , mx , l) → ng (done-laid mx l)
 
   -- A run met where `D` holds is laid out by a run of the source no

@@ -41,8 +41,7 @@ open import simultaneous.Horizon using (sub-between; past-sub)
 open import simultaneous.RealView using (join-end)
 open import simultaneous.LaneQueued using (module Queued)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd;
-  outerDone; subscribed; completed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed; valuesOf)
 open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.Relations using (Met)
 open import simultaneous.HeldComb using (ev; init)
@@ -242,7 +241,7 @@ module LiveEnd (Φ : FlatCtx) where
   -- A row the lanes turn at: a lane's start or its end.
   data Turn : Row → Set where
     t-done  : ∀ {k b kd n′} → Turn (k , out (just (inj₁ (b , instEmit (mark (laneDone kd)) n′))))
-    t-start : ∀ {k b n′} → Turn (k , out (just (inj₁ (b , instEmit (mark laneStart) n′))))
+    t-start : ∀ {k b n′} → Turn (k , out (just (inj₁ (b , begin))))
 
   Calm : Row → Set
   Calm (_ , out x) = Quiet x
@@ -250,17 +249,17 @@ module LiveEnd (Φ : FlatCtx) where
 
   turn? : ∀ x → Turn x ⊎ Calm x
   turn? (_ , out (just (inj₁ (_ , instEmit (mark (laneDone _)) _)))) = inj₁ t-done
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark laneStart) _))))    = inj₁ t-start
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark begin) _))))        = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark stop) _))))         = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark over) _))))         = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark outerOpen) _))))    = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark outerClose) _))))   = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark burstEnd) _))))     = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark outerDone) _))))    = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark subscribed) _))))   = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (mark completed) _))))    = inj₂ tt
-  turn? (_ , out (just (inj₁ (_ , instEmit (value _) _))))           = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))    = inj₁ t-start
+  turn? (_ , out (just (inj₁ (_ , begin))))        = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))         = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))         = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))    = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))   = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))     = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))    = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))   = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , begin))))    = inj₂ tt
+  turn? (_ , out (just (inj₁ (_ , value _))))           = inj₂ tt
   turn? (_ , out (just (inj₂ _)))                                    = inj₂ tt
   turn? (_ , out nothing)                                            = inj₂ tt
   turn? (_ , end)                                                    = inj₂ tt
@@ -312,7 +311,7 @@ module LiveEnd (Φ : FlatCtx) where
         let (_ , i , (_ , _ , _ , _ , _ , e , _)) = find d in calm-done e (All.lookup cp i)
     where
       x : Row
-      x = k , out (just (inj₁ (b , instEmit (mark laneStart) nl)))
+      x = k , out (just (inj₁ (b , begin)))
 
       ra rs : List Row
       ra = r₁ ++ (z , out (odx n)) ∷ pre

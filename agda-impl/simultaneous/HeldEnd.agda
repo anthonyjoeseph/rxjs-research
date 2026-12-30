@@ -34,8 +34,7 @@ open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-trans; ⊑-≼; ⊑-
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-trans; ≺-absurd; ≺→≼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.SObs using (module Elaborate; Flat; outerB; laneB; closeB; isZero)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Held; Early; Ex; Sync; Valued; opos; nameOf; nm; c-end; cnt)
@@ -135,7 +134,7 @@ module CombEnd (Φ : FlatCtx) where
       in-dl = ∈-++⁺ʳ r₁ (there (subst (_ ∈_) (sym split-l) (∈-++⁺ʳ pre (here refl))))
 
   -- NO OVER OF AN END'S INSTANT PRECEDES IT.
-  over-before : ∀ {Q k b n′} → Early Q → M k (out (just (inj₁ (b , instEmit (mark over) n′)))) → k ≺ Q → instantOf k ≡ instantOf Q → ⊥
+  over-before : ∀ {Q k b n′} → Early Q → M k (out (just (inj₁ (b , begin)))) → k ≺ Q → instantOf k ≡ instantOf Q → ⊥
   over-before {Q} {k} eQ mk kQ ik =
     let (v , ok′) = late mk
         rq = cong (_∙ []) ik
@@ -173,7 +172,7 @@ module CombEnd (Φ : FlatCtx) where
       in-ra : ∀ {x} → x ∈ ra → x ∈ rx₁
       in-ra i = subst (_ ∈_) (sym rx≡) (∈-++⁺ˡ i)
 
-      ovf : ∀ {k b n′} → (k , out (just (inj₁ (b , instEmit (mark over) n′)))) ∈ ra → instantOf k ≡ instantOf dl → ⊥
+      ovf : ∀ {k b n′} → (k , out (just (inj₁ (b , begin)))) ∈ ra → instantOf k ≡ instantOf dl → ⊥
       ovf i ik = over-before (ends (proj₁ (run-row∈ mt (∈-++⁺ʳ rx₁ (here refl))))) (proj₁ (run-row∈ mt (∈-++⁺ˡ (in-ra i))))
                    (met-before rx₁ mt (in-ra i)) (trans ik il)
 
@@ -389,24 +388,24 @@ module CombEnd (Φ : FlatCtx) where
           ner : ∀ {c} → (c , end) ∈ r → ⊥
           ner j = ne-rx (in-rx (subst (_ ∈_) (sym eq) (∈-++⁺ˡ j)))
 
-          nsr : ∀ {q′ b n′} → (q′ , out (just (inj₁ (b , instEmit (mark laneStart) n′)))) ∈ r → ⊥
+          nsr : ∀ {q′ b n′} → (q′ , out (just (inj₁ (b , begin)))) ∈ r → ⊥
           nsr j = quiet (subst (_ ∈_) (sym eq) (∈-++⁺ˡ j))
 
           keeps : ∀ x′ → Quiet x′ → Names N x′ → Keeps N (proj₁ (past op o r)) x′
           keeps nothing                                            _  _  = tt
           keeps (just (inj₂ _))                                    _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (value _) _)))           _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark begin) _)))        _  nb = nb
+          keeps (just (inj₁ (_ , value _)))           _  _  = tt
+          keeps (just (inj₁ (_ , begin)))        _  nb = nb
           keeps (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) () _
-          keeps (just (inj₁ (_ , instEmit (mark burstEnd) _)))     _  _  = past-dies op o r ner nsr (proj₂ (proj₂ ek))
-          keeps (just (inj₁ (_ , instEmit (mark stop) _)))         _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark over) _)))         _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerOpen) _)))    _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerClose) _)))   _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark laneStart) _)))    () _
-          keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))    _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark subscribed) _)))   _  _  = tt
-          keeps (just (inj₁ (_ , instEmit (mark completed) _)))    _  _  = tt
+          keeps (just (inj₁ (_ , begin)))     _  _  = past-dies op o r ner nsr (proj₂ (proj₂ ek))
+          keeps (just (inj₁ (_ , begin)))         _  _  = tt
+          keeps (just (inj₁ (_ , begin)))         _  _  = tt
+          keeps (just (inj₁ (_ , begin)))    _  _  = tt
+          keeps (just (inj₁ (_ , begin)))   _  _  = tt
+          keeps (just (inj₁ (_ , begin)))    () _
+          keeps (just (inj₁ (_ , begin)))    _  _  = tt
+          keeps (just (inj₁ (_ , begin)))   _  _  = tt
+          keeps (just (inj₁ (_ , begin)))    _  _  = tt
 
       lv : ∀ {Y : Set} → OverIn post → Y
       lv (r , k , b , n′ , r′ , eq) =
@@ -559,7 +558,7 @@ module CombEnd (Φ : FlatCtx) where
       nzQ : nameOf z ≡ nameOf Q
       nzQ = cong (λ I → nm (I ∙ [])) izQ
 
-      no-over : ∀ {k b n′} → M k (out (just (inj₁ (b , instEmit (mark over) n′)))) → k ≺ Q → instantOf k ≡ instantOf Q → ⊥
+      no-over : ∀ {k b n′} → M k (out (just (inj₁ (b , begin)))) → k ≺ Q → instantOf k ≡ instantOf Q → ⊥
       no-over = over-before eQ
 
       cv : ∀ {rs′} → _ → Met σ₁ rs′ → Σ _ λ rs → _ × Σ ℕ λ k → _
@@ -582,20 +581,20 @@ module CombEnd (Φ : FlatCtx) where
 
       calm-b : ∀ {k} b → ¬ b ≡ outerB → ∀ x → M k (out (just (inj₁ (b , x)))) → z ≺ k → k ≺ Q → instantOf k ≡ instantOf Q
              → Calm N (just (inj₁ (b , x)))
-      calm-b b nb (instEmit (value _) _) _ _ _ _ = c-value
-      calm-b {k} b nb (instEmit (mark begin) n′) mk _ _ ik =
-        subst (λ n″ → Calm N (just (inj₁ (b , instEmit (mark begin) n″)))) (sym (trans (named mk) (cong (λ I → nm (I ∙ [])) ik))) (c-begin nb)
-      calm-b b nb (instEmit (mark stop) _) _ _ _ _ = c-stop nb
-      calm-b b nb (instEmit (mark over) _) mk _ kQ ik = ⊥-elim (no-over mk kQ ik)
-      calm-b b nb (instEmit (mark outerDone) _) mk zk′ _ _ with done-closeB mk
+      calm-b b nb (value _) _ _ _ _ = c-value
+      calm-b {k} b nb begin mk _ _ ik =
+        subst (λ n″ → Calm N (just (inj₁ (b , begin″)))) (sym (trans (named mk) (cong (λ I → nm (I ∙ [])) ik))) (c-begin nb)
+      calm-b b nb begin _ _ _ _ = c-stop nb
+      calm-b b nb begin mk _ kQ ik = ⊥-elim (no-over mk kQ ik)
+      calm-b b nb begin mk zk′ _ _ with done-closeB mk
       ... | refl = ⊥-elim (≺-irrefl {z} (subst (z ≺_) (od-one mk mz) zk′))
-      calm-b b nb (instEmit (mark outerOpen) _)    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
-      calm-b b nb (instEmit (mark outerClose) _)   _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
-      calm-b b nb (instEmit (mark laneStart) _)    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin   _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
       calm-b b nb (instEmit (mark (laneDone _)) _) _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
-      calm-b b nb (instEmit (mark burstEnd) _)     _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
-      calm-b b nb (instEmit (mark subscribed) _)   _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
-      calm-b b nb (instEmit (mark completed) _)    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin     _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin   _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
+      calm-b b nb begin    _ _ _ _ = c-mark (λ ()) (λ ()) (λ ()) (λ ())
 
       calm-x : ∀ {k} x → M k (out x) → z ≺ k → k ≺ Q → instantOf k ≡ instantOf Q → Calm N x
       calm-x nothing                       _  _  _  _  = c-none

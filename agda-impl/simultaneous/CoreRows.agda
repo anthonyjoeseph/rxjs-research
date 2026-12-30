@@ -50,8 +50,7 @@ open import simultaneous.HeldConnect using (module ConnRun)
 open import simultaneous.HeldTrigger using (≺-part)
 open import simultaneous.HeldBeside using (sb₀)
 open import simultaneous.HeldWrap using (closing; closerˢ)
-open import simultaneous.InstEmit using (instEmit; value; mark; valuesOf; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; valuesOf; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Layers using (at; at-func)
 open import simultaneous.Listing using (Listed; Listing)
 open import simultaneous.CutLimit using (listed)
@@ -67,22 +66,22 @@ open Equivalence using (to; from)
 
 -- A restamp keeps what an emit carries.
 restamp-vals : ∀ {A : Set} (c : Pos × IE A) (x : IE A) → valuesOf (proj₂ (restamp c x)) ≡ valuesOf x
-restamp-vals c (instEmit (value _) _)         = refl
-restamp-vals c (instEmit (mark begin) _)      = refl
-restamp-vals c (instEmit (mark stop) _)       = refl
-restamp-vals c (instEmit (mark over) _)       = refl
-restamp-vals c (instEmit (mark outerOpen) _)  = refl
-restamp-vals c (instEmit (mark outerClose) _) = refl
-restamp-vals c (instEmit (mark laneStart) _)  = refl
+restamp-vals c (value _)         = refl
+restamp-vals c begin      = refl
+restamp-vals c begin       = refl
+restamp-vals c begin       = refl
+restamp-vals c begin  = refl
+restamp-vals c begin = refl
+restamp-vals c begin  = refl
 restamp-vals c (instEmit (mark (laneDone _)) _) = refl
-restamp-vals c (instEmit (mark burstEnd) _)   = refl
-restamp-vals c (instEmit (mark outerDone) _)  = refl
-restamp-vals c (instEmit (mark subscribed) _) = refl
-restamp-vals c (instEmit (mark completed) _)  = refl
+restamp-vals c begin   = refl
+restamp-vals c begin  = refl
+restamp-vals c begin = refl
+restamp-vals c begin  = refl
 
 module Rows {A : Set} (s : Obs Timeline [] (IE A))
-            (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
-            (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
+            (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → ¬ Wrap m)
+            (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
   open Top s no-wrap no-begin
 
@@ -324,7 +323,7 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
         v₀ : valuesOf x₀ ≡ a ∷ []
         v₀ = trans (sym (trans (cong (λ b → valuesOf (proj₂ b)) eq) (restamp-vals c x₀))) v
 
-        no-mark : ∀ {m n} → x₀ ≡ instEmit (mark m) n → ⊥
+        no-mark : ∀ {m n} → x₀ ≡ begin → ⊥
         no-mark refl with v₀
         ... | ()
 
@@ -480,8 +479,8 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
   ... | _ , xk , eq = trans (sym eq) (lf xk (HR.down sq sk qk) (trans (instant-⊕ k _) (trans ik (sym (instant-⊕ q _)))))
 
   left-up : ∀ {q x} → S q (out x) → Left valuesOf S q → Left valuesOf X (shift q)
-  left-up {q} sq lf {y} {instEmit (mark _) _}  xy qy iy = refl
-  left-up {q} sq lf {y} {instEmit (value _) _} xy qy iy with val-down xy refl
+  left-up {q} sq lf {y} {begin}  xy qy iy = refl
+  left-up {q} sq lf {y} {value _} xy qy iy with val-down xy refl
   ... | k , _ , refl , sk , fx = trans (sym fx) (lf sk (HR.reflect sq sk qy) (trans (sym (instant-⊕ k _)) (trans iy (instant-⊕ q _))))
 
   ----------------------------------------------------------------------
@@ -590,24 +589,24 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
       ... | _ , (Scan.spin z , _) , refl  = _ , z
       ... | _ , (Scan.send z , _) , refl  = _ , z
 
-      ended : ∀ {k n} → Tops k (instEmit (mark completed) n) → Σ Pos λ c → S c end
+      ended : ∀ {k n} → Tops k begin → Σ Pos λ c → S c end
       ended (kept _ () _)
       ended (cut t na _ _) with completion (B.liftR t (λ ())) na
       ... | c , sc , _ = c , sc
 
       -- A first completion before the row would show by it.
       clear : ∀ {ls} → (∀ {k e} → X k e → k ≺ w → k ∈ ls)
-            → (∀ {k n} → k ∈ ls → K.Tk k (out (instEmit (mark completed) n)) → ⊥) → ¬ K.Failed y
+            → (∀ {k n} → k ∈ ls → K.Tk k (out begin) → ⊥) → ¬ K.Failed y
       clear cover′ none (f , _ , z , na , fy) = late (failing na) z na
         where
-          late : ∀ {a} → (Σ Pos λ n → a ≡ instEmit (mark completed) n) → C f (out a) → T (not (unfinished a)) → ⊥
+          late : ∀ {a} → (Σ Pos λ n → a ≡ begin) → C f (out a) → T (not (unfinished a)) → ⊥
           late (n , refl) z na = none (cover′ (proj₂ (up-any kf)) fw) kf
             where
-              z′ : R f (out (instEmit (mark completed) n))
+              z′ : R f (out begin)
               z′ = fails-main z na
               first′ : ¬ K.Failed f
               first′ (f′ , _ , z₁ , na₁ , lt) = ≺-irrefl {f} (subst (_≺ f) (one-done (fails-main z₁ na₁) z′ na₁ na) lt)
-              kf : K.Tk (f ⊕ [ ix 0 ]) (out (instEmit (mark completed) n))
+              kf : K.Tk (f ⊕ [ ix 0 ]) (out begin)
               kf = K.up (K.fail z na first′ tt)
               fw : (f ⊕ [ ix 0 ]) ≺ w
               fw with <ᵖ-split (f ⊕ [ ix 0 ]) y (<ᵖ-step f y (to T-≡ fy))
@@ -615,8 +614,8 @@ module Rows {A : Set} (s : Obs Timeline [] (IE A))
               ... | inj₂ eq = subst (_≺ w) (sym eq) (≺-ext y {ix 0} [])
 
       at₁ : ∀ ls → (∀ {k e} → X k e → k ≺ w → k ∈ ls)
-          → (Σ Pos λ k → k ∈ ls × Σ Pos λ n → K.Tk k (out (instEmit (mark completed) n)))
-            ⊎ (∀ {k n} → k ∈ ls → K.Tk k (out (instEmit (mark completed) n)) → ⊥)
+          → (Σ Pos λ k → k ∈ ls × Σ Pos λ n → K.Tk k (out begin))
+            ⊎ (∀ {k n} → k ∈ ls → K.Tk k (out begin) → ⊥)
           → (Σ Pos λ c → S c end) ⊎ ¬ K.Failed y
       at₁ ls cover′ (inj₁ (_ , _ , _ , z)) = inj₁ (ended (taken z))
       at₁ ls cover′ (inj₂ none)            = inj₂ (clear cover′ none)

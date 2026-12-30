@@ -34,8 +34,7 @@ open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok�
 open import denotation.Laws.Worlds using (Ok; InvD; InvAt; Lawful; Hots; GoodEnv; _∪ʰ_; ok-step; ok-in; ⊑-trans; _⊑_; plain-ix)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over; stop; subscribed; completed; outerOpen; outerClose;
-  laneStart; laneDone; burstEnd; outerDone; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; instEmit; value; begin; over; stop; subscribed; completed; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; valuesOf)
 open import simultaneous.Routed using (Held; Early; Valued; opos; nameOf; nm; Shown; s-value; s-done; s-end; Placed; Adm; adm-∪; adm-at; ok-ix)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldComb using (ev)
@@ -61,33 +60,33 @@ late-ext {q} zs (v , o) = subst (λ I → Valued I × opos I ⊑ (q ⊕ zs)) (sy
 -- opens or ends an outer.
 
 Fine : ∀ {A} → IE A → Pos → Set
-Fine (instEmit (value _) _)          y = Early y
-Fine (instEmit (mark begin) n)       y = n ≡ nameOf y
-Fine (instEmit (mark over) _)        y = Valued (rootOf y) × opos (rootOf y) ⊑ y
-Fine (instEmit (mark laneStart) _)   y = Early y
+Fine (value _)          y = Early y
+Fine begin       y = n ≡ nameOf y
+Fine begin        y = Valued (rootOf y) × opos (rootOf y) ⊑ y
+Fine begin   y = Early y
 Fine (instEmit (mark (laneDone _)) _)    y = Early y
-Fine (instEmit (mark burstEnd) _)    y = Early y
-Fine (instEmit (mark stop) _)        y = ⊤
-Fine (instEmit (mark subscribed) _)  y = ⊤
-Fine (instEmit (mark completed) _)   y = Early y
-Fine (instEmit (mark outerOpen) _)   y = ⊥
-Fine (instEmit (mark outerClose) _)  y = ⊤
-Fine (instEmit (mark outerDone) _)   y = ⊥
+Fine begin    y = Early y
+Fine begin        y = ⊤
+Fine begin  y = ⊤
+Fine begin   y = Early y
+Fine begin   y = ⊥
+Fine begin  y = ⊤
+Fine begin   y = ⊥
 
 -- Below a row, its claim holds as it did.
 fine-ext : ∀ {A} (x : IE A) {y} zs → Fine x y → Fine x (y ⊕ zs)
-fine-ext (instEmit (value _) _)         zs f = early-inst zs f
-fine-ext (instEmit (mark begin) _) {y} zs f = trans f (cong nm (sym (rootOf-ext y zs)))
-fine-ext (instEmit (mark over) _) {y} zs f = late-ext {y} zs f
-fine-ext (instEmit (mark laneStart) _)  zs f = early-inst zs f
+fine-ext (value _)         zs f = early-inst zs f
+fine-ext begin {y} zs f = trans f (cong nm (sym (rootOf-ext y zs)))
+fine-ext begin {y} zs f = late-ext {y} zs f
+fine-ext begin  zs f = early-inst zs f
 fine-ext (instEmit (mark (laneDone _)) _)   zs f = early-inst zs f
-fine-ext (instEmit (mark burstEnd) _)   zs f = early-inst zs f
-fine-ext (instEmit (mark stop) _)       zs f = tt
-fine-ext (instEmit (mark subscribed) _) zs f = tt
-fine-ext (instEmit (mark completed) _)  zs f = early-inst zs f
-fine-ext (instEmit (mark outerOpen) _)  zs f = f
-fine-ext (instEmit (mark outerClose) _) zs f = tt
-fine-ext (instEmit (mark outerDone) _)  zs f = f
+fine-ext begin   zs f = early-inst zs f
+fine-ext begin       zs f = tt
+fine-ext begin zs f = tt
+fine-ext begin  zs f = early-inst zs f
+fine-ext begin  zs f = f
+fine-ext begin zs f = tt
+fine-ext begin  zs f = f
 
 -- EVERY ROW AS IT CLAIMS, the end before its step's over, and every row
 -- a lane can hang on admissible.
@@ -129,18 +128,18 @@ held-fit : ∀ {A Fr} {t : EmissionSet (IE A)} {cs} → Held t cs → Placed Fr 
 held-fit {t = t} H pl = fit fine (Held.ends H) pl
   where
     fine : ∀ {y x} → t y (out x) → Fine x y
-    fine {x = instEmit (value _) _}         r = Held.early H r
-    fine {x = instEmit (mark begin) _}      r = Held.named H r
-    fine {x = instEmit (mark over) _}       r = Held.late H r
-    fine {x = instEmit (mark laneStart) _}  r with () ← Held.routing H r
+    fine {x = value _}         r = Held.early H r
+    fine {x = begin}      r = Held.named H r
+    fine {x = begin}       r = Held.late H r
+    fine {x = begin}  r with () ← Held.routing H r
     fine {x = instEmit (mark (laneDone _)) _} r with () ← Held.routing H r
-    fine {x = instEmit (mark burstEnd) _}   r with () ← Held.routing H r
-    fine {x = instEmit (mark stop) _}       r = tt
-    fine {x = instEmit (mark subscribed) _} r = tt
-    fine {x = instEmit (mark completed) _}  r = Held.done H r
-    fine {x = instEmit (mark outerOpen) _}  r with () ← Held.routing H r
-    fine {x = instEmit (mark outerClose) _} r = tt
-    fine {x = instEmit (mark outerDone) _}  r with () ← Held.routing H r
+    fine {x = begin}   r with () ← Held.routing H r
+    fine {x = begin}       r = tt
+    fine {x = begin} r = tt
+    fine {x = begin}  r = Held.done H r
+    fine {x = begin}  r with () ← Held.routing H r
+    fine {x = begin} r = tt
+    fine {x = begin}  r with () ← Held.routing H r
 
 ------------------------------------------------------------------------
 -- The leaves
@@ -339,17 +338,17 @@ data Done {B : Set} : IE B → Set where
 -- What a lane tells of a row: the row, or at its `laneDone` the routes.
 tell-is : ∀ {B} r (x : IE B) → tell r x ≡ x ⊎ (Done x × Done (tell r x))
 tell-is r (instEmit (mark (laneDone _)) _) = inj₂ (done , done)
-tell-is r (instEmit (value _) _)        = inj₁ refl
-tell-is r (instEmit (mark begin) _)      = inj₁ refl
-tell-is r (instEmit (mark over) _)       = inj₁ refl
-tell-is r (instEmit (mark stop) _)       = inj₁ refl
-tell-is r (instEmit (mark subscribed) _) = inj₁ refl
-tell-is r (instEmit (mark completed) _)  = inj₁ refl
-tell-is r (instEmit (mark outerOpen) _)  = inj₁ refl
-tell-is r (instEmit (mark outerClose) _) = inj₁ refl
-tell-is r (instEmit (mark laneStart) _)  = inj₁ refl
-tell-is r (instEmit (mark burstEnd) _)   = inj₁ refl
-tell-is r (instEmit (mark outerDone) _)  = inj₁ refl
+tell-is r (value _)        = inj₁ refl
+tell-is r begin      = inj₁ refl
+tell-is r begin       = inj₁ refl
+tell-is r begin       = inj₁ refl
+tell-is r begin = inj₁ refl
+tell-is r begin  = inj₁ refl
+tell-is r begin  = inj₁ refl
+tell-is r begin = inj₁ refl
+tell-is r begin  = inj₁ refl
+tell-is r begin   = inj₁ refl
+tell-is r begin  = inj₁ refl
 
 done-fine : ∀ {B} {x e : IE B} {y} → Done x → Done e → Fine x y → Fine e y
 done-fine done done f = f
@@ -410,14 +409,14 @@ block-fit {Fr = Fr} t L te tf ad p _ fp ep = fit fine (λ r → proj₁ (EE r)) 
     placed {e = out _} r _ = ⊥-elim (none r)
     placed {e = end}   r _ = proj₂ (EE r)
 
-val-of : ∀ {N A : Set} {x : InstEmit N A} {a} → a ∈ valuesOf x → Σ N λ n → x ≡ instEmit (value a) n
-val-of {x = instEmit (value _) n} (here refl) = n , refl
-val-of {x = instEmit (value _) _} (there ())
-val-of {x = instEmit (mark _) _}  ()
+val-of : ∀ {N A : Set} {x : InstEmit N A} {a} → a ∈ valuesOf x → Σ N λ n → x ≡ value a
+val-of {x = value _} (here refl) = n , refl
+val-of {x = value _} (there ())
+val-of {x = begin}  ()
 
 -- THE OUTER'S VALUES, read through a hot: each at a value row of it.
 vals-early : ∀ {A H Fr} (t : EmissionSet (IE A)) → Lawful t → InvD H (hot t) → Adm H Fr
-           → (∀ {r b n} → t r (out (instEmit (value b) n)) → Early r) → EndsEarly t → Placed Fr t
+           → (∀ {r b n} → t r (out (value b)) → Early r) → EndsEarly t → Placed Fr t
            → ∀ p → Ok H p → Fr p → Early p → Outer Fr (enter (Op.flatMap (mergeᶠ nothing) (λ x → Op.of (valuesOf x)) (hot t)) p)
 vals-early {Fr = Fr} t L It ad tv te tp p ok fp ep = (λ r → proj₁ (row r)) , (λ r → proj₁ (EE r)) , fr
   where
@@ -440,17 +439,17 @@ vals-early {Fr = Fr} t L It ad tv te tp p ok fp ep = (λ r → proj₁ (row r)) 
 -- A lane's `takeWhile` fails only at its own `laneDone`.
 undone-done : ∀ {B} {x : IE B} → T (not (undone x)) → Done x
 undone-done {x = instEmit (mark (laneDone _)) _} _ = done
-undone-done  {x = instEmit (value _) _}         ()
-undone-done  {x = instEmit (mark begin) _}      ()
-undone-done  {x = instEmit (mark over) _}       ()
-undone-done  {x = instEmit (mark stop) _}       ()
-undone-done  {x = instEmit (mark subscribed) _} ()
-undone-done  {x = instEmit (mark completed) _}  ()
-undone-done  {x = instEmit (mark outerOpen) _}  ()
-undone-done  {x = instEmit (mark outerClose) _} ()
-undone-done  {x = instEmit (mark laneStart) _}  ()
-undone-done  {x = instEmit (mark burstEnd) _}   ()
-undone-done  {x = instEmit (mark outerDone) _}  ()
+undone-done  {x = value _}         ()
+undone-done  {x = begin}      ()
+undone-done  {x = begin}       ()
+undone-done  {x = begin}       ()
+undone-done  {x = begin} ()
+undone-done  {x = begin}  ()
+undone-done  {x = begin}  ()
+undone-done  {x = begin} ()
+undone-done  {x = begin}  ()
+undone-done  {x = begin}   ()
+undone-done  {x = begin}  ()
 
 undone-fails : ∀ {B} {x : IE B} {y} → T (not (undone x)) → Fine x y → Early y
 undone-fails nd f with undone-done nd
@@ -521,7 +520,7 @@ countedE (just n) s ρ ad I F = counted-fit {d = ev (just n) s ρ} F
 
 each-vals : ∀ m {Θ A B Fr} (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ) → GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)
           → Lawful t₁ → Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr
-          → (∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) → EndsEarly t₁ → Placed Fr t₁
+          → (∀ {r b n} → t₁ r (out (value b)) → Early r) → EndsEarly t₁ → Placed Fr t₁
           → ∀ p → Ok (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) p → Fr p → Early p
           → Outer Fr (enter (ev m (each valuesOf (connected (there (here refl)))) (hot t₂ ∷ hot t₁ ∷ env₀)) p)
 each-vals nothing  t₂ t₁ env₀ g L ad tv te tp =
@@ -557,7 +556,7 @@ module LaneReal (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f 
                 (ρ₄ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
                 (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ)
                 (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)
-                (tv : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)
+                (tv : ∀ {r b n} → t₁ r (out (value b)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)
                 (ad : Adm (Hots (hot t₂ ∷ hot t₁ ∷ env₀)) Fr)
                 (inner : ∀ a {t} → Lawful t → FitD (Hots (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀)) Fr (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
 

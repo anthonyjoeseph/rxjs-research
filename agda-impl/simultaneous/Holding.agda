@@ -38,7 +38,7 @@ open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≼-split; ≼-trans; ≺→≼; ≼-≺-≺; ≺-ext)
 open import denotation.Simultaneity using (between)
 open import denotation.Laws.Truth using (instant-⊕)
-open import simultaneous.InstEmit using (instEmit; value; mark; completed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; value; begin; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; module Elaborate)
 open import simultaneous.Readings using (stamped; closed; instantOf)
@@ -87,15 +87,15 @@ data Gone {A : Set} (o : SObs [] A) (q : Pos) (rs : List (Pos × Ev (IE A))) : S
 -- Walked on, the batcher keeps marks up to a value or the end.
 Stuck : ∀ {A : Set} → Step A → List (IE A) → Set
 Stuck {A} s ws = Σ _ λ ks → Σ _ λ rest → ws ≡ ks ++ rest × Kept s ks
-               × (rest ≡ [] ⊎ Σ A λ a → Σ Pos λ j → Σ _ λ rest′ → rest ≡ instEmit (value a) j ∷ rest′)
+               × (rest ≡ [] ⊎ Σ A λ a → Σ Pos λ j → Σ _ λ rest′ → rest ≡ value a ∷ rest′)
 
 -- Walked on, the batcher releases at a mark before any value, or is stuck.
 walk : ∀ {A : Set} (s : Step A) ws → (Σ _ λ v₁ → Σ _ λ v₂ → ws ≡ v₁ ++ v₂ × Releases s v₁) ⊎ Stuck s ws
 walk s []                          = inj₂ ([] , [] , refl , [] , inj₁ refl)
-walk s (instEmit (value a) j ∷ ws) = inj₂ ([] , _ , refl , [] , inj₂ (a , j , ws , refl))
-walk s (instEmit (mark m) n ∷ ws)  = at (proj₂ (bstep s (instEmit (mark m) n))) refl
+walk s (value a ∷ ws) = inj₂ ([] , _ , refl , [] , inj₂ (a , j , ws , refl))
+walk s (begin ∷ ws)  = at (proj₂ (bstep s begin)) refl
   where
-    w = instEmit (mark m) n
+    w = begin
 
     at : ∀ es → proj₂ (bstep s w) ≡ es → (Σ _ λ v₁ → Σ _ λ v₂ → w ∷ ws ≡ v₁ ++ v₂ × Releases s v₁) ⊎ Stuck s (w ∷ ws)
     at (x ∷ xs) e = inj₁ ([ w ] , ws , refl , now (λ z → cons≢ (trans (sym e) z)))
@@ -140,20 +140,20 @@ one-row fu r₁ s₁ m m′ e with run-det (λ x _ x′ _ → fu x x′) m m′
 kept-past : ∀ {A : Set} (o : SObs [] A) {rx q} → Met (ranked (elaborated o)) rx → lastValue valuesOf rx ≡ just q
           → pending (proj₁ (after bstart (values (unrank rx)))) ≢ []
           → ∀ {r ks} → Met (elaborated o) r → values r ≡ values (unrank rx) ++ ks → Kept (after bstart (values (unrank rx))) ks
-          → Σ A λ a → Σ Pos λ j → (q , out (instEmit (value a) j)) ∈ r × lastBegin root (values r) ≡ j
+          → Σ A λ a → Σ Pos λ j → (q , out (value a)) ∈ r × lastBegin root (values r) ≡ j
             × (∀ {c x} → (c , out x) ∈ r → q ≺ c → Keeps j x)
 kept-past {A} o {rx} {q} mxr lv ne {r} {ks} mr vr kp with last-at rx lv
-... | R₁ , a , j , R₂ , eqR , mk with Split.split r (values R₁) (instEmit (value a) j) (values R₂ ++ ks) vr′
+... | R₁ , a , j , R₂ , eqR , mk with Split.split r (values R₁) (value a) (values R₂ ++ ks) vr′
   where
-    vr′ : values r ≡ values R₁ ++ instEmit (value a) j ∷ values R₂ ++ ks
-    vr′ = trans vr (trans (cong (_++ ks) (trans (cong values eqR) (values-++ R₁ ((q , out (instEmit (value a) j)) ∷ R₂))))
-      (++-assoc (values R₁) (instEmit (value a) j ∷ values R₂) ks))
+    vr′ : values r ≡ values R₁ ++ value a ∷ values R₂ ++ ks
+    vr′ = trans vr (trans (cong (_++ ks) (trans (cong values eqR) (values-++ R₁ ((q , out (value a)) ∷ R₂))))
+      (++-assoc (values R₁) (value a ∷ values R₂) ks))
 ... | r₁ , r₂ , k , refl , e₁ , e₂ with one-row (at-func (elaborate (plain o))) R₁ r₁
-          (run-prefix (R₁ ++ [ (q , out (instEmit (value a) j)) ]) (subst (Met (elaborated o)) (trans eqR (sym (++-assoc R₁ [ _ ] R₂))) (proj₂ (ranks-x o) mxr)))
-          (run-prefix (r₁ ++ [ (k , out (instEmit (value a) j)) ]) (subst (Met (elaborated o)) (sym (++-assoc r₁ [ _ ] r₂)) mr)) (sym e₁)
+          (run-prefix (R₁ ++ [ (q , out (value a)) ]) (subst (Met (elaborated o)) (trans eqR (sym (++-assoc R₁ [ _ ] R₂))) (proj₂ (ranks-x o) mxr)))
+          (run-prefix (r₁ ++ [ (k , out (value a)) ]) (subst (Met (elaborated o)) (sym (++-assoc r₁ [ _ ] r₂)) mr)) (sym e₁)
 ... | refl = a , j , ∈-++⁺ʳ r₁ (here refl) , trans (cong (lastBegin root) v₁) (proj₁ names) , past
   where
-    v = instEmit (value a) j
+    v = value a
 
     v₁ : values (r₁ ++ (q , out v) ∷ r₂) ≡ values r₁ ++ v ∷ values r₂
     v₁ = values-++ r₁ ((q , out v) ∷ r₂)
@@ -266,21 +266,21 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
       go (k-lane nr) xc = ⊥-elim (nr (Held.routing (held o) xc))
 
   -- Neither the subscribe mark nor the completion is kept past `q`.
-  unkept : ∀ {c m n} → (c , out (instEmit (mark m) n)) ∈ r → q ≺ c → (m ≡ Marks.subscribed ⊎ m ≡ completed) → ⊥
+  unkept : ∀ {c m n} → (c , out begin) ∈ r → q ≺ c → (m ≡ Marks.subscribed ⊎ m ≡ completed) → ⊥
   unkept cm qc (inj₁ refl) = sub′ (keeps cm qc)
     where
       sub′ : ∀ {n} → Keeps j (instEmit (mark Marks.subscribed) n) → ⊥
       sub′ (k-lane nr) = nr r-subscribed
   unkept cm qc (inj₂ refl) = done′ (keeps cm qc)
     where
-      done′ : ∀ {n} → Keeps j (instEmit (mark completed) n) → ⊥
+      done′ : ∀ {n} → Keeps j begin → ⊥
       done′ (k-lane nr) = nr r-completed
 
   -- Nothing met ends: the completion before the end would lie past `q`.
   no-end : ∀ {c} → (c , end) ∈ r → ⊥
   no-end {c} cm = at (done-before-end o (row-of o mr cm))
     where
-      at : (Σ Pos λ d → Σ Pos λ n → X d (out (instEmit (mark completed) n)) × d ≺ c) → ⊥
+      at : (Σ Pos λ d → Σ Pos λ n → X d (out begin) × d ≺ c) → ⊥
       at (d , n , xd , dc) = unkept (run-has fu mr xd tt tt (≺→≼ {d} {c} dc) cm) (done-last o xq xd) (inj₂ refl)
 
   -- The count holds `q`'s name.
@@ -322,7 +322,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
   closer : Late false → ∀ {b} → Async b → Few X b → Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)
   closer lf as F = at (frame-closes o xq (q-frame lf) as F)
     where
-      at : (Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → X s (out (instEmit (mark m) n))
+      at : (Σ Pos λ s → Σ Marks.Mark λ m → Σ Pos λ n → X s (out begin)
              × (m ≡ Marks.subscribed ⊎ m ≡ completed) × q ≺ s × instantOf s ≡ frame)
          → Σ Pos λ s → Σ _ λ e → X s e × Visible e × q ≺ s × instantOf s ≡ instantOf q × ((s , e) ∈ r → ⊥)
       at (s , m , n , xs , mk , qs , sf) = s , _ , xs , tt , qs , trans sf (sym (q-frame lf)) , λ sm → unkept sm qs mk
@@ -362,7 +362,7 @@ module Past {A : Set} (o : SObs [] A) {rx q} (mxr : Met (ranked (elaborated o)) 
     gone : Gone o q r → ⊥
     gone (moved {k} xk F qk (inj₂ refl) cov) = at (done-before-end o xk)
       where
-        at : (Σ Pos λ d → Σ Pos λ n → X d (out (instEmit (mark completed) n)) × d ≺ k) → ⊥
+        at : (Σ Pos λ d → Σ Pos λ n → X d (out begin) × d ≺ k) → ⊥
         at (d , n , xd , dk) = unkept (met xd tt (λ cd → cov xd tt (≺→≼ {d} {k} dk) (aft cd))) (done-last o xq xd) (inj₂ refl)
     gone (moved {k} xk F qk (inj₁ nk) cov) = past (T? (c <ᵖ k))
       where
@@ -486,10 +486,10 @@ closes-flush o {rx} mx cl with pending-one (proj₁ (after bstart (values (unran
 Sent : ∀ {A : Set} (o : SObs [] A) → Pos → Pos → Set
 Sent {A} o q p =
   Σ (List (Pos × Ev (IE A))) λ rx → Σ Pos λ k → Σ Marks.Mark λ m → Σ Pos λ n →
-    Met (elaborated o) (rx ++ [ (k , out (instEmit (mark m) n)) ]) × instantOf k ≡ instantOf q
-    × proj₂ (bstep (after bstart (values rx)) (instEmit (mark m) n)) ≢ []
+    Met (elaborated o) (rx ++ [ (k , out begin) ]) × instantOf k ≡ instantOf q
+    × proj₂ (bstep (after bstart (values rx)) begin) ≢ []
     × p ≡ lastBegin root (values rx) × (∀ {c} → (c , end) ∈ rx → ⊥)
-    × Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) p)) ∈ rx
+    × Σ Pos λ q′ → Σ A λ a → (q′ , out (value a)) ∈ rx
 
 private
   after-foldl : ∀ {A : Set} (s : Step A) xs → L.foldl bstep s xs ≡ after s xs
@@ -497,7 +497,7 @@ private
   after-foldl s (x ∷ xs) = after-foldl (bstep s x) xs
 
   -- What is held goes out named for it.
-  of-held : ∀ {A : Set} {vs : List A} {p} (P : List (Pos × List A)) → instEmit (value vs) p ∈ asEmits P → (p , vs) ∈ P
+  of-held : ∀ {A : Set} {vs : List A} {p} (P : List (Pos × List A)) → value vs ∈ asEmits P → (p , vs) ∈ P
   of-held (_ ∷ P) (here refl) = here refl
   of-held (_ ∷ P) (there i)   = there (of-held P i)
 
@@ -510,23 +510,23 @@ private
   ∈-≢ (there _) ()
 
   -- What a mark's step sends was held.
-  sent-held : ∀ {A : Set} {vs : List A} {p} (s : Step A) m n → instEmit (value vs) p ∈ proj₂ (bstep s (instEmit (mark m) n))
+  sent-held : ∀ {A : Set} {vs : List A} {p} (s : Step A) m n → value vs ∈ proj₂ (bstep s begin)
             → p ≡ Batching.at (proj₁ s) × pending (proj₁ s) ≢ []
   sent-held {vs = vs} {p} (b , _) m n i with mark-step (Batching.late b) m n b
   ... | inj₁ (z , _) = ⊥-elim (∈-≢ i z)
-  ... | inj₂ (z , _) = held-name b (of-held (pending b) (subst (instEmit (value vs) p ∈_) z i))
+  ... | inj₂ (z , _) = held-name b (of-held (pending b) (subst (value vs ∈_) z i))
 
 -- A run holding anything met a value of its last begin's name.
 holding-met : ∀ {A : Set} (o : SObs [] A) {rx} → Met (elaborated o) rx → pending (proj₁ (after bstart (values rx))) ≢ []
             → Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) (lastBegin root (values rx)))) ∈ rx
 holding-met {A} o {rx} mrx ne = from-last (last-val (values rx))
   where
-    from-last : (Marked (values rx) ⊎ Σ (List (IE A)) λ xs → Σ A λ a → Σ Pos λ j → Σ (List (IE A)) λ ms → values rx ≡ xs ++ instEmit (value a) j ∷ ms × Marked ms)
+    from-last : (Marked (values rx) ⊎ Σ (List (IE A)) λ xs → Σ A λ a → Σ Pos λ j → Σ (List (IE A)) λ ms → values rx ≡ xs ++ value a ∷ ms × Marked ms)
               → Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) (lastBegin root (values rx)))) ∈ rx
     from-last (inj₁ none) = ⊥-elim (ne (stays-empty bstart (values rx) refl none))
-    from-last (inj₂ (xs , a , j , ms , e′ , mk′)) = proj₁ hit , a , subst (λ u → (proj₁ hit , out (instEmit (value a) u)) ∈ rx) (sym named-j) (proj₂ hit)
+    from-last (inj₂ (xs , a , j , ms , e′ , mk′)) = proj₁ hit , a , subst (λ u → (proj₁ hit , out (value a)) ∈ rx) (sym named-j) (proj₂ hit)
       where
-        v = instEmit (value a) j
+        v = value a
 
         hit : Σ Pos λ q′ → (q′ , out v) ∈ rx
         hit = Split.val-in rx (subst (v ∈_) (sym e′) (∈-++⁺ʳ xs (here refl)))
@@ -541,15 +541,15 @@ holding-met {A} o {rx} mrx ne = from-last (last-val (values rx))
         named-j = trans (cong (lastBegin root) e′)
           (proj₁ (Along.past-value o mrx xs ms {[]} (trans e′ (cong (λ us → xs ++ v ∷ us) (sym (++-identityʳ ms)))) kp))
 
-batch-release : ∀ {A : Set} (o : SObs [] A) {q vs p} → batched o q (out (instEmit (value vs) p)) → Sent o q p
+batch-release : ∀ {A : Set} (o : SObs [] A) {q vs p} → batched o q (out (value vs)) → Sent o q p
 batch-release {A} o {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan bstep bstart (elaborate (plain o))) y)
   where
     at-mark : ∀ {k rx} w → instantOf k ≡ instantOf q → Met (elaborated o) (rx ++ [ (k , out w) ]) → (∀ {c} → (c , end) ∈ rx → ⊥)
-            → instEmit (value vs) p ∈ proj₂ (bstep (after bstart (values rx)) w) → Sent o q p
-    at-mark (instEmit (value _) _) _ _ _ ()
-    at-mark {k} {rx} (instEmit (mark m) n) ik mx noend i =
+            → value vs ∈ proj₂ (bstep (after bstart (values rx)) w) → Sent o q p
+    at-mark (value _) _ _ _ ()
+    at-mark {k} {rx} begin ik mx noend i =
       rx , k , m , n , mx , ik , ∈-≢ i , p-last , noend ,
-      subst (λ u → Σ Pos λ q′ → Σ A λ a → (q′ , out (instEmit (value a) u)) ∈ rx) (sym p-last) (holding-met o mrx (proj₂ hd))
+      subst (λ u → Σ Pos λ q′ → Σ A λ a → (q′ , out (value a)) ∈ rx) (sym p-last) (holding-met o mrx (proj₂ hd))
       where
         hd : p ≡ Batching.at (proj₁ (after bstart (values rx))) × pending (proj₁ (after bstart (values rx))) ≢ []
         hd = sent-held (after bstart (values rx)) m n i
@@ -560,27 +560,27 @@ batch-release {A} o {q} {vs} {p} y = of-row (EachRows.home-val proj₂ (scan bst
         p-last : p ≡ lastBegin root (values rx)
         p-last = trans (proj₁ hd) (Along.at-name o mrx (values rx) (sym (++-identityʳ (values rx))))
 
-    of-step : ∀ {k st} → instantOf k ≡ instantOf q → instEmit (value vs) p ∈ proj₂ st
+    of-step : ∀ {k st} → instantOf k ≡ instantOf q → value vs ∈ proj₂ st
             → (Σ (List (Pos × Ev (IE A))) λ rx → Σ (IE A) λ w → Met (elaborated o) (rx ++ [ (k , out w) ])
                 × st ≡ bstep (L.foldl bstep bstart (values rx)) w × (∀ {c} → (c , end) ∈ rx → ⊥))
             → Sent o q p
     of-step {k} ik bm (rx , w , mx , e , noend) =
-      at-mark {k} {rx} w ik mx noend (subst (λ u → instEmit (value vs) p ∈ proj₂ u) (trans e (cong (λ s → bstep s w) (after-foldl bstart (values rx)))) bm)
+      at-mark {k} {rx} w ik mx noend (subst (λ u → value vs ∈ proj₂ u) (trans e (cong (λ s → bstep s w) (after-foldl bstart (values rx)))) bm)
 
     of-row : (Σ Pos λ k → Σ (Step A) λ st → rows-at (scan bstep bstart (elaborate (plain o))) k (out st)
-               × instEmit (value vs) p ∈ proj₂ st × Σ Path λ zs → q ≡ k ⊕ zs)
+               × value vs ∈ proj₂ st × Σ Path λ zs → q ≡ k ⊕ zs)
            → Sent o q p
     of-row (k , st , ys , bm , (zs , eqk)) =
       of-step {k} {st} (trans (sym (instant-⊕ k zs)) (cong instantOf (sym eqk))) bm (scan-met bstep bstart (elaborate (plain o)) ys)
 
-batch-home : ∀ {A} (o : SObs [] A) {q vs p} → batched o q (out (instEmit (value vs) p))
-           → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
+batch-home : ∀ {A} (o : SObs [] A) {q vs p} → batched o q (out (value vs))
+           → Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (value v)) × instantOf q′ ≡ instantOf q
 batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o xb)
   where
     X = elaborated o
     fu = at-func (elaborate (plain o))
 
-    from-sent : Sent o q p → Σ Pos λ q′ → Σ A λ v → X q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q
+    from-sent : Sent o q p → Σ Pos λ q′ → Σ A λ v → X q′ (out (value v)) × instantOf q′ ≡ instantOf q
     from-sent (rx , k , m , n , mk , kq , rel , pl , noend , q′ , a , q′m) =
       q′ , a , xq′ , trans (home (Held.routing (held o) xk) mk xk rel nk) kq
       where
@@ -589,17 +589,17 @@ batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o xb)
         mrx : Met X rx
         mrx = run-prefix rx mk
 
-        xk : X k (out (instEmit (mark m) n))
+        xk : X k (out begin)
         xk = row-of o mk (∈-++⁺ʳ rx (here refl))
 
-        xq′ : X q′ (out (instEmit (value a) p))
+        xq′ : X q′ (out (value a))
         xq′ = row-of o mrx q′m
 
         q′k : q′ ≺ k
         q′k = Split.run-before rx mk q′m
 
         nk : NameOk (lastBegin root (values rx)) (instEmit {A = A} (mark m) n)
-        nk = stamps-at root (values rx) (subst (Stamps root) (values-++ rx [ (k , out (instEmit (mark m) n)) ]) (stamps-of o mk))
+        nk = stamps-at root (values rx) (subst (Stamps root) (values-++ rx [ (k , out begin) ]) (stamps-of o mk))
 
         -- Named for the batch, `k` lies in the instant of its value.
         named-k : nameOf k ≡ p → instantOf q′ ≡ instantOf k
@@ -616,7 +616,7 @@ batch-home {A} o {q} {vs} {p} xb = from-sent (batch-release o xb)
                 sub : (Σ Pos λ s₁ → Σ Pos λ m₁ → X s₁ (out (instEmit (mark Marks.subscribed) m₁)) × s₁ ≺ q′) → ⊥
                 sub (s₁ , m₁ , x₁ , sq) = ≺-absurd {k} {q′} (subst (_≺ q′) (sub-one o x₁ xs) sq) q′k
 
-        home : ∀ {m n} → Routing m → Met X (rx ++ [ (k , out (instEmit (mark m) n)) ]) → X k (out (instEmit (mark m) n)) → proj₂ (bstep s (instEmit (mark m) n)) ≢ []
+        home : ∀ {m n} → Routing m → Met X (rx ++ [ (k , out begin) ]) → X k (out begin) → proj₂ (bstep s begin) ≢ []
              → NameOk (lastBegin root (values rx)) (instEmit {A = A} (mark m) n) → instantOf q′ ≡ instantOf k
         home r-stop       _ xk′ _ e = named-k (trans (sym (carried-name o xk′ c-stop)) (trans e (sym pl)))
         home r-over       _ xk′ _ e = named-k (trans (sym (carried-name o xk′ c-over)) (trans e (sym pl)))
@@ -667,7 +667,7 @@ elab-instant o {k} x F with EachRows.own proj₂ (scan bstep bstart (elaborate (
 
 -- The batch's rank is its home row's.
 rank-home : ∀ {A} (o : SObs [] A) {q p n} → Rank (batched o) q n
-          → (Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (instEmit (value v) p)) × instantOf q′ ≡ instantOf q)
+          → (Σ Pos λ q′ → Σ A λ v → elaborated o q′ (out (value v)) × instantOf q′ ≡ instantOf q)
           → Carries (elaborated o) p n
 rank-home o rk (q′ , v , x , same) =
   q′ , v , seen-ranked (seen x tt)

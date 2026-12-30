@@ -39,8 +39,7 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++)
 open import simultaneous.Routed using (Held; ExI; atI; pastI; exI-ext; ex-exI; nameOf; nm; c-end; cnt)
 open import simultaneous.Shut using (r₀)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd;
-  outerDone; laneDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone; laneDone; subscribed; completed)
 open import simultaneous.HeldComb using (ev; begin-name)
 open import simultaneous.HeldBase using (Bound; Ann; Gap; BEx; KeptTo; Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (sandwich; root-inst)
@@ -69,36 +68,36 @@ ar-in (_ ∷ᴬ ar) (there i) with ar-in ar i
 ... | y , r , j , rl = y , r , there j , rl
 
 NoBegin : ∀ {X} → IE X → Set
-NoBegin x = ∀ n → x ≡ instEmit (mark begin) n → ⊥
+NoBegin x = ∀ n → x ≡ begin → ⊥
 
-begin-or : ∀ {X} (x : IE X) → (Σ Pos λ n → x ≡ instEmit (mark begin) n) ⊎ NoBegin x
-begin-or (instEmit (mark begin) n)        = inj₁ (n , refl)
-begin-or (instEmit (value _) _)           = inj₂ λ _ ()
-begin-or (instEmit (mark over) _)         = inj₂ λ _ ()
-begin-or (instEmit (mark stop) _)         = inj₂ λ _ ()
-begin-or (instEmit (mark outerOpen) _)    = inj₂ λ _ ()
-begin-or (instEmit (mark outerClose) _)   = inj₂ λ _ ()
-begin-or (instEmit (mark laneStart) _)    = inj₂ λ _ ()
-begin-or (instEmit (mark burstEnd) _)     = inj₂ λ _ ()
-begin-or (instEmit (mark outerDone) _)    = inj₂ λ _ ()
+begin-or : ∀ {X} (x : IE X) → (Σ Pos λ n → x ≡ begin) ⊎ NoBegin x
+begin-or begin        = inj₁ (n , refl)
+begin-or (value _)           = inj₂ λ _ ()
+begin-or begin         = inj₂ λ _ ()
+begin-or begin         = inj₂ λ _ ()
+begin-or begin    = inj₂ λ _ ()
+begin-or begin   = inj₂ λ _ ()
+begin-or begin    = inj₂ λ _ ()
+begin-or begin     = inj₂ λ _ ()
+begin-or begin    = inj₂ λ _ ()
 begin-or (instEmit (mark (laneDone _)) _) = inj₂ λ _ ()
-begin-or (instEmit (mark subscribed) _)   = inj₂ λ _ ()
-begin-or (instEmit (mark completed) _)    = inj₂ λ _ ()
+begin-or begin   = inj₂ λ _ ()
+begin-or begin    = inj₂ λ _ ()
 
 -- Joins of open routes before an emit that is no begin: a begin of them first.
-joins-open : ∀ {X} m j (x : IE X) → NoBegin x → joins (m , suc j) x ≡ instEmit (mark begin) m ∷ L.replicate j (instEmit (mark begin) m)
-joins-open m j (instEmit (mark begin) n)        nb = ⊥-elim (nb n refl)
-joins-open m j (instEmit (value _) _)           _  = refl
-joins-open m j (instEmit (mark over) _)         _  = refl
-joins-open m j (instEmit (mark stop) _)         _  = refl
-joins-open m j (instEmit (mark outerOpen) _)    _  = refl
-joins-open m j (instEmit (mark outerClose) _)   _  = refl
-joins-open m j (instEmit (mark laneStart) _)    _  = refl
-joins-open m j (instEmit (mark burstEnd) _)     _  = refl
-joins-open m j (instEmit (mark outerDone) _)    _  = refl
+joins-open : ∀ {X} m j (x : IE X) → NoBegin x → joins (m , suc j) x ≡ begin ∷ L.replicate j begin
+joins-open m j begin        nb = ⊥-elim (nb n refl)
+joins-open m j (value _)           _  = refl
+joins-open m j begin         _  = refl
+joins-open m j begin         _  = refl
+joins-open m j begin    _  = refl
+joins-open m j begin   _  = refl
+joins-open m j begin    _  = refl
+joins-open m j begin     _  = refl
+joins-open m j begin    _  = refl
 joins-open m j (instEmit (mark (laneDone _)) _) _  = refl
-joins-open m j (instEmit (mark subscribed) _)   _  = refl
-joins-open m j (instEmit (mark completed) _)    _  = refl
+joins-open m j begin   _  = refl
+joins-open m j begin    _  = refl
 
 -- A SOURCE WHOSE END IS COVERED: its routes are open for the end's
 -- instant at it.
@@ -138,26 +137,26 @@ kept-open {X} b {w} {e₁} {ys} sy ks r₁ mid mS yin = at (∈-∃++ yin)
     iw : instant w ≡ instant ys
     iw = name-eq {w} {ys} (Held.named (Bound.held b) sy)
 
-    at : (Σ _ λ A₀ → Σ _ λ B₀ → r₁ ≡ A₀ ++ [ (ys , out (instEmit (mark begin) I)) ] ++ B₀) → Σ ℕ λ k → cnt r₁ ≡ (I , suc k)
+    at : (Σ _ λ A₀ → Σ _ λ B₀ → r₁ ≡ A₀ ++ [ (ys , out begin) ] ++ B₀) → Σ ℕ λ k → cnt r₁ ≡ (I , suc k)
     at (A₀ , B₀ , refl) = fin (proj₂ (cnt R)) refl
       where
         R : List (Pos × Ev (IE X))
-        R = A₀ ++ (ys , out (instEmit (mark begin) I)) ∷ B₀
+        R = A₀ ++ (ys , out begin) ∷ B₀
 
         c₀ : Routes
-        c₀ = count {X} (cnt A₀) (instEmit (mark begin) I)
+        c₀ = count {X} (cnt A₀) begin
 
         split : cnt R ≡ L.foldl count c₀ (values B₀)
-        split = trans (cnt-++ A₀ ((ys , out (instEmit (mark begin) I)) ∷ B₀)) refl
+        split = trans (cnt-++ A₀ ((ys , out begin) ∷ B₀)) refl
 
-        m′ : Met (Src b) (A₀ ++ (ys , out (instEmit (mark begin) I)) ∷ (B₀ ++ (mid ++ [ (w , e₁) ])))
-        m′ = subst (Met (Src b)) (++-assoc A₀ ((ys , out (instEmit (mark begin) I)) ∷ B₀) (mid ++ [ (w , e₁) ])) full
+        m′ : Met (Src b) (A₀ ++ (ys , out begin) ∷ (B₀ ++ (mid ++ [ (w , e₁) ])))
+        m′ = subst (Met (Src b)) (++-assoc A₀ ((ys , out begin) ∷ B₀) (mid ++ [ (w , e₁) ])) full
 
-        named-in : ∀ {n} → instEmit (mark begin) n ∈ values B₀ → n ≡ I
+        named-in : ∀ {n} → begin ∈ values B₀ → n ≡ I
         named-in {n} i with values-∈ B₀ i
         ... | y′ , iy = trans (Held.named (Bound.held b) sy′) (cong nm (trans (root-inst {y′} {ys} iy′) (sym (root-inst {w} {ys} iw))))
           where
-            sy′ : Src b y′ (out (instEmit (mark begin) n))
+            sy′ : Src b y′ (out begin)
             sy′ = proj₁ (run-row m′ (∈-++⁺ʳ A₀ (there (∈-++⁺ˡ iy))))
 
             yy : ys ≺ y′
@@ -169,7 +168,7 @@ kept-open {X} b {w} {e₁} {ys} sy ks r₁ mid mS yin = at (∈-∃++ yin)
             iy′ : instant y′ ≡ instant ys
             iy′ = sandwich {ys} {y′} {w} yy yw iw
 
-        proj₁-beg : ∀ c → proj₁ (count {X} c (instEmit (mark begin) I)) ≡ I
+        proj₁-beg : ∀ c → proj₁ (count {X} c begin) ≡ I
         proj₁-beg c = cong proj₁ (proj₂ (beg-open {X} c I))
 
         name : proj₁ (cnt R) ≡ I
@@ -178,7 +177,7 @@ kept-open {X} b {w} {e₁} {ys} sy ks r₁ mid mS yin = at (∈-∃++ yin)
         ... | inj₂ i = trans (cong proj₁ split) (named-in i)
 
         fin : ∀ k → proj₂ (cnt R) ≡ k → Σ ℕ λ k′ → cnt R ≡ (I , suc k′)
-        fin zero    z = ⊥-elim (ks R mid mS z (subst (λ n → (ys , out (instEmit (mark begin) n)) ∈ R) (sym name) (∈-++⁺ʳ A₀ (here refl))))
+        fin zero    z = ⊥-elim (ks R mid mS z (subst (λ n → (ys , out begin) ∈ R) (sym name) (∈-++⁺ʳ A₀ (here refl))))
         fin (suc k) e = k , cong₂ _,_ name e
 
 -- Its kept begin reaching its end covers it (`kept-open`).
@@ -198,10 +197,10 @@ kept-cov {X} b p ng {w} {ys} sw sy ysw ks {r₁} {w′} mS =
     mS′ : Met (Src b) ((r₁ ++ []) ++ [ (w , end) ])
     mS′ = subst (λ v → Met (Src b) ((r₁ ++ []) ++ [ (v , end) ])) (sym ww) (subst (λ S → Met (Src b) (S ++ [ (w′ , end) ])) (sym (++-identityʳ r₁)) mS)
 
-    by : Src b ys (out (instEmit (mark begin) I)) → ∀ {e} → Src b ys e → e ≡ out (instEmit (mark begin) I)
+    by : Src b ys (out begin) → ∀ {e} → Src b ys e → e ≡ out begin
     by s s′ = InvAt.func IS s′ s
 
-    yin : (ys , out (instEmit (mark begin) I)) ∈ r₁
+    yin : (ys , out begin) ∈ r₁
     yin with run-has-ex mS sy tt tt (λ wy → ≺-irrefl {ys} (≺-trans {ys} {w} {ys} ysw (subst (_≺ ys) (sym ww) wy))) (∈-++⁺ʳ r₁ (here refl))
     ... | e″ , i with ∈-++⁻ r₁ i
     ...   | inj₁ i₁ = subst (λ v → (ys , v) ∈ r₁) (by sy (proj₁ (run-row mS (∈-++⁺ˡ i₁)))) i₁
@@ -317,32 +316,32 @@ module JoinAt {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
   -- the subscription, before the end, in the end's instant.
   nob : ∀ {m r ra₁ ra₂} {sc₁ sc₂ : List (Pos × Ev (IE X))} → A m (out (r , nothing)) → Met A ((ra₁ ++ ra₂) ++ [ (m , out (r , nothing)) ]) → Met (Src b) (sc₁ ++ sc₂)
       → (∀ {y e′} → (y , e′) ∈ ra₂ → p ≺ y) → ARows (cnt sc₁) (ra₂ ++ [ (m , out (r , nothing)) ]) sc₂
-      → instEmit (mark begin) I ∈ values sc₂ → ⊥
+      → begin ∈ values sc₂ → ⊥
   nob {m} {r} {ra₁} {ra₂} {sc₁} {sc₂} am mA mS b₂ ar₂ i = at (values-∈ sc₂ i)
     where
-      at : (Σ Pos λ w₂ → (w₂ , out (instEmit (mark begin) I)) ∈ sc₂) → ⊥
+      at : (Σ Pos λ w₂ → (w₂ , out begin) ∈ sc₂) → ⊥
       at (w₂ , i₂) = row (ar-in ar₂ i₂)
         where
-          sw₂ : Src b w₂ (out (instEmit (mark begin) I))
+          sw₂ : Src b w₂ (out begin)
           sw₂ = proj₁ (run-row mS (∈-++⁺ʳ sc₁ i₂))
 
-          inxm : ∀ {y : Pos} {r′ : Routes} → _∈_ {A = Pos × Ev (IE X)} (y , out (r′ , just (instEmit (mark begin) I))) [ (m , out (r , nothing)) ] → ⊥
+          inxm : ∀ {y : Pos} {r′ : Routes} → _∈_ {A = Pos × Ev (IE X)} (y , out (r′ , just begin)) [ (m , out (r , nothing)) ] → ⊥
           inxm (here ())
           inxm (there ())
 
-          inr₂ : ∀ {y r′} → Rl y w₂ → (y , out (r′ , just (instEmit (mark begin) I))) ∈ ra₂ → ⊥
+          inr₂ : ∀ {y r′} → Rl y w₂ → (y , out (r′ , just begin)) ∈ ra₂ → ⊥
           inr₂ {y} ry j = none (proj₁ (run-row mA (∈-++⁺ˡ (∈-++⁺ʳ ra₁ j)))) (b₂ j)
                             (≺-trans {y} {m} {c} (before-last (ra₁ ++ ra₂) mA (∈-++⁺ʳ ra₁ j)) (mc am))
                             (root-inst {y} {c} (name-eq {y} {c} (trans (nameOf-rl ry) (sym (Held.named (Bound.held b) sw₂)))))
 
-          row : (Σ Pos λ y → Σ Routes λ r′ → (y , out (r′ , just (instEmit (mark begin) I))) ∈ ra₂ ++ [ (m , out (r , nothing)) ] × Rl y w₂) → ⊥
+          row : (Σ Pos λ y → Σ Routes λ r′ → (y , out (r′ , just begin)) ∈ ra₂ ++ [ (m , out (r , nothing)) ] × Rl y w₂) → ⊥
           row (y , r′ , j , ry) = [ inr₂ ry , inxm ]′ (∈-++⁻ ra₂ j)
 
   -- THE READER'S FIRST JOIN, a begin of the instant: it lies below the
   -- row, before the end.
   at-first : ∀ {y₁ R} (c₁ : Routes) (me₁ : Maybe (IE X)) → A y₁ (out (c₁ , me₁)) → p ≺ y₁ → y₁ ≺ c
            → Met O.E (O.flatRows (scanRows joinStep z ((y₁ ⊕ [ sub p ] , out (c₁ , me₁)) ∷ R)))
-           → ∀ {js₀} → proj₁ (proj₂ (joinStep z (c₁ , me₁))) ≡ instEmit (mark begin) I ∷ js₀ → ⊥
+           → ∀ {js₀} → proj₁ (proj₂ (joinStep z (c₁ , me₁))) ≡ begin ∷ js₀ → ⊥
   at-first {y₁} c₁ me₁ ay py yc mO eq =
     k (Jp y₁ , proj₁ (run-row mO (∈-++⁺ˡ (lr-first (joinStep z (c₁ , me₁)) ((y₁ ⊕ [ sub p ]) ⊕ [ ix 1 ]) eq))) , jp-before ay yc , root-of py yc)
 
@@ -359,14 +358,14 @@ module JoinAt {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
   on-just : ∀ {y₁ R w₁ sc₂′ kk} (c₁ : Routes) (x₁ : IE X) → A y₁ (out (c₁ , just x₁)) → p ≺ y₁ → y₁ ≺ c
           → Met O.E (O.flatRows (scanRows joinStep z ((y₁ ⊕ [ sub p ] , out (c₁ , just x₁)) ∷ R)))
           → L.foldl count c₁ (values ((w₁ , out x₁) ∷ sc₂′)) ≡ (I , suc kk)
-          → (instEmit (mark begin) I ∈ values ((w₁ , out x₁) ∷ sc₂′) → ⊥) → ⊥
+          → (begin ∈ values ((w₁ , out x₁) ∷ sc₂′) → ⊥) → ⊥
   on-just {R = R} {w₁} {sc₂′} c₁ x₁ ay py yc mO eqV nb′ = [ isb , notb ]′ (begin-or x₁)
     where
-      isb : (Σ Pos λ n → x₁ ≡ instEmit (mark begin) n) → ⊥
+      isb : (Σ Pos λ n → x₁ ≡ begin) → ⊥
       isb (n , eqn) = [ (λ i → nb′ (there i)) , named ]′ (rise (count c₁ x₁) (values sc₂′) eqV)
         where
           named : proj₁ (count c₁ x₁) ≡ I × 0 < proj₂ (count c₁ x₁) → ⊥
-          named (e′ , _) = nb′ (here (trans (cong (λ n′ → instEmit (mark begin) n′) (sym nI)) (sym eqn)))
+          named (e′ , _) = nb′ (here (trans (cong (λ n′ → begin) (sym nI)) (sym eqn)))
             where
               nI : n ≡ I
               nI = trans (sym (begin-name {X} c₁ n)) (trans (cong (λ x → proj₁ (count {X} c₁ x)) (sym eqn)) e′)
@@ -418,7 +417,7 @@ module JoinAt {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ G
   first : ∀ {m r ra₁ ra₂} {sc₁ sc₂ : List (Pos × Ev (IE X))} → A m (out (r , nothing)) → p ≺ m → Met A ((ra₁ ++ ra₂) ++ [ (m , out (r , nothing)) ])
         → (∀ {y e′} → (y , e′) ∈ ra₂ → p ≺ y) → ARows (cnt sc₁) (ra₂ ++ [ (m , out (r , nothing)) ]) sc₂
         → (Σ ℕ λ kk → L.foldl count (cnt sc₁) (values sc₂) ≡ (I , suc kk))
-        → (instEmit (mark begin) I ∈ values sc₂ → ⊥)
+        → (begin ∈ values sc₂ → ⊥)
         → Met O.E (O.flatRows (scanRows joinStep z (L.map (mvh p) (ra₂ ++ [ (m , out (r , nothing)) ]) ++ [ (c ⊕ [ sub p ] , end) ])))
         → ⊥
   first {ra₂ = []} {sc₁ = sc₁} am pm mA b₂ ((_ , ann-none) ∷ᴬ []ᴬ) (kk , eqV) nb′ mO =
@@ -504,7 +503,7 @@ no-last {p} {c} pc hl with ⊑-cmp c p (⊑-trans {c} {c ⊕ [ sub p ]} {p ⊕ [
 -- The joins of open routes, at a row that is no begin: a begin of their
 -- instant first.
 first-joins : ∀ {X} m₁ j (me₁ : Maybe (IE X)) → (∀ x → me₁ ≡ just x → NoBegin x)
-            → Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep (true , ([] , [])) ((m₁ , suc j) , me₁))) ≡ instEmit (mark begin) m₁ ∷ js₀
+            → Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep (true , ([] , [])) ((m₁ , suc j) , me₁))) ≡ begin ∷ js₀
 first-joins m₁ j nothing  _  = _ , refl
 first-joins m₁ j (just x) nb = _ , joins-open m₁ j x (nb x refl)
 
@@ -607,7 +606,7 @@ module Late {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap
       past-y₁ lt = subst (_≺ ys) (sym (proj₂ rl)) (below-past (proj₁ rl) (λ l ls eq′ → InvAt.flat IS sw₁ (subst (λ v → Src b v _) eq′ sy)) lt)
 
       Ys : Set
-      Ys = (ys , out (instEmit (mark begin) I)) ∈ sc₁ ⊎ ys ≡ w₁
+      Ys = (ys , out begin) ∈ sc₁ ⊎ ys ≡ w₁
 
       ys-cut : ∀ {e″} → ((ys , e″) ∈ sc₁ ⊎ (ys , e″) ≡ (w₁ , ew)) ⊎ (ys , e″) ∈ sc₂′ → Ys
       ys-cut (inj₁ (inj₁ i₁)) = inj₁ (subst (λ v → (ys , v) ∈ sc₁) (InvAt.func IS (proj₁ (run-row mS (∈-++⁺ˡ i₁))) sy) i₁)
@@ -649,7 +648,7 @@ module Late {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap
           split (inj₂ eq) = fin eq (y-at (subst (λ v → A v _) eq ay) lv ty)
 
       -- A begin the row shows.
-      shown : ∀ {n} → me₁ ≡ just (instEmit (mark begin) n) → Src b w₁ (out (instEmit (mark begin) n)) → Goal
+      shown : ∀ {n} → me₁ ≡ just begin → Src b w₁ (out begin) → Goal
       shown {n} refl sb = y₁ , _ , ay , py , yc , nq , Em y₁ 0 , em-⊑ y₁ 0 , tb ,
                           before (em-⊑ y₁ 0) (λ ev nb _ _ → ⊥-elim (nb n (sym (just-injective ev))))
         where
@@ -657,22 +656,22 @@ module Late {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap
           nI = trans (Held.named (Bound.held b) sb) (trans wI (sym ny))
 
           tb : enter (RD d) p (Em y₁ 0) (out (instEmit (mark begin) (nameOf y)))
-          tb = subst (λ n′ → enter (RD d) p (Em y₁ 0) (out (instEmit (mark begin) n′))) nI (to-rd b p ng (Sh.val-row py ay))
+          tb = subst (λ n′ → enter (RD d) p (Em y₁ 0) (out begin)) nI (to-rd b p ng (Sh.val-row py ay))
 
       -- The routes held open at the row: its joins begin the instant.
       joined : (∀ x → me₁ ≡ just x → NoBegin x) → Goal
       joined nbm = y₁ , _ , ay , py , yc , nq , Jp y₁ , jp-⊑ y₁ , tb ,
                    before (jp-⊑ y₁) (λ {v} ev _ j ye → subst (Jp y₁ ≺_) (sym ye) (jp-em y₁ j))
         where
-          shut : AnnEv me₁ ew → ew ≡ out (instEmit (mark begin) I) → ⊥
+          shut : AnnEv me₁ ew → ew ≡ out begin → ⊥
           shut ann-just refl = nbm _ refl I refl
           shut ann-none ()
 
-          y-in : Ys → (ys , out (instEmit (mark begin) I)) ∈ sc₁
+          y-in : Ys → (ys , out begin) ∈ sc₁
           y-in (inj₁ i₁) = i₁
           y-in (inj₂ eq) = ⊥-elim (shut an (InvAt.func IS sw₁ (subst (λ v → Src b v _) eq sy)))
 
-          yin : (ys , out (instEmit (mark begin) I)) ∈ sc₁
+          yin : (ys , out begin) ∈ sc₁
           yin = y-in ys-at
 
           mS″ : Met (Src b) ((sc₁ ++ mid) ++ [ (w , e₁) ])
@@ -681,15 +680,15 @@ module Late {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap
           kk : Σ ℕ λ k → cnt sc₁ ≡ (I , suc k)
           kk = kept-open b sy ks sc₁ mid mS″ yin
 
-          js : Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep z (cnt sc₁ , me₁))) ≡ instEmit (mark begin) I ∷ js₀
-          js = subst (λ c₁ → Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep z (c₁ , me₁))) ≡ instEmit (mark begin) I ∷ js₀)
+          js : Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep z (cnt sc₁ , me₁))) ≡ begin ∷ js₀
+          js = subst (λ c₁ → Σ (List (IE X)) λ js₀ → proj₁ (proj₂ (joinStep z (c₁ , me₁))) ≡ begin ∷ js₀)
                  (sym (proj₂ kk)) (first-joins I (proj₁ kk) me₁ nbm)
 
           tb : enter (RD d) p (Jp y₁) (out (instEmit (mark begin) (nameOf y)))
-          tb = subst (λ n′ → enter (RD d) p (Jp y₁) (out (instEmit (mark begin) n′))) (sym ny)
+          tb = subst (λ n′ → enter (RD d) p (Jp y₁) (out begin)) (sym ny)
                  (to-rd b p ng (proj₁ (run-row mO (∈-++⁺ˡ (lr-first (joinStep z (cnt sc₁ , me₁)) ((y₁ ⊕ [ sub p ]) ⊕ [ ix 1 ]) (proj₂ js))))))
 
-      sorted : ∀ {x} → me₁ ≡ just x → Src b w₁ (out x) → (Σ Pos λ n → x ≡ instEmit (mark begin) n) ⊎ NoBegin x → Goal
+      sorted : ∀ {x} → me₁ ≡ just x → Src b w₁ (out x) → (Σ Pos λ n → x ≡ begin) ⊎ NoBegin x → Goal
       sorted eq sx (inj₁ (n , refl)) = shown eq sx
       sorted eq _  (inj₂ nbx)        = joined λ x′ e′ → subst NoBegin (just-injective (trans (sym eq) e′)) nbx
 

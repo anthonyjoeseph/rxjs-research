@@ -38,7 +38,7 @@ open import denotation.Laws.Fold using (fold)
 open import denotation.Simultaneity using (reflⁱ)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; value; over)
 open import simultaneous.CombSent using (assoc³)
 open import simultaneous.ColdFew using (Fresh; fresh-past; ⊑₂; f-end; module Pair; Rendered; RZ; Mint; mint-in; module Core; O;
   o-row; o-under)
@@ -68,8 +68,8 @@ module Begins {A : Set} (Π : ColdParts A) (open ColdParts Π)
   (fm-back  : ∀ s {y e} → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e → enter (Fm true) s y e)
   (fc-cd    : ∀ s → enter (Fc false) s (s ⊕ [ ix 0 ]) (out cdone))
   (r-vb     : ∀ a s {y v} → enter (R (true , val a)) s y (out v)
-            → enter (R (true , val a)) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (instEmit (mark begin) s)))
-  (r-cd     : ∀ s → enter (R (true , cdone)) s (s ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))) where
+            → enter (R (true , val a)) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out begin))
+  (r-cd     : ∀ s → enter (R (true , cdone)) s (s ⊕ [ ix 0 ]) (out begin)) where
 
   open Core Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin using (S₁; Mg; Acc; Sc; acc-tag; module Cat)
   open Shape Π
@@ -240,14 +240,14 @@ rv-reach {t = t} s′ b v o (on-out (on-out at-out)) h = inh {t = t} {q = s′ �
 rv-reach s′ b v o (on-out (on-out (on-out ()))) h
 
 rv-beg : ∀ {X : Set} (a : X) s {y v}
-       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s y (out v)
-       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s
-           (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
+       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s y (out v)
+       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s
+           (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out begin)
 rv-beg a s (Joining.lane x@(at-out , _) _ ((l , _) , _) _ _ , h) =
-  Joining.lane x tt ((at-out , of-reach ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (instEmit (mark begin) s ∷ instEmit (value a) s ∷ instEmit (mark over) s ∷ [])
-      {e = out (instEmit (mark begin) s)}) , ≺-ext ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) {ix 0} []) (λ ()) tt
-  , rv-reach {t = Merge.JoinT (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (enter (Op.cold Mint) s)}
-      ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) (instEmit (mark begin) s) (instEmit (value a) s) (instEmit (mark over) s) l h
+  Joining.lane x tt ((at-out , of-reach ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (begin ∷ value a ∷ begin ∷ [])
+      {e = out begin}) , ≺-ext ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) {ix 0} []) (λ ()) tt
+  , rv-reach {t = Merge.JoinT (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (enter (Op.cold Mint) s)}
+      ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) begin (value a) begin l h
 rv-beg a s (Joining.lane (on-out (on-skip ()) , _) _ _ _ _ , _)
 rv-beg a s (Joining.run () _ , _)
 
@@ -255,7 +255,7 @@ rv-beg a s (Joining.run () _ , _)
 rz : ∀ s {y} → Rendered s y → y ∈ L.map (s ⊕_) RZ
 rz s (_ , m , refl) = ∈-map⁺ (s ⊕_) m
 
-cd-beg : ∀ {X : Set} s → enter (Op.map (λ n → instEmit {A = X} (mark begin) n) (Op.cold Mint)) s (s ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
+cd-beg : ∀ {X : Set} s → enter (Op.map (λ n → instEmit {A = X} (mark begin) n) (Op.cold Mint)) s (s ⊕ [ ix 0 ]) (out begin)
 cd-beg s = map-out (at-out , L.map (s ⊕_) RZ , λ x _ _ → rz s (mint-in s x))
          , L.map (s ⊕_) RZ
          , λ { (map-out (x , _)) _ _ → rz s (mint-in s x) ; (map-skip (x , _)) _ _ → rz s (mint-in s x)
@@ -274,11 +274,11 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   fc-cds (just _) s = at-out , of-reach s 0 (cdone ∷ []) {s ⊕ [ ix 0 ]} {out cdone}
 
   r-vbs : ∀ m {A} (a : A) s {y v} → enter (ev m (render (true , val a)) env) s y (out v)
-        → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
+        → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out begin)
   r-vbs nothing  a s r = rv-beg a s r
   r-vbs (just _) a s r = rv-beg a s r
 
-  r-cds : ∀ m {A} s → enter (ev m (render (true , cdone {A})) env) s (s ⊕ [ ix 0 ]) (out (instEmit (mark begin) s))
+  r-cds : ∀ m {A} s → enter (ev m (render (true , cdone {A})) env) s (s ⊕ [ ix 0 ]) (out begin)
   r-cds nothing  s = cd-beg s
   r-cds (just _) s = cd-beg s
 

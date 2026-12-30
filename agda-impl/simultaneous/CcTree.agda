@@ -35,17 +35,17 @@ open import simultaneous.TreeBounded using (tree-placed; tree-bounded; env-lead)
 module _ {Γ A B} n (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
   {p : Pos} (a : Admits D p) (k : ℕ) where
 
-  module CT = CcB k (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded false n s ρ uρ D p a)
+  module CT = CcB k (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a)
     (λ v q → Cut n (g v) ρ q) (λ v q → bd n (g v) ρ uρ (dbd D) q) (Admits D)
-    (λ {v} {q} ad → tree-bounded false n (g v) ρ uρ D q ad)
+    (λ {v} {q} ad → tree-bounded n (g v) ρ uρ D q ad)
     (λ {M} {v} {q} x → proj₂ (ent (3 + M) n (g v) (uρ M) q x))
     (λ {M} {v} {q} l → pin-after-ok (3 + M) n (g v) (uρ M) q l)
     (λ {M} {v} {q} l → pin-ok (3 + M) n (g v) (uρ M) q l)
     (λ M → Hots (den D M)) (EnvB (dbd D)) p (λ M → admits-at D a M) (λ M → tab-at n s uρ D a M)
     (λ M v q oks → tab-inv (3 + M) n (g v) (den-ex D M) (den-ok D M) (uρ M) q oks)
     (λ {M} x → admits-row n s uρ D a x) (λ {M} {v} {q} ad x → admits-row n (g v) uρ D ad x)
-    (λ {M} {b} {t} → tree-placed false n s ρ uρ D p a {M} {b} {t})
-    (λ {v} {q} ad {M} {b} {t} → tree-placed false n (g v) ρ uρ D q ad {M} {b} {t})
+    (λ {M} {b} {t} → tree-placed n s ρ uρ D p a {M} {b} {t})
+    (λ {v} {q} ad {M} {b} {t} → tree-placed n (g v) ρ uρ D q ad {M} {b} {t})
     (λ {M} {b} {t} env {w} → env-lead D a {M} {b} {t} env {w})
 
   -- Before the merge's hangs at a cut.
@@ -66,7 +66,7 @@ module _ {Γ A B} n (g : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : 
       module BJ = LJ.Join.BoundedJ {A} {B} z k
 
     outer-ag : AgreeTo z (Cut n s ρ p N) (Cut n s ρ p N′)
-    outer-ag = Cuts.Bounded.fwd (tree-bounded false n s ρ uρ D p a) {N} {z} (λ b₀ → cl (JoinBd.outerB b₀)) le
+    outer-ag = Cuts.Bounded.fwd (tree-bounded n s ρ uρ D p a) {N} {z} (λ b₀ → cl (JoinBd.outerB b₀)) le
 
     lns : BJ.Lanes (Cut n s ρ p N) (CT.fD N) (CT.fD N′)
     lns = CT.lanes-ag {N} {N′} {z} (λ {b} {t} → cl {b} {t}) le

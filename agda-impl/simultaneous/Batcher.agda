@@ -24,7 +24,7 @@ open import Tree using (scan; map; takeWhile)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; end; pin) renaming (out to emit)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; completed; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; instEmit; value; begin; completed; valuesOf)
 import simultaneous.InstEmit as Marks
 open import simultaneous.SObs using (SObs; plain; Batching; module Elaborate)
 open import simultaneous.Readings using (stamped; closed)
@@ -59,7 +59,7 @@ unbatched-++ xs ys = trans (cong concat (trans (cong concat (map-++ valuesOf xs 
                            (sym (concat-++ (concat (L.map valuesOf xs)) (concat (L.map valuesOf ys))))
 
 -- A completion carries no values.
-map-snoc : ∀ {A : Set} (vs : List (IE A)) n → concatMap valuesOf (vs ++ [ instEmit (mark completed) n ]) ≡ concatMap valuesOf vs
+map-snoc : ∀ {A : Set} (vs : List (IE A)) n → concatMap valuesOf (vs ++ [ begin ]) ≡ concatMap valuesOf vs
 map-snoc vs n = trans (cong concat (map-++ valuesOf vs _)) (trans (sym (concat-++ (L.map valuesOf vs) _)) (++-identityʳ _))
 
 -- Every value goes out, released or held.
@@ -86,7 +86,7 @@ released-held s (v ∷ vs) =
   where open ≡-Reasoning
 
 -- Run from the start and closed by a completion, everything is released.
-released-all : ∀ {A : Set} (vs : List (IE A)) n → unbatched (released bstart (vs ++ [ instEmit (mark completed) n ])) ≡ concatMap valuesOf vs
+released-all : ∀ {A : Set} (vs : List (IE A)) n → unbatched (released bstart (vs ++ [ begin ])) ≡ concatMap valuesOf vs
 released-all vs n =
   begin
     unbatched (released bstart ws)
@@ -101,7 +101,7 @@ released-all vs n =
   ∎
   where
     open ≡-Reasoning
-    c = instEmit (mark completed) n
+    c = begin
     ws = vs ++ [ c ]
     held-end : Batching.held (proj₁ (after bstart ws)) ≡ []
     held-end = trans (cong (λ s → Batching.held (proj₁ s)) (after-snoc bstart vs c)) (completed-held (after bstart vs) n)
@@ -127,9 +127,9 @@ scans-snoc f z []       x = refl
 scans-snoc f z (y ∷ xs) x = cong (f z y ∷_) (scans-snoc f (f z y) xs x)
 
 -- A failing emit is the completion mark.
-finished : ∀ {A : Set} (x : IE A) → T (not (unfinished x)) → Σ Pos λ m → x ≡ instEmit (mark completed) m
-finished (instEmit (mark completed) m)         _ = m , refl
-finished (instEmit (value _) _)                ()
+finished : ∀ {A : Set} (x : IE A) → T (not (unfinished x)) → Σ Pos λ m → x ≡ begin
+finished begin         _ = m , refl
+finished (value _)                ()
 finished (instEmit (mark Marks.begin) _)       ()
 finished (instEmit (mark Marks.over) _)        ()
 finished (instEmit (mark Marks.stop) _)        ()
@@ -146,7 +146,7 @@ finished (instEmit (mark Marks.subscribed) _)  ()
 -- with a lane that never ends, so a completed run's last value is that
 -- mark, restamped.
 completed-last : ∀ {A : Set} (o : SObs [] A) {rx} → Met (elaborated o) rx → Ends rx
-               → Σ (List (IE A)) λ vs → Σ Pos λ n → values rx ≡ vs ++ [ instEmit (mark completed) n ]
+               → Σ (List (IE A)) λ vs → Σ Pos λ n → values rx ≡ vs ++ [ begin ]
 completed-last o {rx} mx ex with map-back proj₂ (scan restamp stamp₀ (takeWhile true unfinished (sourced o))) mx
 ... | sc , msc , eqm , enm with scan-out restamp stamp₀ (takeWhile true unfinished (sourced o)) msc
 ...   | kx , mk , eqs , ens with take-last unfinished (sourced o) (λ {c} → beside-lone (completing (elab (λ i → i) (plain o))) (marked Marks.subscribed) {c}) mk (ens (enm ex))
@@ -166,11 +166,11 @@ ended-released o {rx} mx ex with completed-last o mx ex
   begin
     unbatched (released bstart (values rx))
       ≡⟨ cong (λ ws → unbatched (released bstart ws)) eq ⟩
-    unbatched (released bstart (vs ++ [ instEmit (mark completed) n ]))
+    unbatched (released bstart (vs ++ [ begin ]))
       ≡⟨ released-all vs n ⟩
     concatMap valuesOf vs
       ≡⟨ sym (map-snoc vs n) ⟩
-    concatMap valuesOf (vs ++ [ instEmit (mark completed) n ])
+    concatMap valuesOf (vs ++ [ begin ])
       ≡⟨ cong (concatMap valuesOf) (sym eq) ⟩
     concatMap valuesOf (values rx)
       ≡⟨ sym (vals-of (values rx)) ⟩
@@ -207,8 +207,8 @@ cont ((i , vs) ∷ _) xs = batchFrom i vs xs
 
 -- A value is of the instant held.
 Named : ∀ {A : Set} → Batching A Pos → IE A → Set
-Named b (instEmit (value _) n) = n ≡ Batching.at b
-Named b (instEmit (mark _) _)  = ⊤
+Named b (value _) = n ≡ Batching.at b
+Named b begin  = ⊤
 
 -- THE ELABORATED RUN AS THE BATCHER NEEDS IT: each value of the instant
 -- held, and after a release, the next value of another instant.
@@ -262,7 +262,7 @@ grouped-step : ∀ {A : Set} (s : Step A) w X → Named (proj₁ s) w → (proj�
 grouped-step (b , r) (instEmit (value a) .(Batching.at b)) X refl _ with Batching.held b
 ... | []     = refl
 ... | v ∷ vs = sym (batchFrom-same (Batching.at b) (v ∷ vs) a X)
-grouped-step (b , r) (instEmit (mark m) n) X _ fr with mark-step (Batching.late b) m n b
+grouped-step (b , r) begin X _ fr with mark-step (Batching.late b) m n b
 ... | inj₁ (e₁ , e₂) = cong₂ (λ u P → stamped u ++ cont P X) e₁ e₂
 ... | inj₂ (e₁ , e₂) =
   trans (cong₂ (λ u P → stamped u ++ cont P X) e₁ e₂)

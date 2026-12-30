@@ -25,7 +25,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; module Joining)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.CombRows using (module EachOf)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import simultaneous.FedRows using (rj-fr)

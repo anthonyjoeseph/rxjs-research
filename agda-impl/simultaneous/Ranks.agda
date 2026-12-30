@@ -46,7 +46,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
+open import simultaneous.InstEmit using (InstEmit; instEmit; value; begin)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Readings using (instantOf; stamped; closed)
 open import simultaneous.Relations using (Met; values; ranked; Rank; Before; stampedᴮ; events; elaborated; batched; batchedObs)
@@ -130,14 +130,14 @@ closed-rel false (p ∷ q ∷ ps) = p ∷ closed-rel false (q ∷ ps)
 
 -- A value named `p` at a reached row of rank `n`.
 Carries : ∀ {X : Set} → EmissionSet (InstEmit Pos X) → Pos → ℕ → Set
-Carries t p n = Σ Pos λ q → Σ _ λ v → Seen (ranked t) q (out (n , instEmit (value v) p))
+Carries t p n = Σ Pos λ q → Σ _ λ v → Seen (ranked t) q (out (n , value v))
 
 -- A ranked run's values, by name and by rank, row for row.
 carried-rel : ∀ {X : Set} {t : EmissionSet (InstEmit Pos X)} {c rs} → Run (ranked t) c rs
             → Pointwise (Relabel.Lab _≟ᵖ_ _≟_ (Carries t)) (stamped (values (unrank rs))) (stampedᴮ rs)
 carried-rel []                                                                   = []
-carried-rel {rs = (q , out (n , instEmit (value v) p)) ∷ _} ((seen , _) ∷ run) = ((q , v , seen) , refl) ∷ carried-rel run
-carried-rel {rs = (q , out (n , instEmit (mark _) _)) ∷ _}  (_ ∷ run)          = carried-rel run
+carried-rel {rs = (q , out (n , value v)) ∷ _} ((seen , _) ∷ run) = ((q , v , seen) , refl) ∷ carried-rel run
+carried-rel {rs = (q , out (n , begin)) ∷ _}  (_ ∷ run)          = carried-rel run
 carried-rel {rs = (q , skip) ∷ _}                           (_ ∷ run)          = carried-rel run
 carried-rel {rs = (q , end) ∷ _}                            (_ ∷ run)          = carried-rel run
 carried-rel {rs = (q , pin _) ∷ _}                          (_ ∷ run)          = carried-rel run
@@ -294,7 +294,7 @@ ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {
 
 -- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
 -- last begin, or the root through the subscribe burst.
-one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
+one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (value v))
                → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
 one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
 
@@ -302,7 +302,7 @@ module _ {A : Set} (o : SObs [] A) where
   private
     X = elaborated o
 
-    row : ∀ {p n} → Carries X p n → Σ Pos λ q → Σ A λ v → X q (out (instEmit (value v) p)) × Rank X q n
+    row : ∀ {p n} → Carries X p n → Σ Pos λ q → Σ A λ v → X q (out (value v)) × Rank X q n
     row (q , v , seen) = q , v , proj₁ (proj₁ seen)
 
   -- One rank per name: a name is its instant's.

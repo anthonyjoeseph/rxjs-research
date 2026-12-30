@@ -40,7 +40,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-antisym)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import simultaneous.HeldBase using (module OffAt; f-begin)
 open import simultaneous.SObs using (module Elaborate; outerB; laneB; closeB)
-open import simultaneous.InstEmit using (Mark; instEmit; mark; value; begin; completed; laneDone; outerDone; outerOpen)
+open import simultaneous.InstEmit using (Mark; instEmit; begin; value; completed; laneDone; outerDone; outerOpen)
 open import simultaneous.Routed using (Held; Routing; ExI; atI; pastI; nm; name-inst)
 open import simultaneous.Counts using (s-value; s-done)
 open import simultaneous.LaneSplit using (Ln)
@@ -167,9 +167,9 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
   -- A reader's row that ends it or one of its lanes.
   data Closes {Z : Set} : Ev (IE Z) → Set where
-    cl-done  : ∀ {n} → Closes (out (instEmit (mark completed) n))
+    cl-done  : ∀ {n} → Closes (out begin)
     cl-lane  : ∀ {kd n} → Closes (out (instEmit (mark (laneDone kd)) n))
-    cl-outer : ∀ {n} → Closes (out (instEmit (mark outerDone) n))
+    cl-outer : ∀ {n} → Closes (out begin)
 
   -- A READER ECHOES: under a binder row it did not subscribe under, with
   -- every binder row there of a kind, its rows are of that kind, and none
@@ -194,9 +194,9 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   fitsI-of : ∀ {Z k} (e : Ev (IE Z)) → FitsS k (shape e) → FitsI k e
   fitsI-of skip                           s-skip          = i-skip
   fitsI-of (pin _)                        s-pin           = i-pin
-  fitsI-of (out (instEmit (mark _) _))    s-begin         = i-begin
-  fitsI-of (out (instEmit (mark _) _))    (s-mark nw ne)  = i-mark nw ne
-  fitsI-of (out (instEmit (value _) _))   ()
+  fitsI-of (out begin)    s-begin         = i-begin
+  fitsI-of (out begin)    (s-mark nw ne)  = i-mark nw ne
+  fitsI-of (out (value _))   ()
   fitsI-of end                            ()
 
   -- A row of a kind closes nothing: a kind's mark is no completion and
@@ -228,13 +228,13 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
   -- A row of the outer the closer answers: a value, or the end.
   data Answered : Ev (IE A) → Set where
-    an-value : ∀ {v n} → Answered (out (instEmit (value v) n))
+    an-value : ∀ {v n} → Answered (out (value v))
     an-end   : Answered end
 
   -- An outer row a closer item is read from is answered: a value.
   answered : ∀ (a : IE A) {u} → u ∈ closing {A} {B} a → Answered (out a)
-  answered (instEmit (value _) _) _ = an-value
-  answered (instEmit (mark _) _) ()
+  answered (value _) _ = an-value
+  answered begin ()
 
   -- The closer's join with an outer row past its first part's
   -- subscription: a world position of the connect's.
@@ -559,7 +559,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
   -- A BINDER'S OWN ROWS UNDER ITS OWN BEGIN ARE THAT BEGIN: none lies
   -- strictly under another (`InvAt.flat`).
-  begin-own : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Ann (EnvHeld.bound eh Js) y (out (r , just (instEmit (mark begin) n)))
+  begin-own : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Ann (EnvHeld.bound eh Js) y (out (r , just begin))
             → ∀ {y′ e₀} → Ann (EnvHeld.bound eh Js) y′ e₀ → y ⊑ y′ → Fits (Kind.begins n) e₀
   begin-own Js {y} a a₀ ([] , eq) =
     subst (Fits (Kind.begins _)) (InvAt.func (AnnRun.IA (EnvHeld.bound eh Js)) a
@@ -569,7 +569,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
   -- UNDER A BINDER'S BEGIN PAST THE FLAT'S SUBSCRIPTION EVERY BINDER ROW
   -- FITS THE BEGIN'S KIND: every binder subscribed before the flat did.
-  begin-under : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Proper (Ann (EnvHeld.bound eh Js)) y (out (r , just (instEmit (mark begin) n))) → p ≺ y
+  begin-under : ∀ {Y} (Js : Y ∈ Γ) {y r n} → Proper (Ann (EnvHeld.bound eh Js)) y (out (r , just begin)) → p ≺ y
               → ∀ {y′} → Binders Γ (Off (λ j → Ann (EnvHeld.bound eh j)) (Kind.begins n) y) y′ → ⊥
   begin-under Js {y} pr py = under-fits (Kind.begins _) Js pr not-at (begin-own Js (proj₁ pr))
     where
@@ -586,7 +586,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   no-fit held ()
 
   -- The closer sends no begin.
-  close-no : ∀ {q n} → M q (out (just (inj₁ (closeB , instEmit (mark begin) n)))) → ⊥
+  close-no : ∀ {q n} → M q (out (just (inj₁ (closeB , begin)))) → ⊥
   close-no x with close-sent x
   ... | _ , _ , σc , _ with close-marks σc
   ... | ()
@@ -595,7 +595,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   -- timer binder's instant: the begin is a row of the outer or a lane, one
   -- `sub` up, and under a silent row every binder row is silent, so the
   -- reader's echo makes its row silent.
-  begin-quiet : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx → ¬ ExI cs′ q
+  begin-quiet : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , begin)))) ∈ rx → ¬ ExI cs′ q
               → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Silent e′ → y ⊑ q → instant y ≡ cascade t e l → ⊥
   begin-quiet mx {q} {outerB} qi nq J w Js {y} pr sl yq iy =
@@ -635,11 +635,11 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
   -- An outer row a reader opens on neither fits a kind nor leaves the
   -- outer open: a value fits none, the trigger routes no opening mark.
-  open-off : ∀ {k c′ x mk n′} → OuterOpen mk → opening {B = B} x ≡ instEmit (mark mk) n′ → σ₁ c′ (out x)
+  open-off : ∀ {k c′ x mk n′} → OuterOpen mk → opening {B = B} x ≡ begin → σ₁ c′ (out x)
            → FitsI k (out x) × ¬ Closes (out x) → ⊥
-  open-off {x = instEmit (value _) _} _       _    _  (() , _)
-  open-off {x = instEmit (mark _) _}  oo-open refl σc _        = routes-open (Held.routing H₁ (proj₁ σc))
-  open-off {x = instEmit (mark _) _}  oo-done refl _  (_ , nc) = nc cl-done
+  open-off {x = value _} _       _    _  (() , _)
+  open-off {x = begin}  oo-open refl σc _        = routes-open (Held.routing H₁ (proj₁ σc))
+  open-off {x = begin}  oo-done refl _  (_ , nc) = nc cl-done
 
   -- NO READER'S OPENING ROW LIES UNDER A BINDER'S QUIET ROW OF A TIMER
   -- BINDER'S INSTANT: the row is a lane's, the outer's or the closer's,
@@ -659,7 +659,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
     in [ (λ yy → lrow-off lr (lane-echo xo (kq qe) hh not-sub (quiet-under J w Js pr qe iy yZ nx) l′ yy))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc yl (subst (y ⊑_) qeq yZ))
 
-  outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , instEmit (mark mk) n′)))) ∈ rest → OuterOpen mk
+  outer-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z mk n′} → (Z , out (just (inj₁ (outerB , begin)))) ∈ rest → OuterOpen mk
               → ¬ ExI cs′ Z
               → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
@@ -673,7 +673,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
     in [ (λ yc → open-off oo oeq σc (outer-echo (kq qe) hh not-sub (quiet-under J w Js pr qe iy yZ nx) σc yc))
        , (λ y≡ → m-not-bh mq hh (trans y≡ (sym qeq))) ]′ (⊑-snoc c′ (subst (y ⊑_) qeq yZ))
 
-  close-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∈ rest → ¬ ExI cs′ Z
+  close-quiet : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z n′} → (Z , out (just (inj₁ (closeB , begin)))) ∈ rest → ¬ ExI cs′ Z
               → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
               → ∀ {Y} (Js : Y ∈ Γ) {y e′} → Proper (Ann (EnvHeld.bound eh Js)) y e′ → Quiet e′ → y ⊑ Z → instant y ≡ cascade t e l → ⊥
   close-quiet rx₀ mx zi nx J w Js {y} pr qe yZ iy =
@@ -706,9 +706,9 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
                → (Σ Pos λ yr → Σ (IE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l)
                  ⊎ (Σ Pos λ yE → Ann (EnvHeld.bound eh J) yE end × Rl Z yE × instant yE ≡ cascade t e l)
   opener-shown rx₀ mx zi oz nx J w {y} {out (r , nothing)} (a , _) yZ iy = inj₁ (y , _ , a , v-end , yZ , iy)
-  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (value v) n))} (a , _) yZ iy = inj₁ (y , _ , a , v-value , yZ , iy)
+  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (value v))} (a , _) yZ iy = inj₁ (y , _ , a , v-value , yZ , iy)
   opener-shown rx₀ mx zi oz nx J w {y} {end} (a , _) yZ iy = inj₂ (y , a , yZ , iy)
-  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (mark mk) n))} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-mark yZ iy)
+  opener-shown rx₀ mx zi oz nx J w {y} {out (r , just begin)} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-mark yZ iy)
   opener-shown rx₀ mx zi oz nx J w {y} {skip} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-skip yZ iy)
   opener-shown rx₀ mx zi oz nx J w {y} {pin q} pa yZ iy = ⊥-elim (opener-quiet rx₀ mx zi oz nx J w J pa q-pin yZ iy)
 
@@ -810,7 +810,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
 
     -- THE ROW READ IS THE ONE SOUGHT: shown, or the end, read as the
     -- nothing before it; never silent.
-    finish : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx → instant q ≡ I → nm (I ∙ []) ≡ n
+    finish : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , begin)))) ∈ rx → instant q ≡ I → nm (I ∙ []) ≡ n
            → Read q → ¬ ¬ Goal q n
     finish mx {q} qi iq nn (rd Js {h} {e′} (out aq) pr late eh′ hz ih) κ =
       κ (_ , Js , h , aq , proj₁ pr , held-at Js (proj₁ pr) ih nn , ih , ≺-trans {Jt Js Tt} {e′} {h} late eh′
@@ -840,7 +840,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
              , ≺-≼-≺ {hq ⊕ [ sub (Jt Js Tt) ]} {h} {q} under (⊑-≼ (⊑-trans {h} (⊑-snoc⁺ h) hz)))
 
   -- WHERE A READER'S BEGIN OF A TIMER BINDER'S INSTANT CAME FROM.
-  begin-read : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+  begin-read : ∀ {rx} → Met M rx → ∀ {q b n} → (q , out (just (inj₁ (b , begin)))) ∈ rx
              → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
              → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
              → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l

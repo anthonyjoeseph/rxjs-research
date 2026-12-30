@@ -123,8 +123,8 @@ first-conn m eh A′ B′ env g p ok ep k {b} {n} r nx J wt aE iy iE κ with row
     L = src-lawful {s = S} {F = F} Is IF p ok
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev m A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out (instEmit (mark begin) n))
-       → enter (Op.connect S F) p w (out (instEmit (mark begin) n))
+    up : ∀ {w} → w ≼ b → enter (F (hot (Proper (enter S (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]) w (out begin)
+       → enter (Op.connect S F) p w (out begin)
     up {w} wb xw with ≼-split {w} {b} wb
     ... | inj₁ lt   = ConnRun.lift S F Is IF p ok sh (Connecting.body xb , rr) tt xw lt
     ... | inj₂ refl = Connecting.body xb , rr
@@ -157,7 +157,7 @@ frame-not ()
 
 -- A begin keeps the scan's instant, or sends a begin of the new one.
 begun-at : ∀ {B} b n s → Flat.at (proj₁ (begun {B} b n s)) ≡ Flat.at s
-         ⊎ (n ≡ Flat.at (proj₁ (begun {B} b n s)) × proj₂ (begun {B} b n s) ≡ instEmit (mark begin) n ∷ [])
+         ⊎ (n ≡ Flat.at (proj₁ (begun {B} b n s)) × proj₂ (begun {B} b n s) ≡ begin ∷ [])
 begun-at b n s with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
 ... | true  = inj₁ refl
 ... | false with does (n ≟ᵖ Flat.at s)
@@ -184,8 +184,8 @@ mark-at {B} op b subscribed    n s = inj₁ (at-same {B} op b subscribed n s (λ
 mark-at {B} op b completed     n s = inj₁ (at-same {B} op b completed n s (λ ()))
 
 react-at : ∀ {B} op (o : Out B) x → Moved (proj₁ o) (react op o x)
-react-at op o (just (inj₁ (b , instEmit (value v) n))) = inj₁ refl
-react-at op o (just (inj₁ (b , instEmit (mark m) n)))  = mark-at op b m n (proj₁ o)
+react-at op o (just (inj₁ (b , value v))) = inj₁ refl
+react-at op o (just (inj₁ (b , begin)))  = mark-at op b m n (proj₁ o)
 react-at op o (just (inj₂ (i , r)))                    =
   inj₁ (Keeps.at≡ (unpark-keeps _ (record (proj₁ o) { live = setAt i r (Flat.live (proj₁ o)) })))
 react-at op o nothing                                  = inj₁ refl
@@ -204,7 +204,7 @@ at-sent op o ((q , out x) ∷ rx) with at-sent op (react op o x) rx
 ... | inj₁ e with react-at op o x
 ...   | inj₁ e′ = inj₁ (trans e e′)
 ...   | inj₂ i  =
-  let (w , wi) = lay-at q 0 (proj₂ (react op o x)) (subst (λ a → instEmit (mark begin) a ∈ proj₂ (react op o x)) (sym e) i)
+  let (w , wi) = lay-at q 0 (proj₂ (react op o x)) (subst (λ a → begin ∈ proj₂ (react op o x)) (sym e) i)
   in inj₂ (w , ∈-++⁺ˡ wi)
 at-sent op o ((q , end) ∷ rx)   = inj₁ refl
 at-sent op o ((q , skip) ∷ rx)  = at-sent op o rx
@@ -397,8 +397,8 @@ module CombLate (Φ : FlatCtx) where
            (⊑-≼ (CH.chain-⊑ (CH.Base.chain B₀)))
 
   -- A BEGIN OF THE SCAN IS ONE A BRANCH'S BEGIN SENT, one lane below it.
-  begin-src : ∀ {b n} → scanned b (out (instEmit (mark begin) n))
-            → Σ Pos λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b
+  begin-src : ∀ {b n} → scanned b (out begin)
+            → Σ Pos λ q → Σ Branch λ br → M q (out (just (inj₁ (br , begin)))) × q ⊑ b
   begin-src x = ScanSent.sent-at op (ev m src env′) P (comb-view m op tk env′ P x) |>′ λ where
     (q , _ , mq , routed _ refl , _ , eq) → q , _ , mq , subst (q ⊑_) (sym eq) (⊑-trans (⊑-snoc⁺ q) (⊑-snoc⁺ (q ⊕ [ ix 1 ])))
 
@@ -439,7 +439,7 @@ module CombLate (Φ : FlatCtx) where
       P≺s₃ : P ≺ (p₀₀ ⊕ [ ix 1 ])
       P≺s₃ = ≺-part p₀₀ [] [] refl
 
-      go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ y) → ⊥
+      go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , begin)))) × q ⊑ y) → ⊥
       go (q , outerB , mq , qy) =
         OS.split (mq′ mq) |>′ λ (_ , ex , y′ , eq , σy , _) →
           let σb = subst (λ w → σ₁ y′ (out w)) (open-mark {A} {B} (tg-inj ex) (λ ())) σy in
@@ -464,7 +464,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   open CombLate Φ public using (begin-src; tg-inj)
 
   -- Two begins of the scan of one name lie in one instant.
-  begin-inst : ∀ {w b n} → scanned w (out (instEmit (mark begin) n)) → scanned b (out (instEmit (mark begin) n)) → instant w ≡ instant b
+  begin-inst : ∀ {w b n} → scanned w (out begin) → scanned b (out begin) → instant w ≡ instant b
   begin-inst {w} {b} xw xb =
     let (qw , _ , mw , qww) = begin-src xw
         (qb , _ , mb , qbb) = begin-src xb
@@ -503,18 +503,18 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   apart₁ xw xv lt (_ ∷ _ , refl)     = Lawful.flat L₁ xw xv
 
   Before : Pos → Pos → Pos → Set
-  Before n q yE = Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n)))) × q′ ≼ q × q′ ≺ yE
+  Before n q yE = Σ Pos λ q′ → Σ Branch λ br′ → M q′ (out (just (inj₁ (br′ , begin)))) × q′ ≼ q × q′ ≺ yE
 
   -- AN OUTER BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
-  lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub OS.J ]) ≼ q
+  lift-o : ∀ {q a w n} → M q (out a) → σ₁ w (out begin) → (w ⊕ [ sub OS.J ]) ≼ q
          → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-o {w = w} mq σw wq J {yE} aE wE κ = outer-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
     κ (w ⊕ [ sub OS.J ] , outerB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₁ᵛ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
 
   -- A LANE BEGIN BEFORE A SOURCE ROW, BEFORE A BINDER'S END, IS ONE THE
   -- SOURCE MET there.
-  lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out (instEmit (mark begin) n)) → (w ⊕ [ sub LS.J ]) ≼ q
+  lift-l : ∀ {q a w n} → M q (out a) → σ₃ w (out begin) → (w ⊕ [ sub LS.J ]) ≼ q
          → ∀ {Y} (J : Y ∈ Γ) {yE} → Opened (EnvHeld.bound eh J) yE → w ≺ yE → Nl.¬ Nl.¬ Before n q yE
   lift-l {w = w} mq σw wq J {yE} aE wE κ = lane-shown σw (mq′ mq) wq λ (_ , _ , mo , _ , _ , pn) →
     κ (w ⊕ [ sub LS.J ] , laneB , shown-at (toM mo) (pn refl) , wq , past-sub (⊑-snoc⁺ w) (≺→≼ {w} {yE} wE) (off-σ₃ σw (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE))))
@@ -540,14 +540,14 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   -- begin of its name no later, before the binder's end, or an outer value
   -- no later in its instant.
   Leans : Pos → Pos → Pos → Set
-  Leans b n yE = (Σ Pos λ w → σ₃ w (out (instEmit (mark begin) n)) × w ≼ b × w ≺ yE)
-                 ⊎ (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (instEmit (value a) k)) × v ≼ b × instant v ≡ instant b)
+  Leans b n yE = (Σ Pos λ w → σ₃ w (out begin) × w ≼ b × w ≺ yE)
+                 ⊎ (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (value a)) × v ≼ b × instant v ≡ instant b)
 
   -- A LANES' BEGIN IN ITS LANE'S SUBSCRIBE INSTANT LEANS ON WHAT THE
   -- SUBSCRIPTION LEANS ON: an outer value of the instant, or a begin of its
   -- name in an earlier lane, which the lanes show below the begin.
-  sub-first : ∀ {Q a b n} (xo : RO Q (out a)) (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → RV.Runs op Q
-            → Nl.¬ RV.CutAt op Q b → σ₃ b (out (instEmit (mark begin) n)) → rootOf b ≡ rootOf (sub-at xo l)
+  sub-first : ∀ {Q a b n} (xo : RO Q (out a)) (l : RV.Lane op Q a b (out begin)) → RV.Runs op Q
+            → Nl.¬ RV.CutAt op Q b → σ₃ b (out begin) → rootOf b ≡ rootOf (sub-at xo l)
             → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
             → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
             → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
@@ -557,7 +557,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       [ (λ (v , a′ , k , σv , vS , ivS) → κ (inj₂ (v , a′ , k , σv , ≺→≼ {v} {b} (≺-trans {v} {S} {b} vS Sb) , trans ivS iSb)))
       , (λ (q₀ , a₀ , w , x₀ , rn₀ , nc₀ , lw , wS , wE) → κ (inj₁
           ( w
-          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out (instEmit (mark begin) z))) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
+          , σ₃-before x₀ rn₀ (subst (λ z → RV.Lane op q₀ a₀ w (out begin)) nmS lw) nc₀ (≺-trans {w} {S} {b} wS Sb) σb (λ ())
           , ≺→≼ {w} {b} (≺-trans {w} {S} {b} wS Sb)
           , wE))) ]′
     where
@@ -574,27 +574,27 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   -- A LANES' BEGIN OF A BINDER TIMER'S INSTANT, outside the exempt
   -- instants, LEANS ON AN EARLIER ONE: its lane's first begin, where the
   -- lane was subscribed before the instant; else `sub-first`.
-  real-first : ∀ {b n} → σ₃ b (out (instEmit (mark begin) n)) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
+  real-first : ∀ {b n} → σ₃ b (out begin) → Nl.¬ ExI ((p₀₀ ⊕ [ ix 1 ]) ∷ cs) b
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
              → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant b ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Leans b n yE
   real-first {b} {n} σb nx J wt {yE} aE iy iE =
     let (Q , a , xo , rn , l , nc) = σ₃-lane σb in pick xo rn l nc (rootOf b ≟ᵖ rootOf (sub-at xo l))
     where
-      pick : ∀ {Q a} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a b (out (instEmit (mark begin) n))) → Nl.¬ RV.CutAt op Q b
+      pick : ∀ {Q a} (xo : RO Q (out a)) → RV.Runs op Q → (l : RV.Lane op Q a b (out begin)) → Nl.¬ RV.CutAt op Q b
            → Nl.Dec (rootOf b ≡ rootOf (sub-at xo l)) → Nl.¬ Nl.¬ Leans b n yE
       pick xo rn l nc (yes r) = sub-first xo l rn nc σb r nx J wt aE iy iE
       pick xo rn l nc (no ne) κ =
         lane-first xo l l (λ { (atI r) → ne r ; (pastI x) → nx (pastI x) }) J wt aE iy iE λ (w , lw , wb , wE , _) →
-          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out (instEmit (mark begin) n))) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
+          κ (inj₁ (w , [ (λ lt → σ₃-before xo rn lw nc lt σb (λ ())) , (λ eq → subst (λ z → σ₃ z (out begin)) (sym eq) σb) ]′ (≼-split {w} {b} wb) , wb , wE))
 
-  lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , instEmit (mark begin) n)))) → σ₃ y (out (instEmit (mark begin) n))
+  lane-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub LS.J ] → M q (out (just (inj₁ (laneB , begin)))) → σ₃ y (out begin)
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
              → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
              → Nl.¬ Nl.¬ Before n q yE
 
-  outer-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub OS.J ] → M q (out (just (inj₁ (outerB , instEmit (mark begin) n)))) → σ₁ y (out (instEmit (mark begin) n))
+  outer-branch-first : ∀ {q y n} → q ≡ y ⊕ [ sub OS.J ] → M q (out (just (inj₁ (outerB , begin)))) → σ₁ y (out begin)
              → Nl.¬ ExI (P ∷ cs) q
              → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
              → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
@@ -608,7 +608,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   -- BINDER'S END: the outer's first begin, or the lanes', or, for a lane
   -- subscribed in the instant, the outer's begin ahead of the value that
   -- subscribed it.  The closer sends no begin.
-  branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) → Nl.¬ ExI (P ∷ cs) q
+  branch-first : ∀ {q br n} → M q (out (just (inj₁ (br , begin)))) → Nl.¬ ExI (P ∷ cs) q
                → ∀ {Y} (J : Y ∈ Γ) {tm ev′ l′} → W (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired tm ev′ ▸ l′)
                → ∀ {yE} → Opened (EnvHeld.bound eh J) yE → instant q ≡ instant yE → instant yE ≡ cascade tm ev′ l′
                → Nl.¬ Nl.¬ Before n q yE
@@ -628,7 +628,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
       Q = y ⊕ [ sub LS.J ]
       iy : instant y ≡ instant yE
       iy = trans (sym (instant-⊕ y [ sub LS.J ])) iq
-      burst : (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (instEmit (value a) k)) × v ≼ y × instant v ≡ instant y) → ⊥
+      burst : (Σ Pos λ v → Σ A λ a → Σ Pos λ k → σ₁ v (out (value a)) × v ≼ y × instant v ≡ instant y) → ⊥
       burst (v , a , k , σv , vy , iv) =
         opens₁ (proj₁ σv) c-value (λ e → nx (exI-at {y = Q} {v} iQv (ex-trig e))) λ (w₁ , tw₁ , w₁v , iw₁) →
           trig-first (σw₁ tw₁ w₁v) (λ e → nx (exI-at {y = Q} {w₁} (trans iQv (sym iw₁)) (ex-σ₁ e))) J wt aE
@@ -640,10 +640,10 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
           nn : nameOf v ≡ n
           nn = trans (cong nm (root-inst {v} {Q} (sym iQv))) (sym (named mq))
           σw₁ : ∀ {w₁} → enter (ev m trig env₀) (c ⊕ [ ix 1 ]) w₁ (out (instEmit (mark begin) (nameOf v))) → w₁ ≺ v
-              → σ₁ w₁ (out (instEmit (mark begin) n))
-          σw₁ {w₁} tw₁ w₁v = subst (λ z → σ₁ w₁ (out (instEmit (mark begin) z))) nn
+              → σ₁ w₁ (out begin)
+          σw₁ {w₁} tw₁ w₁v = subst (λ z → σ₁ w₁ (out begin)) nn
                                (tw₁ , λ {c₁} ce → ≺→≼ {w₁} {c₁} (≺-≼-≺ {w₁} {v} {c₁} w₁v (proj₂ σv ce)))
-          ord : ∀ {w w₁} → σ₁ w (out (instEmit (mark begin) n)) → σ₁ w₁ (out (instEmit (mark begin) n)) → w ≼ w₁ → w₁ ≺ v
+          ord : ∀ {w w₁} → σ₁ w (out begin) → σ₁ w₁ (out begin) → w ≼ w₁ → w₁ ≺ v
               → (w ⊕ [ sub OS.J ]) ≼ Q
           ord {w} {w₁} σw _ ww₁ w₁v =
             let wv = [ (λ lt → ≺-trans {w} {w₁} {v} lt w₁v) , (λ eq → subst (_≺ v) (sym eq) w₁v) ]′ (≼-split {w} {w₁} ww₁)
@@ -659,7 +659,7 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
   open Reached (ev m src env′) P I-M using (reach)
 
   -- A begin the scan reads is sent, unless it is spent at the name.
-  begun-out : ∀ br n (st : Flat Pos) → (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (begun {B} br n st) ≡ instEmit (mark begin) n ∷ [])
+  begun-out : ∀ br n (st : Flat Pos) → (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (begun {B} br n st) ≡ begin ∷ [])
   begun-out br n st with does (n ≟ᵖ Flat.at st) ∧ Flat.spent st in e
   ... | false = inj₂ refl
   ... | true with n ≟ᵖ Flat.at st
@@ -683,30 +683,30 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
 
   -- THE SCAN SENDS A BRANCH'S BEGIN BELOW IT, OR SENT ONE OF ITS NAME
   -- BEFORE IT: it ignores a begin only of the instant it is spent at.
-  comb-react : ∀ {q br n} → Nl.¬ n ≡ root → M q (out (just (inj₁ (br , instEmit (mark begin) n))))
-             → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out (instEmit (mark begin) n)) × (q ⊑ w ⊎ w ≺ q)
+  comb-react : ∀ {q br n} → Nl.¬ n ≡ root → M q (out (just (inj₁ (br , begin))))
+             → Nl.¬ Nl.¬ Σ Pos λ w → scanned w (out begin) × (q ⊑ w ⊎ w ≺ q)
   comb-react {q} {br} {n} nr mq k = reach mq tt λ (rx₁ , mt) →
     let st = proj₁ (past op init rx₁)
-        rows = trans (outRows-++ op init rx₁ ((q , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (noend rx₁ mt))
+        rows = trans (outRows-++ op init rx₁ ((q , out (just (inj₁ (br , begin)))) ∷ []) (noend rx₁ mt))
                      (cong (outRows op init rx₁ ++_) (++-identityʳ (lay q 0 (proj₂ (begun {B} br n st)))))
         sh = λ {w} {v} (i : (w , out v) ∈ outRows op init rx₁ ++ lay q 0 (proj₂ (begun {B} br n st))) →
                proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt) (subst ((w , out v) ∈_) (sym rows) i))
     in [ (λ (eq , _) → [ (λ ar → nr (trans eq ar))
-                         , (λ (w , wi) → k (w , subst (λ n′ → scanned w (out (instEmit (mark begin) n′))) (sym eq) (sh (∈-++⁺ˡ wi))
+                         , (λ (w , wi) → k (w , subst (λ n′ → scanned w (out begin)) (sym eq) (sh (∈-++⁺ˡ wi))
                                            , inj₂ (laid-before mt wi mq)))
                          ]′ (at-sent op init rx₁))
-       , (λ eo → k (q ⊕ (ix 1 ∷ ix 0 ∷ []) , sh (∈-++⁺ʳ (outRows op init rx₁) (subst (λ zs → (q ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) n)) ∈ lay q 0 zs) (sym eo) (here refl)))
+       , (λ eo → k (q ⊕ (ix 1 ∷ ix 0 ∷ []) , sh (∈-++⁺ʳ (outRows op init rx₁) (subst (λ zs → (q ⊕ (ix 1 ∷ ix 0 ∷ []) , out begin) ∈ lay q 0 zs) (sym eo) (here refl)))
                   , inj₁ (ix 1 ∷ ix 0 ∷ [] , refl)))
        ]′ (begun-out br n st)
     where
-      noend : ∀ rx₁ → Met M (rx₁ ++ (q , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
+      noend : ∀ rx₁ → Met M (rx₁ ++ (q , out (just (inj₁ (br , begin)))) ∷ []) → ∀ {c} → (c , end) ∈ rx₁ → ⊥
       noend rx₁ mt i with ∈-∃++ i
       ... | r₁ , r₂ , refl = snoc-nil r₂ (end-last I-M r₁ (subst (Met M) (++-assoc r₁ (_ ∷ r₂) _) mt))
 
   first : FirstBegun eh scanned P
   first {b} {n} x nx J wt {yE} aE ib iE κ = go (begin-src x)
     where
-      go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , instEmit (mark begin) n)))) × q ⊑ b) → ⊥
+      go : Σ Pos (λ q → Σ Branch λ br → M q (out (just (inj₁ (br , begin)))) × q ⊑ b) → ⊥
       go (q , br , mq , qb) =
         branch-first mq (λ e → nx (exI-at {y = b} {q} (instant-⊑ qb) e)) J wt aE (trans (sym (instant-⊑ qb)) ib) iE λ (q′ , br′ , mq′ , q′q , q′E) →
         comb-react nr mq′ λ (w , sw , wq′) → pick q′q q′E mq′ sw wq′
@@ -714,8 +714,8 @@ module CombBegun (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tr
           nr : Nl.¬ n ≡ root
           nr e = frame-not (trans (cong instant (trans (sym e) (trans (named mq) (sym (nameOf-rl qb))))) (trans (name-inst b) (trans ib iE)))
 
-          pick : ∀ {q′ br′ w} → q′ ≼ q → q′ ≺ yE → M q′ (out (just (inj₁ (br′ , instEmit (mark begin) n))))
-               → scanned w (out (instEmit (mark begin) n)) → q′ ⊑ w ⊎ w ≺ q′ → ⊥
+          pick : ∀ {q′ br′ w} → q′ ≼ q → q′ ≺ yE → M q′ (out (just (inj₁ (br′ , begin))))
+               → scanned w (out begin) → q′ ⊑ w ⊎ w ≺ q′ → ⊥
           pick {q′} {w = w} q′q q′E mq′ sw (inj₂ wq) =
             κ (w , sw , ≺→≼ {w} {b} (≺-≼-≺ {w} {q′} {b} wq (≼-trans {q′} {q} {b} q′q (⊑-≼ qb))) , ≺-trans {w} {q′} {yE} wq q′E , begin-inst sw x)
           pick {q′} {w = w} q′q q′E mq′ sw (inj₁ q′w) with ≼-split {q′} {q} q′q

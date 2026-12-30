@@ -37,7 +37,7 @@ open import denotation.Position using (Pos; _≟ⁱ_; ix; last; _⊕_; root)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≼_; Work)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext)
 open import quickcheck.Tabled using (Row)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; instEmit; value; begin; over; valuesOf)
 open import simultaneous.SObs using (Tag; val; cdone; tick)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
@@ -115,7 +115,7 @@ module At {A : Set} (P : Pos) where
   -- A tag's render, for the tag at `q`.
   data Rend (q : Pos) : Bool × Tag A → Pos → Ev IE → Set where
     r-end : ∀ {x} → Rend q x (q ⊕ [ ix 1 ] ⊕ [ last ]) end
-    r-sv  : ∀ {a} → Rend q (false , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (instEmit (value a) root))
+    r-sv  : ∀ {a} → Rend q (false , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (value a))
     r-mn  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ]) skip
     r-mv  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) skip
     r-mc  : Rend q (true , cdone) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) skip
@@ -239,7 +239,7 @@ module At {A : Set} (P : Pos) where
 
   crow-fwd : ∀ {J y e} → (∀ {k r} → (k , pin r) ∈ J → ⊥) → (y , e) ∈ J → Σ (Ev IE) λ e′ → CRow J (im y e) e′ × M e e′
   crow-fwd {y = y} {e = out a} _ x with sync y in s
-  ... | true  = out (instEmit (value a) root) , c-lane (cval x (cong not s)) r-sv tt , m-val refl
+  ... | true  = out (value a) , c-lane (cval x (cong not s)) r-sv tt , m-val refl
   ... | false = out (instEmit (value a) (y ⊕ [ ix 1 ])) , c-lane (cval x (cong not s)) r-av tt , m-val refl
   crow-fwd {e = skip} _ x = skip , c-skp (cskp x) , m-ss {A}
   crow-fwd {y = y} {e = end} _ x with sync y in s

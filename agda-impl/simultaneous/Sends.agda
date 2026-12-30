@@ -21,8 +21,7 @@ open import denotation.Position using (Pos; _∙_; _⊕_; sub)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin)
 open import denotation.Laws.Worlds using (W; W⁼; step; timer; join; here; inW; Disj; _⊑_; ⊑-snoc; ⊑-inside; ⊑-refl; ∙-inj)
 open import denotation.Laws.Hush using (mono)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; Mark; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd;
-  outerDone; laneDone; subscribed; completed)
+open import simultaneous.InstEmit using (InstEmit; value; begin; Mark; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone; laneDone; subscribed; completed)
 open import Data.Sum using (_⊎_)
 
 -- A ROW'S SHAPE: what it shows, its payload erased.  `sh-none` is an
@@ -34,8 +33,8 @@ data Shape : Set where
   sh-mark  : Mark → Pos → Shape
 
 shape : ∀ {A} → Ev (InstEmit Pos A) → Shape
-shape (out (instEmit (value _) n)) = sh-value n
-shape (out (instEmit (mark m) n))  = sh-mark m n
+shape (out (value _)) = sh-value n
+shape (out begin)  = sh-mark m n
 shape skip                         = sh-skip
 shape end                          = sh-end
 shape (pin r)                      = sh-pin r

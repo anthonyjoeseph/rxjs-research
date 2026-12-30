@@ -22,8 +22,7 @@ open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; Mark; begin; over; stop; outerOpen; outerClose; laneStart;
-  laneDone; burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; Mark; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; isZero; Branch; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.HeldComb using (past)
 open import simultaneous.LaneCount using (Kind; kStart; kDone; kCut; kOther; stepK)
@@ -45,7 +44,7 @@ markQue (mergeᶠ (just _)) outerOpen = kStart
 markQue _                 _         = kOther
 
 evKind : ∀ {B} → (FlatOp → Mark → Kind) → FlatOp → Ev (Maybe (Input B)) → Kind
-evKind k op (out (just (inj₁ (_ , instEmit (mark m) _)))) = k op m
+evKind k op (out (just (inj₁ (_ , begin)))) = k op m
 evKind k op _                                              = kOther
 
 rowKind : ∀ {B} → (FlatOp → Mark → Kind) → FlatOp → Pos × Ev (Maybe (Input B)) → Kind
@@ -54,7 +53,7 @@ rowKind k op (_ , e) = evKind k op e
 -- A ROW THAT LOWERS THE COUNTER IS A `laneDone`.
 row-done : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markAct op x ≡ kDone
          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → Σ ℕ λ c → x ≡ (k , out (just (inj₁ (b , instEmit (mark (laneDone c)) n))))
-row-done op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-done op m eq
+row-done op (k , out (just (inj₁ (b , begin)))) eq with mark-done op m eq
   where mark-done : ∀ op m → markAct op m ≡ kDone → Σ ℕ λ c → m ≡ laneDone c
         mark-done _ (laneDone c) _ = c , refl
         mark-done _ begin () ; mark-done _ over () ; mark-done _ stop () ; mark-done _ outerClose ()
@@ -62,7 +61,7 @@ row-done op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-don
         mark-done _ subscribed () ; mark-done _ completed ()
         mark-done switchᶠ outerOpen () ; mark-done (mergeᶠ _) outerOpen () ; mark-done exhaustᶠ outerOpen ()
 ... | (c , refl) = k , b , n , c , refl
-row-done op (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+row-done op (_ , out (just (inj₁ (_ , value _)))) ()
 row-done op (_ , out (just (inj₂ _))) ()
 row-done op (_ , out nothing) ()
 row-done op (_ , end)   ()
@@ -71,8 +70,8 @@ row-done op (_ , pin _) ()
 
 -- A ROW THAT RAISES THE COUNTER IS A `laneStart`.
 start-row : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markAct op x ≡ kStart
-          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → x ≡ (k , out (just (inj₁ (b , instEmit (mark laneStart) n))))
-start-row op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-start op m eq
+          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → x ≡ (k , out (just (inj₁ (b , begin))))
+start-row op (k , out (just (inj₁ (b , begin)))) eq with mark-start op m eq
   where mark-start : ∀ op m → markAct op m ≡ kStart → m ≡ laneStart
         mark-start _ laneStart _ = refl
         mark-start _ begin () ; mark-start _ over () ; mark-start _ stop () ; mark-start _ outerClose ()
@@ -80,7 +79,7 @@ start-row op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-st
         mark-start _ subscribed () ; mark-start _ completed ()
         mark-start switchᶠ outerOpen () ; mark-start (mergeᶠ _) outerOpen () ; mark-start exhaustᶠ outerOpen ()
 ... | refl = k , b , n , refl
-start-row op (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+start-row op (_ , out (just (inj₁ (_ , value _)))) ()
 start-row op (_ , out (just (inj₂ _))) ()
 start-row op (_ , out nothing) ()
 start-row op (_ , end)   ()
@@ -90,23 +89,23 @@ start-row op (_ , pin _) ()
 -- ONLY A SWITCH'S ARRIVAL EMPTIES THE COUNTER.
 row-cut : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markAct op x ≡ kCut → op ≡ switchᶠ
 row-cut switchᶠ    _                                                  _  = refl
-row-cut (mergeᶠ _) (_ , out (just (inj₁ (_ , instEmit (mark m) _)))) eq = mark-cut m eq
+row-cut (mergeᶠ _) (_ , out (just (inj₁ (_ , begin)))) eq = mark-cut m eq
   where mark-cut : ∀ {k} m → markAct (mergeᶠ k) m ≡ kCut → mergeᶠ k ≡ switchᶠ
         mark-cut begin () ; mark-cut over () ; mark-cut stop () ; mark-cut outerOpen () ; mark-cut outerClose ()
         mark-cut laneStart () ; mark-cut (laneDone _) () ; mark-cut burstEnd () ; mark-cut outerDone ()
         mark-cut subscribed () ; mark-cut completed ()
-row-cut exhaustᶠ   (_ , out (just (inj₁ (_ , instEmit (mark m) _)))) eq = mark-cut m eq
+row-cut exhaustᶠ   (_ , out (just (inj₁ (_ , begin)))) eq = mark-cut m eq
   where mark-cut : ∀ m → markAct exhaustᶠ m ≡ kCut → exhaustᶠ ≡ switchᶠ
         mark-cut begin () ; mark-cut over () ; mark-cut stop () ; mark-cut outerOpen () ; mark-cut outerClose ()
         mark-cut laneStart () ; mark-cut (laneDone _) () ; mark-cut burstEnd () ; mark-cut outerDone ()
         mark-cut subscribed () ; mark-cut completed ()
-row-cut (mergeᶠ _) (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+row-cut (mergeᶠ _) (_ , out (just (inj₁ (_ , value _)))) ()
 row-cut (mergeᶠ _) (_ , out (just (inj₂ _))) ()
 row-cut (mergeᶠ _) (_ , out nothing) ()
 row-cut (mergeᶠ _) (_ , end)   ()
 row-cut (mergeᶠ _) (_ , skip)  ()
 row-cut (mergeᶠ _) (_ , pin _) ()
-row-cut exhaustᶠ   (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+row-cut exhaustᶠ   (_ , out (just (inj₁ (_ , value _)))) ()
 row-cut exhaustᶠ   (_ , out (just (inj₂ _))) ()
 row-cut exhaustᶠ   (_ , out nothing) ()
 row-cut exhaustᶠ   (_ , end)   ()
@@ -169,39 +168,39 @@ private
 react-active : ∀ {B} op (o : Out B) x → Flat.active (proj₁ (react op o x)) ≡ stepK (evKind markAct op (out x)) (Flat.active (proj₁ o))
 react-active op (s , _) nothing = refl
 react-active op (s , _) (just (inj₂ (i , r))) = proj₁ (unpark-act root (record s { live = setAt i r (Flat.live s) }))
-react-active op (s , _) (just (inj₁ (b , instEmit (value _) _))) = refl
-react-active op (s , _) (just (inj₁ (b , instEmit (mark begin) n))) = proj₁ (begun-act b n s)
-react-active op (s , _) (just (inj₁ (b , instEmit (mark over) n))) = proj₁ (overed-act n s)
-react-active op (s , _) (just (inj₁ (b , instEmit (mark stop) n))) = proj₁ (stopped-act b n s (if Flat.spent s then 0 else share b s))
-react-active (mergeᶠ (just _)) (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-active (mergeᶠ nothing)  (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-active switchᶠ           (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = proj₁ (cut-act (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
-react-active exhaustᶠ          (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-active op (s , _) (just (inj₁ (b , instEmit (mark outerClose) n))) = refl
-react-active op (s , _) (just (inj₁ (b , instEmit (mark laneStart) n))) = refl
+react-active op (s , _) (just (inj₁ (b , value _))) = refl
+react-active op (s , _) (just (inj₁ (b , begin))) = proj₁ (begun-act b n s)
+react-active op (s , _) (just (inj₁ (b , begin))) = proj₁ (overed-act n s)
+react-active op (s , _) (just (inj₁ (b , begin))) = proj₁ (stopped-act b n s (if Flat.spent s then 0 else share b s))
+react-active (mergeᶠ (just _)) (s , _) (just (inj₁ (b , begin))) = refl
+react-active (mergeᶠ nothing)  (s , _) (just (inj₁ (b , begin))) = refl
+react-active switchᶠ           (s , _) (just (inj₁ (b , begin))) = proj₁ (cut-act (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
+react-active exhaustᶠ          (s , _) (just (inj₁ (b , begin))) = refl
+react-active op (s , _) (just (inj₁ (b , begin))) = refl
+react-active op (s , _) (just (inj₁ (b , begin))) = refl
 react-active op (s , _) (just (inj₁ (b , instEmit (mark (laneDone c)) n))) = proj₁ (ended-act (c ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ c ; dead = true }))
-react-active op (s , _) (just (inj₁ (b , instEmit (mark burstEnd) n))) = proj₁ (burst-act (isZero (Flat.held s) ∨ Flat.dead s) n s)
-react-active op (s , _) (just (inj₁ (b , instEmit (mark outerDone) n))) = proj₁ (left-act n (record s { finished = true }))
-react-active op (s , _) (just (inj₁ (b , instEmit (mark subscribed) n))) = refl
-react-active op (s , _) (just (inj₁ (b , instEmit (mark completed) n))) = refl
+react-active op (s , _) (just (inj₁ (b , begin))) = proj₁ (burst-act (isZero (Flat.held s) ∨ Flat.dead s) n s)
+react-active op (s , _) (just (inj₁ (b , begin))) = proj₁ (left-act n (record s { finished = true }))
+react-active op (s , _) (just (inj₁ (b , begin))) = refl
+react-active op (s , _) (just (inj₁ (b , begin))) = refl
 react-queue : ∀ {B} op (o : Out B) x → Flat.queue (proj₁ (react op o x)) ≡ stepK (evKind markQue op (out x)) (Flat.queue (proj₁ o))
 react-queue op (s , _) nothing = refl
 react-queue op (s , _) (just (inj₂ (i , r))) = proj₂ (unpark-act root (record s { live = setAt i r (Flat.live s) }))
-react-queue op (s , _) (just (inj₁ (b , instEmit (value _) _))) = refl
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark begin) n))) = proj₂ (begun-act b n s)
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark over) n))) = proj₂ (overed-act n s)
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark stop) n))) = proj₂ (stopped-act b n s (if Flat.spent s then 0 else share b s))
-react-queue (mergeᶠ (just _)) (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-queue (mergeᶠ nothing)  (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-queue switchᶠ           (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = proj₂ (cut-act (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
-react-queue exhaustᶠ          (s , _) (just (inj₁ (b , instEmit (mark outerOpen) n))) = refl
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark outerClose) n))) = refl
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark laneStart) n))) = refl
+react-queue op (s , _) (just (inj₁ (b , value _))) = refl
+react-queue op (s , _) (just (inj₁ (b , begin))) = proj₂ (begun-act b n s)
+react-queue op (s , _) (just (inj₁ (b , begin))) = proj₂ (overed-act n s)
+react-queue op (s , _) (just (inj₁ (b , begin))) = proj₂ (stopped-act b n s (if Flat.spent s then 0 else share b s))
+react-queue (mergeᶠ (just _)) (s , _) (just (inj₁ (b , begin))) = refl
+react-queue (mergeᶠ nothing)  (s , _) (just (inj₁ (b , begin))) = refl
+react-queue switchᶠ           (s , _) (just (inj₁ (b , begin))) = proj₂ (cut-act (Flat.lanes s) n (record s { active = 0 ; lanes = 0 }))
+react-queue exhaustᶠ          (s , _) (just (inj₁ (b , begin))) = refl
+react-queue op (s , _) (just (inj₁ (b , begin))) = refl
+react-queue op (s , _) (just (inj₁ (b , begin))) = refl
 react-queue op (s , _) (just (inj₁ (b , instEmit (mark (laneDone c)) n))) = proj₂ (ended-act (c ⊓ Flat.lanes s) n (record s { active = Flat.active s ∸ 1 ; lanes = Flat.lanes s ∸ c ; dead = true }))
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark burstEnd) n))) = proj₂ (burst-act (isZero (Flat.held s) ∨ Flat.dead s) n s)
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark outerDone) n))) = proj₂ (left-act n (record s { finished = true }))
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark subscribed) n))) = refl
-react-queue op (s , _) (just (inj₁ (b , instEmit (mark completed) n))) = refl
+react-queue op (s , _) (just (inj₁ (b , begin))) = proj₂ (burst-act (isZero (Flat.held s) ∨ Flat.dead s) n s)
+react-queue op (s , _) (just (inj₁ (b , begin))) = proj₂ (left-act n (record s { finished = true }))
+react-queue op (s , _) (just (inj₁ (b , begin))) = refl
+react-queue op (s , _) (just (inj₁ (b , begin))) = refl
 
 -- The scan past one more row, before any end.
 pstep : ∀ {B} → FlatOp → Out B → Pos × Ev (Maybe (Input B)) → Out B
@@ -235,8 +234,8 @@ past-queue op o xs (q , pin _) ne = cong (λ o′ → Flat.queue (proj₁ o′))
 
 -- A ROW THAT LOWERS THE QUEUE IS A `laneStart`,
 row-start : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markQue op x ≡ kDone
-          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → x ≡ (k , out (just (inj₁ (b , instEmit (mark laneStart) n))))
-row-start op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-start op m eq
+          → Σ Pos λ k → Σ Branch λ b → Σ _ λ n → x ≡ (k , out (just (inj₁ (b , begin))))
+row-start op (k , out (just (inj₁ (b , begin)))) eq with mark-start op m eq
   where mark-start : ∀ op m → markQue op m ≡ kDone → m ≡ laneStart
         mark-start _ laneStart _ = refl
         mark-start _ begin () ; mark-start _ over () ; mark-start _ stop () ; mark-start _ outerClose ()
@@ -245,7 +244,7 @@ row-start op (k , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-st
         mark-start (mergeᶠ (just _)) outerOpen () ; mark-start (mergeᶠ nothing) outerOpen ()
         mark-start switchᶠ outerOpen () ; mark-start exhaustᶠ outerOpen ()
 ... | refl = k , b , n , refl
-row-start op (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+row-start op (_ , out (just (inj₁ (_ , value _)))) ()
 row-start op (_ , out (just (inj₂ _))) ()
 row-start op (_ , out nothing) ()
 row-start op (_ , end)   ()
@@ -254,15 +253,15 @@ row-start op (_ , pin _) ()
 
 -- A ROW THAT RAISES A BOUNDED MERGE'S QUEUE IS AN `outerOpen`.
 row-open : ∀ {B k} op → op ≡ mergeᶠ (just k) → (x : Pos × Ev (Maybe (Input B))) → rowKind markQue op x ≡ kStart
-         → Σ Pos λ k′ → Σ Branch λ b → Σ _ λ n → x ≡ (k′ , out (just (inj₁ (b , instEmit (mark outerOpen) n))))
-row-open {k = k} _ refl (k′ , out (just (inj₁ (b , instEmit (mark m) n)))) eq with mark-open m eq
+         → Σ Pos λ k′ → Σ Branch λ b → Σ _ λ n → x ≡ (k′ , out (just (inj₁ (b , begin))))
+row-open {k = k} _ refl (k′ , out (just (inj₁ (b , begin)))) eq with mark-open m eq
   where mark-open : ∀ m → markQue (mergeᶠ (just k)) m ≡ kStart → m ≡ outerOpen
         mark-open outerOpen _ = refl
         mark-open begin () ; mark-open over () ; mark-open stop () ; mark-open outerClose ()
         mark-open laneStart () ; mark-open (laneDone _) () ; mark-open burstEnd () ; mark-open outerDone ()
         mark-open subscribed () ; mark-open completed ()
 ... | refl = k′ , b , n , refl
-row-open _ refl (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+row-open _ refl (_ , out (just (inj₁ (_ , value _)))) ()
 row-open _ refl (_ , out (just (inj₂ _))) ()
 row-open _ refl (_ , out nothing) ()
 row-open _ refl (_ , end)   ()
@@ -271,14 +270,14 @@ row-open _ refl (_ , pin _) ()
 
 -- and no row empties it.
 que-cut : ∀ {B} op (x : Pos × Ev (Maybe (Input B))) → rowKind markQue op x ≡ kCut → ⊥
-que-cut op (_ , out (just (inj₁ (_ , instEmit (mark m) _)))) eq = mark-cut op m eq
+que-cut op (_ , out (just (inj₁ (_ , begin)))) eq = mark-cut op m eq
   where mark-cut : ∀ op m → markQue op m ≡ kCut → ⊥
         mark-cut _ begin () ; mark-cut _ over () ; mark-cut _ stop () ; mark-cut _ outerClose ()
         mark-cut _ laneStart () ; mark-cut _ (laneDone _) () ; mark-cut _ burstEnd () ; mark-cut _ outerDone ()
         mark-cut _ subscribed () ; mark-cut _ completed ()
         mark-cut (mergeᶠ (just _)) outerOpen () ; mark-cut (mergeᶠ nothing) outerOpen ()
         mark-cut switchᶠ outerOpen () ; mark-cut exhaustᶠ outerOpen ()
-que-cut op (_ , out (just (inj₁ (_ , instEmit (value _) _)))) ()
+que-cut op (_ , out (just (inj₁ (_ , value _)))) ()
 que-cut op (_ , out (just (inj₂ _))) ()
 que-cut op (_ , out nothing) ()
 que-cut op (_ , end)   ()

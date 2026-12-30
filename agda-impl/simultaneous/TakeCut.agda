@@ -31,7 +31,7 @@ open import denotation.Laws.Worlds using (_⊑_; inside-⊑)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (T-not; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
-open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
+open import simultaneous.InstEmit using (valuesOf; value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Simultaneity using (between)
@@ -98,15 +98,15 @@ module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : 
   -- Values read across
 
   vals-passes : ∀ {x a} → valuesOf x ≡ a ∷ [] → passes keep x ≡ keep a
-  vals-passes {instEmit (value b) _} refl = refl
-  vals-passes {instEmit (mark _) _} ()
+  vals-passes {value b} refl = refl
+  vals-passes {begin} ()
 
   nk* : ∀ {x a} → valuesOf x ≡ a ∷ [] → T (not (keep a)) → T (not (passes keep x))
   nk* rd nk = subst (λ b → T (not b)) (sym (vals-passes rd)) nk
 
   fail-shown : ∀ {x} → T (not (passes keep x)) → Shown (One valuesOf) (out x)
-  fail-shown {instEmit (value b) _} _ = b , refl
-  fail-shown {instEmit (mark _) _} ()
+  fail-shown {value b} _ = b , refl
+  fail-shown {begin} ()
 
   ----------------------------------------------------------------------
   -- Images and placements carried into the takes

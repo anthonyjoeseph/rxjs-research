@@ -28,8 +28,7 @@ open import denotation.EmissionSet using (EmissionSet; DenEnv; enter; _≺_; at-
 open import denotation.Laws.Worlds using (⊕-injˡ; W; W⁼; step; timer; join; inW)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.HeldConnect using (rootOf-ext)
 open import simultaneous.HeldComb using (ev; past)
@@ -106,42 +105,42 @@ run-in-order (_ ∷ xs) (_ Run.∷ run) i = run-in-order xs run i
 
 -- The outer's begins reach the source as themselves.
 opaque
-  open-begin : ∀ {X Y : Set} {x : IE X} {n} → opening {X} {Y} x ≡ instEmit (mark begin) n → x ≡ instEmit (mark begin) n
-  open-begin {x = instEmit (value _) _} ()
-  open-begin {x = instEmit (mark _) _} refl = refl
+  open-begin : ∀ {X Y : Set} {x : IE X} {n} → opening {X} {Y} x ≡ begin → x ≡ begin
+  open-begin {x = value _} ()
+  open-begin {x = begin} refl = refl
 
 -- A begin names its count.
-begin-nm : ∀ {X : Set} (c : Routes) (v : IE X) {m} → v ≡ instEmit (mark begin) m → proj₁ (count c v) ≡ m
-begin-nm (m′ , k) (instEmit (mark begin) m) refl with m ≟ᵖ m′
+begin-nm : ∀ {X : Set} (c : Routes) (v : IE X) {m} → v ≡ begin → proj₁ (count c v) ≡ m
+begin-nm (m′ , k) begin refl with m ≟ᵖ m′
 ... | yes e = sym e
 ... | no _  = refl
 
 -- A count's name is the last begin's.
-nm-count : ∀ {X : Set} (c : Routes) (v : IE X) → (Σ Pos λ m → v ≡ instEmit (mark begin) m × proj₁ (count c v) ≡ m)
-         ⊎ (proj₁ (count c v) ≡ proj₁ c × ∀ {m} → v ≡ instEmit (mark begin) m → ⊥)
-nm-count (m′ , k) (instEmit (mark begin) m) with m ≟ᵖ m′
+nm-count : ∀ {X : Set} (c : Routes) (v : IE X) → (Σ Pos λ m → v ≡ begin × proj₁ (count c v) ≡ m)
+         ⊎ (proj₁ (count c v) ≡ proj₁ c × ∀ {m} → v ≡ begin → ⊥)
+nm-count (m′ , k) begin with m ≟ᵖ m′
 ... | yes e = inj₁ (m , refl , sym e)
 ... | no _  = inj₁ (m , refl , refl)
-nm-count (m′ , k) (instEmit (mark stop) _)          = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark over) _)          = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (value _) _)            = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark outerOpen) _)     = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark outerClose) _)    = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark laneStart) _)     = inj₂ (refl , λ ())
+nm-count (m′ , k) begin          = inj₂ (refl , λ ())
+nm-count (m′ , k) begin          = inj₂ (refl , λ ())
+nm-count (m′ , k) (value _)            = inj₂ (refl , λ ())
+nm-count (m′ , k) begin     = inj₂ (refl , λ ())
+nm-count (m′ , k) begin    = inj₂ (refl , λ ())
+nm-count (m′ , k) begin     = inj₂ (refl , λ ())
 nm-count (m′ , k) (instEmit (mark (laneDone _)) _)  = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark burstEnd) _)      = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark outerDone) _)     = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark subscribed) _)    = inj₂ (refl , λ ())
-nm-count (m′ , k) (instEmit (mark completed) _)     = inj₂ (refl , λ ())
+nm-count (m′ , k) begin      = inj₂ (refl , λ ())
+nm-count (m′ , k) begin     = inj₂ (refl , λ ())
+nm-count (m′ , k) begin    = inj₂ (refl , λ ())
+nm-count (m′ , k) begin     = inj₂ (refl , λ ())
 
 -- A count named for an instant keeps the name across begins of it alone.
-name-fold : ∀ {X : Set} {n} (vs : List (IE X)) c → proj₁ c ≡ n → (∀ {m} → instEmit (mark begin) m ∈ vs → m ≡ n)
+name-fold : ∀ {X : Set} {n} (vs : List (IE X)) c → proj₁ c ≡ n → (∀ {m} → begin ∈ vs → m ≡ n)
           → proj₁ (L.foldl count c vs) ≡ n
 name-fold []       c e _  = e
 name-fold (v ∷ vs) c e bg = name-fold vs (count c v) (nf-step c v e (λ { refl → bg (here refl) }) (nm-count c v)) (λ i → bg (there i))
   where
-    nf-step : ∀ {X : Set} {n} c (v : IE X) → proj₁ c ≡ n → (∀ {m} → v ≡ instEmit (mark begin) m → m ≡ n)
-            → (Σ Pos λ m → v ≡ instEmit (mark begin) m × proj₁ (count c v) ≡ m) ⊎ (proj₁ (count c v) ≡ proj₁ c × ∀ {m} → v ≡ instEmit (mark begin) m → ⊥)
+    nf-step : ∀ {X : Set} {n} c (v : IE X) → proj₁ c ≡ n → (∀ {m} → v ≡ begin → m ≡ n)
+            → (Σ Pos λ m → v ≡ begin × proj₁ (count c v) ≡ m) ⊎ (proj₁ (count c v) ≡ proj₁ c × ∀ {m} → v ≡ begin → ⊥)
             → proj₁ (count c v) ≡ n
     nf-step c v e b (inj₁ (m , vm , e′)) = trans e′ (b vm)
     nf-step c v e b (inj₂ (e′ , _))      = trans e′ e

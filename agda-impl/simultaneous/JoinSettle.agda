@@ -40,7 +40,7 @@ open import simultaneous.HorizonJoin using (module JoinBd)
 open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.TreeBounded using (tree-bounded)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.LaneEndSched using (laneX)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
@@ -117,7 +117,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
-      BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
+      BdLM  N q a = bd n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
       BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
       CQ : ℕ → Pos → Set
@@ -153,11 +153,11 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
       -- What holds a lane's boundary lies before it.
       held-in-l : ∀ {N q a b r} → oM N q (out a) → BdLM N q a b (held r) → r ≺ b
-      held-in-l {N} {q} {a} xo b₀ = Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
+      held-in-l {N} {q} {a} xo b₀ = Cuts.Bounded.held-in (tree-bounded n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
 
       held-in-l* : ∀ {N q a b r} → oM* N q (out a) → BdLM* N q a b (held r) → r ≺ b
       held-in-l* {N} {q} {a} xo b₀ =
-        Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
+        Cuts.Bounded.held-in (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
 
       private
         module RO = Rel (Out.rel Os)
@@ -221,7 +221,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         -- A shallower cut agrees with a deeper one on the outer up to where it
         -- is clear.
         outer-agree* : ∀ {N N′ z} → N ≤ N′ → CQ N z → AgreeTo z (oM* N) (oM* N′)
-        outer-agree* {N} {N′} {z} le cl = Cuts.Bounded.fwd (tree-bounded false n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (bd*→ N (outerB b₀))) le
+        outer-agree* {N} {N′} {z} le cl = Cuts.Bounded.fwd (tree-bounded n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (bd*→ N (outerB b₀))) le
 
         -- Cut off by `y`, cut off by all past it.
         off*-≼ : ∀ N {q y z} → Off* N q y → y ≼ z → Off* N q z
@@ -238,7 +238,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         lanes-agree* : ∀ {N N′ z q* a*} → N ≤ N′ → CQ N z → oM* N q* (out a*) → Runs* N q* → ¬ Off* N q* z
                      → AgreeTo z (LM* a* (q* ⊕ [ ix 1 ]) N) (LM* a* (q* ⊕ [ ix 1 ]) N′)
         lanes-agree* {N} {N′} {z} {q*} {a*} le cl x* r nc =
-          Cuts.Bounded.fwd (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
+          Cuts.Bounded.fwd (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
             {N} {z} (lane-cl* cl x* r nc) le
 
         -- The plain side alike.

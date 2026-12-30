@@ -34,8 +34,7 @@ open import simultaneous.LaneUp using (module Lift)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.Routed using (Carried)
 open import simultaneous.SObs using (Part; lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; laneDone; begin; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone;
-  subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; laneDone; over; stop; outerOpen; outerClose; laneStart; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.DenRows using (merge-out; bounded-out; hot-out; each-one)
 open import simultaneous.LaneEndSched using (of-one; burst≢lane)
 open import simultaneous.ElabUndone using (Undone; tell-back; tell-undone)
@@ -64,17 +63,17 @@ Own s y v = T (undone v) → W (λ _ → ⊥) s y × NoWrap (shape (out v))
 -- What a lane tells wraps what it read.
 tell-nw : ∀ {B} r (a : IE B) → NoWrap (shape (out a)) → NoWrap (shape (out (tell r a)))
 tell-nw r (instEmit (mark (laneDone _)) _) _ ()
-tell-nw r (instEmit (value _) _)        h = h
-tell-nw r (instEmit (mark begin) _)      h = h
-tell-nw r (instEmit (mark over) _)       h = h
-tell-nw r (instEmit (mark stop) _)       h = h
-tell-nw r (instEmit (mark outerOpen) _)  h = h
-tell-nw r (instEmit (mark outerClose) _) h = h
-tell-nw r (instEmit (mark laneStart) _)  h = h
-tell-nw r (instEmit (mark burstEnd) _)   h = h
-tell-nw r (instEmit (mark outerDone) _)  h = h
-tell-nw r (instEmit (mark subscribed) _) h = h
-tell-nw r (instEmit (mark completed) _)  h = h
+tell-nw r (value _)        h = h
+tell-nw r begin      h = h
+tell-nw r begin       h = h
+tell-nw r begin       h = h
+tell-nw r begin  h = h
+tell-nw r begin h = h
+tell-nw r begin  h = h
+tell-nw r begin   h = h
+tell-nw r begin  h = h
+tell-nw r begin h = h
+tell-nw r begin  h = h
 
 own-tell : ∀ {B s y} c (a₀ : IE B) {v} → tell c a₀ ≡ v → Own s y a₀ → Own s y v
 own-tell c a₀ refl ow u = proj₁ (ow (subst T (tell-undone c a₀) u)) , tell-nw c a₀ (proj₂ (ow (subst T (tell-undone c a₀) u)))
@@ -82,17 +81,17 @@ own-tell c a₀ refl ow u = proj₁ (ow (subst T (tell-undone c a₀) u)) , tell
 -- What a lane tells is as quiet as what it read.
 tell-quiet : ∀ {B} r (a : IE B) → Quiet a → Quiet (tell r a)
 tell-quiet r (instEmit (mark (laneDone _)) _) _ = (λ _ → refl) , λ ()
-tell-quiet r (instEmit (value _) _)        h = h
-tell-quiet r (instEmit (mark begin) _)      h = h
-tell-quiet r (instEmit (mark over) _)       h = h
-tell-quiet r (instEmit (mark stop) _)       h = h
-tell-quiet r (instEmit (mark outerOpen) _)  h = h
-tell-quiet r (instEmit (mark outerClose) _) h = h
-tell-quiet r (instEmit (mark laneStart) _)  h = h
-tell-quiet r (instEmit (mark burstEnd) _)   h = h
-tell-quiet r (instEmit (mark outerDone) _)  h = h
-tell-quiet r (instEmit (mark subscribed) _) h = h
-tell-quiet r (instEmit (mark completed) _)  h = h
+tell-quiet r (value _)        h = h
+tell-quiet r begin      h = h
+tell-quiet r begin       h = h
+tell-quiet r begin       h = h
+tell-quiet r begin  h = h
+tell-quiet r begin h = h
+tell-quiet r begin  h = h
+tell-quiet r begin   h = h
+tell-quiet r begin  h = h
+tell-quiet r begin h = h
+tell-quiet r begin  h = h
 
 -- A hot's joined rows lie under the joiner's `sub`, or a `last` past it.
 hot-lab : ∀ {A} {t : EmissionSet A} {z q e} → enter (hot t) z q e → lastL q ≡ ix 0 → ⊥

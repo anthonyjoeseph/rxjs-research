@@ -37,8 +37,7 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-≼-≺; ≺-irrefl; 
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.SObs using (module Elaborate; Flat; laneB; outerB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; value; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Routed using (Held; Early; Ex; Sync; Carried; cnt; c-value; c-stop; c-done; c-over; nameOf; nm; Valued;
@@ -133,7 +132,7 @@ module LaneTot (Φ : FlatCtx) where
 
   -- NO OVER OF A ROW'S INSTANT COMES BEFORE IT, if it lies before the over.
   over-early : ∀ rx₁ {q e rx₂} → Met M (rx₁ ++ (q , e) ∷ rx₂) → Early q
-             → ∀ {k b n} → (k , out (Tg b (instEmit (mark over) n))) ∈ rx₁ → instantOf k ≡ instantOf q → ⊥
+             → ∀ {k b n} → (k , out (Tg b begin)) ∈ rx₁ → instantOf k ≡ instantOf q → ⊥
   over-early rx₁ {q} mt eq {k} i ik =
     let (v , ok′) = late (proj₁ (run-row∈ (run-prefix rx₁ mt) i))
         rq = cong (_∙ []) ik
@@ -172,18 +171,18 @@ module LaneTot (Φ : FlatCtx) where
                 → Keeps (nameOf z) (proj₁ (past op o a)) x′
           keeps nothing                                          _ _ _ = tt
           keeps (just (inj₂ _))                                  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (value _) _)))         _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark begin) _)))      _ mq iq = trans (named mq) (cong (λ w′ → nm (w′ ∙ [])) iq)
+          keeps (just (inj₁ (_ , value _)))         _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))      _ mq iq = trans (named mq) (cong (λ w′ → nm (w′ ∙ [])) iq)
           keeps (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) e _ _ = dones a (c ++ rest) e
-          keeps (just (inj₁ (_ , instEmit (mark burstEnd) _)))   e _ _ = bursts a (c ++ rest) e
-          keeps (just (inj₁ (_ , instEmit (mark stop) _)))       _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark over) _)))       _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerOpen) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerClose) _))) _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark laneStart) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark outerDone) _)))  _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark subscribed) _))) _ _ _ = tt
-          keeps (just (inj₁ (_ , instEmit (mark completed) _)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))   e _ _ = bursts a (c ++ rest) e
+          keeps (just (inj₁ (_ , begin)))       _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))       _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , begin))) _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))  _ _ _ = tt
+          keeps (just (inj₁ (_ , begin))) _ _ _ = tt
+          keeps (just (inj₁ (_ , begin)))  _ _ _ = tt
 
   -- A HAND-OFF WHOSE `laneDone` LIES IN A PREFIX LEAVES THE SCAN PAST THE
   -- PREFIX HOLDING, unspent: the routes handed stay held (`hand-on`).
@@ -242,13 +241,13 @@ module LaneTot (Φ : FlatCtx) where
       named-r : Named (nameOf z) r₂
       named-r a {q} {x} c eq = names-of x (begin-named (subst (_ ∈_) (sym eq) (∈-++⁺ʳ a (here refl))))
         where
-          begin-named : ∀ {x′} → (q , out x′) ∈ r₂ → ∀ {b n} → x′ ≡ just (inj₁ (b , instEmit (mark begin) n)) → n ≡ nameOf z
+          begin-named : ∀ {x′} → (q , out x′) ∈ r₂ → ∀ {b n} → x′ ≡ just (inj₁ (b , begin)) → n ≡ nameOf z
           begin-named i refl = trans (named (proj₁ (run-row∈ mt (∈-++⁺ˡ (in₁ i))))) (cong (λ w → nm (w ∙ [])) (inst i))
 
       lv : OverIn r₂ → Flat.spent (proj₁ (past op o r₂)) ≡ false
-      lv (a , k , b , n , c , eq) = lv-at (subst ((k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))
+      lv (a , k , b , n , c , eq) = lv-at (subst ((k , out (just (inj₁ (b , begin)))) ∈_) (sym eq) (∈-++⁺ʳ a (here refl)))
         where
-          lv-at : (k , out (just (inj₁ (b , instEmit (mark over) n)))) ∈ r₂ → Flat.spent (proj₁ (past op o r₂)) ≡ false
+          lv-at : (k , out (just (inj₁ (b , begin)))) ∈ r₂ → Flat.spent (proj₁ (past op o r₂)) ≡ false
           lv-at i = subst (λ S → Flat.spent (proj₁ S) ≡ false) past≡ (res (inj₂ (ovf (in₁ i) (inst i))))
 
   lane-queued : ∀ rx₁ {y v rx₂} (Ov : Set) → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln v)) ∷ rx₂)
@@ -271,10 +270,10 @@ module LaneTot (Φ : FlatCtx) where
 
   -- WITH THE OUTER VALUE'S OPEN MET AND NOTHING PAST THE VALUE MET, the
   -- outer's count is its count ahead of the value, which `cov` holds.
-  cv-at : ∀ rx₁ {r a n N} → σ₁ r (out (instEmit (value a) n))
+  cv-at : ∀ rx₁ {r a n N} → σ₁ r (out (value a))
         → (∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ [])
-        → (∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r , out (instEmit (value a) n)) ])
-             → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a) n)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (N , suc k))
+        → (∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r , out (value a)) ])
+             → Met σ₁ (rs₁ ++ [ (r , out (value a)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (N , suc k))
         → Any (OpenMark (ro-at r)) rx₁
         → ∀ {rs} → BProj outerB (opening {A} {B}) OS.J rx₁ rs → Met σ₁ rs → Σ ℕ λ k → cnt rs ≡ (N , suc k)
   cv-at rx₁ {r} {a} {n} σr none-past cov oa pr rσ with find oa
@@ -286,11 +285,11 @@ module LaneTot (Φ : FlatCtx) where
   ...           | refl with InvAt.func I₁ (proj₁ (proj₁ (run-row∈ rσ (∈-++⁺ʳ rs₁ (here refl))))) (proj₁ σr)
   ...             | refl =
     let (k , c′) = cov rs₁ pr rσ
-    in k , trans (from-++ r₀ rs₁ ((r , out (instEmit (value a) n)) ∷ [])) c′
+    in k , trans (from-++ r₀ rs₁ ((r , out (value a)) ∷ [])) c′
 
   -- …outside the exempt instants, which the outer covers.
   opaque
-    cv-in : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n))
+    cv-in : ∀ rx₁ {r a n Y} → σ₁ r (out (value a))
           → (∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ [])
           → ¬ Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) r → rootOf Y ≡ rootOf r → Any (OpenMark (ro-at r)) rx₁
           → ∀ {rs} → BProj outerB (opening {A} {B}) OS.J rx₁ rs → Met σ₁ rs → Σ ℕ λ k → cnt rs ≡ (nameOf Y , suc k)
@@ -299,7 +298,7 @@ module LaneTot (Φ : FlatCtx) where
 
   -- Past the value, the outer meets nothing before a row under it that
   -- everything met lies before.
-  none-past-at : ∀ rx₁ {r a n Y} → σ₁ r (out (instEmit (value a) n)) → r ⊑ Y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ Y)
+  none-past-at : ∀ rx₁ {r a n Y} → σ₁ r (out (value a)) → r ⊑ Y → (∀ {k e} → (k , e) ∈ rx₁ → k ≺ Y)
                → ∀ rs₁ {x′} rs₂ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ (r , out x′) ∷ rs₂) → Met σ₁ (rs₁ ++ (r , out x′) ∷ rs₂) → rs₂ ≡ []
   none-past-at rx₁ σr rY before rs₁ []             _  _  = refl
   none-past-at rx₁ {r} {Y = Y} σr rY before rs₁ ((k , e) ∷ rs₃) pr rσ = ⊥-elim (≺-absurd {k ⊕ [ sub OS.J ]} {Y} kY Yk)
@@ -326,7 +325,7 @@ module LaneTot (Φ : FlatCtx) where
   -- CLOSER'S `outerDone`, which lies past everything under the value
   -- (`simultaneous.CloseDone`).
   room-mark : ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v)) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → Sync (sub-at xo l) y
-            → ∀ {k n} → M k (out (Tg closeB (instEmit (mark outerDone) n))) → (y ⊕ [ sub LS.J ]) ≺ k
+            → ∀ {k n} → M k (out (Tg closeB begin)) → (y ⊕ [ sub LS.J ]) ≺ k
   room-mark {y = y} xo l sq sy mk with ro-row xo | close-sent mk
   ... | r , _ , σr , refl | c′ , w′ , σk , refl =
     subst (_≺ (c′ ⊕ [ sub w′ ])) (sym Yr) (CD.below-done σr (proj₁ σk) (_ , refl) (p₀₀ ⊕ [ ix 1 ]) zs′ w′)
@@ -378,7 +377,7 @@ module LaneTot (Φ : FlatCtx) where
                    → ∀ rs₁ → BProj outerB (opening {A} {B}) OS.J rx₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ])
                    → Met σ₁ (rs₁ ++ [ (r , out (instEmit (value a′) n)) ]) → Σ ℕ λ k → cnt rs₁ ≡ (nameOf (y ⊕ [ sub LS.J ]) , suc k))
               → Any (OpenMark Q) rx₁
-              → ∀ r {n} → σ₁ r (out (instEmit (value a) n)) → Q ≡ ro-at r → Σ ℕ λ k → tot (St rx₁) ≡ suc k
+              → ∀ r {n} → σ₁ r (out (value a)) → Q ≡ ro-at r → Σ ℕ λ k → tot (St rx₁) ≡ suc k
   room-tot-ro rx₁ Ov mw {y = y} xo l sq sy before ovf res cv oa r σr refl =
     let (rs , pr , rσ , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx₁) (src-op tk env′ m) (run-prefix rx₁ mw))
         (_ , cov) = cv-at rx₁ σr (none-past-at rx₁ σr (sub q₀ ∷ zs′ , Yr) before) (cv σr refl) oa pr rσ
@@ -399,7 +398,7 @@ module LaneTot (Φ : FlatCtx) where
       Yr : Y ≡ r ⊕ (sub q₀ ∷ zs′)
       Yr = trans (proj₂ (room-at xo l sq sy)) (⊕-assoc r (sub q₀ ∷ ix 1 ∷ ix 0 ∷ []) (ix 1 ∷ proj₁ (room-at xo l sq sy)))
 
-      nod : ∀ {k n} → M k (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → k ≺ Y → instantOf k ≡ instantOf Y → ⊥
+      nod : ∀ {k n} → M k (out (just (inj₁ (closeB , begin)))) → k ≺ Y → instantOf k ≡ instantOf Y → ⊥
       nod {k} mk kY _ = ≺-absurd {k} {Y} kY (room-mark xo l sq sy mk)
 
   room-tot-at : ∀ rx₁ {W} (Ov : Set) → Met M (rx₁ ++ W) → ∀ {Q a y v} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out v))
@@ -502,7 +501,7 @@ module LaneTot (Φ : FlatCtx) where
       opens-carried o-done  = c-done
 
   -- A LANE'S LIVE OVER.
-  lane-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (laneB , instEmit (mark over) n)))) ∷ rx₂)
+  lane-over : ∀ rx₁ {q n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (laneB , begin)))) ∷ rx₂)
             → Flat.spent (proj₁ (past op init rx₁)) ≡ false → ¬ Ex cs′ q
             → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
   lane-over rx₁ mt sp = lane-carried rx₁ ⊤ mt c-over (λ _ _ → tt) (λ _ → sp)
@@ -513,7 +512,7 @@ module LaneTot (Φ : FlatCtx) where
   value-tot rx₁ {b = outerB} = outer-tot rx₁
   value-tot rx₁ {b = closeB} = close-tot rx₁
 
-  over-tot : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark over) n)))) ∷ rx₂)
+  over-tot : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
            → Flat.spent (proj₁ (past op init rx₁)) ≡ false → ¬ Ex cs′ q
            → Σ ℕ λ k → tot (proj₁ (past op init rx₁)) ≡ suc k
   over-tot rx₁ {b = laneB}  = lane-over rx₁
@@ -526,12 +525,12 @@ module LaneTot (Φ : FlatCtx) where
   -- queued lane's burst, those handed it.  A lane subscribed at its value
   -- has its burst before the mark.
   done-state : ∀ rx₁ {q kd nl} r {z′ e′ rx₂} → Met M (rx₁ ++ (q , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
-             → ¬ Ex cs q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ q)
+             → ¬ Ex cs q → OvBefore rx₁ q ⊥ → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB begin)) × k ≺ q)
              → Flat.at (St rx₁) ≡ nameOf q × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
   done-sync : ∀ rx₁ {kd nl} r {z′ e′ rx₂} {Q a y}
             → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
             → ¬ Ex cs (y ⊕ [ sub LS.J ]) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) ⊥
-            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ (y ⊕ [ sub LS.J ]))
+            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB begin)) × k ≺ (y ⊕ [ sub LS.J ]))
             → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) nl))) → Sync (sub-at xo l) y
             → Dec (sub-at xo l ≡ Q ⊕ [ ix 1 ])
             → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
@@ -543,7 +542,7 @@ module LaneTot (Φ : FlatCtx) where
   done-emit : ∀ rx₁ {kd nl} r {z′ e′ rx₂} {Q a y}
             → Met M (rx₁ ++ (y ⊕ [ sub LS.J ] , out (Ln (instEmit (mark (laneDone kd)) nl))) ∷ (r ++ (z′ , e′) ∷ rx₂))
             → ¬ Ex cs (y ⊕ [ sub LS.J ]) → OvBefore rx₁ (y ⊕ [ sub LS.J ]) ⊥
-            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB (instEmit (mark outerDone) n))) × k ≺ (y ⊕ [ sub LS.J ]))
+            → (Σ Pos λ k → Σ Pos λ n → M k (out (Tg closeB begin)) × k ≺ (y ⊕ [ sub LS.J ]))
             → (xo : RO Q (out a)) (l : RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) nl))) → Dec (Sync (sub-at xo l) y)
             → Flat.at (St rx₁) ≡ nameOf (y ⊕ [ sub LS.J ]) × ¬ Flat.held (St rx₁) ℕ.+ kd ℕ.⊓ Flat.lanes (St rx₁) ≡ 0
   done-emit rx₁ r mt nx ovf kq xo l (yes sy) = done-sync rx₁ r mt nx ovf kq xo l sy (sub-at xo l ≟ᵖ (_ ⊕ [ ix 1 ]))

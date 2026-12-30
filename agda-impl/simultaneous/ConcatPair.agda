@@ -25,7 +25,7 @@ open import simultaneous.LaneEndSched using (laneX)
 open import denotation.Laws.Modulus using (≼-trans)
 open import denotation.Laws.Worlds using (⊑-trans; ⊑-≼)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
@@ -73,7 +73,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A lane's boundaries, plain and elaborated, at the subscription its
     -- queue gives it.
     BdLf : A → Pos → ℕ → Pos → Tag → Set
-    BdLf a w = bdP n (f a) ρ uρ (dbd (lw env)) w
+    BdLf a w = bd n (f a) ρ uρ (dbd (lw env)) w
 
     BdLf* : A → Pos → ℕ → Pos → Tag → Set
     BdLf* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w

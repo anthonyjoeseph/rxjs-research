@@ -32,7 +32,7 @@ open import denotation.Laws.Worlds.Leaves using (module AccF)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; scanRows)
 open import quickcheck.Tabled.Exact.Scan using (module ScanX)
-open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
+open import simultaneous.InstEmit using (valuesOf; value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
@@ -172,13 +172,13 @@ module _ {X B : Set} (f : B → X → B) (z : B) where
 private
   sv : ∀ {A B : Set} (f : B → A → B) (w₀ : B × IE B) (x₀ : IE A) {a} → valuesOf x₀ ≡ a ∷ []
      → valuesOf (proj₂ (scanIE f w₀ x₀)) ≡ proj₁ (scanIE f w₀ x₀) ∷ []
-  sv f w₀ (instEmit (value a) n) refl = refl
-  sv f w₀ (instEmit (mark m) n) ()
+  sv f w₀ (value a) refl = refl
+  sv f w₀ begin ()
 
   uv : ∀ {A B : Set} (f : B → A → B) (w₀ : B × IE B) (x₀ : IE A) {c} → valuesOf (proj₂ (scanIE f w₀ x₀)) ≡ c ∷ []
      → Σ A λ a → valuesOf x₀ ≡ a ∷ []
-  uv f w₀ (instEmit (value a) n) _ = a , refl
-  uv f w₀ (instEmit (mark m) n) ()
+  uv f w₀ (value a) _ = a , refl
+  uv f w₀ begin ()
 
 ------------------------------------------------------------------------
 -- The record, scanned
@@ -263,7 +263,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     mono-out x x′ = C.mono x x′ tt tt (nl-out x) (nl-out x′)
 
     -- An image is not a mark.
-    mark-img : ∀ {y m n k′ a′} → u y (out (instEmit (mark m) n)) → t k′ (out a′) → φ k′ ≡ y → ⊥
+    mark-img : ∀ {y k′ a′} → u y (out begin) → t k′ (out a′) → φ k′ ≡ y → ⊥
     mark-img xm x′ refl with img-out x′
     ... | x₁ , y₁ , rd with fu* y₁ xm
     ...   | refl with rd
@@ -292,20 +292,20 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     Says y w = ∀ {c} → valuesOf (proj₂ w) ≡ c ∷ [] → c ≡ proj₁ w × Σ Pos λ k → y ≡ φ k × Acc f z t k (proj₁ w)
 
     -- A shown elaborated value read back to its plain value.
-    shown-val : ∀ {y a n} → u y (out (instEmit (value a) n)) → Σ Pos λ k → y ≡ φ k × t k (out a)
+    shown-val : ∀ {y a} → u y (out (value a)) → Σ Pos λ k → y ≡ φ k × t k (out a)
     shown-val xu with C.shown← xu (_ , refl)
     ... | k , e , eq , x , un , _ , mt with m-back un mt (_ , refl)
     ...   | a′ , refl , refl = k , eq , x
 
     acc*→ : ∀ {y w} → Acc (scanIE f) z* u y w → Before y (proj₁ w) × Says y w
-    acc*→ (acc₀ {a = instEmit (value a) n} xu mn) with shown-val xu
+    acc*→ (acc₀ {a = value a} xu mn) with shown-val xu
     ... | k , refl , x = inj₁ (k , pac , ≼-refl {φ k} , λ x′ le → φ-le x x′ le) , λ { refl → refl , k , refl , pac }
       where
         pac : Acc f z t k (f z a)
         pac = acc₀ x λ x′ k′k → mn (proj₁ (proj₂ (img-out x′))) (mono-out x′ x k′k)
-    acc*→ {y} (acc₀ {a = instEmit (mark m) n} xu mn) =
+    acc*→ {y} (acc₀ {a = begin} xu mn) =
       inj₂ (refl , λ {k′} x′ le → mark-img xu x′ (≼-antisym {φ k′} {y} le (mn (proj₁ (proj₂ (img-out x′)))))) , λ ()
-    acc*→ (acc {q = y₀} {b = w₀} {a′ = instEmit (value a) n} ac xu lt nx) with shown-val xu
+    acc*→ (acc {q = y₀} {b = w₀} {a′ = value a} ac xu lt nx) with shown-val xu
     ... | k , refl , x = inj₁ (k , pac , ≼-refl {φ k} , λ x′ le → φ-le x x′ le) , λ { refl → refl , k , refl , pac }
       where
         pac : Acc f z t k (f (proj₁ w₀) a)
@@ -315,7 +315,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
             λ x′ k₀k′ k′k → lat x′ (below-prev {y₀} {φ k} nx x′ (mono-out x′ x k′k)) k₀k′
         ... | inj₂ (eq , none) =
           subst (λ b → Acc f z t k (f b a)) (sym eq) (acc₀ x λ x′ k′k → none x′ (below-prev {y₀} {φ k} nx x′ (mono-out x′ x k′k)))
-    acc*→ {y} (acc {q = y₀} {b = w₀} {a′ = instEmit (mark m) n} ac xu lt nx) = before (proj₁ (acc*→ ac)) , λ ()
+    acc*→ {y} (acc {q = y₀} {b = w₀} {a′ = begin} ac xu lt nx) = before (proj₁ (acc*→ ac)) , λ ()
       where
         shift : ∀ {k′ a′} → t k′ (out a′) → φ k′ ≼ y → φ k′ ≼ y₀
         shift {k′} x′ le y₀k′ = mark-img xu x′ (≼-antisym {φ k′} {y} le (nx (proj₁ (proj₂ (img-out x′))) y₀k′))

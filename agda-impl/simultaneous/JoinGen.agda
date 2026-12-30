@@ -35,7 +35,7 @@ open import simultaneous.LaneEndSched using (laneX; readerR)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; module InvAt)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-≺-≺; ≺→≼)
 open import simultaneous.Horizon using (Tag; held; module Cuts; past-child)
-open import simultaneous.HorizonTree using (Cut; bd; bdP)
+open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
 open import simultaneous.HorizonConn using (Mark; mark; mark-gap; mark-q; retarget)
@@ -92,7 +92,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     module SO = MergeParts.SeatOrdOf.SeatOrd SO
 
     BdoM BdoM* : ℕ → Pos → Tag → Set
-    BdoM  N = bdP n s ρ uρ (dbd (lw env)) p N
+    BdoM  N = bd n s ρ uρ (dbd (lw env)) p N
     BdoM* N = bd n eachS ρ*c uρ*c (dbd Dc) c₁ N
 
     -- The source's elaborated boundaries, at the share's subscription.
@@ -280,7 +280,7 @@ module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       g-φ-outer : ∀ N {k e} → oM N k e → (∀ {a} → ¬ e ≡ out a) → φ′ N k ≡ φo N k
       g-φ-outer N {k} x nv = cong (λ c → if c then val* N k else φ′ N k) (sym (MergeHeld.mg-not-val n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N x nv))
 
-      module TBs = Cuts.Bounded (tree-bounded false n s* ρ*s uρ*s Ds sp* adS)
+      module TBs = Cuts.Bounded (tree-bounded n s* ρ*s uρ*s Ds sp* adS)
 
       g-src-off* : ∀ N {z* y e} → Mark (BdS* N) z* → Cut n s* ρ*s sp* N y e → ¬ y ⊑ z*
       g-src-off* N (_ , _ , b , inj₁ refl) y = TBs.gap b y

@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 open import denotation.Laws.Shows using (few-reach)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; value; begin; over; stop; outerOpen; outerClose; burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; laneStart; laneDone; value; over; stop; outerOpen; outerClose; burstEnd; outerDone; subscribed; completed)
 
 open Elaborate {C = Timeline} ending using (IE; undone)
 
@@ -107,17 +107,17 @@ join-past {p = p} po pl pb (Joining.rhand {c} b _)           = ≺-trans {p} {c}
 -- What fails a lane's `takeWhile` is a `laneDone`.
 done-of : ∀ {B} (a : IE B) → T (not (undone a)) → Σ ℕ λ k → Σ Pos λ n → a ≡ instEmit (mark (laneDone k)) n
 done-of (instEmit (mark (laneDone k)) n) _  = k , n , refl
-done-of (instEmit (value _) _)      ()
-done-of (instEmit (mark begin) _)      ()
-done-of (instEmit (mark over) _)       ()
-done-of (instEmit (mark stop) _)       ()
-done-of (instEmit (mark subscribed) _) ()
-done-of (instEmit (mark completed) _)  ()
-done-of (instEmit (mark outerOpen) _)  ()
-done-of (instEmit (mark outerClose) _) ()
-done-of (instEmit (mark laneStart) _)  ()
-done-of (instEmit (mark burstEnd) _)   ()
-done-of (instEmit (mark outerDone) _)  ()
+done-of (value _)      ()
+done-of begin      ()
+done-of begin       ()
+done-of begin       ()
+done-of begin ()
+done-of begin  ()
+done-of begin  ()
+done-of begin ()
+done-of begin  ()
+done-of begin   ()
+done-of begin  ()
 
 ------------------------------------------------------------------------
 -- An operator's rows before `v`, from its inputs'

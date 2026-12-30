@@ -38,7 +38,7 @@ open import simultaneous.AnnHolds using (unflat; between; flat-past)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Horizon using (past-sub)
 open import simultaneous.HeldLive using (module LiveEnd)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; laneStart; value)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; laneStart; value)
 open import simultaneous.Counts using (s-value)
 open import simultaneous.HeldRead using (nameOf-rl)
 open import simultaneous.HeldBase using (Src; Kind; FitsI; sbOf; each-at; Bound)
@@ -157,8 +157,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- closer's `outerDone`, before the end, follows every outer row's
   -- showing.
   shown-end : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h → (F : Foot Js h)
-            → ∀ {yb nb q} → σ₁ yb (out (instEmit (mark begin) nb)) → nb ≡ nameOf q → Before eh p h yb → (Foot.Z F) ⊑ q → M q end
-            → (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) nb)))) → KeptAt (yb ⊕ [ sub OS.J ]) q)
+            → ∀ {yb nb q} → σ₁ yb (out begin) → nb ≡ nameOf q → Before eh p h yb → (Foot.Z F) ⊑ q → M q end
+            → (M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin)))) → KeptAt (yb ⊕ [ sub OS.J ]) q)
             → Nl.¬ Nl.¬ Began h q
   shown-end Js {h} E F {yb} {q = q} σyb nq ybh hz mq kq κ =
     [ (λ (us , eq) → Foot.off F us (subst (Foot.Z F ⊑_) eq hz))
@@ -170,7 +170,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
         in outer-shown σyb (mq′ mz) bz λ (_ , _ , mo , _ , _ , pn) →
         let mb = shown-at (toM mo) (pn refl) in
         κ ( yb ⊕ [ sub OS.J ] , outerB
-          , subst (λ x → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) x))))) nq mb
+          , subst (λ x → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin))))) nq mb
           , ≼-≺-≺ {yb ⊕ [ sub OS.J ]} {z} {q} bz zq
           , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh , kq mb)) ]′
     (done-before-end mq)
@@ -215,7 +215,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
         σyb = tb , λ {c′} ce → ≼-trans {yb} {y₀} {c′} (≺→≼ {yb} {y₀} yby₀) (proj₂ σy₀ ce)
     in outer-shown σyb (mq′ mq) (mono-o σyb σy₀ (≺→≼ {yb} {y₀} yby₀)) λ (_ , _ , mo , _ , _ , pn) →
     κ ( yb ⊕ [ sub OS.J ] , outerB
-      , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) (shown-at (toM mo) (pn refl))
+      , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) (shown-at (toM mo) (pn refl))
       , OS.mono σyb σy₀ yby₀ , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
       , outer-kept σy₀ kp (shown-at (toM mo) (pn refl)) mq)
 
@@ -268,7 +268,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
                (≺-≼-≺ {r} {y} {y ⊕ [ sub LS.J ]} ry′ (⊑-≼ (⊑-snoc⁺ y)))
     in outer-shown σyb (mq′ mq) (≺→≼ {yb ⊕ [ sub OS.J ]} {y ⊕ [ sub LS.J ]} bz) λ (_ , _ , mo , _ , _ , pn) →
     κ ( yb ⊕ [ sub OS.J ] , outerB
-      , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) (shown-at (toM mo) (pn refl))
+      , subst (λ z → M (yb ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin))))) (cong nm rq) (shown-at (toM mo) (pn refl))
       , bz , before-past eh {p} {h} {yb} [ sub OS.J ] (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-σ₁ σyb (End.K E) (End.ends E))) ybh
       , seat-kept σr kp (shown-at (toM mo) (pn refl)) xo l se (trans ry (sym (trans (seat-root xo l se) rr))) mq
           (λ {hh} {e′} bh w′ lt′ hy → no-hot (Foot.u-hot F) (Foot.w F) (Foot.lt F) hq hz (InvAt.real I-M mq) bh w′ lt′ (⊑-trans {hh ⊕ [ sub e′ ]} hy (⊑-snoc⁺ y))))
@@ -396,19 +396,19 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- NO OUTER VALUE LIES UNDER A BINDER'S BEGIN PAST THE SUBSCRIPTION:
   -- every binder row there fits the begin's kind (`begin-under`), so the
   -- outer echoes it (`outer-echo`), and a value fits no kind.
-  begin-ann : ∀ {X} (k : X ∈ Γ) {ya ra nb r a n} → Ann (EnvHeld.bound eh k) ya (out (ra , just (instEmit (mark begin) nb))) → p ≺ ya
-            → σ₁ r (out (instEmit (value a) n)) → ya ⊑ r → ⊥
+  begin-ann : ∀ {X} (k : X ∈ Γ) {ya ra nb r a n} → Ann (EnvHeld.bound eh k) ya (out (ra , just begin)) → p ≺ ya
+            → σ₁ r (out (value a)) → ya ⊑ r → ⊥
   begin-ann k {ya} an py σr yr = no-value (proj₁ (outer-echo (Kind.begins _) (binder Γ BR k (_ , pr)) (off-trig k an py) (begin-under k pr py) σr yr))
     where
       pr = ann-proper (EnvHeld.bound eh k) an tt
 
-      no-value : ∀ {κ n} {a : A} → FitsI κ (out (instEmit (value a) n)) → ⊥
+      no-value : ∀ {κ n} {a : A} → FitsI κ (out (value a)) → ⊥
       no-value ()
 
   -- NO LANE'S `laneDone` LIES UNDER A BINDER'S BEGIN PAST THE
   -- SUBSCRIPTION: the lane echoes the begin's kind there (`lane-echo`),
   -- whose rows close nothing.
-  begin-done : ∀ {X} (k : X ∈ Γ) {ya ra nb} → Ann (EnvHeld.bound eh k) ya (out (ra , just (instEmit (mark begin) nb))) → p ≺ ya
+  begin-done : ∀ {X} (k : X ∈ Γ) {ya ra nb} → Ann (EnvHeld.bound eh k) ya (out (ra , just begin)) → p ≺ ya
              → ∀ {Q a y kd n′} (xo : RO Q (out a)) → RV.Lane op Q a y (out (instEmit (mark (laneDone kd)) n′)) → ya ⊑ y → ⊥
   begin-done k an py xo l yl =
     proj₂ (lane-echo xo (Kind.begins _) (binder Γ BR k (_ , pr)) (off-trig k an py) (begin-under k pr py) l yl) cl-lane
@@ -429,8 +429,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- NO OUTER VALUE LIES UNDER A BEGIN OF A BINDER'S SOURCE PAST THE
   -- SUBSCRIPTION: the begin's reading lies at or above the value
   -- (`OffAt` readings), a binder's begin past the subscription.
-  begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out (instEmit (mark begin) nb)) → p ≺ yb
-             → σ₁ r (out (instEmit (value a) n)) → yb ⊑ r → ⊥
+  begin-over : ∀ {X} (k : X ∈ Γ) {yb nb r a n} → Src (EnvHeld.bound eh k) yb (out begin) → p ≺ yb
+             → σ₁ r (out (value a)) → yb ⊑ r → ⊥
   begin-over k {yb} sy py σr yr with each-at (proj₂ (proj₂ (proj₂ (proj₂ (tp σr sh-value))))) k sy yr
   ... | inj₁ rd =
     src-ann (EnvHeld.bound eh k) sy λ (_ , an) →
@@ -442,8 +442,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- value lies in a listed burst.  Off the bursts, the outer's count holds
   -- the value's route (`Held.covered`), from the last begin of its name
   -- (`kept-last`).
-  outer-ahead : ∀ {h r a n} → σ₁ r (out (instEmit (value a) n)) → Nl.¬ p ⊑ r → r ≺ h
-              → Nl.¬ Nl.¬ (Begins eh p T₀ r (out (instEmit (value a) n)) h ⊎ Σ Pos λ c′ → c′ ∈ cs × Sync c′ r)
+  outer-ahead : ∀ {h r a n} → σ₁ r (out (value a)) → Nl.¬ p ⊑ r → r ≺ h
+              → Nl.¬ Nl.¬ (Begins eh p T₀ r (out (value a)) h ⊎ Σ Pos λ c′ → c′ ∈ cs × Sync c′ r)
   outer-ahead {h} {r} σr npr rh κ =
     Reached.reach (ev m trig env₀) (c ⊕ [ ix 1 ]) I₁ (proj₁ σr) tt λ (rs , run) →
       ¬¬-excluded-middle {A = Ex ((c ⊕ [ ix 1 ]) ∷ p ∷ cs) r} λ where
@@ -460,7 +460,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- past the branch's begin.
   began-ext : ∀ {h w q xw} → Began h w → M w (out xw) → w ≺ q → nameOf w ≡ nameOf q → KeptAt w q → Began h q
   began-ext {w = w} {q} (qb , br , mb , qw , bf , kw) mw wq nw kq =
-    qb , br , subst (λ z → M qb (out (just (inj₁ (br , instEmit (mark begin) z))))) nw mb , ≺-trans {qb} {w} {q} qw wq , bf
+    qb , br , subst (λ z → M qb (out (just (inj₁ (br , begin))))) nw mb , ≺-trans {qb} {w} {q} qw wq , bf
     , keep-trans mw wq nw kw kq
 
   -- THE BINDER HOLDS THE INSTANT OF A LANE'S BEGIN BELOW ITS ROW FROM ITS
@@ -499,7 +499,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- THAT BEGAN THE INSTANT PAST THE FLATMAP'S SUBSCRIPTION, at or before
   -- `s`, FOLLOWS A BRANCH'S BEGIN BEFORE THE END `h`.
   Joins : ∀ Q a → Pos → Pos → Set₁
-  Joins Q a s h = ∀ {wb nb xw} → RV.Lane op Q a wb (out (instEmit (mark begin) nb)) → σ₃ wb (out (instEmit (mark begin) nb))
+  Joins Q a s h = ∀ {wb nb xw} → RV.Lane op Q a wb (out begin) → σ₃ wb (out begin)
                 → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
                 → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
                 → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≼ s → Through eh j yj xj
@@ -511,8 +511,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- binder's begin, whose instant the binder's tracker holds from there
   -- through the lane's begin (`late-hold`).
   value-held : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
-             → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → Begins eh p T₀ r (out (instEmit (value a) n)) h
-             → ∀ (xo : RO (ro-at r) (out a)) {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p
+             → ∀ {r a n} → σ₁ r (out (value a)) → Begins eh p T₀ r (out (value a)) h
+             → ∀ (xo : RO (ro-at r) (out a)) {wb nb xw} → RV.Lane op (ro-at r) a wb (out begin) → rootOf wb ≡ rootOf p
              → M (wb ⊕ [ sub LS.J ]) (out xw)
              → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
              → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≺ r → Through eh j yj xj
@@ -524,7 +524,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
     begin-shown j ab jy (shown-at (toM mo′) (pn′ refl)) tu λ mt →
     let mb  = shown-at (toM mo) (pn refl)
         mu  = shown-at (toM mo′) (pn′ refl)
-        mbq = subst (λ z → M (yo ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , instEmit (mark begin) z))))) (cong nm rq) mb
+        mbq = subst (λ z → M (yo ⊕ [ sub OS.J ]) (out (just (inj₁ (outerB , begin))))) (cong nm rq) mb
     in κ ( yo ⊕ [ sub OS.J ] , outerB , mbq , ≺-trans {yo ⊕ [ sub OS.J ]} {u} {q} bz uq
          , before-past eh {p} {h} {yo} [ sub OS.J ] (λ lt′ → past-sub (⊑-snoc⁺ yo) (≺→≼ {yo} {h} lt′) (off-σ₁ σyo (End.K E) (End.ends E))) yoh
          , held-keep mbq (outer-kept σr kp mb mu) mu nu mt tu uq (joined-hold j ax ab th jy mt xw) )
@@ -566,8 +566,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- NO OUTER VALUE PAST A BINDER'S BEGIN PAST THE SUBSCRIPTION LIES IN A
   -- LISTED BURST: the listed subscription, before the flatMap's, would
   -- lie over the begin.
-  value-unlisted : ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
-                 → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj))) → yj ≺ r → p ≺ yj
+  value-unlisted : ∀ {r a n} → σ₁ r (out (value a))
+                 → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin)) → yj ≺ r → p ≺ yj
                  → ∀ {c′} → c′ ∈ cs → c′ ⊑ r → ⊥
   value-unlisted {r} σr j {yj} ab yr py {c′} ci cr = EnvHeld.unlisted eh ci j ab cy
     where
@@ -584,8 +584,8 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- which the lane's begin follows (`value-held`).  No such value lies in
   -- a listed burst (`value-unlisted`).
   value-joined : ∀ {Y} (Js : Y ∈ Γ) {h} → End eh Js h
-               → ∀ {r a n} → σ₁ r (out (instEmit (value a) n)) → ∀ {y e} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y e) → sub-at xo l ≺ h
-               → ∀ {wb nb xw} → RV.Lane op (ro-at r) a wb (out (instEmit (mark begin) nb)) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
+               → ∀ {r a n} → σ₁ r (out (value a)) → ∀ {y e} (xo : RO (ro-at r) (out a)) (l : RV.Lane op (ro-at r) a y e) → sub-at xo l ≺ h
+               → ∀ {wb nb xw} → RV.Lane op (ro-at r) a wb (out begin) → rootOf wb ≡ rootOf p → M (wb ⊕ [ sub LS.J ]) (out xw)
                → ∀ {X} (j : X ∈ Γ) {xj aj yj rj} → Ann (EnvHeld.bound eh j) xj (out aj)
                → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) (nameOf xj)))) → yj ≺ r → Through eh j yj xj
                → p ≺ yj → xj ⊑ wb
@@ -605,7 +605,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
   -- BEFORE ITS BASE'S `laneDone`: not past the base's row, which leads the
   -- subscription, nor under it.
   begin-before-done : ∀ {Q a y x} (xo : RO Q (out a)) (l : RV.Lane op Q a y (out x)) (ns : Nl.¬ sub-at xo l ≡ Q ⊕ [ ix 1 ])
-                    → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+                    → ∀ {X} (j : X ∈ Γ) {yj rj nj} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin))
                     → yj ≼ sub-at xo l → yj ≺ (Queue.w₀ xo l ns ⊕ [ ix 0 ])
   begin-before-done xo l ns j {yj} ab yjs =
     [ (λ wy → ⊥-elim (≺-irrefl {yj} (≼-≺-≺ {yj} {sub-at xo l} {yj} yjs
@@ -619,12 +619,12 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
 
   -- No listed subscription lies over a position past a binder's begin
   -- past the flatMap's subscription: it would lie over the begin.
-  past-under : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+  past-under : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin))
              → p ≺ yj → yj ≺ d → ∀ {c} → c ∈ cs → c ⊑ d → ⊥
   past-under j {yj} ab py yd {c} ci cd =
     EnvHeld.unlisted eh ci j ab (between (proj₁ cd) (≺-trans {c} {p} {yj} (proj₁ (proj₂ fr) ci) py) (subst (yj ≺_) (proj₂ cd) yd))
 
-  past-unlisted : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just (instEmit (mark begin) nj)))
+  past-unlisted : ∀ {X} (j : X ∈ Γ) {yj rj nj d} → Ann (EnvHeld.bound eh j) yj (out (rj , just begin))
                 → p ≺ yj → yj ≺ d → Nl.¬ Ex cs d
   past-unlisted j {d = d} ab py yd ex =
     let (c′ , ci , ins , _) = find ex in past-under j ab py yd ci (inside-⊑ c′ d ins)
@@ -655,7 +655,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
     let md = shown-at (toM mo′) (pn′ refl)
     in begin-shown j ab jy md td λ mt →
     let mb  = shown-at (toM mo) (pn refl)
-        mbq = subst (λ z → M (w ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) nd mb
+        mbq = subst (λ z → M (w ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , begin))))) nd mb
         wq  = ≺-trans {w ⊕ [ sub LS.J ]} {dJ} {q} (LS.mono σw σd wd) dq
         kq  = held-keep mbq (lane-kept B.x₀ B.ld₀ lw kp mb md) md nu mt td dq (joined-hold j ax ab th jy mt xw)
         rw : rootOf w ≡ rootOf p
@@ -818,7 +818,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
         fin : Before eh p h (wb ⊕ [ sub LS.J ]) → ⊥
         fin bf =
           κ ( wb ⊕ [ sub LS.J ] , laneB
-            , subst (λ z → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (cong nm (trans rw (sym ryJ))) mw
+            , subst (λ z → M (wb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , begin))))) (cong nm (trans rw (sym ryJ))) mw
             , ww , bf , kq )
     in relay {sub-at B.x₀ B.ld₀} {wb} {h} wbh (λ lt′ → past-sub (⊑-snoc⁺ wb) (≺→≼ {wb} {h} lt′) (off-lane B.x₀ lb Js E)) fin
          (λ j ax ab np _ th py xw → joins lb σwb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw ww nw kq))
@@ -887,7 +887,7 @@ module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s
         fin : Before eh p h (yb ⊕ [ sub LS.J ]) → ⊥
         fin bf =
           κ ( yb ⊕ [ sub LS.J ] , laneB
-            , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark begin) z))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) mw
+            , subst (λ z → M (yb ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , begin))))) (sym (nameOf-rl (⊑-snoc⁺ y₀))) mw
             , yq , bf , kq )
     in relay {sub-at xo l} {yb} {h} ybh (λ lt → past-sub (⊑-snoc⁺ yb) (≺→≼ {yb} {h} lt) (off-lane xo lb Js E)) fin
          (λ j ax ab np _ th py xw → joins lb σyb rwb mw j ax ab np th py xw λ bg → κ (began-ext bg mw yq nw kq))

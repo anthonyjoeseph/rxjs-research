@@ -49,7 +49,7 @@ import denotation.Laws.ShowsJoin as SJ
 open import denotation.Laws.Lift using (few-lift)
 open import adequacy.SubOne using (below-or-under)
 open import simultaneous.SObs using (module Elaborate; laneB; Part; lanePart; burstPart)
-open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; burstEnd; valuesOf)
+open import simultaneous.InstEmit using (instEmit; begin; laneStart; laneDone; burstEnd; valuesOf)
 open import simultaneous.HeldFirst using (sandwich)
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldComb using (ev)
@@ -160,7 +160,7 @@ module CombBurst (Φ : FlatCtx) where
 
   -- The next lane row a lane started at `y` shows in its start's instant.
   Next : Pos → Set
-  Next y = Σ Pos λ b → Σ Pos λ n′ → (M b (out (Lr (instEmit (mark burstEnd) n′))) ⊎ Σ ℕ λ kd → M b (out (Lr (instEmit (mark (laneDone kd)) n′))))
+  Next y = Σ Pos λ b → Σ Pos λ n′ → (M b (out (Lr begin)) ⊎ Σ ℕ λ kd → M b (out (Lr (instEmit (mark (laneDone kd)) n′))))
          × y ≺ b × instantOf b ≡ instantOf y
 
   -- The source shows each lane value before `q`.
@@ -279,7 +279,7 @@ module CombBurst (Φ : FlatCtx) where
 
   -- A LANE STARTED AT `y` SHOWS ITS BURST'S END, OR ITS `laneDone`, IN
   -- `y`'s INSTANT, before any later instant's source value.
-  module Start {q₀ a₀ c n} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out (instEmit (mark laneStart) n))) where
+  module Start {q₀ a₀ c n} (xo : RO q₀ (out a₀)) (rn : RV.Runs op q₀) (l : RV.Lane op q₀ a₀ c (out begin)) where
     open Run xo rn l
 
     LSR = LaneStart.lane-start-row (λ i → there (there (there (there (ρ i))))) (f a₀) E₄ m sL
@@ -323,7 +323,7 @@ module CombBurst (Φ : FlatCtx) where
       shown-M {k} σk kc {b} refl = sh σk (instant-≺ (k ⊕ [ sub LS.J ]) q (at-c (k ⊕ [ sub LS.J ]) (trans (inst-⊕ k [ sub LS.J ]) kc)))
 
       next-at : ∀ {w k b} → σ₃ k (out b) → instantOf k ≡ instantOf c → (c ⊕ [ sub w ]) ≺ k
-              → (M (k ⊕ [ sub LS.J ]) (out (Lr b)) → Σ Pos λ n′ → M (k ⊕ [ sub LS.J ]) (out (Lr (instEmit (mark burstEnd) n′))) ⊎ Σ ℕ λ kd → M (k ⊕ [ sub LS.J ]) (out (Lr (instEmit (mark (laneDone kd)) n′))))
+              → (M (k ⊕ [ sub LS.J ]) (out (Lr b)) → Σ Pos λ n′ → M (k ⊕ [ sub LS.J ]) (out (Lr begin)) ⊎ Σ ℕ λ kd → M (k ⊕ [ sub LS.J ]) (out (Lr (instEmit (mark (laneDone kd)) n′))))
               → ¬ ¬ Next (c ⊕ [ sub w ])
       next-at {w} {k} σk kc ck sel κ = shown-M σk kc refl λ mk →
         let (n′ , mb) = sel mk
@@ -389,7 +389,7 @@ module CombBurst (Φ : FlatCtx) where
         (inj₁ F)  → failed w F κ
         (inj₂ nF) → burst w nF κ
 
-  burst-next : ∀ {y n q} → M y (out (Lr (instEmit (mark laneStart) n)))
+  burst-next : ∀ {y n q} → M y (out (Lr begin))
              → Shows₃ q → Few₃ q → instantOf y ≺ⁱ instantOf q → ¬ ¬ Next y
   burst-next {y} {n} {q} my sh F₃ yq =
     let (c , w , σc , y≡) = lane-sent my

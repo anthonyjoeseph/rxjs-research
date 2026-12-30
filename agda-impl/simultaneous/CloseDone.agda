@@ -25,22 +25,22 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (Clo)
 open import simultaneous.CatDone using (module CatDone)
-open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
+open import simultaneous.InstEmit using (value; begin; outerDone)
 
 open Elaborate {C = Timeline} ending using (IE; closer; closing; marked)
 
 -- `closing` tells one item at most, and never `outerDone`.
 Done : ∀ {B} → IE B → Set
-Done u = Σ Pos λ n → u ≡ instEmit (mark outerDone) n
+Done u = Σ Pos λ n → u ≡ begin
 
 closing-one : ∀ {A B} (x : IE A) → length (closing {A} {B} x) ≤ 1
-closing-one (instEmit (value _) _) = s≤s z≤n
-closing-one (instEmit (mark _) _)  = z≤n
+closing-one (value _) = s≤s z≤n
+closing-one begin  = z≤n
 
 closing-quiet : ∀ {A B} (x : IE A) {u} → u ∈ closing {A} {B} x → Done u → ⊥
-closing-quiet (instEmit (value _) _) (here refl) (_ , ())
-closing-quiet (instEmit (value _) _) (there ())
-closing-quiet (instEmit (mark _) _)  ()
+closing-quiet (value _) (here refl) (_ , ())
+closing-quiet (value _) (there ())
+closing-quiet begin  ()
 
 module CloseDone (m : Maybe ℕ) {Δ A B} (t : EmissionSet (IE A)) (env : DenEnv Δ) (L : Lawful t) (s : Pos)
                  (past : ∀ zs {k e} → t k e → (s ⊕ zs) ≺ k) where

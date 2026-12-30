@@ -36,7 +36,7 @@ open import denotation.Read using ([]; _∷_; Run)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; Hots; ok-step; plain-ix; world-after; ⊕-identityʳ; ⊕-assoc)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import simultaneous.SObs using (lanePart; burstPart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneDone; burstEnd; begin)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; burstEnd)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (exI-root; Held; Early; Idle; Adm; Sync; Ex; ExI; atI; pastI; exI-ext; Carried; c-end; cl-end;
   cnt; nameOf)
@@ -150,9 +150,9 @@ hot-each-nopin t s (Merge.run () _ , _)
 
 -- A begin a relabelled run holds, in the run it relabels.
 beginAt : ∀ {A B : Set} {R} {rs′ : List (Pos × Ev (IE B))} {rs : List (Pos × Ev (IE A))} → RowsAt R rs′ rs
-        → ∀ {q′ k} → (q′ , out (instEmit (mark begin) k)) ∈ rs′ → Σ Pos λ q → (q , out (instEmit (mark begin) k)) ∈ rs × R q′ q
+        → ∀ {q′ k} → (q′ , out begin) ∈ rs′ → Σ Pos λ q → (q , out begin) ∈ rs × R q′ q
 beginAt ra i with memAt ra i
-... | q , _ , i′ , r , same-mark e = q , subst (λ j → (q , out (instEmit (mark begin) j)) ∈ _) (sym (e refl)) i′ , r
+... | q , _ , i′ , r , same-mark e = q , subst (λ j → (q , out begin) ∈ _) (sym (e refl)) i′ , r
 
 module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
                 (pu : ∀ a {t} → Undone (ev m (elab ρ₄ (f a)) (hot t ∷ hot t₂ ∷ hot t₁ ∷ env₀))) where
@@ -811,7 +811,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
             c = proj₁ (sh-prog-end se)
 
             bp′ : (q₀ , out (instEmit (mark begin) (proj₁ (cnt rp₁)))) ∈ rp₁
-            bp′ = subst (λ k → (q₀ , out (instEmit (mark begin) k)) ∈ rp₁) (cong proj₁ ce) bp
+            bp′ = subst (λ k → (q₀ , out begin) ∈ rp₁) (cong proj₁ ce) bp
 
             z′ : proj₂ (cnt rp₁) ≡ 0
             z′ = trans (cong proj₂ (sym ce)) z₀
@@ -932,7 +932,7 @@ module LaneIdle (Λ : LaneCtx) (open LaneCtx Λ)
   -- lane shows or ends with in its subscription's instant.
   lane-burst : ∀ op′ p (ok : Ok (Hots env₂) p) → Fr p → Early p → ∀ {q a y e yb n} (xo : enter dR p q (out a)) (l : View.Lane fL (enter dR p) op′ q a y e)
              → Visible e → Sync (proj₁ (lane-at op′ dR fL Id Il p ok xo l)) y
-             → View.Lane fL (enter dR p) op′ q a yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+             → View.Lane fL (enter dR p) op′ q a yb (out begin) → y ≼ yb
   lane-burst op′ p ok fp ep {q} {a} {y} xo l v sy lb =
     let (s , oks , fs , es , to , from) = lane-sub op′ p ok fp ep xo l
         eq = sub-is op′ p ok fp ep xo l

@@ -42,7 +42,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Truth using (instant-⊑)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; value; over)
 open import simultaneous.Instants using (≺-instant; instant-≺; btw)
 open import simultaneous.CombSent using (assoc³)
 open import simultaneous.ColdFew using (Fresh; fresh-⊑; fresh-self; fresh-past; ⊑₂; Place; f-end; module Pair; RZ; Mint; mint-in;
@@ -324,13 +324,13 @@ mint-end s = on-out (on-skip at-end) , L.map (s ⊕_) RZ , λ r _ _ → rz s (mi
 
 -- A value's step, ended with its name's cold.
 rv-end : ∀ {X : Set} (a : X) s
-       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s
+       → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s
            (s ⊕ [ last ]) end
 rv-end a s = Joining.oend (mint-end s) ((_ , mint-end s , ≼-refl {s ⊕ [ last ]}) , λ x _ _ _ → ln x)
            , L.map (s ⊕_) RZ , λ r _ _ → rz s (rv-raw a s r)
   where
     ln : ∀ {q n} → enter (Op.cold Mint) s q (out n)
-       → Ended (LaneOf (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) q n) (s ⊕ [ last ])
+       → Ended (LaneOf (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) q n) (s ⊕ [ last ])
     ln (x , _) with CF.mint-out s x
     ... | refl = _ , ((of-end-row ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 _ , of-reach ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 _ {_} {end})
                      , ≺-ext ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) {last} [])

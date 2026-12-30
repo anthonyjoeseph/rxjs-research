@@ -41,7 +41,7 @@ open import denotation.Laws.Worlds using (InvAt; _⊑_)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.SObs using (module Elaborate; Flat; outerB; laneB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; begin; outerDone; completed)
+open import simultaneous.InstEmit using (instEmit; begin; outerDone; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (exI-root; Ex; ExI; Closes; cl-end; cl-done; ex-exI; exI-ext; nameOf; nm; cnt)
@@ -136,7 +136,7 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- The end past a busy mark: a lane's last `laneDone` places it.
   end-busy-at : ∀ rx₀ r₁′ r₁ r₂ {Q rx₂ z n′} → r₁ ++ (z , out (odx n′)) ∷ r₂ ≡ rx₀ ++ r₁′
          → Met M ((r₁ ++ (z , out (odx n′)) ∷ r₂) ++ (Q , end) ∷ rx₂)
-         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
          → nameOf Q ≡ n → ¬ ExI cs′ Q → M z (out (odx n′)) → z ≺ Q → Idle r₁ ≡ false → ⊥
   end-busy-at rx₀ r₁′ r₁ r₂ {Q} {rx₂} {z} {n′} ea mt {n} d bk nq nx mz zq h =
     last-done r₁ mt (off-ex ne) h λ L → last-span r₁ mt ne L λ sp → busy L sp
@@ -169,7 +169,7 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- The end past an idle mark: the outer's count of the instant is held.
   end-idle-at : ∀ rx₀ r₁′ r₁ r₂ {Q rx₂ z n′} → r₁ ++ (z , out (odx n′)) ∷ r₂ ≡ rx₀ ++ r₁′
          → Met M ((r₁ ++ (z , out (odx n′)) ∷ r₂) ++ (Q , end) ∷ rx₂)
-         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
          → nameOf Q ≡ n → ¬ ExI cs′ Q → M z (out (odx n′)) → z ≺ Q → Idle r₁ ≡ true → ⊥
   end-idle-at rx₀ r₁′ r₁ r₂ {Q} {rx₂} {z} {n′} ea mt {n} d bk nq nx mz zq h =
     idle (++-split′ rx₀ r₁′ r₁ (z , out (odx n′)) r₂ (sym ea))
@@ -218,11 +218,11 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
           bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ z
           bz i = met-before (rx₀ ++ w) (subst (Met M) (sym (++-assoc rx₀ w _)) mxz) (∈-++⁺ˡ i)
 
-          nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ z → instantOf k′ ≡ instantOf z → ⊥
+          nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , begin″)))) → k′ ≺ z → instantOf k′ ≡ instantOf z → ⊥
           nod {k′} mk kz _ = ≺-irrefl {z} (subst (_≺ z) (od-one mk mz) kz)
 
   end-in : ∀ rx₀ r₁′ rx₁ {Q rx₂} → rx₁ ≡ rx₀ ++ r₁′ → Met M (rx₁ ++ (Q , end) ∷ rx₂)
-         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+         → ∀ {n} → Dry (proj₁ (past op init rx₀)) n → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
          → nameOf Q ≡ n → ¬ ExI cs′ Q → ∀ {z n′} → M z (out (odx n′)) → z ≺ Q → ⊥
   end-in rx₀ r₁′ rx₁ {Q} {rx₂} ea mt {n} d bk nq nx {z} {n′} mz zq with run-catch rx₁ mt mz tt tt zq
   ... | r₁ , r₂ , e″ , refl with InvAt.func I-M (proj₁ (run-row∈ mt (∈-++⁺ˡ (∈-++⁺ʳ r₁ (here refl))))) mz
@@ -231,7 +231,7 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   ...     | true  = end-idle-at rx₀ r₁′ r₁ r₂ ea mt d bk nq nx mz zq h
 
   end-dead : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (proj₁ (past op init rx₀)) n
-           → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+           → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
            → ∀ {Q} → (Q , end) ∈ rest → nameOf Q ≡ n → ¬ ExI cs′ Q → ⊥
   end-dead rx₀ mx d bk qi nq nx with ∈-∃++ qi
   ... | r₁′ , rx₂ , refl =
@@ -243,23 +243,23 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- the exempt instants: a lane's value or completion, the outer's
   -- completion, or the source's end.
   drop-dead : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {n} → Dry (proj₁ (past op init rx₀)) n
-            → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₀
+            → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
             → ∀ {y e} → (y , e) ∈ rest → MRowC e → nameOf y ≡ n → ¬ ExI cs′ y → ⊥
   drop-dead rx₀ mx d bk qi mc-end nq nx = end-dead rx₀ mx d bk qi nq nx
   drop-dead rx₀ mx d bk vi (mc-out o-value) nq nx with value-lane (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ vi)))
   ... | refl = dead-drop rx₀ mx d bk vi (l-shuts s-value) nq nx
   drop-dead rx₀ mx d bk vi (mc-out {laneB} o-done) nq nx = dead-drop rx₀ mx d bk vi (l-shuts s-done) nq nx
-  drop-dead rx₀ mx d bk vi (mc-out {outerB} {instEmit (mark completed) n′} o-done) nq nx with done-row mx (∈-++⁺ʳ rx₀ vi) | ∈-∃++ vi
+  drop-dead rx₀ mx d bk vi (mc-out {outerB} {begin} o-done) nq nx with done-row mx (∈-++⁺ʳ rx₀ vi) | ∈-∃++ vi
   ... | c′ , σc , refl | r₁′ , _ , refl =
-    outer-row-dead rx₀ r₁′ {v = instEmit (mark completed) n′} mx d bk s-done σc nq nx
+    outer-row-dead rx₀ r₁′ {v = begin} mx d bk s-done σc nq nx
   drop-dead rx₀ mx d bk vi (mc-out {closeB} o-done) nq nx with m-rows (proj₁ (run-row∈ mx (∈-++⁺ʳ rx₀ vi))) tt
   ... | close y′ = closing-mark (close-marks y′) (λ ()) (λ ())
 
   -- A RE-BEGIN OF THE SCAN'S LIVE INSTANT AT EMPTY COUNTERS IS DRY: the
   -- counters ran out at a last drop past the instant's begin.
-  rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∷ rx₂)
+  rejoin-dry : ∀ rx₁ {q b n rx₂} → Met M (rx₁ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
              → Flat.at (proj₁ (past op init rx₁)) ≡ n → Flat.spent (proj₁ (past op init rx₁)) ≡ false
-             → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx₁
+             → tot (proj₁ (past op init rx₁)) ≡ 0 → ∀ {k} → (k , out begin) ∈ outRows op init rx₁
              → ∀ {y e} → (y , e) ∈ rx₂ → MRowC e → nameOf y ≡ n → ¬ ExI cs′ y → ⊥
   rejoin-dry rx₁ {q} {b} {n} {rx₂} mx at sp t0 bk {y} vy mc ny nx with last-drop′ op init rx₁ n (nc-of rx₁ mx) at sp t0
   ... | inj₂ (_ , _ , _ , nb) = nb bk
@@ -269,21 +269,21 @@ module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
     drop-dead rx₀ (subst (Met M) (++-assoc rx₀ rx₀′ _) mx) d bk₀ (∈-++⁺ʳ rx₀′ (there vy)) mc ny nx
 
   -- A closing row the re-begun source lays out past it is one of its own.
-  dry : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , instEmit (mark begin) N)))) ∷ rx₂)
+  dry : ∀ rx₀ {q b N rx₂} → Met M (rx₀ ++ (q , out (just (inj₁ (b , begin)))) ∷ rx₂)
       → Flat.at (proj₁ (past op init rx₀)) ≡ N → Flat.spent (proj₁ (past op init rx₀)) ≡ false
-      → tot (proj₁ (past op init rx₀)) ≡ 0 → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ outRows op init rx₀
-      → ∀ {y e} → (y , e) ∈ outRows op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂ → SRow e
+      → tot (proj₁ (past op init rx₀)) ≡ 0 → ∀ {k} → (k , out begin) ∈ outRows op init rx₀
+      → ∀ {y e} → (y , e) ∈ outRows op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rx₂ → SRow e
       → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
-  dry rx₀ {q} {b} {N} {rx₂} mx at sp t0 bk {y} vy sr ny nx with laid-in op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rx₂ vy
+  dry rx₀ {q} {b} {N} {rx₂} mx at sp t0 bk {y} vy sr ny nx with laid-in op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rx₂ vy
   ... | ended rxa rxb refl = rejoin-dry rx₀ mx at sp t0 bk (∈-++⁺ʳ rxa (here refl)) mc-end ny nx
-  ... | laid rxa {q′} {x′} rxb {j′} refl vi′ with sent-opens (react-sent op (past op (react op (past op init rx₀) (just (inj₁ (b , instEmit (mark begin) N)))) rxa) x′ vi′) (sr-shuts sr)
+  ... | laid rxa {q′} {x′} rxb {j′} refl vi′ with sent-opens (react-sent op (past op (react op (past op init rx₀) (just (inj₁ (b , begin)))) rxa) x′ vi′) (sr-shuts sr)
   ...   | _ , _ , refl , o = rejoin-dry rx₀ mx at sp t0 bk (∈-++⁺ʳ rxa (here refl)) (mc-out o)
                                (trans (cong nm (sym (rootOf-ext q′ (ix 1 ∷ ix j′ ∷ [])))) ny) (λ ex → nx (exI-ext (ix 1 ∷ ix j′ ∷ []) ex))
 
   -- A RE-BEGIN PAST THE ROUTES' END is the scan's own, sent with its
   -- counters empty and its instant not over: no closing row of it follows.
-  rebegin : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out (instEmit (mark begin) N)) ∷ ext ≡ outRows op init rx
-          → cnt rs₀ ≡ (N , 0) → ∀ {k} → (k , out (instEmit (mark begin) N)) ∈ rs₀
+  rebegin : ∀ {rx} → Met M rx → ∀ rs₀ {p′ N} ext → rs₀ ++ (p′ , out begin) ∷ ext ≡ outRows op init rx
+          → cnt rs₀ ≡ (N , 0) → ∀ {k} → (k , out begin) ∈ rs₀
           → ∀ {y e} → (y , e) ∈ ext → SRow e → nameOf y ≡ N → ¬ ExI cs′ y → ⊥
   rebegin mx rs₀ ext eq c0 bk {y} vy sr ny nx =
     let (rx₀ , _ , _ , _ , mx′ , rs≡ , ext≡ , atN , sp , t0) = rebegun mx rs₀ ext eq c0

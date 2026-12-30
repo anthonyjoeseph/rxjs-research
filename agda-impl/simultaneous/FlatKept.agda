@@ -39,8 +39,7 @@ open import denotation.EmissionSet using (Ev; out; end; skip; pin; _≺_)
 open import denotation.Laws.Worlds using (InvAt; world-after; _⊑_; ⊑-≼; ⊑-refl; ⊕-injˡ; ⊕-assoc)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-irrefl; ≺-trans)
 open import simultaneous.SObs using (module Elaborate; Flat; Branch; isZero)
-open import simultaneous.InstEmit using (instEmit; mark; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd;
-  subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; value; over; stop; outerDone; outerOpen; outerClose; laneStart; burstEnd; subscribed; completed)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Shut using (r₀)
 open import simultaneous.Routed using (Early; Valued; opos; nameOf; nm; cnt)
@@ -89,8 +88,8 @@ OverIn : ∀ {B} → Maybe (Input B) → Set
 OverIn {B} x = Σ Branch λ b → Σ Pos λ n → x ≡ just (inj₁ (b , instEmit {A = B} (mark over) n))
 
 spent-react : ∀ {B} op (o : Out B) x → Flat.spent (proj₁ (react op o x)) ≡ true → Flat.spent (proj₁ o) ≡ true ⊎ OverIn x
-spent-react op (s , _) (just (inj₁ (b , instEmit (value v) n))) e = inj₁ e
-spent-react op (s , _) (just (inj₁ (b , instEmit (mark m) n)))  e =
+spent-react op (s , _) (just (inj₁ (b , value v))) e = inj₁ e
+spent-react op (s , _) (just (inj₁ (b , begin)))  e =
   [ inj₁ , (λ { refl → inj₂ (b , n , refl) }) ]′ (spent-mark op b m n s e)
 spent-react {B} op (s , _) (just (inj₂ (i , r))) e = inj₁ (trans (sym (Keeps.sp≡ (unpark-keeps {B} root (record s { live = setAt i r (Flat.live s) })))) e)
 spent-react op (s , _) nothing e = inj₁ e
@@ -124,7 +123,7 @@ shuts-lv : ∀ {B} {v : IE B} → Leaves (out v) → Shuts v
 shuts-lv (lv-out s) = s
 
 -- A count of nothing stays nothing over rows laying no begin.
-stay-zero : ∀ {B} N (t : List (Pos × Ev (IE B))) → (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
+stay-zero : ∀ {B} N (t : List (Pos × Ev (IE B))) → (∀ {p′ n} → (p′ , out begin) ∈ t → ⊥)
           → from (N , 0) t ≡ (N , 0)
 stay-zero N t nb with proj₂ (from (N , 0) t) ℕ.≟ 0
 ... | Nl.yes z = cong₂ _,_ (name-stays N (N , 0) t refl (λ i → ⊥-elim (nb i))) z
@@ -134,7 +133,7 @@ stay-zero N t nb with proj₂ (from (N , 0) t) ℕ.≟ 0
 -- A ROW A STEP SENDS ALONE: a closing row or a begin.
 data Lone {B : Set} : IE B → Set where
   ln-shuts : ∀ {v} → Shuts v → Lone v
-  ln-begin : ∀ {n} → Lone (instEmit (mark begin) n)
+  ln-begin : ∀ {n} → Lone begin
 
 begun-one : ∀ {B} b n s {v} → v ∈ proj₂ (begun {B} b n s) → Σ (IE B) λ w → proj₂ (begun {B} b n s) ≡ w ∷ []
 begun-one b n s i with Nl.does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
@@ -180,7 +179,7 @@ under-laid op o rx i with laid-in op o rx i
 last-step : ∀ {B} op (o : Out B) rx rs₁ {rest r₁ y e} → rs₁ ++ rest ≡ outRows op o rx → r₁ ∈ rs₁ → (y , e) ∈ rest → Leaves e
           → Σ _ λ rx₀ → Σ Pos λ q → Σ _ λ x → Σ _ λ rx₂ → Σ _ λ t
             → rx ≡ rx₀ ++ (q , out x) ∷ rx₂ × outRows op o (rx₀ ++ (q , out x) ∷ []) ≡ rs₁ ++ t
-            × (∀ {p′ n} → (p′ , out (instEmit (mark begin) n)) ∈ t → ⊥)
+            × (∀ {p′ n} → (p′ , out begin) ∈ t → ⊥)
             × Σ Pos λ q′ → Σ _ λ e′ → (q′ , e′) ∈ rx₂ × q′ ⊑ y
 last-step op o []                 []          _    ()  _  _
 last-step op o []                 (_ ∷ _)     ()   _   _  _
@@ -267,7 +266,7 @@ module KeptComb (Φ : FlatCtx) where
   root-v {qb = qb} iq = trans iq (sym (rootOf-ext qb (ix 1 ∷ ix 0 ∷ [])))
 
   named-v : ∀ {rx} → Met M rx → ∀ rs₁ rs₂ ext {qb y e N} → ((rs₁ ++ rs₂) ++ [ (y , e) ]) ++ ext ≡ outRows op init rx → rootOf y ≡ rootOf qb
-          → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ rs₁ → N ≡ nameOf y
+          → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out begin) ∈ rs₁ → N ≡ nameOf y
   named-v mx rs₁ rs₂ ext {qb} {y} eq iq bi = trans (out-named mx (subst (_ ∈_) eq (∈-++⁺ˡ (∈-++⁺ˡ (∈-++⁺ˡ bi))))) (cong nm (sym (root-v {y} {qb} iq)))
 
   -- A KEPT BEGIN AT A STEP'S CUT: the counters, empty past the step,
@@ -277,7 +276,7 @@ module KeptComb (Φ : FlatCtx) where
             → ∀ rx₀ {q x rx₂} → Met M (rx₀ ++ (q , out x) ∷ rx₂)
             → ∀ {q′ e′} → (q′ , e′) ∈ rx₂ → q′ ⊑ y
             → ∀ {N} → cnt (outRows op init (rx₀ ++ (q , out x) ∷ [])) ≡ (N , 0) → N ≡ nameOf y
-            → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) N)) ∈ outRows op init (rx₀ ++ (q , out x) ∷ []) → ⊥
+            → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out begin) ∈ outRows op init (rx₀ ++ (q , out x) ∷ []) → ⊥
   kept-step {qb} {y} kp ey ry rx₀ {q} {x} {k ∷ rx₂} mx {q′} qi qy c0 Ny bi =
     kp Rc mx′ (laid-src (laid-in op init Rc bi) refl) qi qy (trans (sym atN) Ny)
       (unspent-past Rc mx′ qi rq′ qO′) t0

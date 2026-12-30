@@ -39,7 +39,7 @@ open import denotation.Laws.Worlds using (Hots; Ok; ok-step; ⊕-injˡ; W; _⊑_
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful)
 open import simultaneous.InvReads using (inv-evʳ; lane-r; lsrc-reads)
 open import simultaneous.SObs using (module Elaborate; outerB; closeB; Flat)
-open import simultaneous.InstEmit using (instEmit; mark; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; begin; outerOpen; laneStart; laneDone; outerDone; completed; valuesOf)
 open import simultaneous.Readings using (rootOf; instantOf)
 open import simultaneous.Relations using (Met; values)
 open import simultaneous.Routed using (exI-root; Held; ExI; atI; pastI; ex-exI; exI-ext; cnt; c-end; nameOf; nm; cl-end; name-inst)
@@ -208,8 +208,8 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
 
   -- A begin the scan sent is a source row's.
   opaque
-    begin-src : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (instEmit (mark begin) n)) ∈ outRows op init rx
-              → Σ Pos λ q → Σ _ λ b → (q , out (just (inj₁ (b , instEmit (mark begin) n)))) ∈ rx
+    begin-src : ∀ {rx} → Met M rx → ∀ {k n} → (k , out begin) ∈ outRows op init rx
+              → Σ Pos λ q → Σ _ λ b → (q , out (just (inj₁ (b , begin)))) ∈ rx
     begin-src {rx} mx i with laid-in op init rx i
     ... | laid rx₁ {q} {x} rx₂ refl vi with react-sent op (past op init rx₁) x vi
     ...   | routed {b = b} _ refl = q , b , ∈-++⁺ʳ rx₁ (here refl)
@@ -292,7 +292,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       yf      : Pos
       af      : IE X
       f-ann   : Ann (EnvHeld.bound eh jR) yf (out af)
-      f-begin : proj₂ af ≡ just (instEmit (mark begin) n)
+      f-begin : proj₂ af ≡ just begin
       f-in    : (yf ⊕ [ sub (Jt jR Tt) ] , Tr (pos jR) (routes-past af)) ∈ rx₀
       yr      : Pos
       ar      : IE X
@@ -315,9 +315,9 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- value or completion, or the closer's mark of the outer's end.
   data Opener : Ev (Maybe (Input B)) → Set where
     o-lane  : ∀ {x} → LRow x → Opener (out (Ln x))
-    o-outer : ∀ {n′} → Opener (out (just (inj₁ (outerB , instEmit (mark outerOpen) n′))))
-    o-done  : ∀ {n′} → Opener (out (just (inj₁ (outerB , instEmit (mark completed) n′))))
-    o-close : ∀ {n′} → Opener (out (just (inj₁ (closeB , instEmit (mark outerDone) n′))))
+    o-outer : ∀ {n′} → Opener (out (just (inj₁ (outerB , begin))))
+    o-done  : ∀ {n′} → Opener (out (just (inj₁ (outerB , begin))))
+    o-close : ∀ {n′} → Opener (out (just (inj₁ (closeB , begin))))
 
   -- A LANE NEVER MEETS A CLOSING ROW OF AN INSTANT IT SHUT, past its
   -- subscription's instant, outside the exempt instants.
@@ -354,7 +354,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- An outer begin of an instant at a cut, and a row of it past: the
   -- outer's count at the cut names the instant.
   begin-named : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ∀ {x₀ n}
-              → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n → proj₁ (cnt rs₀) ≡ n
+              → (x₀ , out begin) ∈ rs₀ → nameOf r ≡ n → proj₁ (cnt rs₀) ≡ n
   begin-named {rs₀} {rs₁} {r} {e} rσ {x₀} {n} xi nq = split (∈-∃++ xi)
     where
       nx₀ : n ≡ nameOf x₀
@@ -366,34 +366,34 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       rσ′ : Met σ₁ ((rs₀ ++ rs₁) ++ (r , e) ∷ [])
       rσ′ = subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ
 
-      split : (Σ _ λ u → Σ _ λ v′ → rs₀ ≡ u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′) → proj₁ (cnt rs₀) ≡ n
+      split : (Σ _ λ u → Σ _ λ v′ → rs₀ ≡ u ++ (x₀ , out begin) ∷ v′) → proj₁ (cnt rs₀) ≡ n
       split (u , v′ , eq) =
-        subst (λ w → proj₁ (cnt w) ≡ n) (sym eq) (subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out (instEmit (mark begin) n)) ∷ v′)))
-          (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) (instEmit (mark begin) n) refl) bg))
+        subst (λ w → proj₁ (cnt w) ≡ n) (sym eq) (subst (λ c′ → proj₁ c′ ≡ n) (sym (from-++ r₀ u ((x₀ , out begin) ∷ v′)))
+          (name-fold {A} (values v′) _ (begin-nm {A} (cnt u) begin refl) bg))
         where
-          back : ∀ {k} → k ∈ u ++ (x₀ , out (instEmit (mark begin) n)) ∷ v′ → k ∈ rs₀
+          back : ∀ {k} → k ∈ u ++ (x₀ , out begin) ∷ v′ → k ∈ rs₀
           back {k} i = subst (k ∈_) (sym eq) i
 
-          rσu : Met σ₁ (u ++ (x₀ , out (instEmit (mark begin) n)) ∷ (v′ ++ rs₁ ++ [ (r , e) ]))
+          rσu : Met σ₁ (u ++ (x₀ , out begin) ∷ (v′ ++ rs₁ ++ [ (r , e) ]))
           rσu = subst (Met σ₁) (trans (cong (_++ rs₁ ++ [ (r , e) ]) eq) (++-assoc u _ (rs₁ ++ _))) rσ
 
-          bg-at : ∀ {m} → (Σ Pos λ f → (f , out (instEmit (mark begin) m)) ∈ v′) → m ≡ n
+          bg-at : ∀ {m} → (Σ Pos λ f → (f , out begin) ∈ v′) → m ≡ n
           bg-at (f , fi) =
             trans (Held.named H₁ (proj₁ (proj₁ (run-row∈ rσ (∈-++⁺ˡ (back (∈-++⁺ʳ u (there fi))))))))
               (trans (cong (λ i′ → nm (i′ ∙ [])) (sandwich {x₀} {f} {r} (run-in-order u rσu (∈-++⁺ˡ fi))
                 (run-before (rs₀ ++ rs₁) rσ′ (∈-++⁺ˡ (back (∈-++⁺ʳ u (there fi))))) ir)) (sym nx₀))
 
-          bg : ∀ {m} → instEmit (mark begin) m ∈ values v′ → m ≡ n
+          bg : ∀ {m} → begin ∈ values v′ → m ≡ n
           bg i = bg-at (values-∈ v′ i)
 
   -- AN OUTER BEGIN OF AN INSTANT AT A CUT, AND A ROW OF IT PAST: the
   -- outer's count at the cut names the instant, every begin past the first
   -- lying inside it, and holds a route of it if the begin is kept there.
   begun-at : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ∀ {x₀ n}
-           → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n
+           → (x₀ , out begin) ∈ rs₀ → nameOf r ≡ n
            → (proj₂ (cnt rs₀) ≡ 0 → (x₀ , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀ → ⊥)
            → Σ ℕ λ k → cnt rs₀ ≡ (n , suc k)
-  begun-at {rs₀} rσ {x₀} {n} xi nq kept = count-open (cnt rs₀) nm₀ λ z → kept z (subst (λ n′ → (x₀ , out (instEmit (mark begin) n′)) ∈ rs₀) (sym nm₀) xi)
+  begun-at {rs₀} rσ {x₀} {n} xi nq kept = count-open (cnt rs₀) nm₀ λ z → kept z (subst (λ n′ → (x₀ , out begin) ∈ rs₀) (sym nm₀) xi)
     where
       nm₀ : proj₁ (cnt rs₀) ≡ n
       nm₀ = begin-named rσ xi nq
@@ -401,7 +401,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- …kept there by the outer, outside the exempt instants: a dead route
   -- keeps the value from opening.
   begun : ∀ {rs₀ rs₁ r e} → Met σ₁ (rs₀ ++ rs₁ ++ [ (r , e) ]) → ORow e → ∀ {x₀ n}
-        → (x₀ , out (instEmit (mark begin) n)) ∈ rs₀ → nameOf r ≡ n → ¬ ExI cs′ r
+        → (x₀ , out begin) ∈ rs₀ → nameOf r ≡ n → ¬ ExI cs′ r
         → Σ ℕ λ k → cnt rs₀ ≡ (n , suc k)
   begun {rs₀} {rs₁} {r} rσ ov {x₀} xi nq nx =
     begun-at rσ xi nq λ z bi → outer-row-shut ov rs₀ rs₁ (subst (Met σ₁) (sym (++-assoc rs₀ rs₁ _)) rσ) z bi
@@ -413,7 +413,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- one it had stopped would shut it.
   kept-past : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
             → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
-            → ∀ {u} → u ∈ rx₀ → (leb : LaneEmit Q u (instEmit (mark begin) n))
+            → ∀ {u} → u ∈ rx₀ → (leb : LaneEmit Q u begin)
             → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
                 → (proj₁ (proj₂ leb) , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥)
             → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
@@ -430,7 +430,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       open Named rx₀ mw Z bz Q using (name-at)
 
       leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
-      leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
+      leZ = subst (λ m → LaneEmit Q u begin) (sym nq) leb
 
       nm₀ : proj₁ c₀ ≡ nameOf Z
       nm₀ = name-at oc₀ [] (++-identityʳ rx₀) (u , ui , leZ)
@@ -453,14 +453,14 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       nz z = ext oc₀ r₁ λ (c₁ , oc₁ , ws , eq) →
         shut (lane-rows oc₀) ws (subst (Met (RV.Lane op Q a′)) (cong (_++ [ (y , out x) ]) eq) (own-snoc (rx₀ ++ r₁) mt xo oc₁ ley))
           (trans (cong proj₂ (cnt-lane oc₀)) z)
-          (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
+          (subst (λ m → (yb , out begin) ∈ lane-rows oc₀) (sym (trans (cong proj₁ (cnt-lane oc₀)) (trans nm₀ nq)))
             (in-rows′ oc₀ ui leb))
 
   -- SO DID ONE NEVER SHUTTING ANY ROUTE OF THE ROW'S INSTANT BEFORE THE
   -- ROW: the begin is of the row's instant (`Named.begin-in`).
   kept-at : ∀ rx₀ r₁ {y x r₂} → Met M ((rx₀ ++ r₁) ++ (y ⊕ [ sub LS.J ] , out (Ln x)) ∷ r₂) → ∀ {n} → nameOf (y ⊕ [ sub LS.J ]) ≡ n
           → ∀ {Q a′} (xo : RO Q (out a′)) (l : RV.Lane op Q a′ y (out x))
-          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u (instEmit (mark begin) n)
+          → ∀ {u} → u ∈ rx₀ → LaneEmit Q u begin
           → (∀ rs₁ rs₂ → Met (RV.Lane op Q a′) ((rs₁ ++ rs₂) ++ [ (y , out x) ]) → proj₂ (cnt rs₁) ≡ 0
               → ∀ {q′} → (q′ , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → rootOf y ≡ rootOf q′ → ⊥)
           → ∀ {c₀} → OC Q rx₀ c₀ → AC.Live [] rx₀ Q × proj₁ c₀ ≡ n × ¬ proj₂ c₀ ≡ 0
@@ -478,7 +478,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       open Named rx₀ mw Z bz Q using (begin-in)
 
       leZ : LaneEmit Q u (instEmit (mark begin) (nameOf Z))
-      leZ = subst (λ m → LaneEmit Q u (instEmit (mark begin) m)) (sym nq) leb
+      leZ = subst (λ m → LaneEmit Q u begin) (sym nq) leb
 
       iq : rootOf y ≡ rootOf yb
       iq = cong (_∙ []) (trans (sym (instant-⊕ y [ sub LS.J ])) (trans (sym (begin-in ui leZ)) (instant-⊕ yb [ sub LS.J ])))
@@ -499,7 +499,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
 
   -- A binder row nothing reads: a mark, or a silent row.
   data Quiet {X : Set} : Ev (IE X) → Set where
-    q-mark : ∀ {r mk n} → Quiet (out (r , just (instEmit (mark mk) n)))
+    q-mark : ∀ {r mk n} → Quiet (out (r , just begin))
     q-skip : Quiet skip
     q-pin  : ∀ {r} → Quiet (pin r)
 
@@ -513,7 +513,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   shuts-begun {y = y} xo l sv ns nx κ = lane-reach xo l tt λ (rs , run) →
     let (_ , eq) = lane-covered xo run rs [] refl l (shuts-carried sv) (λ (_ , r) → ns r)
                      (λ e′ → nx (exI-at {y = y ⊕ [ sub LS.J ]} {y} (instant-⊕ y [ sub LS.J ]) (pastI (pastI (pastI (pastI (pastI (ex-exI e′))))))))
-    in [ (λ (w , i) → let i′ = subst (λ n → (w , out (instEmit (mark begin) n)) ∈ rs) (cong proj₁ eq) i
+    in [ (λ (w , i) → let i′ = subst (λ n → (w , out begin) ∈ rs) (cong proj₁ eq) i
                      in κ (w , proj₁ (run-row∈ run (∈-++⁺ˡ i′)) , run-before rs run i′))
        , (λ { (_ , _ , ()) }) ]′ (cnt-begin r₀ rs (cong proj₂ eq))
 
@@ -549,7 +549,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       in end-opened J wt (λ x → ex-cs′ (pastI x)) nx aE (trans (cong instant eq) (instant-⊕ yE zs)) iE λ oE →
          lane-first xo l lw nxw J wt oE (trans (sym iyw) iyE) iE λ (w′ , lw′ , w′w , w′E , _) →
            κ ( w′
-             , subst (λ n → RV.Lane op Q a′ w′ (out (instEmit (mark begin) n))) (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) lw′
+             , subst (λ n → RV.Lane op Q a′ w′ (out begin)) (sym (nameOf-rl {y ⊕ [ sub LS.J ]} {y} ([ sub LS.J ] , refl))) lw′
              , ≼-≺-≺ {w′} {w} {y} w′w wy
              , past-sub {w′} {w′ ⊕ [ sub LS.J ]} {yE} ([ sub LS.J ] , refl) (≺→≼ {w′} {yE} w′E) (lane-off xo lw′ J aE))
     where
@@ -578,7 +578,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
         let wr = OS.mono σw σr (≼-≺-≺ {w} {w₁} {r} ww₁ w₁r) in
         outer-shown σw (mq′ mr) (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]
-            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₁)
+            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin)))) ∈ rx₁)
                 (sym (nameOf-rl {r ⊕ [ sub OS.J ]} {r} ([ sub OS.J ] , refl)))
                 (in-prefix rx₁ mx (run-has (InvAt.func I-M) mx (shown-at (toM mo) (pn refl)) tt tt (≺→≼ {w ⊕ [ sub OS.J ]} {r ⊕ [ sub OS.J ]} wr) (∈-++⁺ʳ rx₁ (here refl))) wr)
             , past-sub {w} {w ⊕ [ sub OS.J ]} {yE} ([ sub OS.J ] , refl) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
@@ -603,8 +603,8 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- END: the outer's end under the mark (`CatDone.done-under`) follows a
   -- begin of its instant, and the outer's rows lie before the mark
   -- (`CatDone.before-done`).
-  close-begun-inst : ∀ rx₁ {c₂ w′ n′ rx₂} → Met M (rx₁ ++ (c₂ ⊕ [ sub w′ ] , out (just (inj₁ (closeB , instEmit (mark outerDone) n′)))) ∷ rx₂)
-                   → σ₂ c₂ (out (instEmit (mark outerDone) n′)) → ¬ ExI cs′ (c₂ ⊕ [ sub w′ ])
+  close-begun-inst : ∀ rx₁ {c₂ w′ n′ rx₂} → Met M (rx₁ ++ (c₂ ⊕ [ sub w′ ] , out (just (inj₁ (closeB , begin)))) ∷ rx₂)
+                   → σ₂ c₂ (out begin) → ¬ ExI cs′ (c₂ ⊕ [ sub w′ ])
                    → ∀ {X} (J : X ∈ Γ) {t e l′} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l′)
                    → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant c₂ ≡ instant yE → instant yE ≡ cascade t e l′
                    → ¬ ¬ Σ Pos λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) (nameOf (c₂ ⊕ [ sub w′ ])))))) ∈ rx₁ × w ≺ yE
@@ -621,16 +621,16 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
         let wZ = CD.before-done σw (proj₁ σc) (_ , refl) OS.J w′ in
         outer-shown σw (mq′ mz) (≺→≼ {w ⊕ [ sub OS.J ]} {c₂ ⊕ [ sub w′ ]} wZ) λ (_ , _ , mo , _ , _ , pn) →
           κ ( w ⊕ [ sub OS.J ]
-            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₁) nyZ
+            , subst (λ n → (w ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin)))) ∈ rx₁) nyZ
                 (in-prefix rx₁ mx (run-has (InvAt.func I-M) mx (shown-at (toM mo) (pn refl)) tt tt (≺→≼ {w ⊕ [ sub OS.J ]} {c₂ ⊕ [ sub w′ ]} wZ) (∈-++⁺ʳ rx₁ (here refl))) wZ)
             , past-sub {w} {w ⊕ [ sub OS.J ]} {yE} ([ sub OS.J ] , refl) (≺→≼ {w} {yE} wE) (off-σ₁ σw J aE))
     where
-      mz : M (c₂ ⊕ [ sub w′ ]) (out (just (inj₁ (closeB , instEmit (mark outerDone) n′))))
+      mz : M (c₂ ⊕ [ sub w′ ]) (out (just (inj₁ (closeB , begin))))
       mz = proj₁ (run-row∈ mx (∈-++⁺ʳ rx₁ (here refl)))
 
   -- An outer begin the source met is one of the outer's own rows.
-  begin-proj : ∀ {rx rs n} → BProj outerB (opening {A} {B}) OS.J rx rs → Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx)
-             → Σ Pos λ x₀ → (x₀ , out (instEmit (mark begin) n)) ∈ rs
+  begin-proj : ∀ {rx rs n} → BProj outerB (opening {A} {B}) OS.J rx rs → Σ Pos (λ w → (w , out (just (inj₁ (outerB , begin)))) ∈ rx)
+             → Σ Pos λ x₀ → (x₀ , out begin) ∈ rs
   begin-proj pr (w , wi) with bproj-in pr wi
   ... | y₀ , x₀ , _ , eq , x₀i with open-begin {A} {B} (sym eq)
   ...   | refl = y₀ , x₀i
@@ -663,7 +663,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   -- there from the prefix's only by a begin of it.
   outer-across : ∀ rx₀ r₁ {r₂ r v} → Met M (rx₀ ++ r₁ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ r₂)
                → Shuts v → σ₁ r (out v) → ∀ {n} → nameOf r ≡ n → ¬ ExI cs′ r
-               → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀)
+               → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , begin)))) ∈ rx₀)
                → Σ _ λ rs₀ → BProj outerB (opening {A} {B}) OS.J rx₀ rs₀ × Σ ℕ λ k → cnt rs₀ ≡ (nameOf r , suc k)
   outer-across rx₀ r₁ {r₂} {r} {v} mx sv σr nq nx ob =
     let (rs₀ , pr₀ , rs₁ , rσ) = outer-cut rx₀ r₁ mx σr
@@ -672,8 +672,8 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
 
   -- An outer completion the source met is the outer's own.
   opaque
-    done-row : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (just (inj₁ (outerB , instEmit (mark completed) n)))) ∈ rx
-             → Σ Pos λ c → σ₁ c (out (instEmit (mark completed) n)) × k ≡ c ⊕ [ sub OS.J ]
+    done-row : ∀ {rx} → Met M rx → ∀ {k n} → (k , out (just (inj₁ (outerB , begin)))) ∈ rx
+             → Σ Pos λ c → σ₁ c (out begin) × k ≡ c ⊕ [ sub OS.J ]
     done-row {rx} mt i =
       let (rs , pr , run , _) = OS.run′ (subst (λ d → Run (enter d P) nothing rx) (src-op tk env′ m) mt)
           (c′ , x , k≡ , j , hx) = bproj-memʰ pr i
@@ -685,7 +685,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
   outer-kept : ∀ rx₀ r₁′ {r₂′ r v} → Met M (rx₀ ++ r₁′ ++ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , opening {A} {B} v)))) ∷ r₂′)
                  → ∀ {n} → Dry (St rx₀) n
                  → Shuts v → σ₁ r (out v) → nameOf (r ⊕ [ sub OS.J ]) ≡ n → ¬ ExI cs′ (r ⊕ [ sub OS.J ])
-                 → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , instEmit (mark begin) n)))) ∈ rx₀) → ⊥
+                 → ¬ ¬ Σ Pos (λ w → (w , out (just (inj₁ (outerB , begin)))) ∈ rx₀) → ⊥
   outer-kept rx₀ r₁′ {r₂′} {r} mx d sv σr nq nx ob =
     let Jr = rootOf-ext r [ sub OS.J ]
         (rs₀ , pr₀ , kk , cov) = outer-across rx₀ r₁′ mx sv σr (trans (cong nm (sym Jr)) nq) (λ e → nx (exI-root (sym Jr) e)) ob
@@ -702,7 +702,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       bz : ∀ {k′ e′} → (k′ , e′) ∈ rx₀ → k′ ≺ q
       bz i = met-before (rx₀ ++ r₁′) mx′ (∈-++⁺ˡ i)
 
-      nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , instEmit (mark outerDone) n″)))) → k′ ≺ q → instantOf k′ ≡ instantOf q → ⊥
+      nod : ∀ {k′ n″} → M k′ (out (just (inj₁ (closeB , begin″)))) → k′ ≺ q → instantOf k′ ≡ instantOf q → ⊥
       nod {k′} mk kq _ = ≺-absurd {k′} {q} kq (outer-before-done (proj₁ (run-row∈ mx′ (∈-++⁺ʳ (rx₀ ++ r₁′) (here refl)))) mk)
 
       0≢suc : ∀ {j} → 0 ≡ suc j → ⊥

@@ -76,7 +76,7 @@ module ShareHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- source's own, past the source's, or at a hot's in scope.
   shared-off : ∀ {N b g} → bd n shared ρ*s uρ*s (dbd Ds) shp N b g → ¬ T (inside shp b)
   shared-off {N} {b} x ins = [ (λ own → shp-off (past own) ins) , (λ e → env-lead Ds (admits-step Ds ad₄) e here (inside-⊑ shp b ins)) ]′
-      (tree-placed false n (elab (wk ρι) s) ρ*s uρ*s Ds sp* adS (share-bd→ N x))
+      (tree-placed n (elab (wk ρι) s) ρ*s uρ*s Ds sp* adS (share-bd→ N x))
     where
       past : Placing.Own _ _ sp* _ N b _ → sp* ≺ b
       past own = world-after (Placing.Own.world own) (Placing.Own.real own)

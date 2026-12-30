@@ -40,7 +40,7 @@ open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; value; over)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.CombSent using (assoc³)
 open import denotation.Laws.Truth using (instant-⊑)
@@ -222,7 +222,7 @@ three-in s a b c (on-out (on-out (on-out at-end))) = _ , there (there (there (th
 
 -- A value's step: begin, value and over under each name minted.
 rv-raw : ∀ {A : Set} (a : A) s {y ev}
-      → Merge.JoinT (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (enter (Op.cold Mint) s) y ev
+      → Merge.JoinT (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (enter (Op.cold Mint) s) y ev
       → Rendered s y
 rv-raw a s (Joining.val (x , _)) with mint-out s x
 ... | refl = _ , there (there (there (here refl))) , ⊕-assoc s [ ix 0 ] [ ix 0 ]
@@ -244,7 +244,7 @@ rv-raw a s (Joining.rpass () _ _)
 rv-raw a s (Joining.rhand () _)
 
 rv-in : ∀ {A : Set} (a : A) s {y ev}
-      → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s y ev
+      → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s y ev
       → Rendered s y
 rv-in a s (r , _) = rv-raw a s r
 
@@ -350,7 +350,7 @@ module Core {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den 
   (fm-true  : ∀ s {y e} → enter (Fm true) s y e → enter (Op.flatMap (mergeᶠ (just 1)) Fc (Op.of (true ∷ false ∷ []))) s y e)
   (fm-false : ∀ s {y e} → enter (Fm false) s y e → s ⊑ y × Ticks e)
   (r-in     : ∀ x s {y e} → enter (R x) s y e → Rendered s y)
-  (r-begin  : ∀ x s {y n} → enter (R x) s y (out (instEmit (mark begin) n)) → Late x) where
+  (r-begin  : ∀ x s {y n} → enter (R x) s y (out begin) → Late x) where
 
   S₁ S₂ : Pos → Pos
   S₁ s = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
@@ -560,7 +560,7 @@ module Core {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den 
   fresh-at : ∀ {p q₀ q w} → q ≡ (q₀ ⊕ [ ix 1 ]) ⊕ w → Fresh p (instant q₀) → Fresh p (instant q)
   fresh-at {q₀ = _ ∙ _} refl f = f
 
-  top-begin : ∀ p {q n} → Merge.JoinT R (Sc p) q (out (instEmit (mark begin) n)) → Fresh p (instant q)
+  top-begin : ∀ p {q n} → Merge.JoinT R (Sc p) q (out begin) → Fresh p (instant q)
   top-begin p (Joining.lane {q₀} {x₀} (Scan.sval ac , _) _ (l , _) _ _) with r-in x₀ (q₀ ⊕ [ ix 1 ]) l
   ... | _ , _ , eq = fresh-at eq (read-late p ac (r-begin x₀ (q₀ ⊕ [ ix 1 ]) l))
   top-begin p (Joining.run () _)
@@ -568,7 +568,7 @@ module Core {A : Set} (Fc Fm : Bool → Den (Tag A)) (R : Bool × Tag A → Den 
   in-at : ∀ {I y} → instant y ≡ I → path y ∈ Zt → y ∈ L.map (I ∙_) Zt
   in-at {y = _ ∙ _} refl m = ∈-map⁺ (_ ∙_) m
 
-  step-few : ∀ p {q n} → Merge.JoinT R (Sc p) q (out (instEmit (mark begin) n))
+  step-few : ∀ p {q n} → Merge.JoinT R (Sc p) q (out begin)
            → Σ (List Pos) λ ks → ∀ {y e} → Merge.JoinT R (Sc p) y e → instant y ≡ instant q → y ∈ ks
   step-few p {q} bq = L.map (instant q ∙_) Zt , go
     where
@@ -627,7 +627,7 @@ module _ {Δ : List Set} (env : DenEnv Δ) where
   render-in (just _) (false , tick)  s r       = em-in s r
   render-in (just _) (true , tick)   s r       = em-in s r
 
-  render-begin : ∀ m {A} (x : Bool × Tag A) s {y n} → enter (ev m (render x) env) s y (out (instEmit (mark begin) n)) → Late x
+  render-begin : ∀ m {A} (x : Bool × Tag A) s {y n} → enter (ev m (render x) env) s y (out begin) → Late x
   render-begin nothing  (false , val a) s (on-out () , _)
   render-begin nothing  (true , val a)  s _ = tt
   render-begin nothing  (true , cdone)  s _ = tt

@@ -24,11 +24,11 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 import quickcheck.Tabled as Tb
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.CombRows using (module EachOf)
 open import simultaneous.FedRows using (Rd; rj-to; rj-fr)
 open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.InstEmit using (instEmit; value; mark; outerDone)
+open import simultaneous.InstEmit using (value; begin; outerDone)
 open import simultaneous.LateCat using (module CatRows)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OfRows using (of-rows; oi)
@@ -136,9 +136,9 @@ module ClosedRows {A B Θ} n {ρ : ℕ → All Tb.Listed (IE A ∷ Θ)} (uρ : �
   cl-mark x = go (Cat.cat-to x)
     where
       item : ∀ {k z} → Ea.EaRow k (out z) → IsMark z
-      item (Ea.e-item {x = instEmit (value _) _} y fz) = _ , _ , refl
-      item (Ea.e-item {x = instEmit (value _) _} y (fs ()))
-      item (Ea.e-item {x = instEmit (mark _) _}  y ())
+      item (Ea.e-item {x = value _} y fz) = _ , _ , refl
+      item (Ea.e-item {x = value _} y (fs ()))
+      item (Ea.e-item {x = begin}  y ())
 
       go : ∀ {k z} → Cat.CatRow k (out z) → IsMark z
       go (Cat.k-lane y _) = item (Ea.ea-to y)

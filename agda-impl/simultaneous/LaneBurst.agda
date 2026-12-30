@@ -40,7 +40,7 @@ open import simultaneous.DenRows using (bounded-out; hot-out)
 open import simultaneous.LaneEndSched using (of-one)
 open import simultaneous.ElabUndone using (tell-back)
 open import simultaneous.SObs using (lanePart; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; laneStart; burstEnd)
+open import simultaneous.InstEmit using (begin; laneStart; burstEnd)
 open import simultaneous.LaneLayers using (under-refl; under-trans; under-≺; under-⊕)
 open import simultaneous.LaneSite using (module S; module Inv; under-≼)
 open import simultaneous.LaneInnerEnd using (inner-end)
@@ -89,7 +89,7 @@ module FirstChild {H : Pos → Set} (s : Pos) (cold : ∀ {h} → H h → s ⊑ 
 module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
 
   -- The lane part's third piece shows no `burstEnd`.
-  pc2-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark burstEnd) n)) → ⊥
+  pc2-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out begin) → ⊥
   pc2-be nothing  h h′ s (r , _) with of-one s _ r
   ... | _ , ()
   pc2-be (just _) h h′ s (r , _) with of-one s _ r
@@ -101,7 +101,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
 
   module Past (m : Maybe ℕ) (s : Pos) (oks : Ok (Hots ρ) s)
               (hb : ∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (S.H₁ ρ′ o ρ g m (laneAt s) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y
-                      (out (instEmit (mark burstEnd) n)) → ⊥)
+                      (out begin) → ⊥)
               (cold : ∀ {h} → Hots ρ h → s ⊑ h → ⊥) where
     open S ρ′ o ρ g m using (Fr; LaneD; ct-read; module Frame; module FrB)
     open S.At ρ′ o ρ g m s using (K; Kb; P; Pb; FB; h₁; h₂; FrE; SvE; MME; mm-case; burst-only)
@@ -112,27 +112,27 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
     -- The lane part's frame shows no `burstEnd`: its first piece's mark is
     -- its `laneStart`, its share holds none, its third piece's mark is its
     -- `laneDone`.
-    fr-burst : ∀ {y n} → FrE y (out (instEmit (mark burstEnd) n)) → ⊥
+    fr-burst : ∀ {y n} → FrE y (out begin) → ⊥
     fr-burst {n = n} r with bounded-out 1 (Frame.f lanePart h₁ h₂ FB) (Op.of (0 ∷ 1 ∷ 2 ∷ [])) FB r
     ... | _ , _ , _ , _ , oq , _ , (l , _) = go oq l
       where
-        ls≢ : instEmit (mark burstEnd) n ≡ marked laneStart → ⊥
+        ls≢ : begin ≡ marked laneStart → ⊥
         ls≢ ()
 
-        go : ∀ {q j s′ y} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) FB q (out j) → enter (Frame.f lanePart h₁ h₂ FB j) s′ y (out (instEmit (mark burstEnd) n)) → ⊥
+        go : ∀ {q j s′ y} → enter (Op.of (0 ∷ 1 ∷ 2 ∷ [])) FB q (out j) → enter (Frame.f lanePart h₁ h₂ FB j) s′ y (out begin) → ⊥
         go {s′ = s′} (at-out , _) l = ls≢ (LaneStart.pc0-ls ρ′ o ρ m h₁ h₂ s′ l)
         go {s′ = s′} (on-out at-out , _) l = hb (proj₁ (proj₁ (proj₂ (hot-out (LaneStart.pc1 ρ′ o ρ m lanePart h₁ h₂ s′ l)))))
         go {s′ = s′} (on-out (on-out at-out) , _) l = pc2-be m h₁ h₂ s′ l
         go (on-out (on-out (on-out ())) , _) _
 
     -- Nor does the lane part's connect, which shows what its frame did.
-    sv-burst : ∀ {y n} → SvE y (out (instEmit (mark burstEnd) n)) → ⊥
+    sv-burst : ∀ {y n} → SvE y (out begin) → ⊥
     sv-burst {y} svr =
       let (st , a₀ , _ , fa , ea) = ct-read lanePart P svr
       in fr-burst (subst (λ a → FrE y (out a)) (tell-back (proj₁ st) a₀ ea tt) fa)
 
     -- So the lane's `burstEnd` is the burst part's.
-    burst-at : ∀ {yb n} → enter LaneD s yb (out (instEmit (mark burstEnd) n)) → yb ≡ Ib
+    burst-at : ∀ {yb n} → enter LaneD s yb (out begin) → yb ≡ Ib
     burst-at (TakeWhile.pass mm _ _ , _) = mm-case mm (λ x → ⊥-elim (sv-burst (proj₁ x))) (λ x → proj₁ (burst-only (proj₁ x)))
     burst-at (TakeWhile.fail _ () _ _ , _)
 
@@ -167,7 +167,7 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
     row (TakeWhile.step _ _ , _) () _
     row (TakeWhile.left _ _ _ , _) () _
 
-    burst-past-at : ∀ {y e yb n} → enter LaneD s y e → Visible e → s ⊑ y → enter LaneD s yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+    burst-past-at : ∀ {y e yb n} → enter LaneD s y e → Visible e → s ⊑ y → enter LaneD s yb (out begin) → y ≼ yb
     burst-past-at {y} r v le rb = subst (y ≼_) (sym (burst-at rb)) (row r v le)
 
   -- A LANE'S `burstEnd` LIES BY EVERYTHING IT SHOWS OR ENDS WITH UNDER ITS
@@ -175,17 +175,17 @@ module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ �
   -- row lies under the subscription.
   lane-burst : ∀ m s → Ok (Hots ρ) s
              → (∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (hot (Proper (enter (ev m empty ρ) (laneAt s ⊕ [ ix 1 ]))) ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y
-                  (out (instEmit (mark burstEnd) n)) → ⊥)
+                  (out begin) → ⊥)
              → (∀ {h} → Hots ρ h → s ⊑ h → ⊥)
              → ∀ {y e yb n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y e → Visible e → s ⊑ y
-             → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+             → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out begin) → y ≼ yb
   lane-burst m s oks hb = burst-h m s oks (h₁-eq ρ′ o ρ m (laneAt s)) hb
     where
     burst-h : ∀ m s → Ok (Hots ρ) s → ∀ {h} → h ≡ S.H₁ ρ′ o ρ g m (laneAt s)
-            → (∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out (instEmit (mark burstEnd) n)) → ⊥)
+            → (∀ {y n} → enter (ev m (Sh ρ′ o ρ lanePart) (h ∷ ρ)) ((laneAt s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) y (out begin) → ⊥)
             → (∀ {h} → Hots ρ h → s ⊑ h → ⊥)
             → ∀ {y e yb n} → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s y e → Visible e → s ⊑ y
-            → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+            → enter (ev m (laneˢ (laneSrc ρ′ o)) ρ) s yb (out begin) → y ≼ yb
     burst-h m s oks refl hb cold {y} {e} {yb} {n} r v le rb =
       Past.burst-past-at m s oks hb cold (subst (λ d → enter d s y e) (lane-eq ρ′ o ρ m) r) v le
-        (subst (λ d → enter d s yb (out (instEmit (mark burstEnd) n))) (lane-eq ρ′ o ρ m) rb)
+        (subst (λ d → enter d s yb (out begin)) (lane-eq ρ′ o ρ m) rb)

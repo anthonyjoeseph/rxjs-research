@@ -30,7 +30,7 @@ open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty
 open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; ix)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; Den; hot; Proper; DenEnv; enter; module Op; module DeferT; approx; ⟦_⟧; from)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; subscribed; valuesOf)
+open import simultaneous.InstEmit using (instEmit; value; begin; subscribed; valuesOf)
 open import simultaneous.SObs using (ext; flat; val; cdone; tick; Part; lanePart; burstPart; outerB; laneB; closeB; module Elaborate)
 open import simultaneous.DenRows using (conn-out; merge-out; hot-out; map-out′; scan-out; take-row; of-mem; each-one)
 open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
@@ -46,14 +46,14 @@ open Elaborate {C = Timeline} ending using (IE; E; Routes; elab; srcLane; laneSr
 
 -- An emit that is no subscribe.
 NoSub : ∀ {X} → IE X → Set
-NoSub y = ∀ {n} → y ≡ instEmit (mark subscribed) n → ⊥
+NoSub y = ∀ {n} → y ≡ begin → ⊥
 
 -- A program that never tells a subscribe.
 Unsub : ∀ {X} → Den (IE X) → Set
-Unsub d = ∀ p {k n} → enter d p k (out (instEmit (mark subscribed) n)) → ⊥
+Unsub d = ∀ p {k n} → enter d p k (out begin) → ⊥
 
 AUnsub : ∀ {X} → Den (IE X) → Set
-AUnsub d = ∀ p {k r n} → enter d p k (out (r , just (instEmit (mark subscribed) n))) → ⊥
+AUnsub d = ∀ p {k r n} → enter d p k (out (r , just begin)) → ⊥
 
 -- No hot a program reads tells a subscribe.
 EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → DenEnv Δ → Set₁
@@ -89,34 +89,34 @@ module S {B : Set} = Sent {B} NoSub (λ _ ()) (λ _ ()) (λ _ ()) (λ _ _ ()) (�
 NoSubIn : ∀ {B} → Maybe (Input B) → Set
 NoSubIn {B} inp = ∀ br n → inp ≡ just (inj₁ (br , instEmit {A = B} (mark subscribed) n)) → ⊥
 
-nsi-s : ∀ {B} {inp : Maybe (Input B)} → NoSubIn inp → ∀ {br m n} → inp ≡ just (inj₁ (br , instEmit (mark m) n)) → m ≡ subscribed
-      → NoSub {B} (instEmit (mark m) n)
+nsi-s : ∀ {B} {inp : Maybe (Input B)} → NoSubIn inp → ∀ {br m n} → inp ≡ just (inj₁ (br , begin)) → m ≡ subscribed
+      → NoSub {B} begin
 nsi-s h eq refl refl = h _ _ eq
 
 ------------------------------------------------------------------------
 -- Emits
 
 mapIE-ns : ∀ {A B} (f : A → B) {x} → NoSub x → NoSub (mapIE f x)
-mapIE-ns f {instEmit (value _) _} _ ()
-mapIE-ns f {instEmit (mark _) _}  h refl = h refl
+mapIE-ns f {value _} _ ()
+mapIE-ns f {begin}  h refl = h refl
 
 scanIE-ns : ∀ {A B} (f : B → A → B) (st : B × IE B) {x} → NoSub x → NoSub (proj₂ (scanIE f st x))
-scanIE-ns f (b , _) {instEmit (value _) _} _ ()
-scanIE-ns f (b , _) {instEmit (mark _) _}  h refl = h refl
+scanIE-ns f (b , _) {value _} _ ()
+scanIE-ns f (b , _) {begin}  h refl = h refl
 
 tell-ns : ∀ {A} (st : Routes × IE A) {a} → NoSub a → NoSub (proj₂ (laneStep st a))
 tell-ns (r , _) {a} h eq = h (tell-back r a eq tt)
 
 opening-ns : ∀ {A B} {x : IE A} → NoSub x → NoSub {B} (opening x)
-opening-ns {x = instEmit (value _) _} _ ()
-opening-ns {x = instEmit (mark _) _}  h refl = h refl
+opening-ns {x = value _} _ ()
+opening-ns {x = begin}  h refl = h refl
 
-closing-s : ∀ {A B} (x : IE A) {n} → instEmit (mark subscribed) n ∈ closing {A} {B} x → ⊥
-closing-s (instEmit (value _) _) (here ())
-closing-s (instEmit (value _) _) (there ())
-closing-s (instEmit (mark _) _) ()
+closing-s : ∀ {A B} (x : IE A) {n} → begin ∈ closing {A} {B} x → ⊥
+closing-s (value _) (here ())
+closing-s (value _) (there ())
+closing-s begin ()
 
-vals-s : ∀ {A} (xs : List A) {n} → instEmit (mark subscribed) n ∈ L.map (λ x → instEmit (value x) root) xs → ⊥
+vals-s : ∀ {A} (xs : List A) {n} → begin ∈ L.map (λ x → value x) xs → ⊥
 vals-s xs i with ∈-map⁻ _ i
 ... | _ , _ , ()
 
@@ -221,7 +221,7 @@ of-r : ∀ m {Γ X} {P : X → Set} (xs : List X) (env : DenEnv Γ) → (∀ {y}
 of-r nothing  xs env h p (r , _) = h (of-mem p 0 xs r)
 of-r (just _) xs env h p (r , _) = h (of-mem p 0 xs r)
 
-of-ns : ∀ m {Γ X} (xs : List (IE X)) (env : DenEnv Γ) → (∀ {n} → instEmit (mark subscribed) n ∈ xs → ⊥) → Every NoSub (ev m (of xs) env)
+of-ns : ∀ m {Γ X} (xs : List (IE X)) (env : DenEnv Γ) → (∀ {n} → begin ∈ xs → ⊥) → Every NoSub (ev m (of xs) env)
 of-ns m xs env h = of-r m xs env λ i {_} eq → h (subst (_∈ xs) eq i)
 
 empty-r : ∀ m {Γ X} {P : X → Set} (env : DenEnv Γ) → Every P (ev m empty env)
@@ -405,7 +405,7 @@ us-ᵃ : ∀ n m → m ≡ just n → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.ma
      → Every NoSub (ev m (elab ρ o) env)
 us-ᵃ n m eq ρ (cold c)             env es = cold-r m ρ c env
 us-ᵃ n m eq ρ empty                env es = empty-r m env
-us-ᵃ n m eq ρ (of xs)              env es = of-ns m (L.map (λ x → instEmit (value x) root) xs) env (vals-s xs)
+us-ᵃ n m eq ρ (of xs)              env es = of-ns m (L.map (λ x → value x) xs) env (vals-s xs)
 us-ᵃ n m eq ρ (map f s)            env es = map-e m (mapIE f) (elab ρ s) env (mapIE-ns f) (us-ᵃ n m eq ρ s env es)
 us-ᵃ n m eq ρ (scan f z s)         env es = mscan-e m (scanIE f) (z , marked begin) (elab ρ s) env (scanIE-ns f) (us-ᵃ n m eq ρ s env es)
 us-ᵃ n m eq ρ (takeWhile i keep s) env es = take-e m i (passes keep) (elab ρ s) env (us-ᵃ n m eq ρ s env es)
@@ -422,7 +422,7 @@ us-⟦⟧ : ∀ m → m ≡ nothing → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.
       → Every NoSub (ev m (elab ρ o) env)
 us-⟦⟧ m eq ρ (cold c)             env es = cold-r m ρ c env
 us-⟦⟧ m eq ρ empty                env es = empty-r m env
-us-⟦⟧ m eq ρ (of xs)              env es = of-ns m (L.map (λ x → instEmit (value x) root) xs) env (vals-s xs)
+us-⟦⟧ m eq ρ (of xs)              env es = of-ns m (L.map (λ x → value x) xs) env (vals-s xs)
 us-⟦⟧ m eq ρ (map f s)            env es = map-e m (mapIE f) (elab ρ s) env (mapIE-ns f) (us-⟦⟧ m eq ρ s env es)
 us-⟦⟧ m eq ρ (scan f z s)         env es = mscan-e m (scanIE f) (z , marked begin) (elab ρ s) env (scanIE-ns f) (us-⟦⟧ m eq ρ s env es)
 us-⟦⟧ m eq ρ (takeWhile i keep s) env es = take-e m i (passes keep) (elab ρ s) env (us-⟦⟧ m eq ρ s env es)

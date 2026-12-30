@@ -27,7 +27,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.SObs using (val; cdone; tick; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; over)
+open import simultaneous.InstEmit using (instEmit; begin; value; over)
 open import simultaneous.Routed using (nm)
 open import simultaneous.ColdFew using (f-end; RZ; Mint; rv-raw; module Core)
 import simultaneous.ColdFew as CF
@@ -43,7 +43,7 @@ open Elaborate {C = Timeline} ending using (IE; coldˢ; render; concatˢ)
 
 module Closes {A : Set} (Π : ColdParts A) (open ColdParts Π)
   (r-vo     : ∀ a s {y v} → enter (R (true , val a)) s y (out v)
-            → enter (R (true , val a)) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out (instEmit (mark over) s))) where
+            → enter (R (true , val a)) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out begin)) where
 
   open Core Fc Fm R fc-true fc-false fm-true fm-false r-in r-begin using (Acc; Sc; step-few)
   open Shape Π
@@ -56,7 +56,7 @@ module Closes {A : Set} (Π : ColdParts A) (open ColdParts Π)
     Top : EmissionSet (IE A)
     Top = Truncate (Merge.JoinT R (Sc p))
 
-    lab : ∀ x₀ {q₀ T e l n} → Acc p q₀ x₀ → ROut x₀ (q₀ ⊕ [ ix 1 ]) (B⁰ (cascade T e l)) (instEmit (mark begin) n)
+    lab : ∀ x₀ {q₀ T e l n} → Acc p q₀ x₀ → ROut x₀ (q₀ ⊕ [ ix 1 ]) (B⁰ (cascade T e l)) begin
         → (Σ ℕ λ i → l ≡ ix i) ⊎ l ≡ last
     lab (true , val a) ac vr with val-row ac
     ... | _ , _ , i , refl , _ with vr
@@ -115,12 +115,12 @@ module Closes {A : Set} (Π : ColdParts A) (open ColdParts Π)
 
 -- A value step's render sends its over.
 rv-over : ∀ {X : Set} (a : X) s {y v}
-        → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s y (out v)
-        → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (instEmit (mark begin) n ∷ instEmit (value a) n ∷ instEmit (mark over) n ∷ [])) (Op.cold Mint)) s
-            (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out (instEmit (mark over) s))
+        → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s y (out v)
+        → enter (Op.flatMap (mergeᶠ nothing) (λ n → Op.of (begin ∷ value a ∷ begin ∷ [])) (Op.cold Mint)) s
+            (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out begin)
 rv-over a s (Joining.lane x@(at-out , _) _ _ _ _ , _) =
-  Joining.lane x tt ((on-out (on-out at-out) , of-reach ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (instEmit (mark begin) s ∷ instEmit (value a) s ∷ instEmit (mark over) s ∷ [])
-      {e = out (instEmit (mark over) s)}) , ≺-ext ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) {ix 2} []) (λ ()) tt
+  Joining.lane x tt ((on-out (on-out at-out) , of-reach ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) 0 (begin ∷ value a ∷ begin ∷ [])
+      {e = out begin}) , ≺-ext ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) {ix 2} []) (λ ()) tt
   , L.map (s ⊕_) RZ , λ r _ _ → rz s (rv-raw a s r)
 rv-over a s (Joining.lane (on-out (on-skip ()) , _) _ _ _ _ , _)
 rv-over a s (Joining.run () _ , _)
@@ -128,7 +128,7 @@ rv-over a s (Joining.run () _ , _)
 module _ {Δ : List Set} (env : DenEnv Δ) where
 
   r-vos : ∀ m {A} (a : A) s {y v} → enter (ev m (render (true , val a)) env) s y (out v)
-        → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out (instEmit (mark over) s))
+        → enter (ev m (render (true , val a)) env) s (((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 2 ]) (out begin)
   r-vos nothing  a s r = rv-over a s r
   r-vos (just _) a s r = rv-over a s r
 

@@ -25,8 +25,7 @@ open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module Elaborate)
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.ScanLive using (holds-at)
@@ -126,8 +125,8 @@ onMark-kept op b completed     n s = kept refl (λ x → x)
 
 -- A branch's row keeps the live routes and the parking.
 react-kept : ∀ {B} op (o : Out B) b v → Kept (proj₁ o) (proj₁ (react op o (just (inj₁ (b , v)))))
-react-kept op o b (instEmit (value w) n) = kept refl (λ x → x)
-react-kept op o b (instEmit (mark mk) n) = onMark-kept op b mk n (proj₁ o)
+react-kept op o b (value w) = kept refl (λ x → x)
+react-kept op o b begin = onMark-kept op b mk n (proj₁ o)
 
 unpark-park : ∀ {B} n s → Parked (proj₁ (unpark {B} n s))
 unpark-park n s with anyHolds (Flat.at s) (Flat.live s) in h
@@ -156,12 +155,12 @@ init-park : ∀ {B} → Parked (proj₁ (init {B}))
 init-park = inj₁ refl
 
 -- AN UNPARK SENDS NO STOP while nothing is parked or a route is held.
-unpark-free : ∀ {B} s {n k} → Parked s → instEmit (mark stop) k ∈ proj₂ (unpark {B} n s) → ⊥
+unpark-free : ∀ {B} s {n k} → Parked s → begin ∈ proj₂ (unpark {B} n s) → ⊥
 unpark-free s p i with anyHolds (Flat.at s) (Flat.live s)
 unpark-free s p       () | true
 unpark-free s (inj₁ z) i | false = none (Flat.parked s) z i
   where
-    none : ∀ {B} {k′ n′} k → k ≡ 0 → instEmit (mark stop) k′ ∈ stops {B} k n′ → ⊥
+    none : ∀ {B} {k′ n′} k → k ≡ 0 → begin ∈ stops {B} k n′ → ⊥
     none zero refl ()
 unpark-free s (inj₂ ()) i | false
 

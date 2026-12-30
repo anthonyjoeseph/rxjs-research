@@ -26,7 +26,7 @@ open import denotation.EmissionSet using (DenEnv; enter; module Op)
 open import denotation.Laws.Cut using (capprox; capprox-is; listed-cut)
 open import denotation.Laws.Reads using (row-is)
 open import simultaneous.SObs using (Flat; isZero; module Elaborate)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed; valuesOf)
+open import simultaneous.InstEmit using (value; begin; over; stop; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed; valuesOf)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.LaneEndSched using (pairs-is)
 open import simultaneous.RowInst using (Within; under; of-in; empty-in; map-in; merge-in; bounded-in)
@@ -109,11 +109,11 @@ module _ (P : Instant → Set) where
 
 -- An emit that is no value.
 IsMark : ∀ {B : Set} → IE B → Set
-IsMark x = Σ _ λ m → Σ _ λ i → x ≡ instEmit (mark m) i
+IsMark x = Σ _ λ m → Σ _ λ i → x ≡ begin
 
 opening-mark : ∀ {A B} (x : IE A) → IsMark (opening {B = B} x)
-opening-mark (instEmit (value _) n) = _ , _ , refl
-opening-mark (instEmit (mark m) n)  = _ , _ , refl
+opening-mark (value _) = _ , _ , refl
+opening-mark begin  = _ , _ , refl
 
 -- What the scan sends for a mark, or for a hot it watches, is marks.
 module _ {B : Set} where
@@ -193,8 +193,8 @@ module _ {B : Set} where
 
   -- A value goes through as it came.
   react-val : ∀ op st b {x : IE B} → ¬ IsMark x → proj₂ (react op st (just (inj₁ (b , x)))) ≡ x ∷ []
-  react-val op st b {instEmit (value _) _} _ = refl
-  react-val op st b {instEmit (mark _) _}  n = ⊥-elim (n (_ , _ , refl))
+  react-val op st b {value _} _ = refl
+  react-val op st b {begin}  n = ⊥-elim (n (_ , _ , refl))
 
   -- A mark tells no value.
   mark-hid : ∀ {x : IE B} {a} → IsMark x → ¬ valuesOf x ≡ a ∷ []

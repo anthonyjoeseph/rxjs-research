@@ -106,9 +106,9 @@ first-cold m ρ c env cs g eh p ok fr ep x nx J w aE iy iE k with cold-rows m c 
                        (InvAt.world (inv-ev m (elab ρ (cold c)) env g p ok) x) nx (ann-hot-vis eh J (Opened.ann aE) (Opened.vis aE)) (sym iy)
 
 -- A map's begin is its source's.
-map-begin : ∀ {A B : Set} {f : A → B} {n} (e : Ev (IE A)) → out (instEmit (mark begin) n) ≡ mapEv (mapIE f) e → e ≡ out (instEmit (mark begin) n)
-map-begin (out (instEmit (mark _) _)) refl = refl
-map-begin (out (instEmit (value _) _)) ()
+map-begin : ∀ {A B : Set} {f : A → B} {n} (e : Ev (IE A)) → out begin ≡ mapEv (mapIE f) e → e ≡ out begin
+map-begin (out begin) refl = refl
+map-begin (out (value _)) ()
 map-begin skip ()
 map-begin (pin _) ()
 map-begin end ()
@@ -127,13 +127,13 @@ first-map (just n) ρ f s env cs eh bg = first-map-den f (approx n (elab ρ s) e
 -- A scan's begin is its source's, relabelled, and the source's begin
 -- before it is folded into a begin of its own.
 scan-begin-back : ∀ {A B : Set} (f : B → A → B) (st : B × IE B) (a : IE A) {n}
-                → out (instEmit (mark begin) n) ≡ mapEv proj₂ (out (scanIE f st a)) → a ≡ instEmit (mark begin) n
-scan-begin-back f st (instEmit (mark _) _) refl = refl
-scan-begin-back f st (instEmit (value _) _) ()
+                → out begin ≡ mapEv proj₂ (out (scanIE f st a)) → a ≡ begin
+scan-begin-back f st begin refl = refl
+scan-begin-back f st (value _) ()
 
 scan-begin : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) p {w n}
-           → enter d p w (out (instEmit (mark begin) n))
-           → Nl.¬ Nl.¬ enter (Op.map proj₂ (Op.scan (scanIE f) z d)) p w (out (instEmit (mark begin) n))
+           → enter d p w (out begin)
+           → Nl.¬ Nl.¬ enter (Op.map proj₂ (Op.scan (scanIE f) z d)) p w (out begin)
 scan-begin f z d p sw k =
   fold (scanIE f) z (enter d p) (entered-few d p tt sw) sw λ (_ , ac) →
     k (MapRun.lift proj₂ (Op.scan (scanIE f) z d) p (ScanRun.toSc (scanIE f) z d p (Scan.sval ac)))
@@ -211,10 +211,10 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   (fwd : ∀ {k e} → t k e → Nl.¬ Nl.¬ Σ (Ev (IE B)) λ e′ → t′ k e′ × (Visible e → Visible e′))
   (back : ∀ {rs′} → Met t′ rs′ → Σ _ λ rs → Met t rs × Rows≈ {A} {B} rs′ rs) where
 
-  ev-begin : ∀ {e′ n} → EvSame {A} {B} e′ (out (instEmit (mark begin) n)) → e′ ≡ out (instEmit (mark begin) n)
-  ev-begin (ev-out (same-mark f)) = cong (λ k → out (instEmit (mark begin) k)) (f refl)
+  ev-begin : ∀ {e′ n} → EvSame {A} {B} e′ (out begin) → e′ ≡ out begin
+  ev-begin (ev-out (same-mark f)) = cong (λ k → out begin) (f refl)
 
-  lift : ∀ {y n} → t y (out (instEmit (mark begin) n)) → Nl.¬ Nl.¬ t′ y (out (instEmit (mark begin) n))
+  lift : ∀ {y n} → t y (out begin) → Nl.¬ Nl.¬ t′ y (out begin)
   lift b no = fwd b λ (e′ , x′ , vv) → let (e , x , se) = row x′ (vv tt) in
     no (subst (t′ _) (ev-begin (subst (EvSame {A} {B} e′) (fu x b) se)) x′)
 
@@ -229,8 +229,8 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   ≈-++ (_ ∷ a) (s ∷ eq) with ≈-++ a eq
   ... | r₁ , r₂ , refl , e₁ , e₂ = _ ∷ r₁ , r₂ , refl , s ∷ e₁ , e₂
 
-  begin-≈ : ∀ {a r q n} → Rows≈ {A} {B} a r → (q , out (instEmit (mark begin) n)) ∈ a → (q , out (instEmit (mark begin) n)) ∈ r
-  begin-≈ (ev-out (same-mark f) ∷ _) (here refl) = here (cong (λ k → (_ , out (instEmit (mark begin) k))) (f refl))
+  begin-≈ : ∀ {a r q n} → Rows≈ {A} {B} a r → (q , out begin) ∈ a → (q , out begin) ∈ r
+  begin-≈ (ev-out (same-mark f) ∷ _) (here refl) = here (cong (λ k → (_ , out begin)) (f refl))
   begin-≈ (_ ∷ eq)                   (there m)   = there (begin-≈ eq m)
 
   keep : ∀ {y e yb} → t y e → KeptTo t yb y e → ∀ {e′} → KeptTo t′ yb y e′
@@ -240,7 +240,7 @@ module OwnSame {A B : Set} {t : EmissionSet (IE A)} {t′ : EmissionSet (IE B)}
   ...     | r₁ , r₂ , refl , e₁ , _ =
     k r₁ r₂ (subst (λ z → Met t ((r₁ ++ r₂) ++ [ (_ , z) ])) (fu (proj₁ (run-row∈ mt₀ (∈-++⁺ʳ (r₁ ++ r₂) (here refl)))) x) mt₀)
       (trans (cong proj₂ (sym (cnt-same e₁))) zc)
-      (begin-≈ e₁ (subst (λ n → (_ , out (instEmit (mark begin) n)) ∈ rs₁) (cong proj₁ (cnt-same e₁)) bi))
+      (begin-≈ e₁ (subst (λ n → (_ , out begin) ∈ rs₁) (cong proj₁ (cnt-same e₁)) bi))
 
   own : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {p} → Own eh t p → Own eh t′ p
   own eh ow Js E w lt hy ry lv′ x′ nx κ =
@@ -306,8 +306,8 @@ own-held-scan-den f z d eh inv ow p ok fr ep = OwnSame.own-h (InvAt.func (inv p 
 -- under the first failing value follows what that value follows; the
 -- source's runs are the take's, cut under the failing value, which the
 -- count does not read.
-cnt-val : ∀ {A : Set} rs {q} {b : A} {n} → cnt (rs ++ [ (q , out (instEmit (value b) n)) ]) ≡ cnt rs
-cnt-val rs {q} {b} {n} = trans (cong (L.foldl count r₀) (values-++ rs [ (q , out (instEmit (value b) n)) ])) (foldl-++ count r₀ (values rs) _)
+cnt-val : ∀ {A : Set} rs {q} {b : A} {n} → cnt (rs ++ [ (q , out (value b)) ]) ≡ cnt rs
+cnt-val rs {q} {b} {n} = trans (cong (L.foldl count r₀) (values-++ rs [ (q , out (value b)) ])) (foldl-++ count r₀ (values rs) _)
 
 snoc-split : ∀ {X : Set} (xs ys : List X) {zs v} → xs ++ ys ≡ zs ++ [ v ] → (Σ (List X) λ ys′ → xs ++ ys′ ≡ zs) ⊎ xs ≡ zs ++ [ v ]
 snoc-split []       ys {zs}     eq = inj₁ (zs , refl)
@@ -322,7 +322,7 @@ snoc-split (x ∷ xs) ys {z ∷ zs} eq with ∷-injective eq
 pre-keep : ∀ {A : Set} {t : EmissionSet (IE A)} {f a yb} rs₀ {q b n}
          → KeptTo t yb f a
          → Met t (rs₀ ++ [ (f , a) ])
-         → ∀ rs₁ rs₂ tl′ → rs₁ ++ rs₂ ≡ rs₀ ++ tl′ → (tl′ ≡ [] ⊎ tl′ ≡ [ (q , out (instEmit (value b) n)) ])
+         → ∀ rs₁ rs₂ tl′ → rs₁ ++ rs₂ ≡ rs₀ ++ tl′ → (tl′ ≡ [] ⊎ tl′ ≡ [ (q , out (value b)) ])
          → proj₂ (cnt rs₁) ≡ 0 → (yb , out (instEmit (mark begin) (proj₁ (cnt rs₁)))) ∈ rs₁ → ⊥
 pre-keep {t = t} {f} {a} rs₀ k mt rs₁ rs₂ _ eq (inj₁ refl) zc bi =
   k rs₁ rs₂ (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (trans eq (++-identityʳ rs₀))) mt) zc bi
@@ -332,7 +332,7 @@ pre-keep {t = t} {f} {a} {yb} rs₀ {q} {b} {n} k mt rs₁ rs₂ _ eq (inj₂ re
   k rs₀ [] (subst (λ z → Met t (z ++ [ (f , a) ])) (sym (++-identityʳ rs₀)) mt) (trans (cong proj₂ (sym (cnt-val rs₀))) zc) mem
   where
     mem : (yb , out (instEmit (mark begin) (proj₁ (cnt rs₀)))) ∈ rs₀
-    mem with ∈-++⁻ rs₀ (subst (λ m → (yb , out (instEmit (mark begin) m)) ∈ (rs₀ ++ [ (q , out (instEmit (value b) n)) ])) (cong proj₁ (cnt-val rs₀)) bi)
+    mem with ∈-++⁻ rs₀ (subst (λ m → (yb , out begin) ∈ (rs₀ ++ [ (q , out (value b)) ])) (cong proj₁ (cnt-val rs₀)) bi)
     ... | inj₁ m       = m
     ... | inj₂ (here ())
     ... | inj₂ (there ())
@@ -375,14 +375,14 @@ take-row {A} incl kp d inv p ok top {e₁} h xs own {y} {e} hy ry lv x nx κ =
 
     go : Kind y e → ⊥
     go (kept xs nF _) = own hy ry lv xs nx λ (yb , b , yby , ybh , k) → κ (yb , below nF b yby , yby , ybh , keep-kept xs k)
-    go (made {a = instEmit (mark _) _} _ () _ _)
-    go (made {f} {instEmit (value v) n} xf nk nF (l , refl , m)) =
+    go (made {a = begin} _ () _ _)
+    go (made {f} {value v} xf nk nF (l , refl , m)) =
       own (sub-up top f hy (λ eq → plain-sub (plain m) (sym eq))) (trans (sym (rootOf-ext f [ l ])) ry) (lv-out s-value) xf
         (λ ex → nx (exI-ext [ l ] ex)) λ (yb , b , ybf , ybh , k) →
-            κ (yb , subst (λ nn → Tk yb (out (instEmit (mark begin) nn))) (sym (name-ext f [ l ])) (below nF b ybf)
+            κ (yb , subst (λ nn → Tk yb (out begin)) (sym (name-ext f [ l ])) (below nF b ybf)
               , ≺-trans {yb} {f} {f ⊕ [ l ]} ybf (≺-ext f []) , ybh , keep-made k)
       where
-        keep-made : ∀ {yb} → KeptTo S yb f (out (instEmit (value v) n)) → KeptTo Tk yb (f ⊕ [ l ]) e
+        keep-made : ∀ {yb} → KeptTo S yb f (out (value v)) → KeptTo Tk yb (f ⊕ [ l ]) e
         keep-made k rs₁ rs₂ mt zc bi with back c-none mt
         ... | inj₁ (run , _) = fl xf (proj₁ (run-row∈ run (∈-++⁺ʳ (rs₁ ++ rs₂) (here refl))))
         ... | inj₂ (cut {rs₀} sp r fx nk′ nF′ sh _) with first-uniq xf nk nF fx nk′ nF′

@@ -40,7 +40,7 @@ open import denotation.EmissionSet using (map-end) renaming (ended to r-ended; l
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-open import simultaneous.InstEmit using (begin; completed; instEmit; value; mark; over; outerDone; Mark; laneStart; laneDone; stop; outerOpen; outerClose; burstEnd; subscribed)
+open import simultaneous.InstEmit using (begin; completed; instEmit; value; over; outerDone; Mark; laneStart; laneDone; stop; outerOpen; outerClose; burstEnd; subscribed)
 open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (⊤; tt)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -268,7 +268,7 @@ module CombLanes (Φ : FlatCtx) where
 
   LaneMark : Mark → Pos → Row → Set
   LaneMark mk q x = Σ A λ a → Σ Pos λ y → Σ Pos λ n → RO q (out a)
-    × x ≡ (y ⊕ [ sub LS.J ] , out (just (inj₁ (laneB , instEmit (mark mk) n)))) × RV.Lane op q a y (out (instEmit (mark mk) n))
+    × x ≡ (y ⊕ [ sub LS.J ] , out (just (inj₁ (laneB , begin)))) × RV.Lane op q a y (out begin)
 
   act : List Row → ℕ
   act r = Flat.active (proj₁ (past op init r))
@@ -289,7 +289,7 @@ module CombLanes (Φ : FlatCtx) where
   -- A LANE'S `laneDone` FOLLOWS ITS OWN `laneStart`, both past its
   -- subscription.
   lane-starts : ∀ {a s y kd n} → enter (fL a) s y (out (instEmit (mark (laneDone kd)) n))
-              → Σ Pos λ y₀ → Σ _ λ n₀ → enter (fL a) s y₀ (out (instEmit (mark laneStart) n₀)) × s ≺ y₀ × y₀ ≺ y
+              → Σ Pos λ y₀ → Σ _ λ n₀ → enter (fL a) s y₀ (out begin) × s ≺ y₀ × y₀ ≺ y
   lane-starts {a} {s} r =
     let (y₀ , r₀ , lt₀ , lt) = LaneStart.lane-starts _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s r in y₀ , _ , r₀ , lt₀ , lt
 
@@ -341,7 +341,7 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A LANE'S `laneDone` IN THE REAL FLATMAP FOLLOWS ITS `laneStart` THERE.
   lane-begins : ∀ {q a y kd n} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark (laneDone kd)) n)) → σ₃ y (out (instEmit (mark (laneDone kd)) n))
-              → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) × σ₃ y₀ (out (instEmit (mark laneStart) n₀)) × y₀ ≼ y
+              → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out begin) × σ₃ y₀ (out begin) × y₀ ≼ y
   lane-begins {q} {a} {y} {kd} {n} xo l σd =
     let (_ , _ , r , _ , back) = lane-at op (ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀)) fL
             (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
@@ -352,11 +352,11 @@ module CombLanes (Φ : FlatCtx) where
             (inv-ev m (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂) (λ a → inv-ev m (laneˢ (g a)) (hot σ₂ ∷ hot σ₁ ∷ env₀) g₂)
             (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) xo xo′ l l′)
     where
-      begin-at : ∀ {y₀ n₀ q′} → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → y₀ ≺ y → RV.Runs op q′ → ¬ RV.CutAt op q′ y → q ≡ q′
-               → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) × σ₃ y₀ (out (instEmit (mark laneStart) n₀)) × y₀ ≼ y
+      begin-at : ∀ {y₀ n₀ q′} → RV.Lane op q a y₀ (out begin) → y₀ ≺ y → RV.Runs op q′ → ¬ RV.CutAt op q′ y → q ≡ q′
+               → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out begin) × σ₃ y₀ (out begin) × y₀ ≼ y
       begin-at {y₀} {n₀} L₀ lt rn nc refl = y₀ , n₀ , L₀
                      , (R-from (join-in op fL RO xo rn L₀ (λ c → nc (cutat-up op fL RO {q} {y₀} {y} lt c)) tt
-                                , reach-down {q = y} {w = y₀} {e = out (instEmit (mark (laneDone kd)) n)} {e₁ = out (instEmit (mark laneStart) n₀)} (proj₂ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) (proj₁ σd))) lt tt)
+                                , reach-down {q = y} {w = y₀} {e = out (instEmit (mark (laneDone kd)) n)} {e₁ = out begin} (proj₂ (real-to m op (λ a → laneˢ (g a)) (each valuesOf (connected (there (here refl)))) (hot σ₂ ∷ hot σ₁ ∷ env₀) (p₀₀ ⊕ [ ix 1 ]) (proj₁ σd))) lt tt)
                        , λ {c} ce → ≺→≼ {y₀} {c} (≺-≼-≺ {y₀} {y} {c} lt (proj₂ σd ce)))
                      , ≺→≼ {y₀} {y} lt
 
@@ -370,9 +370,9 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A MARK THE SCAN MEETS, NO ROUTE AND NO BRACKET, IS A LANE'S ROW, one
   -- `sub J` below it.
-  lane-row : ∀ {rx} → Met M rx → ∀ {k b mk n} → (k , out (just (inj₁ (b , instEmit (mark mk) n)))) ∈ rx
+  lane-row : ∀ {rx} → Met M rx → ∀ {k b mk n} → (k , out (just (inj₁ (b , begin)))) ∈ rx
            → (Routing mk → ⊥) → (mk ≡ outerOpen → ⊥) → (mk ≡ outerClose → ⊥) → (mk ≡ outerDone → ⊥)
-           → Σ Pos λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out (instEmit (mark mk) n))
+           → Σ Pos λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out begin)
   lane-row mt {b = laneB} i _ _ _ _ = lane-row-lane mt i
   lane-row mt {b = outerB} i nr nop _ _ with outer-sent (proj₁ (run-row∈ mt i))
   ... | _ , _ , x , ox , o≡ , _ with open-mark o≡ nop
@@ -381,8 +381,8 @@ module CombLanes (Φ : FlatCtx) where
   ... | _ , _ , cx , _ = ⊥-elim (closing-mark (close-marks cx) nc nd)
 
   -- A LANE MARK THE SCAN MEETS IS A LANE'S ROW.
-  lane-mark : ∀ {rx} → Met M rx → ∀ {k b mk n} → (k , out (just (inj₁ (b , instEmit (mark mk) n)))) ∈ rx → mk ≡ laneStart ⊎ Σ ℕ (λ kd → mk ≡ laneDone kd)
-            → Σ Pos λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out (instEmit (mark mk) n))
+  lane-mark : ∀ {rx} → Met M rx → ∀ {k b mk n} → (k , out (just (inj₁ (b , begin)))) ∈ rx → mk ≡ laneStart ⊎ Σ ℕ (λ kd → mk ≡ laneDone kd)
+            → Σ Pos λ y → k ≡ y ⊕ [ sub LS.J ] × b ≡ laneB × σ₃ y (out begin)
   lane-mark mt i mk = lane-row mt i (lane-routing mk) (λ { refl → [ (λ ()) , (λ { (_ , ()) }) ]′ mk })
     (λ { refl → [ (λ ()) , (λ { (_ , ()) }) ]′ mk }) (λ { refl → [ (λ ()) , (λ { (_ , ()) }) ]′ mk })
 
@@ -400,7 +400,7 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A VALUE OF THE REAL FLATMAP'S OUTER IS AN OUTER VALUE'S, at `ro-at`.
   opaque
-    ro-row : ∀ {q a} → RO q (out a) → Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × q ≡ ro-at r
+    ro-row : ∀ {q a} → RO q (out a) → Σ Pos λ r → Σ _ λ n → σ₁ r (out (value a)) × q ≡ ro-at r
     ro-row = each-row m σ₂ σ₁ env₀ (p₀₀ ⊕ [ ix 1 ])
 
   private
@@ -422,7 +422,7 @@ module CombLanes (Φ : FlatCtx) where
   -- AND THE REAL FLATMAP'S VALUE OF IT: the lane reaches inside another
   -- value's outer row only by joining it past its own subscription, so past
   -- that value, and its own value's row lies before its subscription.
-  lane-in : ∀ {o₁ x r n a y b} → σ₁ o₁ (out x) → σ₁ r (out (instEmit (value a) n)) → RO (ro-at r) (out a)
+  lane-in : ∀ {o₁ x r n a y b} → σ₁ o₁ (out x) → σ₁ r (out (value a)) → RO (ro-at r) (out a)
           → LaneOf fL (ro-at r) a y (out b) → (o₁ ⊕ [ sub OS.J ]) ≼ y → y ≼ ro-at o₁ → ⊥
   lane-in {o₁} {x} {r} {n} {a} {y} {b} r₁ σr xo (ly , sy) jy yr =
     ≺-irrefl {y} (≼-≺-≺ {y} {ro-at o₁} {y} yr (beyond (under-hot {H = Hots (hot σ₂ ∷ hot σ₁ ∷ env₀)} {s = S} {q = Qo} {y = o₁} QS
@@ -543,11 +543,11 @@ module CombLanes (Φ : FlatCtx) where
     ...         | inj₂ eq′ = ⊥-elim (lane-lead l ([ l₂ ] , eq′))
 
   -- NO LANE OF THE REAL FLATMAP SHOWS AN `outerOpen`.
-  σ₃-open : ∀ {y n} → σ₃ y (out (instEmit (mark outerOpen) n)) → ⊥
+  σ₃-open : ∀ {y n} → σ₃ y (out begin) → ⊥
   σ₃-open = Fit.fine lane-fit
 
   -- THE REAL FLATMAP'S OUTER HOLDS EACH OF THE OUTER'S VALUES, at `ro-at`.
-  ro-of : ∀ {o₁ a n} → σ₁ o₁ (out (instEmit (value a) n)) → RO (ro-at o₁) (out a)
+  ro-of : ∀ {o₁ a n} → σ₁ o₁ (out (value a)) → RO (ro-at o₁) (out a)
   ro-of {o₁} {a} σo = subst (λ z → RO z (out a)) (trans (⊕-assoc (o₁ ⊕ [ sub q₀ ]) [ ix 1 ] [ ix 0 ]) (⊕-assoc o₁ [ sub q₀ ] (ix 1 ∷ ix 0 ∷ [])))
                         (each-at m σ₂ σ₁ env₀ L₁ q₀ σo (q₀≺σ₁ σo) (few-out σo) refl)
     where
@@ -570,8 +570,8 @@ module CombLanes (Φ : FlatCtx) where
   -- THE ROWS THAT QUEUE A LANE: an outer value's `outerOpen`, where the
   -- source shows the outer's row, owned by the real flatMap's value of it.
   OpenMark : Pos → Row → Set
-  OpenMark q x = Σ A λ a → Σ Pos λ r → Σ Pos λ n → σ₁ r (out (instEmit (value a) n)) × q ≡ ro-at r
-    × x ≡ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , instEmit (mark outerOpen) n))))
+  OpenMark q x = Σ A λ a → Σ Pos λ r → Σ Pos λ n → σ₁ r (out (value a)) × q ≡ ro-at r
+    × x ≡ (r ⊕ [ sub OS.J ] , out (just (inj₁ (outerB , begin))))
 
   que : List Row → ℕ
   que r = Flat.queue (proj₁ (past op init r))
@@ -640,20 +640,20 @@ module CombLanes (Φ : FlatCtx) where
   upto-past xs {x} {(k , e) ∷ ys}    U = k , upto-at U (xs ++ [ x ]) ys (sym (++-assoc xs [ x ] ((k , e) ∷ ys)))
 
   -- AN OUTER VALUE BEFORE WHERE THE SCAN STANDS HAS ITS `outerOpen` MET.
-  met-open-at : ∀ r₁ {z} → Upto r₁ z → ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
+  met-open-at : ∀ r₁ {z} → Upto r₁ z → ∀ {r a n} → σ₁ r (out (value a))
               → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ Any (OpenMark (ro-at r)) r₁
   met-open-at r₁ U {r} {a} {n} σr jz κ =
     Upto.shows-o U σr jz λ mo → κ (any-map (λ { refl → a , r , n , σr , refl , refl }) (Upto.catch U mo tt jz))
 
   -- AN OUTER VALUE BEFORE A ROW THE SCAN MEETS HAS ITS `outerOpen` MET
   -- BEFORE IT.
-  met-open : ∀ r₁ {z v r₂} → Met M (r₁ ++ (z , out v) ∷ r₂) → ∀ {r a n} → σ₁ r (out (instEmit (value a) n))
+  met-open : ∀ r₁ {z v r₂} → Met M (r₁ ++ (z , out v) ∷ r₂) → ∀ {r a n} → σ₁ r (out (value a))
            → (r ⊕ [ sub OS.J ]) ≺ z → ¬ ¬ Any (OpenMark (ro-at r)) r₁
   met-open r₁ mt = met-open-at r₁ (upto-row r₁ mt)
 
   -- EACH VALUE OF THE REAL FLATMAP'S OUTER HAS ITS `outerOpen` MET BY THE
   -- CLOSER'S `outerDone`.
-  open-met : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
+  open-met : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , begin)))) → z₀ ≼ z
            → ∀ {q a} → RO q (out a) → ¬ ¬ Any (OpenMark q) r₁
   open-met r₁ {z} U mz₀ le xo with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
@@ -731,7 +731,7 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A LANE'S `burstEnd` CLOSES ITS SUBSCRIBE BURST.
   lane-burst-own : ∀ {q a y e yb n} (xo : RO q (out a)) (l : RV.Lane op q a y e) → Visible e → Sync (sub-at xo l) y
-                 → RV.Lane op q a yb (out (instEmit (mark burstEnd) n)) → y ≼ yb
+                 → RV.Lane op q a yb (out begin) → y ≼ yb
   lane-burst-own = LI.lane-burst op (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
   -- A LANE COUNTS WHAT ITS PROGRAM COUNTS, exempt for its own burst.
@@ -740,13 +740,13 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A LANE STARTS ONCE.
   opaque
-    start-once : ∀ {q a y y′ n n′} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark laneStart) n))
-               → RV.Lane op q a y′ (out (instEmit (mark laneStart) n′)) → y ≡ y′
+    start-once : ∀ {q a y y′ n n′} → RO q (out a) → RV.Lane op q a y (out begin)
+               → RV.Lane op q a y′ (out begin) → y ≡ y′
     start-once = LO.start-once (p₀₀ ⊕ [ ix 1 ]) (ok-step p₀₀ ok₂) fr₁ (early-inst [ ix 1 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] (early-inst [ ix 0 ] ep))))
 
   -- A lane starts at one row.
-  start-twice : ∀ {q a a′ y y′ n n′} → RO q (out a) → RV.Lane op q a y (out (instEmit (mark laneStart) n))
-              → RO q (out a′) → RV.Lane op q a′ y′ (out (instEmit (mark laneStart) n′)) → (y′ ⊕ [ sub LS.J ]) ≺ (y ⊕ [ sub LS.J ]) → ⊥
+  start-twice : ∀ {q a a′ y y′ n n′} → RO q (out a) → RV.Lane op q a y (out begin)
+              → RO q (out a′) → RV.Lane op q a′ y′ (out begin) → (y′ ⊕ [ sub LS.J ]) ≺ (y ⊕ [ sub LS.J ]) → ⊥
   start-twice {y = y} xo l xo′ l′ lt with ro-func xo xo′
   ... | refl = ≺-irrefl {y ⊕ [ sub LS.J ]} (subst (λ w → (w ⊕ [ sub LS.J ]) ≺ (y ⊕ [ sub LS.J ])) (sym (start-once xo l l′)) lt)
 
@@ -772,7 +772,7 @@ module CombLanes (Φ : FlatCtx) where
   -- WITH NO LANE QUEUED BY OR PAST THE CLOSER'S `outerDone`, EACH LANE
   -- OF A BOUNDED MERGE HAS STARTED: its value's `outerOpen` was met before
   -- the mark, and the queue rises at each and falls at each lane's start.
-  queued-started : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
+  queued-started : ∀ {k} → op ≡ mergeᶠ (just k) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , begin)))) → z₀ ≼ z
                  → que r₁ ≡ 0 → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ ¬ AC.StartIn [] r₁ q
   queued-started bd r₁ U mz₀ le q0 xo rn κ =
     open-met r₁ U mz₀ le xo λ oi →
@@ -783,11 +783,11 @@ module CombLanes (Φ : FlatCtx) where
         (λ (_ , _ , _ , _ , cb) → let (xc , _ , kc) = find cb in que-cut op xc kc) κ
 
   -- A LANE SUBSCRIBED AT `s` SHOWS ITS `laneStart` under `s`'s first step.
-  start-under : ∀ {a} s → Σ Pos λ y₀ → Σ _ λ n₀ → enter (fL a) s y₀ (out (instEmit (mark laneStart) n₀)) × LaneLayers.Under (s ⊕ [ ix 0 ]) y₀
+  start-under : ∀ {a} s → Σ Pos λ y₀ → Σ _ λ n₀ → enter (fL a) s y₀ (out begin) × LaneLayers.Under (s ⊕ [ ix 0 ]) y₀
   start-under {a} s = let (r , u) = LaneStart.lane-start-row _ (f a) (hot σ₂ ∷ hot σ₁ ∷ env₀) m s in _ , _ , r , u
 
   -- AN IMMEDIATE LANE SHOWS ITS `laneStart`, under its value.
-  lane-shows-start : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ {q a} → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) × q ⊑ y₀
+  lane-shows-start : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ {q a} → Σ Pos λ y₀ → Σ _ λ n₀ → RV.Lane op q a y₀ (out begin) × q ⊑ y₀
   lane-shows-start nb {q} {a} =
     let (_ , _ , r , u) = start-under {a} (q ⊕ [ ix 1 ])
     in _ , _ , lane-of fL RO op nb (r , LaneLayers.under-ext (q ⊕ [ ix 1 ]) u)
@@ -795,8 +795,8 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A `laneStart` the source shows before a row the scan meets is met.
   start-caught : ∀ r₁ {z} → Catch r₁ z → ∀ {q a y₀ n₀} → RO q (out a)
-               → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → (y₀ ⊕ [ sub LS.J ]) ≺ z
-               → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , instEmit (mark laneStart) n₀)))) → AC.StartIn [] r₁ q
+               → RV.Lane op q a y₀ (out begin) → (y₀ ⊕ [ sub LS.J ]) ≺ z
+               → M (y₀ ⊕ [ sub LS.J ]) (out (just (inj₁ (laneB , begin)))) → AC.StartIn [] r₁ q
   start-caught r₁ ct xo l jz mo = any-map (λ { refl → _ , _ , _ , xo , refl , l }) (ct mo tt jz)
 
   private
@@ -813,9 +813,9 @@ module CombLanes (Φ : FlatCtx) where
   -- AN IMMEDIATE LANE WHOSE `laneStart` THE LANES SHOW HAS STARTED BY OR
   -- PAST THE CLOSER'S `outerDone`: the start lies under its value, so
   -- before the mark.
-  start-via : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
+  start-via : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , begin)))) → z₀ ≼ z
             → ∀ {q a} → RO q (out a)
-            → (∀ {y₀ n₀} → RV.Lane op q a y₀ (out (instEmit (mark laneStart) n₀)) → y₀ ≺ z₀ → ¬ ¬ σ₃ y₀ (out (instEmit (mark laneStart) n₀)))
+            → (∀ {y₀ n₀} → RV.Lane op q a y₀ (out begin) → y₀ ≺ z₀ → ¬ ¬ σ₃ y₀ (out begin))
             → ¬ ¬ AC.StartIn [] r₁ q
   start-via nb r₁ {z} U mz₀ le {q} {a} xo shown with ro-row xo
   ... | r , _ , σr , refl with close-sent mz₀
@@ -835,7 +835,7 @@ module CombLanes (Φ : FlatCtx) where
   -- AN IMMEDIATE LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE
   -- CLOSER'S `outerDone`: the real flatMap, with few rows before a later
   -- instant, shows its `laneStart`.
-  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
+  start-met : (∀ k → op ≡ mergeᶠ (just k) → ⊥) → ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , begin)))) → z₀ ≼ z
             → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
             → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
   start-met nb r₁ U {z₀} mz₀ le {v} Fv zv {q} {a} xo rn nc = start-via nb r₁ U mz₀ le xo λ {y₀} {n₀} l y₀z κ →
@@ -847,7 +847,7 @@ module CombLanes (Φ : FlatCtx) where
       (proj₁ Fv , λ x f lt → proj₂ Fv (R-from (x , few-reach f)) lt) λ fJ →
     let y₀≺v : y₀ ≺ v
         y₀≺v = before-inst {y₀} {z₀} {v} y₀z zv
-        rR : R y₀ (out (instEmit (mark laneStart) n₀))
+        rR : R y₀ (out begin)
         rR = R-from (join-in op fL RO xo rn l (never-cut op fL RO nc) tt , proj₁ fJ , λ {k} x lt _ → proj₂ fJ x (≺-trans {k} {y₀} {v} lt y₀≺v))
     in κ (rR , λ {c′} rc → [ (λ le → le) , (λ lt → ⊥-elim (pin-not (InvAt.quiet I₃ rc rR lt))) ]′ (≼-or-≻ y₀ c′))
     where
@@ -856,7 +856,7 @@ module CombLanes (Φ : FlatCtx) where
 
   -- A LANE RUN AND NEVER CUT HAS STARTED BY OR PAST THE CLOSER'S
   -- `outerDone`, with no lane queued there.
-  lane-started : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , instEmit (mark outerDone) n)))) → z₀ ≼ z
+  lane-started : ∀ r₁ {z} → Upto r₁ z → ∀ {z₀ n} → M z₀ (out (just (inj₁ (closeB , begin)))) → z₀ ≼ z
                → Flat.queue (proj₁ (past op init r₁)) ≡ 0 → ∀ {v} → Few R v → instantOf z₀ ≺ⁱ instantOf v
                → ∀ {q a} → RO q (out a) → RV.Runs op q → ¬ RV.Cut op q → ¬ ¬ AC.StartIn [] r₁ q
   lane-started r₁ U mz₀ le q0 Fv zv xo rn nc with bounded? op

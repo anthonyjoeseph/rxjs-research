@@ -30,8 +30,7 @@ open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_; sub; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; outerB; isZero; module Elaborate)
 open import simultaneous.Relations using (values)
 open import simultaneous.HeldComb using (past)
@@ -157,9 +156,9 @@ at-same op b completed     n s _ = refl
 -- grants `Ov`, and no outer end is in it.
 record Good {B} (N : Pos) (In : Pos → Set) (Ov : Set) (q : Pos) (e : Ev (Maybe (Input B))) : Set where
   field
-    beg : ∀ {b n} → e ≡ out (Tg b (instEmit (mark begin) n)) → (n ≡ N → In q) × (In q → n ≡ N)
-    ov  : ∀ {b n} → In q → e ≡ out (Tg b (instEmit (mark over) n)) → Ov
-    nod : ∀ {b n} → In q → e ≡ out (Tg b (instEmit (mark outerDone) n)) → ⊥
+    beg : ∀ {b n} → e ≡ out (Tg b begin) → (n ≡ N → In q) × (In q → n ≡ N)
+    ov  : ∀ {b n} → In q → e ≡ out (Tg b begin) → Ov
+    nod : ∀ {b n} → In q → e ≡ out (Tg b begin) → ⊥
 
 -- Past a row in the instant, only rows in it.
 Conv : ∀ {B} → (Pos → Set) → List (Row B) → Set
@@ -216,9 +215,9 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
   ... | inj₂ e = off-above na (λ e′ → nn (trans (sym e) e′))
 
   -- THE OUTER'S BEGIN.
-  own-begin : ∀ {A₀ : Set} {q} n s c rest → Gd q (out (Tg {B} outerB (instEmit (mark begin) n)))
+  own-begin : ∀ {A₀ : Set} {q} n s c rest → Gd q (out (Tg {B} outerB begin))
             → (In q → ∀ {k e} → (k , e) ∈ rest → In k)
-            → Ab s c ((q , out (Tg outerB (instEmit (mark begin) n))) ∷ rest)
+            → Ab s c ((q , out (Tg outerB begin)) ∷ rest)
             → Ab (proj₁ (begun {B} outerB n s)) (count c (instEmit {A = A₀} (mark begin) n)) rest
   own-begin {A₀} {q} n s c rest G cv L with Flat.at s ≟ᵖ N
   ... | yes a with Good.beg G refl
@@ -260,9 +259,9 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
           ... | false = refl , inj₂ ≤-refl
 
   -- ANOTHER BRANCH'S BEGIN.
-  other-begin : ∀ {q} b n s c rest → (b ≡ outerB → ⊥) → Gd q (out (Tg {B} b (instEmit (mark begin) n)))
+  other-begin : ∀ {q} b n s c rest → (b ≡ outerB → ⊥) → Gd q (out (Tg {B} b begin))
               → (In q → ∀ {k e} → (k , e) ∈ rest → In k)
-              → Ab s c ((q , out (Tg b (instEmit (mark begin) n))) ∷ rest) → Ab (proj₁ (begun {B} b n s)) c rest
+              → Ab s c ((q , out (Tg b begin)) ∷ rest) → Ab (proj₁ (begun {B} b n s)) c rest
   other-begin {q} b n s c rest nb G cv L with Flat.at s ≟ᵖ N
   ... | yes a with Good.beg G refl
   ...   | (_ , nN) with nN (Above.ahead L a (here refl)) | begun-cases {B} b n s
@@ -289,9 +288,9 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
   ... | false = record { live = λ _ → inj₂ ov ; below = λ _ → a , inj₁ refl ; ahead = λ e i → Above.ahead L e (there i) }
 
   -- THE OUTER'S MARK.
-  own-mark : ∀ {A₀ : Set} {q} op m n s c rest → Gd q (out (Tg {B} outerB (instEmit (mark m) n)))
+  own-mark : ∀ {A₀ : Set} {q} op m n s c rest → Gd q (out (Tg {B} outerB begin))
            → (In q → ∀ {k e} → (k , e) ∈ rest → In k)
-           → Ab s c ((q , out (Tg outerB (instEmit (mark m) n))) ∷ rest)
+           → Ab s c ((q , out (Tg outerB begin)) ∷ rest)
            → Ab (proj₁ (onMark {B} op outerB s m n)) (count c (instEmit {A = A₀} (mark m) n)) rest
   own-mark {A₀} op begin n s c rest G cv L = own-begin {A₀} n s c rest G cv L
   own-mark op stop  n s c rest G cv L = stop-above (stopped-cases outerB n s (if Flat.spent s then 0 else Flat.outer s)) L
@@ -310,9 +309,9 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
   own-mark op completed     n s c rest G cv L = keeps-above (quiet-keeps {B} op outerB completed n s (λ ()) (λ ()) (λ ()) (λ ())) L
 
   -- ANOTHER BRANCH'S MARK.
-  other-mark : ∀ {q} op b m n s c rest → (b ≡ outerB → ⊥) → Gd q (out (Tg {B} b (instEmit (mark m) n)))
+  other-mark : ∀ {q} op b m n s c rest → (b ≡ outerB → ⊥) → Gd q (out (Tg {B} b begin))
              → (In q → ∀ {k e} → (k , e) ∈ rest → In k)
-             → Ab s c ((q , out (Tg b (instEmit (mark m) n))) ∷ rest) → Ab (proj₁ (onMark {B} op b s m n)) c rest
+             → Ab s c ((q , out (Tg b begin)) ∷ rest) → Ab (proj₁ (onMark {B} op b s m n)) c rest
   other-mark op b begin n s c rest nb G cv L = other-begin b n s c rest nb G cv L
   other-mark op b stop  n s c rest nb G cv L with stopped-cases {B} b n s (if Flat.spent s then 0 else share b s)
   ... | inj₁ k = keeps-above k L
@@ -338,16 +337,16 @@ module _ {B : Set} {N : Pos} {In : Pos → Set} {Ov : Set} where
   step-drop op o nothing c rest _ G cv L = keeps-above (keeps refl refl refl) L
   step-drop op o (just (inj₂ (j , r))) c rest _ G cv L =
     keeps-above (keeps-trans (keeps refl refl refl) (unpark-keeps root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }))) L
-  step-drop op o (just (inj₁ (b , instEmit (value _) n))) c rest _ G cv L = keeps-above (keeps refl refl refl) L
-  step-drop op o (just (inj₁ (b , instEmit (mark m) n))) c rest nl G cv L =
+  step-drop op o (just (inj₁ (b , value _))) c rest _ G cv L = keeps-above (keeps refl refl refl) L
+  step-drop op o (just (inj₁ (b , begin))) c rest nl G cv L =
     other-mark op b m n (proj₁ o) c rest (other outerB b nl) G cv L
 
   -- A row of the outer, opened.
   step-keep : ∀ {q} op (o : Out B) {A} (x : IE A) c rest → Gd q (out (Tg {B} outerB (opening x)))
             → (In q → ∀ {k e} → (k , e) ∈ rest → In k)
             → Ab (proj₁ o) c ((q , out (Tg outerB (opening x))) ∷ rest) → Ab (proj₁ (react op o (Tg outerB (opening x)))) (count c x) rest
-  step-keep op o (instEmit (value _) n) c rest G cv L = keeps-above (quiet-keeps {B} op outerB outerOpen n (proj₁ o) (λ ()) (λ ()) (λ ()) (λ ())) L
-  step-keep op o (instEmit (mark m) n)  c rest G cv L = own-mark op m n (proj₁ o) c rest G cv L
+  step-keep op o (value _) c rest G cv L = keeps-above (quiet-keeps {B} op outerB outerOpen n (proj₁ o) (λ ()) (λ ()) (λ ()) (λ ())) L
+  step-keep op o begin  c rest G cv L = own-mark op m n (proj₁ o) c rest G cv L
 
   -- THE SCAN HOLDS AT LEAST THE OUTER'S ROUTES OF THE NAME, past a run
   -- that meets nothing past its end.

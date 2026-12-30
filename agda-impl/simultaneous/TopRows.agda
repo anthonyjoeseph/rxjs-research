@@ -41,8 +41,7 @@ open import denotation.Laws.Worlds using (Hots; InvAt; InvD; W; W⁼; here; inW;
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import denotation.Laws.Truth using (instant-⊕)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (stamp₀)
 open import simultaneous.Sends using (Wrap; w-sub; w-done; plain-sort)
@@ -87,34 +86,34 @@ frame-first {k} {q} fk nq with triⁱ (instant k) (instant q)
 -- The cut
 
 -- Only the completion fails the cut.
-failing : ∀ {A} {x : IE A} → T (not (unfinished x)) → Σ Pos λ n → x ≡ instEmit (mark completed) n
-failing {x = instEmit (mark completed) n}    _ = n , refl
-failing {x = instEmit (value _) _}         ()
-failing {x = instEmit (mark begin) _}      ()
-failing {x = instEmit (mark stop) _}       ()
-failing {x = instEmit (mark over) _}       ()
-failing {x = instEmit (mark outerOpen) _}  ()
-failing {x = instEmit (mark outerClose) _} ()
-failing {x = instEmit (mark laneStart) _}  ()
+failing : ∀ {A} {x : IE A} → T (not (unfinished x)) → Σ Pos λ n → x ≡ begin
+failing {x = begin}    _ = n , refl
+failing {x = value _}         ()
+failing {x = begin}      ()
+failing {x = begin}       ()
+failing {x = begin}       ()
+failing {x = begin}  ()
+failing {x = begin} ()
+failing {x = begin}  ()
 failing {x = instEmit (mark (laneDone _)) _} ()
-failing {x = instEmit (mark burstEnd) _}   ()
-failing {x = instEmit (mark outerDone) _}  ()
-failing {x = instEmit (mark subscribed) _} ()
+failing {x = begin}   ()
+failing {x = begin}  ()
+failing {x = begin} ()
 
 -- A completion, or not.
-done? : ∀ {A} (e : Ev (IE A)) → (Σ Pos λ n → e ≡ out (instEmit (mark completed) n)) ⊎ (∀ {n} → e ≢ out (instEmit (mark completed) n))
-done? (out (instEmit (mark completed) n))    = inj₁ (n , refl)
-done? (out (instEmit (value _) _))         = inj₂ λ ()
-done? (out (instEmit (mark begin) _))      = inj₂ λ ()
-done? (out (instEmit (mark stop) _))       = inj₂ λ ()
-done? (out (instEmit (mark over) _))       = inj₂ λ ()
-done? (out (instEmit (mark outerOpen) _))  = inj₂ λ ()
-done? (out (instEmit (mark outerClose) _)) = inj₂ λ ()
-done? (out (instEmit (mark laneStart) _))  = inj₂ λ ()
+done? : ∀ {A} (e : Ev (IE A)) → (Σ Pos λ n → e ≡ out begin) ⊎ (∀ {n} → e ≢ out begin)
+done? (out begin)    = inj₁ (n , refl)
+done? (out (value _))         = inj₂ λ ()
+done? (out begin)      = inj₂ λ ()
+done? (out begin)       = inj₂ λ ()
+done? (out begin)       = inj₂ λ ()
+done? (out begin)  = inj₂ λ ()
+done? (out begin) = inj₂ λ ()
+done? (out begin)  = inj₂ λ ()
 done? (out (instEmit (mark (laneDone _)) _)) = inj₂ λ ()
-done? (out (instEmit (mark burstEnd) _))   = inj₂ λ ()
-done? (out (instEmit (mark outerDone) _))  = inj₂ λ ()
-done? (out (instEmit (mark subscribed) _)) = inj₂ λ ()
+done? (out begin)   = inj₂ λ ()
+done? (out begin)  = inj₂ λ ()
+done? (out begin) = inj₂ λ ()
 done? skip                                 = inj₂ λ ()
 done? end                                  = inj₂ λ ()
 done? (pin _)                              = inj₂ λ ()
@@ -143,8 +142,8 @@ scan-row f z s x with reach s (simulated s) []ʳ (seen-at s x tt) tt tt
 -- The top over a core
 
 module Top {A : Set} (s : Obs Timeline [] (IE A))
-           (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m)
-           (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
+           (no-wrap  : ∀ {y m n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → ¬ Wrap m)
+           (no-begin : ∀ {y n} → enter (⟦ s ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥) where
 
   D = ⟦ s ⟧ []ᵉ
   r = sb₀ ⊕ [ ix 1 ]
@@ -198,7 +197,7 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   sb-m₁ (zs , refl) = ≺-part root {ix 0} {ix 1} (ix 1 ∷ zs) (ix 1 ∷ ix 0 ∷ []) refl
 
   -- The core begins no instant in the frame.
-  begin-async : ∀ {k n} → R k (out (instEmit (mark begin) n)) → instant k ≢ frame
+  begin-async : ∀ {k n} → R k (out begin) → instant k ≢ frame
   begin-async y fr with core y
   ... | done _ _ ()
   ... | src {q} z refl = no-begin z (frame-under (InvAt.world (Is r (ok-step sb₀ (tt , λ ()))) z) (trans (sym (instant-⊕ q _)) fr))
@@ -260,11 +259,11 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
   up-any {e = end}   y = _ , N.Mr.lift (N.Sr.toSc (Scan.send y))
 
   -- The subscribe mark is met at `m₁`.
-  sub-at : ∀ {k n} → X k (out (instEmit (mark subscribed) n)) → k ≡ m₁
+  sub-at : ∀ {k n} → X k (out begin) → k ≡ m₁
   sub-at y with top y
   ... | _ , t , same-mark _ = go t
     where
-      go : ∀ {k n} → Tops k (instEmit (mark subscribed) n) → k ≡ m₁
+      go : ∀ {k n} → Tops k begin → k ≡ m₁
       go (cut _ () _ _)
       go (kept z _ _) with side z
       ... | told eq _ = eq
@@ -273,38 +272,38 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
       ...   | done _ _ ()
 
   -- Every row but the completion lies before it.
-  before-done : ∀ {k x kc n} → X k (out x) → (∀ {m} → x ≢ instEmit (mark completed) m) → X kc (out (instEmit (mark completed) n)) → k ≺ kc
+  before-done : ∀ {k x kc n} → X k (out x) → (∀ {m} → x ≢ begin) → X kc (out begin) → k ≺ kc
   before-done {k} {x} {kc} y nx yc with top y | top yc
   ... | x₀ , t , sm | _ , tc , same-mark _ = go t tc
     where
-      go : ∀ {n} → Tops k x₀ → Tops kc (instEmit (mark completed) n) → k ≺ kc
+      go : ∀ {n} → Tops k x₀ → Tops kc begin → k ≺ kc
       go _ (kept _ () _)
       go (cut _ nk _ _) (cut _ _ _ _) with failing nk
       ... | _ , refl = ⊥-elim (no sm nx)
         where
-          no : ∀ {x : IE A} {n} → Same {A} {A} x (instEmit (mark completed) n) → (∀ {m} → x ≢ instEmit (mark completed) m) → ⊥
+          no : ∀ {x : IE A} {n} → Same {A} {A} x begin → (∀ {m} → x ≢ begin) → ⊥
           no (same-mark _) f = f refl
       go (kept _ _ nF) (cut {q} z nk _ refl) with ≼-or-≻ k q
       ... | inj₂ qk = ⊥-elim (nF (q , _ , B.liftR z (λ ()) , nk , qk))
       ... | inj₁ kq = ≼-≺-≺ {k} {q} {q ⊕ [ ix 0 ]} kq (≺-ext q [])
 
   -- A frame row but the subscribe mark lies before it.
-  frame-m₁ : ∀ {k x} → X k (out x) → (∀ {m} → x ≢ instEmit (mark subscribed) m) → instant k ≡ frame → k ≺ m₁
+  frame-m₁ : ∀ {k x} → X k (out x) → (∀ {m} → x ≢ begin) → instant k ≡ frame → k ≺ m₁
   frame-m₁ {k} {x} y nx fr with top y
   ... | x₀ , cut {q} z _ _ refl , _ = sb-m₁ (⊑-trans (under-sb z (trans (sym (instant-⊕ q [ ix 0 ])) fr)) ([ ix 0 ] , refl))
   ... | x₀ , kept z _ _ , sm with side z
   ...   | main w      = sb-m₁ (under-sb w fr)
   ...   | told _ refl = ⊥-elim (no sm nx)
     where
-      no : ∀ {x : IE A} {n} → Same {A} {A} x (instEmit (mark subscribed) n) → (∀ {m} → x ≢ instEmit (mark subscribed) m) → ⊥
+      no : ∀ {x : IE A} {n} → Same {A} {A} x begin → (∀ {m} → x ≢ begin) → ⊥
       no (same-mark _) f = f refl
 
   -- A begin is no frame row.
-  begin-late : ∀ {k n} → X k (out (instEmit (mark begin) n)) → instant k ≢ frame
+  begin-late : ∀ {k n} → X k (out begin) → instant k ≢ frame
   begin-late y with top y
   ... | _ , t , same-mark _ = go t
     where
-      go : ∀ {k n} → Tops k (instEmit (mark begin) n) → instant k ≢ frame
+      go : ∀ {k n} → Tops k begin → instant k ≢ frame
       go (cut _ () _ _)
       go (kept z _ _) with side z
       ... | main w = begin-async w
@@ -315,8 +314,8 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
 
   -- A completion among the cut's listed rows, or none.
   any-done : ∀ ks → (∀ {k} → k ∈ ks → Σ (Ev (IE A)) (K.Tk k))
-           → (Σ Pos λ k → k ∈ ks × Σ Pos λ n → K.Tk k (out (instEmit (mark completed) n)))
-             ⊎ (∀ {k n} → k ∈ ks → K.Tk k (out (instEmit (mark completed) n)) → ⊥)
+           → (Σ Pos λ k → k ∈ ks × Σ Pos λ n → K.Tk k (out begin))
+             ⊎ (∀ {k n} → k ∈ ks → K.Tk k (out begin) → ⊥)
   any-done []       _ = inj₂ λ ()
   any-done (k ∷ ks) h with h (hd refl)
   ... | e , y with done? e
@@ -327,8 +326,8 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
 
   -- The mark, shown; and the run completed before it.
   Marked Finished : Set
-  Marked   = Σ Pos λ n → X m₁ (out (instEmit (mark subscribed) n))
-  Finished = Σ Pos λ k → Σ Pos λ n → X k (out (instEmit (mark completed) n)) × k ≺ m₁
+  Marked   = Σ Pos λ n → X m₁ (out begin)
+  Finished = Σ Pos λ k → Σ Pos λ n → X k (out begin) × k ≺ m₁
 
   -- WHERE FEW ROWS LIE BEFORE A ROW PAST THE SUBSCRIBE MARK'S PLACE, the
   -- mark shows, or the run completed before it.
@@ -344,29 +343,29 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
       shown : (Σ (IE A) λ x′ → X m₁ (out x′) × Same x′ (marked subscribed)) → Marked
       shown (_ , x , same-mark _) = _ , x
 
-      ended : ∀ {k n} → k ≺ m₁ → (Σ (IE A) λ x′ → X k (out x′) × Same {A} {A} x′ (instEmit (mark completed) n)) → Finished
+      ended : ∀ {k n} → k ≺ m₁ → (Σ (IE A) λ x′ → X k (out x′) × Same {A} {A} x′ begin) → Finished
       ended lt (_ , x , same-mark _) = _ , _ , x , lt
 
       -- None listed is none before: a first one would show a step down.
       clear : ∀ {ls} → (∀ {k e} → K.Tk k e → k ≺ m₁ → k ∈ ls)
-            → (∀ {k n} → k ∈ ls → K.Tk k (out (instEmit (mark completed) n)) → ⊥) → ¬ K.Failed m₁
+            → (∀ {k n} → k ∈ ls → K.Tk k (out begin) → ⊥) → ¬ K.Failed m₁
       clear cover none (f , a , y , na , fm) = late (failing na) y na
         where
-          late : ∀ {a} → (Σ Pos λ n → a ≡ instEmit (mark completed) n) → C f (out a) → T (not (unfinished a)) → ⊥
+          late : ∀ {a} → (Σ Pos λ n → a ≡ begin) → C f (out a) → T (not (unfinished a)) → ⊥
           late (n , refl) y na = none (cover kf (sb-m₁ sf)) kf
             where
-              z : R f (out (instEmit (mark completed) n))
+              z : R f (out begin)
               z = fails-main y na
               first : ¬ K.Failed f
               first (f′ , _ , y′ , na′ , lt) = ≺-irrefl {f} (subst (_≺ f) (one-done (fails-main y′ na′) z na′ na) lt)
-              kf : K.Tk (f ⊕ [ ix 0 ]) (out (instEmit (mark completed) n))
+              kf : K.Tk (f ⊕ [ ix 0 ]) (out begin)
               kf = K.up (K.fail y na first tt)
               sf : sb₀ ⊑ (f ⊕ [ ix 0 ])
               sf = ⊑-trans (under-sb z (frame-below {f} {m₁} fm refl)) ([ ix 0 ] , refl)
 
       at₁ : ∀ ls → (∀ {k e} → K.Tk k e → k ≺ m₁ → k ∈ ls) → (∀ {k} → k ∈ ls → k ≺ m₁ × Σ (Ev (IE A)) (K.Tk k))
-          → (Σ Pos λ k → k ∈ ls × Σ Pos λ n → K.Tk k (out (instEmit (mark completed) n)))
-            ⊎ (∀ {k n} → k ∈ ls → K.Tk k (out (instEmit (mark completed) n)) → ⊥)
+          → (Σ Pos λ k → k ∈ ls × Σ Pos λ n → K.Tk k (out begin))
+            ⊎ (∀ {k n} → k ∈ ls → K.Tk k (out begin) → ⊥)
           → Marked ⊎ Finished
       at₁ ls cover back (inj₁ (k , m , n , y)) = inj₂ (ended (proj₁ (back m)) (up y))
       at₁ ls cover back (inj₂ none)            = inj₁ (shown (up (K.up (K.pass (mark-row fC) tt nF))))
@@ -377,17 +376,17 @@ module Top {A : Set} (s : Obs Timeline [] (IE A))
           fC = proj₁ fK , λ y lt → proj₂ fK (K.below nF y lt) lt
 
   -- THE RUN ENDS ONLY PAST ITS COMPLETION.
-  end-done : ∀ {k} → X k end → Σ Pos λ c → Σ Pos λ n → X c (out (instEmit (mark completed) n)) × c ≺ k
+  end-done : ∀ {k} → X k end → Σ Pos λ c → Σ Pos λ n → X c (out begin) × c ≺ k
   end-done y with N.end-row y
   ... | K.tend z _ , _    = ⊥-elim (beside-lone (completing s) (marked subscribed) z)
   ... | K.stop z na nF , _ = past z na nF
     where
-      shown : ∀ {q n} → (Σ (IE A) λ x′ → X (q ⊕ [ ix 0 ]) (out x′) × Same {A} {A} x′ (instEmit (mark completed) n))
-            → Σ Pos λ c → Σ Pos λ n → X c (out (instEmit (mark completed) n)) × c ≺ (q ⊕ [ last ])
+      shown : ∀ {q n} → (Σ (IE A) λ x′ → X (q ⊕ [ ix 0 ]) (out x′) × Same {A} {A} x′ begin)
+            → Σ Pos λ c → Σ Pos λ n → X c (out begin) × c ≺ (q ⊕ [ last ])
       shown {q} (_ , x , same-mark _) = q ⊕ [ ix 0 ] , _ , x , ≺-part q {ix 0} {last} [] [] refl
 
       past : ∀ {q a} → C q (out a) → T (not (unfinished a)) → ¬ K.Failed q
-           → Σ Pos λ c → Σ Pos λ n → X c (out (instEmit (mark completed) n)) × c ≺ (q ⊕ [ last ])
+           → Σ Pos λ c → Σ Pos λ n → X c (out begin) × c ≺ (q ⊕ [ last ])
       past {q} z na nF with failing na
       ... | n , refl = shown {q} (up (K.up (K.fail z na nF tt)))
 
@@ -403,10 +402,10 @@ opaque
   core-held o = held-⟦⟧ (λ i → i) (plain o)
 
 -- It sends neither of the top's marks, and begins nothing in its burst.
-core-wrap : ∀ {A} (o : SObs [] A) {y m n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark m) n)) → ¬ Wrap m
+core-wrap : ∀ {A} (o : SObs [] A) {y m n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → ¬ Wrap m
 core-wrap o = IH.sends (core-held o) []ᵉ [] (λ ()) no-binders plain-sort (sb₀ ⊕ [ ix 1 ]) (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
   (λ ()) (λ _ nw _ → nw) (λ _ → tt)
 
-core-begin : ∀ {A} (o : SObs [] A) {y n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out (instEmit (mark begin) n)) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥
+core-begin : ∀ {A} (o : SObs [] A) {y n} → enter (⟦ core-of o ⟧ []ᵉ) (sb₀ ⊕ [ ix 1 ]) y (out begin) → (sb₀ ⊕ [ ix 1 ]) ⊑ y → ⊥
 core-begin o y = IH.unlisted (core-held o) []ᵉ [] (λ ()) no-binders (sb₀ ⊕ [ ix 1 ]) (tt , λ ()) (tt , (λ ()) , tt , (tt , tt)) (λ ())
   y (inj₂ (⊑-refl (sb₀ ⊕ [ ix 1 ]) , λ ()))

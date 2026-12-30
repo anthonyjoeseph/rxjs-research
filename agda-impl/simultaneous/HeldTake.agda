@@ -40,7 +40,7 @@ open import denotation.Laws.Modulus using (T-not; few-ind; reach-few; entered-re
   ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
 open import denotation.Laws.Worlds using (InvD; InvAt; _⊑_; ⊑-trans; ⊑-inside; inside-⊑)
 open import adequacy.SubOne using (take-reach; below-or-under)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; completed)
+open import simultaneous.InstEmit using (instEmit; value; begin; stop; over; completed)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (rootOf)
 open import simultaneous.Relations using (Met; values; values-++)
@@ -242,8 +242,8 @@ under-of {f} {w} fw wl with ≼-split {w} {f ⊕ [ last ]} wl
 -- What a take may fail at: a value, or a completion.  Neither is
 -- counted, and neither is a mark a reader routes by but the completion.
 data Inert {X : Set} : IE X → Set where
-  i-value : ∀ {v j} → Inert (instEmit (value v) j)
-  i-done  : ∀ {j} → Inert (instEmit (mark completed) j)
+  i-value : ∀ {v j} → Inert (value v)
+  i-done  : ∀ {j} → Inert begin
 
 -- A TAKE HOLDS WHAT ITS SOURCE HOLDS when it fails only at inert rows
 -- whose instant its source holds a route of, early ones.
@@ -394,8 +394,8 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   tl-row tl-e      (there ())
 
   -- A begin met of a cut run is its source's.
-  begin-in : ∀ {rs₀ tl f a q n} → Inert a → Tl f a tl → (q , out (instEmit (mark begin) n)) ∈ rs₀ ++ tl
-           → (q , out (instEmit (mark begin) n)) ∈ rs₀
+  begin-in : ∀ {rs₀ tl f a q n} → Inert a → Tl f a tl → (q , out begin) ∈ rs₀ ++ tl
+           → (q , out begin) ∈ rs₀
   begin-in {rs₀} i-value sh b with ∈-++⁻ rs₀ b
   ... | inj₁ i = i
   ... | inj₂ i with tl-val sh i
@@ -408,25 +408,25 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   ----------------------------------------------------------------------
   -- Row by row
 
-  named : ∀ {y n} → Tk y (out (instEmit (mark begin) n)) → n ≡ nameOf y
+  named : ∀ {y n} → Tk y (out begin) → n ≡ nameOf y
   named (tk , _) with kind tk tt
   ... | kept x _ _                    = HS.named x
   ... | made _ nk _ (_ , refl , at0 _) with fails nk
   ...   | ()
 
-  routing : ∀ {y m n} → Tk y (out (instEmit (mark m) n)) → Routing m
+  routing : ∀ {y m n} → Tk y (out begin) → Routing m
   routing (tk , _) with kind tk tt
   ... | kept x _ _                    = HS.routing x
   ... | made _ nk _ (_ , refl , at0 _) with fails nk
   ...   | i-done = r-completed
 
-  late : ∀ {y n} → Tk y (out (instEmit (mark over) n)) → Valued (rootOf y) × opos (rootOf y) ⊑ y
+  late : ∀ {y n} → Tk y (out begin) → Valued (rootOf y) × opos (rootOf y) ⊑ y
   late (tk , _) with kind tk tt
   ... | kept x _ _                    = HS.late x
   ... | made _ nk _ (_ , refl , at0 _) with fails nk
   ...   | ()
 
-  early : ∀ {y a n} → Tk y (out (instEmit (value a) n)) → Early y
+  early : ∀ {y a n} → Tk y (out (value a)) → Early y
   early (tk , _) with kind tk tt
   ... | kept x _ _                       = HS.early x
   ... | made xf nk _ (_ , refl , at0 _) = early-inst [ ix 0 ] (fearly xf nk)
@@ -436,7 +436,7 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   ... | kept x _ _ = HS.ends x
   ... | made xf nk _ (_ , refl , atl) = early-inst [ last ] (fearly xf nk)
 
-  done : ∀ {y n} → Tk y (out (instEmit (mark completed) n)) → Early y
+  done : ∀ {y n} → Tk y (out begin) → Early y
   done (tk , _) with kind tk tt
   ... | kept x _ _                       = HS.done x
   ... | made xf nk _ (_ , refl , at0 _) = early-inst [ ix 0 ] (fearly xf nk)
@@ -458,10 +458,10 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
   ... | inj₁ (m′ , _) = HS.covered m′ r₁ r₂ eq ce nx
   ... | inj₂ ct       = covered-cut ct r₁ r₂ eq ce nx
 
-  exact-cut : ∀ {rs} → Cut nothing rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+  exact-cut : ∀ {rs} → Cut nothing rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
             → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
   exact-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ {y} {n} r₂ eq
-    with fails nk | ++-split′ rs₀ tl r₁ (y , out (instEmit (mark stop) n)) r₂ eq
+    with fails nk | ++-split′ rs₀ tl r₁ (y , out begin) r₂ eq
   ... | _ | inj₂ (m , refl , refl) = HS.exact run r₁ (m ++ [ (f , out a) ]) (++-assoc r₁ (_ ∷ m) _)
   ... | i-value | inj₁ (m , refl , teq) with tl-val sh (subst (_ ∈_) (sym teq) (∈-++⁺ʳ m (here refl)))
   ...   | _ , ()
@@ -469,7 +469,7 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
     with tl-val sh (subst (_ ∈_) (sym teq) (∈-++⁺ʳ m (here refl)))
   ... | _ , ()
 
-  exact : ∀ {rs} → Met Tk rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out (instEmit (mark stop) n)) ∷ r₂
+  exact : ∀ {rs} → Met Tk rs → ∀ r₁ {y n} r₂ → rs ≡ r₁ ++ (y , out begin) ∷ r₂
         → Σ ℕ λ k → proj₂ (cnt r₁) ≡ suc k
   exact m r₁ r₂ eq with back c-none m
   ... | inj₁ (m′ , _) = HS.exact m′ r₁ r₂ eq
@@ -477,7 +477,7 @@ module Holds {X : Set} (incl : Bool) (keep : IE X → Bool) (d : Den (IE X)) {H 
 
   shut-cut : ∀ {rs} → Cut nothing rs → ∀ r₁ r₂ → rs ≡ r₁ ++ r₂ → proj₂ (cnt r₁) ≡ 0
            → ∀ {q} → (q , out (instEmit (mark begin) (proj₁ (cnt r₁)))) ∈ r₁
-           → ∀ {y a j} → (y , out (instEmit (value a) j)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
+           → ∀ {y a j} → (y , out (value a)) ∈ r₂ → rootOf y ≡ rootOf q → ¬ ExI cs y → ⊥
   shut-cut (cut {rs₀} {tl} {f} {a} refl run fx nk nF sh _) r₁ r₂ eq z {q} bq {y} yv rt nx with ++-split rs₀ tl r₁ r₂ eq
   ... | inj₁ (m , refl , teq) with tl-val sh (subst (_ ∈_) (sym teq) (∈-++⁺ʳ m yv))
   ...   | refl , refl =
@@ -539,16 +539,16 @@ module TakeDen {X : Set} incl (kp : X → Bool) (d : Den (IE X)) {H F : Pos → 
   Hp = h p ok fr ep
 
   fails : ∀ {x : IE X} → T (not (passes kp x)) → Inert x
-  fails {instEmit (value _) _} _ = i-value
-  fails {instEmit (mark _) _}  ()
+  fails {value _} _ = i-value
+  fails {begin}  ()
 
   carried : ∀ {x : IE X} → T (not (passes kp x)) → Carried (out x)
-  carried {instEmit (value _) _} _ = c-value
-  carried {instEmit (mark _) _}  ()
+  carried {value _} _ = c-value
+  carried {begin}  ()
 
   fearly : ∀ {y} {x : IE X} → enter d p y (out x) → T (not (passes kp x)) → Early y
-  fearly {x = instEmit (value _) _} x _ = Held.early Hp x
-  fearly {x = instEmit (mark _) _}  _ ()
+  fearly {x = value _} x _ = Held.early Hp x
+  fearly {x = begin}  _ ()
 
   open Holds incl (passes kp) d (p ∷ cs) p (inv p ok) (held-to Hp) fails (λ m r₁ r₂ eq nk nx → Held.covered Hp m r₁ r₂ eq (carried nk) nx) fearly
     public using (holds)

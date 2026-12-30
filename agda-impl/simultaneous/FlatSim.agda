@@ -30,8 +30,7 @@ open import Relation.Nullary using (yes; no)
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; root; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
-open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; over; outerOpen; outerClose; laneStart; laneDone;
-  burstEnd; outerDone; subscribed; completed)
+open import simultaneous.InstEmit using (value; begin; stop; over; outerOpen; outerClose; laneStart; laneDone; burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; flat; outerB; laneB; closeB; isZero; module Elaborate)
 
 open Elaborate {C = Timeline} ending using (IE; Routes; count; Out; Input; react; onMark; begun; anew; bump; share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; stops; anyHolds; setAt)
@@ -300,9 +299,9 @@ onMark-inv op b completed  n s (dead sp z)  = dead sp z
 
 -- THE SCAN'S STEP KEEPS THE INVARIANT.
 react-inv : ∀ {B} op (o : Out B) x {c} → Inv c (proj₁ o) → Inv (after c (react op o x)) (proj₁ (react op o x))
-react-inv op o (just (inj₁ (b , instEmit (value v) n))) (live sp le) = live sp le
-react-inv op o (just (inj₁ (b , instEmit (value v) n))) (dead sp z)  = dead sp z
-react-inv op o (just (inj₁ (b , instEmit (mark m) n)))  i = onMark-inv op b m n (proj₁ o) i
+react-inv op o (just (inj₁ (b , value v))) (live sp le) = live sp le
+react-inv op o (just (inj₁ (b , value v))) (dead sp z)  = dead sp z
+react-inv op o (just (inj₁ (b , begin)))  i = onMark-inv op b m n (proj₁ o) i
 react-inv op o (just (inj₂ (j , r)))                    i = unpark-hand (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) root refl refl refl i
 react-inv op o nothing                                  i = i
 
@@ -312,9 +311,9 @@ react-inv op o nothing                                  i = i
 -- WHAT THE SCAN SENDS is a stop, or what it read: a value, or a mark read
 -- above every flatMap.
 data Sent {B} (x : Maybe (Input B)) : IE B → Set where
-  passed  : ∀ {b v n} → x ≡ just (inj₁ (b , instEmit (value v) n)) → Sent x (instEmit (value v) n)
-  routed  : ∀ {b m n} → Routing m → x ≡ just (inj₁ (b , instEmit (mark m) n)) → Sent x (instEmit (mark m) n)
-  minted  : ∀ {n} → Sent x (instEmit (mark stop) n)
+  passed  : ∀ {b v n} → x ≡ just (inj₁ (b , value v)) → Sent x (value v)
+  routed  : ∀ {b m n} → Routing m → x ≡ just (inj₁ (b , begin)) → Sent x begin
+  minted  : ∀ {n} → Sent x begin
 
 private
   none : ∀ {A P : Set} {v : A} → v ∈ [] → P
@@ -358,7 +357,7 @@ private
   ... | true  = none i
   ... | false = cut-sent (Flat.outer s) n (record s { outer = 0 }) i
 
-  begun-sent : ∀ {B b} n s {v} → v ∈ proj₂ (begun {B} b n s) → Sent (just (inj₁ (b , instEmit (mark begin) n))) v
+  begun-sent : ∀ {B b} n s {v} → v ∈ proj₂ (begun {B} b n s) → Sent (just (inj₁ (b , begin))) v
   begun-sent {b = b} n s i with does (n ≟ᵖ Flat.at s) ∧ Flat.spent s
   ... | true  = none i
   ... | false with i
@@ -369,14 +368,14 @@ private
   stopped-sent b n s zero    i = none i
   stopped-sent b n s (suc k) i = cut-sent 1 n (bump b (_∸ 1) s) i
 
-  overed-sent : ∀ {B b} n s {v} → v ∈ proj₂ (overed {B} n s) → Sent (just (inj₁ (b , instEmit (mark over) n))) v
+  overed-sent : ∀ {B b} n s {v} → v ∈ proj₂ (overed {B} n s) → Sent (just (inj₁ (b , begin))) v
   overed-sent n s i with Flat.spent s
   ... | true  = none i
   ... | false with i
   ...   | here refl = routed r-over refl
   ...   | there j   = none j
 
-  onMark-sent : ∀ {B} op b m n s {v} → v ∈ proj₂ (onMark {B} op b s m n) → Sent (just (inj₁ (b , instEmit (mark m) n))) v
+  onMark-sent : ∀ {B} op b m n s {v} → v ∈ proj₂ (onMark {B} op b s m n) → Sent (just (inj₁ (b , begin))) v
   onMark-sent op b begin      n s i = begun-sent n s i
   onMark-sent op b stop       n s i = stopped-sent b n s (if Flat.spent s then 0 else share b s) i
   onMark-sent op b over       n s i = overed-sent n s i
@@ -396,9 +395,9 @@ private
 
 opaque
   react-sent : ∀ {B} op (o : Out B) x {v} → v ∈ proj₂ (react op o x) → Sent x v
-  react-sent op o (just (inj₁ (b , instEmit (value v) n))) (here refl) = passed refl
-  react-sent op o (just (inj₁ (b , instEmit (value v) n))) (there i)   = none i
-  react-sent op o (just (inj₁ (b , instEmit (mark m) n)))  i = onMark-sent op b m n (proj₁ o) i
+  react-sent op o (just (inj₁ (b , value v))) (here refl) = passed refl
+  react-sent op o (just (inj₁ (b , value v))) (there i)   = none i
+  react-sent op o (just (inj₁ (b , begin)))  i = onMark-sent op b m n (proj₁ o) i
   react-sent op o (just (inj₂ (j , r)))                    i = unpark-sent root (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) i
   react-sent op o nothing                                  i = none i
 
@@ -407,7 +406,7 @@ opaque
 
 -- An input no closer sends: a begin through it.
 NoCB : ∀ {B} → Maybe (Input B) → Set
-NoCB x = ∀ {n} → x ≡ just (inj₁ (closeB , instEmit (mark begin) n)) → ⊥
+NoCB x = ∀ {n} → x ≡ just (inj₁ (closeB , begin)) → ⊥
 
 private
   one-o : ∀ a b c d j → a ≡ suc j → 1 + ((a ∸ 1) + b + c + d) ≡ a + b + c + d
@@ -544,8 +543,8 @@ unpark-exact {c = c} s₁ n e with anyHolds (Flat.at s₁) (Flat.live s₁)
 -- begins.
 react-exact : ∀ {B} op (o : Out B) x {c} → NoCB x → Inv c (proj₁ o) → proj₂ c ≡ tot (proj₁ o)
             → proj₂ (after c (react op o x)) ≡ tot (proj₁ (react op o x))
-react-exact op o (just (inj₁ (b , instEmit (value v) n))) nc i e = e
-react-exact op o (just (inj₁ (b , instEmit (mark m) n)))  nc i e = onMark-exact op b m n (proj₁ o) (λ { refl refl → nc refl }) i e
+react-exact op o (just (inj₁ (b , value v))) nc i e = e
+react-exact op o (just (inj₁ (b , begin)))  nc i e = onMark-exact op b m n (proj₁ o) (λ { refl refl → nc refl }) i e
 react-exact op o (just (inj₂ (j , r)))                    nc i e =
   unpark-exact (record (proj₁ o) { live = setAt j r (Flat.live (proj₁ o)) }) root e
 react-exact op o nothing                                  nc i e = e

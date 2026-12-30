@@ -24,7 +24,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonTree using (bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
@@ -67,7 +67,7 @@ module LaneOver {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     OBd N = BdFair (maps env) ρ N p sp* (oM N) (RO.φ N) (RO.Late N)
 
     BdO : ℕ → Pos → Tag → Set
-    BdO N = bdP n s ρ uρ (dbd (lw env)) p N
+    BdO N = bd n s ρ uρ (dbd (lw env)) p N
 
     -- Fair to a value's lane, over the value's row or not.
     bd-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z* q a} → OBd N z z* → oM N q (out a) → LFair N q asRoot z z*

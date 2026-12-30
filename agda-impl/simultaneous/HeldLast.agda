@@ -35,7 +35,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺;
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Count using (child)
 open import simultaneous.SObs using (module Elaborate; laneB; closeB)
-open import simultaneous.InstEmit using (instEmit; mark; laneDone; laneStart; outerDone)
+open import simultaneous.InstEmit using (instEmit; begin; laneDone; laneStart; outerDone)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Ex)
 open import simultaneous.HeldConnect using (rootOf-ext)
@@ -68,7 +68,7 @@ module LastEnd (Φ : FlatCtx) where
 
   -- The closer's `outerDone`.
   odx : Pos → Maybe (Input B)
-  odx n = just (inj₁ (closeB , instEmit (mark outerDone) n))
+  odx n = just (inj₁ (closeB , begin))
 
   -- A lane's `laneDone`, as the scan reads it.
   done-x : ℕ → Pos → Maybe (Input B)
@@ -77,7 +77,7 @@ module LastEnd (Φ : FlatCtx) where
   -- A row no lane's end and no burst's end.
   Quiet : Maybe (Input B) → Set
   Quiet (just (inj₁ (_ , instEmit (mark (laneDone _)) _))) = ⊥
-  Quiet (just (inj₁ (_ , instEmit (mark laneStart) _)))    = ⊥
+  Quiet (just (inj₁ (_ , begin)))    = ⊥
   Quiet _                                                   = ⊤
 
   -- THE LANES' LAST `laneDone` PAST THE CLOSER'S MARK: past it, no

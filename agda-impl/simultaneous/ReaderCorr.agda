@@ -34,7 +34,7 @@ open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
-open import simultaneous.AnnRows using (cd-tr)
+open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.Attribution using (Shown; One)
 open import simultaneous.ElabRead using (Mute; module ElabRead)
 open import simultaneous.HeldSrc using (between-inst)

@@ -60,7 +60,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; enter; out; end)
 open import denotation.Laws.Worlds using (ok-step)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (Held; nameOf)
 open import simultaneous.Relabel using (Same)
@@ -519,7 +519,7 @@ opaque
              → Met (Src b) (pre ++ [ (w , e) ]) → rt ≡ cnt pre → Rl q₁ w → x ∈ jl rt e
              → x ≡ instEmit (mark begin) (proj₁ rt) × proj₁ rt ≡ nameOf w → At
       joined {st₀} {rt} {me} {q₁} {w} {e} pre aq pq yq fs t₀ run rc qw ji (xb , nw) =
-        q₁ , rt , me , aq , pq , yq , inj₂ (trans xb (cong (λ n → instEmit (mark begin) n) ny) , fst , pre , w , e , run , qw , sent)
+        q₁ , rt , me , aq , pq , yq , inj₂ (trans xb (cong (λ n → begin) ny) , fst , pre , w , e , run , qw , sent)
         where
           ny : proj₁ rt ≡ nameOf y
           ny = trans nw (sym (nameOf-rl (Rl-trans yq (Rl-trans ([ sub p ] , refl) qw))))
@@ -531,7 +531,7 @@ opaque
           pk = trans (cong proj₂ (sym rc)) (proj₂ (proj₂ (jl-in rt e ji)))
           sent : Σ Pos λ q′ → (q′ , out (instEmit (mark begin) (nameOf y))) ∈ pre
           sent with cnt-begin r₀ pre pk
-          ... | inj₁ (q′ , i)     = q′ , subst (λ n → (q′ , out (instEmit (mark begin) n)) ∈ pre) (trans (cong proj₁ (sym rc)) ny) i
+          ... | inj₁ (q′ , i)     = q′ , subst (λ n → (q′ , out begin) ∈ pre) (trans (cong proj₁ (sym rc)) ny) i
           ... | inj₂ (_ , _ , ())
 
       annotated : ∀ st₀ rt me {q₁} → Ann b q₁ (out (rt , me)) → p ≺ q₁ → Rl y (q₁ ⊕ [ sub p ]) → From st₀ (q₁ ⊕ [ sub p ])
@@ -553,7 +553,7 @@ opaque
   -- A READER ROW NO BEGIN lies on the emits' lane of its subscription's
   -- join on an annotated row past it, which carries it: joins are begins.
   read-emit : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
-            → (∀ n → x ≡ instEmit (mark begin) n → ⊥)
+            → (∀ n → x ≡ begin → ⊥)
             → Σ Pos λ q₁ → Σ Routes λ r → Ann b q₁ (out (r , just x)) × p ≺ q₁
               × Σ ℕ λ j → y ≡ ((((q₁ ⊕ [ sub p ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix j ]
   read-emit {X} b p {y} {x} r nb = row-hot (subst (λ D → enter (RD D) p y (out x)) (Bound.is b) r)

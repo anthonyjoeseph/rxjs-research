@@ -32,7 +32,7 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Worlds using (ok-step; W; InvAt; ⊑-inside; ⊑-trans; ⊑-refl; ⊑-snoc⁺; _⊑_; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-ext; ≼-split)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.InstEmit using (instEmit; mark; begin)
+open import simultaneous.InstEmit using (instEmit; begin)
 open import simultaneous.Routed using (exI-root; ExI; ex-exI; nameOf)
 open import simultaneous.HeldBase using (outer-in; EnvHeld; Bound; Ann; module Binds; Binders; binder; Outside; Outer; Fits; f-skip; f-pin; f-begin; Off; Opened; quiet; begins)
 open import simultaneous.HeldFirst using (under-root; echo-of; plain-of)
@@ -218,7 +218,7 @@ module Climb {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : De
       opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = plain-of eh J r₁ w-sub
 
   -- A begin row fits its instant's kind.
-  begin-fits : ∀ {Y n} (x : IE Y) → proj₂ x ≡ just (instEmit (mark begin) n) → Fits (begins n) (out x)
+  begin-fits : ∀ {Y n} (x : IE Y) → proj₂ x ≡ just begin → Fits (begins n) (out x)
   begin-fits (_ , just _) refl = f-begin
 
   -- A TIMER BINDER'S END OF ITS TIMER'S INSTANT LIES PAST ITS FIRST BEGIN

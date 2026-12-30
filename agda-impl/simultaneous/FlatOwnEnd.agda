@@ -60,7 +60,7 @@ open import simultaneous.HeldLive using (module LiveEnd)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.LaneHelp using (bproj-++)
 open import simultaneous.FlatLanes using (BProj)
-open import simultaneous.InstEmit using (instEmit; mark; value; begin; laneDone; laneStart)
+open import simultaneous.InstEmit using (instEmit; begin; value; laneDone; laneStart)
 open import simultaneous.HeldConnect using (early-inst)
 open import simultaneous.Routed using (opos)
 open import simultaneous.Counts using (s-done)
@@ -157,7 +157,7 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
       so-own : ∀ {r e′} → σ₁ r e′ → y ⊑ r ⊎ r ⊑ y → r ≡ y
       so-own σr (inj₁ yr) = OuterRow.σ₁-lead ry σr yr
       so-own σr (inj₂ ry′) = sym (OuterRow.σ₁-lead σr ry ry′)
-      so-at : ∀ {Q} → (Σ Pos λ r → Σ _ λ n → σ₁ r (out (instEmit (value a) n)) × Q ≡ ro-at r) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → y ⊑ sub-at xo l → ⊥
+      so-at : ∀ {Q} → (Σ Pos λ r → Σ _ λ n → σ₁ r (out (value a)) × Q ≡ ro-at r) → sub-at xo l ≡ Q ⊕ [ ix 1 ] → y ⊑ sub-at xo l → ⊥
       so-at (r , _ , σr , refl) eq′ ys′ =
         so-end≢val (InvAt.func I₁ (proj₁ ry) (proj₁ (subst (λ w → σ₁ w _) (so-own σr (⊑-cmp y r (subst (y ⊑_) eq′ ys′) (so-rv r))) σr)))
 
@@ -614,7 +614,7 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
           dq : d ≺ q
           dq = subst (_≺ q) (proj₁ (pr refl)) zq
       in lane-begun Js E F hd (trans rd rq) σd md l-end (λ e → nx (exI-root rd e)) λ (qb , br , mqb , qbd , qbh , kqd) →
-         κ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , instEmit (mark begin) k))))) nd mqb
+         κ ( qb , br , subst (λ k → M qb (out (just (inj₁ (br , begin))))) nd mqb
            , ≺-trans {qb} {d} {q} qbd dq , qbh
            , keep-trans md dq nd kqd (done-kept xo ld le σc σd md Js F hz qw mq nx) )
     where
@@ -676,19 +676,19 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
   ... | done {zs = zs} (b-close σc) = own-close-end Js E F σc zs hz rq mq nx
 
   -- A begin the scan reacts to by passing it on is scanned under its row.
-  scan-begin : ∀ r₁ {qb br n tl} → Met M (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ tl)
-             → proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))) ≡ instEmit (mark begin) n ∷ []
-             → scanned (qb ⊕ (ix 1 ∷ ix 0 ∷ [])) (out (instEmit (mark begin) n))
+  scan-begin : ∀ r₁ {qb br n tl} → Met M (r₁ ++ (qb , out (just (inj₁ (br , begin)))) ∷ tl)
+             → proj₂ (react op (past op init r₁) (just (inj₁ (br , begin)))) ≡ begin ∷ []
+             → scanned (qb ⊕ (ix 1 ∷ ix 0 ∷ [])) (out begin)
   scan-begin r₁ {qb} {br} {n} {tl} mx eo =
-    proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt₁) (subst (_ ∈_) (sym rows) (∈-++⁺ʳ (outRows op init r₁) (subst (λ zs → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out (instEmit (mark begin) n)) ∈ lay qb 0 zs) (sym eo) (here refl)))))
+    proj₁ (run-row∈ (comb-in m op src env′ P g₃ ok₃ mt₁) (subst (_ ∈_) (sym rows) (∈-++⁺ʳ (outRows op init r₁) (subst (λ zs → (qb ⊕ (ix 1 ∷ ix 0 ∷ []) , out begin) ∈ lay qb 0 zs) (sym eo) (here refl)))))
     where
-      ls = lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))))
+      ls = lay qb 0 (proj₂ (react op (past op init r₁) (just (inj₁ (br , begin)))))
 
-      mt₁ : Met M (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ [])
-      mt₁ = run-prefix (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (subst (Met M) (sym (++-assoc r₁ [ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ] tl)) mx)
+      mt₁ : Met M (r₁ ++ (qb , out (just (inj₁ (br , begin)))) ∷ [])
+      mt₁ = run-prefix (r₁ ++ (qb , out (just (inj₁ (br , begin)))) ∷ []) (subst (Met M) (sym (++-assoc r₁ [ (qb , out (just (inj₁ (br , begin)))) ] tl)) mx)
 
-      rows : outRows op init (r₁ ++ (qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) ≡ outRows op init r₁ ++ ls
-      rows = trans (outRows-++ op init r₁ ((qb , out (just (inj₁ (br , instEmit (mark begin) n)))) ∷ []) (end-free r₁ mx)) (cong (outRows op init r₁ ++_) (++-identityʳ ls))
+      rows : outRows op init (r₁ ++ (qb , out (just (inj₁ (br , begin)))) ∷ []) ≡ outRows op init r₁ ++ ls
+      rows = trans (outRows-++ op init r₁ ((qb , out (just (inj₁ (br , begin)))) ∷ []) (end-free r₁ mx)) (cong (outRows op init r₁ ++_) (++-identityʳ ls))
 
   -- A BRANCH'S BEGIN BEFORE A SOURCE ROW OVER A LEAVING ROW IS PASSED ON:
   -- the scan sends it, or is spent at its instant; sent, it is kept up to
@@ -705,7 +705,7 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
     where
       n  = nameOf q
       st = proj₁ (past op init r₁)
-      eb = out (just (inj₁ (br , instEmit (mark begin) n)))
+      eb = out (just (inj₁ (br , begin)))
       tl = r₂ ++ (q , e₀) ∷ rx₂
 
       mx′ : Met M (r₁ ++ (qb , eb) ∷ tl)
@@ -730,11 +730,11 @@ module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s;
       ey : Early y
       ey = subst Early (sym (proj₂ hy)) (early-inst (proj₁ hy) eh′)
 
-      pick : (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (react op (past op init r₁) (just (inj₁ (br , instEmit (mark begin) n)))) ≡ instEmit (mark begin) n ∷ [])
+      pick : (n ≡ Flat.at st × Flat.spent st ≡ true) ⊎ (proj₂ (react op (past op init r₁) (just (inj₁ (br , begin)))) ≡ begin ∷ [])
            → ⊥
       pick (inj₂ eo) =
         κ (( v
-          , subst (λ z → scanned v (out (instEmit (mark begin) z))) (sym (nameOf-rl qy)) (scan-begin r₁ mx′ eo)
+          , subst (λ z → scanned v (out begin)) (sym (nameOf-rl qy)) (scan-begin r₁ mx′ eo)
           , ≺-≼-≺ {v} {q} {y} (past-sub {qb} {v} {q} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {q} qbq) qb-apart) (⊑-≼ qy)
           , before-past eh {p} {h} {qb} (ix 1 ∷ ix 0 ∷ []) (λ qh → past-sub {qb} {v} {h} (ix 1 ∷ ix 0 ∷ [] , refl) (≺→≼ {qb} {h} qh) (off-M mqb (End.K E) (End.ends E))) qbh
           , λ rs₁ rs₂ mt zc bi → comb-run m op src env′ P g₃ ok₃ mt λ (rx′ , mx″ , ext , eq) →
