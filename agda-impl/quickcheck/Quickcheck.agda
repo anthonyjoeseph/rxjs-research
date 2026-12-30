@@ -192,6 +192,11 @@ program : ℕ → Prog natᵗ
 program seed with gen 4 [] [] [] [] seed
 ... | p , _ = p
 
+-- A smaller one, for composites to be built over.
+small : ℕ → ℕ → Prog natᵗ
+small d seed with gen d [] [] [] [] seed
+... | p , _ = p
+
 -- NAMED: a program's values each tagged with a `fresh` name, one lane per
 -- value, so each tag names its own subscription; or that tagged program
 -- shared by `connect` with two lanes, so each name is shown twice.  Names

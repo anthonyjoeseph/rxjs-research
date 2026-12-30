@@ -20,7 +20,7 @@ ROW = re.compile(r'^(\S+)\s+([\d,]+)ms\s*$')
 STATS = re.compile(r'^Statistics for (\S+)')
 REDUCED = re.compile(r'^compare by reduction\s+([\d,]+)\s*$')
 NOT_DEFS = {'Total', 'Miscellaneous'}
-RUNTIME_ROOTS = ['quickcheck/Bug-Cache-Runner.agda', 'quickcheck/Oracle-CLI.agda']
+RUNTIME_ROOTS = ['quickcheck/Bug-Cache-Runner.agda', 'quickcheck/Laws-Runner.agda', 'quickcheck/Oracle-CLI.agda']
 IMPORT = re.compile(r'^\s*(?:open\s+)?import\s+([^\s(;]+)', re.M)
 PATTERN_LET = re.compile(r'\blet\s*\(')
 

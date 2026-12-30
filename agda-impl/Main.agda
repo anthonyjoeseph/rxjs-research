@@ -44,6 +44,22 @@ open import operation.Key using (flat-key)
 -- the theorem's statement already reaches.
 open import Tree using (merge; flatMap; ones)
 
+-- THE COMPOSITE OPERATORS: rxjs's operators built from the primitives,
+-- and what is true of them for every program: nothing lost or reordered,
+-- every output obeying its rule, programs that are the same program,
+-- glitch-freedom, how many lanes run, timing, recursion, and that an
+-- operator never inspecting its values commutes with `map`.
+open import composite.Laws using
+  ( buffer-joins; bufferCount-joins; bufferCount-finishes; bufferCount-sizes; window-merges; partition-merges
+  ; scan-linked; distinct-neighbours; pairwise-chains; filter-holds; take-bounds
+  ; mergeMap-of; concatMap-sync; filter-filter; takeWhile-takeWhile; merge-comm; pipeline-of
+  ; flatMap-of-left; flatMap-of-right; mergeMap-assoc; concatMap-assoc
+  ; diamond-settles; batched-once; map-instants; scan-instants; filter-instants
+  ; merge-bounded; exhaust-bounded; switch-latest; end-stops; lanes-in-order
+  ; debounce-silence; delay-shifts; delay-finishes; throttle-spaced; throttle-selects
+  ; expand-finishes; expand-depth; expandOne-breadth; repeat-concats
+  ; alike )
+
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle
 -- that renders one program's run on each runtime.
 open import quickcheck.Quickcheck using (quickcheck)

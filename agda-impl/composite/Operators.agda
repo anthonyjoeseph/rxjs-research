@@ -1,0 +1,267 @@
+{-# OPTIONS --safe --guardedness #-}
+
+-- THE COMPOSITE OPERATORS: rxjs's operators built from the primitives of
+-- `Tree` alone, generic in the cold leaf, so every runtime runs the same
+-- one.  What is true of them is `composite.Laws`.
+--
+-- A SOURCE'S COMPLETION IS READ AS A VALUE (`notices`) wherever rxjs acts
+-- on it: `bufferCount` flushes, `debounceTime` shows what it holds,
+-- `throttleTime` stops waiting on its timer.
+--
+-- A STREAM OF STREAMS IS NOT AN `Obs`: an element type is a `Set` and a
+-- program is one universe up.  So `window` takes what each window is put
+-- through, as `flatMap` takes its lanes.
+module composite.Operators where
+
+open import Data.Bool using (Bool; true; false; if_then_else_; not)
+open import Data.List using (List; []; _∷_; _∷ʳ_; length; replicate)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Nat using (ℕ; zero; suc; _<ᵇ_; _≡ᵇ_)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤; tt)
+open import Function using (id)
+open import Relation.Binary.Definitions using (DecidableEquality)
+open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Nullary using (does)
+
+open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; merge)
+
+------------------------------------------------------------------------
+-- What the operators keep and tell
+
+-- `take(n)` completes at its n-th value.
+counting : ∀ {A : Set} → ℕ × List A → A → ℕ × List A
+counting (i , _) a = suc i , a ∷ []
+
+-- A value, a word from the notifier, or the source's completion.
+data Token (A : Set) : Set where
+  item : A → Token A
+  cut  : Token A
+  stop : Token A
+
+going : ∀ {A} → Token A → Bool
+going stop = false
+going _    = true
+
+-- A window shuts before the next opens, as in rxjs.
+data Pane (A : Set) : Set where
+  item      : A → Pane A
+  shut open′ : Pane A
+
+panes : ∀ {A} → Token A → List (Pane A)
+panes (item a) = item a ∷ []
+panes cut      = shut ∷ open′ ∷ []
+panes stop     = shut ∷ []
+
+opens : ∀ {A} → Pane A → Bool
+opens open′ = true
+opens _     = false
+
+unshut : ∀ {A} → Pane A → Bool
+unshut shut = false
+unshut _    = true
+
+inPane : ∀ {A} → Pane A → List A
+inPane (item a) = a ∷ []
+inPane _        = []
+
+latest : ∀ {A B : Set} → Maybe A × Maybe B → A ⊎ B → (Maybe A × Maybe B) × List (A × B)
+latest (_ , y) (inj₁ a) = (just a , y) , pair y
+  where
+    pair : Maybe _ → List _
+    pair (just b) = (a , b) ∷ []
+    pair nothing  = []
+latest (x , _) (inj₂ b) = (x , just b) , pair x
+  where
+    pair : Maybe _ → List _
+    pair (just a) = (a , b) ∷ []
+    pair nothing  = []
+
+isNothing : ∀ {A : Set} → Maybe A → Bool
+isNothing nothing  = true
+isNothing (just _) = false
+
+present : ∀ {A : Set} → Maybe A → List A
+present (just a) = a ∷ []
+present nothing  = []
+
+kept : ∀ {A : Set} → List A → Maybe (A ⊎ A) → List A × List (A ⊎ List A)
+kept ys (just (inj₁ a)) = ys , inj₁ a ∷ []
+kept ys (just (inj₂ b)) = ys ∷ʳ b , []
+kept ys nothing         = [] , inj₂ ys ∷ []
+
+-- A lane's start, a value it shows, or its completion, each with the
+-- value it is for.
+data Report (A B : Set) : Set where
+  opened closed : A → Report A B
+  said          : A → B → Report A B
+
+------------------------------------------------------------------------
+-- The operators
+
+module _ {C : Set → Set₁} where
+
+  ------------------------------------------------------------------------
+  -- The four flattenings, by their rxjs names
+
+  mergeMap concatMap switchMap exhaustMap : ∀ {Γ A B} → (A → Obs C Γ B) → Obs C Γ A → Obs C Γ B
+  mergeMap   = flatMap (mergeᶠ nothing)
+  concatMap  = flatMap (mergeᶠ (just 1))
+  switchMap  = flatMap switchᶠ
+  exhaustMap = flatMap exhaustᶠ
+
+  ------------------------------------------------------------------------
+  -- One value at a time
+
+  -- Each value replaced by a list, at once.
+  spread : ∀ {Γ A B} → (A → List B) → Obs C Γ A → Obs C Γ B
+  spread f = mergeMap (λ a → of (f a))
+
+  filter : ∀ {Γ A} → (A → Bool) → Obs C Γ A → Obs C Γ A
+  filter p = spread (λ a → if p a then a ∷ [] else [])
+
+  -- A state, and what each step shows.
+  machine : ∀ {Γ S A B} → (S → A → S × List B) → S → Obs C Γ A → Obs C Γ B
+  machine f z s = spread proj₂ (scan (λ st a → f (proj₁ st) a) (z , []) s)
+
+  take : ∀ {Γ A} → ℕ → Obs C Γ A → Obs C Γ A
+  take zero    s = empty
+  take (suc n) s = spread proj₂ (takeWhile true (λ st → proj₁ st <ᵇ suc n) (scan counting (0 , []) s))
+
+  distinctUntilChanged : ∀ {Γ A} → DecidableEquality A → Obs C Γ A → Obs C Γ A
+  distinctUntilChanged {A = A} _≟_ = machine step nothing
+    where
+      step : Maybe A → A → Maybe A × List A
+      step nothing  a = just a , a ∷ []
+      step (just b) a = just a , (if does (b ≟ a) then [] else a ∷ [])
+
+  pairwise : ∀ {Γ A} → Obs C Γ A → Obs C Γ (A × A)
+  pairwise {A = A} = machine step nothing
+    where
+      step : Maybe A → A → Maybe A × List (A × A)
+      step nothing  a = just a , []
+      step (just b) a = just a , (b , a) ∷ []
+
+  ------------------------------------------------------------------------
+  -- One after another
+
+  concatᵒ : ∀ {Γ A} → Obs C Γ A → Obs C Γ A → Obs C Γ A
+  concatᵒ s t = concatMap (λ b → if b then s else t) (of (true ∷ false ∷ []))
+
+  -- The source subscribed n times, each once the last completes.
+  repeat : ∀ {Γ A} → ℕ → Obs C Γ A → Obs C Γ A
+  repeat n s = concatMap (λ _ → s) (of (replicate n tt))
+
+  -- The values, then the completion as one more.
+  notices : ∀ {Γ A} → Obs C Γ A → Obs C Γ (Maybe A)
+  notices s = concatᵒ (map just s) (of (nothing ∷ []))
+
+  ------------------------------------------------------------------------
+  -- Buffers and windows
+
+  -- Buffers of `suc n`, the rest as the source completes.
+  bufferCount : ∀ {Γ A} → ℕ → Obs C Γ A → Obs C Γ (List A)
+  bufferCount {A = A} n s = machine step [] (notices s)
+    where
+      full : List A → List A × List (List A)
+      full b = if length b ≡ᵇ suc n then ([] , b ∷ []) else (b , [])
+
+      step : List A → Maybe A → List A × List (List A)
+      step b       (just a) = full (b ∷ʳ a)
+      step []      nothing  = [] , []
+      step (x ∷ b) nothing  = [] , (x ∷ b) ∷ []
+
+  -- The source and its notifier, over once the source is.
+  tokens : ∀ {Γ A X} → Obs C Γ X → Obs C Γ A → Obs C Γ (Token A)
+  tokens c s = takeWhile true going (merge (concatᵒ (map item s) (of (stop ∷ []))) (map (λ _ → cut) c))
+
+  -- `buffer(c)`: what is held leaves at each word from `c`, and as the
+  -- source completes.
+  buffer : ∀ {Γ A X} → Obs C Γ X → Obs C Γ A → Obs C Γ (List A)
+  buffer {A = A} c s = machine step [] (tokens c s)
+    where
+      step : List A → Token A → List A × List (List A)
+      step b (item a) = b ∷ʳ a , []
+      step b _        = [] , b ∷ []
+
+  -- `window(c)`, each window put through `F` and flattened by `op`.
+  window : ∀ {Γ A B X} → FlatOp → (∀ {Δ} → Obs C Δ A → Obs C Δ B) → Obs C Γ X → Obs C Γ A → Obs C Γ B
+  window op F c s = connect (merge (of (open′ ∷ [])) (spread panes (tokens c s)))
+    (flatMap op (λ _ → F (spread inPane (takeWhile false unshut (connected (here refl))))) (filter opens (connected (here refl))))
+
+  -- `partition(p)` of one shared source, the halves merged again.
+  halves : ∀ {Γ A} → (A → Bool) → Obs C Γ A → Obs C Γ A
+  halves p s = connect s (merge (filter p (connected (here refl))) (filter (λ a → not (p a)) (connected (here refl))))
+
+  ------------------------------------------------------------------------
+  -- combineLatest
+
+  combineLatest : ∀ {Γ A B} → Obs C Γ A → Obs C Γ B → Obs C Γ (A × B)
+  combineLatest s t = machine latest (nothing , nothing) (merge (map inj₁ s) (map inj₂ t))
+
+  -- `combineLatest(a, a.pipe(map(f)))` over one shared `a`.
+  diamond : ∀ {Γ A B} → (A → B) → Obs C Γ A → Obs C Γ (A × B)
+  diamond f s = connect s (combineLatest (connected (here refl)) (map f (connected (here refl))))
+
+  ------------------------------------------------------------------------
+  -- Time: `t` is the timer, a cold that emits once and completes
+
+  delay : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
+  delay t = mergeMap (λ a → map (λ _ → a) (cold t))
+
+  -- Each value waits for its timer or the source's completion, whichever
+  -- is first, unless the next value comes before both.
+  debounceTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
+  debounceTime {A = A} t s = connect (notices s) (mergeMap wait (connected (here refl)))
+    where
+      settle : A → Maybe A → List A
+      settle a nothing  = a ∷ []
+      settle a (just _) = []
+
+      wait : ∀ {Γ} → Maybe A → Obs C (Maybe A ∷ Γ) A
+      wait nothing  = empty
+      wait (just a) = spread id (take 1 (merge (map (settle a) (connected (here refl))) (map (λ _ → a ∷ []) (cold t))))
+
+  -- A value leaves at once and starts the timer; those met while it runs
+  -- are dropped.  The source's completion waits for no timer.
+  throttleTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
+  throttleTime {A = A} t s = connect (notices s) (spread present (takeWhile false (λ m → not (isNothing m))
+    (merge (exhaustMap shown (spread present (connected (here refl)))) (filter isNothing (connected (here refl))))))
+    where
+      shown : ∀ {Γ} → A → Obs C Γ (Maybe A)
+      shown a = concatᵒ (of (just a ∷ [])) (spread (λ _ → []) (take 1 (cold t)))
+
+  ------------------------------------------------------------------------
+  -- Recursion
+
+  -- `expand(f)`: each value shown, then run through `f`, its results too.
+  mutual
+    expand : ∀ {Γ A} → (A → Obs C Γ A) → Obs C Γ A → Obs C Γ A
+    expand f s = flatMap (mergeᶠ nothing)
+      (λ a → flatMap (mergeᶠ nothing) (λ { true → of (a ∷ []) ; false → defer (expandˡ f a) }) (of (true ∷ false ∷ []))) s
+
+    expandˡ : ∀ {Γ A} → (A → Obs C Γ A) → A → Later C Γ A
+    expandˡ f a .Later.force = expand f (f a)
+
+  -- One level of the tree of results: each value shown, its results kept.
+  level : ∀ {Γ A} → (A → Obs C Γ A) → List A → Obs C Γ (A ⊎ A)
+  level f xs = concatMap (λ a → merge (of (inj₁ a ∷ [])) (map inj₂ (f a))) (of xs)
+
+  -- `of(xs).pipe(expand(f, 1))` for one value: one at a time, results
+  -- queued behind every value already waiting.
+  mutual
+    expandOne : ∀ {Γ A} → (A → Obs C Γ A) → List A → Obs C Γ A
+    expandOne f xs = flatMap (mergeᶠ nothing)
+      (λ { (inj₁ a) → of (a ∷ []) ; (inj₂ []) → empty ; (inj₂ (y ∷ ys)) → defer (expandOneˡ f (y ∷ ys)) })
+      (machine kept [] (notices (level f xs)))
+
+    expandOneˡ : ∀ {Γ A} → (A → Obs C Γ A) → List A → Later C Γ A
+    expandOneˡ f ys .Later.force = expandOne f ys
+
+  ------------------------------------------------------------------------
+  -- Lanes that announce themselves
+
+  announced : ∀ {Γ A B} → (A → Obs C Γ B) → A → Obs C Γ (Report A B)
+  announced f a = concatᵒ (of (opened a ∷ [])) (concatᵒ (map (said a) (f a)) (of (closed a ∷ [])))

@@ -128,6 +128,28 @@ jobs:
       - name: make bug-cache
         run: make bug-cache
 
+  # The composite laws, on drawn programs.
+  laws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Agda
+        uses: ./.github/actions/agda-toolchain
+
+      # GHC objects for the stdlib's modules dominate the compile; they move
+      # only with the toolchain.
+      - name: Cache compiled MAlonzo objects
+        uses: actions/cache@v6
+        with:
+          path: agda-impl/_cli/MAlonzo
+          key: agda-cli-${{ runner.os }}-${{ hashFiles('scripts/install-agda.sh') }}
+
+      - name: make laws
+        run: make laws
+
   # The oracle: every drawn program, on all three Agda engines,
   # gives the trace real rxjs does.
   oracle:
