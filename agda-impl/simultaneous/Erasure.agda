@@ -256,14 +256,14 @@ module Erasing {A : Set} (o : SObs [] A) where
     ...   | refl = cong₂ _,_ (instant-rank (erase-rank o nx lx ne le rx) re refl) (same-val ne′ ne)
 
     -- Two runs' values to one index: one stamped list, the last values of one index.
-    core : ∀ {i L L′} → SEnum valuesOf X i L → SEnum [_] E i L′ → length L ≡ length L′
+    lined : ∀ {i L L′} → SEnum valuesOf X i L → SEnum [_] E i L′ → length L ≡ length L′
          → L.map proj₂ L ≡ L.map proj₂ L′ × LastRel o (L.last (L.map proj₁ L)) (L.last (L.map proj₁ L′))
-    core [] [] _ = refl , none
-    core ((nx , lx , rx) ∷ []) ((ne , le , re) ∷ []) _ = cong (_∷ []) (head-eq nx lx rx ne le re) , both nx lx ne le
-    core ((nx , lx , rx) ∷ sx@(_ ∷ _)) ((ne , le , re) ∷ se@(_ ∷ _)) len with core sx se (suc-injective len)
+    lined [] [] _ = refl , none
+    lined ((nx , lx , rx) ∷ []) ((ne , le , re) ∷ []) _ = cong (_∷ []) (head-eq nx lx rx ne le re) , both nx lx ne le
+    lined ((nx , lx , rx) ∷ sx@(_ ∷ _)) ((ne , le , re) ∷ se@(_ ∷ _)) len with lined sx se (suc-injective len)
     ... | eq , lr = cong₂ _∷_ (head-eq nx lx rx ne le re) eq , lr
-    core (_ ∷ []) (_ ∷ _ ∷ _) ()
-    core (_ ∷ _ ∷ _) (_ ∷ []) ()
+    lined (_ ∷ []) (_ ∷ _ ∷ _) ()
+    lined (_ ∷ _ ∷ _) (_ ∷ []) ()
 
     -- Two runs' values to one index, unstamped.
     vmatch : ∀ {i xs ys} → Enum valuesOf X i xs → Enum [_] E i ys → length xs ≡ length ys → L.map proj₂ xs ≡ L.map proj₂ ys
@@ -349,7 +349,7 @@ module Erasing {A : Set} (o : SObs [] A) where
       matched : ∀ {rs′} → Met (ranked E) rs′ → length (carried valuesOf rx) ≡ length (carried [_] rs′)
               → Σ _ λ rs″ → Met (ranked E) rs″ × Settles [_] E rs″ ov × stampedᴮ rx ≡ stampedᴰ rs″
       matched {rs′} mr′ len =
-        rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (core sx se len)) cl , proj₁ (core sx se len)
+        rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (lined sx se len)) cl , proj₁ (lined sx se len)
         where
           se : SEnum [_] E 0 (carried [_] rs′)
           se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ (proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o) {rs′} mr′)))
@@ -377,7 +377,7 @@ module Erasing {A : Set} (o : SObs [] A) where
       matched : ∀ {rx} → Met (ranked X) rx → length (carried valuesOf rx) ≡ length (carried [_] rs′)
               → Σ _ λ rx′ → Met (ranked X) rx′ × Closes valuesOf X rx′ ov × stampedᴰ rs′ ≡ stampedᴮ rx′
       matched {rx} mr len =
-        rx , mr , closes-e ov {rx} {rs′} (proj₂ (core sx se len)) cl , sym (proj₁ (core sx se len))
+        rx , mr , closes-e ov {rx} {rs′} (proj₂ (lined sx se len)) cl , sym (proj₁ (lined sx se len))
         where
           sx : SEnum valuesOf X 0 (carried valuesOf rx)
           sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr (proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o) {rx} mr)))
