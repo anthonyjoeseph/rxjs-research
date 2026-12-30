@@ -69,7 +69,7 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
       burst-keep τ r i (close k)  h (on-skip x) = frames-keep τ (r ▸ last) (From∞.force k) (h own-last) x
 
     cold-keep : ∀ {A} (m : From A 0) → Keep (Op.cold (fixed m))
-    cold-keep done             p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) done (down own-last qp) x
+    cold-keep done             p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (done {t = 0}) (down own-last qp) x
     cold-keep quiet            p qp (() , _)
     cold-keep (at zero _ b)    p qp (x , _) = burst-keep (tick p) (nested p) 0 b (λ o → down o qp) x
     cold-keep (at (suc t) l b) p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (at (suc t) l b) (down own-last qp) x
@@ -174,7 +174,7 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
       sched-kept x (i , _ , sb , aft) = sub-kept i sb aft
 
   flat-keep : ∀ {A B} op {f : A → Den B} {d : Den A} → (∀ a → Keep (f a)) → Keep d → Keep (Op.flatMap op f d)
-  flat-keep (mergeᶠ nothing)  kf kd p qp (x , _) = join-kept (kd p qp) (lane-kept kf (kd p qp)) x
-  flat-keep (mergeᶠ (just n)) kf kd p qp (x , _) = join-kept (kd p qp) (sched-kept kf (kd p qp) n) x
-  flat-keep switchᶠ           kf kd p qp (x , _) = join-kept (kd p qp) (lane-kept kf (kd p qp)) x
-  flat-keep exhaustᶠ          kf kd p qp (x , _) = join-kept (kd p qp) (lane-kept kf (kd p qp)) x
+  flat-keep (mergeᶠ nothing)  {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x
+  flat-keep (mergeᶠ (just n)) {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → sched-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) n y) x
+  flat-keep switchᶠ           {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x
+  flat-keep exhaustᶠ          {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x

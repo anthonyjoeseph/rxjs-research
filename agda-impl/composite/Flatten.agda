@@ -30,7 +30,7 @@ open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼
 open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join; here; inW; ⊕-assoc; world-after) renaming (_⊑_ to _⊑ᵖ_; ⊑-refl to ⊑ᵖ-refl; ⊑-trans to ⊑ᵖ-trans; ⊑-snoc⁺ to ⊑ᵖ-snoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Read using (Visible)
-open import simultaneous.LaneHelp using (tick-≺; w-tick⁼)
+open import composite.Ticks using (tick-≺; w-tick⁼)
 open import simultaneous.Layers using (module EachLayer; inv-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events)

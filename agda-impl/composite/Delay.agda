@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (InvAt; timer-after; ⊕-assoc; ⊕-ide
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.LaneHelp using (tick-≺)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (inv-at; seen-at; run-row)
 open import simultaneous.Relations using (events; Met; Ends; values)
 open import simultaneous.SObs using (SObs; Fixed; fixedˢ; plain)

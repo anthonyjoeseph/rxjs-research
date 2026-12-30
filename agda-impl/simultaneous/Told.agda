@@ -223,10 +223,10 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
       ...       | refl = c , x , ey
 
   c-base : List Pos
-  c-base = (b ⊕ [ ix 0 ]) ⊕ [ ix 0 ] ∷ q₁ ⊕ [ ix 0 ] ∷ b ⊕ [ last ] ∷ []
+  c-base = ((b ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ (b ⊕ [ last ]) ∷ []
 
   c-at : Pos → List Pos
-  c-at q = tq q ∷ tq q ⊕ [ ix 0 ] ∷ dp q ∷ de q ∷ de q ⊕ [ ix 0 ] ∷ []
+  c-at q = tq q ∷ (tq q ⊕ [ ix 0 ]) ∷ dp q ∷ de q ∷ (de q ⊕ [ ix 0 ]) ∷ []
 
   private
     Place : Pos → Set
@@ -329,10 +329,10 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
       ...     | c , x , le′ = c , x , ≼-trans {de c} {e} {y} le′ ey
 
   o-base : List Pos
-  o-base = root ⊕ (ix 0 ∷ ix 0 ∷ []) ∷ root ⊕ (ix 1 ∷ ix 0 ∷ []) ∷ root ⊕ [ last ] ∷ qf ∷ root ⊕ (ix 1 ∷ ix 1 ∷ last ∷ []) ∷ c-base
+  o-base = (root ⊕ (ix 0 ∷ ix 0 ∷ [])) ∷ (root ⊕ (ix 1 ∷ ix 0 ∷ [])) ∷ (root ⊕ [ last ]) ∷ qf ∷ (root ⊕ (ix 1 ∷ ix 1 ∷ last ∷ [])) ∷ c-base
 
   o-at : Pos → List Pos
-  o-at q = q ⊕ [ ix 0 ] ∷ c-at q
+  o-at q = (q ⊕ [ ix 0 ]) ∷ c-at q
 
   private
     PlaceO : Pos → Set

@@ -66,7 +66,7 @@ sp-of {t = t} {u} sp fr = record { few = few-spread sp ; home = λ x → go (sp 
     go (inj₂ (q , e , x , _ , _ , same)) = inj₂ (q , e , x , sym same)
 
 sp-trans : ∀ {A B C} {t : EmissionSet A} {u : EmissionSet B} {v : EmissionSet C} → Sp t u → Sp u v → Sp t v
-sp-trans {t = t} {u} {v} a b = record { few = λ F → Sp.few b (Sp.few a F) ; home = λ x → go (Sp.home b x) }
+sp-trans {t = t} {u} {v} a b = record { few = λ F → Sp.few b (Sp.few a F) ; home = λ {k} x → go {k} (Sp.home b x) }
   where
     go : ∀ {k} → instant k ≡ frame ⊎ (Σ Pos λ q → Σ _ λ e′ → u q e′ × instant q ≡ instant k) → instant k ≡ frame ⊎ _
     go (inj₁ f) = inj₁ f

@@ -24,7 +24,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_; _≼_;
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-absurd; ≺→≼; ≼-refl; ≼-or-≻; ≼-trans)
 open import denotation.Read using (Visible)
-open import simultaneous.LaneHelp using (tick-≺)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)

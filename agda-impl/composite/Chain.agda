@@ -44,7 +44,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; run-after; run-past-end; before-last;
   snoc-view; run-det; prefix-end)
-open import simultaneous.LaneHelp using (tick-≺)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Relations using (events; Met; outs; outs-++; Ends)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Merged using (val-end; reached; few-visible)

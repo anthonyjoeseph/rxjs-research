@@ -32,7 +32,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Relations using (Met; values; Ends)
 open import simultaneous.CutLimit using (listed)
-open import simultaneous.Layers using (at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
+open import simultaneous.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
 
 ------------------------------------------------------------------------
 -- A scan's row, back to the run it steps over
@@ -132,7 +132,7 @@ module EachRows {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
 
   module _ {b e₀} (x₀ : S b e₀) (F : Few S b) where
     private
-      L = listed s F
+      L = listed s root (tt , λ ()) F
       ls = proj₁ L
 
       KS : List Pos

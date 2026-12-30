@@ -46,6 +46,19 @@ open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; heed; go
 by-shut : ∀ e zs → By e (shutAt e ⊕ zs)
 by-shut (i ∙ p) zs = by-trans {i ∙ p} {shutAt (i ∙ p)} {shutAt (i ∙ p) ⊕ zs} (≺→≼ {i ∙ p} {shutAt (i ∙ p)} (shut-after (i ∙ p)) , refl) (by-ext (shutAt (i ∙ p)) zs)
 
+shut-past : ∀ p → p ≺ (shutAt p ⊕ [ ix 0 ])
+shut-past p = ≺-trans {p} {shutAt p} {shutAt p ⊕ [ ix 0 ]} (shut-after p) (≺-ext (shutAt p) {ix 0} [])
+
+-- Where a lane subscribed at `s` has rows, whatever it reads.
+up-lane low-lane : Pos → Pos
+up-lane s  = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
+low-lane s = (s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
+
+shape : Pos → List Pos
+shape s = (s ⊕ [ ix 0 ]) ∷ (s ⊕ [ ix 1 ]) ∷ (s ⊕ [ last ]) ∷ ((s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ∷ ((s ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
+        ∷ (shutAt (up-lane s) ⊕ [ ix 0 ]) ∷ (shutAt (up-lane s) ⊕ [ ix 1 ]) ∷ (shutAt (up-lane s) ⊕ [ last ])
+        ∷ (low-lane s ⊕ [ ix 0 ]) ∷ (low-lane s ⊕ [ last ]) ∷ []
+
 module _ {A : Set} where
   -- Each row told, heeded.
   fH : Read A → Den (Read A)
@@ -54,16 +67,6 @@ module _ {A : Set} where
   -- A begin's two lanes.
   fB : Bool → Den (Read A)
   fB c = ⟦ if c then cold (ending over) else of (emit begin ∷ []) ⟧ []ᴬ
-
-  -- Where a lane subscribed at `s` has rows, whatever it reads.
-  up-lane low-lane : Pos → Pos
-  up-lane s  = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
-  low-lane s = (s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
-
-  shape : Pos → List Pos
-  shape s = s ⊕ [ ix 0 ] ∷ s ⊕ [ ix 1 ] ∷ s ⊕ [ last ] ∷ (s ⊕ [ ix 0 ]) ⊕ [ ix 0 ] ∷ (s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-          ∷ shutAt (up-lane s) ⊕ [ ix 0 ] ∷ shutAt (up-lane s) ⊕ [ ix 1 ] ∷ shutAt (up-lane s) ⊕ [ last ]
-          ∷ low-lane s ⊕ [ ix 0 ] ∷ low-lane s ⊕ [ last ] ∷ []
 
   private
     two : ∀ s l l′ → By s ((s ⊕ [ l ]) ⊕ [ l′ ])
@@ -149,11 +152,8 @@ module _ {A : Set} where
     leaf p = InE (start (shutAt p) (tape (ending over)))
 
     leaf-reach : ∀ p {k e} → Reach (leaf p) k e
-    leaf-reach p = shutAt p ⊕ [ ix 0 ] ∷ shutAt p ⊕ [ ix 1 ] ∷ shutAt p ⊕ [ last ] ∷ [] ,
+    leaf-reach p = (shutAt p ⊕ [ ix 0 ]) ∷ (shutAt p ⊕ [ ix 1 ]) ∷ (shutAt p ⊕ [ last ]) ∷ [] ,
       λ { at-out _ _ → here refl ; (on-out at-skip) _ _ → there (here refl) ; (on-out (on-skip at-end)) _ _ → there (there (here refl)) }
-
-  shut-past : ∀ p → p ≺ (shutAt p ⊕ [ ix 0 ])
-  shut-past p = ≺-trans {p} {shutAt p} {shutAt p ⊕ [ ix 0 ]} (shut-after p) (≺-ext (shutAt p) [])
 
   -- A begin's lane tells its instant's end.
   lane-over : ∀ s → enter (fH (emit begin)) s (shutAt (up-lane s) ⊕ [ ix 0 ]) (out over)
@@ -207,7 +207,7 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     h-done : ∀ {c} → X c end → HRow (dq c) done
 
   -- The lane of a row told runs in that row's instant.
-  in-lane : ∀ q {r k r′} → LaneR (tq q ⊕ [ ix 1 ]) r k r′ → By q k
+  in-lane : ∀ q {r k r′} → LaneR {A} (tq q ⊕ [ ix 1 ]) r k r′ → By q k
   in-lane q {k = k} l = by-trans {q} {tq q ⊕ [ ix 1 ]} {k} (by-trans {q} {tq q} {tq q ⊕ [ ix 1 ]} (by-ext q [ sub g ]) (by-ext (tq q) [ ix 1 ])) (lane-by (tq q ⊕ [ ix 1 ]) l)
 
   h-out : ∀ {k r} → H k (out r) → HRow k r
@@ -220,9 +220,9 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   h-out x | _ , r , ox , l , _ | o-emit {v = value a} y with lane-out r _ l
   ...     | l-self = h-val y
   h-out x | _ , r , ox , l , _ | o-emit {q} {v = begin} y with lane-out r _ l
-  ...     | l-self = h-beg y (in-lane q l-self)
-  ...     | l-over = h-over y
-  ...     | l-beg  = h-beg y (in-lane q l-beg)
+  ...     | l@l-self = h-beg y (in-lane q l)
+  ...     | l-over   = h-over y
+  ...     | l@l-beg  = h-beg y (in-lane q l)
 
   -- Below an earlier step comes before the burst's end.
   before-last : ∀ m zs → ((m ⊕ [ ix 0 ]) ⊕ zs) ≺ (m ⊕ [ last ])
@@ -273,7 +273,7 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     where
       s = tq q ⊕ [ ix 1 ]
       past-lane : s ≺ oq q
-      past-lane = ≺-trans {s} {up-lane s} {oq q} (≺-trans {s} {s ⊕ [ ix 0 ]} {up-lane s} (≺-ext s []) (≺-ext (s ⊕ [ ix 0 ]) [])) (shut-past (up-lane s))
+      past-lane = ≺-trans {s} {up-lane s} {oq q} (≺-trans {s} {s ⊕ [ ix 0 ]} {up-lane s} (≺-ext s {ix 0} []) (≺-ext (s ⊕ [ ix 0 ]) {ix 1} [])) (shut-past (up-lane s))
 
   frame-heard : Few X qh → H qh (out over)
   frame-heard F = heed-in (over-in (few-down {v = qf} {qh} (λ ()) F)) (single (qf ⊕ [ ix 1 ])) tt F

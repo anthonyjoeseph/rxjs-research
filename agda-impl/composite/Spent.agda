@@ -34,7 +34,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺-trans; �
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; inside-⊑; ⊕-identityʳ; world-after; PinBy)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; ine-pin)
-open import simultaneous.LaneHelp using (tick-≺)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
 open import simultaneous.TablePos using (under-past)
