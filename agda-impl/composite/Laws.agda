@@ -12,7 +12,7 @@
 module composite.Laws where
 
 open import Data.Bool using (Bool; T)
-open import Data.List using ([]; [_]; replicate; foldr)
+open import Data.List using ([]; [_])
 import Data.List as L
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.List.Relation.Binary.Sublist.Propositional using (_⊆_)
@@ -25,15 +25,14 @@ open import Data.Sum using (_⊎_)
 open import Function using (id)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (mergeᶠ; empty; map; flatMap)
+open import Tree using (mergeᶠ; map; flatMap)
 open import denotation.Position using (tick)
 open import denotation.EmissionSet using (out; end; _≺_; _≼_)
 open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (switchMap; exhaustMap; concatᵒ; repeat; window; halves; diamond; debounceTime; throttleTime;
-  announced)
+open import composite.Operators using (switchMap; exhaustMap; window; halves; diamond; debounceTime; throttleTime; announced)
 open import composite.Runs using (timed; _≈_; wait)
 open import composite.Shapes using (Settled; AtMost; Latest; started)
 
@@ -92,9 +91,3 @@ postulate
 
   throttle-selects : ∀ {A} d (s : SObs [] A) {rs} → Met (events (throttleTime (wait d) s)) rs
     → Σ _ λ rs′ → Met (events s) rs′ × timed rs ⊆ timed rs′
-
-------------------------------------------------------------------------
--- One after another
-
-postulate
-  repeat-concats : ∀ {A} n (s : SObs [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)

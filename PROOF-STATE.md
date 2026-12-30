@@ -32,11 +32,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
-#### A program subscribed elsewhere
-
-`composite.Chain` and `composite.Onto` settle a sequence of lanes that never hang; what is open is one that may. Settled by few rows of the one from few of the other.
-Members: `repeat-concats`.
-
 #### A source shared by its own readers
 
 What the readers of one `connect` show together, in terms of the source's rows. Settled by reading a hot's rejoined rows back as the source's.

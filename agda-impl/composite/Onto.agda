@@ -91,29 +91,29 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
   ----------------------------------------------------------------------
   -- What never hangs has parts that never hang
 
+  -- A lane's row is one of the whole's, or its first child is.
+  lane-row : ∀ {j q s₁ a k e} → Sub j q s₁ a → Past (F a) s₁ k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
+  lane-row {j} {q} {s₁} {a} {k} {e} sb y = go e y
+    where
+      x : o q (out a)
+      x = nth-val (proj₁ sb)
+
+      runs : Σ ℕ λ i → Σ A λ a → Nth i q a
+      runs = j , a , proj₁ sb
+
+      at-end : Past (F a) s₁ k end → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
+      at-end y = em {P = Bounded.Queued 1 F o k}
+        (λ h ¬r → ¬r (_ , (_ , Joining.hand x runs (j , s₁ , sb , y) (λ ()) h) , inj₂ refl))
+        (λ nh → em {P = Done k} (λ d ¬r → ¬r (_ , (_ , Joining.lend x runs (j , s₁ , sb , y) (λ ()) nh d) , inj₁ refl))
+                                (λ nd ¬r → ¬r (_ , (_ , Joining.lpass x runs (j , s₁ , sb , y) (λ ()) nh nd) , inj₁ refl)))
+
+      go : ∀ e → Past (F a) s₁ k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
+      go (out _) y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
+      go skip    y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
+      go (pin _) y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
+      go end     y    = at-end y
+
   private
-    -- A lane's row is one of the whole's, or its first child is.
-    lane-row : ∀ {j q s₁ a k e} → Sub j q s₁ a → Past (F a) s₁ k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
-    lane-row {j} {q} {s₁} {a} {k} {e} sb y = go e y
-      where
-        x : o q (out a)
-        x = nth-val (proj₁ sb)
-
-        runs : Σ ℕ λ i → Σ A λ a → Nth i q a
-        runs = j , a , proj₁ sb
-
-        at-end : Past (F a) s₁ k end → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
-        at-end y = em {P = Bounded.Queued 1 F o k}
-          (λ h ¬r → ¬r (_ , (_ , Joining.hand x runs (j , s₁ , sb , y) (λ ()) h) , inj₂ refl))
-          (λ nh → em {P = Done k} (λ d ¬r → ¬r (_ , (_ , Joining.lend x runs (j , s₁ , sb , y) (λ ()) nh d) , inj₁ refl))
-                                  (λ nd ¬r → ¬r (_ , (_ , Joining.lpass x runs (j , s₁ , sb , y) (λ ()) nh nd) , inj₁ refl)))
-
-        go : ∀ e → Past (F a) s₁ k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
-        go (out _) y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
-        go skip    y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
-        go (pin _) y ¬r = ¬r (_ , (_ , Joining.lane x runs (j , s₁ , sb , y) (λ ()) tt) , inj₁ refl)
-        go end     y    = at-end y
-
     source-row : ∀ {k e} → o k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
     source-row {e = out _} x ¬r = ¬r (_ , (_ , Joining.val x) , inj₂ refl)
     source-row {e = skip}  x ¬r = ¬r (_ , (_ , Joining.step x) , inj₁ refl)
@@ -224,6 +224,70 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
       located (_ , _ , eq , refl , refl) ps = let (i , fs , N) = last-first (proj₂ (firsts o mx)) eq in lane-live lv (proj₂ (seat-for i N (parts-end fs ps)))
 
   ----------------------------------------------------------------------
+  -- The whole to its end
+
+  ending-at : ∀ {k vs u bs d} → Few JoinT k → JoinT k end → Over s vs d → Parts 0 vs bs u → Over (concatMap f s) bs (u ⊔ d)
+  ending-at {k} {vs} {u} {bs} {d} fe j ov ps =
+    go (reach (plain (concatMap f s)) (simulated (plain (concatMap f s))) [] (seen-at (plain (concatMap f s)) (reached fe (≼-refl {k}) j) tt) tt tt)
+    where
+      go : (Σ _ λ ys → Met K (ys ++ [ (k , end) ])) → Over (concatMap f s) bs (u ⊔ d)
+      go (ys , m) = read (chain m)
+        where
+          read : Reads (ys ++ [ (k , end) ]) → Over (concatMap f s) bs (u ⊔ d)
+          read (none eq)             = ⊥-elim (nonempty ys eq)
+            where
+              nonempty : ∀ {X : Set} (ys : List X) {y} → ys ++ [ y ] ≡ [] → ⊥
+              nonempty []      ()
+              nonempty (_ ∷ _) ()
+          read (within n _ _ _ _ _)  = ⊥-elim (n (ends-snoc ys))
+          read (Reads.whole {ys = zs} eq ov′ ps′ e ek) = as (over-fun s ov′ ov) ps′ e (trans (cong tick (cong proj₁ (proj₂ (∷ʳ-injective ys zs eq)))) ek)
+            where
+              as : ∀ {vs′ bs′ u′ d′} → vs′ ≡ vs × d′ ≡ d → Parts 0 vs′ bs′ u′ → timed (ys ++ [ (k , end) ]) ≡ bs′ → tick k ≡ u′ ⊔ d′ → Over (concatMap f s) bs (u ⊔ d)
+              as (refl , refl) ps′ e ek with parts-fun ps′ ps
+              ... | refl , refl = ys , k , m , e , ek
+
+  onto-whole : ∀ {vs u bs d} → (∀ {k} → JoinT k end → Few JoinT k) → Over s vs d → Parts 0 vs bs u → Over (concatMap f s) bs (u ⊔ d)
+  onto-whole fe ov@(rx , e₀ , m , refl , refl) ps = counted (firsts o m)
+    where
+      y₀ : o e₀ end
+      y₀ = proj₁ (run-row m (∈-++⁺ʳ rx (here refl)))
+
+      counted : (Σ ℕ λ n → Firsts o n (outs (rx ++ [ (e₀ , end) ]))) → Over (concatMap f s) _ (_ ⊔ tick e₀)
+      counted (n , fs) = let j = proj₂ (top n (parts-end fs ps) (few-values {rx = rx} m fs)) in ending-at (fe j) j ov ps
+        where
+          top : ∀ n → (∀ {j} → j < n → Σ Pos (LaneEnd j)) → (∀ {j q a} → Nth j q a → j < n) → Σ Pos λ k → JoinT k end
+          top zero    _ no = e₀ , Joining.oend y₀ ((e₀ , y₀ , ≼-refl {e₀}) , λ { _ (_ , _ , N) → ⊥-elim (nil (no N)) })
+            where
+              nil : ∀ {j} → j < 0 → ⊥
+              nil ()
+          top (suc n) h few = go (h (n<1+n n))
+            where
+              go : Σ Pos (LaneEnd n) → Σ Pos λ k → JoinT k end
+              go (c , e@(q , a , s₁ , N , St , z)) = pick (≼-or-≻ e₀ c)
+                where
+                  over : ∀ {k} → c ≼ k → e₀ ≼ k → Done k
+                  over {k} ck e₀k = (e₀ , y₀ , e₀k) , λ { x (j , a′ , N′) _ _ → lane-done x (prior e (few N′)) N′ }
+                    where
+                      lane-done : ∀ {j q a a′} → o q (out a) → (Σ Pos λ c′ → LaneEnd j c′ × c′ ≼ c) → Nth j q a′ → Ended (Lane q a) k
+                      lane-done x (c′ , (_ , _ , s₂ , N₂ , St₂ , z₂) , le) N′ = as (nth-fun N′ N₂) x N₂ St₂ z₂
+                        where
+                          as : ∀ {q q₂ a a₂ s₂} → q ≡ q₂ → o q (out a) → Nth _ q₂ a₂ → Starts _ q₂ (Sched _) s₂ → Past (F a₂) s₂ c′ end → Ended (Lane q a) k
+                          as refl x N₂ St₂ z₂ with InvAt.func io x (nth-val N₂)
+                          ... | refl = c′ , (_ , _ , (N₂ , St₂) , z₂) , ≼-trans {c′} {c} {k} le ck
+
+                  unqueued : Bounded.Queued 1 F o c → ⊥
+                  unqueued (j , q′ , a′ , sb) = side (m<1+n⇒m<n∨m≡n (few (proj₁ sb)))
+                    where
+                      side : j < n ⊎ j ≡ n → ⊥
+                      side (inj₁ lt)   = let (c′ , e′ , c′s) = ended-before (N , St) lt in
+                        ≺-irrefl {c} (≺-trans {c} {c′} {c} (≺-trans {c} {c ⊕ [ ix 1 ]} {c′} (≺-ext c []) (after-seat sb e′)) (≺-trans {c′} {s₁} {c} c′s (proj₂ z)))
+                      side (inj₂ refl) = ≺-irrefl {c} (≺-trans {c} {c ⊕ [ ix 1 ]} {c} (≺-ext c []) (after-seat sb e))
+
+                  pick : e₀ ≼ c ⊎ c ≺ e₀ → Σ Pos λ k → JoinT k end
+                  pick (inj₁ le) = c , Joining.lend (nth-val N) (n , a , N) (n , s₁ , (N , St) , z) (λ ()) unqueued (over (≼-refl {c}) le)
+                  pick (inj₂ lt) = e₀ , Joining.oend y₀ (over (≺→≼ {c} {e₀} lt) (≼-refl {e₀}))
+
+  ----------------------------------------------------------------------
   -- The whole, as far as it has few rows
 
   module Whole-run (fe : ∀ v → Few JoinT v) where
@@ -274,67 +338,6 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
                               where
                                 as : ∀ {k′} → k′ ≡ k₀ → Met (events (f a)) (M.own₀ ++ [ (k′ , e) ]) → M.own₀ ++ [ (k′ , e) ] ≡ ys ++ [ (k₀ , e) ]
                                 as refl m = same-run (f a) M.own₀ ys m mr
-
-    ending-at : ∀ {k vs u bs d} → JoinT k end → Over s vs d → Parts 0 vs bs u → Over (concatMap f s) bs (u ⊔ d)
-    ending-at {k} {vs} {u} {bs} {d} j ov ps =
-      go (reach (plain (concatMap f s)) (simulated (plain (concatMap f s))) [] (seen-at (plain (concatMap f s)) (reached (fe k) (≼-refl {k}) j) tt) tt tt)
-      where
-        go : (Σ _ λ ys → Met K (ys ++ [ (k , end) ])) → Over (concatMap f s) bs (u ⊔ d)
-        go (ys , m) = read (chain m)
-          where
-            read : Reads (ys ++ [ (k , end) ]) → Over (concatMap f s) bs (u ⊔ d)
-            read (none eq)             = ⊥-elim (nonempty ys eq)
-              where
-                nonempty : ∀ {X : Set} (ys : List X) {y} → ys ++ [ y ] ≡ [] → ⊥
-                nonempty []      ()
-                nonempty (_ ∷ _) ()
-            read (within n _ _ _ _ _)  = ⊥-elim (n (ends-snoc ys))
-            read (Reads.whole {ys = zs} eq ov′ ps′ e ek) = as (over-fun s ov′ ov) ps′ e (trans (cong tick (cong proj₁ (proj₂ (∷ʳ-injective ys zs eq)))) ek)
-              where
-                as : ∀ {vs′ bs′ u′ d′} → vs′ ≡ vs × d′ ≡ d → Parts 0 vs′ bs′ u′ → timed (ys ++ [ (k , end) ]) ≡ bs′ → tick k ≡ u′ ⊔ d′ → Over (concatMap f s) bs (u ⊔ d)
-                as (refl , refl) ps′ e ek with parts-fun ps′ ps
-                ... | refl , refl = ys , k , m , e , ek
-
-    onto-whole : ∀ {vs u bs d} → Over s vs d → Parts 0 vs bs u → Over (concatMap f s) bs (u ⊔ d)
-    onto-whole ov@(rx , e₀ , m , refl , refl) ps = counted (firsts o m)
-      where
-        y₀ : o e₀ end
-        y₀ = proj₁ (run-row m (∈-++⁺ʳ rx (here refl)))
-
-        counted : (Σ ℕ λ n → Firsts o n (outs (rx ++ [ (e₀ , end) ]))) → Over (concatMap f s) _ (_ ⊔ tick e₀)
-        counted (n , fs) = ending-at (proj₂ (top n (parts-end fs ps) (few-values {rx = rx} m fs))) ov ps
-          where
-            top : ∀ n → (∀ {j} → j < n → Σ Pos (LaneEnd j)) → (∀ {j q a} → Nth j q a → j < n) → Σ Pos λ k → JoinT k end
-            top zero    _ no = e₀ , Joining.oend y₀ ((e₀ , y₀ , ≼-refl {e₀}) , λ { _ (_ , _ , N) → ⊥-elim (nil (no N)) })
-              where
-                nil : ∀ {j} → j < 0 → ⊥
-                nil ()
-            top (suc n) h few = go (h (n<1+n n))
-              where
-                go : Σ Pos (LaneEnd n) → Σ Pos λ k → JoinT k end
-                go (c , e@(q , a , s₁ , N , St , z)) = pick (≼-or-≻ e₀ c)
-                  where
-                    over : ∀ {k} → c ≼ k → e₀ ≼ k → Done k
-                    over {k} ck e₀k = (e₀ , y₀ , e₀k) , λ { x (j , a′ , N′) _ _ → lane-done x (prior e (few N′)) N′ }
-                      where
-                        lane-done : ∀ {j q a a′} → o q (out a) → (Σ Pos λ c′ → LaneEnd j c′ × c′ ≼ c) → Nth j q a′ → Ended (Lane q a) k
-                        lane-done x (c′ , (_ , _ , s₂ , N₂ , St₂ , z₂) , le) N′ = as (nth-fun N′ N₂) x N₂ St₂ z₂
-                          where
-                            as : ∀ {q q₂ a a₂ s₂} → q ≡ q₂ → o q (out a) → Nth _ q₂ a₂ → Starts _ q₂ (Sched _) s₂ → Past (F a₂) s₂ c′ end → Ended (Lane q a) k
-                            as refl x N₂ St₂ z₂ with InvAt.func io x (nth-val N₂)
-                            ... | refl = c′ , (_ , _ , (N₂ , St₂) , z₂) , ≼-trans {c′} {c} {k} le ck
-
-                    unqueued : Bounded.Queued 1 F o c → ⊥
-                    unqueued (j , q′ , a′ , sb) = side (m<1+n⇒m<n∨m≡n (few (proj₁ sb)))
-                      where
-                        side : j < n ⊎ j ≡ n → ⊥
-                        side (inj₁ lt)   = let (c′ , e′ , c′s) = ended-before (N , St) lt in
-                          ≺-irrefl {c} (≺-trans {c} {c′} {c} (≺-trans {c} {c ⊕ [ ix 1 ]} {c′} (≺-ext c []) (after-seat sb e′)) (≺-trans {c′} {s₁} {c} c′s (proj₂ z)))
-                        side (inj₂ refl) = ≺-irrefl {c} (≺-trans {c} {c ⊕ [ ix 1 ]} {c} (≺-ext c []) (after-seat sb e))
-
-                    pick : e₀ ≼ c ⊎ c ≺ e₀ → Σ Pos λ k → JoinT k end
-                    pick (inj₁ le) = c , Joining.lend (nth-val N) (n , a , N) (n , s₁ , (N , St) , z) (λ ()) unqueued (over (≼-refl {c}) le)
-                    pick (inj₂ lt) = e₀ , Joining.oend y₀ (over (≺→≼ {c} {e₀} lt) (≼-refl {e₀}))
 
   ----------------------------------------------------------------------
   -- Where nothing hangs, few rows
@@ -403,7 +406,7 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
     chain-over ov@(rx , e₀ , m , refl , refl) ps = counted (firsts o m)
       where
         counted : (Σ ℕ λ n → Firsts o n (outs (rx ++ [ (e₀ , end) ]))) → Over (concatMap f s) _ (_ ⊔ tick e₀)
-        counted (n , fs) = Whole-run.onto-whole (λ v → let (ks , h) = live-chain seats (few-values {rx = rx} m fs) (tick v) in ks , λ {k} x lt → h x (tick-≺ {k} {v} lt)) ov ps
+        counted (n , fs) = onto-whole (λ {v} _ → let (ks , h) = live-chain seats (few-values {rx = rx} m fs) (tick v) in ks , λ {k} x lt → h x (tick-≺ {k} {v} lt)) ov ps
           where
             seats : ∀ {j} → j < n → Seated j
             seats lt = let (_ , q , a , s₁ , N , St , _) = parts-end fs ps lt in q , s₁ , a , N , St

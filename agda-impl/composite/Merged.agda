@@ -59,6 +59,17 @@ few-visible {e = end}   (_ , ks , h) _ = ks , λ x lt → h x lt tt
 few-visible {e = skip}  _ ()
 few-visible {e = pin _} _ ()
 
+-- A part whose rows each stand, or lie one step below, a row of the whole
+-- has few rows where the whole does.
+few-part : ∀ {X Y : Set} {t : EmissionSet X} {u : EmissionSet Y} → (∀ {k e} → t k e → ¬ ¬ Σ Pos λ z → Σ (Ev Y) (u z) × Step k z) → ∀ {v} → Few u v → Few t v
+few-part {u = u} row {v} (ks , h) = v ∷ up v ∷ ks ++ L.map up ks , λ x lt → ∈-stable λ ¬i → row x λ (z , (_ , y) , st) → ¬i (place st lt (≼-split {z} {v} (step-≼ st lt)) y)
+  where
+    place : ∀ {k z e′} → Step k z → k ≺ v → z ≺ v ⊎ z ≡ v → u z e′ → k ∈ v ∷ up v ∷ ks ++ L.map up ks
+    place (inj₁ refl) _ (inj₁ lt) t = there (there (∈-++⁺ˡ (h t lt)))
+    place {k} (inj₂ refl) _ (inj₁ lt) t = there (there (∈-++⁺ʳ ks (subst (_∈ L.map up ks) (up-⊕ k (ix 0)) (∈-map⁺ up (h t lt)))))
+    place (inj₁ refl) _ (inj₂ eq) _ = here eq
+    place {k} (inj₂ refl) _ (inj₂ eq) _ = there (here (trans (sym (up-⊕ k (ix 0))) (cong up eq)))
+
 -- A value comes before the end.
 val-end : ∀ {A H p} {t : EmissionSet A} {q c a} → InvAt H p t → t q (out a) → t c end → q ≺ c
 val-end {q = q} {c} I x y with ≼-or-≻ c q
@@ -208,15 +219,9 @@ module Merged {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : 
   quiet-lane {e = pin _} x l _ ¬r = ¬r (_ , J.lane x tt l (λ ()) tt , tt)
   quiet-lane {k = k} {e = end} x l _ = em {P = Done k} (λ d ¬r → ¬r (_ , J.lend x tt l (λ ()) (λ ()) d , tt)) (λ nd ¬r → ¬r (_ , J.lpass x tt l (λ ()) (λ ()) nd , tt))
 
-  -- Few rows of the merge: few of its source, few of a lane.
+  -- Few rows of the merge: few of its source.
   few-outer : ∀ {v} → Few JoinT v → Few o v
-  few-outer {v} (ks , h) = v ∷ up v ∷ ks ++ L.map up ks , λ x lt → ∈-stable λ ¬i → outer-row x λ (z , (_ , y) , st) → ¬i (place st lt (≼-split {z} {v} (step-≼ st lt)) y)
-    where
-      place : ∀ {k z e′} → Step k z → k ≺ v → z ≺ v ⊎ z ≡ v → JoinT z e′ → k ∈ v ∷ up v ∷ ks ++ L.map up ks
-      place (inj₁ refl) _ (inj₁ lt) t = there (there (∈-++⁺ˡ (h t lt)))
-      place {k} (inj₂ refl) _ (inj₁ lt) t = there (there (∈-++⁺ʳ ks (subst (_∈ L.map up ks) (up-⊕ k (ix 0)) (∈-map⁺ up (h t lt)))))
-      place (inj₁ refl) _ (inj₂ eq) _ = here eq
-      place {k} (inj₂ refl) _ (inj₂ eq) _ = there (here (trans (sym (up-⊕ k (ix 0))) (cong up eq)))
+  few-outer = few-part outer-row
 
   end-done : ∀ {c} → JoinT c end → Done c
   end-done (Joining.oend _ d)          = d

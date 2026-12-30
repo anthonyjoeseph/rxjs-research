@@ -605,22 +605,30 @@ module Chain {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
 
   -- Up to a value.
   module Value {ys k b} (run : Met K (ys ++ [ (k , out b) ])) {i q a s₁} (sb : Sub i q s₁ a) (y : Past (F a) s₁ k (out b)) where
-    reads : (Σ (List (Pos × Ev A)) λ rx → Met o (rx ++ [ (q , out a) ])) → Reads (ys ++ [ (k , out b) ])
-    reads (rx , m) = within (end-last ys run) m vals (Through.parts T) M.own (trans (cong at (region-run M.region rows {ys = ys} run)) M.shown)
-      where
-        outs-rx : outs (rx ++ [ (q , out a) ]) ≡ outs rx ∷ʳ (q , a)
-        outs-rx = outs-++ rx [ (q , out a) ]
+    module Of {rx} (m : Met o (rx ++ [ (q , out a) ])) where
+      outs-rx : outs (rx ++ [ (q , out a) ]) ≡ outs rx ∷ʳ (q , a)
+      outs-rx = outs-++ rx [ (q , out a) ]
 
-        vals : timed (rx ++ [ (q , out a) ]) ≡ at (outs rx) ∷ʳ (tick q , a)
-        vals = trans (cong at outs-rx) (map-++ _ (outs rx) [ (q , a) ])
+      vals : timed (rx ++ [ (q , out a) ]) ≡ at (outs rx) ∷ʳ (tick q , a)
+      vals = trans (cong at outs-rx) (map-++ _ (outs rx) [ (q , a) ])
 
-        T : Through i (outs rx)
-        T = first-lanes (firsts-last o (proj₂ (firsts o m)) outs-rx (proj₁ sb)) (λ lt → let (c , e , _) = ended-before sb lt in c , e)
+      before-it : Firsts o i (outs rx)
+      before-it = firsts-last o (proj₂ (firsts o m)) outs-rx (proj₁ sb)
 
-        module M = More T sb y tt
+      T : Through i (outs rx)
+      T = first-lanes before-it (λ lt → let (c , e , _) = ended-before sb lt in c , e)
 
+      module M = More T sb y tt
+
+      shown : timed (ys ++ [ (k , out b) ]) ≡ at (Through.rows T) ++ later (Through.clock T ⊔ tick q) (timed (M.own₀ ++ [ (M.k₀ , out b) ]))
+      shown = trans (cong at (region-run M.region rows {ys = ys} run)) M.shown
+        where
         rows : Through.rows T ++ M.mine ≡ (Through.rows T ++ outs M.lane₀) ∷ʳ (k , b)
         rows = trans (cong (Through.rows T ++_) (outs-++ M.lane₀ [ (k , out b) ])) (sym (++-assoc (Through.rows T) (outs M.lane₀) [ (k , b) ]))
+
+    reads : (Σ (List (Pos × Ev A)) λ rx → Met o (rx ++ [ (q , out a) ])) → Reads (ys ++ [ (k , out b) ])
+    reads (_ , m) = within (end-last ys run) m vals (Through.parts T) M.own shown
+      where open Of m
 
   -- Up to the end.
   module Over {ys k} (run : Met K (ys ++ [ (k , end) ])) where

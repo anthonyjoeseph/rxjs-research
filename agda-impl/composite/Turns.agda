@@ -168,7 +168,7 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
       go (whole fin ls)       = _ , fin , ls
 
   module Never-hangs (lv : Live (concatMap f s)) where
-    open Onto.Whole-run f s (Onto.live-few f s lv) using (onto-within; onto-whole)
+    open Onto.Whole-run f s (Onto.live-few f s lv) using (onto-within)
 
     run-within : ∀ {rx as a bs r} → Met (events s) rx → values rx ≡ as ∷ʳ a → Lanes f as bs → Met (events (f a)) r
                → Σ _ λ rs → Met (events (concatMap f s)) rs × values rs ≡ bs ++ values r
@@ -198,7 +198,7 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
         go (ws , _ , ov , refl) ls = placed (lanes-parts 0 ws ls)
           where
             placed : ∀ {bs} → (Σ _ λ xs → Σ ℕ λ w → Parts 0 ws xs w × L.map proj₂ xs ≡ bs) → Finishes (concatMap f s) bs
-            placed (_ , _ , ps , refl) = over-finishes (concatMap f s) (onto-whole ov ps)
+            placed (_ , _ , ps , refl) = over-finishes (concatMap f s) (Onto.onto-whole f s (λ {v} _ → Onto.live-few f s lv v) ov ps)
 
     -- Nor does the program of a value whose turn comes.
     turn-live : ∀ {rx as a ys bs} → Met (events s) rx → values rx ≡ as ++ a ∷ ys → Lanes f as bs → Live (f a)
