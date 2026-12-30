@@ -10,7 +10,8 @@ module simultaneous.Keeps where
 open import Data.Empty using (⊥)
 open import Data.List using (List; [_])
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_; s≤s; z≤n)
+open import Data.Nat.Properties using (≤-trans; m<m+n)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -58,26 +59,27 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
   spin-keep : ∀ {A} → Keep (Op.⊥ {A})
   spin-keep .keeps p qp (spin _ , _) = down own-ix qp
 
-  -- A fixed cold, once a timer's steps are kept.
-  module _ (timer : ∀ {t e l} → Own l → Q (fired t e ▸ l)) where
+  -- A fixed cold, once its timers' steps are kept: they fire in a later
+  -- tick than it is subscribed in.
+  module _ (timer : ∀ {p t e l} → Q p → tick p < t → Own l → Q (fired t e ▸ l)) where
     mutual
-      frames-keep : ∀ {A t} τ e (m : From A t) → Q e → Kept (InE (frames τ e m))
-      frames-keep τ e done       qe at-end = qe
-      frames-keep τ e (at t _ b) qe x      = burst-keep τ (fired (τ + t) e) 0 b timer x
+      frames-keep : ∀ {A t} p e (m : From A (suc t)) → Q p → Q e → Kept (InE (frames (tick p) e m))
+      frames-keep p e done        qp qe at-end = qe
+      frames-keep p e (at t le b) qp qe x      = burst-keep p (fired (tick p + t) e) 0 b qp (timer {p} {tick p + t} {e} qp (m<m+n (tick p) (≤-trans (s≤s z≤n) le))) x
 
-      burst-keep : ∀ {A t} τ (r : Root) i (b : Frame A t) → (∀ {l} → Own l → Q (r ▸ l)) → Kept (InE (burst τ r i b))
-      burst-keep τ r i (emit a k) h at-out      = h own-ix
-      burst-keep τ r i (emit a k) h (on-out x)  = burst-keep τ r (suc i) k h x
-      burst-keep τ r i (stall k)  h at-skip     = h own-ix
-      burst-keep τ r i (stall k)  h (on-skip x) = burst-keep τ r (suc i) (Frame∞.force k) h x
-      burst-keep τ r i (close k)  h at-skip     = h own-ix
-      burst-keep τ r i (close k)  h (on-skip x) = frames-keep τ (r ▸ last) (From∞.force k) (h own-last) x
+      burst-keep : ∀ {A t} p (r : Root) i (b : Frame A t) → Q p → (∀ {l} → Own l → Q (r ▸ l)) → Kept (InE (burst (tick p) r i b))
+      burst-keep p r i (emit a k) qp h at-out      = h own-ix
+      burst-keep p r i (emit a k) qp h (on-out x)  = burst-keep p r (suc i) k qp h x
+      burst-keep p r i (stall k)  qp h at-skip     = h own-ix
+      burst-keep p r i (stall k)  qp h (on-skip x) = burst-keep p r (suc i) (Frame∞.force k) qp h x
+      burst-keep p r i (close k)  qp h at-skip     = h own-ix
+      burst-keep p r i (close k)  qp h (on-skip x) = frames-keep p (r ▸ last) (From∞.force k) qp (h own-last) x
 
     cold-keep : ∀ {A} (m : From A 0) → Keep (Op.cold (fixed m))
-    cold-keep done             .keeps p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (done {t = 0}) (down own-last qp) x
+    cold-keep done             .keeps p qp (at-end , _) = down own-last qp
     cold-keep quiet            .keeps p qp (() , _)
-    cold-keep (at zero _ b)    .keeps p qp (x , _) = burst-keep (tick p) (nested p) 0 b (λ o → down o qp) x
-    cold-keep (at (suc t) l b) .keeps p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (at (suc t) l b) (down own-last qp) x
+    cold-keep (at zero _ b)    .keeps p qp (x , _) = burst-keep p (nested p) 0 b qp (λ o → down o qp) x
+    cold-keep (at (suc t) _ b) .keeps p qp (x , _) = burst-keep p (fired (tick p + suc t) (p ⊕ [ last ])) 0 b qp (timer {p} {tick p + suc t} {p ⊕ [ last ]} qp (m<m+n (tick p) (s≤s z≤n))) x
 
   ----------------------------------------------------------------------
   -- One input

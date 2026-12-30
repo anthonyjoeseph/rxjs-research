@@ -12,8 +12,8 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _<_; _+_; z≤n)
-open import Data.Nat.Properties using (≤-trans; ≤-<-trans; <-irrefl; m≤n+m; n≤0⇒n≡0; ≤-reflexive)
+open import Data.Nat using (ℕ; zero; suc; _≤_; _+_; z≤n)
+open import Data.Nat.Properties using (≤-trans; <-irrefl; m≤n+m; n≤0⇒n≡0; ≤-reflexive)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -22,7 +22,6 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; map)
 open import denotation.Position using (Pos; frame; cascade; _∙_; ix; last; _⊕_; root; tick)
-open import denotation.Simultaneity using (effect-tick)
 open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; Den; at-out; on-out; at-end; _≺_; _≼_; Few; Truncate;
   Ended; LaneOf; enter; ⟦_⟧; MapT; map-out; map-skip; map-pin; map-end; module Joining;
   module Merge)
@@ -30,7 +29,7 @@ open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼
 open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join; here; inW; ⊕-assoc; world-after) renaming (_⊑_ to _⊑ᵖ_; ⊑-refl to ⊑ᵖ-refl; ⊑-trans to ⊑ᵖ-trans; ⊑-snoc⁺ to ⊑ᵖ-snoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Read using (Visible)
-open import composite.Ticks using (tick-≺; w-tick⁼)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (module EachLayer; inv-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events)
@@ -43,6 +42,7 @@ open import composite.Runs using (_⊑_; _≈_; Live)
 open import composite.Shapes using (Sync; SyncAt)
 open import composite.Shifted using (Moved; module Image; elsewhere; delayed; under)
 open import composite.Through using (mergeMap-of)
+open import composite.Under using (here-or-later)
 open import composite.Transfer using (back; module Shift; EvR; flip; _⁻)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import adequacy.SubOne using (map-reach)
@@ -71,22 +71,6 @@ as-merge exhaustᶠ                f s _ ap = same-rows (flatMap exhaustᶠ f s)
 ------------------------------------------------------------------------
 -- Lanes over in the call that subscribes them
 
--- What a subscription reaches lies under it, or in a later tick.
-here-or-later : ∀ {p x} → W (λ _ → ⊥) p x → p ⊑ᵖ x ⊎ tick p < tick x
-here-or-later⁼ : ∀ {p x} → W⁼ (λ _ → ⊥) p x → p ⊑ᵖ x ⊎ tick p < tick x
-
-here-or-later (step {x} {l} w _) with here-or-later⁼ w
-... | inj₁ u = inj₁ (⊑ᵖ-trans u (⊑ᵖ-snoc x))
-... | inj₂ h = inj₂ (≤-trans h (≤-reflexive (sym (effect-tick x _))))
-here-or-later (timer t w lt _) = inj₂ (≤-<-trans (w-tick⁼ w) lt)
-here-or-later (join (inj₁ ()) _ _)
-here-or-later (join {h} (inj₂ w) _ _) with here-or-later w
-... | inj₁ u = inj₁ (⊑ᵖ-trans u (⊑ᵖ-snoc h))
-... | inj₂ h′ = inj₂ (≤-trans h′ (≤-reflexive (sym (effect-tick h _))))
-
-here-or-later⁼ {p} here = inj₁ (⊑ᵖ-refl p)
-here-or-later⁼ (inW w)  = here-or-later w
-
 tick-of : ∀ {p q} → instantOf p ≡ instantOf q → tick p ≡ tick q
 tick-of {frame ∙ _}         {frame ∙ _}         refl = refl
 tick-of {cascade _ _ _ ∙ _} {cascade _ _ _ ∙ _} refl = refl
@@ -98,7 +82,7 @@ sync-apart f s sy {q} {a} x with sy x
     open Merged f s at-root using (lane-inv)
 
     lies : (q ⊕ [ ix 1 ]) ⊑ᵖ c
-    lies with here-or-later (InvAt.world (lane-inv x a) y)
+    lies with here-or-later (f a) y
     ... | inj₁ u  = u
     ... | inj₂ lt = ⊥-elim (<-irrefl (sym (tick-of {c} {q ⊕ [ ix 1 ]} same)) lt)
 

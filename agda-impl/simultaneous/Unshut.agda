@@ -116,7 +116,7 @@ private
 elab-early : ∀ n {Γ Δ A} (o : SObs Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → KEnv {Γ} ρ r → KT n ρ (elab r (plain o))
 elab-early n (cold (fixedˢ m)) r ρ k =
   flatᵏ (λ _ → ofᵏ)
-    (scanᵏ (flatᵏ (λ { true → flatᵏ (λ { true → mapᵏ (kt (cold-keep D (λ {t} {e} {l} → early-timer {t} {e} {l}) m)) ; false → ofᵏ }) ofᵏ
+    (scanᵏ (flatᵏ (λ { true → flatᵏ (λ { true → mapᵏ (kt (cold-keep D (λ {_} {t} {e} {l} _ _ → early-timer {t} {e} {l}) m)) ; false → ofᵏ }) ofᵏ
                      ; false → ofᵏ }) ofᵏ))
 elab-early n empty             r ρ k = kt (empty-keep D)
 elab-early n (of xs)           r ρ k = ofᵏ
