@@ -38,7 +38,7 @@ open import simultaneous.ListTR using (ent)
 open import simultaneous.TablePos using (Ren; wk)
 open import simultaneous.TableDen using (Admits; dbd; den; den-ex)
 open import simultaneous.TableEnv using (EnvR; lw; lw*)
-open import simultaneous.LaneEndSched using (tr-in; module Share)
+open import simultaneous.ShareSched using (tr-in; module Share)
 open import simultaneous.TableFlat using (module Flat)
 
 open Elaborate {C = Timeline} ending using (IE; elab; srcLane)

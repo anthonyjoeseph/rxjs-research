@@ -137,6 +137,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     ; late-put = λ ()
     ; pin→ = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
     ; put-before = λ _ ()
+    ; put-mute = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
     ; place = λ { (_ , refl , m) _ → inj₁ (inj₁ (same m)) }

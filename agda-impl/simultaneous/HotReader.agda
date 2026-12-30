@@ -56,7 +56,7 @@ open import simultaneous.TableEnv using (Out; out; EnvR; lw; lw*)
 open import simultaneous.TableFlat using (in-if; module TabRows)
 open import simultaneous.TableRows using (RjRow; rejoin-inv; unpin)
 open import simultaneous.LaneEndSched using (emitAt)
-open import simultaneous.LaneEnd using (corr-end)
+open import simultaneous.TableFlat using (corr-end)
 
 open Elaborate {C = Timeline} ending using (IE; elab; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)

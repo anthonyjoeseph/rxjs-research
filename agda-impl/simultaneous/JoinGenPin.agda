@@ -28,10 +28,9 @@ open import simultaneous.TableCorr using (Side; OkAt; Rel)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits; tab-at)
-open import simultaneous.TableFair using (LinkedOn; lv-of)
+open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.PlaceNear using (pin-inj)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
-open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
@@ -49,7 +48,6 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     private
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
-      module LCo = LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
 
     record PinAt (N : ℕ) (k r l p′ : Pos) : Set where
       no-eta-equality ; pattern
@@ -64,11 +62,8 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         off  : ¬ Off N q r
         ins  : T (inside r k)
         lp   : lPut (RC N xo) k l
-        l′   : Pos
-        put  : Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′
-        bnd  : (RS* N xo) ≼ l′
-        row* : TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
-        at   : l ≡ l′ ⊕ [ ix 0 ]
+        bnd  : (RS* N xo) ≼ l
+        row* : TR (LaneRec.tab* (RC N xo)) l (pin p′)
 
     -- A lane's pin lies inside its connect, and past its subscription.
     pin-in-lane : ∀ N {q a k r} (xo : oM N q (out a)) → RT N xo k (pin r) → T (inside r k)
@@ -79,23 +74,16 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     pin-lane N {q} {a} {k} {r} {l} {p′} xo rn y ly nr pl yq = go (lane-put→ xo y ly pl)
       where
         go : lPut (RC N xo) k l → PinAt N k r l p′
-        go lp = mkPin xo y ly rn nr (pin-in-lane N xo y) lp l′ pu (proj₁ (proj₂ (proj₂ Lp))) (subst (λ z → TR (LaneRec.tab* (RC N xo)) l′ (pin z)) (sym p≡) yr′) at
+        go lp@(pu , (e* , yr₀ , pn) , _) =
+          mkPin xo y ly rn nr (pin-in-lane N xo y) lp (Rel.after* (Out.rel (LaneRec.lane (RC N xo))) yr₀)
+            (subst (λ z → TR (LaneRec.tab* (RC N xo)) l (pin z)) (sym p≡) yr)
           where
-            Lp = proj₁ lp
-            l′ = proj₁ Lp
-            pu = proj₁ (proj₂ Lp)
-            E = proj₂ (proj₂ (proj₂ (proj₂ Lp)))
-            yr = proj₁ (proj₂ E)
-            pn = proj₂ (proj₂ (proj₂ E))
             p₀ = proj₁ (pn (rt-tab N xo y))
-            yr′ : TR (LaneRec.tab* (RC N xo)) l′ (pin p₀)
-            yr′ = subst (TR (LaneRec.tab* (RC N xo)) l′) (proj₁ (proj₂ (pn (rt-tab N xo y)))) yr
-            at : l ≡ l′ ⊕ [ ix 0 ]
-            at = proj₂ (proj₂ (pn (rt-tab N xo y)))
+            yr : TR (LaneRec.tab* (RC N xo)) l (pin p₀)
+            yr = subst (TR (LaneRec.tab* (RC N xo)) l) (proj₂ (pn (rt-tab N xo y))) yr₀
             row : TR (Q′ N) l (pin p₀)
-            row = subst (λ z → TR (Q′ N) z (pin p₀)) (sym at)
-                    (pin-row* N xo rn y ly (inj₂ (pin-in-lane N xo y , nr)) (subst (lPut (RC N xo) k) at lp) (rt*-of N xo y (LCo.lane-pin-row (RC N xo) yr′))
-                      (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l′} {p₀} (rt-tab N xo y) pu yr′ lt))
+            row = pin-row* N xo rn y ly (inj₂ (pin-in-lane N xo y , nr)) lp (rt*-of N xo y yr)
+                    (λ F′ lt → RL′.pin-fair (RC N xo) N ⦃ rc-ok N xo ⦄ F′ {k} {r} {l} {p₀} (rt-tab N xo y) pu yr lt)
             p≡ : p′ ≡ p₀
             p≡ = pin-inj (Side.func (core-side op) yq row)
 

@@ -77,13 +77,8 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane's put past a row fair to the lane before it.
       pp-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e₀ l k₁} (xo : oM N q (out a)) → RT N xo k e₀ → RS N xo ≺ k → Put′ N k l
               → SFair N xo asRow k₁ (φ′ N k₁) → k₁ ≺ k → φ′ N k₁ ≺ l
-      pp-fair N {k = k} {l = l} {k₁ = k₁} xo y ly pl F lt = go (lput N xo y ly pl)
-        where
-          go : LPut N xo k l → φ′ N k₁ ≺ l
-          go (l′ , pu , x , refl) =
-            ≺-≼-≺ {φ′ N k₁} {l′} {l′ ⊕ [ x ]}
-              (proj₁ (ahead-back (as-ah (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l′} (rt-tab N xo y) pu)) lt))
-              (⊑-≼ {l′} {l′ ⊕ [ x ]} ([ x ] , refl))
+      pp-fair N {k = k} {l = l} {k₁ = k₁} xo y ly pl F lt =
+        proj₁ (ahead-back (as-ah (RL′.put-ahead (RC N xo) N ⦃ rc-ok N xo ⦄ {k₁} {φ′ N k₁} F {k} {_} {l} (rt-tab N xo y) (lput N xo y ly pl))) lt)
 
       -- A hand-off's put past a row fair to its lane before it: the row
       -- ordered against the lane's end, one label down.
@@ -136,17 +131,9 @@ module JoinGenPast {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       pp-lane-own N {k = k} {l = l} xo y ly sh nlL y′ ly′ pl lt = go (lane-put→ xo y′ ly′ pl)
         where
           go : lPut (RC N xo) _ l → φ′ N k ≺ l
-          go ((l′ , pu , _ , ex , e* , yr , _ , _) , _ , _) = subst (_≺ l) (sym (lane-img N xo y ly)) (by ex)
-            where
-              pl′ : φL (RC N xo) k ≺ l′
-              pl′ = RL′.put-past (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) sh nlL (rt-tab N xo y′) (pu , e* , yr) lt
-              na : ¬ φL (RC N xo) k ⊑ l′
-              na = flat-ap (Out.rel (LaneRec.lane (RC N xo))) (proj₂ (img-row (Out.rel (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) sh)) yr pl′
-              at : ∀ {x} → l ≡ l′ ⊕ [ x ] → (φL (RC N xo) k) ≺ l
-              at {x} eq = subst ((φL (RC N xo) k) ≺_) (sym eq) (ord-ext ([]) (x ∷ []) na pl′)
-              by : ∀ {x x′} → l ≡ l′ ⊕ [ x ] ⊎ l ≡ l′ ⊕ [ x′ ] → (φL (RC N xo) k) ≺ l
-              by (inj₁ eq) = at eq
-              by (inj₂ eq) = at eq
+          go (pu , (e* , yr , _) , _) =
+            subst (_≺ l) (sym (lane-img N xo y ly))
+              (RL′.put-past (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) sh nlL (rt-tab N xo y′) (pu , e* , yr) lt)
 
       -- Another lane's put past a lane's row before it: one lane fair to
       -- the other.

@@ -77,6 +77,7 @@ module SpinTab {A : Set} (p p* : Pos) where
     ; late-put = λ ()
     ; pin→ = pin→′
     ; put-before = λ _ ()
+    ; put-mute = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
     ; place = λ y _ → inj₁ (inj₁ (same y))

@@ -35,7 +35,7 @@ open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.Horizon using (free; held)
 open import simultaneous.ListTR using (ent)
 open import simultaneous.TableDen using (DenOf; Admits; den-ex)
-open import simultaneous.LaneEndSched using (tr-in; tr-out; module Share)
+open import simultaneous.ShareSched using (tr-in; tr-out; module Share)
 
 open Elaborate {C = Timeline} ending using (blockˢ)
 

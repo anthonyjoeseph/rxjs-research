@@ -21,7 +21,7 @@ open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; root; _≟ᵖ_; inside; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; EmissionSet; _≺_; _≼_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.InstEmit using (valuesOf)
@@ -57,11 +57,25 @@ open Elaborate {C = Timeline} ending using (IE)
 -- skip a hot's pin or late row became for its reader, whose image the
 -- source never placed.  The order facts are over the rest.
 --
+-- A skip is put on a row showing nothing, a skip or a pin (`put-mute`).
+--
 -- A HEARD row (`Hd`) is the elaborated side's alone: a flatMap's scan
 -- watches every hot in scope, so it shows a skip in an instant a hot emits
 -- in though nothing of the plain run is in that instant.  A row is placed
 -- or heard; which rows are heard is the subterm's own (`Rel.Hd`), and
 -- `simultaneous.TableEnv.Out` ties each to a hot's row.
+-- A row that shows nothing and ends nothing.
+Muted : ∀ {X : Set} → Ev X → Set
+Muted e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
+
+muted-out : ∀ {X : Set} {e : Ev X} {x} → Muted e → e ≡ out x → ⊥
+muted-out (inj₁ refl) ()
+muted-out (inj₂ (_ , refl)) ()
+
+muted-end : ∀ {X : Set} {e : Ev X} → Muted e → e ≡ end → ⊥
+muted-end (inj₁ refl) ()
+muted-end (inj₂ (_ , refl)) ()
+
 record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late Hd : Pos → Set) (L : EmissionSet A) (L* : EmissionSet (IE A)) : Set where
   Imaged : Pos → Ev A → Set
   Imaged k e = Σ (Ev (IE A)) λ e′ → L* (φ k) e′ × M e e′
@@ -87,6 +101,7 @@ record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set
     late-put : ∀ {k e} → Late k → L k e → e ≡ skip × PutAt k
     pin→   : ∀ {k p} → L k (pin p) → PinAt k p
     put-before : ∀ {k l k′ e′} → L k skip → Put k l → L k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′
+    put-mute   : ∀ {k l} → L k skip → Put k l → Σ (Ev (IE A)) λ e* → L* l e* × Muted e*
     pin-before : ∀ {k p l k′ e′} → L k (pin p) → Put k l → L k′ e′ → Unpinned e′ → ¬ Late k′ → k ≺ k′ → l ≼ φ k′
     shown← : ∀ {l e′} → L* l e′ → Shown (One valuesOf) e′
            → Σ Pos λ k → Σ (Ev A) λ e → l ≡ φ k × L k e × Unpinned e × ¬ Late k × M e e′
@@ -120,6 +135,7 @@ corr-≃ {A} {s} {s*} {φ} {Put} {Late} {Hd} {L} {K} {L*} {K*} to from to* from*
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt (from x) in eq , putAt pa
   ; pin→ = λ x → pinAt (C.pin→ (from x))
   ; put-before = λ x pl x′ un′ nl lt → C.put-before (from x) pl (from x′) un′ nl lt
+  ; put-mute = λ x pl → let (e* , y , mu) = C.put-mute (from x) pl in e* , to* y , mu
   ; pin-before = λ x pl x′ un′ nl lt → C.pin-before (from x) pl (from x′) un′ nl lt
   ; shown← = λ y sh → let (k , e , eq , x , un , nl , m) = C.shown← (from* y) sh in k , e , eq , to x , un , nl , m
   ; place = λ {m} y lv → ⊎-map₁ [ inj₁ , (λ { (k , e , x , un , nl , im , le , eq) → inj₂ (k , e , to x , un , nl , imaged im , leadsOr {k} {m} le , eq) }) ] (C.place (from* y) (λ yc → lv (to* yc)))

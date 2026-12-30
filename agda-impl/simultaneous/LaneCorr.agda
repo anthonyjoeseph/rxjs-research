@@ -81,6 +81,7 @@ module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ; late-put = λ lt x → let (eq , pa) = C.late-put lt x in eq , put-at x eq pa
         ; pin→ = λ x → let ((l , p′ , y , pu , cd) , hm) = C.pin→ x in (l , p′ , y , pin-put x pu y , cd) , hm
         ; put-before = λ x pu → C.put-before x (proj₁ pu)
+        ; put-mute = λ x pu → C.put-mute x (proj₁ pu)
         ; pin-before = λ x pu → C.pin-before x (proj₁ pu)
         ; shown← = C.shown← ; place = λ {m} y lv → place-at {m} (C.place y lv)
         ; mono = C.mono ; inst = C.inst ; home = C.home }

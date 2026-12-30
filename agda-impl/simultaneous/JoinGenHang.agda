@@ -136,13 +136,11 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           z = Rel.φ RL′ N′ k
           aφ : (RS* N′ xo′) ≼ z
           aφ = Rel.after-φ RL′ ⦃ rc-ok N′ xo′ ⦄ (rt-tab N′ xo′ y′) un nl′
-          clz : CQ N z
-          clz = clear-≼ z (lφ R′ k) (⊑-≼ (subst (z ⊑_) (sym (lφ-ˡ R′ k)) (⊑-⊕ˡ z ([])))) cl*
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) z (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {z} (val-sub N′ xo′) aφ) clz))
+                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) z (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {z} (val-sub N′ xo′) aφ) cl*))
           xo : oM N q (out a)
           xo = proj₁ pr
-          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₁ (refl , un , nl′)) aφ clz
+          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₁ (refl , un , nl′)) aφ cl*
           rn = proj₁ ss
           nc = proj₁ (proj₂ ss)
           lc = proj₁ (proj₂ (proj₂ ss))
@@ -291,24 +289,13 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         where
           R′ = RC N′ xo′
           lp′ = lane-put→ xo′ y′ ly′ pl
-          l′ : Pos
-          l′ = proj₁ (proj₁ lp′)
-          P′ = proj₁ (proj₂ (proj₁ lp′))
-          bnd : (RS* N′ xo′) ≼ l′
-          bnd = proj₁ (proj₂ (proj₂ (proj₁ lp′)))
-          fm = proj₁ (proj₂ (proj₂ (proj₂ (proj₁ lp′))))
-          step : ∀ {x} → l ≡ l′ ⊕ [ x ] → l′ ≼ l
-          step e = subst (l′ ≼_) (sym e) (⊑-≼ (⊑-snoc⁺ l′))
-          up≼ : (l ≡ l′ ⊕ [ sub (READER (LaneRec.stE R′)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) → l′ ≼ l
-          up≼ (inj₁ e) = step e
-          up≼ (inj₂ e) = step e
-          cl′ : CQ N l′
-          cl′ = clear-≼ l′ l (up≼ fm) cl*
+          bnd : (RS* N′ xo′) ≼ l
+          bnd = Rel.after* (Out.rel (LaneRec.lane R′)) (proj₁ (proj₂ (proj₁ (proj₂ lp′))))
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) l′ (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {l′} (val-sub N′ xo′) bnd) cl′))
+                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) l (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {l} (val-sub N′ xo′) bnd) cl*))
           xo : oM N q (out a)
           xo = proj₁ pr
-          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₂ (l , lp′ , refl)) bnd cl′
+          ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₂ lp′) bnd cl*
           sa = proj₁ (proj₂ (proj₂ (proj₂ ss)))
           lpp = lput-pull (RC N xo) R′ ⦃ proj₂ (proj₂ (proj₂ (proj₂ (proj₂ ss)))) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₁ (proj₂ sa)) (proj₂ (proj₂ sa))) le
                   (rt-tab N′ xo′ y′) lp′ (proj₁ (proj₂ (proj₂ ss)))
@@ -375,12 +362,10 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       pin-j {N} {N′} {k} {r} {l} {r*} le x pl yq cp cq hc = go (pin-at N′ x pl yq)
         where
           go : PinAt N′ k r l r* → TR (Pd op N) k (pin r) × Put′ N k l
-          go (mkPin xo′ y′ ly′ rn′ nr′ ins lp l′ P′ bnd yr at) =
+          go (mkPin xo′ y′ ly′ rn′ nr′ ins lp bnd yr) =
             left-row xo rn (lv (proj₁ q)) ly nr ins , lane-put← xo (lv (proj₁ q)) ly (proj₂ q)
             where
-              l′≼ : l′ ≼ l
-              l′≼ = subst (l′ ≼_) (sym at) (⊑-≼ (⊑-snoc⁺ l′))
-              ss = pin-settle le xo′ y′ ly′ rn′ nr′ ins P′ yr cp cq (λ {b} bd → ≼-≺-≺ {l′} {l} {b} l′≼ (hc bd))
+              ss = pin-settle le xo′ y′ ly′ rn′ nr′ ins (proj₁ lp) yr cp cq hc
               xo = proj₁ ss
               rn = proj₁ (proj₂ ss)
               nr = proj₁ (proj₂ (proj₂ ss))
@@ -389,7 +374,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
               sa = proj₁ t₂
               lv = proj₁ (proj₂ t₂)
               q = lpin-pull (RC N xo) (RC N′ xo′) ⦃ proj₂ (proj₂ t₂) ⦄ ⦃ rc-ok N′ xo′ ⦄ sa (lane-same xo xo′ (proj₁ (proj₂ sa)) (proj₂ (proj₂ sa))) le
-                    (rt-tab N′ xo′ y′) lp P′ bnd at yr (proj₁ t₁) (proj₁ (proj₂ t₁)) (proj₁ (proj₂ (proj₂ t₁)))
+                    (rt-tab N′ xo′ y′) lp yr (proj₁ t₁) (proj₁ (proj₂ t₁)) (proj₁ (proj₂ (proj₂ t₁)))
               ly : RS N xo ≺ k
               ly = subst (_≺ k) (cong (_⊕ [ ix 1 ]) (sym (proj₁ (proj₂ sa)))) ly′
 

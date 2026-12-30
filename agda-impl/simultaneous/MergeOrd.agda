@@ -27,7 +27,7 @@ open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-ext; ≼-tra
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Corr; Rel; nl-ev)
+open import simultaneous.TableCorr using (Muted; muted-end; OkAt; Corr; Rel; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
@@ -297,6 +297,42 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (Pd op N) k skip → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
+
+      -- A skip's put shows nothing: a hand-off's its image, a source's
+      -- and a lane's what the source and the lane show there.
+      put-mute-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → SrcPut N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-src N (l′ , x₀ , pu , refl , _) =
+        let (_ , y , mu) = CO.put-mute N x₀ pu in
+        skip , j*← (Joining.step (each-skip N y (muted-end mu) (put-live N x₀ pu))) , inj₁ refl
+
+      put-mute-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l} (xo : oM N q (out a)) → Runs N q → RT N xo k skip → RS N xo ≺ k → ¬ Off N q k → Put′ N k l
+                    → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-lane N xo r y ly nc pl =
+        let pu = lane-put→ xo y ly pl
+            (e* , y* , mu) = Corr.put-mute (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (rt-tab N xo y) pu
+        in e* , lane-row* N xo (runs→ N xo r) (rt*-of N xo y y*) (put-on N xo r y ly nc pu) (work-mu mu) , mu
+        where
+          work-mu : ∀ {e : Ev (IE B)} → Muted e → Work e
+          work-mu (inj₁ refl)       = tt
+          work-mu (inj₂ (_ , refl)) = tt
+
+      put-mute-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l e} → MJ.Jc N k e → e ≡ skip → Put′ N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-j N (Joining.val xo) _ pl = put-mute-src N (outer-put N (inj₂ (_ , _ , xo , refl)) pl)
+      put-mute-j N (Joining.step x₀) _ pl = put-mute-src N (src-put N x₀ pl)
+      put-mute-j N (Joining.opin x₀) () pl
+      put-mute-j N (Joining.oend x₀ _) () pl
+      put-mute-j N (Joining.opass x₀ _) _ pl = put-mute-src N (src-put N x₀ pl)
+      put-mute-j N (Joining.lane xo r yl nc _) refl pl = put-mute-lane N xo r (lrt xo yl) (lst xo yl) nc pl
+      put-mute-j N (Joining.lend xo _ yl _ _ _) () pl
+      put-mute-j N (Joining.lpass xo _ yl _ _ _) _ pl = ⊥-elim (lput-end (RC N xo) (lane-put→ xo (lrt xo yl) (lst xo yl) pl) (rt-tab N xo (lrt xo yl)))
+      put-mute-j N (Joining.hand xo r yl nc h) _ pl =
+        skip , subst (λ z → TR (Q′ N) z skip) (sym (hand-put N (_ , _ , xo , _ , lrt xo yl , lst xo yl , h , refl) pl))
+                 (proj₁ (proj₂ (img-hand N xo r (lrt xo yl) (lst xo yl) nc h))) , inj₁ refl
+      put-mute-j N (Joining.left _ _ _ _ _) () pl
+      put-mute-j N (Joining.run () _)
+      put-mute-j N (Joining.rend () _ _)
+      put-mute-j N (Joining.rpass () _ _)
+      put-mute-j N (Joining.rhand () _)
 
       pin-pair : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                → Pair N k k′ (pin r) e′ → l ≼ φ′ N k′
@@ -609,5 +645,5 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (Pd op N)) (TR (Q′ N))
       j-corr N = record
-        { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
+        { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; put-mute = (λ x pl → put-mute-j N (j→ x) refl pl) ; pin-before = pin-before′ N
         ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }

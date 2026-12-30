@@ -31,7 +31,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TableCorr using (Muted; Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR; M; Got; m-ss)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
@@ -230,6 +230,11 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ... | inj₂ x₀         | inj₂ x₁         =
     subst (l ≼_) (sym (φ-c {N} {k′} (ab N x₁))) (Corr.put-before (R.corr N) x₀ pl x₁ un′ (nl-c x₁ nl′) lt)
 
+  put-mute′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → TR (P′ N) k skip → Put′ N k l → Σ (Ev (IE A)) λ e* → TR (Q′ N) l e* × Muted e*
+  put-mute′ N x (ok , pl) with tr-g→ g (P N) x
+  ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
+  ... | inj₂ x₀ = let (e* , y , mu) = Corr.put-mute (R.corr N) x₀ pl in e* , tr-g← g* (Q N) y , mu
+
   pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (P′ N) k (pin r) → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
   pin-before′ N {k} {l = l} {k′} x (ok , pl) x′ un′ nl′ lt with tr-g→ g (P N) x | tr-g→ g (P N) x′
   ... | inj₁ (_ , ())   | _
@@ -270,7 +275,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
-    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
+    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; put-mute = put-mute′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
     ; mono = mono′ ; inst = inst′ ; home = home′ }
     where

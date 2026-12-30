@@ -36,7 +36,7 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Simultaneity using (between)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Corr)
+open import simultaneous.TableCorr using (Corr; Muted; muted-out)
 open import simultaneous.TableKit using (M; m-back; m-val; m-ee)
 open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
 open import simultaneous.Horizon using (sub-between)
@@ -357,6 +357,18 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
   ... | O.made _ _ _ (_ , _ , ())
   ... | O.kept x nFk nf = Before.before′ x nf nFk (λ pl x′ un′ nl′ lt → C.put-before x pl x′ un′ nl′ lt) pt tk′ un′ nl′ lt
 
+  put-mute′ : ∀ {k l} → TT k skip → Put′ k l → Σ (Ev (IE A)) λ e* → UU l e* × Muted e*
+  put-mute′ tk pt with O.kind tk tt
+  ... | O.made _ _ _ (_ , _ , ())
+  ... | O.kept x _ _ = on pt
+    where
+      on : ∀ {l} → Put′ _ l → Σ (Ev (IE A)) λ e* → UU l e* × Muted e*
+      on (stays _ _ pl _ nF _) = let (e* , y , mu) = C.put-mute x pl in
+        e* , O*.keep-row y nF (λ y′ → ⊥-elim (muted-out mu (Run.func R* y y′))) , mu
+      on (moves _ _ pl y _ _ refl) = let (_ , y′ , mu) = C.put-mute x pl in ⊥-elim (muted-out mu (Run.func R* y′ y))
+      on (outlives x′ _ _ _ _ _) with Run.func R x x′
+      ... | ()
+
   pin-before′ : ∀ {k p l k′ e′} → TT k (pin p) → Put′ k l → TT k′ e′ → Unpinned e′ → ¬ Late′ k′ → k ≺ k′ → l ≼ φ′ k′
   pin-before′ {k} (W.left x nFp ins) pt tk′ un′ nl′ lt with dec k
   ... | yes F  = ⊥-elim (past-fail x F tk′ un′ lt)
@@ -557,6 +569,6 @@ module TakeCut {A : Set} (incl : Bool) (keep : A → Bool) {s s* : Pos} {φ : Po
 
   corr-take : Corr s s* φ′ Put′ Late′ Hd TT UU
   corr-take = record
-    { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′
+    { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; put-mute = put-mute′ ; pin-before = pin-before′ ; shown← = shown←′
     ; place = place′ ; mono = mono′ ; inst = inst′ ; home = home′ }
 

@@ -178,7 +178,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       under-good-row N xo xo′ (under⁺ {xo₁ = xo₁} B U) y ly nh un nl l ls l* ls* = step-good N B (under-good-row N xo₁ xo′ U y ly nh un nl l ls l* ls*)
       under-good-row N xo xo′ (under₁ B@(mkBehind c yc lc hc e ls₀* e*)) y ly nh un nl l ls l* ls* =
         good (lr-of N xo′ (Clear.lane (behind-fair N B)) y ly un nl (kept-row N xo′ y nh) (l ∷ ls) (l* ∷ ls*))
-          (subst₂ (Fair Ψ ρ N _ _ asRow) (sym e) (sym (trans e* (lφ-ext (RC N xo′) c (ix 1 ∷ ls₀*))))
+          (subst₂ (Fair Ψ ρ N _ _ asRow) (sym e) (sym e*)
             (proj₁ (row-own N xo′ y ly un nl l ls l* ls*) (ix 1 ∷ []) ((ix 1 ∷ ls₀*))
               (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) (not-hand N xo′ y nh yc hc)))
           (abroad (row-seat N xo′ y ly un nl l ls l* ls*))
@@ -198,7 +198,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             (subst (λ z → Fair Ψ ρ N ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (z ⊕ˡ (l* ∷ ls*)) asRow (c ⊕ [ ix 1 ]) (lφ (RC N xo′) c ⊕ˡ (ix 1 ∷ ls₀*))) (sym (hand-φ N xo′ y h))
               (end-sib N xo′ y ly {0} {1} (λ ()) (l ∷ ls) (l* ∷ ls*) [] ls₀*))
           off-c : ¬ c₀ ≡ c → LRow N xo ((c ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (c ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-          off-c ne = subst₂ FW (sym e) (sym (trans e* (lφ-ext (RC N xo′) c₀ (ix 1 ∷ ls₀*))))
+          off-c ne = subst₂ FW (sym e) (sym e*)
             (proj₁ (hand-own N xo′ y ly h l ls l* ls*) (ix 1 ∷ []) ((ix 1 ∷ ls₀*))
               (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) ne)
 
@@ -382,10 +382,9 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (plane xo z lz ee _) = go (lput N xo z lz pl)
             where
               go : LPut N xo y m → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ′ N y ⊕ˡ (l* ∷ ls*)) asRoot r r*
-              go (l′ , pu , x₁ , eq) =
+              go pu =
                 walk-r (λ w* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) w* asRoot r r*) ([]) (lane-img N xo z lz)
-                  (λ h t′ → RL′.put-roots (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo z) (unp₀ ee un) (lane-nl xo z lz nl) (rt-tab N xo z) pu l ls h t′ e
-                    (trans (sym (trans (cong instantOf eq) (inst-ˡ l′ (x₁ ∷ [])))) e*)) l* ls*
+                  (λ h t′ → RL′.put-roots (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo z) (unp₀ ee un) (lane-nl xo z lz nl) (rt-tab N xo z) pu l ls h t′ e e*) l* ls*
           by (phand xo z lz _ _ h) =
             roots (j-own-seat N x un nl l ls l* ls*) (trans (inst-ˡ y (l ∷ ls)) e)
               (trans (inst-ˡ (φ′ N y) (l* ∷ ls*)) (trans (cong instantOf (sym (hand-put N (handAt N xo z lz h) pl))) e*))
@@ -406,7 +405,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (plane xo y ly _ _) = go (lput N xo y ly pl)
             where
               go : LPut N xo k l → l ≺ z* × ¬ l ⊑ z*
-              go (l′ , pu , x₁ , refl) = past-dn {l′} {z*} (x₁ ∷ []) (RL′.put-to (RC N xo) N ⦃ rc-ok N xo ⦄ ec (seat-fair N xo F) (rt-tab N xo y) pu lt)
+              go pu = RL′.put-to (RC N xo) N ⦃ rc-ok N xo ⦄ ec (seat-fair N xo F) (rt-tab N xo y) pu lt
           by (phand xo y ly _ _ h) = subst (λ v → v ≺ z* × ¬ v ⊑ z*) (sym (hand-put N (handAt N xo y ly h) pl)) (proj₁ (bh-btw T) lt , proj₂ (proj₂ (proj₂ T)))
             where T = tw-hand N F xo y ly h
 
@@ -424,9 +423,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           by (plane xo y ly _ _) = go (lput N xo y ly pl)
             where
               go : LPut N xo k l → Prior k z ⊎ X
-              go (l′ , pu , x₁ , refl) =
-                RL′.put-from (RC N xo) N ⦃ rc-ok N xo ⦄ (λ w → nw (nest⁼ (seat-world N xo) w)) ec (seat-fair N xo F) (rt-tab N xo y) pu
-                  (≼-≺-≺ {l′} {l′ ⊕ [ x₁ ]} {z*} (⊑-≼ (⊑-snoc⁺ l′)) lt)
+              go pu = RL′.put-from (RC N xo) N ⦃ rc-ok N xo ⦄ (λ w → nw (nest⁼ (seat-world N xo) w)) ec (seat-fair N xo F) (rt-tab N xo y) pu lt
           by (phand xo y ly _ _ h) = inj₁ (proj₂ (bh-btw T) (subst (_≺ z*) (hand-put N (handAt N xo y ly h) pl) lt) , proj₁ (proj₂ (proj₂ T)))
             where T = tw-hand N F xo y ly h
 
@@ -444,7 +441,7 @@ module JoinGenFair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       j-pin-own N {y} x un nl {k} {r} {l} {p′} xk pl yq lt = at (pin-at N xk pl yq)
         where
           at : PinAt N k r l p′ → y ≺ r
-          at (mkPin {q} {a} xo yk lk′ _ _ _ _ l′ pu _ yr _) = by (part (j→ x))
+          at (mkPin {q} {a} xo yk lk′ _ _ _ (pu , _) _ yr) = by (part (j→ x))
             where
               Lr = RC N xo
 

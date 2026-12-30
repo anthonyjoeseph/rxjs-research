@@ -75,6 +75,7 @@ corr-grow {A} {s} {s*} {s*′} {φ} {Put} {Late} {Hd} {L} {L*} {K*} ins to* grow
   ; late-put = λ lt x → let (eq , pa) = C.late-put lt x in eq , putAt pa
   ; pin→ = λ x → let ((l , p′ , y , pl , bf) , h) = C.pin→ x in (l , p′ , to* y , pl , bf) , homed h
   ; put-before = C.put-before
+  ; put-mute = λ x pl → let (e* , y , mu) = C.put-mute x pl in e* , to* y , mu
   ; pin-before = C.pin-before
   ; shown← = λ y sh → [ (λ y′ → C.shown← y′ sh) , (λ { (mk , _) → ⊥-elim (mark-hidden mk sh) }) ]′ (grow y)
   ; place = λ {m} y lv → ⊎-map₁ (placed {m}) ([ (λ y′ → ⊎-map₁ (re-anchor {s* = s*} {s*′ = s*′} {φ = φ} {Late = Late} {L = L} {L* = L*} ins {m}) (C.place y′ (live {m} lv))) , (λ { (_ , pl) → pl (live {m} lv) }) ]′ (grow y))

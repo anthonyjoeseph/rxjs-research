@@ -341,6 +341,7 @@ module ColdTab {A : Set} (m : From A 0) (n : ℕ) {Δ : List Set} (ρ* : ℕ →
       ; late-put = λ ()
       ; pin→ = λ { (_ , refl , x) → ⊥-elim (walk-pin x) }
       ; put-before = λ _ ()
+      ; put-mute = λ _ ()
       ; pin-before = λ _ ()
       ; shown← = shown′
       ; place = λ y lv → inj₁ (place′ y lv)

@@ -36,7 +36,7 @@ open import simultaneous.InstEmit using (valuesOf; value; begin)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys; stable-over)
+open import simultaneous.TableCorr using (Muted; Side; Corr; Rel; module Rel; OkAt; keys; in-keys; stable-over)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; tr-pin←)
 open import simultaneous.TableTake using (ex-just)
@@ -455,6 +455,12 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     put-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
     ... | sstep xs = let (_ , x₀ , u₀) = back-row x′ un′ in C.put-before xs pl x₀ u₀ nl′ lt
 
+    put-mute′ : ∀ {k l} → TR (P′ N) k skip → R.Put N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+    put-mute′ x pl with tr-scan→ f z (P N) x
+    ... | sstep xs with C.put-mute xs pl
+    ...   | _ , y , inj₁ refl       = skip , q′← (sstep y) , inj₁ refl
+    ...   | _ , y , inj₂ (r , refl) = pin r , q′← (spin y) , inj₂ (r , refl)
+
     pin-before′ : ∀ {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ φ k′
     pin-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
     ... | spin xp = let (_ , x₀ , u₀) = back-row x′ un′ in C.pin-before xp pl x₀ u₀ nl′ lt
@@ -486,7 +492,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
     corr′ : Corr s s* φ (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
     corr′ = record
-      { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
+      { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; put-mute = put-mute′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
       ; mono = λ x x′ un un′ nl nl′ lt → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.mono x₀ x₁ u₀ u₁ nl nl′ lt
       ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.inst x₀ x₁ u₀ u₁ nl nl′
       ; home = λ x un nl → let (_ , x₀ , u₀) = back-row x un in C.home x₀ u₀ nl }
