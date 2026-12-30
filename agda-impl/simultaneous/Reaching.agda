@@ -28,7 +28,7 @@ open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (Met; elaborated)
 open import simultaneous.Listing using (Listing)
 open import simultaneous.CutLimit using (listed)
-open import denotation.Laws.Worlds using (module InvAt)
+open import denotation.Laws.Worlds using (InvAt; Hots)
 open import simultaneous.Layers using (run-++; cursor-snoc)
 open import simultaneous.Readings using (core)
 open import simultaneous.Attribution using (Live)
@@ -91,6 +91,7 @@ opaque
   reach-row : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e → Visible e → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , e) ])
   reach-row o x v = RX.reach x (proj₂ (proj₁ (seen x v))) v
     where
+      invᵉ : InvAt (Hots []ᴬ) core (elaborated o)
       invᵉ = inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) core (tt , λ ())
       open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) core invᵉ using (seen)
       module RX = Reaching (InvAt.func invᵉ) (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) core {q} {e} r (visible-unpinned v))
