@@ -68,7 +68,7 @@ open import simultaneous.TableKit using (m-end)
 open TabRows using (endAt; endAt-I; endAt-E)
 open import simultaneous.PosDown using (before-lane; ext⇔; lvl-sub*; pl-sub*)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; passes; joinStep)
+open Elaborate {C = Timeline} ending using (IE; elab; annotate; passes; joinStep)
 
 ------------------------------------------------------------------------
 -- The connect
@@ -94,8 +94,8 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
         (proj₂ (cut-from (Ψ′ Rs) ρ′ N (wcut S (there j) h))) (wk (watch S (there j) h)) x pl lt))
       (λ (_ , x , un , nl) → OldReads.Record.seat n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N off x un nl) (Rel.Bd R N) (Rel.Bd* R N)
       (λ bd₁ → let (b* , g* , bd* , h) = hangs→ env j N (λ k → lv-of lk N (there k)) bd₁
-               in b* , g* , (HotHangs.read-bd← n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
-      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ AIE j)) ρ* uρ* (dbd (lw* env)) q* bd*)
+               in b* , g* , (HotHangs.read-bd← n′ (ρι (∈-map⁺ IE j)) ρ* uρ* (dbd (lw* env)) q* bd*) , h)
+      (λ bd* → let (b₁ , g , bd₁ , h) = hangs← env j N (λ k → lv-of lk N (there k)) (HotHangs.read-bd→ n′ (ρι (∈-map⁺ IE j)) ρ* uρ* (dbd (lw* env)) q* bd*)
                in b₁ , g , bd₁ , h)
     where
       S = seat-of lk N
@@ -118,22 +118,22 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   conn-hang-mark Rs (there j)   N h     = hang-mark env j N h
 
   conn-hangs→ : ∀ {Sp₀} (Rs : Src Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b g} → dbd D′ i N b g
-              → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g* × hang (Ψ′ Rs i N) b b* × HangTo (hang (Ψ′ Rs i N)) g g*
+              → Σ Pos λ b* → Σ Tag λ g* → dbd D*′ (ext ρι (∈-map⁺ IE i)) N b* g* × hang (Ψ′ Rs i N) b b* × HangTo (hang (Ψ′ Rs i N)) g g*
   conn-hangs→ Rs al lk (here refl) N lv bd = new-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N (lv (here refl)) bd
   conn-hangs→ Rs _ _ (there j)   N lv bd = hangs→ env j N (λ k → lv (there k)) bd
 
-  conn-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b* g*} → dbd D*′ (ext ρι (∈-map⁺ AIE i)) N b* g*
+  conn-hangs← : ∀ {Sp₀} (Rs : Src Sp₀) → Aligned (maps env) ρ Sp₀ p p* → LinkedOn (maps env) ρ Sp₀ p p* → ∀ {X} (i : X ∈ A ∷ Γ) N → HotsLive (Ψ′ Rs) N → ∀ {b* g*} → dbd D*′ (ext ρι (∈-map⁺ IE i)) N b* g*
               → Σ Pos λ b → Σ Tag λ g → dbd D′ i N b g × hang (Ψ′ Rs i N) b b* × HangFrom (hang (Ψ′ Rs i N)) g g*
   conn-hangs← Rs al lk (here refl) N lv bd* = new-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk N (lv (here refl)) bd*
   conn-hangs← Rs _ _ (there j)   N lv bd = hangs← env j N (λ k → lv (there k)) bd
 
   -- An old hot's elaborated reader lists as it did.
   old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected (there j)) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
-  old-reads {X} j n′ q* = read-wk (3 +_) n′ (ρι (∈-map⁺ AIE j)) _ ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) q*
+  old-reads {X} j n′ q* = read-wk (3 +_) n′ (ρι (∈-map⁺ IE j)) _ ρ* (λ x → proj₁ (proj₂ x)) (λ x → proj₂ (proj₂ x)) (joinStep {X}) (true , ([] , [])) q*
 
   -- And hangs as it did.
   old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ*′ N)) q* → bd n′ (elab (ext ρι) (connected (there j))) ρ*′ u* (dbd D*′) q* ≡ bd n′ (elab ρι (connected j)) ρ* uρ* (dbd (lw* env)) q*
-  old-hangs j n′ u* q* = bd-read n′ (ρι (∈-map⁺ AIE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*
+  old-hangs j n′ u* q* = bd-read n′ (ρι (∈-map⁺ IE j)) _ ρ* u* (hbd hD*) (dbd (lw* env)) q*
 
   -- An old hot is read as before; its rows cut the new hot alike.
   opaque
@@ -314,7 +314,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- burst, and the source's own kept past the body's (`ConnB`); each
     -- partnered with its image's (`ConnPair`).  Each table is a connect
     -- of its parts, the elaborated over the annotated source.
-    σc* : ℕ → EmissionSet (AIE A)
+    σc* : ℕ → EmissionSet (IE A)
     σc* N = TR (listC (3 + N) n (annotate (elab ρι s)) (ρ* N) (p* ⊕ [ ix 1 ]))
 
     -- The annotated source's hangs: its tree's.
@@ -675,7 +675,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     -- AN ELABORATED SOURCE ROW IS ANNOTATED: under the reader, its end at
     -- the annotation's; a pin past the end is not.
     AnnAt : ℕ → Pos → Set
-    AnnAt N l = Σ (Ev (AIE A)) λ e → σc* N l e × Unpinned e
+    AnnAt N l = Σ (Ev (IE A)) λ e → σc* N l e × Unpinned e
 
     ann-row : ∀ {N l e′} → σe N l e′ → (∀ {c} → σe N c end → l ≼ c)
             → AnnAt N (l ⊕ˡ annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l)
@@ -744,10 +744,10 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
 
     -- An elaborated pin of the source is a pin of the annotated connect one
     -- label down: in its burst its own, past it the pin kept.
-    pin-echo : ∀ {N l r*} → σe N l (pin r*) → Σ (Ev (AIE A)) (σc* N (l ⊕ [ ix 0 ]))
+    pin-echo : ∀ {N l r*} → σe N l (pin r*) → Σ (Ev (IE A)) (σc* N (l ⊕ [ ix 0 ]))
     pin-echo {N} {l} {r*} y = at (inside (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) l) refl
       where
-        at : ∀ c → inside (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) l ≡ c → Σ (Ev (AIE A)) (σc* N (l ⊕ [ ix 0 ]))
+        at : ∀ c → inside (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) l ≡ c → Σ (Ev (IE A)) (σc* N (l ⊕ [ ix 0 ]))
         at true  eq = _ , Ann.ann-brs n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N y (subst T (sym eq) tt)
         at false eq = _ , Ann.ann-kep n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N y (subst (λ c → T (not c)) (sym eq) tt) (Rel.pin-in* RS y)
 

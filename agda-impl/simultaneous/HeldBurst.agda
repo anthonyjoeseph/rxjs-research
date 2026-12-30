@@ -68,7 +68,7 @@ import simultaneous.LaneStart as LaneStart
 open import simultaneous.LaneStart using (laneAt; mm-eq; sv-eq)
 import simultaneous.BurstFew as BurstFew
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
+open Elaborate {C = Timeline} ending using (IE; laneSrc; laneˢ; shareˢ; counted; framed; undone; Input; each)
 
 ------------------------------------------------------------------------
 -- Positions and instants
@@ -94,7 +94,7 @@ inst-le {k} {v} {q} kv vq with triⁱ (instantOf k) (instantOf v)
 ------------------------------------------------------------------------
 -- The lane's parts' merge, elaborated, is the core's
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
   open LaneStart using (module C)
 
   -- A failing value of the parts' merge lies past everything under its

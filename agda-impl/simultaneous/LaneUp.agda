@@ -40,9 +40,9 @@ open import simultaneous.ConcatThree using (module Mid)
 open import simultaneous.BurstFew using (conn-few-src; burst-few)
 open import simultaneous.LaneStart using (module C; Sh; laneAt; z₀; mm-eq; h₁-eq)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneStep; marked; piece; shareˢ; counted; framed; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; Routes; laneStep; marked; piece; shareˢ; counted; framed; laneSrc)
 
-module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module Lift {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   -- The lane part's first two pieces, read through the elaboration.
   p0→ : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y e} → enter (ev m (piece {B = B} lanePart 0) (h′ ∷ h ∷ ρ)) s y e → enter (Op.of (marked laneStart ∷ [])) s y e

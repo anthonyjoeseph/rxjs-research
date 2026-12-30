@@ -86,7 +86,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≺-trans; e
 open import denotation.Position using (sub; last)
 open import denotation.EmissionSet using (shown; ended; late; _≼_; skip; Dep)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneˢ; undone; counted; framed; shareˢ; count; laneStep)
+open Elaborate {C = Timeline} ending using (IE; elab; undone; counted; framed; shareˢ; count; laneStep)
 
 -- A take of the meaning or of an approximant is the take of its source's.
 ev-take : ∀ m {Γ X} (k : X → _) (o : Obs Timeline Γ X) (ρ : DenEnv Γ) → ev m (takeWhile true k o) ρ ≡ Op.takeWhile true k (ev m o ρ)

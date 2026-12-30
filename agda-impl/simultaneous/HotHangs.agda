@@ -34,7 +34,7 @@ open import simultaneous.TableEnv using (HangFrom; HangTo; World; both-held; ela
 open import simultaneous.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; hangs; watch; wcut)
 open import simultaneous.TablePos using (Order; _⊕ˡ_; asRoot; hang)
 
-open Elaborate {C = Timeline} ending using (AIE; reader)
+open Elaborate {C = Timeline} ending using (reader)
 
 -- No subscription reaches a mark of a hot's.
 mark-far : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z → ¬ World ρ N q z
@@ -80,7 +80,7 @@ module Reads {Γ A} {X : Set} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) N {
 
 -- AN ELABORATED READER'S BOUNDARIES ARE ITS HOT'S: its emits' lanes hang
 -- nothing.
-read-bd→ : ∀ {Δ} {X : Set} n (i : AIE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
+read-bd→ : ∀ {Δ} {X : Set} n (i : IE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
          → bd n (reader (connected i)) ρ* uρ* β p N b g → β i N b g
 read-bd→ n i ρ* uρ* β p (JoinBd.outerB x) = x
 read-bd→ n i ρ* uρ* β p (JoinBd.laneB _ _ (JoinBd.outerB ()) _)
@@ -88,6 +88,6 @@ read-bd→ n i ρ* uρ* β p (JoinBd.laneB _ _ (JoinBd.laneB _ _ () _) _)
 read-bd→ n i ρ* uρ* β p (JoinBd.laneH _ _ (JoinBd.outerB ()) _)
 read-bd→ n i ρ* uρ* β p (JoinBd.laneH _ _ (JoinBd.laneH _ _ () _) _)
 
-read-bd← : ∀ {Δ} {X : Set} n (i : AIE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
+read-bd← : ∀ {Δ} {X : Set} n (i : IE X ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N)) (β : BdEnv Δ) p {N b g}
          → β i N b g → bd n (reader (connected i)) ρ* uρ* β p N b g
 read-bd← n i ρ* uρ* β p x = JoinBd.outerB x

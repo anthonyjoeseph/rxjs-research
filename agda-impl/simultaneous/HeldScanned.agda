@@ -38,8 +38,7 @@ open import Data.Product using (_×_; _,_; proj₁; Σ; proj₂)
 open import Data.Unit using (tt)
 import denotation.Laws.ShowsJoin as SJ
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; each; coldˢ; Input; react)
 open import simultaneous.HeldComb using (ev; CombIn; RunHeld; init; past; run-row; Laid; laid; ended; laid-in; runs-prefix; trim)
 open import simultaneous.HeldIn using (HeldIn; IdleIn; Upto)
 open import simultaneous.FlatSim using (react-sent; passed; routed; minted)

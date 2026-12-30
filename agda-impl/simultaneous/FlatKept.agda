@@ -59,7 +59,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import simultaneous.HeldShut using (module CombShut; name-stays; first-rise)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Input; Out; react; onMark; anew; share; setAt; begun)
+open Elaborate {C = Timeline} ending using (IE; Input; Out; react; onMark; anew; share; setAt; begun)
 
 -- A SCAN IS SPENT ONLY PAST AN OVER: no other mark sets it, a begin of
 -- another instant clears it.

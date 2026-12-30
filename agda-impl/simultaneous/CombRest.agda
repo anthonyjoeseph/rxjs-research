@@ -60,7 +60,7 @@ open import simultaneous.CombEnd using (module CombEnd; head-of)
 open import simultaneous.CombImage using (module Path)
 open import simultaneous.LayerHots using (module LayerHots)
 
-open Elaborate {C = Timeline} ending using (IE; closer; closing; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A LAYER: a record with its order facts, paired where they share one
 -- name, so a consumer meets the layer's tables and never its record.

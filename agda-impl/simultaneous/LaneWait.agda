@@ -57,7 +57,7 @@ open import simultaneous.LaneSplit using (Ln)
 open import simultaneous.HeldSrc using (module CombSrc; named-at)
 open import simultaneous.HeldLanes using (module CombLanes)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; marked; Out; Input; react; opening; laneˢ; each; shareˢ; counted; framed; undone)
+open Elaborate {C = Timeline} ending using (IE; count; laneˢ; each; shareˢ)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes; cut-switch; next-≼)
 
 module LaneWait (Φ : FlatCtx) where

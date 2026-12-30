@@ -54,7 +54,7 @@ open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.WatchInst using (IsMark; Marks; opening-mark; react-mark; react-watch; react-val; mark-hid)
 
-open Elaborate {C = Timeline} ending using (IE; Routes; Out; react; combined; fed)
+open Elaborate {C = Timeline} ending using (IE; Routes; Out; react; combined)
 
 private
   -- What is read at or before `c` lies before `c`'s end.

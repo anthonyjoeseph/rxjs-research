@@ -36,7 +36,7 @@ open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; F
 open import simultaneous.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} ending using (IE; elab; each; closer; combined; watch)
 
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.LayerGrow using (corr-grow; conn-in; conn-out; PlacedRow; MarkEv)

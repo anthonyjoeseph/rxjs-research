@@ -54,7 +54,7 @@ open import simultaneous.SharePin using (module SharePin)
 open TabRows using (endAt; endAt-E)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} ending using (IE; elab; closer; closing; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab; closer)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -70,7 +70,7 @@ open import simultaneous.HeldEnd using (module CombEnd)
 open import simultaneous.LaneDrop using (module LaneDrop)
 open import simultaneous.LaneDead using (module LaneDead)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Input; Out; react; opening)
+open Elaborate {C = Timeline} ending using (IE; Input; Out; react; opening)
 
 -- A row the scan sends closing an instant: a value, a completion, its end.
 data SRow {B : Set} : Ev (IE B) → Set where
@@ -102,7 +102,7 @@ alone-rows op {o} rx₀ {q} {L₀ = L₀} ox e₁ e₄ =
   trans e₁ (trans (cong (outRows op o rx₀ ++_) (single-lay L₀ (trans e₄ (cong (lay q 0) (proj₂ (one-lay op ox (past op o rx₀))))))) (++-identityʳ _))
 
 module CombDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
   open FlatCtx Φ using (A; B; op; M; R; σ₁)
   open CombSrc Φ
     using (named; cs′; I-M; I₁; module OS; met-before; end-free; m-rows; close-marks; close; late; mdone; outer-held-at)

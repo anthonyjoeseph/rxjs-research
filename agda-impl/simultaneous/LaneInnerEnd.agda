@@ -41,7 +41,7 @@ open import simultaneous.InstEmit using (laneDone)
 open import simultaneous.LaneLayers using (starts-after)
 open import simultaneous.LaneStart using (module C; z₀; mm-eq)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; Routes; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- A joiner's end holds its every lane's
@@ -130,7 +130,7 @@ first-before {x = x} {y} p {c} (c′ , (e , _) , c′c) with of-end p 0 (x ∷ y
 ------------------------------------------------------------------------
 -- The lane's inner
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   ld : IE B
   ld = marked (laneDone 0)

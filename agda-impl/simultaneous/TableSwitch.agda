@@ -53,7 +53,7 @@ open import simultaneous.JoinSettle using (module JoinSettle)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 
-open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc)
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

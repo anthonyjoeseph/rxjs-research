@@ -65,7 +65,7 @@ open import simultaneous.ConnHangs using (home-by; meet-swap)
 open import simultaneous.ConnPast using (module ConnPas)
 open import simultaneous.ConnStable using (module ConnStab)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; elab; annotate)
 
 -- THE FIRST UNPINNED ROW OF AN INSTANT, where there is one.
 First : ∀ {X : Set} → L.List (Pos × Ev X) → Instant → Set

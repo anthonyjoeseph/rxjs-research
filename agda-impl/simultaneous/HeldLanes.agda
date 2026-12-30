@@ -58,8 +58,7 @@ open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.FlatLanes using (end-last; past-within; co; bproj-end; Within; within; brTag; BProj; Tg; tagged) renaming (keep to bkeep; drop to bdrop)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁺ˡ)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; undone; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; laneˢ; undone; each; coldˢ; Input; cut)
 open import simultaneous.HeldComb using (ev; init; from; past)
 open import simultaneous.HeldComb using (ev)
 open import Relation.Nullary using (¬_)

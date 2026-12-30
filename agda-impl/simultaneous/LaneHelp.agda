@@ -42,7 +42,7 @@ import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; each; opening)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A WORLD'S POSITIONS LIE NO EARLIER IN TIME THAN THE WORLD, and a timer

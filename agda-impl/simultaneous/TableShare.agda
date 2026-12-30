@@ -38,7 +38,7 @@ open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; l
 open import simultaneous.TableSide using (tab-side)
 open import simultaneous.HorizonTree using (bd; bdP; module FlatW)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} ending using (IE; elab; each; closer; watch)
 
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.LayerGrow using (PlacedRow)

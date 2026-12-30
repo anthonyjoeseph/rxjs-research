@@ -48,7 +48,7 @@ open import simultaneous.HeldSrc using (module CombSrc)
 open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
+open Elaborate {C = Timeline} ending using (IE; each; count)
 
 module LaneHold (Φ : FlatCtx) where
   open FlatCtx Φ using (B; op; cs; M; c; p₀)

@@ -48,7 +48,7 @@ open import simultaneous.Hung using (hang-lead)
 open import simultaneous.TreeBounded using (flat-bounded; env-elim; env-in)
 open import simultaneous.HorizonTree using (bd; EnvB; module FlatW)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} ending using (IE; elab; each; watch)
 
 open import simultaneous.TableFlat using (module Flat; in-if; max-ge; ≼-ˡ)
 open import simultaneous.TableSide using (tab-side)
@@ -254,7 +254,7 @@ module Combs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     -- A watched hang holds before itself, a plain one too.
     env-held* : ∀ {N b q} → EnvB ιβ* N b (held q) → q ≺ b
-    env-held* = env-elim ιβ* (λ i bi → Cuts.Settles.held-in (dsettles (lw* env) (ρι (∈-map⁺ AIE i))) bi)
+    env-held* = env-elim ιβ* (λ i bi → Cuts.Settles.held-in (dsettles (lw* env) (ρι (∈-map⁺ IE i))) bi)
 
     env-held : ∀ {N b q} → EnvB (dbd (lw env)) N b (held q) → q ≺ b
     env-held = env-elim (dbd (lw env)) (λ i bi → Cuts.Settles.held-in (dsettles (lw env) i) bi)

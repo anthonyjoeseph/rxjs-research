@@ -33,8 +33,7 @@ open import simultaneous.SObs using (Flat; outerB; laneB; closeB; isZero; module
 open import simultaneous.FlatSim using (tot; NoCB; park; holdₖ; hold₀; cut₀; outer₀)
 open import simultaneous.HeldComb using (outRows; past; lay; lay-in)
 
-open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; entered;
-  stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; share; bump)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; entered; stopped; overed; cut; unpark; arrive; ended; left; anyHolds; share)
 
 -- An output sending no begin.
 NoBegin : ∀ {B} → List (IE B) → Set

@@ -50,7 +50,7 @@ open import simultaneous.Layers using () renaming (run-row to run-row∈)
 open import Data.Unit using (tt)
 open import simultaneous.HeldReal using (module CombReal)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Input; Routes; count; begun; react)
+open Elaborate {C = Timeline} ending using (IE; Input; Routes; count; begun; react)
 
 -- A row other than a begin keeps the count's name, and a count of none.
 quiet-step : ∀ {B} (c : Routes) (x : IE B) → (Σ Pos λ n → x ≡ instEmit (mark begin) n)

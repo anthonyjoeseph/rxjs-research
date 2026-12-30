@@ -41,7 +41,7 @@ open import denotation.EmissionSet using (_≺_)
 open import Data.Unit using (tt)
 
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past; holds to holdsʳ)
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; ofˢ; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; RunHeld; run-row; held-runs)
 open import simultaneous.Routed using (valued; Routing; r-begin; r-over)
@@ -109,7 +109,7 @@ cold-world m c env p rp x =
 
 -- A ROW UNDER A PLAIN STEP OF A SUBSCRIPTION IS ITS OWN: no binder row
 -- lies below a world row.
-own-burst : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (S : Sort) p → Ok (Hots env) p
+own-burst : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) (S : Sort) p → Ok (Hots env) p
           → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
           → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
           → ∀ {l} zs {s} → Plain l → NoWrap s → Sort.Fit S (p ⊕ (l ∷ zs)) s
@@ -118,7 +118,7 @@ own-burst eh S p ok own cl {l} zs pl nw =
     (own _ nw (inj₁ (step here pl))) (zs , sym (⊕-assoc p [ l ] zs))
 
 -- A COLD'S ROW IS ITS OWN: in its subscribe burst, or in its own world.
-cold-fit : ∀ m {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} (c : Timeline A) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
+cold-fit : ∀ m {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} (c : Timeline A) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
          → Ok (Hots env) p
          → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
          → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
@@ -132,7 +132,7 @@ cold-fit m c env eh S p ok own cl x (step-end _)      = own _ tt (inj₁ (cold-w
 
 -- EACH FORMER SENDS ROWS OF EVERY SORT its children send: a row it
 -- shows is its own, a read binder's, or derived from a child's.
-sends-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
+sends-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs)
            → SendsD eh (ev m (elab ρ (cold c)) env)
 sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = skip}  x = Sort.fit-skip S
 sends-cold m ρ c env cs g eh S p ok fr ep bo own cl {e = pin _} x = Sort.fit-pin S
@@ -163,7 +163,7 @@ module Quiet {A : Set} (t : EmissionSet (IE A)) (p : Pos) (cs : List Pos) (ep : 
     ; shut-end = λ r₁ r₂ eq _ bq _ _ _ _ → ⊥-elim (no-mark (proj₁ (run-row∈ mt (subst (_ ∈_) (sym eq) (∈-++⁺ˡ bq))))) }
 
   -- Nothing it shows lies past its own instant.
-  first : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env} (eh : EnvHeld ρ env cs) → FirstBegun eh t p
+  first : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env} (eh : EnvHeld ρ env cs) → FirstBegun eh t p
   first eh x = ⊥-elim (no-mark x)
 
 
@@ -205,13 +205,13 @@ of-sends S p xs own {e = e} x with of-idx p 0 _ x | of-nw p xs e x
 -- WHAT EACH FORMER OWNS of a held binder's instant, from its source's.
 -- A STREAM WHOSE ROWS OF ITS INSTANT LIE A PLAIN STEP BELOW IT OWNS
 -- NOTHING THERE: no join of a binder's end lies above them.
-own-below : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
+own-below : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
           → Ok (Hots env) p → (∀ {y e} → t y e → Leaves e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs))
           → Own eh t p
 own-below eh t p ok bl Js E w lt hy ry lv x nx κ with bl x lv ry
 ... | l , pl , zs , refl = off-plain ok (end-hot eh E) w lt pl zs hy
 
-own-below-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
+own-below-h : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) {A} (t : EmissionSet (IE A)) p
             → Ok (Hots env) p → (∀ {y e} → t y e → Leaves e → rootOf y ≡ rootOf p → Σ Label λ l → Plain l × Σ Path λ zs → y ≡ p ⊕ (l ∷ zs))
             → OwnH eh t p
 own-below-h eh t p ok bl Js E hr w lt hy ry lv x nx κ with bl x lv ry
@@ -222,23 +222,23 @@ of-step p ys x with of-idx p 0 ys x
 ... | inj₁ (j , _ , refl) = ix j , plain-ix , [] , refl
 ... | inj₂ refl           = last , plain-last , [] , refl
 
-own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
+own-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (empty {A = A})) env)
 own-empty nothing  ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 own-empty (just n) ρ env cs eh p ok fr ep = own-below eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 
-own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
+own-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (of xs)) env)
 own-of nothing  ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
 own-of (just n) ρ xs env cs eh p ok fr ep = own-below eh _ p ok λ (x , _) _ _ → of-step p _ x
 
-own-held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (empty {A = A})) env)
+own-held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (empty {A = A})) env)
 own-held-empty nothing  ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 own-held-empty (just n) ρ env cs eh p ok fr ep = own-below-h eh _ p ok λ { (at-end , _) _ _ → last , plain-last , [] , refl }
 
-own-held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (of xs)) env)
+own-held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (xs : L.List A) (env : DenEnv Δ) cs (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (of xs)) env)
 own-held-of nothing  ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
 own-held-of (just n) ρ xs env cs eh p ok fr ep = own-below-h eh _ p ok λ (x , _) _ _ → of-step p _ x
 
-held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
+held-empty : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → IH m ρ (empty {A = A})
 held-empty nothing  ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ { (at-end , _) _ → [ last ] , refl }) λ { (() , _) })
                           (λ env cs g eh p ok fr ep → Fit.placed (emptyE nothing env (fresh-adm eh) p ok fr ep))
                           (λ env cs g eh p ok fr ep → Quiet.first (enter (Op.empty) p) p cs ep (λ { (at-end , _) _ → [ last ] , refl }) (λ { (() , _) }) eh)
@@ -254,7 +254,7 @@ held-empty (just n) ρ = ih (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep 
                           (λ env cs g eh → own-held-empty (just n) ρ env cs eh)
                           (λ env cs g eh p ok fr ep → λ { (() , _) })
 
-held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
+held-of : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (xs : L.List A) → IH m ρ (of xs)
 held-of nothing  ρ xs = ih
   (λ env cs g eh p ok fr ep → Quiet.held _ p cs ep (λ (x , _) _ → of-below p 0 _ x) λ (x , _) → of-mark p xs x)
   (λ env cs g eh p ok fr ep r sh → proj₂ (proj₂ (of-outer nothing _ env (fresh-adm eh) p ok fr ep)) r (shown-vis sh))
@@ -351,7 +351,7 @@ plain-tail (k ∙ b) zs ps eq = AllP.++⁻ʳ b (subst (All Plain) (proj₂ (∙-
 -- A cold's synchronous row lies one plain step into the world, and a
 -- step's row plain steps below a timer the world holds, so a gap there
 -- would hang its `nothing`, a hot row, in the world.
-module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
+module ColdPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
                   {p} (ok : Ok (Hots env) p) (fr : Fresh eh p) where
 
   gap-off : ∀ {X} (j : X ∈ Γ) {c r} → Ann (EnvHeld.bound eh j) ((c ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing))
@@ -401,7 +401,7 @@ no-begin ()
 no-over : ∀ {A n} → Shown {A} (out (instEmit (mark over) n)) → ⊥
 no-over ()
 
-placed-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env
+placed-cold : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) cs → GoodEnv env
             → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ (cold c)) env)
 placed-cold m ρ c env cs g eh p ok fr ep x sh with cold-rows m c env p x (shown-vis sh)
 ... | now-value pl zs = ColdPlaced.now-fresh eh ok fr pl zs
@@ -438,7 +438,7 @@ placed-scan-den f z d pl p ok fp ep (map-end (Scan.send r , _) , _) s-end = pl p
 
 -- A MAP AND A SCAN SEND WHAT THEIR SOURCE SENDS: each row keeps its
 -- source row's position and shape.
-sends-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+sends-map-den : ∀ {A B : Set} (f : A → B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                 (eh : EnvHeld ρ env cs) → SendsD eh d → SendsD eh (Op.map (mapIE f) d)
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = instEmit (value _) _} t , _) = sd S p ok fr ep bd own cl t
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-out {a = instEmit (mark _) _} t , _)  = sd S p ok fr ep bd own cl t
@@ -446,7 +446,7 @@ sends-map-den f d eh sd S p ok fr ep bd own cl (map-skip t , _)                 
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-pin t , _)                           = sd S p ok fr ep bd own cl t
 sends-map-den f d eh sd S p ok fr ep bd own cl (map-end t , _)                           = sd S p ok fr ep bd own cl t
 
-sends-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+sends-scan-den : ∀ {A B : Set} (f : B → A → B) (z : B × IE B) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                  (eh : EnvHeld ρ env cs) → SendsD eh d → SendsD eh (Op.map proj₂ (Op.scan (scanIE f) z d))
 sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-out t , _) with scan-out (scanIE f) z d p t
 ... | _ , instEmit (value _) _ , r , refl = sd S p ok fr ep bd own cl r
@@ -458,7 +458,7 @@ sends-scan-den f z d eh sd S p ok fr ep bd own cl (map-end (Scan.send r , _) , _
 -- A TAKE SENDS WHAT ITS SOURCE SENDS: its rows keep their source rows'
 -- shapes, and the failing value's copy and the end it leaves lie below
 -- it, a row of the source's world, below which no hot row lies.
-sends-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
+sends-take-den : ∀ {A : Set} incl (kp : A → Bool) (d : Den (IE A)) {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs}
                  (eh : EnvHeld ρ env cs) → InvD (Hots env) d → SendsD eh d → SendsD eh (Op.takeWhile incl (passes kp) d)
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.pass t _ _ , _) = sd S p ok fr ep bd own cl t
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.fail {q = q} {a = instEmit (value _) _} t _ _ _ , _) =
@@ -473,17 +473,17 @@ sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.step t _ , _
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.tend t _ , _)   = sd S p ok fr ep bd own cl t
 sends-take-den incl kp d eh iv sd S p ok fr ep bd own cl (TakeWhile.left t _ _ , _) = sd S p ok fr ep bd own cl t
 
-sends-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) i (p : A → _) s → IH m ρ s
+sends-take : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) i (p : A → _) s → IH m ρ s
            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (takeWhile i p s)) env)
 sends-take nothing  ρ i p s hs env cs g eh = sends-take-den i p (⟦ elab ρ s ⟧ env) eh (inv-⟦⟧ (elab ρ s) env g) (IH.sends hs env cs g eh)
 sends-take (just n) ρ i p s hs env cs g eh = sends-take-den i p (approx n (elab ρ s) env) eh (inv-approx n (elab ρ s) env g) (IH.sends hs env cs g eh)
 
-sends-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s
+sends-map : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (f : A → B) s → IH m ρ s
           → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (map f s)) env)
 sends-map nothing  ρ f s hs env cs g eh = sends-map-den f (⟦ elab ρ s ⟧ env) eh (IH.sends hs env cs g eh)
 sends-map (just n) ρ f s hs env cs g eh = sends-map-den f (approx n (elab ρ s) env) eh (IH.sends hs env cs g eh)
 
-sends-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (f : B → A → B) z s → IH m ρ s
+sends-scan : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (f : B → A → B) z s → IH m ρ s
            → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (scan f z s)) env)
 sends-scan nothing  ρ f z s hs env cs g eh = sends-scan-den f (z , marked begin) (⟦ elab ρ s ⟧ env) eh (IH.sends hs env cs g eh)
 sends-scan (just n) ρ f z s hs env cs g eh = sends-scan-den f (z , marked begin) (approx n (elab ρ s) env) eh (IH.sends hs env cs g eh)

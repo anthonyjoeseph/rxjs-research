@@ -50,10 +50,10 @@ import denotation.Laws.Worlds as Wl
 import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE) renaming (past to routes-past)
 
 module OwnCombH (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; trig; Γ) renaming (c to cₕ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (ρ; op; f; env; cs; fr)
 
   open FlatCtx Φ using (scanned; σ₁; σ₃; M; P; p₀₀)

@@ -42,7 +42,7 @@ open import simultaneous.TrackShows using (pos; Jt; conn-ev; module Two)
 open import simultaneous.DenRows using (merge-out; each-one; of-mem; module Cat)
 open import simultaneous.CombSent using (tf-true; tf-false)
 
-open Elaborate {C = Timeline} ending using (AIE; Routes; drops; concatˢ; each)
+open Elaborate {C = Timeline} ending using (Routes; drops; concatˢ; each)
 
 -- Where a binder's drop sends its item, its hot ending at `y`: one `sub`
 -- under the end, down the concat's second lane.
@@ -60,23 +60,23 @@ zd-after j s y = ≺-trans {y} {y′} {Zd j s y} (≺-ext y []) (≺-trans {y′
 module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- The drops at `X ∷ Γ`: the binder's own, and the rest's.
-  Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
+  Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
   Side Γ i ρ b = if b then concatˢ (each (λ _ → []) (connected (ρ (here refl)))) (of ((i , (root , 0)) ∷ []))
                  else drops Γ (suc i) (λ j → ρ (there j))
 
   private
-    drp-op′ : ∀ m′ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
+    drp-op′ : ∀ m′ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ)
             → ev m′ (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m′ (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
     drp-op′ nothing  Γ i ρ = refl
     drp-op′ (just _) Γ i ρ = refl
 
-  drp-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
+  drp-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ)
          → ev m (drops (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
   drp-op = drp-op′ m
 
   -- A binder's own drop: a concat of `each (const [])` over its hot and
   -- its zero routes.
-  module Own {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) (T₀ : EmissionSet (AIE X))
+  module Own {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ) (T₀ : EmissionSet (IE X))
              (hs₀ : lookup env (ρ (here refl)) ≡ hot (Proper T₀)) (L₀ : Lawful (Proper T₀)) where
     PT = Proper T₀
     v : ℕ × Routes
@@ -92,11 +92,11 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     cat-op′ nothing  = refl
     cat-op′ (just _) = refl
 
-    each-op′ : ∀ m′ → ev m′ Ec env ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (ev m′ (connected (ρ (here refl))) env)
+    each-op′ : ∀ m′ → ev m′ Ec env ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : IE X) → Op.of []) (ev m′ (connected (ρ (here refl))) env)
     each-op′ nothing  = refl
     each-op′ (just _) = refl
 
-    first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : AIE X) → Op.of []) (hot PT)
+    first-op : G true ≡ Op.flatMap (mergeᶠ nothing) (λ (_ : IE X) → Op.of []) (hot PT)
     first-op = trans (each-op′ m) (cong (Op.flatMap (mergeᶠ nothing) (λ _ → Op.of [])) (trans (conn-ev m (ρ (here refl)) env) hs₀))
 
     second-op′ : ∀ m′ → ev m′ (of (v ∷ [])) env ≡ Op.of (v ∷ [])
@@ -104,11 +104,11 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
     second-op′ (just _) = refl
 
     module OwnCB (J : Pos) =
-      CatBase (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J
+      CatBase (λ (_ : IE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J
               (ev m (Side Γ i ρ true) env) G (cat-op′ m) first-op (second-op′ m)
 
     module OwnCD (J : Pos) (past : ∀ zs {k} → PT k end → (J ⊕ zs) ≺ k) =
-      CatDone (λ (_ : AIE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J past
+      CatDone (λ (_ : IE X) → []) (λ _ → z≤n) (λ _ → ⊤) v (λ _ ()) PT L₀ J past
               (ev m (Side Γ i ρ true) env) G (cat-op′ m) first-op (second-op′ m)
 
     -- The drop's one item: its zero routes, under the binder's end.
@@ -122,8 +122,8 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- THE DROP'S ITEM, where its binder's hot ends past where the drop
   -- reads, below a position the drops have few rows before.
-  shown-drp : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
-            → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+  shown-drp : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X))
+            → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ IE j)) ≡ hot (Proper (T j)))
             → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j)))
             → ∀ {X} (j : X ∈ Γ) s → Ok (Hots env) s
             → ∀ {y} → Proper (T j) y end → Few (Proper (T j)) y → (∀ zs {k} → Proper (T j) k end → (Jt j s ⊕ zs) ≺ k)
@@ -170,8 +170,8 @@ module Drp (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
   -- EVERY ROW OF A BINDER, AND ANYTHING UNDER IT, LIES BEFORE ITS DROP,
   -- when the drops read the binder before its end; the drop lies under
   -- that end.
-  drop-under : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
-             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+  drop-under : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X))
+             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ IE j)) ≡ hot (Proper (T j)))
              → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j)))
              → ∀ s {q x} → enter (ev m (drops Γ i ρ) env) s q (out x)
              → Σ Set λ X → Σ (X ∈ Γ) λ j → proj₁ x ≡ pos j + i

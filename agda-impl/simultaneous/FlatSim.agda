@@ -34,8 +34,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; begin; stop; ove
   burstEnd; outerDone; subscribed; completed)
 open import simultaneous.SObs using (Flat; flat; outerB; laneB; closeB; isZero; module Elaborate)
 
-open Elaborate {C = Timeline} ending using (IE; Routes; count; Out; Input; react; onMark; begun; entered; anew; bump;
-  share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; stops; anyHolds; setAt)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Out; Input; react; onMark; begun; anew; bump; share; stopped; overed; cut; unpark; arrive; ended; burstOver; left; stops; anyHolds; setAt)
 
 ------------------------------------------------------------------------
 -- The invariant

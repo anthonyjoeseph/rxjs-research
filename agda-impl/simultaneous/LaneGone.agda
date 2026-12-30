@@ -97,13 +97,13 @@ open import simultaneous.CombFirst using (module CombFirst)
 open import simultaneous.FlatBegun using (module CombBegun; at-sent)
 open import simultaneous.FlatLanes using (end-last)
 open import simultaneous.OpenerHot using (module OpenerHot)
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; each; holds; anyHolds; opening)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 
 -- AN ANNOTATED BEGIN IS OF ITS ROW'S NAME: its source row's
 -- (`Held.named`), above it.
-ann-named : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {yb r n} → Ann b yb (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf yb
+ann-named : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {yb r n} → Ann b yb (out (r , just (instEmit (mark begin) n))) → n ≡ nameOf yb
 ann-named b ab with ann-row b ab
 ... | pre , _ , _ , mt , _ , lr , ann-just = trans (Held.named (SrcLaws.HS b) (proj₁ (run-row∈ mt (∈-++⁺ʳ pre (here refl))))) (sym (nameOf-rl lr))
 
@@ -117,7 +117,7 @@ vis-carried v-end   ann-none = c-end
 -- is carried, so the count before it holds its name (`Held.covered`),
 -- begun by a row of the run (`cnt-begin`), which the annotation shows
 -- (`src-ann`).
-vis-begun : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y r me} → Ann b y (out (r , me)) → Vis (r , me) → ¬ ExI cs y
+vis-begun : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y r me} → Ann b y (out (r , me)) → Vis (r , me) → ¬ ExI cs y
           → ¬ ¬ Σ Pos λ yb → Σ Routes λ rb → Ann b yb (out (rb , just (instEmit (mark begin) (nameOf y))))
                  × instant yb ≡ instant y × Σ Pos λ w → Σ (Ev (IE X)) λ e → Src b w e × Rl y w × yb ≺ w
 vis-begun b {y} {r} {me} ay vy nx κ with ann-row b ay
@@ -160,7 +160,7 @@ lt-outer (there _) (here _)  ()
 lt-outer (there i) (there j) (ℕ.s≤s lt) = lt-outer i j lt
 
 module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
   open FlatCtx Φ using (A; B; op; cs; hf; ok; M; P; R; p₀₀; real; σ₁)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ
@@ -290,7 +290,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- A BINDER'S VISIBLE ROW OR END, OUTSIDE THE EXEMPT INSTANTS, FOLLOWS A
   -- BEGIN OF ITS NAME IN ITS INSTANT: a visible row as `vis-begun` says;
   -- an end as the `nothing` row its source's end leaves just before it.
-  ann-begun : ∀ {Y} (Js : Y ∈ Γ) {h e₁} → Ann (EnvHeld.bound eh Js) h e₁ → (Σ (AIE Y) λ ar → e₁ ≡ out ar × Vis ar) ⊎ e₁ ≡ end → ¬ ExI cs h
+  ann-begun : ∀ {Y} (Js : Y ∈ Γ) {h e₁} → Ann (EnvHeld.bound eh Js) h e₁ → (Σ (IE Y) λ ar → e₁ ≡ out ar × Vis ar) ⊎ e₁ ≡ end → ¬ ExI cs h
             → ¬ ¬ Σ Pos λ yb → Σ Routes λ rb → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) (nameOf h))))
                    × yb ≼ h × instant yb ≡ instant h
   ann-begun Js {h} aH (inj₁ ((r , me) , refl , v)) nx κ =
@@ -381,7 +381,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
   -- past it not holding the instant: the last report there is the begin's
   -- or a later one, and the prefix holds what it holds (`last-holds`).
   dry-reported : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → ∀ {n} → Dry (St rx₀) n
-               → ∀ {X} (j : X ∈ Γ) {yf} {af : AIE X} → proj₂ af ≡ just (instEmit (mark begin) n)
+               → ∀ {X} (j : X ∈ Γ) {yf} {af : IE X} → proj₂ af ≡ just (instEmit (mark begin) n)
                → (yf ⊕ [ sub (Jt j Tt) ] , Tr (pos j) (routes-past af)) ∈ rx₀
                → (∀ {y″ r″} → (y″ , Tr (pos j) r″) ∈ rx₀ → (yf ⊕ [ sub (Jt j Tt) ]) ≺ y″ → holds n r″ ≡ true) → ⊥
   dry-reported rx₀ {rest} mx zi {n} d j {yf} {af} fb fin later with last-of (pos j) rx₀ fin
@@ -459,7 +459,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
           ihZ = sym (trans (cong instant (proj₂ hz)) (trans (instant-⊕ (h ⊕ [ sub e₂ ]) (proj₁ hz)) (instant-⊕ h [ sub e₂ ])))
       in go h e₂ hz ihZ (climb J₀ r₀ (λ x → nx (exI-root (cong (_∙ []) ihZ) x)))
     where
-      oe : ∀ {X} {a : AIE X} → out a ≡ end → ⊥
+      oe : ∀ {X} {a : IE X} → out a ≡ end → ⊥
       oe ()
 
       shown : ∀ {yr ar} → Ann (EnvHeld.bound eh J) yr (out ar) → Rl Z′ yr → ⊥
@@ -536,7 +536,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                  → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l → instant yE ≡ instant Z
                  → ∀ {Y} (Js : Y ∈ Γ) {yb rb n} → Ann (EnvHeld.bound eh Js) yb (out (rb , just (instEmit (mark begin) n))) → instant yb ≡ instant yE
                  → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
-                 → ¬ ¬ Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+                 → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                         × yf ≼ yb × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   begin-reported rx₀ {rest} mx {Z} zi nx J w {yE} aE iE iEZ Js {yb} ab ibE {yD} yi ey κ =
     end-opened J w (sub-exI (λ i → there (there (there (there (there i)))))) nx aE (sym iEZ) iE λ oE →
@@ -562,7 +562,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
               → ∀ {Y} (Js : Y ∈ Γ) {h ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → yE ⊑ h → h ⊑ Z
               → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD
               → ∀ {n} → nameOf Z ≡ n
-              → ¬ ¬ Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+              → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                      × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   react-begun rx₀ mx {Z} zi nx J w {yE} aE iE Js {h} ra rv yh hZ yi ey {n} nq κ =
     ann-begun Js ra (inj₁ (_ , refl , rv)) (λ x → nx (exI-root (cong (_∙ []) ihZ) (sub-exI (λ i → there (there (there (there (there i))))) x)))
@@ -587,7 +587,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
            → ∀ {yE} → Ann (EnvHeld.bound eh J) yE end → instant yE ≡ cascade t e l
            → ∀ {Y} (Js : Y ∈ Γ) {h} → Ann (EnvHeld.bound eh Js) h end → yE ⊑ h → ∀ {e₁} → (h ⊕ [ sub e₁ ]) ⊑ Z
            → ∀ {yD eD} → (yD , eD) ∈ rx₀ → yE ≺ yD → ∀ {n} → nameOf Z ≡ n
-           → ¬ ¬ Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+           → ¬ ¬ Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                   × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀
   js-first rx₀ mx {Z} zi nx J w {yE} aE iE Js {h} aH yh {e₁} hz yi ey {n} nq κ =
     ann-begun Js aH (inj₂ refl) (λ x → nx (exI-root (cong (_∙ []) ihZ) (sub-exI (λ i → there (there (there (there (there i))))) x)))
@@ -664,7 +664,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
       lq : ∀ {u wb} (le : LaneEmit Q u (instEmit (mark begin) n)) → proj₁ u ≡ wb ⊕ [ sub LS.J ] → wb ≡ proj₁ (proj₂ le)
       lq (_ , _ , _ , refl , _) uq = ⊕-injˡ _ _ (sym uq)
 
-      out≢end : ∀ {Y} {a} → _≡_ {A = Ev (AIE Y)} (out a) end → ⊥
+      out≢end : ∀ {Y} {a} → _≡_ {A = Ev (IE Y)} (out a) end → ⊥
       out≢end ()
 
       kept : Begins eh (sub-at xo l) (RV.Lane op Q a′) y (out x) h → ⊥
@@ -711,7 +711,7 @@ module LaneGone (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                   t : Pos
                   t = yb ⊕ [ sub (Jt j Tt) ]
 
-                  aB : AIE X
+                  aB : IE X
                   aB = r , just (instEmit (mark begin) (nameOf x′))
 
                   xn : nameOf x′ ≡ n

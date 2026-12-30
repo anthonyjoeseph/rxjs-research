@@ -46,7 +46,7 @@ open import simultaneous.ConcatThree using (module Of3)
 open import simultaneous.LaneStart using (module C; Sh; laneAt; mm-eq; h₁-eq; sh-past; pc0-at; pc0-ls; pc0-be; pc0-rows; pc1; pc2; sh-b)
 open import simultaneous.LaneDoneRow using (p2→)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneSrc; shareˢ; counted; framed; piece; count; tell; undone)
+open Elaborate {C = Timeline} ending using (IE; elab; laneSrc; shareˢ; counted; framed; piece; count; tell; undone)
 
 -- A mark that moves no route.
 Silent : ∀ {B} → IE B → Set
@@ -109,7 +109,7 @@ hot-lab {z = z} (late _ _ , _) ly with trans (sym (lastL-⊕ z last)) ly
 zOf : Pos → Pos
 zOf P = (((P ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   -- The lane part's share shows what its program shows.
   sh-u : ∀ m → (∀ {t} → Undone (ev m (elab ρ′ o) (hot t ∷ ρ))) → ∀ {t p y a} → enter (ev m (Sh ρ′ o ρ lanePart) (hot t ∷ ρ)) p y (out a) → T (undone a)

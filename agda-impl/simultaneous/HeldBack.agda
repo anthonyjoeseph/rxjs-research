@@ -72,7 +72,7 @@ open import simultaneous.Layers using (module ScanLayer; scanRows; snoc-view; ru
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.FlatLayer using (ofVals)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; annotate; annStep)
 
 ------------------------------------------------------------------------
 -- Runs and lists
@@ -185,7 +185,7 @@ at-++ (h ∷ᵃ a) a′ = h ∷ᵃ at-++ a a′
 
 -- AN ANNOTATED RUN BESIDE THE SOURCE RUN IT WRAPS: each annotated row
 -- below its source row, carrying the routes counted before it.
-data ARows {X : Set} : Routes → List (Pos × Ev (AIE X)) → List (Pos × Ev (IE X)) → Set where
+data ARows {X : Set} : Routes → List (Pos × Ev (IE X)) → List (Pos × Ev (IE X)) → Set where
   []ᴬ  : ∀ {c} → ARows c [] []
   _∷ᴬ_ : ∀ {c y w me e ra sc} → Rl y w × AnnEv me e → ARows (L.foldl count c (values ((w , e) ∷ []))) ra sc
        → ARows c ((y , out (c , me)) ∷ ra) ((w , e) ∷ sc)
@@ -291,14 +291,14 @@ last-fix {t = t} fu {ra} {q} m x with fu (proj₁ (run-row m (∈-++⁺ʳ ra (he
 -- EVERY ANNOTATED VALUE IS THE LAST ROW OF A RUN MET OF THE ANNOTATION:
 -- its fold names a run met of the connect up to it (`AccRun`), scanned
 -- and mapped row for row.
-module AnnRun {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnRun {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   a₁ : Pos
   a₁ = Bound.at b ⊕ [ ix 1 ]
 
   C : Den (Maybe (IE X))
   C = ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b)
 
-  Sa : Den (Routes × AIE X)
+  Sa : Den (Routes × IE X)
   Sa = Op.scan annStep z₀ C
 
   eqA : ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) ≡ Op.map proj₂ Sa
@@ -324,7 +324,7 @@ module AnnRun {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
           (MR.fwd (subst (Met (enter Sa a₁)) eqs mSa))))
       aq
 
-ann-run : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q x} → Ann b q (out x) → Σ _ λ ra → Met (Ann b) (ra ++ [ (q , out x) ])
+ann-run : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {q x} → Ann b q (out x) → Σ _ λ ra → Met (Ann b) (ra ++ [ (q , out x) ])
 ann-run b = AnnRun.run b
 
 -- THE ANNOTATION'S VALUES ARE ITS CONNECT'S, each with its fold: the
@@ -333,7 +333,7 @@ ann-run b = AnnRun.run b
 -- and no more: which rows precede may hang on an older hot's synchronous
 -- loop no row of this one shows.  So the nothing is the last value, and
 -- lies where the end's last gap opens.
-module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnVals {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open AnnRun b using (a₁; C; Sa; eqA)
   module AC = AnnConn b
   module MS = MapRun proj₂ Sa a₁
@@ -357,7 +357,7 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   cn-of (acc₀ x _)              = z₀ , _ , x , refl
   cn-of (acc {b = st₀} _ x _ _) = st₀ , _ , x , refl
 
-  ann-in : ∀ {st₀ : Routes × AIE X} {a r me} → (r , me) ≡ proj₂ (annStep st₀ a) → a ≡ me
+  ann-in : ∀ {st₀ : Routes × IE X} {a r me} → (r , me) ≡ proj₂ (annStep st₀ a) → a ≡ me
   ann-in {a = just _}  refl = refl
   ann-in {a = nothing} refl = refl
 
@@ -532,49 +532,49 @@ module AnnVals {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
 -- Out of the last gap, the annotation's nothing lies past a reader its end
 -- does: not refuted, since its fold is no more.
-ann-gap : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {c} → Ann b c end → p ≺ c
+ann-gap : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {c} → Ann b c end → p ≺ c
         → Nl.¬ Nl.¬ (Σ Pos λ m → Σ Routes λ r → Ann b m (out (r , nothing)) × p ≺ m)
 ann-gap b = AnnVals.gap b
 
 -- The annotation's nothing is its last value.
-ann-last : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {m r j a} → Ann b m (out (r , nothing)) → Ann b j (out a) → m ≺ j → ⊥
+ann-last : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {m r j a} → Ann b m (out (r , nothing)) → Ann b j (out a) → m ≺ j → ⊥
 ann-last b = AnnVals.none-last b
 
 -- A source value is annotated below it, not refuted.
-src-ann : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k x} → Src b k (out x)
+src-ann : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {k x} → Src b k (out x)
         → Nl.¬ Nl.¬ (Σ Routes λ r → Ann b (k ⊕ [ sub (AnnConn.sb b) ]) (out (r , just x)))
 src-ann b = AnnVals.show-val b
 
 -- The source's end is annotated below it, not refuted: the nothing, then
 -- the end.
-src-ann-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k} → Src b k end
+src-ann-end : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {k} → Src b k end
             → Nl.¬ Nl.¬ (Σ Routes λ r → Ann b (((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing))
                                      × Ann b (((k ⊕ [ sub (AnnConn.sb b) ]) ⊕ [ ix 1 ]) ⊕ [ last ]) end)
 src-ann-end b = AnnVals.show-end b
 
 -- A visible row of the annotation lies before its end: past an end only
 -- a pin lies.
-ann-proper : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Visible e → Proper (Ann b) y e
+ann-proper : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Visible e → Proper (Ann b) y e
 ann-proper b {y} ay v = ay , λ {c} ce → [ (λ yc → yc) , (λ cy → ⊥-elim (pinby-vis v (InvAt.quiet (AnnRun.IA b) ce ay cy))) ]′ (≼-or-≻ y c)
 
 -- A SILENT SOURCE ROW BEFORE EVERY END, few rows before it, is annotated
 -- silent below it, and the annotation's end lies past that: past an end
 -- only a pin lies.  A pin waits only on the rows its connect does, so its
 -- own reach leaves the rows before it unbounded.
-ann-silent : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → Silent e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
-           → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥))
+ann-silent : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {k e} → Src b k e → Silent e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
+           → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (IE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥))
 ann-silent b {k} sk si lv fk κ =
   κ ([ sub (AnnConn.sb b) ] , skip , (ay , λ {c} ce cy → unpin (InvAt.quiet (AnnRun.IA b) ce ay cy)) , λ ())
   where
     ay = AnnVals.show-silent b sk si lv fk
-    unpin : ∀ {c} → PinBy c (skip {A = AIE _}) → ⊥
+    unpin : ∀ {c} → PinBy c (skip {A = IE _}) → ⊥
     unpin (_ , () , _)
 
 -- A SOURCE ROW BEFORE EVERY END, few rows before it, IS ANNOTATED BELOW
 -- IT, not refuted, by a row before the annotation's end and short of it:
 -- a value by its value, the end by the nothing before the annotation's own.
-ann-under : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {k e} → Src b k e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
-          → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (AIE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥) × (Visible e → Visible e₁))
+ann-under : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {k e} → Src b k e → (∀ {c} → Src b c end → k ≼ c) → Few (Src b) k
+          → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (IE X)) λ e₁ → Proper (Ann b) (k ⊕ zs) e₁ × (e₁ ≡ end → ⊥) × (Visible e → Visible e₁))
 ann-under b {k} {out x} sk _ _ κ =
   src-ann b sk λ (r , a) → κ ([ sub (AnnConn.sb b) ] , out (r , just x) , ann-proper b a tt , (λ ()) , λ _ → tt)
 ann-under b {k} {end} sk _ _ κ =
@@ -585,7 +585,7 @@ ann-under b {e = skip}  sk lv fk κ = ann-silent b sk hush lv fk λ (zs , e₁ ,
 ann-under b {e = pin _} sk lv fk κ = ann-silent b sk held lv fk λ (zs , e₁ , pa , ne) → κ (zs , e₁ , pa , ne , λ ())
 
 -- The annotation's nothing is followed by its end.
-ann-fin : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {m r} → Ann b m (out (r , nothing))
+ann-fin : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {m r} → Ann b m (out (r , nothing))
         → Σ Pos λ c → Ann b c end × m ≺ c
 ann-fin b = AnnVals.fin b
 
@@ -624,7 +624,7 @@ ar-of []ᶜ                    = []ᴬ
 ar-of ((r , ann-just) ∷ᶜ cr) = (r , ann-just) ∷ᴬ ar-of cr
 ar-of ((r , ann-none) ∷ᶜ cr) = (r , ann-none) ∷ᴬ ar-of cr
 
-module AnnSrc {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnSrc {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open AnnRun b using (a₁; C; Sa; eqA)
   module AC = AnnConn b
   module MS = MapRun proj₂ Sa a₁
@@ -682,7 +682,7 @@ module AnnSrc {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
 -- A run met of the annotation is its source's, row by row.
 opaque
-  ann-src : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {ra q x} → Met (Ann b) (ra ++ [ (q , out x) ])
+  ann-src : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {ra q x} → Met (Ann b) (ra ++ [ (q , out x) ])
           → Σ _ λ sc → Met (Src b) sc × ARows r₀ (ra ++ [ (q , out x) ]) sc
   ann-src b = AnnSrc.src b
 

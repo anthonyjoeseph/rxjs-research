@@ -73,10 +73,10 @@ open import simultaneous.HeldBase using (EnvHeld; Ann; BEx; module Binds; KeptTo
 open import simultaneous.HeldFirst using (FirstBegun; IH; Own; ann-hot-end; End; Before)
 open import simultaneous.OwnKit using (drop-sub)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; react; combined; opening)
+open Elaborate {C = Timeline} ending using (IE; opening)
 
 module OwnKeep (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
-               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
+               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (A; B; op; env; cs; ok; fr; ok₂; ok₃; M; P; env′; p₀; p₀₀; σ₁; σ₃)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ

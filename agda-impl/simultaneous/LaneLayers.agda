@@ -31,7 +31,7 @@ open import denotation.Laws.Shows using (few-reach)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (instEmit; mark; laneStart; laneDone; value; begin; over; stop; outerOpen; outerClose; burstEnd; outerDone; subscribed; completed)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; undone; marked; piece)
+open Elaborate {C = Timeline} ending using (IE; undone)
 
 ------------------------------------------------------------------------
 -- Positions below a position

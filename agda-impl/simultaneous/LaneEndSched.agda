@@ -54,7 +54,7 @@ open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-o
 open import simultaneous.ElabUndone using (Undone; tell-undone)
 open import simultaneous.InstEmit using (begin; laneStart; laneDone; valuesOf)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
+open Elaborate {C = Timeline} ending using (IE; Routes; shareˢ; blockˢ; laneSrc; elab; counted; framed; piece; laneStep; undone; marked)
 
 ------------------------------------------------------------------------
 -- Where `laneˢ` puts things, subscribed at `st`
@@ -537,7 +537,7 @@ module Share {Θ : List Set} {B : Set} n (F : Bool → Obs Timeline (⊤ ∷ Θ)
 ------------------------------------------------------------------------
 -- The lane
 
-module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
+module Ending {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
               {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
               (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
 

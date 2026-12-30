@@ -36,10 +36,10 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HeldBase using (EnvHeld; Fresh; Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (Own; OwnD; end-hot; fresh-adm; OwnH; OwnHD; HeldRow; before-grow; before-up)
 
-open Elaborate {C = Timeline} ending using (AIE; elab; srcLane)
+open Elaborate {C = Timeline} ending using (elab; srcLane)
 
 -- A held row, for an environment with a hot more and a subscription below.
-row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys
+row-trig : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} {eh : EnvHeld ρ env cs} (t : EmissionSet X) {s s′ h} ys
          → s′ ≡ s ⊕ ys → HeldRow eh s h → HeldRow (eh-there t eh) s′ h
 row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
   { k = HeldRow.k hr ; g = HeldRow.g hr ; row = HeldRow.row hr ; g-hot = inj₂ (HeldRow.g-hot hr) ; l₀ = HeldRow.l₀ hr ; under = HeldRow.under hr
@@ -50,7 +50,7 @@ row-trig {eh = eh} t {s} {s′} {h} ys eq hr = record
 -- lane's, the source, subscribed at `s₁`, and a reader of the flatMap's
 -- world joined above a source row is a reader of the source's world: the
 -- join lies under no hot row, the empty's end being the trigger's own.
-module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -137,7 +137,7 @@ module TrigOwn (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
       w₁ : W⁼ (Hots env′) s₁ e₁
       w₁ = [ (λ hs → ⊥-elim (nr hs)) , (λ v → v) ]′ (reader-moves (inW (InvAt.world I₁ y₁)) hy nh)
 
-own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
             → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
               OwnD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
@@ -147,7 +147,7 @@ own-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ)
 own-trigger nothing  ρ s env cs p g ok ep eh fr od = TrigOwn.own nothing ρ s env cs p g ok ep eh fr od
 own-trigger (just n) ρ s env cs p g ok ep eh fr od = TrigOwn.own (just n) ρ s env cs p g ok ep eh fr od
 
-own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+own-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
                  → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                    OwnHD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))

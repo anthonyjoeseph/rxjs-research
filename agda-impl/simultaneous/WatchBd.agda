@@ -40,7 +40,7 @@ open import simultaneous.OfRows using (of-rows; oi)
 open import simultaneous.SObs using (outerB; laneB; closeB; module Elaborate)
 open import simultaneous.TableRows using (part-≺)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; Input; watch; trackers; drops; fed; own; going; combined; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; Routes; Input; watch; trackers; drops; fed; own; going; combined; concatˢ)
 
 ------------------------------------------------------------------------
 -- A join's hangs, its outer's or a value's lane's
@@ -57,8 +57,8 @@ j-mk {g = free}   x r y nc = JoinBd.laneB x r y (nc _)
 j-mk {g = held _} x r y nc = JoinBd.laneH x r y (nc _)
 
 -- The hangs of the hots an author's scope names, through a renaming.
-Named : ∀ {Δ} → BdEnv Δ → ∀ Γ → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → BdEnv Γ
-Named β Γ ρι i = β (ρι (∈-map⁺ AIE i))
+Named : ∀ {Δ} → BdEnv Δ → ∀ Γ → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → BdEnv Γ
+Named β Γ ρι i = β (ρι (∈-map⁺ IE i))
 
 -- The hangs of the hots the scan's own branches read.
 Hot3 : ∀ {A B Θ} → BdEnv (IE B ∷ IE B ∷ IE A ∷ Θ) → ℕ → Pos → Tag → Set
@@ -96,19 +96,19 @@ module _ {Δ} n {ρ : ℕ → All Tb.Listed Δ} (uρ : ∀ N → UncutEnv (ρ N)
   -- The watch
 
   private
-    trackers→ : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) q {N b g} → bd n (trackers Γ j ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
+    trackers→ : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) q {N b g} → bd n (trackers Γ j ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
     trackers→ []      j ρι q ()
     trackers→ (_ ∷ Γ) j ρι q x with j-view x
     ... | inj₁ ()
     ... | inj₂ (_ , true  , _ , _ , y) = inj₁ y
     ... | inj₂ (q′ , false , _ , _ , y) = inj₂ (trackers→ Γ (suc j) (λ i → ρι (there i)) (q′ ⊕ [ ix 1 ]) y)
 
-    trackers← : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) q {N b g} → EnvB (Named β Γ ρι) N b g → bd n (trackers Γ j ρι) ρ uρ β q N b g
+    trackers← : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) q {N b g} → EnvB (Named β Γ ρι) N b g → bd n (trackers Γ j ρι) ρ uρ β q N b g
     trackers← []      j ρι q ()
     trackers← (_ ∷ Γ) j ρι q (inj₁ y) = j-mk (fst-of q) tt y (λ _ ())
     trackers← (_ ∷ Γ) j ρι q (inj₂ y) = j-mk (snd-of q) tt (trackers← Γ (suc j) (λ i → ρι (there i)) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) y) (λ _ ())
 
-    drops→ : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) q {N b g} → bd n (drops Γ j ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
+    drops→ : ∀ Γ j (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) q {N b g} → bd n (drops Γ j ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
     drops→ []      j ρι q ()
     drops→ (_ ∷ Γ) j ρι q x with j-view x
     ... | inj₁ ()
@@ -120,13 +120,13 @@ module _ {Δ} n {ρ : ℕ → All Tb.Listed Δ} (uρ : ∀ N → UncutEnv (ρ N)
     ...     | inj₂ (_ , _ , _ , _ , ())
 
   -- THE WATCH HANGS WHERE A HOT IT NAMES DOES, and nowhere else.
-  watch-bd→ : ∀ Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) {q N b g} → bd n (watch Γ ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
+  watch-bd→ : ∀ Γ (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) {q N b g} → bd n (watch Γ ρι) ρ uρ β q N b g → EnvB (Named β Γ ρι) N b g
   watch-bd→ Γ ρι x with j-view x
   ... | inj₁ ()
   ... | inj₂ (q′ , true  , _ , _ , y) = trackers→ Γ 0 ρι (q′ ⊕ [ ix 1 ]) y
   ... | inj₂ (q′ , false , _ , _ , y) = drops→ Γ 0 ρι (q′ ⊕ [ ix 1 ]) y
 
-  watch-bd← : ∀ Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) {q N b g} → EnvB (Named β Γ ρι) N b g → bd n (watch Γ ρι) ρ uρ β q N b g
+  watch-bd← : ∀ Γ (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) {q N b g} → EnvB (Named β Γ ρι) N b g → bd n (watch Γ ρι) ρ uρ β q N b g
   watch-bd← Γ ρι {q} y = j-mk (fst-of q) tt (trackers← Γ 0 ρι (q ⊕ [ ix 0 ] ⊕ [ ix 1 ]) y) (λ _ ())
 
 ------------------------------------------------------------------------

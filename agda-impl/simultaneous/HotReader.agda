@@ -58,7 +58,7 @@ open import simultaneous.TableRows using (RjRow; rejoin-inv; unpin)
 open import simultaneous.LaneEndSched using (emitAt)
 open import simultaneous.LaneEnd using (corr-end)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader)
+open Elaborate {C = Timeline} ending using (IE; elab; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 
 -- The first of some positions, or a default.

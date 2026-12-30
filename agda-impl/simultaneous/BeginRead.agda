@@ -103,7 +103,7 @@ open import denotation.Laws.Hush using (mono)
 open import denotation.Laws.Count using (⊑?)
 open import simultaneous.LaneLocal using (inv-ev)
 open import Data.Unit using (⊤)
-open Elaborate {C = Timeline} ending using (IE; AIE; holds; opening; closing; elab)
+open Elaborate {C = Timeline} ending using (IE; holds; opening; closing; elab)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A ROW OF A STREAM'S OWN WORLD WITH A HOT ROW ABOVE IT LIES UNDER THE
@@ -125,7 +125,7 @@ mutual
   own-down⁼ dj hh (inW w) hy = own-down dj hh w hy
 
 module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
-                 (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+                 (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
   open FlatCtx Φ using (Δ; A; B; ρ; op; f; env; cs; gd; hf; p; ok; fr; ep; H₁; tp; L₁; ok₁; ok₂; ok₃; M; P; p₀; p₀₀; real; σ₀; σ₁; σ₂)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ hiding (lane-named)
@@ -180,13 +180,13 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
              → ∀ {y e′} → t y e′ → h ⊑ y → FitsI k e′ × ¬ Closes e′
 
   -- The kind under a binder's quiet row: a silent row's, or a mark's.
-  kq : ∀ {Z} {e′ : Ev (AIE Z)} → Quiet e′ → Kind
+  kq : ∀ {Z} {e′ : Ev (IE Z)} → Quiet e′ → Kind
   kq q-mark = Kind.marks
   kq q-skip = Kind.quiet
   kq q-pin  = Kind.quiet
 
   -- A silent row is quiet, of the quiet kind.
-  sq : ∀ {Z} {e′ : Ev (AIE Z)} → Silent e′ → Quiet e′
+  sq : ∀ {Z} {e′ : Ev (IE Z)} → Silent e′ → Quiet e′
   sq hush = q-skip
   sq held = q-pin
 
@@ -292,7 +292,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
       go (out _) r′ hy′ = ⊥-elim (shown r′ tt hy′)
       go end     r′ hy′ = ⊥-elim (shown r′ tt hy′)
 
-  ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
+  ρ₄ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
   ρ₄ i = there (there (there (there (ρ i))))
 
   -- Where this flatMap's lanes stand.
@@ -581,7 +581,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   m-not-bh {q} mq hh refl = proj₂ ok₃ (inj₂ (inj₂ (inj₂ (inj₂ (bh-env hh))))) (InvAt.world I-M mq) (⊑-inside (⊑-refl q))
 
   -- No row out of a reader fits a silent row's kind.
-  no-fit : ∀ {Z V} {e′ : Ev (AIE V)} (sl : Silent e′) {x : IE Z} → FitsI (kq (sq sl)) (out x) → ⊥
+  no-fit : ∀ {Z V} {e′ : Ev (IE V)} (sl : Silent e′) {x : IE Z} → FitsI (kq (sq sl)) (out x) → ⊥
   no-fit hush ()
   no-fit held ()
 
@@ -703,7 +703,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
   opener-shown : ∀ rx₀ {rest} → Met M (rx₀ ++ rest) → ∀ {Z e₀} → (Z , e₀) ∈ rest → Opener e₀ → ¬ ExI cs′ Z
                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                → ∀ {y e′} → Proper (Ann (EnvHeld.bound eh J)) y e′ → y ⊑ Z → instant y ≡ cascade t e l
-               → (Σ Pos λ yr → Σ (AIE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l)
+               → (Σ Pos λ yr → Σ (IE X) λ ar → Ann (EnvHeld.bound eh J) yr (out ar) × Vis ar × Rl Z yr × instant yr ≡ cascade t e l)
                  ⊎ (Σ Pos λ yE → Ann (EnvHeld.bound eh J) yE end × Rl Z yE × instant yE ≡ cascade t e l)
   opener-shown rx₀ mx zi oz nx J w {y} {out (r , nothing)} (a , _) yZ iy = inj₁ (y , _ , a , v-end , yZ , iy)
   opener-shown rx₀ mx zi oz nx J w {y} {out (r , just (instEmit (value v) n))} (a , _) yZ iy = inj₁ (y , _ , a , v-value , yZ , iy)
@@ -732,7 +732,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
         {r-Y}   : Set
         r-Js    : r-Y ∈ Γ
         {r-h r-e} : Pos
-        r-v     : Ev (AIE r-Y)
+        r-v     : Ev (IE r-Y)
         r-pr    : Proper (Ann (EnvHeld.bound eh r-Js)) r-h r-v
         r-late  : Jt r-Js Tt ≺ r-e
         r-e≺h   : r-e ≺ r-h
@@ -797,7 +797,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
                       eh hq (trans (sym ih) iy))
 
     Goal : Pos → Pos → Set₁
-    Goal q n = Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+    Goal q n = Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (IE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
              × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ I
              × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q
 
@@ -844,7 +844,7 @@ module BeginRead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s;
              → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
              → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
              → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
-             → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+             → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (IE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                     × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                     × Jt Js Tt ≺ hq × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
   begin-read mx {q} {outerB} {n} qi J {t} {e} {l} w nn ex bJ iJ κ =

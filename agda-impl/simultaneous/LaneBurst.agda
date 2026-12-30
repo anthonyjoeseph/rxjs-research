@@ -47,7 +47,7 @@ open import simultaneous.LaneInnerEnd using (inner-end)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (laneAt; Sh; lane-eq; h₁-eq)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; laneSrc; undone; marked; piece)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc; undone; marked; piece)
 
 ------------------------------------------------------------------------
 -- Under a subscription, its first child's world
@@ -86,7 +86,7 @@ module FirstChild {H : Pos → Set} (s : Pos) (cold : ∀ {h} → H h → s ⊑ 
 ------------------------------------------------------------------------
 -- The lane, as the elaboration builds it
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
 
   -- The lane part's third piece shows no `burstEnd`.
   pc2-be : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s {y n} → enter (ev m (piece {B = B} lanePart 2) (h′ ∷ h ∷ ρ)) s y (out (instEmit (mark burstEnd) n)) → ⊥

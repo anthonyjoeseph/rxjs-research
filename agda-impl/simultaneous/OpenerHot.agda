@@ -42,7 +42,7 @@ open import simultaneous.InvReads using (inv-evʳ; src-reads; extᵛ; elab-reads
 open import denotation.Events using (ending)
 open import denotation.Position using (_≟ᵖ_; root)
 open import simultaneous.SObs using ()
-open Elaborate {C = Timeline} ending using (IE; AIE; closer)
+open Elaborate {C = Timeline} ending using (IE; closer)
 
 
 module OpenerHot (Φ : FlatCtx) where

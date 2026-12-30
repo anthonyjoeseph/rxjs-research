@@ -43,7 +43,7 @@ open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 open import denotation.Up using (up)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
 open import simultaneous.MergeHeld using (module MergeHeld)

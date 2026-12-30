@@ -797,6 +797,11 @@ ok-seat : ∀ {A H} (c : Timeline A) p → Ok H p → Ok H (seat c p)
 ok-seat (fixed _)  p ok = ok
 ok-seat (ending _) p ok = ok-in ok (told here) (real-shut p (proj₁ ok))
 
+-- A leaf's seat is at or past its subscription.
+seat-≽ : ∀ {A} (c : Timeline A) p → p ≼ seat c p
+seat-≽ (fixed _)  p = ≼-refl {p}
+seat-≽ (ending _) p = ≺→≼ {p} {shutAt p} (shut-after p)
+
 -- A reading at a position of the world is one at the subscription.
 inv-in : ∀ {A H p s} {X : EmissionSet A} → W⁼ H p s → InvAt H s X → InvAt H p X
 inv-in ws I = record

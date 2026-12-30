@@ -42,7 +42,7 @@ open import simultaneous.ConcatThree using (module Three)
 open import simultaneous.LaneStart using (module C; Sh; sh-past; laneAt; mm-eq; h₁-eq)
 open import simultaneous.LaneUp using (module Lift)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneStep; undone; marked; piece; shareˢ; counted; framed; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; undone; marked; piece; shareˢ; counted; framed; laneSrc)
 
 -- A lawful set's row before a position under its end is at or before
 -- the end: past it, it would lie under the end.
@@ -53,7 +53,7 @@ between-flat {X = X} I {e} {k} {w} {e′} se x u lt ek = go (between-under u ek 
     go ([] , eq)     = ≺-irrefl {e} (subst (e ≺_) (trans eq (⊕-identityʳ e)) ek)
     go (_ ∷ _ , eq)  = InvAt.flat I se (subst (λ z → X z e′) eq x)
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
   open Lift ρ′ o ρ using (p0→; p0←; p1→; p1←)
 
   ld : IE B

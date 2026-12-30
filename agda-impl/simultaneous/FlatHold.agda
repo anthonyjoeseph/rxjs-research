@@ -64,10 +64,10 @@ import Data.Nat as ℕ
 import Data.Nat.Properties as ℕP
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; holds; Input) renaming (past to routes-past)
 
 module CombHold (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (B; op; M; P; p₀₀)
   open CombSrc Φ using (end-free; met-before; I-M)
   open CombShut Φ using (nc-of)
@@ -187,7 +187,7 @@ module CombHold (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; 
       bk = EnvHeld.bound eh k
       t  = yf ⊕ [ sub (Jt k Tt) ]
 
-      af′ : AIE Y
+      af′ : IE Y
       af′ = rf , just (instEmit (mark begin) n)
 
       no-true : true ≡ false → ⊥

@@ -54,7 +54,7 @@ open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnHangs using (home-by; module ConnHangs)
 open import simultaneous.ConnPast using (module ConnPas)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
 
@@ -356,7 +356,7 @@ module ConnStab {Γ A B} (cx : ConnCx Γ A B) where
         ... | b* , _ , bd* , sX = ≺-trans {q} {d} {b₁} qd (proj₂ (ct-body-src {N} {b₁} {b*} (mark bd) (mark bd*) sX (end , xd , tt , nld)) (past-end bd*))
 
   -- WHERE A SOURCE ROW IS PUT IS AN ANNOTATED ROW.
-  pσ-row : ∀ {N j e l₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → Σ (Ev (AIE A)) (σc* N l₀)
+  pσ-row : ∀ {N j e l₀} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Pσ N j l₀ → Σ (Ev (IE A)) (σc* N l₀)
   pσ-row _ (inj₁ (refl , (_ , x , un , nl))) = let (e , y , _) = φσ-row x un nl in e , y
   pσ-row _ (inj₂ (inj₁ (x , _ , l , (pl , _ , y) , _ , refl))) = let (e , y′ , _) = ann-row y (λ yc → σ-put-before x pl yc) in e , y′
   pσ-row _ (inj₂ (inj₂ (_ , _ , l , _ , _ , y , refl))) = pin-echo y

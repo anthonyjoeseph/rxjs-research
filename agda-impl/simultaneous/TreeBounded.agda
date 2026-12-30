@@ -60,7 +60,6 @@ open import quickcheck.Tabled using (hotOf; rejoin)
 open import quickcheck.Tabled.Exact using (truncate-exact; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (Exact; Exactly; sound; complete)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.ElabUndone using (EnvU; AUndone; ann-u; elab-undone)
 open import simultaneous.DenRows using (hot-out)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; Uncut; connected-is; spin-is; empty-is; of-is; map-is; scan-is; take-is)
 open import simultaneous.TableKit using (Rows; TR)
@@ -86,7 +85,6 @@ open import simultaneous.HorizonJoin using (module JoinB; module JoinP)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←; cc-tr→; cc-tr←; sw-tr→; sw-tr←; ex-tr→; ex-tr←; conn-tr→; conn-tr←; defer-tr→; defer-tr←; module MarkB)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} ending using (elab; annotate)
 
 ------------------------------------------------------------------------
 -- A spent guard lists a spin
@@ -866,9 +864,3 @@ opaque
 
       hh : HotsAll (den-cons hD) h
       hh = 0 , inj₁ (end , row)
-
--- An elaborated connect's hot ends no lane, wherever its scope's hots end none.
-listHot-u : ∀ {Γ Δ X} n {ρι : Ren Γ Δ} (s : Obs Timeline Γ X) {ρ* : ℕ → All Tb.Listed Δ} (u : ∀ N → UncutEnv (ρ* N)) (D : DenOf ρ*) c a
-          → (∀ N → EnvU ρι (den D N)) → ∀ N → AUndone (ES.hot (hev (listHot false n (annotate (elab ρι s)) u D c a) N))
-listHot-u n {ρι} s u D c a eu N p r with hot-out r
-... | _ , (x , _) , _ = ann-u (3 + N) n (elab ρι s) (den D N) (elab-undone (3 + N) n ρι s (den D N) (eu N)) (c ⊕ [ ix 1 ]) x

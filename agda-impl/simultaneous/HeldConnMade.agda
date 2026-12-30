@@ -36,8 +36,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; elab; srcLane; annotate; each; coldˢ; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
@@ -139,13 +138,13 @@ open import simultaneous.HeldConnBind using (AnnAt; ann-der; open-wide; open-nar
 
 -- A CONNECT'S BINDER, made at `p`: its source held below the annotation,
 -- and the binders in scope widened past it.
-module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
+module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (hs : IH m ρ s)
                 (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
                 (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
 
   ad = fresh-adm eh
 
-  σ : EmissionSet (AIE A)
+  σ : EmissionSet (IE A)
   σ = Proper (AnnAt m ρ s env p)
 
   nb : Bound (hot σ) (p ∷ cs)
@@ -155,7 +154,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
                (Adm.step ad (ok-step p ok) (Adm.step ad ok fr plain-ix) plain-ix) (early-inst [ ix 1 ] (early-inst [ ix 1 ] ep))
     ; good = g ; undone = ev-undone m ρ s env (eh-u eh) ; unsub = ev-unsub m ρ s env (eh-s eh) ; ok = ok ; ep = ep ; under = λ i → i ; is = refl }
 
-  bd : ∀ {X} (i : X ∈ A ∷ Γ) → Bound (lookup (hot σ ∷ env) (ext ρ (∈-map⁺ AIE i))) (p ∷ cs)
+  bd : ∀ {X} (i : X ∈ A ∷ Γ) → Bound (lookup (hot σ ∷ env) (ext ρ (∈-map⁺ IE i))) (p ∷ cs)
   bd (here refl) = nb
   bd (there i)   = widen (EnvHeld.bound eh i)
 
@@ -652,7 +651,7 @@ module ConnBind (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ �
   -- world (`IN`), or hops to a row of the new binder at or above it.  Then
   -- that row, held below the end, is owned by the source (`SO`), each of
   -- whose rows below it lies at or above the join.
-  module Join {B} (b : Obs Timeline (A ∷ Γ) B) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+  module Join {B} (b : Obs Timeline (A ∷ Γ) B) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
               (Lw : Lawful σ) (ok₀ : Ok (Hots env ∪ʰ σ) (p ⊕ [ ix 0 ])) (ep₀ : Early (p ⊕ [ ix 0 ])) where
 
     Body : EmissionSet (IE B)
@@ -726,8 +725,8 @@ conn-exI p nx (pastI e) = nx e
 
 -- A CONNECT'S BEGIN HAS ITS BODY'S FIRST BEGIN: its begins are its
 -- body's, held under the binders widened by the new one.
-first-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+first-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
               → ∀ env cs → GoodEnv env → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connect s b)) env)
 first-connect nothing ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connecting.body xb , rr) nx J wt aE iy iE k =
   IH.first (hb _) _ (p ∷ cs) (good-cons L g) eh′ (p ⊕ [ ix 0 ]) ok₀ fr′ (early-inst [ ix 0 ] ep) xb (conn-exI p nx) (there J) wt (open-wide aE) iy iE
@@ -768,8 +767,8 @@ first-connect (just n) ρ s b hs hb env cs g eh p ok fr ep {y} {n′} (Connectin
 -- one: a listed subscription stays listed, and one under the connect's
 -- with no older binder row under it lies over the body's world only
 -- through the connect's own, which the body lists.
-module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-               (hs : IH m ρ s) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+               (hs : IH m ρ s) (hb : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                (env : DenEnv Δ) (cs : List Pos) (g : GoodEnv env) (eh : EnvHeld ρ env cs)
                (p : Pos) (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
   open ConnBind m ρ s hs env cs g eh p ok fr ep
@@ -786,7 +785,7 @@ module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
     where
       okB : Ok BH′ (p ⊕ [ ix 0 ])
       okB = proj₁ ok₀ , λ hh w i → proj₂ ok₀ (bh-env′ hh) (w-map bh-env′ w) i
-      U : ∀ {X} → X ∈ AIE A ∷ Δ → Set
+      U : ∀ {X} → X ∈ IE A ∷ Δ → Set
       U i = InvD BH′ (lookup (hot σ ∷ env) i)
       binv = inv-evʳ m (elab (ext ρ) b) (hot σ ∷ env) U (λ n → elab-reads n (ext ρ) b U (λ {X} j → bind-inv′ j)) (λ i u → u) (p ⊕ [ ix 0 ]) okB
       off : ∀ {h} → Binders Γ BR h → Nl.¬ c ⊑ h
@@ -796,8 +795,8 @@ module UnlConn (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
         (world-under (proj₁ (ok-step p ok)) (⊑-trans cp (⊑-snoc⁺ p)) (λ r ch′ → ⊥-elim (off r ch′)) (nb-world (proj₁ pa)) ch)
       under-p (inj₂ r) ch = ⊥-elim (off r ch)
 
-unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+unlisted-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connect s b)) env)
 unlisted-connect nothing ρ s b hs hb env cs g eh p ok fr ep (Connecting.body xb , _) =
   UnlConn.unl-body nothing ρ s b hs hb env cs g eh p ok fr ep L ok₀ (early-inst [ ix 0 ] ep) xb
@@ -830,8 +829,8 @@ unlisted-connect (just n) ρ s b hs hb env cs g eh p ok fr ep (Connecting.body x
 -- under the binders widened by the new one, whose rows are its source's:
 -- the body's own world lies in the connect's, and a binder row the body
 -- must clear is the new binder's, no clearer than the older ones.
-sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+sends-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+              → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connect s b)) env)
 sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
   sends-conn m (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep S λ L ok₀ ep₀ →
@@ -851,8 +850,8 @@ sends-connect m {Γ} {A = A} ρ s b hs hb env cs g eh S p ok fr ep bo own cl =
 -- binder added for its source, for a reader the body's row moves into its
 -- own world; a join above a source row, from its source; never a join
 -- leading the connect.
-own-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-            → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+own-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+            → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
             → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connect s b)) env)
 own-connect m ρ s b hs hb env cs g eh p ok fr ep =
   own-conn m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
@@ -866,8 +865,8 @@ own-connect m ρ s b hs hb env cs g eh p ok fr ep =
 
 -- WHAT A CONNECT OWNS of a held row's instant: as of an end's, the row
 -- taking the end's place as the join's foot.
-own-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
+own-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+                 → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b)
                  → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connect s b)) env)
 own-held-connect m ρ s b hs hb env cs g eh p ok fr ep =
   own-conn-h m eh (annotate (elab ρ s)) (elab (ext ρ) b) env g p ok ep p
@@ -880,8 +879,8 @@ own-held-connect m ρ s b hs hb env cs g eh p ok fr ep =
                   (trans ry (sym (rootOf-ext p [ ix 0 ]))) lv xy nx)
   where open ConnBind m ρ s hs env cs g eh p ok fr ep
 
-held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
-             → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
+held-connect : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
+             → IH m ρ s → (∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE (A ∷ Γ) → X ∈ Δ′) → IH m ρ′ b) → IH m ρ (connect s b)
 held-connect m ρ s b hs hb = ih
   (λ env cs g eh p ok fr ep → let open ConnBind m ρ s hs env cs g eh p ok fr ep in
     conn-ev m (annotate (elab ρ s)) _ env cs g p ok ep λ L ok₀ ep₀ →

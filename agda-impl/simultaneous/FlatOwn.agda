@@ -88,10 +88,10 @@ open import simultaneous.TrackHeld using (module CombTrack)
 open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.LaneFirst using (module LaneFirst)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; react; combined; opening) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE) renaming (past to routes-past)
 
 module OwnComb (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
-               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
+               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (A; B; op; f; env; cs; ok; fr; H₁; tp; L₃; M; P; p₀₀; real; σ₁; σ₃)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ

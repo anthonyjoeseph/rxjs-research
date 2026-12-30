@@ -33,8 +33,7 @@ open import simultaneous.SObs using (Flat; Branch; outerB; laneB; closeB; isZero
 open import simultaneous.HeldComb using (past; init)
 open import simultaneous.FlatLanes using (bump-at)
 
-open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; entered; bump; stopped; overed;
-  cut; unpark; arrive; ended; burstOver; left; anyHolds; setAt; anew)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; bump; stopped; overed; cut; unpark; arrive; ended; burstOver; left; anyHolds; setAt; anew)
 
 -- A step from `s` to `s′`: holding routes after, it keeps the instant,
 -- and held them before, or `D` holds and it took them from the lanes.

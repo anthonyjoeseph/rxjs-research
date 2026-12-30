@@ -39,9 +39,7 @@ open import simultaneous.SObs using (ext; Tag; val; cdone; tick; Flat; isZero; m
 open import simultaneous.EvalRows using (module EvalRows)
 open import simultaneous.DenRows using (hot-out)
 
-open Elaborate {C = Timeline} ending using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone; joins;
-  joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver;
-  left; begun; stopped; overed; share; setAt; concatˢ; elabˡ; marked; closer; laneˢ; each; Out; Input; going; fed; bump)
+open Elaborate {C = Timeline} ending using (IE; E; Routes; elab; srcLane; annotate; undone; joins; joinStep; annStep; tell; render; phase; passes; mapIE; scanIE; combined; react; onMark; cut; unpark; arrive; ended; burstOver; left; begun; stopped; overed; share; setAt; concatˢ; elabˡ; marked; each; Out; Input; bump)
 
 ------------------------------------------------------------------------
 -- What ends no lane
@@ -96,14 +94,14 @@ Undone : ∀ {X} → Den (IE X) → Set
 Undone d = ∀ p {k y} → enter d p k (out y) → T (undone y)
 
 -- No annotated row of `d` ends a lane.
-AUndone : ∀ {X} → Den (AIE X) → Set
+AUndone : ∀ {X} → Den (IE X) → Set
 AUndone d = ∀ p {k r y} → enter d p k (out (r , just y)) → T (undone y)
 
 -- No hot a program reads ends a lane.
-EnvU : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → DenEnv Δ → Set₁
-EnvU {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUndone (lookup env (ρ (∈-map⁺ AIE i)))
+EnvU : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → DenEnv Δ → Set₁
+EnvU {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUndone (lookup env (ρ (∈-map⁺ IE i)))
 
-env-ext : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {h : Den (AIE A)}
+env-ext : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {h : Den (IE A)}
         → AUndone h → EnvU ρ env → EnvU {A ∷ Γ} (ext ρ) (h ∷ᴬ env)
 env-ext uh eu (here refl) = uh
 env-ext uh eu (there i)   = eu i
@@ -223,7 +221,7 @@ module Sent {B : Set} (P : IE B → Set)
   joins-u (m , k) (instEmit (mark completed) _)  i = sd-rep k (p-begin m) i
 
   -- A reader's step sends routes, or the emit it met.
-  join-u : ∀ (β : Bool × (List (IE B) × List (IE B))) (a : AIE B) (b : Bool) {y}
+  join-u : ∀ (β : Bool × (List (IE B) × List (IE B))) (a : IE B) (b : Bool) {y}
          → y ∈ (if b then proj₁ (proj₂ (joinStep β a)) else proj₂ (proj₂ (joinStep β a))) → P y ⊎ proj₂ a ≡ just y
   join-u (true , _)  (r , just e) true  i = inj₁ (joins-u r e i)
   join-u (true , _)  (r , just e) false (here refl) = inj₂ refl
@@ -266,7 +264,7 @@ scanIE-u f st (instEmit (value _) _) u = tt
 scanIE-u f st (instEmit (mark m) n)  u = mark-u m n u
 
 -- An annotated step shows the emit it met.
-ann-step : ∀ {A} (st : Routes × AIE A) (a : Maybe (IE A)) {r y} → (r , just y) ≡ proj₂ (annStep st a) → a ≡ just y
+ann-step : ∀ {A} (st : Routes × IE A) (a : Maybe (IE A)) {r y} → (r , just y) ≡ proj₂ (annStep st a) → a ≡ just y
 ann-step st (just e) refl = refl
 ann-step st nothing ()
 
@@ -274,11 +272,11 @@ ann-step st nothing ()
 -- One layer
 
 -- A binder's hot ends no lane where its annotated source ends none.
-hot-u : ∀ {X} (d : Den (AIE X)) {q} → AUndone d → AUndone (hot (Proper (enter d q)))
+hot-u : ∀ {X} (d : Den (IE X)) {q} → AUndone d → AUndone (hot (Proper (enter d q)))
 hot-u d u z r = let (_ , (x , _) , _) = hot-out {t = Proper (enter d _)} r in u _ x
 
 -- An annotated source's first state.
-z₀ : ∀ {A} → Routes × AIE A
+z₀ : ∀ {A} → Routes × IE A
 z₀ = (root , 0) , ((root , 0) , nothing)
 
 ------------------------------------------------------------------------
@@ -339,8 +337,8 @@ module Over (𝓔 : Eval) (R : Reads 𝓔) where
   ann-u = ann-p (λ y → T (undone y))
 
   -- A program's elaboration ends no lane where a `defer`'s does not.
-  elab-u : (∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (𝓔 (elab ρ (defer l)) env))
-         → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (𝓔 (elab ρ o) env)
+  elab-u : (∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (l : Later Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (𝓔 (elab ρ (defer l)) env))
+         → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (𝓔 (elab ρ o) env)
   elab-u D ρ (cold c) env eu p r with merge-r _ _ env p r
   ... | _ , x , _ , l , _ = render-u x env _ l
   elab-u D ρ empty env eu p r = ⊥-elim (empty-r env r)
@@ -361,7 +359,7 @@ module Over (𝓔 : Eval) (R : Reads 𝓔) where
   ...   | _ , b , _ , l₂ , _ with scan-r joinStep (true , ([] , [])) _ env p dx
   ...     | st , a , da , refl with U.join-u st a b (of-r _ env l₂)
   ...       | inj₁ u = u
-  ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ AIE i))) p _ (out (proj₁ a , m))) e (cd-r _ env p da))
+  ...       | inj₂ e = eu i p (subst (λ m → enter (lookup env (ρ (∈-map⁺ IE i))) p _ (out (proj₁ a , m))) e (cd-r _ env p da))
   elab-u D ρ (defer l) env eu = D ρ l env eu
 
 ------------------------------------------------------------------------
@@ -381,18 +379,18 @@ defer-late N n l env p r with row-is (capprox-is N (suc n) (defer l) env) r
 ... | (DeferT.body x , _) = x
 
 opaque
-  elab-undone : ∀ N n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
+  elab-undone : ∀ N n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
               → Undone (capprox N n (elab ρ o) env)
   elab-undone N zero    = Over.elab-u (capprox N zero) (capprox-reads N zero) λ ρ l env eu p r → ⊥-elim (defer-none N (elabˡ ρ l) env p r)
   elab-undone N (suc n) = Over.elab-u (capprox N (suc n)) (capprox-reads N (suc n))
     λ ρ l env eu p r → elab-undone N n ρ (Later.force l) env eu _ (defer-late N n (elabˡ ρ l) env p r)
 
-elab-undoneᵃ : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
+elab-undoneᵃ : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
              → Undone (approx n (elab ρ o) env)
 elab-undoneᵃ zero    = Over.elab-u (approx zero) (approx-reads zero) λ { ρ l env eu p (() , _) }
 elab-undoneᵃ (suc n) = Over.elab-u (approx (suc n)) (approx-reads (suc n))
   λ { ρ l env eu p (DeferT.body r , _) → elab-undoneᵃ n ρ (Later.force l) env eu _ r }
 
-elab-undone⟦⟧ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
+elab-undone⟦⟧ : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env
               → Undone (⟦ elab ρ o ⟧ env)
 elab-undone⟦⟧ = Over.elab-u ⟦_⟧ sem-reads λ { ρ l env eu p (from N h , _) → elab-undoneᵃ N ρ (defer l) env eu p (h N ≤-refl) }

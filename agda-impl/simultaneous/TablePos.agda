@@ -40,14 +40,14 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableKit using (TR; Got)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 ------------------------------------------------------------------------
 -- The subterm's two families of tables
 
 -- The elaboration's scope for a plain scope.
 Ren : List Set → List Set → Set₁
-Ren Γ Δ = ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
+Ren Γ Δ = ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ
 
 -- One more binder in the elaboration's scope.
 wk : ∀ {Γ Δ X} → Ren Γ Δ → Ren Γ (X ∷ Δ)

@@ -72,7 +72,7 @@ open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 open import simultaneous.InstEmit using (instEmit; value; begin)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; passes; mapIE; scanIE; marked)
+open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE; marked)
 
 ------------------------------------------------------------------------
 -- The connect

@@ -45,7 +45,7 @@ open import simultaneous.ColdRuns using (after-in)
 open import simultaneous.HeldScanned using (run-before)
 open import simultaneous.Layers using (run-row; run-has)
 
-open Elaborate {C = Timeline} ending using (AIE; IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- One name, one instant.
 name-inst : ∀ y → instant (nameOf y) ≡ instant y
@@ -80,7 +80,7 @@ before-first u {k₁} {k = k} run m kk with ∈-++⁻ u m
 ... | inj₂ (here refl) = ⊥-elim (≺-irrefl {k} kk)
 ... | inj₂ (there m′)  = ⊥-elim (≺-irrefl {k} (≺-trans {k} {k₁} {k} kk (after-in u run m′)))
 
-module TimerFirst {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module TimerFirst {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open SrcLaws b using (HS; IS; past)
   open AnnRun b using (IA; run)
 
@@ -169,7 +169,7 @@ module TimerFirst {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   -- BEGINS IT, or marks a subscription; no shown row of the instant lies
   -- before it.
   first-begin : ∀ {I} → Unexempt I → ∀ {y x} → Ann b y (out x) → instant y ≡ I
-              → ¬ ¬ (Σ Pos λ y₁ → Σ (AIE X) λ a₁ → Ann b y₁ (out a₁) × Opens y₁ (proj₂ a₁) × instant y₁ ≡ I × Earliest I y₁)
+              → ¬ ¬ (Σ Pos λ y₁ → Σ (IE X) λ a₁ → Ann b y₁ (out a₁) × Opens y₁ (proj₂ a₁) × instant y₁ ≡ I × Earliest I y₁)
   first-begin {I} nx {y} {x} ay iy κ with run ay
   ... | ra , mr with first-at (nameOf y) (ra ++ [ (y , out x) ]) (∈-++⁺ʳ ra (here refl)) refl
   ...   | u , y₁ , e₁ , v , eq , n₁ , nu = pick e₁ (proj₁ (run-row mr′ yi)) (proj₂ (run-row mr′ yi))

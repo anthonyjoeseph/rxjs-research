@@ -63,7 +63,7 @@ open import simultaneous.TableRows using (part-≺)
 open import simultaneous.TreeBounded using (listHot)
 open import simultaneous.WatchInst using (watch-in)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; watch)
+open Elaborate {C = Timeline} ending using (IE; watch)
 
 ------------------------------------------------------------------------
 -- The last of some positions
@@ -133,7 +133,7 @@ module LastEnd (HB : Branch → Pos → Set) (ls : Branch → List Pos) (to : �
 -- The hots in scope
 
 -- A hot in scope, by its number.
-nth-in : ∀ {Γ X} (Q : ∀ {Y} → Y ∈ L.map AIE Γ → Set) (i : X ∈ L.map AIE Γ) → Q i → Σ (Fin (L.length Γ)) λ j → Q (∈-map⁺ AIE (∈-lookup {xs = Γ} j))
+nth-in : ∀ {Γ X} (Q : ∀ {Y} → Y ∈ L.map IE Γ → Set) (i : X ∈ L.map IE Γ) → Q i → Σ (Fin (L.length Γ)) λ j → Q (∈-map⁺ IE (∈-lookup {xs = Γ} j))
 nth-in {_ ∷ Γ} Q (here refl) q = fz , q
 nth-in {_ ∷ Γ} Q (there i)   q = let (j , q′) = nth-in {Γ} (λ i → Q (there i)) i q in fs j , q′
 
@@ -173,13 +173,13 @@ module _ {Γ Δ} n (ρι : Ren Γ Δ) {ρ* : ℕ → All Tb.Listed Δ} (uρ* : �
   watch-near : ∀ {c} → instantOf q ≡ instantOf c → ∀ {k e} → TR (listC (3 + N) n (Tree.map g (watch Γ ρι)) (ρ* N) q) k e → instantOf k ≡ instantOf c ⊎ Heard ρι ρ* N k
   watch-near {c} iq y = watch-in In (3 + N) n (den D N) Γ ρι (λ i q pq → hot-within n uρ* D N In (ρι i) (λ {h} {e} y → inj₂ (at i y)) q pq) q (inj₁ iq) (proj₁ (proj₂ (row y)))
     where
-      HotIn : Instant → ∀ {Y} → Y ∈ L.map AIE Γ → Set
+      HotIn : Instant → ∀ {Y} → Y ∈ L.map IE Γ → Set
       HotIn x i = Σ Pos λ h → Σ _ λ e → Rows (lookup (ρ* N) (ρι i)) h e × instantOf h ≡ x
 
       In : Instant → Set
-      In x = x ≡ instantOf c ⊎ Σ (Fin (L.length Γ)) λ i → HotIn x (∈-map⁺ AIE (∈-lookup {xs = Γ} i))
+      In x = x ≡ instantOf c ⊎ Σ (Fin (L.length Γ)) λ i → HotIn x (∈-map⁺ IE (∈-lookup {xs = Γ} i))
 
-      at : ∀ {Y} (i : Y ∈ L.map AIE Γ) {h e} → Rows (lookup (ρ* N) (ρι i)) h e → Σ (Fin (L.length Γ)) λ j → HotIn (instantOf h) (∈-map⁺ AIE (∈-lookup {xs = Γ} j))
+      at : ∀ {Y} (i : Y ∈ L.map IE Γ) {h e} → Rows (lookup (ρ* N) (ρι i)) h e → Σ (Fin (L.length Γ)) λ j → HotIn (instantOf h) (∈-map⁺ IE (∈-lookup {xs = Γ} j))
       at i {h} {e} y = nth-in {Γ} (HotIn (instantOf h)) i (h , e , y , refl)
 
 -- What a record calls heard, renamed.

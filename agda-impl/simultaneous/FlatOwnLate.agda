@@ -77,7 +77,7 @@ open import simultaneous.HeldFirst using (before-grow)
 open import simultaneous.InstEmit using (mark; begin)
 open import denotation.Laws.Worlds using (⊕-assoc)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; holds; anyHolds; Input) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE) renaming (past to routes-past)
 
 open import simultaneous.FlatOwnHeld using (module OwnCombH)
 open import simultaneous.FlatHold using (module CombHold)
@@ -123,7 +123,7 @@ empty-pos nothing  _ q (at-end , _) = refl
 empty-pos (just _) _ q (at-end , _) = refl
 
 module OwnLate (Φ : FlatCtx) (let open FlatCtx Φ using (eh; env₀; m; p; s; trig; Γ) renaming (c to cₕ))
-               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where
+               (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) (cₕ ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) (TOH : OwnH eh (enter (ev m trig env₀) (cₕ ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (B; ρ; op; f; env; cs; fr; L₃)
 
   open FlatCtx Φ using (scanned; σ₁; σ₃; M; P; p₀₀)

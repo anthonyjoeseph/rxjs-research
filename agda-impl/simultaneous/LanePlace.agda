@@ -43,9 +43,9 @@ open import simultaneous.LaneEnd using (module Lane)
 open import denotation.Laws.Worlds using (InvAt; PinBy)
 open import simultaneous.RowInst using (Within; under; of-in; empty-in; hot-in; proper-in; map-in; scan-in; take-in; merge-in; bounded-in)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
 
-module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
+module Place {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
              {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
              (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
   open Ending n ρ′ o {ρ} u D st ad N ux

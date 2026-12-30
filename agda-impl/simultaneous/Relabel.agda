@@ -34,7 +34,7 @@ open import simultaneous.Routed using (Shut; ShutEnd; Closes; cl-end; cl-done; H
 open import simultaneous.Readings using (rootOf)
 open import denotation.Laws.Worlds using (_⊑_)
 
-open Elaborate {C = Timeline} ending using (IE; Routes; count)
+open Elaborate {C = Timeline} ending using (IE; count)
 
 ------------------------------------------------------------------------
 -- Same marks

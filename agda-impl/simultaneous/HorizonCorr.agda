@@ -37,7 +37,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; shut; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; Unpinned; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≼-or-≻)
@@ -107,6 +107,7 @@ ix0-first {j} {z} lt nj with T? (inside j z)
 ...   | (ix (suc _) ∷ ys) , refl   = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 ...   | (sub _ ∷ ys) , refl        = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 ...   | (last ∷ ys) , refl         = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
+...   | (shut _ _ ∷ ys) , refl     = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 
 -- A row made at a row's first child keeps that row's order against a pair
 -- no made row lies over.

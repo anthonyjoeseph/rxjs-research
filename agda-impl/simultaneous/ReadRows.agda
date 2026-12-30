@@ -47,7 +47,7 @@ open import simultaneous.HeldJoin using (jl-in)
 open import simultaneous.HeldRead using (JS; js-join; ann-just; ann-none)
 open import simultaneous.CombRows using (module EachOf)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; each; each₂; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; each; each₂; reader; joinStep)
 
 ------------------------------------------------------------------------
 -- Two lists from each value, from two lanes of their own
@@ -219,11 +219,11 @@ private
   none : ∀ {X : Set} {l : List X} → l ≡ [] → Fin (length l) → ⊥
   none refl ()
 
-module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N))
+module Read {Γ} {A : Set} n (i : IE A ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N))
   (D : DenOf ρ) (q : Pos) (ad : Admits D q) (N : ℕ) where
 
   -- The hot, rejoined.
-  Rj : EmissionSet (AIE A)
+  Rj : EmissionSet (IE A)
   Rj = Rejoin q (Rows (look (ρ N) i))
 
   data RdRow : Pos → Ev (IE A) → Set where
@@ -236,7 +236,7 @@ module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} 
     z₀ : JS A
     z₀ = true , ([] , [])
 
-    C : EmissionSet (AIE A)
+    C : EmissionSet (IE A)
     C = TR (listC (3 + N) n (connected i) (ρ N) q)
 
     c→ : ∀ {k e} → C k e → Rj k e
@@ -256,11 +256,11 @@ module Read {Γ} {A : Set} n (i : AIE A ∈ Γ) {ρ : ℕ → All Tb.Listed Γ} 
     sc← : ∀ {k e} → Scan.ScanT joinStep z₀ C k e → E.O k e
     sc← = Equivalence.from (scan-tr (3 + N) n joinStep z₀ (connected i) (uρ N) q)
 
-    acc-val : ∀ {k b} → Scan.Acc joinStep z₀ C k b → Σ (AIE A) λ a → Σ (JS A) λ st → C k (out a) × b ≡ joinStep st a
+    acc-val : ∀ {k b} → Scan.Acc joinStep z₀ C k b → Σ (IE A) λ a → Σ (JS A) λ st → C k (out a) × b ≡ joinStep st a
     acc-val (Scan.acc₀ {a = a} x _)             = a , z₀ , x , refl
     acc-val (Scan.acc {b = b} {a′ = a} _ x _ _) = a , b , x , refl
 
-    o-val : ∀ {k b} → E.O k (out b) → Σ (AIE A) λ a → Σ (JS A) λ st → C k (out a) × b ≡ joinStep st a
+    o-val : ∀ {k b} → E.O k (out b) → Σ (IE A) λ a → Σ (JS A) λ st → C k (out a) × b ≡ joinStep st a
     o-val o with sc→ o
     ... | Scan.sval A′ = acc-val A′
 

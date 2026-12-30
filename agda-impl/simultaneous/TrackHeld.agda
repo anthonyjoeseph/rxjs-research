@@ -78,13 +78,13 @@ open import Data.Bool using (T; not)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; Input; trackers; drops; watch; concatˢ; each; annotate; going; fed) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Input; trackers; drops; watch; concatˢ; each; annotate; going; fed) renaming (past to routes-past)
 
 -- A TRACKER'S ROW names its binder and the row it read: one `sub` below
 -- that row, the routes held past it, read where the trackers read that
 -- binder and before that row.
-Rep : ∀ {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X)) → ℕ → Pos → Pos → ℕ × Routes → Set₁
-Rep Γ ρ T i s q x = Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (AIE X) λ a → Σ Pos λ w
+Rep : ∀ {Δ} Γ (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X)) → ℕ → Pos → Pos → ℕ × Routes → Set₁
+Rep Γ ρ T i s q x = Σ Set λ X → Σ (X ∈ Γ) λ j → Σ Pos λ c → Σ (IE X) λ a → Σ Pos λ w
                   → T j c (out a) × x ≡ (pos j + i , routes-past a) × q ≡ c ⊕ [ sub w ] × w ≡ Jt j s × w ≺ c
 
 -- A MERGE OF TWO'S ROW: the first's lane, below its subscription, or the
@@ -99,8 +99,8 @@ two-rows m a b env s r with merge-out (λ c → ev m (if c then a else b) env) (
 two-rows m a b env s r | _ , false , oq , l , _ with tf-false oq
 ...   | refl = inj₂ l
 
-trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
-             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+trackers-rep : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X))
+             → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ IE j)) ≡ hot (Proper (T j)))
              → ∀ {s q x} → enter (ev m (trackers Γ i ρ) env) s q (out x) → Rep Γ ρ T i s q x
 trackers-rep m []      i ρ env T hs r = ⊥-elim (EvalRows.empty-r (ev m) (ev-reads m) env r)
 trackers-rep m (X ∷ Γ) i ρ env T hs {s} r with two-rows m (map (λ a → i , routes-past a) (connected (ρ (here refl)))) (trackers Γ (suc i) (λ j → ρ (there j))) env s r
@@ -113,10 +113,10 @@ trackers-rep m (X ∷ Γ) i ρ env T hs {s} r | inj₂ l = shift (trackers-rep m
     shift (Y , j , c , a , w , tc , refl , eq , sp , wc) = Y , there j , c , a , w , tc , cong (_, routes-past a) (+-suc (pos j) i) , eq , sp , wc
 
 -- ONE BINDER'S DROP: silent until it is done, then no route.
-dropped : ∀ {Δ X} → ℕ → AIE X ∈ Δ → Obs Timeline Δ (ℕ × Routes)
+dropped : ∀ {Δ X} → ℕ → IE X ∈ Δ → Obs Timeline Δ (ℕ × Routes)
 dropped i j = concatˢ (each (λ _ → []) (connected j)) (of ((i , (root , 0)) ∷ []))
 
-dropped-out : ∀ m {Δ X} i (j : AIE X ∈ Δ) (env : DenEnv Δ) {s q x} → enter (ev m (dropped i j) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
+dropped-out : ∀ m {Δ X} i (j : IE X ∈ Δ) (env : DenEnv Δ) {s q x} → enter (ev m (dropped i j) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
 dropped-out m i j env {s} r with EvalRows.cat-r (ev m) (ev-reads m) (λ b → if b then each (λ _ → []) (connected j) else of ((i , (root , 0)) ∷ [])) env s r
 ... | inj₁ l with EvalRows.merge-r (ev m) (ev-reads m) (λ _ → of []) (connected j) env ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) l
 ...   | _ , _ , _ , l′ , _ with EvalRows.of-r (ev m) (ev-reads m) [] env l′
@@ -125,7 +125,7 @@ dropped-out m i j env {s} r | inj₂ (_ , l) with EvalRows.of-r (ev m) (ev-reads
 ... | here refl = refl
 
 -- A DROP'S ROW HOLDS NO ROUTE.
-drops-out : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
+drops-out : ∀ m {Δ} Γ i (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ)
           → ∀ {s q x} → enter (ev m (drops Γ i ρ) env) s q (out x) → proj₂ (proj₂ x) ≡ 0
 drops-out m []      i ρ env r = ⊥-elim (EvalRows.empty-r (ev m) (ev-reads m) env r)
 drops-out m (X ∷ Γ) i ρ env {s} r with two-rows m (dropped i (ρ (here refl))) (drops Γ (suc i) (λ j → ρ (there j))) env s r
@@ -134,8 +134,8 @@ drops-out m (X ∷ Γ) i ρ env {s} r with two-rows m (dropped i (ρ (here refl)
 
 -- A WATCH'S ROW: a tracker's, read where the watch reads its trackers, or
 -- a drop.
-watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
-          → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+watch-rep : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X))
+          → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ IE j)) ≡ hot (Proper (T j)))
           → ∀ {s q x} → enter (ev m (watch Γ ρ) env) s q (out x) → Rep Γ ρ T 0 ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) q x
                                                                   ⊎ enter (ev m (drops Γ 0 ρ) env) ((s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) q (out x)
 watch-rep m Γ ρ env T hs {s} r with two-rows m (trackers Γ 0 ρ) (drops Γ 0 ρ) env s r
@@ -143,7 +143,7 @@ watch-rep m Γ ρ env T hs {s} r with two-rows m (trackers Γ 0 ρ) (drops Γ 0 
 ... | inj₂ l       = inj₂ l
 
 -- The watch, as a merge, under every approximant as under the meaning.
-watch-ev : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ)
+watch-ev : ∀ m {Δ} Γ (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ)
          → ev m (watch Γ ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (if b then trackers Γ 0 ρ else drops Γ 0 ρ) env) (Op.of (true ∷ false ∷ []))
 watch-ev m Γ ρ env = Reads.pair-is (ev-reads m) (mergeᶠ nothing) (λ b → if b then trackers Γ 0 ρ else drops Γ 0 ρ) (true ∷ false ∷ []) env
 
@@ -170,7 +170,7 @@ module CombTrack (Φ : FlatCtx) where
   Tr i r = out (just (inj₂ (i , r)))
 
   -- The watch's binders, as the scan's source binds them.
-  ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ)
+  ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ)
   ρ′ i = there (there (there (there (ρ i))))
 
   -- A binder's annotation, as the watch reads it.
@@ -252,7 +252,7 @@ module CombTrack (Φ : FlatCtx) where
       j    : X ∈ Γ
       idx  : pos j ≡ i
       ya   : Pos
-      a    : AIE X
+      a    : IE X
       ann  : Ann (EnvHeld.bound eh j) ya (out a)
       held : r ≡ routes-past a
       J    : Pos
@@ -330,7 +330,7 @@ module CombTrack (Φ : FlatCtx) where
       ya≺yE : ya ≺ yE
       ya≺yE = proj₂ (proj₂ E)
 
-      no-pin : ∀ {c} → PinBy c (end {A = AIE (Report.X R)}) → ⊥
+      no-pin : ∀ {c} → PinBy c (end {A = IE (Report.X R)}) → ⊥
       no-pin (_ , () , _)
 
       -- The annotation's end is its first.
@@ -404,7 +404,7 @@ module CombTrack (Φ : FlatCtx) where
   -- with few of its rows before it: a value as its routes, a silent row
   -- silent.  A value of the annotation past where the tracker reads
   -- bounds the annotated rows it never shows.
-  tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (AIE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j Tt ≺ y₀)
+  tr-shown : ∀ {X} (j : X ∈ Γ) → (Σ Pos λ y₀ → Σ (IE X) λ a₀ → Ann (EnvHeld.bound eh j) y₀ (out a₀) × Jt j Tt ≺ y₀)
            → ∀ {Y e₁} → Proper (Ann (EnvHeld.bound eh j)) Y e₁ → (e₁ ≡ end → ⊥) → Jt j Tt ≺ Y
            → ∀ {q} → Nl.¬ OE.TW.Failed q → Few CS.M′ q → (Y ⊕ [ sub (Jt j Tt) ]) ≺ q
            → Nl.¬ Nl.¬ (Σ (Ev (Maybe (Input B))) λ e′ → M (Y ⊕ [ sub (Jt j Tt) ]) e′ × (Visible e₁ → Visible e′)
@@ -596,7 +596,7 @@ module CombTrack (Φ : FlatCtx) where
               (trans (cnt-++ pre [ (w , out v′) ]) (trans (cong (λ x → count x v′) (sym r′≡)) (sym hl)))
               (Met′.goal srun zs₀ ya≡)
 
-      held-at : ∀ (a′ : AIE (Report.X Rp)) → a ≡ a′ → Ann b ya (out a′) → r ≡ routes-past a′ → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
+      held-at : ∀ (a′ : IE (Report.X Rp)) → a ≡ a′ → Ann b ya (out a′) → r ≡ routes-past a′ → proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q
       held-at (r′ , me) ea an hl = from-row hl (λ e → trans (cong proj₂ ea) e) (ann-row b an)
 
       held′ : proj₂ r ≡ 0 ⊎ proj₁ r ≡ nameOf q

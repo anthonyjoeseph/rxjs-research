@@ -48,7 +48,7 @@ open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import denotation.Laws using (scan-ag)
 open import simultaneous.HorizonCorr using (module Sub)
 
-open Elaborate {C = Timeline} ending using (IE; scanIE; marked)
+open Elaborate {C = Timeline} ending using (IE; scanIE)
 open import simultaneous.InstEmit using (begin)
 open Scan using (Acc; acc₀; acc; ScanT; sval; sstep; spin; send)
 
@@ -190,7 +190,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
   module R = Rel R
 
   z* : B × IE B
-  z* = z , marked begin
+  z* = z , begin
 
   S* : ℕ → Maybe (Tb.Listed (B × IE B))
   S* N = Scanned (scanIE f) z* (Q N)
@@ -514,7 +514,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
 scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
          → Side (λ N → bind (P N) λ l → just (scanRows f z l)) H s
-         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H* s*
+         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (Tb.mapRows proj₂ l)) H* s*
          → Rel Sp (λ N → bind (P N) λ l → just (scanRows f z l))
-               (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
+               (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
 scan-tab f z R uP uQ = ScanTab.rel′ f z R uP uQ

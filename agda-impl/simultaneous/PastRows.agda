@@ -26,13 +26,13 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; inside; _⊕_)
-open import denotation.Events using (Timeline; timelineAt; ofᴱ; inside-++; inside-self)
+open import denotation.Events using (Timeline; tape; seat; ofᴱ; inside-++; inside-self)
 open import denotation.EmissionSet using (out; pin; EmissionSet; Den; hot; DenEnv; enter; Rejoin; shown; heard; ended; late; InE;
   at-out; at-end; on-out; spin; MapT; map-out; map-skip; map-pin; map-end; guard; body; _≺_;
   _≼_; module Scan; module TakeWhile; module Joining; module Bounded; module Connecting; At)
 open import denotation.Laws.Cut using (capprox; capprox-is; Step; ine-unpinned)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-≺-≺)
-open import denotation.Laws.Worlds using (⊕-assoc; ⊑-≼; inside-⊑)
+open import denotation.Laws.Worlds using (⊕-assoc; ⊑-≼; inside-⊑; seat-≽)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using (EnvRel; []; _∷_; truncate-exact; rejoin-exact)
 open import quickcheck.Tabled.Exact.Base using (sound)
@@ -161,7 +161,7 @@ mutual
   cut-placed K n o {ρ} E p = subst (λ d → PastRows p (enter d p)) (sym (capprox-is K n o ρ)) (step-placed K n o E p)
 
   step-placed : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρ : DenEnv Γ} → EnvPlaced ρ → ∀ p → PastRows p (enter (Step K n o ρ) p)
-  step-placed K n (cold c)          E p = leaf-placed (λ {k} x → ≺→≼ {p} {k} (past-start p (timelineAt c p) x)) (λ { ((x , _) , _) → x })
+  step-placed K n (cold c)          E p = leaf-placed (λ {k} x → ≼-trans {p} {seat c p} {k} (seat-≽ c p) (≺→≼ {seat c p} {k} (past-start (seat c p) (tape c) x))) (λ { ((x , _) , _) → x })
   step-placed K n empty             E p = leaf-placed (λ { at-end → up {p} {p} _ (≼-refl {p}) }) proj₁
   step-placed K n (of xs)           E p = leaf-placed (of-after p 0 xs) proj₁
   step-placed K n (map f s)         E p = placed-sub (≼-refl {p}) proj₁ (map-placed (cut-placed K n s E p))

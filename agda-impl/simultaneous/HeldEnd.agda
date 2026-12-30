@@ -63,7 +63,7 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.FlatHeld using (past-app; react-done; past-fin; past-dies)
 open import simultaneous.ScanCount using (past-active)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; opening; Input; Out; react; ended)
+open Elaborate {C = Timeline} ending using (IE; opening; Input; Out; react; ended)
 
 module CombEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; A; B; op; f; s; cs; H₁; M; P; R; c; env′; g; tk; σ₁)

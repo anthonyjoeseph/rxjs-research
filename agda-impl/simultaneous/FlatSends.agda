@@ -79,7 +79,7 @@ open import denotation.Laws using (good-cons)
 open import simultaneous.Sends using (Sort; NoWrap; shape; ashape; sh-end; sh-mark; Derives; d-same; d-value; d-none; d-mark; d-end; w⁼-in;
   begin?; OwnRow)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Input; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate; opening) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (IE; Out; react; begun; holds; setAt; combined; Routes; annStep; annotate; opening) renaming (past to routes-past)
 
 ------------------------------------------------------------------------
 -- What a branch's row sends
@@ -105,7 +105,7 @@ branch-der op st b (instEmit (mark mk) n) {v} iv | inj₂ nb with react-sent op 
 
 -- AN ANNOTATED ROW READS THE ROUTES ITS PREDECESSOR TELLS: the
 -- annotation is a scan, each row the count past the one before.
-module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
+module AnnNext {X} {d : Den (IE X)} {cs′} (b : Bound d cs′) where
   private
     p₁ : Pos
     p₁ = Bound.at b ⊕ [ ix 1 ]
@@ -115,7 +115,7 @@ module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
 
     module Sc = Scan annStep z₀ C
 
-    A′ : EmissionSet (AIE X)
+    A′ : EmissionSet (IE X)
     A′ = Truncate (MapT proj₂ (Truncate Sc.ScanT))
 
     from : ∀ {y e} → A′ y e → Ann b y e
@@ -127,7 +127,7 @@ module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
     IA : InvAt (Hots (Bound.env b)) p₁ (Ann b)
     IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) p₁ (ok-step (Bound.at b) (Bound.ok b))
 
-    step-past : ∀ (st : Routes × AIE X) x → proj₁ (annStep st x) ≡ routes-past (proj₂ (annStep st x))
+    step-past : ∀ (st : Routes × IE X) x → proj₁ (annStep st x) ≡ routes-past (proj₂ (annStep st x))
     step-past (r , _) (just _) = refl
     step-past (r , _) nothing  = refl
 
@@ -164,7 +164,7 @@ module AnnNext {X} {d : Den (AIE X)} {cs′} (b : Bound d cs′) where
 -- The flatMap's own scan
 
 module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
-                 (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (S : Sort) (bo : ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e)) (own : ∀ {y} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y sh) (cl : ∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y) where
+                 (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (S : Sort) (bo : ∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e)) (own : ∀ {y} sh → NoWrap sh → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y sh) (cl : ∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y) where
   open FlatCtx Φ using (A; B; ρ; op; env; cs; gd; ok; fr; ep; ok₁; ok₂; ok₃; M; P; R; env′; p₀; p₀₀; scanned; src; tk; σ₀; σ₁; σ₂; σ₃)
   open Binds eh using (BH; bh-env)
   open LaneFirst Φ using (begin-shown)
@@ -177,8 +177,8 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   open BeginRead Φ hs T₁ using (close-under; Answered; an-value; an-end; lane-sends)
 
   -- One index, one binder: a row of the one is a row of the other.
-  same-bind : ∀ {X X′} {j : X ∈ Γ} {j′ : X′ ∈ Γ} → SameIx j′ j → ∀ {y′} {a′ : AIE X′} → Ann (EnvHeld.bound eh j′) y′ (out a′)
-            → Σ (AIE X) λ a → Ann (EnvHeld.bound eh j) y′ (out a) × routes-past a′ ≡ routes-past a
+  same-bind : ∀ {X X′} {j : X ∈ Γ} {j′ : X′ ∈ Γ} → SameIx j′ j → ∀ {y′} {a′ : IE X′} → Ann (EnvHeld.bound eh j′) y′ (out a′)
+            → Σ (IE X) λ a → Ann (EnvHeld.bound eh j) y′ (out a) × routes-past a′ ≡ routes-past a
   same-bind same an = _ , an , refl
 
   -- A source row lies under no binder's row: binders' rows are hot.
@@ -383,7 +383,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
   -- earlier row is a report, of the one binder the index names.
   report-prev : ∀ ra {q′ r′} rb {q i r rc} → Met M (ra ++ (q′ , out (just (inj₂ (i , r′)))) ∷ rb ++ (q , out (just (inj₂ (i , r)))) ∷ rc)
               → NoI i rb → (R : Report q i r) → (proj₂ r′ ≡ 0 → ⊥)
-              → Σ Pos λ y′ → Σ (AIE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
+              → Σ Pos λ y′ → Σ (IE (Report.X R)) λ a′ → Ann (EnvHeld.bound eh (Report.j R)) y′ (out a′) × r′ ≡ routes-past a′
                 × y′ ≺ Report.ya R × (∀ {y″ a″} → Ann (EnvHeld.bound eh (Report.j R)) y″ (out a″) → y′ ≺ y″ → y″ ≺ Report.ya R → ⊥)
   report-prev ra rb mx nb R nz with track-row (proj₁ (run-row mx (∈-++⁺ʳ ra (here refl))))
   ... | inj₂ (z , _) = ⊥-elim (nz z)
@@ -462,7 +462,7 @@ module CombSends (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p;
              → ∀ j → y ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix j ] → Derives (ashape (out (Report.a R))) (sh-mark stop n)
   report-der R r dq j eq = der (Report.a R) λ e → report-begin R e r dq j eq
     where
-      der : ∀ (a : AIE (Report.X R)) → (∀ {rt n′} → a ≡ (rt , just (instEmit (mark begin) n′)) → ⊥) → Derives (ashape (out a)) (sh-mark stop _)
+      der : ∀ (a : IE (Report.X R)) → (∀ {rt n′} → a ≡ (rt , just (instEmit (mark begin) n′)) → ⊥) → Derives (ashape (out a)) (sh-mark stop _)
       der (_ , nothing)                      _  = d-none λ ()
       der (_ , just (instEmit (value _) _))  _  = d-value λ ()
       der (_ , just (instEmit (mark mk) _))  nb with begin? mk

@@ -44,7 +44,7 @@ open import simultaneous.TableFair using () renaming (under to lane-of)
 open import simultaneous.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
 open import simultaneous.TableFlat using (if-≡; module TabRows)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader)
+open Elaborate {C = Timeline} ending using (IE; elab; reader)
 open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
 
 module ReaderRec {Γ A} n (s : Obs Timeline Γ A)

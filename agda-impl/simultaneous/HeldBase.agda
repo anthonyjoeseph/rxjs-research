@@ -44,7 +44,7 @@ open import denotation.EmissionSet using (_≺_; _≼_)
 open import Data.Unit using (⊤; tt)
 
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past; holds to holdsʳ)
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
+open Elaborate {C = Timeline} ending using (IE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
   Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev; ev-reads)
 open import denotation.Laws.Worlds using (⊑-inside)
@@ -101,7 +101,7 @@ open import Data.Sum using ([_,_]′)
 -- reader is exempt for too, and the source ending no lane: a binder
 -- whose source showed a `laneDone` would put one in a lane's rows that
 -- no frame piece sent, so a lane's rows would not be its program's.
-record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
+record Bound {X : Set} (d : Den (IE X)) (cs : List Pos) : Set₁ where
   field
     {Θ}   : List Set
     m     : Maybe ℕ
@@ -119,59 +119,59 @@ record Bound {X : Set} (d : Den (AIE X)) (cs : List Pos) : Set₁ where
     is    : d ≡ hot (Proper (enter (ev m (annotate src) env) (at ⊕ [ ix 1 ])))
 
 -- The binder's annotated source, as the connect's source shows it.
-Ann : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → EmissionSet (AIE X)
+Ann : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → EmissionSet (IE X)
 Ann b = enter (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ [ ix 1 ])
 
 -- Where the binder's source is subscribed: under the connect's source,
 -- under the annotation's own connect.
-s₀ : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
+s₀ : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos
 s₀ b = (Bound.at b ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
 
 -- The binder's source, subscribed there.
-Src : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → EmissionSet (IE X)
+Src : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → EmissionSet (IE X)
 Src b = enter (ev (Bound.m b) (Bound.src b) (Bound.env b)) (s₀ b)
 
 -- The annotation's read of its source: a source row shows under it.
-sbOf : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
+sbOf : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos
 sbOf b = (((Bound.at b ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
 
 -- A source row's reading lies at or above q, or its connect's silent
 -- slot does: the slot the connect echoes or pins it at.
-Reads : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Pos → Set
-Reads {X} b yb q = (yb ⊕ [ sub (sbOf b) ]) ⊑ q ⊎ Σ (Ev (AIE X)) λ e → Proper (Ann b) (yb ⊕ [ ix 0 ]) e × Silent e × (yb ⊕ [ ix 0 ]) ⊑ q
+Reads : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Pos → Set
+Reads {X} b yb q = (yb ⊕ [ sub (sbOf b) ]) ⊑ q ⊎ Σ (Ev (IE X)) λ e → Proper (Ann b) (yb ⊕ [ ix 0 ]) e × Silent e × (yb ⊕ [ ix 0 ]) ⊑ q
 
-reads-up : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {yb q q′} → Reads b yb q → q ⊑ q′ → Reads b yb q′
+reads-up : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {yb q q′} → Reads b yb q → q ⊑ q′ → Reads b yb q′
 reads-up b (inj₁ r) qq             = inj₁ (⊑-trans r qq)
 reads-up b (inj₂ (e , a , sl , r)) qq = inj₂ (e , a , sl , ⊑-trans r qq)
 
 -- A source row at or before q is read at or before q too: the source's
 -- rows are never cut from their reading, but by their connect's slot.
-SrcAbove : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
+SrcAbove : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Set
 SrcAbove {X} b q = ∀ {yb} {x : IE X} → Src b yb (out x) → yb ⊑ q → Reads b yb q
 
 -- The instants a binder's own source is exempt for: its subscription's,
 -- and its source's.
-BEx : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List Pos
+BEx : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → List Pos
 BEx b = Bound.at b ∷ Bound.outer b
 
 -- AN ANNOTATED HOT'S LAST GAP: under the queued lane that tells its
 -- `nothing`, short of that lane's end.  A reader joined there meets a
 -- lone end.
-GapIn : ∀ {X} → EmissionSet (AIE X) → Pos → Set
+GapIn : ∀ {X} → EmissionSet (IE X) → Pos → Set
 GapIn t y = Σ Pos λ c → Σ Routes λ r → t ((c ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) (out (r , nothing))
           × (c ⊕ [ ix 1 ]) ⊑ y × Nl.¬ (((c ⊕ [ ix 1 ]) ⊕ [ last ]) ⊑ y)
 
-Gap : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
+Gap : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Set
 Gap b = GapIn (Ann b)
 
 -- An annotated row a reader's lane can hang on: a value, or the end.
-data AShown {X : Set} : Ev (AIE X) → Set where
+data AShown {X : Set} : Ev (IE X) → Set where
   a-value : ∀ {r a n} → AShown (out (r , just (instEmit (value a) n)))
   a-end   : AShown end
 
 -- A binder's rows, as its hot shows them.
-Rows : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
-Rows {X} b h = Σ (Ev (AIE X)) λ e → Proper (Ann b) h e
+Rows : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Set
+Rows {X} b h = Σ (Ev (IE X)) λ e → Proper (Ann b) h e
 
 -- A row of one of a scope's binders, one binder at a time.
 Binders : ∀ (Γ′ : List Set) → (∀ {X} → X ∈ Γ′ → Pos → Set) → Pos → Set
@@ -233,7 +233,7 @@ data Kind : Set where
   begins : Pos → Kind
   marks  : Kind
 
-data Fits {X : Set} : Kind → Ev (AIE X) → Set where
+data Fits {X : Set} : Kind → Ev (IE X) → Set where
   f-skip  : ∀ {k} → Fits k skip
   f-pin   : ∀ {k r} → Fits k (pin r)
   f-begin : ∀ {r n} → Fits (begins n) (out (r , just (instEmit (mark begin) n)))
@@ -254,7 +254,7 @@ data FitsS : Kind → Shape → Set where
   s-mark  : ∀ {m n} → Nl.¬ Wrap m → Nl.¬ Ender m → FitsS marks (sh-mark m n)
 
 -- An annotated row not off its kind fits it.
-fits-or : ∀ {X} k (e : Ev (AIE X)) → (Nl.¬ Fits k e → ⊥) → FitsS k (ashape e)
+fits-or : ∀ {X} k (e : Ev (IE X)) → (Nl.¬ Fits k e → ⊥) → FitsS k (ashape e)
 fits-or k           skip                                      nf = s-skip
 fits-or k           (pin _)                                   nf = s-pin
 fits-or k           end                                       nf = ⊥-elim (nf λ ())
@@ -306,8 +306,8 @@ carried-vis c-done  = tt
 carried-vis c-end   = tt
 
 -- A binder's row under `h` its kind does not fit.
-Off : ∀ {Γ} → (∀ {X} → X ∈ Γ → Pos → Ev (AIE X) → Set) → Kind → Pos → ∀ {X} → X ∈ Γ → Pos → Set
-Off A k h {X} j y = Σ (Ev (AIE X)) λ e → A j y e × h ⊑ y × Nl.¬ Fits k e
+Off : ∀ {Γ} → (∀ {X} → X ∈ Γ → Pos → Ev (IE X) → Set) → Kind → Pos → ∀ {X} → X ∈ Γ → Pos → Set
+Off A k h {X} j y = Σ (Ev (IE X)) λ e → A j y e × h ⊑ y × Nl.¬ Fits k e
 
 -- A ROW A LANE LEAVES ON: a value or completion, or its end.
 data Leaves {A : Set} : Ev (IE A) → Set where
@@ -315,7 +315,7 @@ data Leaves {A : Set} : Ev (IE A) → Set where
   lv-end : Leaves end
 
 -- What an annotated row past a lane can show: a value, or the end.
-data Vis {X : Set} : AIE X → Set where
+data Vis {X : Set} : IE X → Set where
   v-value : ∀ {r a k} → Vis (r , just (instEmit (value a) k))
   v-end   : ∀ {r} → Vis (r , nothing)
 
@@ -331,30 +331,30 @@ KeptTo t yb y e = ∀ rs₁ rs₂ → Met t ((rs₁ L.++ rs₂) L.++ [ (y , e) ]
 
 -- A BINDER HOLDS THE INSTANT OF A ROW `x` FROM A ROW `yb` THROUGH IT:
 -- each annotated row between holds `x`'s name.
-ThroughB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (AIE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → ∀ {X} → X ∈ Γ → Pos → Pos → Set
+ThroughB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (IE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → ∀ {X} → X ∈ Γ → Pos → Pos → Set
 ThroughB bd j yb x = ∀ {ya a} → Ann (bd j) ya (out a) → yb ≼ ya → ya ≼ x → holdsʳ (nameOf x) (routes-past a) ≡ true
 
 -- A BINDER'S SHOWN ROW, OF A BINDER JOINED LATE: a row past a begin of
 -- the row's name the binder sent at or before the subscription `s`, the
 -- instant held through.
-LateRowB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (AIE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → ∀ {X} → X ∈ Γ → Pos → Set
-LateRowB bd s {X} j x = Σ (AIE X) λ a → Ann (bd j) x (out a)
+LateRowB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (IE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → ∀ {X} → X ∈ Γ → Pos → Set
+LateRowB bd s {X} j x = Σ (IE X) λ a → Ann (bd j) x (out a)
   × Σ Pos λ yb → Σ Routes λ r → Ann (bd j) yb (out (r , just (instEmit (mark begin) (nameOf x)))) × yb ≼ s × yb ≺ x × ThroughB bd j yb x
 
 -- BELOW SUCH A ROW.
-ShownByB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (AIE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → Pos → Set
+ShownByB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (IE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → Pos → Set
 ShownByB {Γ} bd s w = Σ Pos λ x → Binders Γ (LateRowB bd s) x × x ⊑ w
 
 -- A BEGIN BEFORE AN END, or below a shown row of a binder joined late: a
 -- stream joining a binder past its begin begins at the binder's next
 -- row, which may come past the end.
-BeforeB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (AIE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → Pos → Pos → Set
+BeforeB : ∀ {Γ cs} {D : ∀ {X} → X ∈ Γ → Den (IE X)} → (∀ {X} (i : X ∈ Γ) → Bound (D i) cs) → Pos → Pos → Pos → Set
 BeforeB bd s h w = w ≺ h ⊎ ShownByB bd s w
 
 -- A BINDER'S VISIBLE ROW PAST ITS FIRST BEGIN OF THE ROW'S INSTANT.
-record Opened {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (yE : Pos) : Set where
+record Opened {X} {d : Den (IE X)} {cs} (b : Bound d cs) (yE : Pos) : Set where
   field
-    {eE}   : Ev (AIE X)
+    {eE}   : Ev (IE X)
     ann    : Ann b yE eE
     vis    : Visible eE
     yf     : Pos
@@ -368,9 +368,9 @@ record Opened {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (yE : Pos) : Set where
 -- in any binder's last gap; each binder's rows in its own world, joined
 -- only to the rows of the binders bound outside it, which its source's
 -- hots take in.
-record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env : DenEnv Δ) (cs : List Pos) : Set₁ where
+record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (env : DenEnv Δ) (cs : List Pos) : Set₁ where
   field
-    bound : ∀ {X} (i : X ∈ Γ) → Bound (lookup env (ρ (∈-map⁺ AIE i))) cs
+    bound : ∀ {X} (i : X ∈ Γ) → Bound (lookup env (ρ (∈-map⁺ IE i))) cs
     apart : ∀ {X Y} (i : X ∈ Γ) (j : Y ∈ Γ) {y e} → Ann (bound i) y e → AShown e → Nl.¬ Gap (bound j) y
     worlds : ∀ {X} (i : X ∈ Γ) {y e} → Ann (bound i) y e → W (Outside Γ (λ j → Rows (bound j)) i) (Bound.at (bound i) ⊕ [ ix 1 ]) y
     outside : ∀ {X} (i : X ∈ Γ) {h} → Outside Γ (λ j → Rows (bound j)) i h → Hots (Bound.env (bound i)) h
@@ -418,7 +418,7 @@ record EnvHeld {Γ Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (env :
               × BeforeB bound (Bound.at (bound i)) h yb × KeptTo (Src (bound i)) yb g e
 
 -- The rows of the binders in scope.
-module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
   BR : ∀ {X} → X ∈ Γ → Pos → Set
   BR j = Rows (EnvHeld.bound eh j)
 
@@ -426,22 +426,22 @@ module Binds {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
   BH = Binders Γ BR
 
   bh-env : ∀ {h} → BH h → Hots env h
-  bh-env = binders {P = Hots env} Γ BR λ j r → hots-at env (ρ (∈-map⁺ AIE j)) (Bound.is (EnvHeld.bound eh j)) (proj₂ r)
+  bh-env = binders {P = Hots env} Γ BR λ j r → hots-at env (ρ (∈-map⁺ IE j)) (Bound.is (EnvHeld.bound eh j)) (proj₂ r)
 
   -- A BINDER'S HOT KEEPS THE INVARIANT UNDER THE BINDERS' ROWS: it is
   -- lawful, its source read past a subscription the invariant holds at.
-  bind-inv : ∀ {X} (j : X ∈ Γ) → InvD BH (lookup env (ρ (∈-map⁺ AIE j)))
+  bind-inv : ∀ {X} (j : X ∈ Γ) → InvD BH (lookup env (ρ (∈-map⁺ IE j)))
   bind-inv j = subst (InvD BH) (sym (Bound.is b))
     (inv-iff {H = BH ∪ʰ Proper (Ann b)} {BH} {hot (Proper (Ann b))} (λ { (inj₁ (_ , x)) → binder Γ BR j (_ , x) ; (inj₂ hh) → hh }) inj₂ (lawful-hot {H = BH} Lb))
     where
-      b : Bound (lookup env (ρ (∈-map⁺ AIE j))) cs
+      b : Bound (lookup env (ρ (∈-map⁺ IE j))) cs
       b = EnvHeld.bound eh j
       Lb : Lawful (Proper (Ann b))
       Lb = src-lawful {s = ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)} {F = λ d → d}
              (inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b)) (λ L → lawful-hot L) (Bound.at b) (Bound.ok b)
 
 -- An elaborated program ends no lane where its binders end none.
-ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
+ev-undone : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvU ρ env → Undone (ev m (elab ρ o) env)
 ev-undone nothing  ρ o env eu = elab-undone⟦⟧ ρ o env eu
 ev-undone (just n) ρ o env eu = elab-undoneᵃ n ρ o env eu
 
@@ -450,12 +450,12 @@ ann-ev : ∀ m {Θ X} (src : Obs Timeline Θ (IE X)) (env : DenEnv Θ) → Undon
 ann-ev m = Over.ann-u (ev m) (ev-reads m)
 
 -- No binder in scope ends a lane: each annotates a source that ends none.
-eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvU ρ env
+eh-u : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvU ρ env
 eh-u eh i = subst AUndone (sym (Bound.is b)) (hot-u (ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b)) (ann-ev (Bound.m b) (Bound.src b) (Bound.env b) (Bound.undone b)))
   where b = EnvHeld.bound eh i
 
 -- No binder in scope tells a subscribe.
-eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
+eh-s : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → EnvS ρ env
 eh-s eh i = subst AUnsub (sym (Bound.is b)) (ann-unsub (Bound.m b) (Bound.src b) (Bound.env b) (Bound.unsub b) (Bound.at b ⊕ [ ix 1 ]))
   where b = EnvHeld.bound eh i
 
@@ -485,30 +485,30 @@ each-all {[]}    f = tt
 each-all {_ ∷ Γ} f = f (here refl) , each-all {Γ} (λ {X} i → f {X} (there i))
 
 -- Over no binder's end.
-Clear : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+Clear : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 Clear {Γ} eh q = Each Γ (λ {X} i → ∀ {y} → Ann (EnvHeld.bound eh {X} i) y end → Sync q y → ⊥)
 
 -- What lies under a clear position is clear.
-clear-pre : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) q zs → Clear eh q → Clear eh (q ⊕ zs)
+clear-pre : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) q zs → Clear eh q → Clear eh (q ⊕ zs)
 clear-pre eh q zs cq = each-all λ i {y} a (iy , r) → each-at cq i a (⊑-inside {q} {y} (⊑-trans (zs , refl) (inside-⊑ (q ⊕ zs) y iy)) , trans r (rootOf-ext q zs))
 
 -- In no binder's source's world.
-OffIn : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {X} → X ∈ Γ → Pos → Set
+OffIn : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {X} → X ∈ Γ → Pos → Set
 OffIn {Γ} eh i q = Nl.¬ W⁼ (Outside Γ (λ j → Rows (EnvHeld.bound eh j)) i) (Bound.at (EnvHeld.bound eh i) ⊕ [ ix 1 ]) q
 
-Off₁ : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+Off₁ : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 Off₁ {Γ} eh q = Each Γ (λ {X} i → OffIn eh {X} i q)
 
 -- Past the reading of every source row at or before it.
-SrcOver : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+SrcOver : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 SrcOver {Γ} eh q = Each Γ (λ {X} i → SrcAbove (EnvHeld.bound eh {X} i) q)
 
-OffSrc : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+OffSrc : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 OffSrc eh q = Off₁ eh q × SrcOver eh q
 
 -- ADMISSIBLE UNDER THE BINDERS: in no binder's last gap, past every
 -- subscription the binders list, clear, and off their sources' worlds.
-Fresh : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
+Fresh : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Set
 Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i)) p × (∀ {c} → c ∈ cs → c ≺ p) × Clear eh p × OffSrc eh p
 
 -- What lies between a position and one under it is under it too.
@@ -516,30 +516,30 @@ Fresh {Γ} {cs = cs} eh p = Apart Γ (λ {X} i → Gap (EnvHeld.bound eh {X} i))
 ⊑-between {b} {c} bc ck (zs , refl) = <ᵖ-between b c zs (Equivalence.to T-≡ bc) (Equivalence.to T-≡ ck)
 
 -- A binder's row lies past its subscription.
-ann-after : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Bound.at b ≺ y
+ann-after : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Bound.at b ≺ y
 ann-after b {y} a = ≺-trans {Bound.at b} {Bound.at b ⊕ [ ix 1 ]} {y} (≺-ext (Bound.at b) []) (world-after (InvAt.world I a) (InvAt.real I a))
   where
     I = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
 -- LISTED FOR A SUBSCRIPTION: a listed subscription, or a position over
 -- the subscription no binder's row lies under.
-Listed : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Pos → Set₁
+Listed : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → Pos → Pos → Set₁
 Listed {Γ} {cs = cs} eh p c = c ∈ cs ⊎ (c ⊑ p × (∀ {X} (i : X ∈ Γ) {h e} → Ann (EnvHeld.bound eh i) h e → Nl.¬ c ⊑ h))
 
 -- A STREAM BEGINS NO INSTANT UNDER A POSITION LISTED FOR `p`.
-UnlistedAt : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
+UnlistedAt : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} → EnvHeld ρ env cs → ∀ {A} → EmissionSet (IE A) → Pos → Set₁
 UnlistedAt eh t p = ∀ {y n} → t y (out (instEmit (mark begin) n)) → ∀ {c} → Listed eh p c → c ⊑ y → ⊥
 
-UnlistedD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
+UnlistedD : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} → EnvHeld ρ env cs → ∀ {A} → Den (IE A) → Set₁
 UnlistedD {env = env} eh d = ∀ p → Ok (Hots env) p → Fresh eh p → Early p → UnlistedAt eh (enter d p) p
 
 -- What is listed for a subscription is listed below it.
-listed-ext : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} zs → Listed eh p c → Listed eh (p ⊕ zs) c
+listed-ext : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} zs → Listed eh p c → Listed eh (p ⊕ zs) c
 listed-ext eh zs (inj₁ ci)        = inj₁ ci
 listed-ext eh zs (inj₂ (cp , nh)) = inj₂ (⊑-trans cp (zs , refl) , nh)
 
 -- A listed position leads the subscription.
-listed-≼ : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} → Fresh eh p → Listed eh p c → c ≼ p
+listed-≼ : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {p c} → Fresh eh p → Listed eh p c → c ≼ p
 listed-≼ eh {p} {c} fr (inj₁ ci)       = ≺→≼ {c} {p} (proj₁ (proj₂ fr) ci)
 listed-≼ eh         fr (inj₂ (cp , _)) = ⊑-≼ cp
 
@@ -556,7 +556,7 @@ w-join {H} {a} {x} {e} w = go w refl
 -- OFF THE SOURCES' WORLDS ALL THE WAY DOWN, past every binder's
 -- subscription: a source's world reaches a position below one only
 -- through that one, or through a subscriber in the world.
-module OffAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+module OffAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
   private
     at : ∀ {X} → X ∈ Γ → Pos
     at i = Bound.at (EnvHeld.bound eh i)

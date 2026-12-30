@@ -55,8 +55,7 @@ open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world
 open import simultaneous.FlatLanes using (end-last; BProj; past-within; within-of; within₀; co)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; marked; closer; each; coldˢ; Input; going; fed; opening; branch)
 open import simultaneous.HeldComb using (ev; init; from; past)
 open import simultaneous.FlatSim using (tot)
 open import simultaneous.HeldComb using (ev)
@@ -198,7 +197,7 @@ module CombSrc (Φ : FlatCtx) where
   ... | r , dj = r , λ hh w ins → dj (inj₂ (inj₂ (inj₂ (inj₂ hh)))) (widen σ₃ (widen σ₂ (widen σ₁ (widen σ₀ w)))) ins
 
   I-S : InvAt (Hots env) Sw (enter (ev m tk env′) Sw)
-  I-S = inv-evʳ m tk env′ (λ i → InvD (Hots env) (lookup env′ i)) (λ n → watch-r Γ (λ i → there (there (there (there (ρ i))))) λ j → proj₁ (gd (ρ (∈-map⁺ AIE j))))
+  I-S = inv-evʳ m tk env′ (λ i → InvD (Hots env) (lookup env′ i)) (λ n → watch-r Γ (λ i → there (there (there (there (ρ i))))) λ j → proj₁ (gd (ρ (∈-map⁺ IE j))))
           (λ i u → u) Sw ok-S
 
   -- WHAT LEADS A WATCH ROW: a position leading where the source reads the

@@ -37,7 +37,7 @@ open import simultaneous.ElabUndone using (module Sent; tell-back; module Over)
 open import simultaneous.HeldComb using (ev; ev-reads)
 open import simultaneous.RealView using (module View; join-out)
 
-open Elaborate {C = Timeline} ending using (IE; E; AIE; Routes; elab; srcLane; laneSrc; annotate; undone;
+open Elaborate {C = Timeline} ending using (IE; E; Routes; elab; srcLane; laneSrc; annotate; undone;
   joinStep; reader; laneStep; laneˢ; shareˢ; framed; piece; counted; closer; closing; opening; branch; combined; react; Out; Input;
   going; fed; blockˢ; flatMapˢ; each; marked; passes; render; mapIE; scanIE; concatˢ)
 
@@ -52,12 +52,12 @@ NoSub y = ∀ {n} → y ≡ instEmit (mark subscribed) n → ⊥
 Unsub : ∀ {X} → Den (IE X) → Set
 Unsub d = ∀ p {k n} → enter d p k (out (instEmit (mark subscribed) n)) → ⊥
 
-AUnsub : ∀ {X} → Den (AIE X) → Set
+AUnsub : ∀ {X} → Den (IE X) → Set
 AUnsub d = ∀ p {k r n} → enter d p k (out (r , just (instEmit (mark subscribed) n))) → ⊥
 
 -- No hot a program reads tells a subscribe.
-EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → DenEnv Δ → Set₁
-EnvS {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUnsub (lookup env (ρ (∈-map⁺ AIE i)))
+EnvS : ∀ {Γ Δ} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → DenEnv Δ → Set₁
+EnvS {Γ} ρ env = ∀ {X} (i : X ∈ Γ) → AUnsub (lookup env (ρ (∈-map⁺ IE i)))
 
 -- Each row of `d` satisfies `P`.
 Every : ∀ {X} → (X → Set) → Den X → Set
@@ -77,7 +77,7 @@ ann-unsub m src env u q p r =
   let (_ , (x , _) , _) = hot-out {t = Proper (enter (ev m (annotate src) env) q)} r
   in Over.ann-p (ev m) (ev-reads m) NoSub src env (no-sub {d = ev m src env} u) q x refl
 
-env-s : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {h : Den (AIE A)}
+env-s : ∀ {Γ Δ A} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {h : Den (IE A)}
       → AUnsub h → EnvS ρ env → EnvS {A ∷ Γ} (ext ρ) (h ∷ᴬ env)
 env-s uh es (here refl) = uh
 env-s uh es (there i)   = es i
@@ -205,7 +205,7 @@ ev-cd : ∀ m {Γ A} (i : A ∈ Γ) (env : DenEnv Γ) → ev m (connected i) env
 ev-cd nothing  i env = refl
 ev-cd (just _) i env = refl
 
-ev-reader : ∀ m {Γ X} (i : AIE X ∈ Γ) (env : DenEnv Γ)
+ev-reader : ∀ m {Γ X} (i : IE X ∈ Γ) (env : DenEnv Γ)
           → ev m (reader (connected i)) env
           ≡ Op.flatMap (mergeᶠ nothing) (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])))
               (Op.scan joinStep (true , ([] , [])) (lookup env i))
@@ -297,12 +297,12 @@ lanes-r : ∀ m {Θ B} (x : Part → Bool → Obs Timeline (⊤ ∷ Θ) (IE B)) 
 lanes-r m x env ux = take-e m true undone _ env (flat-e m (mergeᶠ nothing) _ _ env λ k →
   share-r m (x k) (counted (framed k)) env (ux k) λ h h₁ u → counted-r m (framed k) _ (framed-r m k h _ u))
 
-src-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ)
+src-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ)
       → (∀ (h : Den ⊤) → Every NoSub (ev m (elab (λ i → there (ρ i)) s) (h ∷ᴬ env))) → ∀ c h → Every NoSub (ev m (srcLane ρ s c) (h ∷ᴬ env))
 src-r m ρ s env ih true  h = block-r m (h ∷ᴬ env)
 src-r m ρ s env ih false h = ih h
 
-lsrc-r : ∀ m {Γ Θ B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ B) (env : DenEnv Θ)
+lsrc-r : ∀ m {Γ Θ B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ B) (env : DenEnv Θ)
        → (∀ (h : Den ⊤) → Every NoSub (ev m (elab ρ o) (h ∷ᴬ env))) → ∀ k c h → Every NoSub (ev m (laneSrc ρ o k c) (h ∷ᴬ env))
 lsrc-r m ρ o env ih k         true  h = block-r m (h ∷ᴬ env)
 lsrc-r m ρ o env ih lanePart  false h = ih h
@@ -343,7 +343,7 @@ comb-r m op tk h₄ h₃ h₂ env u₄ u₃ u₂ =
 ------------------------------------------------------------------------
 -- The formers
 
-cold-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) → Every NoSub (ev m (elab {Γ} ρ (cold c)) env)
+cold-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (c : Timeline A) (env : DenEnv Δ) → Every NoSub (ev m (elab {Γ} ρ (cold c)) env)
 cold-r m ρ c env = flat-e m (mergeᶠ nothing) render _ env rd
   where
     rd : ∀ x → Every NoSub (ev m (render x) env)
@@ -355,10 +355,10 @@ cold-r m ρ c env = flat-e m (mergeᶠ nothing) render _ env rd
     rd (false , tick)  = empty-r m env
     rd (true , tick)   = empty-r m env
 
-cd-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) → EnvS ρ env → Every NoSub (ev m (elab ρ (connected i)) env)
-cd-r m ρ i env es = via-r (ev-reader m (ρ (∈-map⁺ AIE i)) env) (rd (lookup env (ρ (∈-map⁺ AIE i))) (es i))
+cd-r : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) → EnvS ρ env → Every NoSub (ev m (elab ρ (connected i)) env)
+cd-r m ρ i env es = via-r (ev-reader m (ρ (∈-map⁺ IE i)) env) (rd (lookup env (ρ (∈-map⁺ IE i))) (es i))
   where
-    rd : ∀ {X} (d : Den (AIE X)) → AUnsub d
+    rd : ∀ {X} (d : Den (IE X)) → AUnsub d
        → Every NoSub (Op.flatMap (mergeᶠ nothing) (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x)))
                        (Op.of (true ∷ false ∷ []))) (Op.scan joinStep (true , ([] , [])) d))
     rd d u p r with merge-out (λ x → Op.flatMap (mergeᶠ nothing) (λ b → Op.of (if b then proj₁ (proj₂ x) else proj₂ (proj₂ x))) (Op.of (true ∷ false ∷ [])))
@@ -369,7 +369,7 @@ cd-r m ρ i env es = via-r (ev-reader m (ρ (∈-map⁺ AIE i)) env) (rd (lookup
     ...       | inj₁ ns = ns
     ...       | inj₂ e  = λ eq → u p (subst (λ w → enter d p _ (out (proj₁ a , w))) (trans e (cong just eq)) da)
 
-conn-ev : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (env : DenEnv Δ) → EnvS ρ env
+conn-ev : ∀ m {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (env : DenEnv Δ) → EnvS ρ env
         → Every NoSub (ev m (elab ρ s) env) → (∀ e → EnvS (ext ρ) e → Every NoSub (ev m (elab (ext ρ) b) e))
         → Every NoSub (ev m (elab ρ (connect s b)) env)
 conn-ev m ρ s b env es us ub = via-r (ev-conn m (annotate (elab ρ s)) (elab (ext ρ) b) env)
@@ -401,7 +401,7 @@ flat-ev m {Δ} {A} {B} op tk g K env ihK ihg =
 -- The sweep is stated at an abstract `m`, pinned by an equation that only
 -- `defer` opens: at a concrete `m` the approximant unfolds the whole
 -- elaborated program on every conversion that meets it.
-us-ᵃ : ∀ n m → m ≡ just n → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
+us-ᵃ : ∀ n m → m ≡ just n → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
      → Every NoSub (ev m (elab ρ o) env)
 us-ᵃ n m eq ρ (cold c)             env es = cold-r m ρ c env
 us-ᵃ n m eq ρ empty                env es = empty-r m env
@@ -418,7 +418,7 @@ us-ᵃ n m eq ρ (connected i)        env es = cd-r m ρ i env es
 us-ᵃ zero    _ refl ρ (defer l) env es p (() , _)
 us-ᵃ (suc n) _ refl ρ (defer l) env es p (DeferT.body r , _) = us-ᵃ n (just n) refl ρ (Later.force l) env es _ r
 
-us-⟦⟧ : ∀ m → m ≡ nothing → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
+us-⟦⟧ : ∀ m → m ≡ nothing → ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
       → Every NoSub (ev m (elab ρ o) env)
 us-⟦⟧ m eq ρ (cold c)             env es = cold-r m ρ c env
 us-⟦⟧ m eq ρ empty                env es = empty-r m env
@@ -435,7 +435,7 @@ us-⟦⟧ m eq ρ (connected i)        env es = cd-r m ρ i env es
 us-⟦⟧ _ refl ρ (defer l) env es p (from N h , _) = us-ᵃ N (just N) refl ρ (defer l) env es p (h N ≤-refl)
 
 -- AN ELABORATED PROGRAM TELLS NO SUBSCRIBE where its binders tell none.
-ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
+ev-unsub : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (env : DenEnv Δ) → EnvS ρ env
          → Unsub (ev m (elab ρ o) env)
 ev-unsub nothing  ρ o env es = yes-sub {d = ⟦ elab ρ o ⟧ env} (us-⟦⟧ nothing refl ρ o env es)
 ev-unsub (just n) ρ o env es = yes-sub {d = approx n (elab ρ o) env} (us-ᵃ n (just n) refl ρ o env es)

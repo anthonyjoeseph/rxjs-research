@@ -40,7 +40,7 @@ open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
 open import simultaneous.LaneEndSched using (laneXt; laneX)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)

@@ -44,7 +44,7 @@ open import simultaneous.DenRows using (merge-out; hot-out; of-mem; nth-row)
 open import simultaneous.CombSent using (of-at; module EachEnd)
 
 open Elaborate {C = Timeline} ending
-  using (IE; AIE; Routes; elab; laneˢ; laneSrc; shareˢ; blockˢ; counted; framed; piece; laneStep; tell; undone; each; marked; watch; trackers; drops)
+  using (IE; Routes; elab; laneˢ; laneSrc; shareˢ; blockˢ; counted; framed; piece; laneStep; tell; undone; each; marked; watch; trackers; drops)
 
 -- Either reading is lawful.
 inv-ev : ∀ m {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (ev m o ρ)
@@ -554,7 +554,7 @@ framedE m k tC FC env g ad = flatE m (mergeᶠ (just 1)) (piece k) (of (0 ∷ 1 
 -- step's over, and every row a lane can hang on admissible, given the
 -- outer's.
 module LaneReal (m : Maybe ℕ) {Γ Θ A B} {Fr : Pos → Set} (op : FlatOp) (f : A → Obs Timeline Γ B)
-                (ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
+                (ρ₄ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ)
                 (t₂ : EmissionSet (IE B)) (t₁ : EmissionSet (IE A)) (env₀ : DenEnv Θ)
                 (g₂ : GoodEnv (hot t₂ ∷ hot t₁ ∷ env₀)) (L₁ : Lawful t₁)
                 (tv : ∀ {r b n} → t₁ r (out (instEmit (value b) n)) → Early r) (te : EndsEarly t₁) (tp : Placed Fr t₁)

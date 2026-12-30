@@ -94,7 +94,7 @@ open import simultaneous.LaneHelp using (cnt-stable; bproj-++; bproj-det; open-b
 open import simultaneous.HeldFirst using (sandwich; root-inst; exI-at; ann-hot-end)
 open import simultaneous.ColdRuns using (values-∈)
 open import simultaneous.Shut using (r₀)
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; laneˢ; each; holds; opening; Input)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 
@@ -290,12 +290,12 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
       {X}     : Set
       jR      : X ∈ Γ
       yf      : Pos
-      af      : AIE X
+      af      : IE X
       f-ann   : Ann (EnvHeld.bound eh jR) yf (out af)
       f-begin : proj₂ af ≡ just (instEmit (mark begin) n)
       f-in    : (yf ⊕ [ sub (Jt jR Tt) ] , Tr (pos jR) (routes-past af)) ∈ rx₀
       yr      : Pos
-      ar      : AIE X
+      ar      : IE X
       r-ann   : Ann (EnvHeld.bound eh jR) yr (out ar)
       r-vis   : Vis ar
       r-under : Rl Z yr
@@ -498,7 +498,7 @@ module LaneDead (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; tri
          (lanes-of {St rx₀} t0)
 
   -- A binder row nothing reads: a mark, or a silent row.
-  data Quiet {X : Set} : Ev (AIE X) → Set where
+  data Quiet {X : Set} : Ev (IE X) → Set where
     q-mark : ∀ {r mk n} → Quiet (out (r , just (instEmit (mark mk) n)))
     q-skip : Quiet skip
     q-pin  : ∀ {r} → Quiet (pin r)

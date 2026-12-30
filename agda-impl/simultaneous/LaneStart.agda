@@ -45,7 +45,7 @@ open import simultaneous.LaneLayers using (Under; map-few; bd-lane-past; conn-fe
   one-rows; scan-few; starts-after; take-few; under-ext; under-last; under-refl; under-trans;
   under-≺; under-⊕)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; Routes; laneˢ; laneSrc; laneStep; tell; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- The lane, as layers of operators over its children
@@ -556,7 +556,7 @@ ev-of : ∀ m {Γ A} (xs : List A) (ρ : DenEnv Γ) → ev m (of xs) ρ ≡ Op.o
 ev-of nothing  xs ρ = refl
 ev-of (just _) xs ρ = refl
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   Sh : Part → Obs Timeline (⊤ ∷ Θ) (IE B)
   Sh k = flatMap (mergeᶠ (just 1)) (laneSrc ρ′ o k) (of (true ∷ false ∷ []))

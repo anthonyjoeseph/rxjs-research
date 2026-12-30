@@ -47,7 +47,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.LaneLocal using (inv-ev)
 open import simultaneous.HeldConnEv using (shows-ev)
 
-open Elaborate {C = Timeline} ending using (AIE; Routes; trackers) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (Routes; trackers) renaming (past to routes-past)
 
 -- Where a binder stands among the binders: the index its tracker reports.
 pos : ∀ {X : Set} {Γ : List Set} → X ∈ Γ → ℕ
@@ -135,7 +135,7 @@ bare-work {e = end}   ()
 
 -- The trackers at `X ∷ Γ`, as a merge, under every approximant as under
 -- the meaning.
-trk-ev : ∀ m {Δ X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) (env : DenEnv Δ)
+trk-ev : ∀ m {Δ X} Γ i (ρ : ∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ) (env : DenEnv Δ)
        → ev m (trackers (X ∷ Γ) i ρ) env
        ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))) env)
                     (Op.of (true ∷ false ∷ []))
@@ -145,17 +145,17 @@ trk-ev (just n) Γ i ρ env = refl
 module Trk (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
 
   -- The trackers at `X ∷ Γ`: the binder's own, and the rest's.
-  Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
+  Side : ∀ {X} Γ → ℕ → (∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ) → Bool → Obs Timeline Δ (ℕ × Routes)
   Side Γ i ρ b = if b then map (λ a → i , routes-past a) (connected (ρ (here refl))) else trackers Γ (suc i) (λ j → ρ (there j))
 
-  trk-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map AIE (X ∷ Γ) → Y ∈ Δ)
+  trk-op : ∀ {X} Γ i (ρ : ∀ {Y} → Y ∈ L.map IE (X ∷ Γ) → Y ∈ Δ)
          → ev m (trackers (X ∷ Γ) i ρ) env ≡ Op.flatMap (mergeᶠ nothing) (λ b → ev m (Side Γ i ρ b) env) (Op.of (true ∷ false ∷ []))
   trk-op Γ i ρ = trk-ev m Γ i ρ env
 
   -- A ROW OF THE BINDER'S ANNOTATION past where its tracker reads, before
   -- a position the trackers have few rows before: the tracker's row.
-  shown-trk : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (AIE X))
-            → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ AIE j)) ≡ hot (Proper (T j)))
+  shown-trk : ∀ Γ i (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (T : ∀ {X} → X ∈ Γ → EmissionSet (IE X))
+            → (∀ {X} (j : X ∈ Γ) → lookup env (ρ (∈-map⁺ IE j)) ≡ hot (Proper (T j)))
             → (∀ {X} (j : X ∈ Γ) → Lawful (Proper (T j))) → (∀ {X} (j : X ∈ Γ) → Shows (T j))
             → ∀ {X} (j : X ∈ Γ) s → Ok (Hots env) s
             → (Σ Pos λ y₀ → Few (T j) y₀ × Jt j s ≺ y₀)
@@ -187,7 +187,7 @@ module Trk (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
       PT = Proper T₀
       Lw = LT (here refl)
       Hh = enter (hot PT) J
-      gr : AIE X → ℕ × Routes
+      gr : IE X → ℕ × Routes
       gr a = i , routes-past a
 
       module MP = Mapped gr Hh (hot-shows PT J)
@@ -209,7 +209,7 @@ module Trk (m : Maybe ℕ) {Δ} (env : DenEnv Δ) (g : GoodEnv env) where
       lower {k} {e} pk kY = Equivalence.from T-≡ (<ᵖ-down k Y (sub J) (sub J) (Equivalence.to T-≡ kY)
                               (λ l ls eq → Lawful.flat Lw pk (subst (λ z → PT z e₁) eq py)))
 
-      rj : ∀ {k} e → PT k e → J ≺ k → Σ (Ev (AIE X)) (Rejoin J PT (k ⊕ [ sub J ]))
+      rj : ∀ {k} e → PT k e → J ≺ k → Σ (Ev (IE X)) (Rejoin J PT (k ⊕ [ sub J ]))
       rj (out _) pk jk = _ , shown pk tt jk
       rj skip    pk jk = _ , shown pk tt jk
       rj (pin _) pk jk = _ , heard pk jk

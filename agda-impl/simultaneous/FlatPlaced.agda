@@ -35,7 +35,7 @@ open import denotation.Laws.Worlds using (Hots; Ok; W; step; here; ⊑-cmp; ⊑-
   plain-ix; InvAt; ok-step; _⊑_)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import simultaneous.SObs using (module Elaborate; outerB; laneB; closeB)
-open Elaborate {C = Timeline} ending using (IE; AIE; Input; react; combined; Routes; going; fed; closer; Out)
+open Elaborate {C = Timeline} ending using (IE; Input; react; combined; Routes; going; fed; closer; Out)
 open import simultaneous.InstEmit using (instEmit; value; mark; laneDone)
 open import simultaneous.Routed using (Placed; Adm; Shown; s-value; s-done; s-end)
 open import simultaneous.FlatSim using (Sent; react-sent; routed; passed)
@@ -52,7 +52,7 @@ open import simultaneous.HeldSrc using (module CombSrc; open-value)
 ------------------------------------------------------------------------
 -- Fresh at every extension
 
-module DeepAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+module DeepAt {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
 
   Deep : Pos → Set
   Deep x = ∀ zs → Fresh eh (x ⊕ zs)

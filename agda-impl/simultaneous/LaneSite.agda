@@ -52,7 +52,7 @@ open import simultaneous.LaneLayers using (Under; acc-row; bd-lane-past; conn-fe
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (z₀; LanePieces; module LanePieces; module Core)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; laneˢ; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; laneˢ; laneSrc; laneStep; undone; marked; piece; shareˢ; counted; framed)
 
 ------------------------------------------------------------------------
 -- A count folded over rows, in order
@@ -511,7 +511,7 @@ module Site {B : Set} (Π : LanePieces B) (open LanePieces Π)
 ------------------------------------------------------------------------
 -- The lane, as the elaboration builds it
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) (g : GoodEnv ρ) where
   open LaneStart using (Sh; lane-eq; sv-eq)
 
   pc0b : ∀ m (h : Den ⊤) (h′ : Den (IE B)) s → enter (ev m (piece {B = B} burstPart 0) (h′ ∷ h ∷ ρ)) s (s ⊕ [ ix 0 ]) (out (marked burstEnd))

@@ -55,7 +55,7 @@ open import denotation.Read using () renaming (_∷_ to _∷ᴿ_)
 open import simultaneous.ColdRuns using (beg-open)
 open import simultaneous.Prefixes using (prefix-ext)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; holds)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; holds)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- Between a position and one below it: below it.
@@ -133,7 +133,7 @@ kind : ∀ {X r me} {e : Ev (IE X)} → Vis (r , me) → AnnEv me e → Kind e
 kind v-value ann-just = k-value
 kind v-end   ann-none = k-end
 
-module Holds {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module Holds {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
 
   open SrcLaws b using (HS; IS)
 

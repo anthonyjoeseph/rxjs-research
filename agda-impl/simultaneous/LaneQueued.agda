@@ -95,7 +95,7 @@ open import denotation.Laws.Modulus using (T-not; ≼-split)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Input; react; each; laneˢ; cut; ended; anyHolds; undone)
+open Elaborate {C = Timeline} ending using (IE; Input; react; each; laneˢ; cut; ended; anyHolds; undone)
 
 -- A TAKE'S ROWS LIE BEFORE THE ROW IT FAILS AT, LEADING NONE OF IT.
 module _ {X : Set} {H : Pos → Set} (keep : X → Bool) (d : Den X) (s : Pos) (iv : InvAt H s (enter d s)) where

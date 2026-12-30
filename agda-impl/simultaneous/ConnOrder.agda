@@ -50,7 +50,7 @@ open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 open import simultaneous.ConnRows using (module ConnRow)
 
-open Elaborate {C = Timeline} ending using (AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (elab)
 
 module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 

@@ -37,7 +37,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Timeline; timelineAt; start)
+open import denotation.Events using (Timeline; start; seat; tape)
 open import denotation.EmissionSet using (EmissionSet; Ev; end; _≺_; InE; At; Superseded; module ExhaustOn; module Bounded)
 open import denotation.Laws.ColdInv using (depth)
 import quickcheck.Tabled as Tb
@@ -99,7 +99,7 @@ cc-bd k p o Bdo L BdL N = JoinBd.JBd (o N) (Bounded.Indexed k (CcJ.fD k o L N) (
 -- A COLD'S BOUNDARY at `N`: the row its listing at `N` stops short of,
 -- the stream's next.
 cold-bd : ∀ {A} → Timeline A → Pos → ℕ → Pos → Tag → Set
-cold-bd {A} c p N b g = g ≡ free × Σ (Ev A) λ e → Σ (InE (start p (timelineAt c p)) b e) λ x → depth x ≡ 3 + N
+cold-bd {A} c p N b g = g ≡ free × Σ (Ev A) λ e → Σ (InE (start (seat c p) (tape c)) b e) λ x → depth x ≡ 3 + N
 
 -- A MERGE'S BOUNDARIES: its outer's, and every value's lane's, subscribed
 -- under the value's row.

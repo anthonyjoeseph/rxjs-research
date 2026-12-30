@@ -43,7 +43,7 @@ open import simultaneous.InstEmit using (instEmit; value; mark; outerClose; oute
 open import Data.List.Relation.Unary.All using (lookup; _∷_)
 import Data.List.Relation.Unary.All as All
 
-open Elaborate {C = Timeline} ending using (E; IE; Routes; Input; going; fed; branch; closer; closing; marked; each; AIE; trackers; opening) renaming (past to routes-past)
+open Elaborate {C = Timeline} ending using (E; IE; Routes; Input; going; fed; branch; closer; closing; marked; each; trackers; opening) renaming (past to routes-past)
 
 -- Where a two-way merge's `of` sends each side.
 tf-true : ∀ {s q} → enter (Op.of (true ∷ false ∷ [])) s q (out true) → q ≡ s ⊕ [ ix 0 ]

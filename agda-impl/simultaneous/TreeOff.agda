@@ -28,11 +28,11 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; timelineAt; start)
+open import denotation.Events using (Timeline; start; seat; tape)
 open import denotation.EmissionSet using (out; EmissionSet; enter; At; Superseded; InE; module ExhaustOn; module Bounded;
   module Connecting; module Op)
 open import denotation.Laws.ColdInv using (cold-inv; cold-reach)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Disj; Real; W; W⁼; Hots; here; inW; step; timer; join; plain-ix; ⊑-snoc; ⊑-refl;
+open import denotation.Laws.Worlds using (_⊑_; InvAt; real-seat; Disj; Real; W; W⁼; Hots; here; inW; step; timer; join; plain-ix; ⊑-snoc; ⊑-refl;
   ⊑-inside; ⊕-identityʳ; ⊕-injˡ; nest; nest⁼; shrink; not-up)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Cut using (capprox; inv-capprox)
@@ -409,8 +409,8 @@ mutual
   tree-off′ m n (cold c) ρ uρ D p a {N} so {b} (refl , _ , xb , _) x ((l ∷ ys , refl) , _) =
     InvAt.flat (cold-inv c p (admits-at D a N)) (entered xb) (entered (proj₁ (cold-row n c ρ p x)))
     where
-      entered : ∀ {y e} → InE (start p (timelineAt c p)) y e → enter (Op.cold c) p y e
-      entered x = x , cold-reach p (timelineAt c p) (proj₁ (proj₁ a)) x
+      entered : ∀ {y e} → InE (start (seat c p) (tape c)) y e → enter (Op.cold c) p y e
+      entered x = x , cold-reach (seat c p) (tape c) (real-seat c p (proj₁ (proj₁ a))) x
   tree-off′ m n (cold c) ρ uρ D p a so {b} _ x (([] , eq) , ne) = ne (sym (trans eq (⊕-identityʳ b)))
   tree-off′ m n empty   ρ uρ D p a so () _
   tree-off′ m n (of xs) ρ uρ D p a so () _

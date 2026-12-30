@@ -44,7 +44,7 @@ open import simultaneous.TrackShows using (pos)
 open import simultaneous.TimerFirst using (module TimerFirst)
 open import simultaneous.Sends using (w-sub)
 
-open Elaborate {C = Timeline} ending using (AIE)
+open Elaborate {C = Timeline} ending using (IE)
 
 data SameIx {Ls : List Set} {X : Set} (j : X ∈ Ls) : ∀ {Y} → Y ∈ Ls → Set where
   same : SameIx j j
@@ -92,7 +92,7 @@ outside-of : ∀ (Γ′ : List Set) (R : ∀ {X} → X ∈ Γ′ → Pos → Set
 outside-of (_ ∷ Γ′) R (here _)  (there k) _            r = binder Γ′ (λ j → R (there j)) k r
 outside-of (_ ∷ Γ′) R (there i) (there k) (ℕ.s≤s lt) r = outside-of Γ′ (λ j → R (there j)) i k lt r
 
-module Climb {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
+module Climb {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs) where
   open Binds eh using (BR)
 
   module AR {X} (j : X ∈ Γ) = AnnRun (EnvHeld.bound eh j)
@@ -195,7 +195,7 @@ module Climb {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
   timer-begun : ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
               → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs y)
               → ∀ {y x} → Ann (EnvHeld.bound eh J) y (out x) → instant y ≡ cascade t e l
-              → ¬ ¬ (Σ Pos λ yf → Σ (AIE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
+              → ¬ ¬ (Σ Pos λ yf → Σ (IE X) λ af → Ann (EnvHeld.bound eh J) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) (nameOf yf))
                      × instant yf ≡ cascade t e l × (∀ {y′ e″} → Ann (EnvHeld.bound eh J) y′ e″ → Visible e″ → instant y′ ≡ cascade t e l → yf ≼ y′))
   timer-begun {X} J {t} {e} {l} w ex {y} ay iy κ =
     TF.first-begin unexempt ay iy λ (y₁ , a₁ , r₁ , op , i₁ , fst) → opens y₁ a₁ r₁ op i₁ fst
@@ -213,12 +213,12 @@ module Climb {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : D
       least : ∀ {y₁} → TF.Earliest I y₁ → ∀ {y′ e″} → Ann b y′ e″ → Visible e″ → instant y′ ≡ I → y₁ ≼ y′
       least fst a v i lt = fst a v lt i
 
-      opens : ∀ y₁ (a₁ : AIE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
+      opens : ∀ y₁ (a₁ : IE X) → Ann b y₁ (out a₁) → TF.Opens y₁ (proj₂ a₁) → instant y₁ ≡ I → TF.Earliest I y₁ → ⊥
       opens y₁ (r , _) r₁ (TF.o-begin refl) i₁ fst = κ (y₁ , _ , r₁ , refl , i₁ , least fst)
       opens y₁ (r , _) r₁ TF.o-sub          i₁ _   = plain-of eh J r₁ w-sub
 
   -- A begin row fits its instant's kind.
-  begin-fits : ∀ {Y n} (x : AIE Y) → proj₂ x ≡ just (instEmit (mark begin) n) → Fits (begins n) (out x)
+  begin-fits : ∀ {Y n} (x : IE Y) → proj₂ x ≡ just (instEmit (mark begin) n) → Fits (begins n) (out x)
   begin-fits (_ , just _) refl = f-begin
 
   -- A TIMER BINDER'S END OF ITS TIMER'S INSTANT LIES PAST ITS FIRST BEGIN

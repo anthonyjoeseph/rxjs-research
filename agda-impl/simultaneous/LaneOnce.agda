@@ -45,7 +45,7 @@ open import Data.Unit using (tt)
 import simultaneous.LaneStart as LaneStart
 open LaneStart using (laneAt)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; laneˢ; each)
+open Elaborate {C = Timeline} ending using (IE; elab; laneˢ; each)
 
 -- An `of`'s first value, at its first child.
 of-first : ∀ m {Γ X} (y : X) ys (ρ : DenEnv Γ) p → enter (ev m (of (y ∷ ys)) ρ) p (p ⊕ [ ix 0 ]) (out y)
@@ -71,7 +71,7 @@ record LaneCtx : Set₁ where
     Fr   : Pos → Set
     op   : FlatOp
     f    : A → Obs Timeline Γ B
-    ρ₄   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ
+    ρ₄   : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ Θ
     t₂   : EmissionSet (IE B)
     t₁   : EmissionSet (IE A)
     env₀ : DenEnv Θ

@@ -56,9 +56,9 @@ open import simultaneous.FlatLayer using (ofVals; module Each₂)
 open import simultaneous.HeldBack using (NoEnd; ann-last; ann-run; cut; mvh; scan-++; scan-noend; late-in; src-ann; src-ann-end; module AnnRun; module AnnVals)
 open import simultaneous.HeldReadBack using (module Back)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; annotate; joinStep; joins)
+open Elaborate {C = Timeline} ending using (IE; Routes; annotate; joinStep; joins)
 
-module Show {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
+module Show {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
   open Back b p ng using (A; D; z; Sc; IA; LA; fuD; module SO; module O; lr; rl-lane; flat-snoc)
 
   -- The hot's rows lie past the subscribe.
@@ -183,7 +183,7 @@ module Show {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
               mA⁺ = subst (Met A) (trans (cong (_++ [ (c , end) ]) (++-assoc ra₁ ra₂ [ xm ])) (++-assoc ra₁ (ra₂ ++ [ xm ]) [ (c , end) ]))
                       (run-++ mA (subst (λ c′ → Run A c′ ((c , end) ∷ [])) (sym (cursor-snoc nothing (ra₁ ++ ra₂))) endrow))
 
-              one : ∀ {q′} → p ≺ q′ → ∀ {y e′} {x : Ev (AIE X)} → (y , e′) ∈ [ (q′ , x) ] → p ≺ y
+              one : ∀ {q′} → p ≺ q′ → ∀ {y e′} {x : Ev (IE X)} → (y , e′) ∈ [ (q′ , x) ] → p ≺ y
               one pq (here refl) = pq
               one pq (there ())
 
@@ -239,12 +239,12 @@ module Show {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       sc = ScanLayer.toSc joinStep z D p fuD (Scan.sstep dr)
 
 -- Back to the binder's reader.
-to-rd : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p) {y e} → Back.O.E b p ng y e → enter (RD d) p y e
+to-rd : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p) {y e} → Back.O.E b p ng y e → enter (RD d) p y e
 to-rd b p ng {y} {e} r = subst (λ D′ → enter (RD D′) p y e) (sym (Bound.is b)) r
 
 -- A SILENT SOURCE ROW IS ANNOTATED SILENT below itself: the hot's, the
 -- closed body's, the connect's, scanned.
-module AnnSilent {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnSilent {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open AnnRun b using (a₁; eqA)
   module V = AnnVals b
   module AC = AnnConn b
@@ -283,7 +283,7 @@ module AnnSilent {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
 -- A SILENT SOURCE ROW PAST THE SUBSCRIBE is read, where the reader has few
 -- rows below it: annotated silent below itself, the merge's step there.
-read-silent : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p)
+read-silent : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p (ng : Nl.¬ Gap b p)
             → ∀ {k e} → p ≺ k → Src b k e → Silent e → Few (Src b) k → (∀ {c} → Src b c end → k ≼ c)
             → (∀ {y} → Rl y k → Few (enter (RD d) p) y)
             → Σ Path λ zs → Σ (Ev (IE X)) λ e′ → enter (RD d) p (k ⊕ zs) e′
@@ -321,7 +321,7 @@ read-silent {X} {d} b p ng {k} {e} pk sk sl fk lv fr =
     pr : ∀ {c} → Ann b c end → w ≼ c
     pr ce = via (conn-end b (proj₁ (proj₂ (proj₂ (AnnVals.cn-end b ce)))))
 
-read-shows : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p
+read-shows : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p
            → ∀ {q e₀ k e} → enter (RD d) p q e₀ → q ≺ k → Src b k e → Few (Src b) k → (∀ {c} → Src b c end → k ≼ c)
            → (Silent e → ∀ {y} → Rl y k → Few (enter (RD d) p) y)
            → Nl.¬ Nl.¬ (Σ Path λ zs → Σ (Ev (IE X)) λ e′ → enter (RD d) p (k ⊕ zs) e′ × (Visible e → Visible e′))

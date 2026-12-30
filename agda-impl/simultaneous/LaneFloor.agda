@@ -46,8 +46,7 @@ open import simultaneous.FlatLanes using (Tg; ∧-l; ∧-t; bump-at; bump-sp)
 open import quickcheck.Tabled.Exact.Base using (≟-true)
 open import simultaneous.LaneEpoch using (cancelʳ; set; set-self; set-other; sumK; sum-zero; sum-set; begin-count; module Lanes)
 
-open Elaborate {C = Timeline} ending using (IE; Routes; count; Input; react; onMark; ended; begun; entered;
-  stopped; overed; cut; arrive; burstOver; left; unpark; anyHolds; bump; anew; setAt)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; Input; react; onMark; ended; begun; entered; stopped; overed; cut; burstOver; left; anyHolds; bump; anew; setAt)
 
 ------------------------------------------------------------------------
 -- Arithmetic

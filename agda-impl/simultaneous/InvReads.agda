@@ -37,7 +37,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.WorldInst using (w-map; w-map⁼)
 
 open Elaborate {C = Timeline} ending
-  using (IE; AIE; elab; srcLane; laneSrc; laneˢ; blockˢ; concatˢ; closer; piece; framed; render; branch; own; fed; combined;
+  using (IE; elab; srcLane; laneSrc; laneˢ; blockˢ; concatˢ; closer; piece; framed; render; branch; own; fed; combined;
   watch; trackers; drops; annotate)
 
 ------------------------------------------------------------------------
@@ -194,23 +194,23 @@ private
   combined-r : ∀ {n Δ A B} {U : Vars Δ} op {tk} → Reads n (extᵛ (extᵛ (extᵛ U))) tk → Reads n (extᵛ (extᵛ (extᵛ U))) (combined {Δ} {A} {B} op tk)
   combined-r op rtk = (tt , λ { true → rtk ; false → concat-r (tt , λ b → branch-r b) tt }) , λ _ → tt
 
-  ext-h : ∀ {A Γ Δ} {U : Vars Δ} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ AIE i)))
-        → ∀ {X} (i : X ∈ A ∷ Γ) → extᵛ U (ext ρ (∈-map⁺ AIE i))
+  ext-h : ∀ {A Γ Δ} {U : Vars Δ} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ IE i)))
+        → ∀ {X} (i : X ∈ A ∷ Γ) → extᵛ U (ext ρ (∈-map⁺ IE i))
   ext-h ρ h (here refl) = tt
   ext-h ρ h (there i)   = h i
 
 -- The watch reads the binders it is handed.
-trackers-r : ∀ {n Δ} {U : Vars Δ} Γ i (r : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ AIE j)))
+trackers-r : ∀ {n Δ} {U : Vars Δ} Γ i (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ IE j)))
            → Reads n U (trackers Γ i r)
 trackers-r []      i r h = tt
 trackers-r (X ∷ Γ) i r h = merge-r (h (here refl)) (trackers-r Γ (suc i) (λ j → r (there j)) (λ j → h (there j)))
 
-drops-r : ∀ {n Δ} {U : Vars Δ} Γ i (r : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ AIE j)))
+drops-r : ∀ {n Δ} {U : Vars Δ} Γ i (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ IE j)))
         → Reads n U (drops Γ i r)
 drops-r []      i r h = tt
 drops-r (X ∷ Γ) i r h = merge-r (concat-r (h (here refl) , λ _ → tt) tt) (drops-r Γ (suc i) (λ j → r (there j)) (λ j → h (there j)))
 
-watch-r : ∀ {n Δ} {U : Vars Δ} Γ (r : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ AIE j)))
+watch-r : ∀ {n Δ} {U : Vars Δ} Γ (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → (∀ {X} (j : X ∈ Γ) → U (r (∈-map⁺ IE j)))
         → Reads n U (watch Γ r)
 watch-r Γ r h = merge-r (trackers-r Γ 0 r h) (drops-r Γ 0 r h)
 
@@ -224,8 +224,8 @@ ann-reads : ∀ {n Γ X} {U : Vars Γ} {s : Obs Timeline Γ (IE X)} → Reads n 
 ann-reads r = r , concat-r tt tt
 
 mutual
-  elab-reads : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (U : Vars Δ)
-             → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ AIE i))) → Reads n U (elab ρ o)
+  elab-reads : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (o : Obs Timeline Γ A) (U : Vars Δ)
+             → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ IE i))) → Reads n U (elab ρ o)
   elab-reads n       ρ (cold c)          U h = merge-r (concat-r tt tt) tt , render-r
   elab-reads n       ρ empty             U h = tt
   elab-reads n       ρ (of xs)           U h = tt
@@ -246,14 +246,14 @@ mutual
   elab-reads (suc n) ρ (defer l)         U h = elab-reads n ρ (Later.force l) U h
 
   -- A flatMap's outer: the trigger's lane, or the elaborated outer.
-  src-reads : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (U : Vars Δ)
-            → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ AIE i))) → ∀ c → Reads n (extᵛ U) (srcLane ρ s c)
+  src-reads : ∀ n {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (U : Vars Δ)
+            → (∀ {X} (i : X ∈ Γ) → U (ρ (∈-map⁺ IE i))) → ∀ c → Reads n (extᵛ U) (srcLane ρ s c)
   src-reads n ρ s U h true  = tt , λ _ → tt
   src-reads n ρ s U h false = elab-reads n (λ i → there (ρ i)) s (extᵛ U) h
 
   -- A lane's part: its block, the elaborated lane, or nothing.
-  lsrc-reads : ∀ n {Γ Θ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ A) (U : Vars Θ)
-             → (∀ {X} (i : X ∈ Γ) → extᵛ U (ρ (∈-map⁺ AIE i))) → ∀ k c → Reads n (extᵛ U) (laneSrc ρ o k c)
+  lsrc-reads : ∀ n {Γ Θ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ A) (U : Vars Θ)
+             → (∀ {X} (i : X ∈ Γ) → extᵛ U (ρ (∈-map⁺ IE i))) → ∀ k c → Reads n (extᵛ U) (laneSrc ρ o k c)
   lsrc-reads n ρ o U h k         true  = tt , λ _ → tt
   lsrc-reads n ρ o U h lanePart  false = elab-reads n ρ o (extᵛ U) h
   lsrc-reads n ρ o U h burstPart false = tt

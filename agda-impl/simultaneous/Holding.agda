@@ -63,7 +63,7 @@ open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; scan-met
 open import simultaneous.Batcher using (released; after; released-++; stamped-prefix; stamped-++; grouped-run; pending-one;
   closed-snoc)
 
-open Elaborate {C = Timeline} ending using (IE; elaborate; Step; bstep; bstart; pending; pendingOf; asEmits; mark-step; Routes; count)
+open Elaborate {C = Timeline} ending using (IE; elaborate; Step; bstep; bstart; pending; asEmits; mark-step; count)
 open import Data.Nat using (_+_; _<_)
 open import Data.Nat.Properties using (m≤m+n; m≤n+m; <-irrefl)
 open import denotation.Position using (Instant; cascade; last; _≟ⁱ_; lt; isLt; lexi)

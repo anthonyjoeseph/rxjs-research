@@ -25,7 +25,7 @@ open import denotation.Laws.Reads using (row-is)
 open import simultaneous.LaneEndSched using (pairs-is)
 open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} ending using (AIE; concatˢ; each; past; trackers; drops; watch)
+open Elaborate {C = Timeline} ending using (concatˢ; each; past; trackers; drops; watch)
 
 NoPin : ∀ {X : Set} → Den X → Set
 NoPin d = ∀ q {k r} → enter d q k (pin r) → ⊥
@@ -77,7 +77,7 @@ module _ {Δ} K n (ρ : DenEnv Δ) (hot-at : ∀ {X} (i : X ∈ Δ) → NoPin (l
     empty-c : ∀ {X} → NoPin (capprox K n (Tree.empty {A = X}) ρ)
     empty-c q y = empty-np q (row-is (capprox-is K n Tree.empty ρ) y)
 
-  trackers-np : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → NoPin (capprox K n (trackers Γ i ρι) ρ)
+  trackers-np : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → NoPin (capprox K n (trackers Γ i ρι) ρ)
   trackers-np []      i ρι = empty-c
   trackers-np (X ∷ Γ) i ρι = two-np _ _ told (trackers-np Γ (suc i) (λ j → ρι (there j)))
     where
@@ -86,7 +86,7 @@ module _ {Δ} K n (ρ : DenEnv Δ) (hot-at : ∀ {X} (i : X ∈ Δ) → NoPin (l
         (λ q z → hot-at (ρι (here refl)) q (row-is (capprox-is K n (Tree.connected (ρι (here refl))) ρ) z))
         q (row-is (capprox-is K n (Tree.map (λ a → i , past a) (Tree.connected (ρι (here refl)))) ρ) y)
 
-  drops-np : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → NoPin (capprox K n (drops Γ i ρι) ρ)
+  drops-np : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → NoPin (capprox K n (drops Γ i ρι) ρ)
   drops-np []      i ρι = empty-c
   drops-np (X ∷ Γ) i ρι = two-np _ _ (concat-np _ _ held (of-c _)) (drops-np Γ (suc i) (λ j → ρι (there j)))
     where
@@ -94,5 +94,5 @@ module _ {Δ} K n (ρ : DenEnv Δ) (hot-at : ∀ {X} (i : X ∈ Δ) → NoPin (l
       held q y = merge-np (λ _ → Op.of []) (lookup ρ (ρι (here refl))) (λ _ → of-np []) (hot-at (ρι (here refl))) q
         (row-is (listed-cut K n (mergeᶠ nothing) (λ _ → []) (ρι (here refl)) ρ) y)
 
-  watch-np : ∀ Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → NoPin (capprox K n (watch Γ ρι) ρ)
+  watch-np : ∀ Γ (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → NoPin (capprox K n (watch Γ ρι) ρ)
   watch-np Γ ρι = two-np _ _ (trackers-np Γ 0 ρι) (drops-np Γ 0 ρι)

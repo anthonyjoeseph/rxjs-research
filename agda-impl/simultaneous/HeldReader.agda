@@ -158,7 +158,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.Bool using (if_then_else_)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; reader; annotate; annStep; joinStep; concatˢ; elab; undone)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; reader; annotate; annStep; joinStep; concatˢ; elab; undone)
 
 -- A position past one below a row is past the row.
 below-≺ : ∀ y xs {w} → (y ⊕ xs) ≺ w → y ≺ w
@@ -179,7 +179,7 @@ run-head ((((_ , _) , fk) , _ , lst) ∷ _) = fk , lst
 -- row.  Its scan and map keep their source's positions; the connect's
 -- subject rows lie under the source's, its body's under the concat's
 -- outer, or under the hot reading of the source and that reading's ends.
-module AnnUnder {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnUnder {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   module A = AnnConn b
 
   rl0 : ∀ {k} → Rl k k
@@ -222,7 +222,7 @@ module AnnUnder {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   cn-u : ∀ {k e} → Cn b k e → Under b k
   cn-u {k} {e} x = cc-u (subst (λ D′ → enter D′ A.a₁ k e) (ev-cn (Bound.m b) (Bound.src b) (Bound.env b)) x)
 
-  Sa : Den (Routes × AIE X)
+  Sa : Den (Routes × IE X)
   Sa = Op.scan annStep z₀ (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b))
 
   sc-u : ∀ {k e} → enter Sa A.a₁ k e → Under b k
@@ -238,13 +238,13 @@ module AnnUnder {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ann-u {y} {e} aq with MA.unmap (subst (λ D′ → enter D′ A.a₁ y e) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) aq)
   ... | _ , s , _ = sc-u s
 
-ann-under : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Under b y
+ann-under : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y e} → Ann b y e → Under b y
 ann-under b = AnnUnder.ann-u b
 
 -- A READER SHOWS NO PIN: its scan's pins are the hot's, and a hot joined
 -- shows none; its lanes are `of`s.
-module NoPin {X} (A : EmissionSet (AIE X)) (p : Pos) where
-  D : Den (AIE X)
+module NoPin {X} (A : EmissionSet (IE X)) (p : Pos) where
+  D : Den (IE X)
   D = hot (Proper A)
 
   Sc : Den (JS X)
@@ -282,8 +282,8 @@ hots-one env j {c} h with lookup env j in eq
 ... | coldAt _ = ⊥-elim h
 
 -- A silent row of a reader of a hot whose rows lie under the source.
-module Quiet {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (t : EmissionSet (AIE X)) (u : ∀ {y e} → t y e → Under b y) (p : Pos) where
-  D : Den (AIE X)
+module Quiet {X} {d : Den (IE X)} {cs} (b : Bound d cs) (t : EmissionSet (IE X)) (u : ∀ {y e} → t y e → Under b y) (p : Pos) where
+  D : Den (IE X)
   D = hot (Proper t)
 
   hot-q : ∀ {k e′} → enter D p k e′ → Nl.¬ Visible e′ → Under b k
@@ -343,7 +343,7 @@ module Quiet {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (t : EmissionSet (AIE X
 
 -- A SILENT ROW OF THE READER lies under a source row, or under the
 -- annotation's connect body: the hot shows the body's own steps.
-read-quiet : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y e} → enter (RD d) p y e → Nl.¬ Visible e → Under b y
+read-quiet : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y e} → enter (RD d) p y e → Nl.¬ Visible e → Under b y
 read-quiet {X} b p {y} {e} r nv = Quiet.quiet b (Ann b) (ann-under b) p (subst (λ D′ → enter (RD D′) p y e) (Bound.is b) r) nv
 
 
@@ -368,7 +368,7 @@ sub-exI f (atI s)   = ∈-exI (f (here refl)) s
 sub-exI f (pastI e) = sub-exI (λ i → f (there i)) e
 
 -- A binder's exempt instants are its scope's.
-bex-cs : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y} → ExI (BEx b) y → ExI cs y
+bex-cs : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y} → ExI (BEx b) y → ExI cs y
 bex-cs b = sub-exI (λ i → Bound.under b i)
 
 -- Two runs a row apart move their cursors alike, onto a row met.
@@ -391,7 +391,7 @@ cur-run js pre {y} {e} {rs} {(y′ , e′) ∷ rsᵗ′} ((r , _) ∷ᵃ ra) wit
 rl-root : ∀ {y′ y} → Rl y′ y → rootOf y′ ≡ rootOf y
 rl-root {y = y} (zs , refl) = rootOf-ext y zs
 
-module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) (ep : Early p) (okr : Ok (Hots (d ∷ᵉ []ᵉ)) p) where
+module Reader {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) (ep : Early p) (okr : Ok (Hots (d ∷ᵉ []ᵉ)) p) where
 
   open SrcLaws b using (HS; IS; past; few-vis; live; shS)
 
@@ -810,12 +810,12 @@ module Reader {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ 
 -- reader's join on a binder's annotated row past its subscription.  That
 -- row lies outside every gap, and the join is in the reader's world, so
 -- a gap below it would hang its `nothing`, a hot row, in the world.
-module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
+module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
                   {A} (i : A ∈ Γ) {p} (ok : Ok (Hots env) p) (fr : Fresh eh p) where
 
   b = EnvHeld.bound eh i
 
-  vis : ∀ {X} {e : Ev (AIE X)} → AShown e → Visible e
+  vis : ∀ {X} {e : Ev (IE X)} → AShown e → Visible e
   vis a-value = tt
   vis a-end   = tt
 
@@ -825,7 +825,7 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
       IB = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
   hy : ∀ {q e} → Ann b q e → AShown e → Hots env q
-  hy a sh = hots-at env (ρ (∈-map⁺ AIE i)) (Bound.is b) (pr a sh)
+  hy a sh = hots-at env (ρ (∈-map⁺ IE i)) (Bound.is b) (pr a sh)
 
   joined : ∀ {q₁ e} → Ann b q₁ e → AShown e → p ≺ q₁ → ∀ ws → Fresh eh ((q₁ ⊕ [ sub p ]) ⊕ ws)
   joined {q₁} a sh pq ws = apart-all (λ j → off j) , (λ {c} ci → ≺-trans {c} {p} {(q₁ ⊕ [ sub p ]) ⊕ ws} (proj₁ (proj₂ fr) ci) (≺-trans {p} {q₁} {(q₁ ⊕ [ sub p ]) ⊕ ws} pq lt))
@@ -869,12 +869,12 @@ module ReadPlaced {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {en
   read-fin (inj₁ (c , ce , pc , refl)) = subst (Fresh eh) (⊕-identityʳ (c ⊕ [ sub p ])) (joined ce a-end pc [])
   read-fin (inj₂ refl)                 = Adm.bare (fresh-adm eh) fr (λ ())
 
-  placed : ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Rt.Shown e → Fresh eh y
+  placed : ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ IE i)))) p y e → Rt.Shown e → Fresh eh y
   placed x Rt.s-value = read-val (read-at b p x)
   placed x Rt.s-done  = ⊥-elim (read-done (read-at b p x))
   placed x Rt.s-end   = read-fin (read-end-at b p x)
 
-placed-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+placed-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                  → (eh : EnvHeld ρ env cs) → PlacedD (Hots env) (Fresh eh) (ev m (elab ρ (connected i)) env)
 placed-connected nothing  ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh
 placed-connected (just n) ρ i env cs g eh p ok fr ep x sh = ReadPlaced.placed eh i ok fr x sh

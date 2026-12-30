@@ -35,8 +35,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (tt)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; elab; srcLane; annotate; each; coldˢ; mapIE; scanIE; passes)
 open import simultaneous.HeldComb using (ev)
 open import denotation.Laws.Worlds using (⊑-inside)
 import Relation.Nullary as Nl
@@ -91,14 +90,14 @@ open import Data.List.Properties using (++-assoc)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 
 -- A connect's annotated source, read at its own subscription.
-AnnAt : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → Pos → EmissionSet (AIE A)
+AnnAt : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → Pos → EmissionSet (IE A)
 AnnAt m ρ s env p = enter (ev m (annotate (elab ρ s)) env) (p ⊕ [ ix 1 ])
 
 -- A BINDER'S OWN ROWS LIE OUTSIDE ITS LAST GAP.  The gap's lane is the
 -- one its source's end opens, its nothing the annotation's only one: a
 -- value lies under a source row, which neither leads the source's end nor
 -- lies under it, and the end lies past the gap's lane.
-own-apart : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) → ∀ {y e} → Ann b y e → AShown e → Nl.¬ Gap b y
+own-apart : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) → ∀ {y e} → Ann b y e → AShown e → Nl.¬ Gap b y
 own-apart b {y} a sh (c , r , an , h , nl) with ann-row b an
 ... | pre , we , _ , run , _ , _ , ann-none = src-ann-end b swe λ (_ , am′ , ae′) → go a sh (gl am′) ae′
   where
@@ -134,7 +133,7 @@ own-apart b {y} a sh (c , r , an , h , nl) with ann-row b an
 
 -- AN OLDER BINDER'S ROWS ARE HOT, AND NONE IN THE NEW BINDER'S WORLD:
 -- a value or end is a hot row, and a gap's lane lies in the world of `p`.
-apart-old : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
+apart-old : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs → GoodEnv env
           → (eh : EnvHeld ρ env cs) → ∀ p → Ok (Hots env) p
           → ∀ {Y} (j : Y ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → AShown e → Nl.¬ GapIn (AnnAt m ρ s env p) y
 apart-old m ρ s env cs g eh p ok j {y} a sh (c , r , a′ , h , _) = proj₂ ok hy lane (⊑-inside h)
@@ -142,11 +141,11 @@ apart-old m ρ s env cs g eh p ok j {y} a sh (c , r , a′ , h , _) = proj₂ ok
     b  = EnvHeld.bound eh j
     IB = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
     IA = inv-ev m (annotate (elab ρ s)) env g (p ⊕ [ ix 1 ]) (ok-step p ok)
-    vis : ∀ {X} {e : Ev (AIE X)} → AShown e → Visible e
+    vis : ∀ {X} {e : Ev (IE X)} → AShown e → Visible e
     vis a-value = tt
     vis a-end   = tt
     hy : Hots env y
-    hy = hots-at env (ρ (∈-map⁺ AIE j)) (Bound.is b) (a , λ ce cq → pinby-vis (vis sh) (InvAt.quiet IB ce a cq))
+    hy = hots-at env (ρ (∈-map⁺ IE j)) (Bound.is b) (a , λ ce cq → pinby-vis (vis sh) (InvAt.quiet IB ce a cq))
     lane : W (Hots env) p (c ⊕ [ ix 1 ])
     lane with w-up plain-ix (inW (InvAt.world IA a′))
     ... | inj₂ v = shrink⁼ v
@@ -156,7 +155,7 @@ apart-old m ρ s env cs g eh p ok j {y} a sh (c , r , a′ , h , _) = proj₂ ok
 -- THE BODY IS SUBSCRIBED OUTSIDE ITS SOURCE'S GAPS: a gap's lane descends
 -- from the source's subscription at `p ⊕ [ ix 1 ]`, and nothing that does
 -- leads `p ⊕ [ ix 0 ]`, reachable before it.
-body-fresh : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → GoodEnv env
+body-fresh : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) → GoodEnv env
            → ∀ p → Ok (Hots env) p → Nl.¬ GapIn (AnnAt m ρ s env p) (p ⊕ [ ix 0 ])
 body-fresh m ρ s env g p ok (c , r , a , h , _) =
   anc-lead (lane (world-anc (InvAt.world IA a))) h (real-snoc p plain-ix (proj₁ ok)) (ticks p 0)
@@ -176,7 +175,7 @@ ann-der ann-none = d-end tt
 
 -- A BINDER'S SILENT ROW IS A ROW OF ITS CONNECT: its body's, or the slot
 -- the connect echoes or pins a source row at.
-module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module SilentRows {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open Bound b using (m; src; env; good; at; ok)
   open AnnConn b using (module CT; module HR; module MR; to; P₀; r₁; a₁)
 
@@ -241,15 +240,15 @@ module SilentRows {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 
 -- A binder's opened end is opened under more subscriptions, and fewer:
 -- `widen` keeps the annotated source.
-open-wide : ∀ {X} {d : Den (AIE X)} {c cs} {b : Bound d cs} {yE} → Opened b yE → Opened (widen {c = c} b) yE
+open-wide : ∀ {X} {d : Den (IE X)} {c cs} {b : Bound d cs} {yE} → Opened b yE → Opened (widen {c = c} b) yE
 open-wide o = record { ann = Opened.ann o ; vis = Opened.vis o ; yf = Opened.yf o ; first = Opened.first o ; before = Opened.before o ; same = Opened.same o }
 
-open-narrow : ∀ {X} {d : Den (AIE X)} {c cs} {b : Bound d cs} {yE} → Opened (widen {c = c} b) yE → Opened b yE
+open-narrow : ∀ {X} {d : Den (IE X)} {c cs} {b : Bound d cs} {yE} → Opened (widen {c = c} b) yE → Opened b yE
 open-narrow o = record { ann = Opened.ann o ; vis = Opened.vis o ; yf = Opened.yf o ; first = Opened.first o ; before = Opened.before o ; same = Opened.same o }
 
 -- A BINDER'S SILENT ROW LIES PAST THE READING OF EVERY SOURCE ROW at or
 -- before it, or past that row's silent slot.
-silent-above : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
+silent-above : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {h e} → Proper (Ann b) h e → Silent e → SrcAbove b h
 silent-above b = SilentRows.above b
 
 -- A row a lane leaves on is one a route carries.

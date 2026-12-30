@@ -61,7 +61,7 @@ open import simultaneous.HeldBurst using (module CombBurst)
 open import Data.List.Relation.Unary.Any using (Any) renaming (map to any-map)
 open import simultaneous.InstEmit using (value)
 
-open Elaborate {C = Timeline} ending using (AIE; Input; Out; react; going; fed)
+open Elaborate {C = Timeline} ending using (Input; Out; react; going; fed)
 
 -- A RUN OF THE SOURCE WITH NO END LAYS OUT THE REST from where it stands.
 outRows-++ : ∀ {B} op (o : Out B) rx zs → (∀ {c} → (c , end) ∈ rx → ⊥)

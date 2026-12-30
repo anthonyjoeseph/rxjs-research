@@ -102,16 +102,16 @@ open import denotation.Laws.Worlds using (W⁼)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊕-injʳ; same-sub)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; elab; annotate; holds)
+open Elaborate {C = Timeline} ending using (IE; elab; annotate; holds)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
-module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
+module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
                  {A} (i : A ∈ Γ) {p} (fr : Fresh eh p) where
   open Binds eh using (BR)
 
   b = EnvHeld.bound eh i
   ng = apart-at (proj₁ fr) i
-  T′ = enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p
+  T′ = enter (RD (lookup env (ρ (∈-map⁺ IE i)))) p
   IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
   ext : ∀ {q y} → q ⊑ y → ExI cs q → ExI cs y
@@ -255,7 +255,7 @@ module ReadBegun {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env
   ... | q₁ , r , me , aq , pq , yq , inj₁ refl = from aq pq yq x nx J wt aE iy iE κ
   ... | q₁ , r , me , aq , pq , yq , inj₂ (refl , jn) = joined aq pq yq jn (λ e → nx (atI (root-inst {y} {p} e)))
 
-first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+first-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → FirstD eh (ev m (elab ρ (connected i)) env)
 first-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
@@ -263,12 +263,12 @@ first-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.first eh i fr
 -- A READ OF A BINDER SENDS ROWS OF EVERY SORT ITS BINDERS SEND: it shows
 -- the binder's own rows, each a sort's when the binder's annotated row
 -- is, under the binder's rows.
-read-sends : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
+read-sends : ∀ {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) {cs} (eh : EnvHeld ρ env cs) (S : Sort) p
            → Ok (Hots env) p
            → (∀ {X} (j : X ∈ Γ) {y e} → Ann (EnvHeld.bound eh j) y e → Sort.Fit S y (ashape e))
            → (∀ {y} s → NoWrap s → OwnRow (Binders Γ (λ j → Rows (EnvHeld.bound eh j))) p y → Sort.Fit S y s)
            → (∀ {w y} → (∀ {h} → Binders Γ (λ j → Rows (EnvHeld.bound eh j)) h → w ⊑ h → h ⊑ y → h ⊑ w) → Sort.Clear S w y)
-           → ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Sort.Fit S y (shape e)
+           → ∀ {y e} → enter (RD (lookup env (ρ (∈-map⁺ IE i)))) p y e → Sort.Fit S y (shape e)
 read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
   where
     b = EnvHeld.bound eh i
@@ -308,7 +308,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
     der aq yq (inj₁ refl)          = d-same
     der aq yq (inj₂ (refl , _))    = joined _ aq yq
 
-    row : ∀ e → enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p y e → Sort.Fit S y (shape e)
+    row : ∀ e → enter (RD (lookup env (ρ (∈-map⁺ IE i)))) p y e → Sort.Fit S y (shape e)
     row skip    _ = Sort.fit-skip S
     row (pin _) _ = Sort.fit-pin S
     row (out x) r′ with read-at b p r′
@@ -318,7 +318,7 @@ read-sends {Γ} ρ i env eh S p ok bo own cl {y} {e} r = row e r
     ... | inj₁ (c , ce , pc , refl) = Sort.down S (clear (ann-hot-end eh i ce) pc (⊑-refl _)) (bo i ce) (⊑-snoc⁺ c)
     ... | inj₂ refl                 = own sh-end tt (inj₁ (step here plain-last))
 
-sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
+sends-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) (env : DenEnv Δ) cs → GoodEnv env
                 → (eh : EnvHeld ρ env cs) → SendsD eh (ev m (elab ρ (connected i)) env)
 sends-connected nothing  ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
 sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh S p ok
@@ -328,12 +328,12 @@ sends-connected (just n) ρ i env cs g eh S p ok fr ep = read-sends ρ i env eh 
 -- own binder's end: a binder's row lies under no join of the reader's
 -- world, two binders' rows never meet, and its lone end lies under no
 -- join of its world either.
-module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
+module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env : DenEnv Δ} {cs} (eh : EnvHeld ρ env cs)
                {A} (i : A ∈ Γ) {p} (ok : Ok (Hots env) p) (fr : Fresh eh p) (ep : Early p) where
   open Binds eh using (BR; BH)
 
   b = EnvHeld.bound eh i
-  T′ = enter (RD (lookup env (ρ (∈-map⁺ AIE i)))) p
+  T′ = enter (RD (lookup env (ρ (∈-map⁺ IE i)))) p
   IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
   -- Two binders' rows at one position are one binder's: the outer's row
@@ -406,7 +406,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
   own-end same {c} ce pc refl refl refl ry nx κ =
     read-own ce pc (trans (sym (rootOf-ext c [ sub p ])) ry) (nx-cov b p ng ce nx) λ (yb , xb , yby , ybc , iq) →
       κ (yb , xb , yby , inj₁ ybc , λ rs₁ rs₂ mt zc bi →
-           Reader.keeps-read b p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)
+           Reader.keeps-read b p (apart-at (proj₁ fr) i) ep (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok)
              rs₁ rs₂ mt lv-end zc bi (trans (rootOf-ext c [ sub p ]) (sym iq)) nx)
 
   hot-of : ∀ {c e₀} → Ann b c e₀ → Visible e₀ → Hots env c
@@ -471,7 +471,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
         → ∀ {r} → Ann b (ys ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
         → Begins eh p T′ y e h
   shown {h} {c} ac hc {y} {e} hz lv ty {w} {e₁} {ys} wc sw l₁ sy ysw bh pa ks aa =
-    Wv ya , xb , ay , [ (λ ysh → inj₁ (ah ysh)) , (λ (x , bx , xy) → inj₂ (x , bx , ⊑-trans {x} {ys} {Wv ya} xy ysa)) ]′ bh , Reader.keep-read b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) sw sy ks wy lv (Rl-trans (wv ya) ([ sub (AnnConn.sb b) ] , refl))
+    Wv ya , xb , ay , [ (λ ysh → inj₁ (ah ysh)) , (λ (x , bx , xy) → inj₂ (x , bx , ⊑-trans {x} {ys} {Wv ya} xy ysa)) ]′ bh , Reader.keep-read b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok) sw sy ks wy lv (Rl-trans (wv ya) ([ sub (AnnConn.sb b) ] , refl))
     where
       ya : Pos
       ya = ys ⊕ [ sub (AnnConn.sb b) ]
@@ -525,7 +525,7 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
            { (Nl.yes pa) → κ (shown ac hc hz lv ty wc sw l₁ sy ysw ysh pa ks aa)
            ; (Nl.no ap) → late wc sw l₁ sy ysw ks aa ap }
     where
-      okb = ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok
+      okb = ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok
 
       late : ∀ {w e₁ ys} → w ⊑ c → Src b w e₁ → Leaves e₁ → Src b ys (out (instEmit (mark begin) (nameOf w))) → ys ≺ w
            → KeptTo (Src b) ys w e₁ → ∀ {r} → Ann b (ys ⊕ [ sub (AnnConn.sb b) ]) (out (r , just (instEmit (mark begin) (nameOf w))))
@@ -581,8 +581,8 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
       yw = Rl-trans ([ sub p ] , refl) (zs , eq)
 
       kb : ∀ {yb} → T′ yb (out (instEmit (mark begin) (nameOf (c ⊕ [ sub p ])))) → KeptTo T′ yb (c ⊕ [ sub p ]) end
-      kb tb = Reader.keep-late b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) sw sy ks np yw lv-end
-                (trans (sym (nameOf-rl yw)) (Reader.named b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok) tb))
+      kb tb = Reader.keep-late b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok) sw sy ks np yw lv-end
+                (trans (sym (nameOf-rl yw)) (Reader.named b p ng ep (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok) tb))
 
   kept-end : ∀ {Z} (k : Z ∈ Γ) → SameIx i k → ∀ {c} → Ann b c end → p ≺ c → rootOf c ≡ rootOf p → T′ (c ⊕ [ sub p ]) end
            → (∀ {w} → w ⊑ c → Src (EnvHeld.bound eh k) w end
@@ -659,30 +659,30 @@ module ReadOwn {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env :
                         , (λ eq → held hr aq tt pq (⊕-injˡ g q₁ eq) (same-sub eq) hz ry (lv-out sx) ty′)
                         ]′ (⊑-snoc q₁ hq)
 
-own-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+own-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ)
               → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnD eh (ev m (elab ρ (connected i)) env)
 own-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
 own-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own eh i ok fr ep
 
-unlisted-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+unlisted-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ)
                    → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → UnlistedD eh (ev m (elab ρ (connected i)) env)
 unlisted-connected nothing  ρ i env cs g eh p ok fr ep = ReadBegun.unlisted eh i fr
 unlisted-connected (just n) ρ i env cs g eh p ok fr ep = ReadBegun.unlisted eh i fr
 
-own-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ)
+own-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ)
                    → ∀ (env : DenEnv Δ) cs → GoodEnv env → (eh : EnvHeld ρ env cs) → OwnHD eh (ev m (elab ρ (connected i)) env)
 own-held-connected nothing  ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
 own-held-connected (just n) ρ i env cs g eh p ok fr ep = ReadOwn.own-h eh i ok fr ep
 
-held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
+held-connected : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (i : A ∈ Γ) → IH m ρ (connected i)
 held-connected nothing  ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok)) (placed-connected nothing ρ i) (first-connected nothing ρ i)
                                  (sends-connected nothing ρ i)
                                  (own-connected nothing ρ i)
                                  (own-held-connected nothing ρ i)
                                  (unlisted-connected nothing ρ i)
 held-connected (just n) ρ i = ih (λ env cs g eh p ok fr ep → Reader.held (EnvHeld.bound eh i) p (apart-at (proj₁ fr) i) ep
-                                 (ok-mono (hots-one env (ρ (∈-map⁺ AIE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)
+                                 (ok-mono (hots-one env (ρ (∈-map⁺ IE i))) ok)) (placed-connected (just n) ρ i) (first-connected (just n) ρ i)
                                  (sends-connected (just n) ρ i)
                                  (own-connected (just n) ρ i)
                                  (own-held-connected (just n) ρ i)

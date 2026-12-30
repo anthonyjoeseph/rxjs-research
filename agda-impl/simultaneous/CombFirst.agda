@@ -73,7 +73,7 @@ open import simultaneous.ReaderMoves using (reader-moves; off-world; sub-up; sub
 open import simultaneous.WorldInst using (w-map⁼)
 open import denotation.Laws.BoundedInv using (end-uniq)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; undone; count; each; laneˢ)
+open Elaborate {C = Timeline} ending using (IE; elab; undone; count; each; laneˢ)
 
 -- An empty source's one row ends it where it is subscribed.
 empty-row : ∀ m {Δ} (env : DenEnv Δ) q {h e} → enter (ev m (empty {A = ⊤}) env) q h e → h ≡ q ⊕ [ last ]
@@ -126,7 +126,7 @@ module CombFirst (Φ : FlatCtx) where
   open CombLanes Φ using (RO; module RV; sub-at; ro-row; done-ends; fL)
   open LaneRoutes Φ using (lane-end-done)
 
-  ρ₄ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
+  ρ₄ : ∀ {X} → X ∈ L.map IE Γ → X ∈ ⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ
   ρ₄ i = there (there (there (there (ρ i))))
 
   private

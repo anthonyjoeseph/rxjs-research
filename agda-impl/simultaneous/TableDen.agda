@@ -42,7 +42,7 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; elab)
 open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
 
 -- Each cut's hots listed exactly off a lawful environment, so a table's

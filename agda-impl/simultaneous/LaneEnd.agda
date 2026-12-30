@@ -54,7 +54,7 @@ open import simultaneous.DenRows using (merge-out)
 open import simultaneous.ElabUndone using (Undone)
 open import simultaneous.InstEmit using (stop)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone; marked)
+open Elaborate {C = Timeline} ending using (IE; Routes; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone)
 
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEndSched using (burst≢lane; laneX; readerR; raw-in; of-ent; pairs-is; hot-in; tr-in; tr-out; dec-end; acc-last; module Ending)
@@ -189,7 +189,7 @@ opaque
 ------------------------------------------------------------------------
 -- The lane's end
 
-module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
+module Lane {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
   open Ending n ρ′ o {ρ} u D st ad N ux

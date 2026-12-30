@@ -33,14 +33,14 @@ open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
 
-open Elaborate {C = Timeline} ending using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE; IE)
 
 -- A leaving row is visible.
 leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e
 leaves-vis (lv-out _) = tt
 leaves-vis lv-end     = tt
 
-own-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+own-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
            (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
          → ∀ p → Ok (Hots env) p → Early p → ∀ r
          → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
@@ -76,7 +76,7 @@ own-conn (just m′) eh A′ B′ env g p ok ep r k Js E w lt hy ry lv (Connecti
     ok′ = body-ok {s = S} {F = F} Is IF p ok
     sh = shows-ev (just m′) A′ env g (p ⊕ [ ix 1 ]) (ok-step p ok)
 
-own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+own-conn-h : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
            (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
          → ∀ p → Ok (Hots env) p → Early p → ∀ r
          → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))

@@ -53,7 +53,7 @@ open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_; ⊑-⊕ˡ)
 open import simultaneous.TreeBounded using (listHot; admits-body; env-elim; env-in; env-lead; tree-ends)
 open import simultaneous.WatchBd using (concat-bd; j-view; watch-bd→; watch-bd←; Stop; Named; Hot3; fed-bd→; fed-watch; fed-lane; comb-bd→; comb-bd←)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; each; closer; combined; watch)
+open Elaborate {C = Timeline} ending using (IE; each; combined)
 
 private
   below : ∀ l x {c} → (l ⊕ [ x ]) ≼ c → l ≼ c
@@ -69,7 +69,7 @@ module CombHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- The hots in scope's elaborated hangs, through the renaming.
   ιβ* : BdEnv Γ
-  ιβ* i = dbd (lw* env) (ρι (∈-map⁺ AIE i))
+  ιβ* i = dbd (lw* env) (ρι (∈-map⁺ IE i))
 
   -- The scope the scan reads: the lanes' flatMap's hot past the layers'.
   ρᵇ : ℕ → All Tb.Listed (IE B ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ)
@@ -100,13 +100,13 @@ module CombHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   private
     env-s : ∀ {N b g} → EnvB ιβ* N b g → EnvB (dbd Ds) N b g
-    env-s = env-elim ιβ* (λ i x → env-in (dbd Ds) (there (ρι (∈-map⁺ AIE i))) x)
+    env-s = env-elim ιβ* (λ i x → env-in (dbd Ds) (there (ρι (∈-map⁺ IE i))) x)
 
     env-c : ∀ {N b g} → EnvB ιβ* N b g → EnvB (dbd Dc) N b g
-    env-c = env-elim ιβ* (λ i x → env-in (dbd Dc) (there (there (there (ρι (∈-map⁺ AIE i))))) x)
+    env-c = env-elim ιβ* (λ i x → env-in (dbd Dc) (there (there (there (ρι (∈-map⁺ IE i))))) x)
 
     env-b : ∀ {N b g} → EnvB ιβ* N b g → EnvB (dbd Dᵇ) N b g
-    env-b = env-elim ιβ* (λ i x → env-in (dbd Dᵇ) (there (there (there (there (ρι (∈-map⁺ AIE i)))))) x)
+    env-b = env-elim ιβ* (λ i x → env-in (dbd Dᵇ) (there (there (there (there (ρι (∈-map⁺ IE i)))))) x)
 
   -- No row of the lanes' flatMap's leads one, nor of the outer's.
   env-core : ∀ {N l e b g} → TR (CoreQ op N) l e → EnvB ιβ* N b g → ¬ l ⊑ b
@@ -121,7 +121,7 @@ module CombHangs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   hold-under         (held q) e = env-elim ιβ* (λ i bi → Cuts.Settles.held-under (denotes i) bi) e
     where
       denotes : ∀ {X : Set} (i : X ∈ Γ) → _
-      denotes i = dsettles (lw* env) (ρι (∈-map⁺ AIE i))
+      denotes i = dsettles (lw* env) (ρι (∈-map⁺ IE i))
 
   ----------------------------------------------------------------------
   -- The layers' hots'

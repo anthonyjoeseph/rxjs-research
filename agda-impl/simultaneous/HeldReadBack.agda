@@ -49,28 +49,28 @@ open import simultaneous.HeldBack using (ARows; EndLast; NoEnd; Tl; []ᴬ; _∷�
   at-++; at-pre; cut; end-last; mvh; nil-eq; ofVals-at; ofVals-vals; pre-split; scan-++;
   scan-noend; t-end; t-nil; tl-end; late-in; ann-src)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; annotate; joinStep)
 
 -- A RUN THE READER MEETS OF BEGINS ALONE is a prefix of the joins the
 -- first source row past the subscription sends, all below that row, with
 -- the reader's next row, visible, below it too: the joins left, the row's
 -- emit, or the end the source's end shows.  Or it runs past the joins,
 -- into that row's emit and on: a begin the source sends is the reader's.
-Part : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → List (Pos × Ev (IE X)) → Set
+Part : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → List (Pos × Ev (IE X)) → Set
 Part {X} {d} b p rs′ =
   Σ _ λ sc₁ → Σ Pos λ w₁ → Σ _ λ e₁ → Σ _ λ S₀ → Σ _ λ js → Met (Src b) (sc₁ ++ (w₁ , e₁) ∷ S₀)
   × L.map proj₂ js ≡ L.map out (jl (cnt sc₁) e₁) × Prefix _≡_ rs′ js × (∀ {y e′} → (y , e′) ∈ rs′ → Rl y w₁)
   × Σ Pos λ u → Σ (Ev (IE X)) λ e′ → enter (RD d) p u e′ × Visible e′ × After (cursor nothing rs′) u × Rl u w₁
 
-data Further {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (rs′ : List (Pos × Ev (IE X))) : Set where
+data Further {X} {d : Den (IE X)} {cs} (b : Bound d cs) (rs′ : List (Pos × Ev (IE X))) : Set where
   further : ∀ {pre y e rs js rs₁′} → rs′ ≡ js ++ rs₁′ → Met (Src b) (pre ++ (y , e) ∷ rs)
           → L.map proj₂ js ≡ L.map out (jl (cnt pre) e) → (∀ {q e′} → (q , e′) ∈ js → Rl q y) → RowsAt Rl rs₁′ ((y , e) ∷ rs) → Further b rs′
 
-module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
-  A : EmissionSet (AIE X)
+module Back {X} {d : Den (IE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Gap b p) where
+  A : EmissionSet (IE X)
   A = Ann b
 
-  D : Den (AIE X)
+  D : Den (IE X)
   D = hot (Proper A)
 
   z : JS X
@@ -364,7 +364,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
   nothing-end {rs′} {m₀} {r} {c} {ra₁} {ra₂} am pm (ce , pc′) pc mS b₁ b₂ mA (sc₁ , sc₂ , refl , ar₂) pre =
     ended-of mS ar₂ (∈-++⁺ʳ ra₂ (here refl)) rq′ (subst (Met O.E) fe (O.flat-in mSc)) (subst (Prefix _≡_ rs′) fe (pre mD))
     where
-      absurd-oe : ∀ {x : AIE X} → out x ≡ end → ⊥
+      absurd-oe : ∀ {x : IE X} → out x ≡ end → ⊥
       absurd-oe ()
 
       xm = (m₀ , out (r , nothing))
@@ -387,7 +387,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
       mA⁺ = subst (Met A) (trans (cong (_++ [ (c , end) ]) (++-assoc ra₁ ra₂ [ xm ])) (++-assoc ra₁ (ra₂ ++ [ xm ]) [ (c , end) ]))
               (run-++ mA (subst (λ c′ → Run A c′ ((c , end) ∷ [])) (sym (cursor-snoc nothing (ra₁ ++ ra₂))) endrow))
 
-      one : ∀ {q′} → p ≺ q′ → ∀ {y e′} {x : Ev (AIE X)} → (y , e′) ∈ [ (q′ , x) ] → p ≺ y
+      one : ∀ {q′} → p ≺ q′ → ∀ {y e′} {x : Ev (IE X)} → (y , e′) ∈ [ (q′ , x) ] → p ≺ y
       one pq (here refl) = pq
       one pq (there ())
 
@@ -415,7 +415,7 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
            → Met A (ra ++ [ (q₁ , out a) ]) → BackR (ys ++ [ (k , e) ])
   from-ann {ys} {k} {e} {ra} {q₁} m v pq mA = at-cut (ann-src b mA) (cut p ra (run-prefix ra mA)) mA
     where
-      last-q : ∀ {a′ : AIE X} {y e′} → (y , e′) ∈ [ (q₁ , out a′) ] → p ≺ y
+      last-q : ∀ {a′ : IE X} {y e′} → (y , e′) ∈ [ (q₁ , out a′) ] → p ≺ y
       last-q (here refl) = pq
       last-q (there ())
 
@@ -582,17 +582,17 @@ module Back {X} {d : Den (AIE X)} {cs} (b : Bound d cs) (p : Pos) (ng : Nl.¬ Ga
 -- or, ending in the reader's end read off the hot's, not refuted.  Which
 -- rows of the annotation precede its nothing may hang on an older hot's
 -- synchronous loop the annotation never shows, so its fold is no more.
-read-back : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′} → Met (enter (RD d) p) rs′
+read-back : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′} → Met (enter (RD d) p) rs′
           → Joined (Src b) Rl (p ∷ cs) rs′ ⊎ (Σ Pos (λ q → (q , end) ∈ rs′) × Nl.¬ Nl.¬ (Joined (Src b) Rl (p ∷ cs) rs′))
 read-back b p ng {rs′} m = Back.to-joined⁺ b p ng (Back.back b p ng (subst (λ D → Met (enter (RD D) p) rs′) (Bound.is b) m))
 
 -- The same, not refuted either way.
-read-joined : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′} → Met (enter (RD d) p) rs′
+read-joined : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′} → Met (enter (RD d) p) rs′
             → Nl.¬ Nl.¬ (Joined (Src b) Rl (p ∷ cs) rs′)
 read-joined b p ng m with read-back b p ng m
 ... | inj₁ j       = λ h → h j
 ... | inj₂ (_ , nj) = nj
 
-read-part : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′ q e} → Met (enter (RD d) p) rs′
+read-part : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p → Nl.¬ Gap b p → ∀ {rs′ q e} → Met (enter (RD d) p) rs′
           → Begins rs′ → (q , e) ∈ rs′ → Part b p rs′ ⊎ Further b rs′
 read-part b p ng {rs′} m bs qi = Back.to-part⁺ b p ng bs qi (Back.back b p ng (subst (λ D → Met (enter (RD D) p) rs′) (Bound.is b) m))

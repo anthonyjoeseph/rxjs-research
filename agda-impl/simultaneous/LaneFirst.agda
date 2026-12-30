@@ -49,11 +49,11 @@ open import simultaneous.TrackShows using (Jt; pos)
 open import simultaneous.TimerClimb using (SameIx; same; pos-inj; module Climb)
 open import simultaneous.Layers using (from≺; to≺)
 
-open Elaborate {C = Timeline} ending using (AIE; holds)
+open Elaborate {C = Timeline} ending using (holds)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 -- A begin of an instant holds it past.
-begin-holds : ∀ {X n} (af : AIE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true
+begin-holds : ∀ {X n} (af : IE X) → proj₂ af ≡ just (instEmit (mark begin) n) → holds n (routes-past af) ≡ true
 begin-holds {X} {n} (r , just _) refl = subst (λ c → holds n c ≡ true) (sym (proj₂ (beg-open {X} r n))) (holds-suc n (proj₁ (beg-open {X} r n)))
 
 -- A position of a world one `sub` under another names a position before it.
@@ -97,7 +97,7 @@ module LaneFirst (Φ : FlatCtx) where
       R₀ : Report Z (pos J) (routes-past af)
       R₀ = record { j = J ; idx = refl ; ya = yf ; a = af ; ann = fa ; held = refl ; J = Jt J Tt ; sits = refl ; spot = refl ; jy = jy }
 
-      ann-inj : ∀ {x y : AIE X} → _≡_ {A = Ev (AIE X)} (out x) (out y) → x ≡ y
+      ann-inj : ∀ {x y : IE X} → _≡_ {A = Ev (IE X)} (out x) (out y) → x ≡ y
       ann-inj refl = refl
 
       rgo : ∀ {Y} (j : Y ∈ Γ) {ya a r′ Jp} → SameIx J j → Ann (EnvHeld.bound eh j) ya (out a) → r′ ≡ routes-past a
@@ -130,12 +130,12 @@ module LaneFirst (Φ : FlatCtx) where
 
   -- A binder's row holding no instant `n` past it: its end, or a row whose
   -- count past it does not hold `n`.
-  data Stops {Y} (n : Pos) : Ev (AIE Y) → Set where
+  data Stops {Y} (n : Pos) : Ev (IE Y) → Set where
     s-end : Stops n end
     s-out : ∀ {a} → holds n (routes-past a) ≡ false → Stops n (out a)
 
   -- A begin fits no stop of its instant, and a silent row is none.
-  fits-stop : ∀ {Y n} {e′ : Ev (AIE Y)} → Fits (begins n) e′ → Stops n e′ → ⊥
+  fits-stop : ∀ {Y n} {e′ : Ev (IE Y)} → Fits (begins n) e′ → Stops n e′ → ⊥
   fits-stop {Y} {n} (f-begin {r}) (s-out h) = tf (trans (sym (begin-holds {Y} {n} (r , just (instEmit (mark begin) n)) refl)) h)
     where
       tf : true ≡ false → ⊥
@@ -144,7 +144,7 @@ module LaneFirst (Φ : FlatCtx) where
   fits-stop f-pin  ()
 
   -- A quiet row is no stop.
-  quiet-stop : ∀ {Y n} {e′ : Ev (AIE Y)} → Fits quiet e′ → Stops n e′ → ⊥
+  quiet-stop : ∀ {Y n} {e′ : Ev (IE Y)} → Fits quiet e′ → Stops n e′ → ⊥
   quiet-stop f-skip ()
   quiet-stop f-pin  ()
 

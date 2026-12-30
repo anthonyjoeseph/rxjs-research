@@ -31,7 +31,7 @@ open import simultaneous.FlatLanes using (bump-sp; ∧-t)
 open import simultaneous.HeldComb using (outRows; past; lay)
 open import simultaneous.ScanAbove using (Keeps; quiet-keeps; stopped-cases; cut-keeps; unpark-keeps; at-same)
 
-open Elaborate {C = Timeline} ending using (IE; Out; Input; react; onMark; begun; overed; share; setAt)
+open Elaborate {C = Timeline} ending using (IE; Out; react; onMark; begun; overed; share; setAt)
 
 -- A step keeping the instant, and the over once spent.
 Calm : Flat Pos → Flat Pos → Set

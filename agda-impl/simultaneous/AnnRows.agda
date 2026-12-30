@@ -54,7 +54,7 @@ open import simultaneous.ColdOrder using (down; dn2; part)
 open import simultaneous.TablePos using (after-ok)
 open import simultaneous.TableDen using (DenOf; Admits; admits-step; tab-at)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; annotate; annStep; Routes)
+open Elaborate {C = Timeline} ending using (IE; annotate; annStep; Routes)
 open ConnBd using (echoB; keptB)
 
 ------------------------------------------------------------------------
@@ -85,7 +85,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
   S : EmissionSet (IE A)
   S = Cut n s ρ (P ⊕ [ ix 1 ]) N
 
-  data AnnRow : Pos → Ev (AIE A) → Set where
+  data AnnRow : Pos → Ev (IE A) → Set where
     a-v₀  : AnnRow (C₀ ⊕ [ ix 0 ] ⊕ [ ix 0 ]) skip
     a-v₁  : AnnRow (C₀ ⊕ [ ix 1 ] ⊕ [ ix 0 ]) skip
     a-cl  : AnnRow (C₀ ⊕ [ last ]) skip
@@ -269,23 +269,23 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
             ...   | _ , refl , rc = ≺→≼ {r} {c} rc
 
   -- An event with routes beside its value.
-  data AEv : Ev (Maybe (IE A)) → Ev (AIE A) → Set where
+  data AEv : Ev (Maybe (IE A)) → Ev (IE A) → Set where
     av : ∀ {v r} → AEv (out v) (out (r , v))
     as : AEv skip skip
     ap : ∀ {r} → AEv (pin r) (pin r)
     ae : AEv end end
 
   private
-    z₀ : Routes × AIE A
+    z₀ : Routes × IE A
     z₀ = (root , 0) , ((root , 0) , nothing)
 
     CT : EmissionSet (Maybe (IE A))
     CT = TR (listC (3 + N) n con (ρ N) P)
 
-    scanned : Obs Timeline Δ (Routes × AIE A)
+    scanned : Obs Timeline Δ (Routes × IE A)
     scanned = scan annStep z₀ con
 
-    step-val : ∀ (b : Routes × AIE A) v → Σ Routes λ r → proj₂ (annStep b v) ≡ (r , v)
+    step-val : ∀ (b : Routes × IE A) v → Σ Routes λ r → proj₂ (annStep b v) ≡ (r , v)
     step-val b (just _) = _ , refl
     step-val b nothing  = _ , refl
 
@@ -300,7 +300,7 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
     sc-to (map-pin (Scan.spin x))   = pin _ , x , ap
     sc-to (map-end (Scan.send x))   = end , x , ae
 
-    sc-fr : ∀ {k e₁} → CT k e₁ → Σ (Ev (AIE A)) λ e → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e × AEv e₁ e
+    sc-fr : ∀ {k e₁} → CT k e₁ → Σ (Ev (IE A)) λ e → MapT proj₂ (Scan.ScanT annStep z₀ CT) k e × AEv e₁ e
     sc-fr {e₁ = out v} x with listC-ok (3 + N) n con (uρ N) P
     ... | (L , eq , u) with NthAny.nth-any (self-exact eq u) x
     ...   | (i , nt) with AccOf.acc-of annStep z₀ CT nt
@@ -353,11 +353,11 @@ module Ann {Δ : List Set} {A : Set} n (s : Obs Timeline Δ (IE A)) {ρ : ℕ �
   ... | (_ , y , v) = ann-of (con-to y) v
 
   private
-    con-ann : ∀ {k e₁} → ConRow k e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
+    con-ann : ∀ {k e₁} → ConRow k e₁ → Σ (Ev (IE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
     con-ann r with sc-fr (con-fr r)
     ... | (e , y , v) = e , t-fr y , v
 
-    rd-row : ∀ {k e₁} → RdRow k e₁ → Work e₁ → Σ (Ev (AIE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
+    rd-row : ∀ {k e₁} → RdRow k e₁ → Work e₁ → Σ (Ev (IE A)) λ e → Cut n (annotate s) ρ P N k e × AEv e₁ e
     rd-row r w = con-ann (c-cat (C.k-lane (rd-fr r) w))
 
   -- AND EACH OF THESE IS ANNOTATED, a value with some routes: a source

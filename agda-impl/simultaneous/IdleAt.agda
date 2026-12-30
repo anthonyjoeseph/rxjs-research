@@ -44,10 +44,10 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root)
 open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} ending using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE; IE)
 
 -- THE LAWS OF A BINDER'S SOURCE where the binder subscribes it.
-module SrcLaws {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module SrcLaws {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
 
   HS : Held (Src b) (s₀ b ∷ Bound.outer b)
   HS = held-src b
@@ -80,7 +80,7 @@ module SrcLaws {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
 Goal : ∀ {X} → List (Pos × Ev (IE X)) → Pos → Set
 Goal rs w = proj₂ (cnt rs) ≡ 0 ⊎ proj₁ (cnt rs) ≡ nameOf w
 
-module IdleAt {X V} {d : Den (AIE X)} {cs} (b : Bound d cs) {S : List (Pos × Ev (IE X))} (run : Met (Src b) S)
+module IdleAt {X V} {d : Den (IE X)} {cs} (b : Bound d cs) {S : List (Pos × Ev (IE X))} (run : Met (Src b) S)
               (ne : ∀ {c} → (c , end) ∈ S → ⊥) {c e₁} (ec : cursor nothing S ≡ just c) (i₁ : (c , e₁) ∈ S)
               (T : EmissionSet V) (Ahead : Pos → Ev V → Set) {w} (F : Few T w) (cw : c ≺ w)
               (lw : ∀ {y e} → T y e → Visible e → Ahead y e → w ≼ y)

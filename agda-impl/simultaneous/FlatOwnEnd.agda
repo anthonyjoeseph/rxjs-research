@@ -91,12 +91,12 @@ open import simultaneous.HeldBase using (EnvHeld; KeptTo; BEx; Leaves; lv-out; l
 open import simultaneous.HeldFirst using (End; FirstBegun; IH; Own; Begins; before-past; root-inst)
 open import simultaneous.OwnKit using (closing-opens; shuts-lv; shuts-of; vis-lv)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; react; combined; opening)
+open Elaborate {C = Timeline} ending using (IE; react; combined; opening)
 
 open import simultaneous.FlatOwn using (module OwnComb)
 
 module OwnEnd (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; p; s; trig; Γ))
-              (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
+              (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) (TO : Own eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) p) where
   open FlatCtx Φ using (A; B; op; cs; ok₂; ok₃; M; P; R; env′; p₀₀; real; scanned; src; tk; σ₁; σ₂; σ₃)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ

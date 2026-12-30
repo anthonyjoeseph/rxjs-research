@@ -31,7 +31,7 @@ open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; F
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh)
 open import simultaneous.HorizonTree using (bd)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; each; laneˢ; closer; combined; trackers; fed; watch; going; Input)
+open Elaborate {C = Timeline} ending using (IE; elab; each; closer; combined; watch)
 
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableJoin using (module Joiners)

@@ -59,7 +59,7 @@ open import simultaneous.HeldLast using (module LastEnd)
 open import simultaneous.FlatHeld using (queue-free; bounded?)
 open import adequacy.QueuedAt using (few-nth)
 
-open Elaborate {C = Timeline} ending using (AIE; each)
+open Elaborate {C = Timeline} ending using (each)
 
 module LiveEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; op; cs; M; c; env₀; p₀₀; σ₁; σ₂; σ₃)

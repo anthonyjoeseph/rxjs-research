@@ -55,7 +55,7 @@ open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc)
 
 -- AN EXHAUST'S RUN OVER LISTED TABLES IS DECIDED: each value's lane
 -- listed past its subscription, the run read off the listing

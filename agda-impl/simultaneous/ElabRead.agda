@@ -56,7 +56,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_; ord-ext; ⊕-ˡ)
 open import simultaneous.TableRows using (RjRow)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; elab; annotate)
 open TabRows using (endAt; endAt-I; endsOf; ends-in; ends-tr; outAt; outAt-E; outAt-t)
 
 private
@@ -80,16 +80,16 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
   module Elab (ad* : Admits D*′ q*) (N : ℕ) where
 
     private
-      ann : Obs Timeline Δ (AIE A)
+      ann : Obs Timeline Δ (IE A)
       ann = annotate (elab ρι s)
 
       module An = AnnRows.Ann n (elab ρι s) uρ* (lw* env) (p* ⊕ [ ix 1 ]) (admits-step (lw* env) a*) N
       module Rd = ReadRows.Read n′ (here refl) uρ*′ D*′ q* ad* N
 
-      AC : EmissionSet (AIE A)
+      AC : EmissionSet (IE A)
       AC = Cut n ann ρ* (p* ⊕ [ ix 1 ]) N
 
-      H* : EmissionSet (AIE A)
+      H* : EmissionSet (IE A)
       H* = Rows (hotOf (σ* N))
 
       R* : Pos

@@ -37,7 +37,7 @@ open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)

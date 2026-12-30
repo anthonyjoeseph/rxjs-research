@@ -53,7 +53,7 @@ open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (hang; Order; Ren; Tab; Tab*; asRoot; asRow; linked-l; linked-r; ord-down)
 open import simultaneous.TreeBounded using (env-lead; tree-placed)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (IE; elab; annotate)
 
 -- PARTNERS ORDERED AGAINST BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT
 -- TOGETHER.

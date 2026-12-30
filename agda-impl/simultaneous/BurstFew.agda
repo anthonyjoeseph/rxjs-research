@@ -41,7 +41,7 @@ open import simultaneous.LaneStart using (module C; Sh; z₀)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
 open import simultaneous.ConcatThree using (module Of3; o1; e1; r1)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneStep; marked; piece; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; laneStep; marked; piece; laneSrc)
 
 -- A connect's rows before `v`: its body's, and the first children of its
 -- source's.
@@ -130,7 +130,7 @@ fin-each {X = X} t ft s = fin-tr (fin-join fo (L.map lend (proj₁ fo) , lanes) 
     lanes : ∀ {q a k e} → enter (hot t) s q (out a) → LaneOf (λ _ → Op.of {X} []) q a k e → k ∈ L.map lend (proj₁ fo)
     lanes x ((at-end , _) , _) = ∈-map⁺ lend (proj₂ fo x)
 
-module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
+module _ {Θ B Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B) (ρ : DenEnv Θ) where
 
   -- The burst part's share and pieces, read through the elaboration.
   sh→ : ∀ m (h : Den ⊤) p {y e} → enter (ev m (Sh ρ′ o ρ burstPart) (h ∷ ρ)) p y e

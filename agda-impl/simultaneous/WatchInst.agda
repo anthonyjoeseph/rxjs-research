@@ -31,7 +31,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.LaneEndSched using (pairs-is)
 open import simultaneous.RowInst using (Within; under; of-in; empty-in; map-in; merge-in; bounded-in)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; opening; closing; closer; concatˢ; each; past; trackers; drops; watch; Out; stops; anyHolds; setAt; cut; unpark; arrive; ended; burstOver; left; stopped; begun; overed; onMark; react; bump; share)
+open Elaborate {C = Timeline} ending using (IE; opening; closer; concatˢ; each; past; trackers; drops; watch; Out; stops; anyHolds; setAt; cut; unpark; arrive; ended; burstOver; left; stopped; begun; overed; onMark; react; bump; share)
 
 module _ (P : Instant → Set) where
 
@@ -80,10 +80,10 @@ module _ (P : Instant → Set) where
 
   -- THE WATCH, subscribed in an instant kept, each hot it reads kept.
   module _ {Δ} K n (ρ : DenEnv Δ) where
-    Hears : (Γ : List Set) → (∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → Set₁
-    Hears Γ ρι = ∀ {X} (i : X ∈ L.map AIE Γ) q → P (instantOf q) → Within P (enter (lookup ρ (ρι i)) q)
+    Hears : (Γ : List Set) → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Set₁
+    Hears Γ ρι = ∀ {X} (i : X ∈ L.map IE Γ) q → P (instantOf q) → Within P (enter (lookup ρ (ρι i)) q)
 
-    trackers-in : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → Hears Γ ρι
+    trackers-in : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Hears Γ ρι
                 → ∀ q → P (instantOf q) → Within P (enter (capprox K n (trackers Γ i ρι) ρ) q)
     trackers-in []      i ρι h = empty-at K n ρ
     trackers-in (X ∷ Γ) i ρι h = two-in K n _ _ ρ told (trackers-in Γ (suc i) (λ j → ρι (there j)) (λ j → h (there j)))
@@ -93,14 +93,14 @@ module _ (P : Instant → Set) where
           (λ y → h (here refl) q pq (row-is (capprox-is K n (Tree.connected (ρι (here refl))) ρ) y))
           (row-is (capprox-is K n (Tree.map (λ a → i , past a) (Tree.connected (ρι (here refl)))) ρ) r)
 
-    drops-in : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → Hears Γ ρι
+    drops-in : ∀ Γ i (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Hears Γ ρι
              → ∀ q → P (instantOf q) → Within P (enter (capprox K n (drops Γ i ρι) ρ) q)
     drops-in []      i ρι h = empty-at K n ρ
     drops-in (X ∷ Γ) i ρι h = two-in K n _ _ ρ
       (concat-in K n _ _ ρ (each-in K n (λ _ → []) (ρι (here refl)) ρ (h (here refl))) (of-at K n _ ρ))
       (drops-in Γ (suc i) (λ j → ρι (there j)) (λ j → h (there j)))
 
-    watch-in : ∀ Γ (ρι : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) → Hears Γ ρι
+    watch-in : ∀ Γ (ρι : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Hears Γ ρι
              → ∀ q → P (instantOf q) → Within P (enter (capprox K n (watch Γ ρι) ρ) q)
     watch-in Γ ρι h = two-in K n _ _ ρ (trackers-in Γ 0 ρι h) (drops-in Γ 0 ρι h)
 

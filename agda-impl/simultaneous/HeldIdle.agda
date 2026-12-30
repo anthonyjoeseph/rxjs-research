@@ -57,7 +57,7 @@ open import simultaneous.Stretch using (module Stretched)
 open import simultaneous.SrcFew using (few-src)
 open import simultaneous.WaitIdle using (module CombWait; outRows-++)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Out; Input; Routes; react; each)
+open Elaborate {C = Timeline} ending using (IE; Out; Input; Routes; react; each)
 
 -- WHERE A RUN OF THE SCAN STOPS IN WHAT ITS SOURCE LAYS OUT: at the
 -- source's end, or inside one step's output, past every earlier step's.

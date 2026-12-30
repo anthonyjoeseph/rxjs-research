@@ -45,7 +45,7 @@ open import simultaneous.HeldComb using (ev)
 open import simultaneous.CombSent using (assoc³; of-two)
 open import simultaneous.LaneLocal using (inv-ev)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; blockˢ)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; blockˢ)
 
 ≺-part : ∀ p {a b} ys zs → a <ˡ b ≡ true → (p ⊕ (a ∷ ys)) ≺ (p ⊕ (b ∷ zs))
 ≺-part p ys zs h = Equivalence.from T-≡ (<ᵖ-part p ys zs h)
@@ -449,7 +449,7 @@ module Spots (p : Pos) where
   e₁≺cb : (P ⊕ [ last ]) ≺ cb
   e₁≺cb = subst₂ _≺_ (sym (assoc³ p (ix 0) (ix 1) last)) (sym eq-cb) (≺-part p (ix 1 ∷ last ∷ []) (last ∷ sub sb ∷ []) refl)
 
-module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
             (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) {F : Pos → Set} (ad : Adm (Hots env) F) (fr : F p) where
 
   σ₀ : EmissionSet ⊤
@@ -522,7 +522,7 @@ module Trig (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X
 -- A SHARED OUTER HOLDS as the outer does: the trigger's lane holds
 -- nothing, and the outer is subscribed once, as the trigger ends, inside
 -- the share's own burst, which the share's subscription exempts.
-held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+held-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → GoodEnv env → Ok (Hots env) p → Early p → ∀ {F} → Adm (Hots env) F → F p
              → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                HeldD (Hots (hot σ₀ ∷ env)) F (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env)) cs

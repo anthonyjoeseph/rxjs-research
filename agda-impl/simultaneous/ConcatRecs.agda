@@ -51,7 +51,7 @@ open import simultaneous.MergeHeld using (module MergeHeld; lastWith-h; lastWith
 open import simultaneous.TableFlat using (lastWith; lastWith-∈)
 open import simultaneous.MergeCorr using (module MergeCorr)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 

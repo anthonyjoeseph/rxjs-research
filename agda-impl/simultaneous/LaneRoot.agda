@@ -81,11 +81,11 @@ open import simultaneous.LaneDead using (module LaneDead)
 open import Function using (_|>′_)
 open import simultaneous.FlatBegun using (module CombBegun)
 open import simultaneous.LaneGone using (module LaneGone)
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; each; holds; anyHolds; opening)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
   open FlatCtx Φ using (A; B; op; M; R; p₀; p₀₀; σ₁; σ₂)
   open Binds eh using (BR; BH; bh-env)
   open CombSrc Φ using (I-M; module LS; module OS; close-sent; cs′; met-before; named; outer-held-at; outer-sent)
@@ -662,7 +662,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
                → ∀ {X} (J : X ∈ Γ) {t e l} → W (Outside Γ BR J) (Bound.at (EnvHeld.bound eh J) ⊕ [ ix 1 ]) (fired t e ▸ l)
                → nm (cascade t e l ∙ []) ≡ n → (∀ {y} → instant y ≡ cascade t e l → ¬ ExI cs′ y)
                → ∀ {hJ} → BH hJ → instant hJ ≡ cascade t e l
-               → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (AIE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
+               → ¬ ¬ (Σ Set λ Y → Σ (Y ∈ Γ) λ Js → Σ Pos λ hq → Σ (IE Y) λ aq → Ann (EnvHeld.bound eh Js) hq (out aq)
                       × (holds n (proj₁ aq) ∨ holds n (routes-past aq)) ≡ true × instant hq ≡ cascade t e l
                       × M (hq ⊕ [ sub (Jt Js Tt) ]) (Tr (pos Js) (routes-past aq)) × (hq ⊕ [ sub (Jt Js Tt) ]) ≺ q)
   begin-copied mx qi J w nn ex bJ iJ κ =
@@ -1088,7 +1088,7 @@ module LaneRoot (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; 
 
   -- A shown row's root, from its binder's begin at or before it.
   root-at : ∀ rx₀ {n Z Y} (Js : Y ∈ Γ) {h ar} → Ann (EnvHeld.bound eh Js) h (out ar) → Vis ar → Rl Z h
-          → (Σ Pos λ yf → Σ (AIE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
+          → (Σ Pos λ yf → Σ (IE Y) λ af → Ann (EnvHeld.bound eh Js) yf (out af) × proj₂ af ≡ just (instEmit (mark begin) n)
                × yf ≼ h × (yf ⊕ [ sub (Jt Js Tt) ] , Tr (pos Js) (routes-past af)) ∈ rx₀)
           → Root rx₀ n Z
   root-at rx₀ Js {h} {ar} ra rv hZ (yf , af , fa , fb , fh , fin) =

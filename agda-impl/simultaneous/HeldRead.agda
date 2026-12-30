@@ -87,7 +87,7 @@ open import simultaneous.Layers using (snoc-view; snoc≢[])
 open import denotation.EmissionSet using (LaneOf; Ended)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; annotate; annStep; joinStep; concatˢ; elab)
+open Elaborate {C = Timeline} ending using (IE; Routes; count; annotate; annStep; joinStep; concatˢ; elab)
 
 -- A reader's scan state: whether it has met a row, its joins, its emit.
 JS : Set → Set
@@ -98,7 +98,7 @@ Fl : ∀ {X} → JS X → Den (IE X)
 Fl st = Op.flatMap (mergeᶠ nothing) (λ c → Op.of (if c then proj₁ (proj₂ st) else proj₂ (proj₂ st))) (Op.of (true ∷ false ∷ []))
 
 -- The reader of a binder's meaning, a merge of its scan's lanes.
-RD : ∀ {X} → Den (AIE X) → Den (IE X)
+RD : ∀ {X} → Den (IE X) → Den (IE X)
 RD d = Op.flatMap (mergeᶠ nothing) Fl (Op.scan joinStep (true , ([] , [])) d)
 
 -- A reader row lies below the source row it shows.
@@ -109,16 +109,16 @@ Rl-trans : ∀ {x y z} → Rl x y → Rl y z → Rl x z
 Rl-trans {z = z} (zs , refl) (ws , refl) = ws ++ zs , ⊕-assoc z ws zs
 
 -- The annotation's connect body, before every row of the source.
-body : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos
+body : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos
 body b = (Bound.at b ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
 
 -- Under a source row, or under the annotation's connect body.
-Under : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Set
+Under : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Set
 Under {X} b y = (Σ Pos λ y₀ → Σ (Ev (IE X)) λ e₀ → Rl y y₀ × Src b y₀ e₀) ⊎ Rl y (body b)
 
 
 -- The source holds where the binder subscribes it.
-held-src : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) → Held (Src b) (s₀ b ∷ Bound.outer b)
+held-src : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) → Held (Src b) (s₀ b ∷ Bound.outer b)
 held-src b = Bound.held b
 
 -- What an annotated row carries: a source emit, or the source's end.
@@ -130,12 +130,12 @@ data AnnEv {X : Set} : Maybe (IE X) → Ev (IE X) → Set where
 CnO : ∀ {Θ X} → Obs Timeline Θ (IE X) → Obs Timeline Θ (Maybe (IE X))
 CnO s = connect (map just s) (concatˢ (connected (here refl)) (of (nothing ∷ [])))
 
-Cn : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → EmissionSet (Maybe (IE X))
+Cn : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → EmissionSet (Maybe (IE X))
 Cn b = enter (ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b)) (Bound.at b ⊕ [ ix 1 ])
 
 -- What a run met of the connect gives: the source's run met, its values
 -- wrapped, ending where the connect's last row lies under it.
-Res : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → List (Pos × Ev (Maybe (IE X))) → Pos → Maybe (IE X) → Set
+Res : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → List (Pos × Ev (Maybe (IE X))) → Pos → Maybe (IE X) → Set
 Res {X} b rx q x = Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
                  → Met (Src b) (pre ++ [ (w , e) ]) × values rx ≡ L.map just (values pre) × Rl q (w ⊕ [ sub (sbOf b) ]) × AnnEv x e
 
@@ -200,7 +200,7 @@ end-back (pin _) ()
 -- THE ANNOTATION'S CONNECT SHOWS ITS SOURCE'S RUN: its body reads the
 -- source wrapped, from before its first row (`HotRun`), closed by nothing
 -- where it ends (`CatRuns`).
-module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
+module AnnConn {X} {d : Den (IE X)} {cs} (b : Bound d cs) where
   open Bound b using (m; src; env; good)
 
   a₁ r₁ P₀ sb e₁ : Pos
@@ -320,37 +320,37 @@ module AnnConn {X} {d : Den (AIE X)} {cs} (b : Bound d cs) where
   ...     | k , refl , σk with MR.unmap (proj₁ σk)
   ...       | end , sk , refl = k , (_ , assoc³ k (sub sb) (ix 1) last) , sk
 
-conn-src : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {rx q x} → Met (Cn b) (rx ++ [ (q , out x) ]) → Res b rx q x
+conn-src : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {rx q x} → Met (Cn b) (rx ++ [ (q , out x) ]) → Res b rx q x
 conn-src b = AnnConn.conn-src′ b
 
 -- It ends below the source's end.
-conn-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {c} → Cn b c end → Σ Pos λ w → Rl c w × Src b w end
+conn-end : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {c} → Cn b c end → Σ Pos λ w → Rl c w × Src b w end
 conn-end b = AnnConn.conn-end′ b
 
-cn-inv : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) → InvAt (Hots (Bound.env b)) (Bound.at b ⊕ [ ix 1 ]) (Cn b)
+cn-inv : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) → InvAt (Hots (Bound.env b)) (Bound.at b ⊕ [ ix 1 ]) (Cn b)
 cn-inv b = inv-ev (Bound.m b) (CnO (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
 -- The annotation's first state.
-z₀ : ∀ {X} → Routes × AIE X
+z₀ : ∀ {X} → Routes × IE X
 z₀ = (root , 0) , ((root , 0) , nothing)
 
 ev-ann : ∀ m {Θ X} (s : Obs Timeline Θ (IE X)) env → ev m (annotate s) env ≡ Op.map proj₂ (Op.scan annStep z₀ (ev m (CnO s) env))
 ev-ann nothing  s env = refl
 ev-ann (just _) s env = refl
 
-ann-snd : ∀ {X} (st : Routes × AIE X) x → proj₂ (annStep st x) ≡ (proj₁ st , x)
+ann-snd : ∀ {X} (st : Routes × IE X) x → proj₂ (annStep st x) ≡ (proj₁ st , x)
 ann-snd st (just _) = refl
 ann-snd st nothing  = refl
 
 -- The routes an annotation carries count the emits it wrapped.
-ann-fold : ∀ {X} (st : Routes × AIE X) (vs : List (IE X)) → proj₁ (L.foldl annStep st (L.map just vs)) ≡ L.foldl count (proj₁ st) vs
+ann-fold : ∀ {X} (st : Routes × IE X) (vs : List (IE X)) → proj₁ (L.foldl annStep st (L.map just vs)) ≡ L.foldl count (proj₁ st) vs
 ann-fold st []       = refl
 ann-fold st (v ∷ vs) = ann-fold (annStep st (just v)) vs
 
 -- AN ANNOTATED ROW IS A SOURCE ROW MET, beside the routes the source
 -- held before it, read where the annotation reads its source.
 opaque
-  ann-row-sb : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
+  ann-row-sb : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
              → Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
                → Met (Src b) (pre ++ [ (w , e) ]) × r ≡ cnt pre × Rl q (w ⊕ [ sub (sbOf b) ]) × AnnEv me e
   ann-row-sb {X} b {q} {r} {me} aq
@@ -367,7 +367,7 @@ opaque
       pair : (r , me) ≡ (proj₁ (L.foldl annStep z₀ (values rx)) , x)
       pair = trans eq₁ (trans (cong proj₂ eq₂) (ann-snd _ x))
 
-ann-row : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
+ann-row : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {q r me} → Ann b q (out (r , me))
         → Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e
           → Met (Src b) (pre ++ [ (w , e) ]) × r ≡ cnt pre × Rl q w × AnnEv me e
 ann-row b aq with ann-row-sb b aq
@@ -375,7 +375,7 @@ ann-row b aq with ann-row-sb b aq
 
 -- An annotation ends below its source's end.
 opaque
-  ann-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {c} → Ann b c end → Σ Pos λ w → Rl c w × Src b w end
+  ann-end : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {c} → Ann b c end → Σ Pos λ w → Rl c w × Src b w end
   ann-end b {c} ce with subst (λ D → enter D (Bound.at b ⊕ [ ix 1 ]) c end) (ev-ann (Bound.m b) (Bound.src b) (Bound.env b)) ce
   ... | (map-end (Scan.send x , _) , _) = conn-end b x
 
@@ -390,7 +390,7 @@ pick true  i = inj₁ i
 pick false i = inj₂ i
 
 -- A reader row is one of its scan state's lists, below the state's row.
-row-each : ∀ {X} (D : Den (AIE X)) p {y x} → enter (RD D) p y (out x)
+row-each : ∀ {X} (D : Den (IE X)) p {y x} → enter (RD D) p y (out x)
          → Σ Pos λ q → Σ (JS X) λ st → enter (Op.scan joinStep (true , ([] , [])) D) p q (out st)
            × (x ∈ proj₁ (proj₂ st) ⊎ x ∈ proj₂ (proj₂ st)) × Rl y q
 row-each {X} D p r
@@ -411,7 +411,7 @@ of-two (on-out (on-out ()))
 
 -- A READER ROW LIES ON ITS SCAN ROW'S JOINS' LANE OR ITS EMITS' LANE,
 -- as the state's list it is of.
-row-lane : ∀ {X} (D : Den (AIE X)) p {y x} → enter (RD D) p y (out x)
+row-lane : ∀ {X} (D : Den (IE X)) p {y x} → enter (RD D) p y (out x)
          → Σ Pos λ q → Σ (JS X) λ st → enter (Op.scan joinStep (true , ([] , [])) D) p q (out st)
            × Σ ℕ λ j → (x ∈ proj₁ (proj₂ st) × y ≡ (((q ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix j ])
                      ⊎ (x ∈ proj₂ (proj₂ st) × y ≡ (((q ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix j ])
@@ -479,7 +479,7 @@ js-false (false , _) (r , nothing) = refl
 
 -- A JOIN IS SENT AT THE READER'S FIRST ROW, past a begin of its name the
 -- source sent before the annotated row it is sent at.
-Joined : ∀ {X} {d : Den (AIE X)} {cs} → Bound d cs → Pos → Pos → Pos → Set
+Joined : ∀ {X} {d : Den (IE X)} {cs} → Bound d cs → Pos → Pos → Pos → Set
 Joined {X} b p q₁ y =
   (∀ {k a} → enter (hot (Proper (Ann b))) p k (out a) → (q₁ ⊕ [ sub p ]) ≼ k)
   × Σ (List (Pos × Ev (IE X))) λ pre → Σ Pos λ w → Σ (Ev (IE X)) λ e → Met (Src b) (pre ++ [ (w , e) ]) × Rl q₁ w
@@ -487,7 +487,7 @@ Joined {X} b p q₁ y =
 
 -- A join names the instant of the row it is sent before: the source
 -- idles there.
-join-name : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) pre {w e r} → Met (Src b) (pre ++ [ (w , e) ]) → r ≡ cnt pre
+join-name : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) pre {w e r} → Met (Src b) (pre ++ [ (w , e) ]) → r ≡ cnt pre
           → ∀ {x} → x ∈ jl r e → x ≡ instEmit (mark begin) (proj₁ r) × proj₁ r ≡ nameOf w
 join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji | run-tail pre run
 ... | xb , j , pk | ((_ , few) , _ , aft , lst) ∷ [] with Held.idle (held-src b) (run-prefix pre run) (pre-noend pre run) few aft lst
@@ -497,7 +497,7 @@ join-name b pre {e = e} run refl {x} ji with jl-in (cnt pre) e ji | run-tail pre
 -- WHERE A READER ROW LIES: below its subscription's join on an annotated
 -- row past it, which carries the row's value, or a join's begin.
 opaque
-  read-at : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
+  read-at : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
           → Σ Pos λ q₁ → Σ Routes λ r → Σ (Maybe (IE X)) λ me → Ann b q₁ (out (r , me)) × p ≺ q₁ × Rl y (q₁ ⊕ [ sub p ])
             × (me ≡ just x ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Joined b p q₁ y))
   read-at {X} b p {y} {x} r = row-hot (subst (λ D → enter (RD D) p y (out x)) (Bound.is b) r)
@@ -552,7 +552,7 @@ opaque
 opaque
   -- A READER ROW NO BEGIN lies on the emits' lane of its subscription's
   -- join on an annotated row past it, which carries it: joins are begins.
-  read-emit : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
+  read-emit : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
             → (∀ n → x ≡ instEmit (mark begin) n → ⊥)
             → Σ Pos λ q₁ → Σ Routes λ r → Ann b q₁ (out (r , just x)) × p ≺ q₁
               × Σ ℕ λ j → y ≡ ((((q₁ ⊕ [ sub p ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) ⊕ [ ix j ]
@@ -572,7 +572,7 @@ opaque
 
 opaque
   -- A ROW THE READER SHOWS: a source row moved below, or a join.
-  read-row : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
+  read-row : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} {x : IE X} → enter (RD d) p y (out x)
            → (Σ Pos λ y₀ → Σ (IE X) λ x₀ → Rl y y₀ × Src b y₀ (out x₀) × Same x x₀)
              ⊎ (x ≡ instEmit (mark begin) (nameOf y) × Σ Pos λ w → Σ (Ev (IE X)) λ e → Rl y w × Src b w e)
   read-row {X} b p {y} {x} r with read-at b p r
@@ -628,14 +628,14 @@ val-end-under IA {q} {a} {c} aq ce qc ys cy with ≼-split {q} {c} qc
 -- THE READER ENDS at its subscription's join on the annotated end past
 -- it, or in its own subscribe.
 opaque
-  read-end-at : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} → enter (RD d) p y end
+  read-end-at : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} → enter (RD d) p y end
               → (Σ Pos λ c → Ann b c end × p ≺ c × y ≡ c ⊕ [ sub p ]) ⊎ y ≡ p ⊕ [ last ]
   read-end-at {X} b p {y} r = end-hot (subst (λ D → enter (RD D) p y end) (Bound.is b) r)
     where
       IA : InvAt (Hots (Bound.env b)) (Bound.at b ⊕ [ ix 1 ]) (Ann b)
       IA = inv-ev (Bound.m b) (annotate (Bound.src b)) (Bound.env b) (Bound.good b) (Bound.at b ⊕ [ ix 1 ]) (ok-step (Bound.at b) (Bound.ok b))
 
-      D : Den (AIE X)
+      D : Den (IE X)
       D = hot (Proper (Ann b))
 
       Sc : Den (JS X)
@@ -658,14 +658,14 @@ opaque
 
 opaque
   -- THE READER ENDS below the source's end, or in its own subscribe.
-  read-end : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) p {y} → enter (RD d) p y end
+  read-end : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) p {y} → enter (RD d) p y end
            → (Σ Pos λ y₀ → Rl y y₀ × Src b y₀ end) ⊎ y ≡ p ⊕ [ last ]
   read-end b p r with read-end-at b p r
   ... | inj₂ eq                = inj₂ eq
   ... | inj₁ (c , ce , _ , refl) with ann-end b ce
   ...   | w , cw , sw = inj₁ (w , Rl-trans ([ sub p ] , refl) cw , sw)
 
-under-ext : ∀ {X} {d : Den (AIE X)} {cs} (b : Bound d cs) {y′ y} → Rl y′ y → Under b y → Under b y′
+under-ext : ∀ {X} {d : Den (IE X)} {cs} (b : Bound d cs) {y′ y} → Rl y′ y → Under b y → Under b y′
 under-ext b r (inj₁ (y₀ , e₀ , r₀ , s)) = inj₁ (y₀ , e₀ , Rl-trans r r₀ , s)
 under-ext b r (inj₂ r₀)                 = inj₂ (Rl-trans r r₀)
 

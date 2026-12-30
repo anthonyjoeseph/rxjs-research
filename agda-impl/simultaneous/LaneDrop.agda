@@ -67,7 +67,7 @@ import Data.Nat.Properties as ℕP
 open import Data.Nat using () renaming (_≟_ to _ℕ≟_)
 open import Data.Maybe using (nothing)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; Routes; count; laneˢ; each; holds; anyHolds; annotate; opening; Input; react)
+open Elaborate {C = Timeline} ending using (IE; count; each; holds; opening)
 open Elaborate {C = Timeline} ending using () renaming (past to routes-past)
 
 open import simultaneous.LaneHelp using (empty-at; timer-later)
@@ -78,7 +78,7 @@ open import simultaneous.LaneRoot using (module LaneRoot)
 open import simultaneous.HeldFirst using (under-root)
 
 module LaneDrop (Φ : FlatCtx) (let open FlatCtx Φ using (c; eh; env₀; m; s; trig; Γ))
-                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
+                (hs : ∀ {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ s) (T₁ : FirstBegun eh (enter (ev m trig env₀) (c ⊕ [ ix 1 ])) (c ⊕ [ ix 1 ])) where
   open FlatCtx Φ using (A; B; op; env; p; M; P; env′; p₀₀; tk; σ₁)
   open CombSrc Φ
   open CombLanes Φ

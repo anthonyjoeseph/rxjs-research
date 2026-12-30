@@ -26,7 +26,7 @@ open import simultaneous.Relations using (Met)
 open import simultaneous.Routed using (HeldD)
 open import simultaneous.Relabel using (Same; same-mark; same-value; Rows≈; []; _∷_; ev-out; ev-end; held-same)
 
-open Elaborate {C = Timeline} ending using (IE; Routes; count; mapIE)
+open Elaborate {C = Timeline} ending using (IE; count; mapIE)
 
 ------------------------------------------------------------------------
 -- Rows

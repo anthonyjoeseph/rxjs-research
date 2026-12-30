@@ -51,7 +51,7 @@ open import simultaneous.HeldLanes using (module CombLanes)
 open import simultaneous.HeldLaneRoutes using (module LaneRoutes)
 open import simultaneous.LaneQueued using (module Queued)
 
-open Elaborate {C = Timeline} ending using (AIE; Input; going; fed)
+open Elaborate {C = Timeline} ending using (Input; going; fed)
 
 module LastEnd (Φ : FlatCtx) where
   open FlatCtx Φ using (m; B; op; L₁; M; P; c; env′; env₀; p₀; p₀₀; real; tk; σ₁; σ₂; σ₃)

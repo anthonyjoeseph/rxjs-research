@@ -30,8 +30,7 @@ open import simultaneous.HeldConnEv using (module FlatHots)
 open import simultaneous.Routed using (Placed)
 open import denotation.Laws.Worlds using (plain-ix; widen; Anc; anc-trans; world-anc; up; self; plain; l-root; l-in; l-hot; inW) renaming (lead to w-lead; apart to anc-apart)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; Out; cut; left)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; each; coldˢ)
 open import simultaneous.HeldComb using (ev)
 open import simultaneous.HeldComb using (ev)
 import Relation.Nullary as Nl
@@ -52,7 +51,7 @@ record FlatCtx : Set₁ where
     m   : Maybe ℕ
     {Γ Δ} : List Set
     {A B} : Set
-    ρ   : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
+    ρ   : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ
     op  : FlatOp
     f   : A → Obs Timeline Γ B
     s   : Obs Timeline Γ A
@@ -60,7 +59,7 @@ record FlatCtx : Set₁ where
     cs  : List Pos
     gd  : GoodEnv env
     eh  : EnvHeld ρ env cs
-    hf  : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ′) → IH m ρ′ (f a)
+    hf  : ∀ a {Δ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ′) → IH m ρ′ (f a)
     p   : Pos
     ok  : Ok (Hots env) p
     fr  : Fresh eh p

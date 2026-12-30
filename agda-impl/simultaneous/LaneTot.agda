@@ -63,7 +63,7 @@ open import simultaneous.HeldKeep using (Keeps; Along; OverIn; held-on; at-on; N
 open import Data.Bool.Properties using (¬-not)
 open import simultaneous.HeldTake using (ex-ext)
 
-open Elaborate {C = Timeline} ending using (AIE; IE; each; laneˢ; count; opening; Input; Out; react)
+open Elaborate {C = Timeline} ending using (IE; each; count; opening; Out; react)
 
 -- A branch's row met is a row of its projection, and back.
 opaque

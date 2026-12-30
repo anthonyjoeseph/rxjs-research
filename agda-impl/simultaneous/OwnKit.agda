@@ -26,7 +26,7 @@ open import simultaneous.CombSent using (Closing; closing-mark; closing-value)
 open import simultaneous.HeldBase using (Leaves; lv-out; lv-end)
 open import simultaneous.HeldFirst using (root-inst; sandwich)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; react; combined; Out; onMark; anew; share; Input; opening)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; share)
 
 -- A row below a step lies below what the step hangs on, unless it hangs
 -- on the step's own row.

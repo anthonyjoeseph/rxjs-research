@@ -92,7 +92,7 @@ open import denotation.Laws.Worlds using (inW; step; join; plain-ix; plain-last;
 open import simultaneous.HeldConnEv using (shows-ev)
 open import simultaneous.HeldTrigger using (module Trig; module Cat; module Spots)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; elab; srcLane; annotate; begun; react; onMark; anew; setAt; Out)
+open Elaborate {C = Timeline} ending using (IE; elab; srcLane; begun; react; onMark; anew; setAt; Out)
 
 -- A connect's body is exempt in the instants the connect is.
 body-exI : ∀ p {cs y} → ExI ((p ⊕ [ ix 0 ]) ∷ cs) y → ExI (p ∷ cs) y
@@ -102,7 +102,7 @@ body-exI p (pastI e) = pastI e
 -- A CONNECT THAT BINDS NO BINDER KEEPS ITS BODY'S FIRST BEGINS: its
 -- begins are its body's, and a body row at or before a visible one is
 -- the connect's.
-first-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+first-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
              (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
            → ∀ p → Ok (Hots env) p → Early p
            → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
@@ -131,7 +131,7 @@ first-conn m eh A′ B′ env g p ok ep k {b} {n} r nx J wt aE iy iE κ with row
 
 -- A CONNECT THAT BINDS NO BINDER BEGINS WHERE ITS BODY DOES, one step
 -- below, and what is listed for it is listed there.
-unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
+unlisted-conn : ∀ m {Γ Δ′ Δ X B} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ′} {env′ : DenEnv Δ′} {cs} (eh : EnvHeld ρ env′ cs)
                 (A′ : Obs Timeline Δ X) (B′ : Obs Timeline (X ∷ Δ) (IE B)) (env : DenEnv Δ) → GoodEnv env
               → ∀ p → Ok (Hots env) p → Early p
               → (Lawful (Proper (enter (ev m A′ env) (p ⊕ [ ix 1 ])))
@@ -214,26 +214,26 @@ at-sent op o ((q , pin _) ∷ rx) = at-sent op o rx
 -- The outer
 
 -- A stream's first begins survive dropping rows past its end.
-first-proper : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {A} {t : EmissionSet (IE A)} {p}
+first-proper : ∀ {Γ Δ} {ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {env cs} (eh : EnvHeld ρ env cs) {A} {t : EmissionSet (IE A)} {p}
              → FirstBegun eh t p → FirstBegun eh (Proper t) p
 first-proper eh T {b} (x , px) nx J wt aE iy iE κ =
   T x nx J wt aE iy iE λ (w , tw , wb , wE , iw) → κ (w , (tw , λ {c} ce → ≼-trans {w} {b} {c} wb (px ce)) , wb , wE , iw)
 
 -- The binders, read past one more hot.
-eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
+eh-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) → EnvHeld ρ env cs
          → EnvHeld (λ i → there (ρ i)) (hot t ∷ env) cs
 eh-there t eh = record { bound = EnvHeld.bound eh ; apart = EnvHeld.apart eh ; worlds = EnvHeld.worlds eh ; outside = EnvHeld.outside eh
                        ; src-worlds = EnvHeld.src-worlds eh ; above = EnvHeld.above eh
                        ; sends = EnvHeld.sends eh ; first = EnvHeld.first eh ; clear = EnvHeld.clear eh ; unlisted = EnvHeld.unlisted eh ; within = EnvHeld.within eh ; owned = EnvHeld.owned eh }
 
 -- An end, read past one more hot.
-end-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map AIE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) {eh : EnvHeld ρ env cs} {Y} {Js : Y ∈ Γ} {h}
+end-there : ∀ {Γ Δ X} {ρ : ∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ} {env : DenEnv Δ} {cs} (t : EmissionSet X) {eh : EnvHeld ρ env cs} {Y} {Js : Y ∈ Γ} {h}
           → End eh Js h → End (eh-there t eh) Js h
 end-there t E = record { K = End.K E ; ends = End.ends E ; clear = End.clear E ; via = End.via E }
 
 -- THE TRIGGER KEEPS ITS SOURCE'S FIRST BEGINS: its visible rows are its
 -- second lane's, the source, subscribed in the share's own instant.
-module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  (g : GoodEnv env) (ok : Ok (Hots env) p) (ep : Early p) (eh : EnvHeld ρ env cs) (fr : Fresh eh p) where
   open Trig m ρ s env cs p g ok ep (fresh-adm eh) fr
   open Spots p
@@ -324,7 +324,7 @@ module TrigFirst (m : Maybe ℕ) {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ 
       go skip    _ _ = s-skip
       go (pin _) _ _ = s-pin
 
-sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
               → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                 SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
@@ -337,7 +337,7 @@ sends-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ �
 sends-trigger nothing  ρ s env cs p g ok ep eh fr sd = TrigFirst.sends nothing ρ s env cs p g ok ep eh fr sd
 sends-trigger (just n) ρ s env cs p g ok ep eh fr sd = TrigFirst.sends (just n) ρ s env cs p g ok ep eh fr sd
 
-first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+first-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
               → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
               → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                 FirstD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
@@ -348,7 +348,7 @@ first-trigger nothing  ρ s env cs p g ok ep eh fr fd = TrigFirst.first nothing 
 first-trigger (just n) ρ s env cs p g ok ep eh fr fd = TrigFirst.first (just n) ρ s env cs p g ok ep eh fr fd
 
 -- THE TRIGGER BEGINS ONLY WHERE ITS SOURCE DOES, below its subscription.
-unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
                  → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
                  → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                    UnlistedD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))
@@ -358,7 +358,7 @@ unlisted-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X �
 unlisted-trigger nothing  ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted nothing ρ s env cs p g ok ep eh fr ud
 unlisted-trigger (just n) ρ s env cs p g ok ep eh fr ud = TrigFirst.unlisted (just n) ρ s env cs p g ok ep eh fr ud
 
-echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
+echo-trigger : ∀ m {Γ Δ A} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (s : Obs Timeline Γ A) (env : DenEnv Δ) cs p
              → (g : GoodEnv env) → Ok (Hots env) p → Early p → (eh : EnvHeld ρ env cs) → Fresh eh p
              → let σ₀ = Proper (enter (ev m empty env) (p ⊕ [ ix 1 ])) in
                SendsD (eh-there σ₀ eh) (ev m (elab (λ i → there (ρ i)) s) (hot σ₀ ∷ env))

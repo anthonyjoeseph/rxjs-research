@@ -50,7 +50,7 @@ open import simultaneous.LaneEndSched using (laneX; readerR; raw-in; tr-in; tr-o
 open import simultaneous.TableRows using (part-≺)
 open import simultaneous.LaneEnd using (Row; toRow; backR; mergeEndR; takeR⁻; passR; stepR; leftR; rowTR; module Lane)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; laneˢ; shareˢ; elab; counted; framed; piece; laneStep; undone)
+open Elaborate {C = Timeline} ending using (IE; laneˢ; shareˢ; elab; framed; piece; laneStep; undone)
 
 -- Not an end, so work.
 work-of : ∀ {X : Set} (e : Ev X) → ¬ e ≡ end → Work e
@@ -74,7 +74,7 @@ bare-work : ∀ {X : Set} (e : Ev X) → Bare e → Work e
 bare-work (out _) _ = tt
 bare-work skip    _ = tt
 
-module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map AIE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
+module Show {Θ : List Set} {B : Set} n {Γ′} (ρ′ : ∀ {X} → X ∈ L.map IE Γ′ → X ∈ ⊤ ∷ Θ) (o : Obs Timeline Γ′ B)
             {ρ : ℕ → All Tb.Listed Θ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (st : Pos) (ad : Admits D st) (N : ℕ)
             (ux : ∀ h → Undone (capprox (3 + N) n (elab ρ′ o) (h ∷ den D N))) where
   open Ending n ρ′ o {ρ} u D st ad N ux

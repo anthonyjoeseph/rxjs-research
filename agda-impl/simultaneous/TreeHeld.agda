@@ -31,7 +31,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; last; inside; _⊕_; nested; fired; _▸_)
-open import denotation.Events using (Timeline; timelineAt; start; Events; From; Frame; done; quiet; at; emit; stall; close; module From∞; module Frame∞; frames; burst)
+open import denotation.Events using (Timeline; start; seat; tape; Events; From; Frame; done; quiet; at; emit; stall; close; module From∞; module Frame∞; frames; burst)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; At; Superseded; InE; at-out;
   at-skip; at-end; on-out; on-skip; module TakeWhile; module Joining; module ExhaustOn;
   module Bounded; module Connecting)
@@ -41,7 +41,7 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.JoinInv using (switch-cut-up)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≼-split; ≼-trans)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Real; Hots; here; inW; step; plain-ix; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-inside; inside-⊑;
+open import denotation.Laws.Worlds using (_⊑_; InvAt; Real; real-seat; Hots; here; inW; step; plain-ix; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-inside; inside-⊑;
   ⊕-injˡ; world-after; world-after⁼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (complete)
@@ -227,13 +227,13 @@ cold-backed : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p �
 cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led = led ; deep = record { spot = λ i → proj₁ (s i) ; holds = hol ; apart = ap } }
   where
     evs : Events A
-    evs = start p (timelineAt c p)
+    evs = start (seat c p) (tape c)
 
     s : ∀ (i : Fin (3 + N)) → Σ Pos λ y → Σ (Ev A) λ e → Σ (InE evs y e) λ x → depth x ≡ toℕ i
     s i = shallower xb (toℕ i) (subst (toℕ i ≤_) (sym db) (<⇒≤ (toℕ<n i)))
 
     before : ∀ {y y′ e e′} (x : InE evs y e) (x′ : InE evs y′ e′) → depth x < depth x′ → y ≺ y′
-    before = cold-asc p (timelineAt c p) rp
+    before = cold-asc (seat c p) (tape c) (real-seat c p rp)
 
     hol : ∀ i → Σ (Ev A) λ e → Cut n (cold c) ρ p N (proj₁ (s i)) e × proj₁ (s i) ≺ b × KeepR b (proj₁ (s i)) e
     hol i = let (y , e , x , d) = s i ; lt = toℕ<n i
@@ -251,7 +251,7 @@ cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led =
     ... | tri> _ _ gt = ⊥-elim (lt-apart {j} {i} gt (sym eq))
 
     led : Led (Cut n (cold c) ρ p N) p b b
-    led with cold-begun p (timelineAt c p) xb
+    led with cold-begun (seat c p) (tape c) xb
     ... | inj₁ ip = inj₁ ip
     ... | inj₂ rt = inj₂ (inj₁ rt)
 

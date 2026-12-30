@@ -129,11 +129,10 @@ open import simultaneous.SObs using (module Elaborate)
 open import denotation.Events using (ending)
 open import denotation.Position using (root; _≟ᵖ_)
 
-open Elaborate {C = Timeline} ending using (IE; AIE; Routes; count; elab; srcLane; laneSrc; annotate; marked; trackers; watch; closer; combined; laneˢ; each; coldˢ;
-  Input; react; going; fed; opening; anyHolds; branch; restamp; wrapped; mapIE; scanIE; passes)
+open Elaborate {C = Timeline} ending using (IE; Routes; elab; srcLane; laneSrc; watch; closer; combined; laneˢ; each; coldˢ; Input; going; fed; mapIE; scanIE; passes)
 
 -- A binder held under `cs` is held under more.
-widen : ∀ {X} {d : Den (AIE X)} {c cs} → Bound d cs → Bound d (c ∷ cs)
+widen : ∀ {X} {d : Den (IE X)} {c cs} → Bound d cs → Bound d (c ∷ cs)
 widen b = record
   { m = Bound.m b ; src = Bound.src b ; env = Bound.env b ; at = Bound.at b ; outer = Bound.outer b
   ; held = Bound.held b ; good = Bound.good b ; undone = Bound.undone b ; unsub = Bound.unsub b ; ok = Bound.ok b ; ep = Bound.ep b ; under = λ i → there (Bound.under b i) ; is = Bound.is b }
@@ -206,7 +205,7 @@ ev-none nothing  s env P (TakeWhile.fail _ _ _ () , _)
 ev-none (just n) s env P (TakeWhile.pass _ () _ , _)
 ev-none (just n) s env P (TakeWhile.fail _ _ _ () , _)
 
-module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
+module FlatHots (m : Maybe ℕ) {Γ Δ A B} (ρ : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (op : FlatOp) (f : A → Obs Timeline Γ B)
                 (s : Obs Timeline Γ A) (env : DenEnv Δ) (p : Pos) where
 
   g : A → Part → Bool → Obs Timeline (⊤ ∷ IE B ∷ IE A ∷ ⊤ ∷ Δ) (IE B)
