@@ -965,8 +965,6 @@ VACUOUS_ALLOWLIST = {
 MODULE_ROOTS = {
     "quickcheck.Bug-Cache-Runner": ("the bug cache's runner — `make bug-cache`",
                                     ("main",)),
-    "quickcheck.Laws-Runner": ("the composite laws, sampled — `make laws`",
-                               ("main",)),
     "quickcheck.Oracle-CLI": ("the oracle's Agda half — `make oracle`",
                               ("main",)),
 }

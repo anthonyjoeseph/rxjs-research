@@ -5,12 +5,13 @@
 -- by one reader, that of the opening it lies in, and by no other.
 module composite.Windowed where
 
-open import Data.Bool using (Bool; T; true; false; not; if_then_else_)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
+open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -23,20 +24,19 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import denotation.Position using (Pos; Path; ix; sub; last; root; tick; _⊕_)
 open import denotation.Events using (ofᴱ)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; InE; at-out; on-out; at-end; Few; hot; Truncate; LaneOf; enter; ⟦_⟧; _≺_; _≼_;
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; InE; at-out; on-out; at-end; Few; enter; ⟦_⟧; _≺_; _≼_;
   module Joining; module Connecting; module TakeWhile)
 open TakeWhile using (TakeT; pass; fail; stop; step; tend; left)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-trans; ≺→≼; ≺-irrefl; ≺-absurd; ≺-trans; ≺-≼-≺; ≼-refl; ≺-ext)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (Lawful; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Run; []; _∷_; Visible)
-open import simultaneous.Layers using (inv-at; at-func; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
+open import simultaneous.Layers using (inv-at; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
 open import simultaneous.Relations using (events; Met; values; Ends)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Heard using (module Each; one-val)
-open import composite.Merged using (module Joined; whole; reached; few-part; few-visible; val-end)
+open import composite.Merged using (module Joined; whole; reached; few-part; few-visible) renaming (val-end to before-end)
 open import composite.Operators using (Pane; item; shut; open′; opens; unshut; inPane; spread; filter)
 open import composite.Paned using (Paned; Clear; opener; between)
 open import composite.Layout using (onto; spread-laid)
@@ -67,7 +67,7 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
     open Shared s windows
     module Op = Each s windows (λ a → if opens a then a ∷ [] else []) okP
     module W = Joined {ρ = ρ} good (λ _ → plain pane) (plain openings) okP
-    module I = EachLayer inPane (⟦ plain s ⟧ []) root (inv-at (plain s))
+    module I = EachLayer inPane (⟦ plain s ⟧ []ᴬ) root (inv-at (plain s))
 
     -- Where the window of the opening at `o` is made, and subscribed.
     door seat : Pos → Pos
@@ -332,8 +332,8 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
     run-to : ∀ {q e} → S₀ q e → Visible e → Σ _ λ rx → Met S₀ (rx ++ [ (q , e) ])
     run-to x vi = reach (plain s) (simulated (plain s)) [] (seen-at (plain s) x vi) vi tt
 
-    laid-row : ∀ {rx q e} → Met Y (eachRows inPane rx) → (q , e) ∈ eachRows inPane rx → Y q e
-    laid-row m i = proj₁ (run-row m i)
+    laid-row : ∀ rx {q e} → Met Y (eachRows inPane rx) → (q , e) ∈ eachRows inPane rx → Y q e
+    laid-row _ m i = proj₁ (run-row m i)
 
     ended : ∀ {c rx c₁ y} → Run S₀ c ((c₁ , end) ∷ rx ++ [ y ]) → ⊥
     ended {rx = rx} ((((x , _) , _) , _) ∷ run) = none rx (run-past-end x run)
@@ -357,10 +357,16 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
     end-in ((_ , end) ∷ rx)   run       = ⊥-elim (ended run)
 
     laid-item : ∀ {r₀ a} → S₀ r₀ (out (item a)) → Y (laid-at r₀) (out a)
-    laid-item x = let (rx , m) = run-to x tt in laid-row (onto (spread-laid inPane s) m) (item-in rx m)
+    laid-item {r₀} {a} x = by (run-to x tt)
+      where
+        by : (Σ _ λ rx → Met S₀ (rx ++ [ (r₀ , out (item a)) ])) → Y (laid-at r₀) (out a)
+        by (rx , m) = laid-row (rx ++ [ (r₀ , out (item a)) ]) (onto (spread-laid inPane s) m) (item-in rx m)
 
     laid-end : ∀ {c₀} → S₀ c₀ end → Y c₀ end
-    laid-end x = let (rx , m) = run-to x tt in laid-row (onto (spread-laid inPane s) m) (end-in rx m)
+    laid-end {c₀} x = by (run-to x tt)
+      where
+        by : (Σ _ λ rx → Met S₀ (rx ++ [ (c₀ , end) ])) → Y c₀ end
+        by (rx , m) = laid-row (rx ++ [ (c₀ , end) ]) (onto (spread-laid inPane s) m) (end-in rx m)
 
     from-laid : ∀ {k a} → Y k (out a) → Σ Pos λ r₀ → S₀ r₀ (out (item a)) × k ≡ laid-at r₀
     from-laid y = go (I.vis y tt)
@@ -410,9 +416,9 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
     fwd {e = pin _} _ ()
 
     y-first : ∀ {k c a} → Y k (out a) → Y c end → k ≺ c
-    y-first = val-end (inv-at (plain items))
+    y-first = before-end (inv-at (plain items))
     x-first : ∀ {k c a} → X k (out a) → X c end → k ≺ c
-    x-first = val-end (inv-at (plain (connect s windows)))
+    x-first = before-end (inv-at (plain (connect s windows)))
 
     bwd : ∀ {q q′ e e′ k′ f′} → X q e → Visible e → just e ≡ just e′ → At q q′ → Y k′ f′ → Visible f′ → k′ ≺ q′
         → Σ Pos λ k → Σ (Ev A) λ f → At k k′ × X k f × Visible f × just f ≡ just f′
@@ -426,7 +432,7 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
 
             on : ∀ {q′} → (Σ Pos λ r → Moved root R r₀ r × H r (out (item b))) → At q q′ → laid-at r₀ ≺ q′ → Σ Pos λ k → Σ (Ev A) λ f → At k (laid-at r₀) × X k f × Visible f × just f ≡ just (out b)
             on (r , m , h) (value {r = r₂} l _ m₂ z₂) lt = made m (mate x vi h (Lies.at-r l) (proj₁ (cmp m m₂) (root-apart z z₂ lt)) (subst (r₂ ≼_) (sym (Lies.at l)) (⊑-≼ {r₂} (in-spot (Lies.o l) r₂))))
-            on (r , m , h) (ends w _) _ = made m (let (c , hc , le) = source-end w in mate x vi h hc (val-end iσ (proj₁ h) (proj₁ hc)) le)
+            on (r , m , h) (ends w _) _ = made m (let (c , hc , le) = source-end w in mate x vi h hc (before-end iσ (proj₁ h) (proj₁ hc)) le)
     bwd {q′ = q′} {k′ = k′} {f′ = end} _ _ _ (value _ _ _ z) y _ lt = ⊥-elim (≺-absurd {k′} {q′} lt (y-first (laid-item z) y))
     bwd {q′ = q′} {k′ = k′} {f′ = end} _ _ _ (ends _ y′)   y _ lt = ⊥-elim (≺-irrefl {k′} (subst (k′ ≺_) (end-uniq (inv-at (plain items)) y′ y) lt))
     bwd {f′ = skip} _ _ _ _ _ ()
@@ -477,10 +483,10 @@ module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) r
       told (_∷_ {e = skip} (_ , () , _) _)
       told (_∷_ {e = pin _} (_ , () , _) _)
 
-      ended : ∀ {rs r₁} → Read just At rs r₁ → Ends rs → Ends r₁
-      ended (keep _ refl _) (here refl) = here refl
-      ended (keep _ _ r)    (there i)   = there (ended r i)
-      ended (drop () _)     _
+      over : ∀ {rs r₁} → Read just At rs r₁ → Ends rs → Ends r₁
+      over (keep _ refl _) (here refl) = here refl
+      over (keep _ _ r)    (there i)   = there (over r i)
+      over (drop () _)     _
 
       go : (Σ _ λ rs′ → Met Y rs′ × Read just At rs rs′) → Σ _ λ rs′ → Met Y rs′ × timed rs ≡ timed rs′ × (Ends rs → Ends rs′)
-      go (rs′ , m′ , r) = rs′ , m′ , told m m′ r , ended r
+      go (rs′ , m′ , r) = rs′ , m′ , told m m′ r , over r

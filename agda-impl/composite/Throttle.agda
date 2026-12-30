@@ -32,8 +32,7 @@ open import denotation.Events using (ofᴱ)
 open import denotation.EmissionSet using (out; end; InE; at-out; on-out; on-skip; at-skip; at-end; Den; DenEnv; EmissionSet; LaneOf;
   _≺_; _≼_; enter; ⟦_⟧; module Joining; module Merge; module ExhaustOn; module TakeWhile;
   module Scan)
-open import denotation.Laws.JoinInv using (cur-last)
-open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-irrefl; ≺-≼-≺; ≼-antisym)
+open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; InvAt; ⊕-assoc)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.Relations using (events; Met; outs)

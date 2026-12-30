@@ -10,8 +10,6 @@ open import Data.Bool using (T; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using (All)
 import Data.List.Relation.Unary.All as All
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -25,11 +23,12 @@ open import Relation.Nullary using (¬_)
 open import Tree using (of; map; scan; connected; merge)
 open import denotation.Position using (Pos; Path; ix; sub; last; _⊕_)
 open import denotation.Events using (ofᴱ; <ᵖ-part)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; InE; at-out; on-out; at-end; Few; Truncate; hot; MapT; map-out; map-skip;
-  map-pin; map-end; LaneOf; enter; ⟦_⟧; _≺_; _≼_; module Joining; module Connecting; module Scan)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; InE; at-out; on-out; at-end; Few; Truncate; hot; MapT; map-out;
+  map-skip; map-pin; map-end; LaneOf; enter; ⟦_⟧; _≺_; module Joining; module Connecting;
+  module Scan)
 open Scan using (ScanT; sval; sstep; spin; send; acc₀; acc)
 open import denotation.Laws.Fold using (fold)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-absurd; ≺-irrefl; ≼-or-≻; ≼-split; ≺-≼-≺; entered-few)
+open import denotation.Laws.Modulus using (≼-refl; ≺-trans; ≺-irrefl; ≺-≼-≺; entered-few)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (InvAt; Lawful; _⊑_; ⊑-≼; ⊕-assoc)

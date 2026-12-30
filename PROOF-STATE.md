@@ -28,16 +28,6 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ## Tier 3 — the composite operators
 
-**The composite operator spec:** `composite.Laws`, what is true of the operators built from the primitives, for every program.
+**The composite operator spec:** what `Main` imports from `composite`: what is true of the operators built from the primitives, for every program.
 
 ### Ledger
-
-#### A source shared by its own readers
-
-What the readers of one `connect` show together, in terms of the source's rows. Settled by reading a hot's rejoined rows back as the source's.
-Members: `window-merges`, `diamond-settles`.
-
-#### Lanes counted
-
-How many lanes run at a row, read off the reports lanes make. Settled by induction along a run, over the schedule each policy keeps.
-Members: `merge-bounded`, `exhaust-bounded`, `switch-latest`, `lanes-in-order`.

@@ -5,12 +5,12 @@
 module composite.Lasting where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _∷ʳ_; [_])
 import Data.List as L
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; _≟_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -19,13 +19,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Function.Bundles using (Equivalence; mk⇔)
 open import Relation.Nullary using (Dec; yes; no)
 
-open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≼-split)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Simultaneity using (between)
 open import simultaneous.Readings using (instantOf; closed)
-open import simultaneous.Layers using (run-past-end; to≺; from≺)
+open import simultaneous.Layers using (run-past-end; from≺)
 open import simultaneous.Ranks using (instant-rank; carry-before)
 open import simultaneous.Relations using (events; batched; Met; ranked; Rank; Before; stampedᴮ; stampedᴰ; grouped; Left; Settles)
 import simultaneous.Spec as Grouping

@@ -7,7 +7,7 @@
 module composite.Counted where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_])
+open import Data.List using ([]; _∷_; _++_; _∷ʳ_; [_])
 import Data.List as Listᵇ
 open import Data.List.Properties using (++-identityʳ; ++-assoc; map-++)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
@@ -23,23 +23,23 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (mergeᶠ; flatMap)
-open import denotation.EmissionSet using (Den; Ev; out; end; EmissionSet; LaneOf; Superseded; After; _≺_; _≼_; enter; ⟦_⟧;
-  module Joining; module Bounded; module Values; module ExhaustOn)
+open import denotation.EmissionSet using (Den; out; end; EmissionSet; LaneOf; Superseded; After; _≺_; _≼_; enter; ⟦_⟧; module Joining;
+  module Bounded; module Values; module ExhaustOn)
 open import denotation.Position using (Pos; ix; root; _⊕_; _≟ᵖ_)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.BoundedOrder using (module Order)
 open import denotation.Laws.JoinInv using (module Kids)
-open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-refl; ≺-irrefl; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-absurd; ≺→≼; ≺-ext)
+open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≺-irrefl; ≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-absurd; ≺→≼; ≺-ext)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Worlds using (InvAt; InvD; Ok; W⁼; plain-ix; here; inW; step; nest⁼; ok-in; ok-step; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊕-injˡ)
+open import denotation.Laws.Worlds using (InvAt; InvD; Ok; W⁼; plain-ix; inW; ok-in; ok-step; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; ⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Read using (Visible; [])
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (at-func; seen-at; module EachLayer)
 open import simultaneous.Prefixes using (prefix-≡)
-open import simultaneous.Relations using (events; Met; outs; outs-++; values)
+open import simultaneous.Relations using (events; Met; outs-++; values)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Announced using (module Told)
 open import composite.Chain using (Firsts; []; _▹_; firsts; firsts-last)

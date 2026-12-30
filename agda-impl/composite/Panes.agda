@@ -9,30 +9,31 @@ open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; filterᵇ)
 import Data.List as L
-open import Data.List.Properties using (++-identityʳ; ∷-injective; map-id; map-++)
+open import Data.List.Properties using (++-identityʳ; ∷-injective; map-id)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 import Data.List.Relation.Binary.Prefix.Heterogeneous as Prefix
 import Data.List.Relation.Binary.Prefix.Heterogeneous.Properties as Prefix
-open import Data.List.Relation.Unary.Any using (Any; here; there)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (id)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
-open import Tree using (of; takeWhile; mergeᶠ)
-open import denotation.Position using (Pos; ix; tick; root; last; _⊕_)
-open import denotation.Events using (effect-tick)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet)
+open import Tree using (of; takeWhile; merge; mergeᶠ)
+open import denotation.Position using (ix; tick; root; last; _⊕_)
+open import denotation.Simultaneity using (effect-tick)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet)
 open import denotation.Read using (Run; []; _∷_)
 open import simultaneous.Layers using (run-past-end; prefix-end; laneRows; eachRows)
-open import simultaneous.Prefixes using (prefix-ext; prefix-refl; prefix-trans; prefix-++; prefix-self; prefix-≡)
+open import simultaneous.Prefixes using (prefix-ext; prefix-trans; prefix-++; prefix-self)
 open import simultaneous.Relations using (events; Met; values; Ends)
 open import simultaneous.SObs using (SObs)
 open import composite.Beside using (left-read)
 open import composite.Buffers using (timed-++; of-timed; joined; first; both; lane-ends; through; takeRows-ends; Halted; Timed; some; all; told-timed;
   mine; lhs; rhs; ours; theirs; unstopped; apply; applied; filter-map)
-open import composite.Chain using (ends-snoc; over-fun; later)
+open import composite.Chain using (over-fun; later)
 open import composite.Layout using (Rows; from; onto; takeRows; takeWhile-laid; spread-laid)
 open import composite.Operators using (Pane; item; shut; open′; Token; cut; stop; going; panes; inPane; tokens; spread; concatᵒ; window)
 open import composite.Paned using (Paned; []; item; shut; open′)
@@ -162,6 +163,10 @@ module _ {A : Set} where
 
 module _ {A X : Set} (c : SObs [] X) (s : SObs [] A) where
   private
+    -- The words, before the stream of them is cut.
+    words : SObs [] (Token A)
+    words = merge (lhs c s) (rhs c s)
+
     shared : SObs [] (Pane A)
     shared = concatᵒ (of [ open′ ]) (spread panes (tokens c s))
 
@@ -181,7 +186,7 @@ module _ {A X : Set} (c : SObs [] X) (s : SObs [] A) where
         made : _ → Goal
         made (first {r₁} n m₁ eq) = let (ws , whole , _) = of-timed [ open′ ] m₁ in
           [] , [] , subst (λ w → Prefix _≡_ w [ start ]) (sym eq) (subst (Prefix _≡_ (timed r₁)) (sym whole) (prefix-self (timed r₁) ws)) , λ e → ⊥-elim (n e)
-        made (both {r₂ = r₂} p m₂ eq ends) = at (over-fun (of [ open′ ]) p ((root ⊕ [ ix 0 ] , out open′) ∷ [] , root ⊕ [ last ] , of-run _ , refl , refl)) (spread-read panes (tokens c s) m₂)
+        made (both {r₂ = r₂} p m₂ eq ends) = at (over-fun (of [ open′ ]) p ((root ⊕ [ ix 0 ] , out open′) ∷ [] , root ⊕ [ last ] , of-run _ , refl , refl)) (spread-read panes (tokens c s) m₂) eq
           where
             at : ∀ {vs d} → vs ≡ [ start ] × d ≡ 0 → _ → timed rs ≡ vs ++ later d (timed r₂) → Goal
             at (refl , refl) (rx , mx , q , e) eq = rx , mx , subst (λ w → Prefix _≡_ w _) (sym eq′) (refl ∷ q) , λ e₁ → let (ex , same) = e (ends e₁) in ex , trans eq′ (cong (start ∷_) same)
@@ -193,7 +198,7 @@ module _ {A X : Set} (c : SObs [] X) (s : SObs [] A) where
     shared-paned {rs} m = go (shared-read m)
       where
         go : _ → Paned false (values rs)
-        go (rx , mx , p , _) = by (while-read going _ mx)
+        go (rx , mx , p , _) = by (while-read going words mx)
           where
             by : _ → Paned false (values rs)
             by (ry , _ , q , _) = subst (Paned false) (sym (values-timed rs))
@@ -210,7 +215,7 @@ module _ {A X : Set} (c : SObs [] X) (s : SObs [] A) where
         panes-of (rT , mT , p₁ , e₁) = tokens-of (shared-read mT)
           where
             tokens-of : _ → Out rs
-            tokens-of (rx , mx , p₂ , e₂) = merged-of (while-read going _ mx)
+            tokens-of (rx , mx , p₂ , e₂) = merged-of (while-read going words mx)
               where
                 merged-of : _ → Out rs
                 merged-of (ry , my , p₃ , e₃) = told-of (left-read mine (lhs c s) (rhs c s) (ours c s) (theirs c s) my)

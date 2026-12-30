@@ -19,11 +19,12 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sub
 
 open import Tree using (of; map)
 open import denotation.Position using (Pos; ix; tick; _⊕_)
-open import denotation.EmissionSet using (out; end; MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; at-end; Few; _≺_; EmissionSet; enter; ⟦_⟧)
+open import denotation.EmissionSet using (out; end; MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; Few; _≺_; EmissionSet;
+  enter; ⟦_⟧)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (entered-few; ≺→≼; ≺-≼-≺; ≺-ext)
 open import denotation.Laws.Shows using (few-reach)
-open import denotation.Laws.Worlds using (Ok; InvAt; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; world-after)
+open import denotation.Laws.Worlds using (Ok; InvAt; ⊑-≼; ⊑-trans; ⊑-snoc⁺; world-after)
 open import denotation.Simultaneity using (effect-tick)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Behind using (module Then)

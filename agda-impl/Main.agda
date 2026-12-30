@@ -66,10 +66,9 @@ open import composite.Halves using (partition-merges)
 open import composite.Throttle using (throttle-selects; throttle-spaced)
 open import composite.Debounce using (debounce-silence)
 open import composite.Once using (batched-once)
-open import composite.Laws using
-  ( window-merges
-  ; diamond-settles
-  ; merge-bounded; exhaust-bounded; switch-latest; lanes-in-order )
+open import composite.Panes using (window-merges)
+open import composite.Diamond using (diamond-settles)
+open import composite.Counted using (merge-bounded; exhaust-bounded; switch-latest; lanes-in-order)
 
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle
 -- that renders one program's run on each runtime.

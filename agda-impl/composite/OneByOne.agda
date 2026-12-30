@@ -5,12 +5,12 @@
 module composite.OneByOne where
 
 open import Data.Empty using (⊥-elim)
-open import Data.Product using (Σ; _,_; proj₂)
+open import Data.Product using (proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 
 open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (Den; Ev; out; end; EmissionSet; _≺_; _≼_; LaneOf; module ExhaustOn)
+open import denotation.EmissionSet using (Den; out; end; EmissionSet; _≺_; _≼_; LaneOf; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-last)
 open import denotation.Laws.Modulus using (≼-antisym; ≼-split; ≼-or-≻)
 open import adequacy.Admit using (module ExCur)

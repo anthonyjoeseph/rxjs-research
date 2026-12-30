@@ -1,4 +1,4 @@
-.PHONY: all help agda gate gate-cheap bug-cache laws oracle oracle-build bg bg-check bg-wait \
+.PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build bg bg-check bg-wait \
         wiring wiring-gate wiring-selftest unsafe-check unsafe-selftest dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
@@ -240,19 +240,6 @@ bug-cache: $(BUG_CACHE_BIN)
 	  if echo "$$out" | grep -q '^bug-cache: FAIL '; then \
 	    echo "bug-cache: RED — a known counterexample still fails"; exit 1; fi; \
 	  echo "bug-cache: GREEN"
-
-# THE COMPOSITE LAWS, SAMPLED: every law of `composite.Laws` on small drawn
-# programs.  One line per law: how many draws it judged, and those it failed.
-LAWS_BIN := $(SRC)/_cli/Laws-Runner
-
-$(LAWS_BIN): $(AGDA_SRC)
-	@cd $(SRC) && $(AGDA) --compile --compile-dir=_cli --ghc-flag=-rtsopts quickcheck/Laws-Runner.agda
-	@touch $@
-
-laws: $(LAWS_BIN)
-	@bash -o pipefail -c '$(LAWS_BIN) +RTS -M10G -RTS | tee $(SRC)/_cli/laws.log'
-	@grep -q '^laws: done' $(SRC)/_cli/laws.log || { echo "laws: RED — the runner never reached its closing line"; exit 1; }
-	@if grep -q '^laws: FAIL' $(SRC)/_cli/laws.log; then echo "laws: RED"; exit 1; fi; echo "laws: GREEN"
 
 # The wiring law's mechanised check (see CLAUDE.md, "the wiring law: NEVER
 # LEAVE A PROOF HANGING").  Pure textual analysis of the tree, no Agda

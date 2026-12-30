@@ -2,7 +2,13 @@
 
 -- THE COMPOSITE OPERATORS: rxjs's operators built from the primitives of
 -- `Tree` alone, generic in the cold leaf, so every runtime runs the same
--- one.  What is true of them is `composite.Laws`.
+-- one.  `Main` imports what is true of them.  A law that is of every run
+-- says so of what is shown so far; one that asks `Ends` speaks of a run
+-- that completed.  None says a program completes unless in as many words
+-- (`Finishes`, `Ends`): a notifier that never yields hangs `buffer` in
+-- rxjs too, and a program can complete and then hang inside the call that
+-- subscribed it, so what follows it is never reached: those laws ask that
+-- it be `Live`.
 --
 -- A SOURCE'S COMPLETION IS READ AS A VALUE (`notices`) wherever rxjs acts
 -- on it: `bufferCount` flushes, `debounceTime` shows what it holds,

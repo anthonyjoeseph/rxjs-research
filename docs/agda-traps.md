@@ -153,6 +153,15 @@ Again for a pin case, `with if-t→ eq pu` then `with tab-func … | refl`: past
 20 min at 12 GB → under a second as two local helpers, the `Row` an argument,
 the equation passed to `subst`.
 
+```agda
+c sb y = let (x , z , lt) = ended sb y in x , in-lane sb z , lt   -- in-lane's hidden place := proj₁ (ended …)
+```
+```agda
+c sb y = by (ended sb y) where by (x , z , lt) = x , in-lane sb {x} {closed a} z , lt
+```
+Measured: past 40 s → under a second; a row of a program's meaning passed on
+with its place left to be solved unfolds the meaning on both sides.
+
 A small helper is not enough when its OWN patterns name the big term:
 ```agda
 h (just (valAt q′ a′ r)) hq … (here refl) with hq refl    -- R := valRec …: heap exhausted
