@@ -23,7 +23,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_)
+open import denotation.Position using (Pos; _≟ᵖ_; _<ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module Scan; module Values)
 open import denotation.Laws.Fold using (Latest)

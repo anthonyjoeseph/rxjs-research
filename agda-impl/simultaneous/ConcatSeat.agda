@@ -40,7 +40,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; does; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; After; module Values)
 open import denotation.Laws.Nth using (module Nths)

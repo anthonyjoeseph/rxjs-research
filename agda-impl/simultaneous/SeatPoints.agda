@@ -8,7 +8,7 @@
 -- another part's to the other.
 module simultaneous.SeatPoints where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (ℕ)
@@ -21,18 +21,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (_≺_; _≼_; out; end)
 open import denotation.Laws.Worlds using (first-child; _⊑_; ⊑-refl; ⊑-≼)
-open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-irrefl; ≺-absurd; ≼-split; ≼-or-≻)
+open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≺-ext; ≺-irrefl; ≺-absurd; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
-open import simultaneous.TableFair using (LinkedOn; lv-of)
-open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Twin; twin-ext; twin-sym; ⊑-⊕ˡ)
+open import simultaneous.TableFair using (LinkedOn)
+open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; Twin; twin-sym; ⊑-⊕ˡ)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (below-mark)

@@ -24,7 +24,7 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
+open import denotation.Position using (Pos; _≟ⁱ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; Unpinned; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Read using (Visible)

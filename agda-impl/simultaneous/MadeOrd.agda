@@ -31,7 +31,7 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; lt; eq; gt; lexi; cmpℕ; cmpLabel; cmpPos; cmpInstant; frame; cascade; ix; sub;
-  last; _<ˡ_; _∙_; _⊕_; instant; tick; root; _≟ᵖ_)
+  last; _<ˡ_; _∙_; _⊕_; instant; tick)
 open import denotation.Events using (Timeline; ending; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; _≺_; Unpinned)
 open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)

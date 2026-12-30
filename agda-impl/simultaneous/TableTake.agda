@@ -23,9 +23,9 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module TakeWhile)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext; ≺-trans; ≼-≺-≺; ≼-or-≻; upto)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inside-⊑; ⊕-injˡ; ⊕-injʳ)
 import quickcheck.Tabled as Tb
@@ -71,15 +71,6 @@ module _ {X : Set} (i : Bool) (keep : X → Bool) where
   tr-take← : ∀ (m : Maybe (Tb.Listed X)) {k e} → TakeT (TR m) k e → TR (Took i keep m) k e
   tr-take← nothing tk = ⊥-elim (none tk)
   tr-take← (just L) tk = takeRows i keep L , refl , TakeX.complete-t i keep (TR (just L)) L (ex-just L) tk
-
-  -- A take's row lies at or under its child's.
-  take-row : ∀ {t : EmissionSet X} {k e} → TakeT t k e → Σ Pos λ y → Σ (Ev X) λ e₀ → t y e₀ × y ≼ k
-  take-row {k = k} (pass x _ _)      = k , _ , x , ≼-refl {k}
-  take-row (fail {q} x _ _ _)        = q , _ , x , ≺→≼ {q} {q ⊕ [ ix 0 ]} (≺-ext q [])
-  take-row (stop {q} x _ _)          = q , _ , x , ≺→≼ {q} {q ⊕ [ last ]} (≺-ext q [])
-  take-row {k = k} (step x _)        = k , _ , x , ≼-refl {k}
-  take-row {k = k} (tend x _)        = k , _ , x , ≼-refl {k}
-  take-row {k = k} (left x _ _)      = k , _ , x , ≼-refl {k}
 
   -- Whether a row fails before `k`, a table fails at all, a position is
   -- under a failing value: each read off the table's rows.

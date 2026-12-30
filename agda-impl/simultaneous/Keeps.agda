@@ -8,18 +8,21 @@
 module simultaneous.Keeps where
 
 open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; [_])
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; Label; Root; ix; sub; last; nested; fired; _▸_; tick; _⊕_)
-open import denotation.Events using (From; done; quiet; at; Frame; module Frame∞; module From∞; emit; stall; close; fixed; frames; burst; start)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; end; out; InE; at-out; at-skip; at-end; on-out; on-skip; enter; hot; Proper; shown; heard; ended; late;
-  spin; map-out; map-skip; map-pin; map-end; guard; body; After; LaneOf; module Op; module Scan; module TakeWhile; module Joining; module Bounded; module Connecting; module Connect)
+open import denotation.Events using (From; done; quiet; at; Frame; module Frame∞; module From∞; emit; stall; close; fixed; frames;
+  burst)
+open import denotation.EmissionSet using (EmissionSet; Den; out; InE; at-out; at-skip; at-end; on-out; on-skip; enter; hot; Proper;
+  shown; heard; ended; late; spin; map-out; map-skip; map-pin; map-end; guard; body; After;
+  LaneOf; module Op; module Scan; module TakeWhile; module Joining; module Bounded;
+  module Connecting)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 open import denotation.Laws.Nth using (module Nths)
 open import adequacy.SubOne using (acc-at)

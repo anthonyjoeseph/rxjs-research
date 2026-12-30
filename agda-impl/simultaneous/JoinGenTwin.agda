@@ -14,7 +14,7 @@ module simultaneous.JoinGenTwin where
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)

@@ -16,7 +16,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; end; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻; ≺→≼)

@@ -6,18 +6,18 @@
 -- lane sees.  Read off the seating's plain half and its lanes' records.
 module simultaneous.SeatUnder where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊑-≼; module InvAt; world-after)
@@ -29,9 +29,9 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; asPut; Mode; ord-down; Ren; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Twin; twin-ext; ord-ext)
+open import simultaneous.TablePos using (asRow; asPut; Mode; ord-down; Ren; _⊕ˡ_; ⊑-⊕ˡ; twin-ext; ord-ext)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
-open import simultaneous.TableFair using (Good; good; there′; LinkedOn; lv-of; Parts; Fair; fair-to; fair-ext; Sees; beyond)
+open import simultaneous.TableFair using (Good; good; there′; LinkedOn; Parts; Fair; fair-to; fair-ext; Sees; beyond)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)

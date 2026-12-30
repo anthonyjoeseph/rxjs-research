@@ -19,7 +19,7 @@ open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext)

@@ -23,7 +23,7 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; exhaustᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; _<ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)

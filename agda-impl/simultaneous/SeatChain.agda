@@ -9,7 +9,7 @@
 -- the other (`tri`).
 module simultaneous.SeatChain where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe.Properties using (just-injective)
 open import Data.Nat using (ℕ)
@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≼_; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊕-injˡ; ⊑-≼; module InvAt)

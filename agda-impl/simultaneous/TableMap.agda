@@ -21,7 +21,7 @@ open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
 import quickcheck.Tabled as Tb

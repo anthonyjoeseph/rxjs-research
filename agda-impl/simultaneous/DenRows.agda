@@ -15,7 +15,6 @@ open import Data.Maybe using (just; nothing)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; suc; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
@@ -23,8 +22,9 @@ open import Relation.Nullary using (¬_)
 open import Tree using (mergeᶠ)
 open import denotation.Position using (Pos; ix; sub; _⊕_)
 open import denotation.Events using (ofᴱ)
-open import denotation.EmissionSet using (out; EmissionSet; Den; hot; enter; After; LaneOf; InE; at-out; on-out; shown;
-  map-out; _≺_; _≼_; module Op; module Joiner; module Bounded; module Connect; module Scan; module TakeWhile; module Values)
+open import denotation.EmissionSet using (out; EmissionSet; Den; hot; enter; After; LaneOf; InE; at-out; on-out; shown; _≺_; _≼_;
+  module Op; module Joiner; module Bounded; module Connect; module Scan; module TakeWhile;
+  module Values)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.Laws.Cut using (ix-asc)
 
@@ -65,25 +65,11 @@ module _ {A B : Set} (m : ℕ) (f : A → Den B) (d : Den A) (p : Pos) where
 hot-out : ∀ {A} {t : EmissionSet A} {z k b} → enter (hot t) z k (out b) → Σ Pos λ q → t q (out b) × z ≺ q × k ≡ q ⊕ [ sub z ]
 hot-out (shown tq _ zq , _) = _ , tq , zq , refl
 
--- A map's value, of its source's.
-map-out′ : ∀ {A B} (f : A → B) (d : Den A) p {k y} → enter (Op.map f d) p k (out y) → Σ A λ x → enter d p k (out x) × y ≡ f x
-map-out′ f d p (map-out t , _) = _ , t , refl
-
 module _ {A B : Set} (f : B → A → B) (z : B) (d : Den A) (p : Pos) where
   private module Sc = Scan f z (enter d p)
 
-  -- A scan's value folds its source's value at its row.
-  scan-out : ∀ {k y} → enter (Op.scan f z d) p k (out y) → Σ B λ st → Σ A λ a → enter d p k (out a) × y ≡ f st a
-  scan-out (Sc.sval (Sc.acc₀ t _) , _)     = z , _ , t , refl
-  scan-out (Sc.sval (Sc.acc _ t _ _) , _)  = _ , _ , t , refl
-
 module _ {A : Set} (i : Bool) (keep : A → Bool) (d : Den A) (p : Pos) where
   private module Tk = TakeWhile i keep (enter d p)
-
-  -- A takeWhile's value is its source's.
-  take-row : ∀ {k y} → enter (Op.takeWhile i keep d) p k (out y) → Σ Pos λ q → enter d p q (out y)
-  take-row (Tk.pass t _ _ , _)   = _ , t
-  take-row (Tk.fail t _ _ _ , _) = _ , t
 
 -- An `of`'s value is one of its list.
 of-mem : ∀ {A} p i (xs : List A) {k y} → InE (ofᴱ p i xs) k (out y) → y ∈ xs
@@ -122,11 +108,3 @@ module Cat {B : Set} (F : Bool → Den B) (p : Pos) where
   first-sub (at-out , _) (Values.first _ _ , Bd.queued () _ _ _ _)
   first-sub (at-out , _) (Values.next nt _ lt _ , _)             = ⊥-elim (min0 (nth-row nt) lt)
   first-sub (on-out (on-out ()) , _) _
-
-  -- A concat's value: the first lane's, or the second's.
-  cat-out : ∀ {k y} → enter (Op.flatMap (mergeᶠ (just 1)) F (Op.of (true ∷ false ∷ []))) p k (out y)
-          → enter (F true) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) k (out y) ⊎ Σ Pos λ s → enter (F false) s k (out y)
-  cat-out r with bounded-out 1 F (Op.of (true ∷ false ∷ [])) p r
-  ... | q , true , i , s , oq , sb , (l , _) with first-sub oq sb
-  ...   | refl = inj₁ l
-  cat-out r | q , false , i , s , oq , sb , (l , _) = inj₂ (s , l)

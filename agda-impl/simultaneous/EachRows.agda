@@ -7,7 +7,7 @@
 -- reads them (`rj-to`, `rj-fr`).
 module simultaneous.EachRows where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.Fin using (Fin; toℕ)
 open import Data.List using (List; []; [_]; length; lookup)
 open import Data.List.Relation.Unary.All using (All)
@@ -22,7 +22,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; of)
 open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Rejoin; shown; heard; ended; late; _≺_; _≼_; module Merge)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Rejoin; shown; heard; ended; late; _≺_; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
 import quickcheck.Tabled as Tb

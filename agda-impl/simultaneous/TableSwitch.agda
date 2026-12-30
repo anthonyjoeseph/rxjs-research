@@ -4,7 +4,7 @@
 module simultaneous.TableSwitch where
 
 open import Data.Bool using (T)
-open import Data.List using ([_]; _∷_)
+open import Data.List using ([_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
@@ -15,14 +15,14 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (Dec; yes)
 
 open import Tree using (Obs; switchᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
+open import denotation.Position using (Pos; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
+open import denotation.Laws.Worlds using (⊑-refl)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.HorizonJoin using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)

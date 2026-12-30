@@ -8,29 +8,28 @@
 -- subscription's instant or in one of the shared hot's.
 module simultaneous.BodyRows where
 
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ)
-open import Data.List using (List; []; _∷_; [_]; length; lookup)
-open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List using ([]; _∷_; [_]; length; lookup)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; of; connected)
+open import Tree using (Obs; FlatOp; of; connected)
 open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Work; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Joining)
 import denotation.EmissionSet as ES
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-ext)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-refl; ≺→≼; ≺-ext)
 open import denotation.Laws.Worlds using (InvAt; world-after)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
@@ -203,9 +202,6 @@ module BodyRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     two : ∀ N {k e} → O N k e → Of2 c₃ true false k e
     two N = Equivalence.to (of2 (3 + N) n true false c₃)
-
-    fst₀ : ∀ N → O N (c₃ ⊕ [ ix 0 ]) (out true)
-    fst₀ N = Equivalence.from (of2 (3 + N) n true false c₃) o₀
 
     snd₀ : ∀ N → O N (c₃ ⊕ [ ix 1 ]) (out false)
     snd₀ N = Equivalence.from (of2 (3 + N) n true false c₃) o₁

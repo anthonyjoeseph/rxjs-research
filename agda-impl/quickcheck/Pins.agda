@@ -15,7 +15,7 @@ import Data.List.Relation.Unary.All as All
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<ᵇ_; z≤n; s≤s)
 open import Data.Nat.Show using () renaming (show to showℕ)
-open import Data.Product using (_×_; _,_; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.String using (String) renaming (_++_ to _+++_)
 open import IO.Primitive.Core using (_>>=_)
 open import IO.Primitive.Finite using (putStrLn)

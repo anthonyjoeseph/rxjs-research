@@ -11,7 +11,6 @@
 
 module simultaneous.JoinMerge where
 
-open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (nothing)
@@ -25,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to noᵈ)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; Ev; out; skip; end; pin; EmissionSet; Superseded; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; plain-ix; module InvAt)

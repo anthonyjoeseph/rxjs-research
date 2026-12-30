@@ -7,7 +7,6 @@
 -- reading of its hangs (`bd`).
 module simultaneous.TableSide where
 
-open import Data.Bool using (Bool)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)

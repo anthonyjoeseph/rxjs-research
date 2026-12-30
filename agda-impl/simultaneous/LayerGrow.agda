@@ -14,8 +14,8 @@ module simultaneous.LayerGrow where
 
 open import Data.List using (_∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁻)
-open import Data.Maybe using (Maybe; just)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
+open import Data.Maybe using (just)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′) renaming (map₁ to ⊎-map₁)
 open import Data.Empty using (⊥-elim)
@@ -25,11 +25,11 @@ open import Relation.Nullary using (¬_)
 open import Data.List.Relation.Unary.All using (All; _∷_)
 
 open import Tree using (Obs; connect)
-open import denotation.Position using (Pos; ix; inside; _⊕_; root; _≟ᵖ_)
+open import denotation.Position using (Pos; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; ends; bind; hotOf; connRows; module ConnL)
+open import quickcheck.Tabled using (rows; ends; hotOf; connRows; module ConnL)
 open import quickcheck.Tabled.Exact.Base using (single⁻; when⁻; if⁻; cm⁻; bind⁻)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
@@ -162,16 +162,9 @@ module _ {A B : Set} (p : Pos) (σ : Tb.Listed A) (β : Tb.Listed B) where
   ...   | ((k , e₀) , km , h′) = inj₂ (k , e₀ , km , shown⁻ (ends (rows β)) {k} {e₀} h′)
 
 private
-  bind≡ : ∀ {X Y : Set} {m : Maybe X} {x : X} (k : X → Maybe Y) → m ≡ just x → bind m k ≡ k x
-  bind≡ k refl = refl
 
 -- THE BODY'S ROWS ARE THE CONNECT'S, where they were.
 opaque
-  conn-in : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
-          → listC N n s ρ (p ⊕ [ ix 1 ]) ≡ just σ → h ≡ hotOf σ
-          → ∀ {q e} → TR (listC N n b (h ∷ ρ) (p ⊕ [ ix 0 ])) q e → TR (listC N n (connect s b) ρ p) q e
-  conn-in N n s b ρ p {σ} eq refl (β , eβ , m) =
-    connRows p σ β , trans (listC-is N n (connect s b) ρ p) (trans (bind≡ _ eq) (trans (bind≡ _ eβ) refl)) , ∈-++⁺ˡ m
 
 -- A CONNECT'S ROW is its body's, or a source row's mark one label down.
 opaque

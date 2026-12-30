@@ -5,15 +5,13 @@
 -- has one of its own.
 module simultaneous.BatchRows where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
-open import Data.List.Properties using (∷-injectiveʳ)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -22,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (Obs; scan)
 open import denotation.Position using (Pos; Path; root; ix; _⊕_)
 open import denotation.Events using (Timeline; ofᴱ)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; Reach; _≺_; _≼_; ⟦_⟧; InE; at-out; on-out; module Scan)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; Reach; _≺_; _≼_; ⟦_⟧; InE; module Scan)
 open import denotation.Read using (Run; _∷_) renaming ([] to []ʳ)
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≺→≼; ≼-≺-≺; ≼-or-≻; ≼-refl; ≺-ext)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
@@ -30,9 +28,10 @@ open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
-open import simultaneous.Relations using (Met; values; Ends)
+open import simultaneous.Relations using (Ends)
 open import simultaneous.CutLimit using (listed)
-open import simultaneous.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; vis-end-at; before-last; snoc≢[]; scanRows; each-in; module ScanLayer; module EachLayer)
+open import simultaneous.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; scanRows; each-in; module ScanLayer;
+  module EachLayer)
 
 ------------------------------------------------------------------------
 -- A scan's row, back to the run it steps over

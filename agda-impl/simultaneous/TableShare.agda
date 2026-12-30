@@ -4,7 +4,6 @@
 -- two connects to the flatMap's elaboration, the source's pins returned.
 module simultaneous.TableShare where
 
-open import Data.Bool using (true; false)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
@@ -18,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; end; _≺_; _≼_)
 open import Data.Empty using (⊥-elim)
@@ -84,13 +83,13 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
   module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    module BT = BodyTab n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op
-    module BO = BT.Of Os Ls Lc al lk
+    open BodyTab n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-bd*)
+    module BO = BodyTab.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
 
     -- The flatMap's own hangs, which the body carries already, and the
     -- body's.
     sr-bd cz-bd* : ℕ → Pos → Tag → Set
-    cz-bd* = BT.bod-bd*
+    cz-bd* = bod-bd*
     sr-bd = bd n (flatMap op f s) ρ uρ (dbd (lw env)) p
 
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) sr-bd cz-bd* p c₃

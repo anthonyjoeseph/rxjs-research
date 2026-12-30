@@ -8,14 +8,12 @@
 -- (`MergeOf.mo-to`, `MergeOf.mo-fr`).
 module simultaneous.OfRows where
 
-open import Data.Bool using (Bool)
 open import Data.Fin using (Fin; toℕ) renaming (zero to fz; suc to fs)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; length; lookup)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Nat.Properties using (+-suc; +-identityʳ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -24,17 +22,14 @@ open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; mergeᶠ; flatMap; of; takeWhile)
+open import Tree using (Obs; of)
 open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ofᴱ)
-open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge;
-  module TakeWhile)
+open import denotation.EmissionSet using (Ev; out; skip; end; EmissionSet; Work; LaneOf; Ended; _≺_; _≼_; module Merge)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl; ≺→≼)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled.Exact using (take-exact)
-open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; bind⁻)
-open import simultaneous.Listing using (listC; listC-is; listC-ok; of-is; UncutEnv; walkN)
-open import simultaneous.ListTR using (laneD; ent; tr-at; at-tr; merge-tr; self-exact)
+open import simultaneous.Listing using (listC; of-is; UncutEnv; walkN)
+open import simultaneous.ListTR using (laneD; ent; tr-at; at-tr)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TableRows using (part-≺)
 
@@ -42,14 +37,6 @@ open import simultaneous.TableRows using (part-≺)
 -- A take
 
 opaque
-  take-tr : ∀ {Γ} {X : Set} K n (i : Bool) (keep : X → Bool) (s : Obs Timeline Γ X) {ρ : All Tb.Listed Γ} → UncutEnv ρ → ∀ p {k e}
-    → TR (listC K n (takeWhile i keep s) ρ p) k e ⇔ TakeWhile.TakeT i keep (TR (listC K n s ρ p)) k e
-  take-tr K n i keep s {ρ} uρ p with listC-ok K n (takeWhile i keep s) uρ p
-  ... | L , eq , u with bind⁻ {m = listC K n s ρ p} (trans (sym (listC-is K n (takeWhile i keep s) ρ p)) eq)
-  ... | o , eo , refl = mk⇔ (λ x → sound ex (tr-at eq x)) (λ x → at-tr eq (complete ex x))
-    where
-      ex : Exact (Tb.takeRows i keep o) (TakeWhile.TakeT i keep (TR (listC K n s ρ p)))
-      ex = take-exact i keep o (self-exact eo) u
 
 ------------------------------------------------------------------------
 -- An `of`
@@ -181,9 +168,3 @@ module MergeOf {Γ : List Set} {X Y : Set} (K n : ℕ) (f : X → Obs Timeline �
     fr′ (m-row i y w)   = lane (o-fr (oi i)) tt (lane← i y) (λ ()) w
     fr′ (m-end i y ab)  = lend (o-fr (oi i)) tt (lane← i y) (λ ()) (λ ()) (done← ab)
     fr′ (m-pass i y na) = lpass (o-fr (oi i)) tt (lane← i y) (λ ()) (λ ()) (λ D → na (done→ D))
-
-  mo-to : ∀ {k e} → TR (listC K n (flatMap (mergeᶠ nothing) f (of xs)) ρ p) k e → MoRow k e
-  mo-to x = to′ (Equivalence.to (merge-tr K n f (of xs) uρ p) x)
-
-  mo-fr : ∀ {k e} → MoRow k e → TR (listC K n (flatMap (mergeᶠ nothing) f (of xs)) ρ p) k e
-  mo-fr r = Equivalence.from (merge-tr K n f (of xs) uρ p) (fr′ r)

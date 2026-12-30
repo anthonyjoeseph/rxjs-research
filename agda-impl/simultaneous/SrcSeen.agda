@@ -18,7 +18,7 @@ open import Level using (Level)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; end; _≺_)
 import quickcheck.Tabled as Tb

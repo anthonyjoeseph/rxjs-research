@@ -12,7 +12,7 @@
 -- an unpinned row of that instant before where the boundary holds.
 module simultaneous.TreeHeld where
 
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ)
 open import Data.Fin.Properties using (toℕ<n; toℕ-injective)

@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; sub)
+open import denotation.Position using (Pos; _⊕_; ix; sub)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES

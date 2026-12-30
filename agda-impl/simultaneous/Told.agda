@@ -8,35 +8,32 @@ module simultaneous.Told where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just; nothing)
 open import Data.Nat using (s≤s; z≤n)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import Tree using (Obs; mergeᶠ; of; map; connect; connected)
-open import denotation.Position using (Pos; Path; frame; root; instant; ix; last; sub; _∙_; _⊕_)
+open import Tree using (Obs; of; map; connect; connected)
+open import denotation.Position using (Pos; frame; root; instant; ix; last; sub; _∙_; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; Ev; out; skip; end; pin; hot; Bare; Proper; Few; Truncate; Rejoin; shown; heard; ended; late;
   MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; at-end; enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Bounded; module Merge; module Connect)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
-open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≼-trans; ≼-split; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
+open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
-open import denotation.Laws.Cut using (ix-asc)
 open import simultaneous.ConcatTwo using (module Two)
-open import simultaneous.DenRows using (merge-out; bounded-out; map-out′; conn-out; module Cat)
-open import simultaneous.InstEmit using (value; begin)
-open import simultaneous.Layers using (at; pinby-vis)
+open import simultaneous.DenRows using (merge-out; bounded-out; conn-out; module Cat)
+open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.Led using (few-of; past-sub; under-≺)
 open import simultaneous.Readings using (core)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-refl; by-ext; by-trans; Spread; few-spread; few-down; Sp; sp-of; reached)
+open import simultaneous.Spread using (By; by-ext; by-trans; Spread; few-spread; Sp; sp-of; reached)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; concatˢ)
 
@@ -142,8 +139,11 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   body : Obs Timeline (IE A ∷ []) (Read A)
   body = concatˢ (map emit (connected (here refl))) (of (done ∷ []))
 
+  sC : Bool → Obs Timeline (IE A ∷ []) (Read A)
+  sC c = if c then map emit (connected (here refl)) else of (done ∷ [])
+
   fC : Bool → Den (Read A)
-  fC c = ⟦ if c then map emit (connected (here refl)) else of (done ∷ []) ⟧ ρ
+  fC c = ⟦ sC c ⟧ ρ
 
   OC : EmissionSet Bool
   OC = enter (Op.of both) b
@@ -289,8 +289,11 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   L : EmissionSet (Read A)
   L = Truncate Cn.ConnT
 
+  sO : Bool → Obs Timeline [] (Read A)
+  sO c = if c then connect e₀ body else of (over ∷ [])
+
   fO : Bool → Den (Read A)
-  fO c = ⟦ if c then connect e₀ body else of (over ∷ []) ⟧ []ᴬ
+  fO c = ⟦ sO c ⟧ []ᴬ
 
   OO : EmissionSet Bool
   OO = enter (Op.of both) root

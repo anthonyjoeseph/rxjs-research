@@ -7,7 +7,7 @@
 module simultaneous.MergeParts where
 
 open import Data.Bool using (true; false; T; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (nothing; is-just)
@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import Relation.Nullary using (yes; no)

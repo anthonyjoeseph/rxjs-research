@@ -8,36 +8,35 @@
 module simultaneous.LedCold where
 
 open import Data.Bool using (Bool; true; false; T; _∨_; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe using (nothing)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 import Function
 import Data.Bool.Properties
 import Data.List.Membership.Propositional
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; mergeᶠ; cold; of; map; scan; flatMap; merge)
+open import Tree using (Obs; mergeᶠ; cold; of; map; scan; merge)
 open import denotation.Position using (Pos; instant; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (EmissionSet; Ev; DenEnv; enter; approx; out; end; skip; pin; _≺_; _≼_; at-out; map-out; module Op; module Scan; module Bounded; module Merge;
-  module Joining)
+open import denotation.EmissionSet using (EmissionSet; Ev; DenEnv; enter; approx; out; end; skip; pin; _≼_; at-out; map-out; module Op;
+  module Scan; module Bounded; module Joining)
 open import denotation.Read using (Visible)
 open import denotation.Laws using (inv-approx)
-open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-ext; ≼-split; ≺-irrefl; ≺-≼-≺)
-open import denotation.Laws.Worlds using (GoodEnv; Hots; Ok; InvAt; ok-step; ok-in; step; here; plain-ix; real-snoc; shrink; plain-last)
+open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-ext)
+open import denotation.Laws.Worlds using (GoodEnv; Hots; Ok; InvAt; ok-step; ok-in; step; here; plain-ix; real-snoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-idx)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
 open import simultaneous.DenRows using (of-mem)
-open import simultaneous.InstEmit using (InstEmit; begin; value)
+open import simultaneous.InstEmit using (InstEmit; begin)
 open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; instant-≺)
-open import simultaneous.Led using (LedAt; By; raise; of-calm; flat-led; scan-led; module Each)
+open import simultaneous.Led using (LedAt; raise; of-calm; flat-led; scan-led; module Each)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.TakeCut using (inst-⊕)
 
@@ -168,10 +167,6 @@ module _ {Γ : List Set} (n : ℕ) (ρ : DenEnv Γ) (g : GoodEnv ρ) {A : Set} (
 
     tk-inst : instant tk ≡ instant p
     tk-inst = trans (inst-⊕ ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) [ ix 0 ]) (trans (inst-⊕ (p ⊕ [ ix 1 ]) [ ix 1 ]) (inst-⊕ p [ ix 1 ]))
-
-    tick-row : Merge.JoinT (λ b → approx n (Fm b) ρ) (enter (Op.of both) p) tk (out tick)
-    tick-row = Joining.lane (denotation.EmissionSet.on-out at-out , of-reach p 0 both {p ⊕ [ ix 1 ]} {out false}) tt
-      ((at-out , of-reach ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) 0 (tick ∷ []) {tk} {out tick}) , ≺-ext ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) []) (λ ()) tt
 
     scan-late : LedAt Late (instant p) (enter (approx n (scan phase (false , tick) mergᵒ) ρ) p)
     scan-late = scan-led phase (false , tick) (approx n mergᵒ ρ) p (λ {q} {a} {b} → late {q} {a} {b}) (merg-led p ok)

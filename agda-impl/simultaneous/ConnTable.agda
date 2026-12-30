@@ -55,7 +55,7 @@ open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; H
 import simultaneous.HotHangs as HotHangs
 open import simultaneous.TableEnv using (cut-to; cut-from; RestAt; Out; out-at; same-out; out-same; HotR; HotOffR; off-at; hot-off; EnvR; envR; maps; lw; lw*; hot; hot-coh; World; hot-at; HangTo; HangFrom; hang-mark; hangs→; hangs←)
 open import simultaneous.TableFlat using (any-≟; module TabRows)
-open import quickcheck.Tabled.Exact.Base using (complete; sound)
+open import quickcheck.Tabled.Exact.Base using (complete)
 open import simultaneous.TableSide using (tab-side; side-at)
 open import simultaneous.TableHot using (SrcHang; module ConnEnv)
 open import simultaneous.ConnReader using (conn-hot; conn-hot-coh; conn-hot-off)
@@ -644,10 +644,6 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     σ-end← : ∀ {N c*} ⦃ _ : OkAt Sp N ⦄ → σe N c* end → Σ Pos λ c → σc N c end × ¬ Rel.Late RS N c × c* ≡ Rel.φ RS N c
     σ-end← {N} y with Corr.shown← (Rel.corr RS N) y tt
     ... | k , e , eq , x , un , nl , m = k , subst (σc N k) (ends un m) x , nl , eq
-
-    -- An unpinned source row lies at or before its end.
-    σ-before : ∀ {N k e c} → σc N k e → Unpinned e → σc N c end → k ≼ c
-    σ-before x un xc = proj₂ (sound (hot-ex n s uρ p _) (ct-src-hot x un)) xc
 
     -- A SOURCE ROW'S IMAGE IS AN ELABORATED ROW.
     φσ-row : ∀ {N j e} ⦃ _ : OkAt Sp N ⦄ → σc N j e → Unpinned e → ¬ Rel.Late RS N j → Σ (Ev (IE A)) (σe N (φσ N j))

@@ -11,10 +11,10 @@
 -- `begin` the first reading has shown by then (`cross`).
 module simultaneous.LedElab where
 
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; true; false)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
@@ -32,20 +32,20 @@ open import Tree using (Obs; Later; FlatOp; mergeᶠ; cold; empty; of; map; scan
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
 open import denotation.Position using (Pos; Instant; instant; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; DenEnv; hot; enter; approx; Proper; Few; Rejoin; shown; heard; ended; late; out; end; _≺_; _≼_;
-  at-out; at-end; on-out; spin; Truncate; module Op; module Merge)
+open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; enter; approx; Proper; Few; Rejoin; shown; heard; ended; late;
+  out; end; _≺_; _≼_; at-out; at-end; on-out; spin; Truncate; module Op; module Merge)
 open import denotation.Read using (Visible)
 open import denotation.Laws using (inv-approx; good-cons)
-open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≼-trans; ≼-split; ≺-ext; ≺-trans; ≺-irrefl; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≺-ext; ≺-trans; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Connect using () renaming (lawful to src-lawful; ok₀ to body-ok)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Worlds using (GoodEnv; Hots; Ok; InvD; InvAt; Lawful; _∪ʰ_; ok-step; ok-in; step; here; plain-ix; real-snoc; ⊕-assoc)
-open import simultaneous.InstEmit using (InstEmit; begin; value; valuesOf)
+open import simultaneous.InstEmit using (begin; value; valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; irrⁱ; transⁱ; instant-≺)
 open import simultaneous.LaneView using (join-out; join-end; join-in)
-open import simultaneous.Led using (LedAt; By; raise; few-of; past-sub; under-≺; of-calm; map-led; scan-led; take-led; defer-led; connect-led; proper-led; hot-led; flat-led; flat-to;
-  flat-from; module Joined; module Each)
+open import simultaneous.Led using (LedAt; raise; few-of; past-sub; under-≺; of-calm; map-led; scan-led; take-led; defer-led;
+  connect-led; proper-led; hot-led; flat-led; flat-to; flat-from; module Joined; module Each)
 open import simultaneous.LedCold using (IsBegin; both-calm; cold-led)
 open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -325,8 +325,8 @@ module Flat {Γ Δ A B} (n : ℕ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s
         ... | inj₁ xe = both-calm b xe (subst (_≺ⁱ instant y) (sym ib) lt)
         ... | inj₂ (s , c , xs , _ , (l , _) , _) = lane rw v xs l tt
 
-    flat : LedAt IsBegin (instant p) (enter (approx n (connect empty (connect srcO bodyO)) ρ) p)
-    flat = connect-led (Op.empty {⊤}) F₀ p (connect-led (approx n srcO ρ₁) F₁ p₀ (at-inst (enter (approx n bodyO ρ₂) b) (sym ib) (λ {y} {e} → merged {y} {e})))
+    flat : ∀ o₀ → o₀ ≡ connect empty (connect srcO bodyO) → LedAt IsBegin (instant p) (enter (approx n o₀ ρ) p)
+    flat _ refl = connect-led (Op.empty {⊤}) F₀ p (connect-led (approx n srcO ρ₁) F₁ p₀ (at-inst (enter (approx n bodyO ρ₂) b) (sym ib) (λ {y} {e} → merged {y} {e})))
 
 ------------------------------------------------------------------------
 -- Every program
@@ -341,7 +341,7 @@ elab-led n (scan f z s) r ρ g le p ok np =
   map-led proj₂ (Op.scan (scanIE f) (z , begin) (approx n (elab r s) ρ)) p (λ e → e)
     (scan-led (scanIE f) (z , begin) (approx n (elab r s) ρ) p (λ { _ refl _ _ → refl }) (elab-led n s r ρ g le p ok np))
 elab-led n (takeWhile i c s) r ρ g le p ok np = take-led i (passes c) (approx n (elab r s) ρ) p (λ { refl → tt }) (elab-led n s r ρ g le p ok np)
-elab-led n (flatMap op f s) r ρ g {ι} le p ok np = Fl.flat
+elab-led n (flatMap op f s) r ρ g {ι} le p ok np = Fl.flat _ refl
   (λ s′ oks ns → elab-led n s (λ i → there (r i)) Fl.ρ₁ Fl.g₁ le s′ oks (not-down ns np))
   (λ a s′ oks ns → elab-led n (f a) (λ i → there (there (r i))) Fl.ρ₂ Fl.g₂ le s′ oks (not-down ns np))
   where module Fl = Flat n op f s r ρ g p ok

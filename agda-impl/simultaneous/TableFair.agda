@@ -24,7 +24,7 @@ open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; sub; _⊕_; cascade)
+open import denotation.Position using (Pos; Label; root; sub; _⊕_; cascade)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-cmp; ⊑-trans; ⊑-≼; ⊑-snoc⁺)

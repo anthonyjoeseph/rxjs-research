@@ -12,7 +12,7 @@
 -- down the levels.
 module simultaneous.ConcatRecs where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
@@ -27,11 +27,11 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label; sub; last)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_; Label)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)

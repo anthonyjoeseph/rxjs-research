@@ -6,14 +6,13 @@
 module simultaneous.Heeded where
 
 open import Data.Bool using (Bool; true; false; T; not; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (nothing)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
@@ -21,22 +20,22 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; cold; of)
-open import denotation.Position using (Pos; Path; frame; root; instant; ix; last; sub; shutAt; _∙_; _⊕_)
+open import denotation.Position using (Pos; root; instant; ix; last; sub; shutAt; _∙_; _⊕_)
 open import denotation.Events using (Timeline; ending; tape; start; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; skip; end; pin; Few; Truncate; Reach; InE; at-out; on-out; on-skip; at-skip; at-end;
   enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Merge; module TakeWhile)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≼-split)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≺-≼-≺; ≺-irrefl; ≼-split)
 open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc; ⊕-identityʳ; shut-after)
-open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
-open import denotation.Laws.Cut using (ix-asc)
+open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Layers using (at)
 open import simultaneous.Led using (under-≺)
 open import simultaneous.DenRows using (merge-out)
 open import simultaneous.Readings using (core)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-refl; by-ext; by-trans; Spread; few-spread; few-down; Sp; sp-of; sp-cut; sp-trans; reached; merge-spread; take-spread)
+open import simultaneous.Spread using (By; by-ext; by-trans; few-down; Sp; sp-of; sp-cut; sp-trans; reached; merge-spread;
+  take-spread)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Told using (both; module Tell)
 
@@ -65,8 +64,11 @@ module _ {A : Set} where
   fH r = ⟦ heed r ⟧ []ᴬ
 
   -- A begin's two lanes.
+  sB : Bool → Obs Timeline [] (Read A)
+  sB c = if c then cold (ending over) else of (emit begin ∷ [])
+
   fB : Bool → Den (Read A)
-  fB c = ⟦ if c then cold (ending over) else of (emit begin ∷ []) ⟧ []ᴬ
+  fB c = ⟦ sB c ⟧ []ᴬ
 
   private
     two : ∀ s l l′ → By s ((s ⊕ [ l ]) ⊕ [ l′ ])

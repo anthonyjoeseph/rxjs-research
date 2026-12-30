@@ -19,7 +19,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import simultaneous.PosDown using (Aside)

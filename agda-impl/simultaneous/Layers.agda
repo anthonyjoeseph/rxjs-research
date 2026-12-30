@@ -38,7 +38,6 @@ open import denotation.Laws.Worlds.Leaves using (module AccF; of-end; of-end-row
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; entered-reach; entered-few; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-≼-≺; ≼-trans; ≼-or-≻; ≺-ext)
 open import denotation.Laws.Fold using (fold)
 open import adequacy.SubOne using (scan-reach; map-reach; lift-in)
-open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++; Ends)
@@ -181,16 +180,6 @@ module ScanLayer {A B : Set} (f : B → A → B) (z : B) (d : Den A) (P : Pos) (
   in-go st (_∷_ {e = skip}  (_ , () , _) _)
   in-go st (_∷_ {e = pin _} (_ , () , _) _)
 
-scan-out : ∀ {A B} (f : B → A → B) z (s : Obs Timeline [] A) {sc} → Met (at (scan f z s)) sc
-         → Σ _ λ rx → Met (at s) rx × values sc ≡ scans f z (values rx) × (Ends sc → Ends rx)
-scan-out f z s m with ScanLayer.out-go f z (⟦ s ⟧ []) root (InvAt.func (inv-at s)) ScanLayer.none m
-... | rx , mx , eq , en , _ = rx , mx , eq , en
-
-scan-in : ∀ {A B} (f : B → A → B) z (s : Obs Timeline [] A) {rx} → Met (at s) rx
-        → Σ _ λ sc → Met (at (scan f z s)) sc × values sc ≡ scans f z (values rx) × (Ends rx → Ends sc)
-scan-in f z s m with ScanLayer.in-go f z (⟦ s ⟧ []) root (InvAt.func (inv-at s)) ScanLayer.none m
-... | sc , ms , eq , en , _ = sc , ms , eq , en
-
 ------------------------------------------------------------------------
 -- Runs
 
@@ -215,13 +204,6 @@ cursor-++ c ((q , _) ∷ xs) ys = cursor-++ (just q) xs ys
 
 cursor-snoc : ∀ {A} c (xs : List (Pos × Ev A)) {q e} → cursor c (xs ++ [ (q , e) ]) ≡ just q
 cursor-snoc c xs {q} {e} = cursor-++ c xs [ (q , e) ]
-
--- A cursor is where the run began or a row it met.
-cursor-in : ∀ {A} c (xs : List (Pos × Ev A)) {y} → cursor c xs ≡ just y → c ≡ just y ⊎ Σ (Ev A) λ e → (y , e) ∈ xs
-cursor-in c []             eq = inj₁ eq
-cursor-in c ((q , e) ∷ xs) eq with cursor-in (just q) xs eq
-... | inj₁ refl     = inj₂ (e , here refl)
-... | inj₂ (e′ , m) = inj₂ (e′ , there m)
 
 after-≺ : ∀ c {k k′} → After c k → k ≺ k′ → After c k′
 after-≺ nothing  _ _ = tt
@@ -294,14 +276,6 @@ snoc≢[] : ∀ {B : Set} (r : List B) z → r ++ [ z ] ≡ [] → ⊥
 snoc≢[] []      _ ()
 snoc≢[] (_ ∷ _) _ ()
 
-pre-∈ : ∀ {B : Set} {xs ys : List B} {x} → Prefix _≡_ xs ys → x ∈ xs → x ∈ ys
-pre-∈ (refl ∷ _) (here refl) = here refl
-pre-∈ (_ ∷ pr)   (there i)   = there (pre-∈ pr i)
-
-pre-++ : ∀ {B : Set} {xs ys zs : List B} → Prefix _≡_ xs ys → Prefix _≡_ xs (ys ++ zs)
-pre-++ []        = []
-pre-++ (eq ∷ pr) = eq ∷ pre-++ pr
-
 -- A row met before the last lies before it.
 before-last : ∀ {A} {t : EmissionSet A} {c} xs {y e k e′} → Run t c (xs ++ [ (k , e′) ]) → (y , e) ∈ xs → y ≺ k
 before-last (_ ∷ xs) (_ ∷ run) (here refl) = run-after run (++⁺ʳ xs (here refl))
@@ -312,18 +286,6 @@ snoc-view []       = inj₁ refl
 snoc-view (x ∷ xs) with snoc-view xs
 ... | inj₁ refl           = inj₂ ([] , x , refl)
 ... | inj₂ (ys , y , refl) = inj₂ (x ∷ ys , y , refl)
-
--- Where a run met stands: nowhere yet, or at a row it met.
-Last : ∀ {A} → EmissionSet A → Maybe Pos → List (Pos × Ev A) → Set
-Last t nothing  rs = Data.Unit.⊤
-Last t (just y) rs = Σ _ λ e → (y , e) ∈ rs × t y e × Visible e
-
-last-met : ∀ {A} {t : EmissionSet A} {rs} → Run t nothing rs → Last t (cursor nothing rs) rs
-last-met {t = t} {rs} run with snoc-view rs
-... | inj₁ refl = tt
-... | inj₂ (ys , (q , e) , refl) =
-  subst (λ z → Last t z (ys ++ [ (q , e) ])) (sym (cursor-snoc nothing ys))
-    (e , ∈-++⁺ʳ ys (here refl) , run-row run (∈-++⁺ʳ ys (here refl)))
 
 last-in : ∀ {A : Set} (ys : List A) {y} xs {z zs} → ys ++ [ y ] ≡ xs ++ z ∷ zs → y ∈ (z ∷ zs)
 last-in []       []       refl = here refl
@@ -681,32 +643,6 @@ module EachLayer {X Y : Set} (f : X → List Y) (d : Den X) (P : Pos) {H : Pos �
 module EachClosed {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   open EachLayer f (⟦ s ⟧ []) root (inv-at s) using (E; S; Vis; vis; vis-anc; vend-src; seenS; found)
 
-  each-out′ : ∀ {rs} → Met E rs
-            → Σ _ λ sc → Met S sc × Prefix _≡_ (values rs) (concatMap f (values sc))
-                       × (Ends rs → Ends sc × values rs ≡ concatMap f (values sc))
-  each-out′ {rs} m with snoc-view rs
-  ... | inj₁ refl = [] , [] , [] , λ ()
-  ... | inj₂ (ys , (k , e) , refl) with run-row m (∈-++⁺ʳ ys (here refl))
-  ...   | kE , vi with vis kE vi
-  ...     | q , v with vis-anc v
-  ...       | e₀ , x₀ , vi₀ with reach s (simulated s) [] (seenS x₀ vi₀) vi₀ tt
-  ...         | rs″ , mS with found (at-func (each f s)) m v rs″ mS
-  ...           | rs′ , mE , longer , eq , _ = rs″ ++ [ (q , e₀) ] , mS , pre , ends
-    where
-      sl = rs″ ++ [ (q , e₀) ]
-      rl = ys ++ [ (k , e) ]
-
-      pre : Prefix _≡_ (values rl) (concatMap f (values sl))
-      pre = subst (Prefix _≡_ (values rl)) eq (prefix-values longer)
-
-      ends : Ends rl → Ends sl × values rl ≡ concatMap f (values sl)
-      ends h = ++⁺ʳ rs″ (here ((at-func s) x₀ (vend-src (subst (Vis k q) (ends-last ys m h) v)))) , trans (cong values (prefix-end mE longer h)) eq
-
-each-out : ∀ {X Y} (f : X → List Y) (s : Obs Timeline [] X) {rs} → Met (at (each f s)) rs
-         → Σ _ λ sc → Met (at s) sc × Prefix _≡_ (values rs) (concatMap f (values sc))
-                    × (Ends rs → Ends sc × values rs ≡ concatMap f (values sc))
-each-out f s = EachClosed.each-out′ f s
-
 each-in : ∀ {X Y} (f : X → List Y) (s : Obs Timeline [] X) {sc} → Met (at s) sc
         → Σ _ λ rs → Met (at (each f s)) rs × values rs ≡ concatMap f (values sc) × (Ends sc → Ends rs)
 each-in f s = EachLayer.each-in′ f (⟦ s ⟧ []) root (inv-at s)
@@ -737,7 +673,3 @@ module MapLayer {A B : Set} (g : A → B) (s : Obs Timeline [] A) where
   ... | refl = _ ∷ [] , (seen-at s y tt , tt , aft , least-src {c} lst) ∷ [] , refl , λ _ → here refl
   out-go (((((map-skip _ , _) , _) , _) , () , _) ∷ _)
   out-go (((((map-pin _ , _) , _) , _) , () , _) ∷ _)
-
-map-back : ∀ {A B} (g : A → B) (s : Obs Timeline [] A) {rx} → Met (at (map g s)) rx
-         → Σ _ λ sc → Met (at s) sc × values rx ≡ L.map g (values sc) × (Ends rx → Ends sc)
-map-back g s = MapLayer.out-go g s

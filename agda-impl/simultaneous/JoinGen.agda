@@ -15,8 +15,8 @@
 
 module simultaneous.JoinGen where
 
-open import Data.Bool using (false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.Bool using (if_then_else_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -28,7 +28,7 @@ open import Relation.Nullary using (¬_)
 open import Function using (Equivalence; _⇔_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; Ended; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; module InvAt)
@@ -37,7 +37,7 @@ open import simultaneous.Horizon using (Tag; held; module Cuts; past-child)
 open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.HorizonJoin using (module JoinBd)
 open import simultaneous.HorizonJoinPair using (module JoinPair)
-open import simultaneous.HorizonConn using (Mark; mark; mark-gap; mark-q; retarget)
+open import simultaneous.HorizonConn using (Mark; mark; mark-q; retarget)
 open import simultaneous.TreeBounded using (tree-bounded)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)

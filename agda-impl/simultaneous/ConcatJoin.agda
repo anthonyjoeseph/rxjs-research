@@ -16,7 +16,7 @@ open import Data.Empty using (⊥)
 open import Relation.Nullary using (Dec)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; end; Ended)
 import quickcheck.Tabled as Tb

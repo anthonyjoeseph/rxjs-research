@@ -37,13 +37,13 @@ open import Relation.Nullary using (¬?)
 
 open import denotation.Position using (Pos; Instant; frame; root; _≟ⁱ_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧; _≺_)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Few; ⟦_⟧; _≺_)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Readings using (core; instantOf)
-open import simultaneous.Relations using (Met; ranked; Rank; Before; events; elaborated; batched; batchedObs)
+open import simultaneous.Relations using (Met; ranked; Rank; Before; events; elaborated)
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
 open import simultaneous.Listing using (Listed; Listing)
 open import simultaneous.CutLimit using (listed)
@@ -174,10 +174,6 @@ ranked→ {e = skip}  r = r
 ranked→ {e = end}   r = r
 ranked→ {e = pin _} r = r
 
--- A seen row, ranked.
-seen-ranked : ∀ {A} {t : EmissionSet A} {q a n} → Seen t q (out a) → Rank t q n → Seen (ranked t) q (out (n , a))
-seen-ranked {t = t} ((x , ends) , ks , cov) rk = ((x , rk) , ends) , ks , λ {k} {e} y lt → cov (ranked→ {t = t} {k} {e} y) lt
-
 unrank-visible : ∀ {A} {e : Ev (ℕ × A)} → Visible e → Visible (unrankᴱ e)
 unrank-visible {e = out _} v = v
 unrank-visible {e = end}   v = v
@@ -213,6 +209,3 @@ ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e
 
 ranks-x : ∀ {A} (o : SObs [] A) → Ranks (elaborated o)
 ranks-x o = ranks (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) core {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
-
-ranks-b : ∀ {A} (o : SObs [] A) → Ranks (batched o)
-ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (batchedObs o) root (tt , λ ()) {q})

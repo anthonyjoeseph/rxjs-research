@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_)
+open import denotation.Position using (Pos; root; _⊕_; _∙_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-trans; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)

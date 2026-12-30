@@ -22,9 +22,9 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; ix; sub; _⊕_; _∙_; inside)
-open import denotation.Events using (<ᵖ-part; <ᵖ-between)
+open import denotation.Events using (<ᵖ-between)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; Silent; hush; held; EmissionSet; _≺_; Den; hot; Truncate; Proper; module Connect; module Op)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-≼-≺; ≺-ext)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-ext)
 open import denotation.Laws.Worlds
   using (W; W⁼; step; timer; join; told; top; top-leads; step≢root; first-child; here; inW; plain-ix; Real; Ok; _∪ʰ_; Lawful; InvAt; InvD; ok-step;
   real-snoc; shrink; shrink⁼; narrow; narrow⁼; ext≢; _⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-snoc;

@@ -25,12 +25,11 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; start; seat; tape)
-open import denotation.EmissionSet using (EmissionSet; Ev; end; _≺_; InE; At; Superseded; module ExhaustOn; module Bounded)
+open import denotation.EmissionSet using (EmissionSet; Ev; InE; At; Superseded; module ExhaustOn; module Bounded)
 open import denotation.Laws.ColdInv using (depth)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)

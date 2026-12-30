@@ -16,7 +16,7 @@
 module simultaneous.JoinGenPast where
 
 open import Data.Bool using (T)
-open import Data.List using ([]; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -31,8 +31,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; end; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼)
-open import denotation.Laws.Modulus using (≺-≼-≺)
+open import denotation.Laws.Worlds using (_⊑_)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev)

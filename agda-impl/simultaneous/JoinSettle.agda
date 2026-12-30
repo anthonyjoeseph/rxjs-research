@@ -12,7 +12,7 @@
 
 module simultaneous.JoinSettle where
 
-open import Data.Bool using (T; true; false)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -29,10 +29,10 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; inside; _⊕_; _<ᵖ_)
+open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_; _<ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
 open import denotation.Laws.Modulus using (≼-trans; ≺-trans; ≼-≺-≺; ≺-≼-≺; ≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≺-irrefl; AgreeTo; upto)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)

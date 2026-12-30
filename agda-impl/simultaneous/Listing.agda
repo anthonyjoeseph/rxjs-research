@@ -247,17 +247,6 @@ module _ {Γ : List Set} {X Y : Set} (h : ℕ → ℕ) n (i : X ∈ Γ) (t : ℕ
     connected-wk : ∀ p → (λ N → listC (h N) n (connected (there i)) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (connected i) (ρ N) p)
     connected-wk p = refl
 
-    scanned-wk : ∀ {B} (f : B → X → B) z p → (λ N → listC (h N) n (scan f z (connected (there i))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (scan f z (connected i)) (ρ N) p)
-    scanned-wk f z p = refl
-
-    of-wk : ∀ {B : Set} → (λ (xs : List B) q N → listC (h N) n (of xs) (t N ∷ ρ N) q) ≡ (λ xs q N → listC (h N) n (of xs) (ρ N) q)
-    of-wk = refl
-
-    -- Two lists read off each scanned value, the elaborated reader's shape.
-    read-wk : ∀ {B C} (u v : B → List C) (f : B → X → B) z p
-            → (λ N → listC (h N) n (two u v (scan f z (connected (there i)))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (two u v (scan f z (connected i))) (ρ N) p)
-    read-wk u v f z p = refl
-
 -- What a reading shows before it is truncated to what it reaches.
 Raw : ∀ {A} → Den A → Pos → EmissionSet A
 Raw (hot t)    p = Rejoin p t

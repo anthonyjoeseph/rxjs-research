@@ -6,17 +6,17 @@
 -- carried to a queued lane from under the end it waited on.
 module simultaneous.SeatChainRest where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; out)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
@@ -33,7 +33,8 @@ open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; w-mono⁼; dbd; dlist)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot)
-open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
+open import simultaneous.TableFair using (BdFair; LinkedOn; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad;
+  beyond)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)

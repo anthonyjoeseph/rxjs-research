@@ -5,38 +5,35 @@
 -- Read off the listings: a listed row is a row, and a row is listed.
 module simultaneous.ShareSched where
 
-open import Function using (_|>′_)
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Bool using (Bool; true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; _∷_; lookup)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ; _+_; s≤s; z≤n)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
-open import Relation.Nullary using (¬_; Dec; yes; no)
+open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; mergeᶠ; empty; of; flatMap; scan; connect)
-open import denotation.Position using (Pos; Label; ix; sub; last; root; _≟ᵖ_; _⊕_)
+open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
+open import denotation.Position using (Pos; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending; ofᴱ)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
-  at-end; on-out; _≺_; _≼_; Work; module Op; module Bounded; module Scan; module Values;
-  module Joining)
+  at-end; on-out; _≺_; _≼_; Work; module Op; module Bounded; module Values; module Joining)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-ext; ≺-≼-≺)
-open import denotation.Laws.Worlds using (notT; InvAt)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺→≼; ≺-ext; ≺-≼-≺)
+open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Laws.Cut using (capprox; Step; capprox-is; listed-cut; inv-capprox; ix-asc)
 open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf; rows)
+open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.SObs using (module Elaborate)
@@ -45,11 +42,11 @@ open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (≺-ˡ; _⊕ˡ_; inst-ˡ)
+open import simultaneous.TablePos using (_⊕ˡ_; inst-ˡ)
 open import simultaneous.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits; admits-ix; admits-at; admits-step)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.TableRows using (part-≺)
-open import simultaneous.DenRows using (map-out′; hot-out; scan-out; bounded-out; each-one)
+open import simultaneous.DenRows using (hot-out; each-one)
 
 open Elaborate {C = Timeline} ending using (blockˢ)
 

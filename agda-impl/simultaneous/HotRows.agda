@@ -14,7 +14,7 @@
 -- them (`Cuts.Settles`).
 module simultaneous.HotRows where
 
-open import Data.List using (List; [_])
+open import Data.List using ([_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.Maybe using (just)
@@ -37,7 +37,6 @@ open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete)
 open import simultaneous.Listing using (listC; listC-ok; connected-is; Uncut; UncutEnv)
 open import simultaneous.TableKit using (TR; Rows; ag-≃)
 open import simultaneous.ListTR using (self-exact; tr-at; at-tr)
-open import simultaneous.TablePos using (after-ok)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (Cut; srcL)
 
@@ -82,11 +81,6 @@ hot-ex n s uρ p N = proper-exact (self-exact (proj₁ (proj₂ (listC-ok (3 + N
 hot-rows-ends : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {Bd : ℕ → Pos → Tag → Set}
               → Cuts.Ends (Cut n s ρ (p ⊕ [ ix 1 ])) Bd → Cuts.Ends (λ N → Rows (hotOf (srcL n s uρ p N))) Bd
 hot-rows-ends n s uρ p E {N} bd x = E bd (proj₁ (sound (hot-ex n s uρ p N) x))
-
--- Each lies past its source's subscription.
-hot-after : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {N y e}
-          → Rows (hotOf (srcL n s uρ p N)) y e → (p ⊕ [ ix 1 ]) ≼ y
-hot-after n s {ρ} uρ p {N} x = after-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]) (proj₁ (sound (hot-ex n s uρ p N) x))
 
 -- A HOT'S ROWS settle where its source's are.
 hot-rows-settle : ∀ {Γ A} n (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ : ∀ N → UncutEnv (ρ N)) p {Bd : ℕ → Pos → Tag → Set}

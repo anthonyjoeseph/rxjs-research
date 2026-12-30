@@ -9,7 +9,7 @@
 module simultaneous.JoinGenSrc where
 
 open import Data.Bool using (true; false; if_then_else_)
-open import Data.List using ([]; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)

@@ -5,7 +5,6 @@
 -- reads (`placed`), each batch in the instant of the row that released it.
 module simultaneous.Batches where
 
-open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concat)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -24,26 +23,25 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (Obs; scan)
 open import denotation.Position using (Pos; root; instant; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; ⟦_⟧; _≺_; enter)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; ⟦_⟧; _≺_)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≺→≼)
 open import denotation.Laws.Worlds using (Hots; InvAt)
-open import denotation.Read using (Run; []; _∷_; Visible)
+open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.BatchList using (shed; batch)
+open import simultaneous.BatchList using (shed)
 open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; module EachRows)
 open import simultaneous.BatchRun using (Runs; unrank-inj; released; releases; ended; ends)
 open import simultaneous.CutLimit using (listed)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Heard using (Hears; module Hearing)
-open import simultaneous.InstEmit using (value; begin; valuesOf)
+open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Layers using (at; at-func; inv-at; pinby-vis; seen-at; vis-end-at; run-row; run-past-end; snoc-view; ends-last; prefix-end; scanRows; eachRows; laneRows; module ScanLayer; module EachLayer)
 open import simultaneous.Led using (few-of; By)
-open import simultaneous.LedCold using (IsBegin; is-begin)
+open import simultaneous.LedCold using (IsBegin)
 open import simultaneous.LedTop using (led-top)
-open import simultaneous.Prefixes using (prefix-≡)
-open import simultaneous.Ranks using (unrankᴱ; unrank; ranked→; carry-before; before-rank; rank-of; Ranks; ranks; ranks-x)
+open import simultaneous.Ranks using (unrankᴱ; unrank; carry-before; before-rank; rank-of; Ranks; ranks; ranks-x)
 open import simultaneous.Reaching using (reach-row; visible-unpinned)
 open import simultaneous.Readings using (core)
 open import simultaneous.Relations using (Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
@@ -327,7 +325,7 @@ module _ {A : Set} (o : SObs [] A) where
       (λ x v lt → by-begin (led-top (plain o) core ok-core x v lt)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
       where
         by-begin : ∀ {y} → By IsBegin (elaborated o) y → Σ Pos λ s → elaborated o s (out begin) × instant s ≡ instant y
-        by-begin (s , _ , x , is-begin , same , _) = s , x , same
+        by-begin (s , _ , x , refl , same , _) = s , x , same
 
   batches : Batches (batched o) (elaborated o)
   batches = Layered.batches-of (elaborate (plain o)) HR.hears runs

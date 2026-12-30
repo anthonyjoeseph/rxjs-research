@@ -18,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; out; end; enter; at-out; on-out; _≺_; module Op; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺-≼-≺)

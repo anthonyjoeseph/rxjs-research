@@ -6,17 +6,15 @@
 -- parts, its source's and lanes' records.
 module simultaneous.TableLayers where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using ([_,_]′)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst₂)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Label; ix; sub; last)
 open import denotation.Events using (Timeline; ending)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)

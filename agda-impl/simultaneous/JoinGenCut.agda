@@ -7,19 +7,19 @@
 
 module simultaneous.JoinGenCut where
 
-open import Data.Bool using (T; if_then_else_)
-open import Data.List using ([]; _∷_; [_])
+open import Data.Bool using (T)
+open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_; Dec)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_)
+open import denotation.Position using (Pos; ix; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; end)
 open import simultaneous.TableFlat using (end-agree)
@@ -29,7 +29,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; module Stable; rel-pull; rel-put-pull; Same)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Ren; _⊕ˡ_; Tab)
+open import simultaneous.TablePos using (Ren; Tab)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)

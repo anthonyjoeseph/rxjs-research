@@ -52,7 +52,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-apart)
 open import denotation.EmissionSet using (out; end; pin; EmissionSet; Few; _≺_; _≼_; Rejoin; shown; heard; ended; late;
   module TakeWhile; module Connecting)

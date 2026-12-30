@@ -21,7 +21,7 @@ open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; cascade)
+open import denotation.Position using (Pos; ix; _⊕_; cascade)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-≺-≺; ticks)

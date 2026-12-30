@@ -39,7 +39,7 @@ open import denotation.Position using (round; Pos; Path; Label; ix; sub; last; s
 open import denotation.Events using (<ᵖ-part; Timeline; fixed; ending; seat; inside-++; inside-self; inside-cons; <ᵖ-split; <ᵖ-between)
 open import denotation.Simultaneity using (ℕ-lt; eqⁱ; reflⁱ; later-tick; lexi-l; isLt-lt)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Silent; held; Unpinned; Dep; Few; Rejoin; shown; heard; ended; late; EmissionSet; _≺_; _≼_; Den; hot; coldAt; enter; DenEnv; from)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-≼-≺; ≺-ext; ≼-false; entered-few)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext; ≼-false; entered-few)
 
 -- A flag and its negation never both hold.
 notT : ∀ b → T (not b) → T b → ⊥

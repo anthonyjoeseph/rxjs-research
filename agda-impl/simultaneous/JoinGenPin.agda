@@ -8,7 +8,6 @@
 module simultaneous.JoinGenPin where
 
 open import Data.Bool using (T)
-open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
@@ -18,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; _⊕_; inside)
+open import denotation.Position using (Pos; inside)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (pin; _≺_; _≼_; out; module Joining)
 open import denotation.Laws.Worlds using (⊑-≼; inside-⊑; module InvAt)

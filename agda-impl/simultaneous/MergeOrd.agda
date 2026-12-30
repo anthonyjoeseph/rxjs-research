@@ -2,7 +2,7 @@
 
 module simultaneous.MergeOrd where
 
-open import Data.List using ([]; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -15,7 +15,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Laws.Worlds using (module InvAt; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Laws.Count using (⊑?)

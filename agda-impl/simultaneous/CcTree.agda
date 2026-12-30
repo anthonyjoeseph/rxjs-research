@@ -6,7 +6,6 @@
 -- and hand off alike (`done-ag`, `queued-ag`).
 module simultaneous.CcTree where
 
-open import Data.Bool using (false)
 open import Data.Empty using (⊥)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (just)

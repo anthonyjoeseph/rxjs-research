@@ -12,7 +12,7 @@
 -- (`q-view`).
 module simultaneous.ShareRows where
 
-open import Data.Bool using (T; not)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Properties using (∷-injectiveˡ)
@@ -27,7 +27,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; empty; connect; flatMap)
 open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; Work; out; skip; end; pin; at-end; EmissionSet; _≺_; module Connecting)
+open import denotation.EmissionSet using (Work; out; skip; end; pin; at-end; EmissionSet; _≺_; module Connecting)
 open import denotation.Laws.Cut using (capprox-is)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split)
 open import denotation.Laws.Reads using (row-is)
@@ -120,9 +120,6 @@ module ShareRows {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   shr-inv : ∀ N → InvAt _ shp (Shr N)
   shr-inv N = tab-at n shared {ρ*s} uρ*s Ds (admits-step Ds ad₄) N
-
-  shr-anc : ∀ {N l e} → Shr N l e → Anc shp l
-  shr-anc {N} y = world-anc (InvAt.world (shr-inv N) y)
 
   -- The source hangs from the shared run: its trigger's lane is read there.
   sp-anc : Anc shp sp*

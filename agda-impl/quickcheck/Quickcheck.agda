@@ -7,7 +7,7 @@
 -- other side's.
 module quickcheck.Quickcheck where
 
-open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.List using (List; []; _∷_; _++_; filterᵇ; upTo; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)

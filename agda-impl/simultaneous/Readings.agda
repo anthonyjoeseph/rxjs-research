@@ -38,10 +38,3 @@ closed-snoc : ∀ {X : Set} (xs : List X) a → closed false (xs ++ a ∷ []) �
 closed-snoc []           a = refl
 closed-snoc (x ∷ [])     a = refl
 closed-snoc (x ∷ y ∷ xs) a = cong (x ∷_) (closed-snoc (y ∷ xs) a)
-
--- A position's parent, one label up.
-parent : Pos → Pos
-parent (i ∙ ps) = i ∙ closed false ps
-
-parent-snoc : ∀ (y : Pos) l → parent (y ⊕ (l ∷ [])) ≡ y
-parent-snoc (i ∙ ps) l = cong (i ∙_) (closed-snoc ps l)

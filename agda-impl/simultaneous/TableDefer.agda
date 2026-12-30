@@ -9,7 +9,7 @@
 module simultaneous.TableDefer where
 
 open import Data.Bool.Properties using (T-≡)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -20,7 +20,7 @@ open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (yes; no; ¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
@@ -124,9 +124,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   under* : ∀ l ys → (g* ⊕ (l ∷ ys)) ≺ o*
   under* l ys = subst (_≺ o*) (sym (⊕-assoc p* [ ix 0 ] (l ∷ ys))) (Equivalence.from T-≡ (<ᵖ-part p* (l ∷ ys) [] refl))
-
-  und : ∀ N {l ys e} → TR (P N) (g ⊕ (l ∷ ys)) e → ⊥
-  und N {l} {ys} x = R.after x (under l ys)
 
   ig : instantOf g ≡ instantOf o
   ig = trans (inst-⊕ p [ ix 0 ]) (sym (inst-⊕ p [ ix 1 ]))

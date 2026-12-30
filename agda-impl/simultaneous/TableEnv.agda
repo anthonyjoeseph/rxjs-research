@@ -17,7 +17,7 @@
 -- cuts the stream's rows alike.
 module simultaneous.TableEnv where
 
-open import Data.Bool using (true; false; T)
+open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin)
 open import Data.List using (List; []; _∷_)
@@ -38,7 +38,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; ix; sub; root; cascade; _≟ᵖ_)
+open import denotation.Position using (Pos; Label; ix; sub; cascade)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_; pin; out)
 import denotation.EmissionSet as ES
@@ -54,11 +54,11 @@ open import simultaneous.TableCorr using (Rel; Corr; Same; same; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; free; held)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.HorizonTree using (BdEnv; bd)
+open import simultaneous.HorizonTree using (bd)
 
 open Elaborate {C = Timeline} ending using (IE; elab)
 open import simultaneous.TablePos using (asRow; asRead; asRoot; Ahead; Alike; HotMap; Linked; Lvl; Order; Ren; Tab; Tab*; Twin; _⊕ˡ_; hotMap; lane-up; late; ns-ix; other; shownᵇ; wk; hang; π; ψ)
-open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; HotsLive; Maps; admits-wk; dbd; den-cons; hbd)
+open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; DenOf; HotD; HotsLive; Maps; admits-wk; dbd; den-cons)
 open import simultaneous.PosDown using (Aside; lane-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonConn using (Mark)

@@ -36,7 +36,7 @@ open import simultaneous.TableDen using (Admits; admits-step; dbd)
 open import simultaneous.TableEnv using (EnvR; lw; lw*)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TablePos using (Ren; wk)
-open import simultaneous.TreeBounded using (env-in; env-lead; tree-placed)
+open import simultaneous.TreeBounded using (env-lead; tree-placed)
 
 open Elaborate {C = Timeline} ending using (IE; elab)
 

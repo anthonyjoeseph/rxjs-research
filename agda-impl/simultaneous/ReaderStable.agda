@@ -102,9 +102,6 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
       same← : ∀ {l e} → Clear₀ N l → TR (S* N′) l e → TR (S* N) l e
       same← {l} cl = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* R₀) {N} {l} cl le) (≼-refl {l}))
 
-      same→ : ∀ {l e} → Clear₀ N l → TR (S* N) l e → TR (S* N′) l e
-      same→ {l} cl = proj₁ (upto (Cuts.Bounded.fwd (Rel.bounded* R₀) {N} {l} cl le) (≼-refl {l}))
-
       -- One label down lies past.
       past* : ∀ l → l ≼ (l ⊕ [ sub q* ])
       past* l = ⊑-≼ {l} {l ⊕ [ sub q* ]} (⊑-snoc⁺ l)

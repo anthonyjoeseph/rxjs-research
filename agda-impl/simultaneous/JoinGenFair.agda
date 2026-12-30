@@ -31,7 +31,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; sub; _⊕_; _≟ᵖ_; cascade)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; _≼_; out; end)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺; nest⁼)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; nest⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≼-trans)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)

@@ -16,13 +16,13 @@
 -- is answered abstractly, by `Z`.
 module simultaneous.Led where
 
-open import Data.Bool using (Bool; T; not)
+open import Data.Bool using (Bool; T)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
+open import Data.List using (List; []; _∷_; [_]; concatMap)
 
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
@@ -32,22 +32,24 @@ open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; Path; Instant; instant; ix; last; sub; _⊕_)
 open import denotation.Events using (<ᵖ-between; <ᵖ-part)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; Few; Truncate; After; enter; hot; Proper; shown; ended; late;
-  _≺_; _≼_; at-out; at-end; on-out; map-out; map-end; body; module Op; module Scan; module TakeWhile; module Connect; module Bounded; module Merge; module Joining)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; Few; Truncate; After; enter; hot; Proper; shown; ended; late;
+  _≺_; _≼_; at-out; at-end; on-out; map-out; map-end; body; module Op; module Scan;
+  module TakeWhile; module Connect; module Bounded; module Merge; module Joining)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺; ≼-≺-≺; ≺-absurd; ≺-ext; entered-few)
-open import denotation.Laws.Worlds using (InvD; InvAt; Ok; Lawful; world-after; full; ⊕-assoc; ⊕-identityʳ)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺; ≺-absurd; ≺-ext;
+  entered-few)
+open import denotation.Laws.Worlds using (InvD; InvAt; Ok; Lawful; world-after; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-idx)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Rejoined using (lower)
 open import denotation.Laws.Cut using (ix-asc)
-open import simultaneous.Instants using (_≺ⁱ_; triⁱ; irrⁱ; transⁱ; ≺-instant; instant-≺)
+open import simultaneous.Instants using (_≺ⁱ_; triⁱ; irrⁱ; transⁱ; instant-≺)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.LaneView using (module View; lane-at; lane-sub; join-out; join-end; join-in; cutat-up)
 
@@ -100,9 +102,6 @@ vis-dep {e = end}   _ = tt
 -- A row before one shown is reached with it.
 raise : ∀ {A} {t : EmissionSet A} {y e} → Truncate t y e → Visible e → ∀ {g e′} → g ≼ y → t g e′ → Truncate t g e′
 raise {y = y} (_ , ks , h) v {g} le x = x , ks , λ {k} r kl _ → h r (≺-≼-≺ {k} {g} {y} kl le) (vis-dep v)
-
-raise-by : ∀ {A} {W : A → Set} {t : EmissionSet A} {y e} → Truncate t y e → Visible e → By W t y → By W (Truncate t) y
-raise-by {t = t} x v (g , a , r , w , i , le) = g , a , raise {t = t} x v le r , w , i , le
 
 few-of : ∀ {A} (d : Den A) p {q e} → enter d p q e → Visible e → Few (enter d p) q
 few-of d p x v = entered-few d p (vis-dep v) x

@@ -16,7 +16,7 @@
 
 module simultaneous.JoinGenRest where
 
-open import Data.Bool using (T; true; false)
+open import Data.Bool using (T)
 open import Level using (Lift)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
@@ -56,7 +56,6 @@ open import simultaneous.TableFlat using (corr-end; module Flat)
 open import simultaneous.MergeCorr using (dec)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenPin using (module JoinGenPin)
-open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.Modulus using (ticks)
 
 end-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} end (out a) → ⊥

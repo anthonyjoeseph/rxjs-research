@@ -35,7 +35,6 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; W⁼; plain-ix; step; here; inW; nest; nest⁼; ⊑-refl; ⊑-snoc; ⊑-≼; _⊑_;
   world-after; world-after⁼; w-up; leads; flat-under; ⊕-assoc; ⊕-identityʳ; ⊕-injʳ)
-open import denotation.Laws.Worlds.Leaves using (out-inj)
 
 -- Past `r` and not past its second child: at it, or under its first.
 split-kid : ∀ r {c} → r ≺ c → (r ⊕ [ ix 1 ]) ≺ c ⊎ (c ≡ r ⊕ [ ix 1 ] ⊎ (r ⊕ [ ix 0 ]) ⊑ c)
@@ -149,10 +148,6 @@ module Order {A B H at} (ok : Ok H at) (m : ℕ) (F : A → Den B) (fi : ∀ a �
 
   ------------------------------------------------------------------------
   -- The values, by index
-
-  val-fun : ∀ {i q q′ a a′} → Nth i q a → Nth i q′ a′ → q ≡ q′ × a ≡ a′
-  val-fun n n′ with nth-fun n n′
-  ... | refl = refl , out-inj (InvAt.func Io (nth-val n) (nth-val n′))
 
   nth-down : ∀ {i j q a} → j ≤ i → Nth i q a → Σ Pos λ q′ → Σ A λ a′ → Nth j q′ a′
   nth-down le n with m≤n⇒m<n∨m≡n le

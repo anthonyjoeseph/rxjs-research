@@ -6,8 +6,8 @@
 -- end told after every value.
 module simultaneous.Heard where
 
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.Empty using (⊥-elim)
+open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
@@ -24,16 +24,17 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Instant; Cmp; lt; frame; cascade; root; instant; ix; last; sub; shut; round; shutAt; isLt; lexi; _∙_; _⊕_; _≟ⁱ_)
+open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; sub; shut; round; isLt; lexi; _∙_;
+  _⊕_; _≟ⁱ_)
 open import denotation.Simultaneity using (ℕ-lt)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; _≼_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-split; ≼-or-≻; ≼-≺-≺)
-open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc)
+open import denotation.Laws.Worlds using (InvAt; Hots)
 open import simultaneous.Heeded using (up-lane; module Reading)
 open import simultaneous.InstEmit using (value; begin)
-open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺; btw; frame-below)
+open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺; btw; frame-below)
 open import simultaneous.Keeps using (own-sub)
 open import simultaneous.Led using (few-of; under-≺)
 open import simultaneous.Listing using (Listing)
@@ -41,7 +42,7 @@ open import simultaneous.Ranks using (carry-before; before-rank)
 open import simultaneous.Readings using (core)
 open import simultaneous.Relations using (Rank; Before; Exits)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; by-trans; few-down; module Sp)
+open import simultaneous.Spread using (few-down; module Sp)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Unshut using (Early; early-shut; early-frame)
 

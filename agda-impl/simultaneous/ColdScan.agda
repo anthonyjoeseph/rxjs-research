@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of; scan)
-open import denotation.Position using (Pos; _≟ᵖ_; root; ix; last; _⊕_)
+open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Events using (Timeline; From; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; LaneOf; _≺_; _≼_;
   module Merge; module Scan; module Values)

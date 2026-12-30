@@ -7,7 +7,6 @@
 -- every other fact is the smaller run's.
 module simultaneous.PinGrow where
 
-open import Data.Empty using (⊥-elim)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -15,7 +14,7 @@ open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; pin; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-trans)

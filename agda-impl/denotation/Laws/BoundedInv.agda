@@ -35,12 +35,14 @@ open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
 
-open import denotation.Position using (Pos; ix; sub; last; shut; inside; _≟ᵖ_; _⊕_)
-open import denotation.Events using (<ᵖ-between; <ᵖ-part; <ᵖ-split)
+open import denotation.Position using (Pos; ix; inside; _≟ᵖ_; _⊕_)
+open import denotation.Events using (<ᵖ-split)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; Work; Den; enter; After; Truncate;
   module Values; module Bounded)
-open import denotation.Laws.Modulus using (≺-trans; ≼-antisym; ≼-or-≻; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≺-irrefl; ≺-absurd; ≼-false)
-open import denotation.Laws.Worlds using (first-child; Plain; plain-ix; W; W⁼; step; here; inW; Real; Ok; InvAt; InvD; _⊑_; real-snoc; ok-in; nest; nest⁼; nest-in; leads; w-up; not-up; sib; same-lead; flat-under; conv; ⊑-refl; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑; ext≢; PinBy; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ)
+open import denotation.Laws.Modulus using (≺-trans; ≼-antisym; ≼-or-≻; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-false)
+open import denotation.Laws.Worlds using (first-child; Plain; plain-ix; W; W⁼; step; here; inW; Real; Ok; InvAt; InvD; _⊑_; real-snoc;
+  ok-in; nest; nest⁼; nest-in; leads; w-up; not-up; sib; same-lead; flat-under; conv; ⊑-refl;
+  ⊑-snoc; ⊑-snoc⁺; ⊑-inside; inside-⊑; ext≢; PinBy; ⊕-injˡ; ⊕-injʳ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.JoinInv using (ix01; ix10; below; module Kids; module Join)
 open import denotation.Laws.Nth using (module Nths)
