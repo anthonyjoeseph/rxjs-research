@@ -37,7 +37,7 @@ open Grouping _≟_ using (batchSimultaneousᴰ)
 open import composite.Operators using (mergeMap; concatMap; switchMap; exhaustMap; filter; take; distinctUntilChanged; pairwise; concatᵒ; repeat; bufferCount; buffer; window; halves; diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
 open import composite.Shapes using (Sized; Settled; AtMost; Latest; started; Sync; SameValues; Pipeline; piped; listed; Rose; kids; preorder; levelorder)
-open import composite.Alike using (Alike; SameRows; [])
+open import composite.Alike using (Alike; Itself; SameRows; [])
 
 ------------------------------------------------------------------------
 -- Nothing lost, nothing reordered
@@ -188,4 +188,4 @@ postulate
 
 postulate
   -- PARAMETRICITY.
-  alike : ∀ {A B} {R : A → B → Set} {s : Obs Timeline [] A} {t : Obs Timeline [] B} → Alike [] R s t → SameRows R s t
+  alike : ∀ {A B} {R : A → B → Set} {s : Obs Timeline [] A} {t : Obs Timeline [] B} → Alike Itself [] R s t → SameRows R s t
