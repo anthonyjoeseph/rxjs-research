@@ -43,6 +43,7 @@ open import denotation.Laws using (inv-approx; inv-⟦⟧) renaming (from to wit
 open import denotation.Laws.Truth using (Opens; Finite)
 open import denotation.Laws.Truthful using (reached; never-lies; finite-true)
 open import simultaneous.InstEmit using (value; begin; valuesOf)
+open import simultaneous.Readings using (core)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Over; Left; events; elaborated)
@@ -57,7 +58,7 @@ open import simultaneous.Attributed using (Attribution; module Attributed)
 open import simultaneous.TableErasure using (erasingᵀ)
 open import simultaneous.RootErasure using (live-plain)
 open import simultaneous.Settled using (module Run)
-open import simultaneous.RootDeep using (ok-root)
+open import simultaneous.RootDeep using (ok-root; ok-core)
 open import simultaneous.TableDen using (Admits; none)
 open import denotation.Laws.Limit using (Limit; Eventually; at-stage; both)
 open import simultaneous.Carry using (nth-ag; live-ag; rank-ag; seen-ag)
@@ -69,6 +70,9 @@ open Equivalence using (to; from)
 private
   ok₀ : Ok (Hots []) root
   ok₀ = tt , λ ()
+
+  okᶜ : Ok (Hots []) core
+  okᶜ = tt , λ ()
 
 -- A value's own row.
 value-row : ∀ {X B : Set} {u : EmissionSet X} (f : X → List B) {i k a} → Nth (V f u) i k a → Σ X λ x → u k (out x) × f x ≡ a ∷ []
@@ -267,18 +271,18 @@ single-values begin  = inj₁ refl
 --   many carriers, so no reader reaches it to put it anywhere; only rows
 --   a reader reaches are placed, each in the instant of a carrier.
 erasingₙ : ∀ n {A} (o : SObs [] A)
-         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elaborate (plain o)) []) root) root root
+         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elaborate (plain o)) []) core) root root
 erasingₙ n o = erasingᵀ n o
 
 private
   module Erₙ (n : ℕ) {A : Set} (o : SObs [] A) =
-    Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (elaborate (plain o)) []) root}
+    Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (elaborate (plain o)) []) core}
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (plain o) [] (λ ()) root ok₀) {y} {e} {e′})
-      (λ {y} {e} {e′} → InvAt.func (inv-approx n (elaborate (plain o)) [] (λ ()) root ok₀) {y} {e} {e′})
+      (λ {y} {e} {e′} → InvAt.func (inv-approx n (elaborate (plain o)) [] (λ ()) core okᶜ) {y} {e} {e′})
       (λ {k} {e} → Reached.seen (approx n (plain o) []) root (inv-approx n (plain o) [] (λ ()) root ok₀) {k} {e})
-      (λ {k} {e} → Reached.seen (approx n (elaborate (plain o)) []) root (inv-approx n (elaborate (plain o)) [] (λ ()) root ok₀) {k} {e})
+      (λ {k} {e} → Reached.seen (approx n (elaborate (plain o)) []) core (inv-approx n (elaborate (plain o)) [] (λ ()) core okᶜ) {k} {e})
       (λ {k} {e} → enter-few (approx n (plain o) []) root {k} {e}) (λ {k} {e} → live-plain n (plain o) {k} {e})
-      (λ {q} → Run.listing n (plain o) root ok-root {q}) (λ {q} → Run.listing n (elaborate (plain o)) root ok-root {q})
+      (λ {q} → Run.listing n (plain o) root ok-root {q}) (λ {q} → Run.listing n (elaborate (plain o)) core ok-core {q})
       (k-shows λ m → sk-approx m n (plain o) [] (λ ()) root ok₀)
       (erasingₙ n o)
 
@@ -299,7 +303,7 @@ VE o = V [_] (events o)
 module _ {A : Set} (o : SObs [] A) where
   private
     module TE = Toward (plain o) root ok-root
-    module TX = Toward (elaborate (plain o)) root ok-root
+    module TX = Toward (elaborate (plain o)) core ok-core
 
     -- Two i-th values, at an approximant holding both: the plain one is
     -- the elaborated one's carried.

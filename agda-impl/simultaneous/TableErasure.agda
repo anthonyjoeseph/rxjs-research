@@ -30,6 +30,7 @@ open import simultaneous.TableFair using (seated; mkClears; fair-ord; module BdF
 open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.RootErasure using (module Erased)
+open import simultaneous.Readings using (core)
 open import simultaneous.TableRel using (rel)
 open import simultaneous.TableTop using (Top; topOf)
 
@@ -38,13 +39,13 @@ open Elaborate {C = Timeline} ending using (IE; elab)
 -- THE CUTS CORRESPOND at every depth, read off the program's
 -- elaboration.
 top : ∀ n {A : Set} (o : SObs [] A) → Top n (plain o) (elab (λ i → i) (plain o))
-top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())) root root
+top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())) root core
                                ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ _ ()) (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())))
   where
     P = plain o
 
     -- No hot in scope, nothing heard.
-    from-out : ∀ {Ψ : Maps []} → Out n P (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) Ψ Everyᶜ none none root root → Top n P (elab (λ i → i) P)
+    from-out : ∀ {Ψ : Maps []} → Out n P (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) Ψ Everyᶜ none none root core → Top n P (elab (λ i → i) P)
     from-out O = topOf (Out.rel O) (λ {N} {m} h → nowhere {N} {m} (Out.hears O h)) (λ {N} → partner {N})
       where
         nowhere : ∀ {N m} → ¬ Heard {Γ = []} {[]} (λ i → i) (λ _ → []) N m
@@ -58,5 +59,5 @@ top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → [
             in trans (Equivalence.from i (trans ie (sym (inst-ˡ (Rel.φ (Out.rel O) N k) (ix 0 ∷ []))))) (inst-ˡ k (ix 0 ∷ []))
 
 erasingᵀ : ∀ n {A : Set} (o : SObs [] A)
-         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elab (λ i → i) (plain o)) []) root) root root
+         → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elab (λ i → i) (plain o)) []) core) root root
 erasingᵀ n o = Erased.erasing n (plain o) (elab (λ i → i) (plain o)) (top n o)

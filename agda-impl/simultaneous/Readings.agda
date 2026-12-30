@@ -11,7 +11,7 @@ module simultaneous.Readings where
 open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; _++_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
-open import denotation.Position using (Pos; Instant; _∙_; _⊕_) renaming (instant to instantᵖ)
+open import denotation.Position using (Pos; Instant; ix; frame; _∙_; _⊕_) renaming (instant to instantᵖ)
 
 instantOf : Pos → Instant
 instantOf = instantᵖ
@@ -20,6 +20,11 @@ instantOf = instantᵖ
 -- the same root.
 rootOf : Pos → Pos
 rootOf p = instantOf p ∙ []
+
+-- Where the batcher subscribes the program it batches: the concat in the
+-- first lane of its merge, the program in the concat's first.
+core : Pos
+core = frame ∙ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
 
 -- A grouping read off a prefix, its last group kept only once its
 -- instant is over: until then it may still grow.

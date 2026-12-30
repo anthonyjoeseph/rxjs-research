@@ -38,7 +38,7 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₂)
 open import Data.Unit using (⊤)
@@ -245,19 +245,30 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   ------------------------------------------------------------------------
   -- The batcher
 
-  -- What its scan reads: an emit, or `nothing`, the open batch's end.
-  Read : Set → Set
-  Read A = Maybe (IE A)
+  -- What its scan reads: an emit, an instant's end, or the run's.
+  data Read (A : Set) : Set where
+    emit : IE A → Read A
+    over : Read A
+    done : Read A
 
   -- A begin's end is heard before the begin is passed on.
-  heed : ∀ {Γ A} → IE A → E Γ (Read A)
-  heed begin     = merge (cold (ending nothing)) (of (just begin ∷ []))
-  heed (value a) = of (just (value a) ∷ [])
+  heed : ∀ {Γ A} → Read A → E Γ (Read A)
+  heed (emit begin) = merge (cold (ending over)) (of (emit begin ∷ []))
+  heed r            = of (r ∷ [])
 
-  -- The run, its instants' ends, and the ends of the run and of its
+  -- The run, then its end; and, once its subscribe returns, the end of its
   -- subscribe burst.
+  told : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
+  told s = merge (concatˢ (map emit s) (of (done ∷ []))) (of (over ∷ []))
+
+  going : ∀ {A} → Read A → Bool
+  going done = false
+  going _    = true
+
+  -- The run's end ends the reading: its last instant may never end, where a
+  -- source it left loops for ever.
   reads : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
-  reads s = merge (concatˢ (flatMap (mergeᶠ nothing) heed s) (of (nothing ∷ []))) (of (nothing ∷ []))
+  reads s = takeWhile true going (flatMap (mergeᶠ nothing) heed (told s))
 
   release : ∀ {A} → List A → List (IE (List A))
   release []       = []
@@ -268,9 +279,10 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   Batching A = List A × List (IE (List A))
 
   bstep : ∀ {A} → Batching A → Read A → Batching A
-  bstep (vs , _) (just (value a)) = vs ∷ʳ a , []
-  bstep (vs , _) (just begin)     = vs , begin ∷ []
-  bstep (vs , _) nothing          = [] , release vs
+  bstep (vs , _) (emit (value a)) = vs ∷ʳ a , []
+  bstep (vs , _) (emit begin)     = vs , begin ∷ []
+  bstep (vs , _) over             = [] , release vs
+  bstep (vs , _) done             = [] , release vs
 
   -- The subscribe burst is one batch, released as the run's subscribe
   -- returns or as the run ends; after it, an instant's batch is released

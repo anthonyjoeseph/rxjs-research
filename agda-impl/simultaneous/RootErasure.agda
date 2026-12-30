@@ -61,7 +61,7 @@ import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
+open import simultaneous.Readings using (core; instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Spent)
 open import simultaneous.Attribution using (Live; Every; One; Reads; Shown)
@@ -69,7 +69,7 @@ open import simultaneous.Attributed using (Attribution; Into; Told; Apart)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; in-keys; rel-put-pull)
 open import simultaneous.TableKit using (M)
 open import simultaneous.HorizonCorr using (module Inter)
-open import simultaneous.RootDeep using (ok-root)
+open import simultaneous.RootDeep using (ok-root; ok-core)
 open import simultaneous.RootLead using (module Lead)
 open import simultaneous.RootSame using (module Same)
 open import simultaneous.Settled using (module Run; module Reaches; reaches)
@@ -96,7 +96,7 @@ live-plain n R tk up {c} tc ck with InvAt.quiet (inv-approx n R [] (λ ()) root 
 
 module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (top : Top n P Q) where
   module TP = Run n P root ok-root
-  module TQ = Run n Q root ok-root
+  module TQ = Run n Q core ok-core
 
   t : EmissionSet A
   t = TP.run

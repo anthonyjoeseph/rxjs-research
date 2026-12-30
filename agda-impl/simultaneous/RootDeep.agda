@@ -29,6 +29,7 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.Horizon using (hold)
 open import simultaneous.HorizonTree using (Cut; bd)
+open import simultaneous.Readings using (core)
 open import simultaneous.TableDen using (Admits; none; dbd)
 open import simultaneous.TreeHeld using (Many; Backed; hold-≼; tree-backed)
 open import simultaneous.TreeOff using (tree-off)
@@ -43,6 +44,9 @@ crowd ks lt T all with pigeonhole lt (λ i → index (all (Many.holds T i)))
 -- The root, with no hot in scope, is admissible; and no scope boundary is.
 ok-root : Admits none root
 ok-root = (tt , λ { (_ , ()) }) , tt
+
+ok-core : Admits none core
+ok-core = (tt , λ { (_ , ()) }) , tt
 
 -- A closed program's boundary is backed.
 backed : ∀ n {A : Set} (o : Obs Timeline [] A) p → Admits none p → ∀ {N b g} → bd n o (λ _ → []) (λ _ → tt) (dbd none) p N b g

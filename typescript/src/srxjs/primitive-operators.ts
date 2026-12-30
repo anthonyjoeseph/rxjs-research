@@ -184,14 +184,23 @@ export const defer = <A>(make: () => SObservable<A>): SObservable<A> =>
 //////////////////////////////////////////////////////////////////////////
 // Batching
 
-type Read<A> = InstEmit<A> | { readonly type: "flush" };
+// An emit, the end of an instant, or the end of the run.
+type Read<A> =
+  InstEmit<A> | { readonly type: "over" } | { readonly type: "done" };
 
 type Batching<A> = {
   readonly held: readonly A[];
   readonly out: readonly InstEmit<A[]>[];
 };
 
-const flush: Read<never> = { type: "flush" };
+const over: Read<never> = { type: "over" };
+const done: Read<never> = { type: "done" };
+
+// A begin's end is heard before the begin is passed on.
+const heed = <A>(e: Read<A>): rx.Observable<Read<A>> =>
+  e.type === "begin"
+    ? rx.merge(e.instant.over.pipe(rx.map(() => over)), rx.of(e))
+    : rx.of(e);
 
 const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
   switch (e.type) {
@@ -199,13 +208,16 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
       return { held: [...held, e.value], out: [] };
     case "begin":
       return { held, out: [e] };
-    case "flush":
+    case "over":
+    case "done":
       return { held: [], out: held.length === 0 ? [] : [value([...held])] };
   }
 };
 
 // The values of one instant as one array, released as the instant ends, in
-// the order they came.  The subscribe burst is one batch.
+// the order they came.  The subscribe burst is one batch.  A run's end
+// releases what is held and completes at once: its last instant may never
+// end, where a source it left loops for ever.
 //
 // Each `begin` is sent on only once its `over` is heard here, so whatever
 // batches the result again hears that `over` later, and meets this batch
@@ -217,22 +229,16 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
 // instant split in two.
 export const batchSimultaneous = <A>(
   source: SObservable<A>,
-): SObservable<A[]> => {
-  const reads = source.pipe(
-    rx.mergeMap((e): rx.Observable<Read<A>> =>
-      isBegin(e)
-        ? rx.merge(e.instant.over.pipe(rx.map(() => flush)), rx.of(e))
-        : rx.of(e),
-    ),
-  );
-  return rx.merge(rx.concat(reads, rx.of(flush)), rx.of(flush)).pipe(
+): SObservable<A[]> =>
+  rx.merge(rx.concat(source, rx.of(done)), rx.of(over)).pipe(
+    rx.mergeMap((e: Read<A>) => heed(e)),
+    rx.takeWhile((e) => e.type !== "done", true),
     rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
       held: [],
       out: [],
     }),
     rx.mergeMap(({ out }) => rx.from(out)),
   );
-};
 
 //////////////////////////////////////////////////////////////////////////
 // To and from rxjs

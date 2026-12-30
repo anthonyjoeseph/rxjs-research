@@ -50,11 +50,37 @@ between a child and its operator:
 **The batcher** (`Batches`, `EndsWith` in `simultaneous.Relations`): replaces
 every `Held*` module and what only they use. Two facts:
 
-- LED: in the elaborated run, a row past the subscribe burst has a `begin`
-  earlier in its instant. By induction on the program, for a subscription
-  at `p`: every row outside `p`'s instant is led.
+- LED: in the elaborated run, a VISIBLE row (a value or an end) past the
+  subscribe burst has a `begin` earlier in its instant. By induction on the
+  program, for a subscription at `p`: every such row outside `p`'s instant
+  is led. Under a double negation for open programs, decided at the top
+  (`LedTop`).
 - the batcher's own rows: each begin's ending flushes past every value of
   its instant, so each batch is one instant's values, in it.
+
+**The run's own end is heard too.** `batchSimultaneous` merges the run,
+followed by `done`, with an `over` closing the subscribe burst; each begin
+adds an ending `over`; a `takeWhile` completes at `done`. Without `done`, a
+run that completes in an instant that then loops for ever never releases
+its last batch: `concat(timer, connect(loop, take 1))`.
+
+**Position `core`.** The elaborated run is read where the batcher
+subscribes it (`Readings.core`), not at the root, so batcher rows and
+elaborated rows share positions.
+
+**The assembly, in order.** Each is a module:
+
+1. `LedTop`: LED at `core`, decided.
+2. no row of the elaborated run lies under a `shut` label, so an ending
+   lies past every value of its instant.
+3. the rows of `reads`: a value where the elaborated run has it; the
+   frame's `over`; a begin's `over` at `shutAt` its lane; `done` at the
+   elaborated end. Each finite below when the elaborated row is.
+4. a list lemma: a list of values, overs and `done` in which an `over` or
+   `done` of a value's instant follows it before any other instant's row
+   scans to the values grouped by instant.
+5. `batches` and `batcher-ends`, which `Statement` imports in place of
+   `Holding` and `Batcher`.
 
 ## Progress
 

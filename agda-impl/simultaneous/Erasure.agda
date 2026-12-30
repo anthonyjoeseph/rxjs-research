@@ -46,6 +46,9 @@ open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals;
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.CutLimit using (listed)
+open import denotation.Laws using (inv-⟦⟧)
+open import denotation.Laws.Worlds using (module InvAt)
+open import simultaneous.Readings using (core)
 open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
@@ -224,7 +227,7 @@ module Erasing {A : Set} (o : SObs [] A) where
     E = events o
 
     funcX : ∀ {y e e′} → X y e → X y e′ → e ≡ e′
-    funcX = at-func (elaborate (plain o))
+    funcX = InvAt.func (inv-⟦⟧ (elaborate (plain o)) [] (λ ()) core (tt , λ ()))
 
     funcE : ∀ {y e e′} → E y e → E y e′ → e ≡ e′
     funcE = at-func (plain o)
@@ -234,8 +237,8 @@ module Erasing {A : Set} (o : SObs [] A) where
 
     module EX = Enumerate {IE A} {A} {valuesOf} single-values {X} funcX
     module EE = Enumerate {A} {A} {[_]} svE {E} funcE
-    module RX = Reaching {IE A} {X} funcX (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) {q})
-    module RE = Reaching {A} {E} funcE (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) {q})
+    module RX = Reaching {IE A} {X} funcX (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) core {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
+    module RE = Reaching {A} {E} funcE (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) root (tt , λ ()) {q})
     module NX = Nths (VX o)
     module NE = Nths (VE o)
 

@@ -44,7 +44,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (SObs; plain; module Elaborate)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import simultaneous.Readings using (instantOf; closed)
+open import simultaneous.Readings using (core; instantOf; closed)
 open import simultaneous.Instants using (_≺ⁱ_)
 
 open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchSimultaneous)
@@ -53,13 +53,14 @@ open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchSimultaneous)
 batchedObs : ∀ {A} → SObs [] A → E [] (IE (List A))
 batchedObs o = batchSimultaneous (elaborate (plain o))
 
--- A program's emission set, its elaborated program's, and the batcher's on top,
--- each subscribed at the root.
+-- A program's emission set, its elaborated program's, and the batcher's on
+-- top: the first and last subscribed at the root, the elaborated one where
+-- the batcher subscribes it.
 events : ∀ {A} → SObs [] A → EmissionSet A
 events o = enter (⟦ plain o ⟧ []) root
 
 elaborated : ∀ {A} → SObs [] A → EmissionSet (IE A)
-elaborated o = enter (⟦ elaborate (plain o) ⟧ []) root
+elaborated o = enter (⟦ elaborate (plain o) ⟧ []) core
 
 batched : ∀ {A} → SObs [] A → EmissionSet (IE (List A))
 batched o = enter (⟦ batchedObs o ⟧ []) root

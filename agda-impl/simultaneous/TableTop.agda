@@ -22,6 +22,7 @@ open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.HorizonTree using (bd)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableDen using (none; dbd)
+open import simultaneous.Readings using (core)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
@@ -37,9 +38,10 @@ Plain : ∀ {A} → ℕ → Obs Timeline [] A → ℕ → Maybe (Tb.Listed A)
 Plain n o N = listC (3 + N) n o [] root
 
 At : ∀ {A} → ℕ → Obs Timeline [] (IE A) → ℕ → Maybe (Tb.Listed (IE A))
-At n e N = listC (3 + N) n e [] root
+At n e N = listC (3 + N) n e [] core
 
--- THE RECORD: both programs at the root, hearing nothing, no hot in
+-- THE RECORD: the program at the root, its elaboration where the batcher
+-- subscribes it, hearing nothing, no hot in
 -- scope; its boundaries the trees'; and each plain boundary's partner, no
 -- earlier than an own row's image where the boundary is no earlier than
 -- the row, is in the image's instant only where the boundary is in the
@@ -47,7 +49,7 @@ At n e N = listC (3 + N) n e [] root
 record Top {A} (n : ℕ) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) : Set₁ where
   constructor topOf
   field
-    rel     : Rel Every (Plain n o) (At n e) (bd n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) root) root root
+    rel     : Rel Every (Plain n o) (At n e) (bd n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) core) root core
     deaf    : ∀ {N m} → ¬ Rel.Hd rel N m
     partner : ∀ {N b g} → Rel.Bd rel N b g → Σ Pos λ b* → Σ Tag λ g* → Rel.Bd* rel N b* g*
             × (∀ {k} → Own (TR (Plain n o N)) (Rel.Late rel N) k → (Rel.φ rel N k ≺ b* → k ≺ b) × (instantOf b* ≡ instantOf (Rel.φ rel N k) → instantOf b ≡ instantOf k))
