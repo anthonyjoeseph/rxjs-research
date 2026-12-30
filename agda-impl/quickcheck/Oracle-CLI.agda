@@ -5,8 +5,9 @@
 -- rxjs.  Same seeds, unfolding budget and step budget as `Quickcheck`.
 --
 --   Oracle-CLI prog FROM COUNT   one line per seed: the program, the
---                                denotation's trace and the pure
---                                semantics'
+--                                denotation's trace, the pure
+--                                semantics', the enumerator's, and its
+--                                values cut into batches by instant
 --   Oracle-CLI io SEED           the IO engine's trace of one seed
 --   Oracle-CLI named FROM COUNT  as `prog`, over the seed's named program
 --                                (`quickcheck.Quickcheck.named`)
@@ -27,24 +28,29 @@ module quickcheck.Oracle-CLI where
 
 open import Agda.Builtin.IO using (IO)
 open import Data.Bool using (if_then_else_)
-open import Data.List using (List; []; _∷_; upTo) renaming (map to mapL)
+open import Data.List using (List; []; _∷_; _++_; upTo) renaming (map to mapL)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; _+_)
+open import Data.List.Relation.Unary.All using ([])
+open import Data.Nat using (ℕ; suc; _+_)
 open import Data.Nat.Show using (readMaybe) renaming (show to showℕ)
-open import Data.Product using (_×_; _,_)
-open import Data.String using (String; _++_)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.String using (String) renaming (_++_ to _+++_)
 open import Data.Unit using (⊤)
 open import IO.Primitive.Core using (pure; _>>=_)
 open import IO.Primitive.Finite using (putStrLn)
 open import System.Environment.Primitive using (getArgs)
 
-open import quickcheck.Ty using (Ty; natᵗ; nameᵗ; _×ᵗ_)
-open import quickcheck.Code using (Prog; showCode)
-open import quickcheck.Trace using (showTrace)
+open import denotation.Position using (_≟ⁱ_; root)
+open import simultaneous.Readings using (instantOf)
+open import simultaneous.Relations using (outs)
+import simultaneous.Spec as Grouping
+open import quickcheck.Ty using (Ty; natᵗ; nameᵗ; _×ᵗ_; ⟦_⟧ᵀ)
+open import quickcheck.Code using (Prog; showCode; toObs; timeline)
+open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; depth; showTrace)
 open import quickcheck.Oracle using (denoteTrace; pureTrace; oracle; ioOp)
 open import quickcheck.Quickcheck using (prop; program; named)
 open import quickcheck.Adversary using (cases)
-open import quickcheck.Tabled using (tableJSON; tableTrace)
+open import quickcheck.Tabled using (Listed; rows; listT; sort; proper; traceT; tableJSON; tableTrace)
 
 open import IO.Primitive.Handle using (hSetBuffering; stdout; noBuffering)
 
@@ -61,11 +67,28 @@ private
   each []       f = pure _
   each (x ∷ xs) f = f x >>= λ _ → each xs f
 
+  -- A listing's values cut by instant, `tick n` opening the n-th batch.
+  batchesT : ∀ {A} → Listed A → Trace A
+  batchesT l = numbered 0 (Grouping.batchSimultaneousᴰ _≟ⁱ_ (mapL (λ r → instantOf (proj₁ r) , proj₂ r) (outs (sort (proper (rows l))))))
+               ▸ Trace.end (traceT l)
+    where
+    numbered : ∀ {I A : Set} → ℕ → List (I × List A) → List (Event A)
+    numbered n []             = []
+    numbered n ((_ , b) ∷ bs) = tick n ∷ mapL val b ++ numbered (suc n) bs
+
+  -- The enumerator's trace and its batches, from one listing.
+  tabled : ∀ t → Prog t → String
+  tabled t p = shown (listT (depth 3 p) (toObs timeline 3 p [] [] []) [] root)
+    where
+    shown : Maybe (Listed ⟦ t ⟧ᵀ) → String
+    shown (just l) = ",\"table\":" +++ showTrace t (traceT l) +++ ",\"batches\":" +++ showTrace t (batchesT l)
+    shown nothing  = ",\"table\":null,\"batches\":null"
+
   prog : ℕ → IO ⊤
-  prog s = putStrLn ("{\"seed\":" ++ showℕ s ++ ",\"prog\":" ++ showCode natᵗ (program s)
-                     ++ ",\"denote\":" ++ showTrace natᵗ (denoteTrace 3 (program s))
-                     ++ ",\"pure\":" ++ showTrace natᵗ (pureTrace 3 500 (program s))
-                     ++ ",\"table\":" ++ tableJSON 3 (program s) ++ "}")
+  prog s = putStrLn ("{\"seed\":" +++ showℕ s +++ ",\"prog\":" +++ showCode natᵗ (program s)
+                     +++ ",\"denote\":" +++ showTrace natᵗ (denoteTrace 3 (program s))
+                     +++ ",\"pure\":" +++ showTrace natᵗ (pureTrace 3 500 (program s))
+                     +++ tabled natᵗ (program s) +++ "}")
 
   io : ℕ → IO ⊤
   io s = oracle ioOp 3 500 (program s)
@@ -74,14 +97,14 @@ private
   namedᵗ = natᵗ ×ᵗ nameᵗ
 
   namedProg : ℕ → IO ⊤
-  namedProg s = putStrLn ("{\"seed\":" ++ showℕ s ++ ",\"prog\":" ++ showCode namedᵗ (named s)
-                          ++ ",\"denote\":" ++ showTrace namedᵗ (denoteTrace 3 (named s))
-                          ++ ",\"pure\":" ++ showTrace namedᵗ (pureTrace 3 500 (named s))
-                          ++ ",\"table\":" ++ tableJSON 3 (named s) ++ "}")
+  namedProg s = putStrLn ("{\"seed\":" +++ showℕ s +++ ",\"prog\":" +++ showCode namedᵗ (named s)
+                          +++ ",\"denote\":" +++ showTrace namedᵗ (denoteTrace 3 (named s))
+                          +++ ",\"pure\":" +++ showTrace namedᵗ (pureTrace 3 500 (named s))
+                          +++ tabled namedᵗ (named s) +++ "}")
 
   hand : List (String × Prog natᵗ) → IO ⊤
   hand []             = putStrLn "hand: done"
-  hand ((l , p) ∷ cs) = putStrLn ((if prop natᵗ p then "hand: ok   " else "hand: FAIL ") ++ l) >>= λ _ → hand cs
+  hand ((l , p) ∷ cs) = putStrLn ((if prop natᵗ p then "hand: ok   " else "hand: FAIL ") +++ l) >>= λ _ → hand cs
 
   nat : String → Maybe ℕ
   nat = readMaybe 10

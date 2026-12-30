@@ -17,11 +17,14 @@ import {
   takeWhile,
   timer,
 } from "rxjs";
+import { SObservable } from "./srxjs/inst-emit.js";
+import * as S from "./srxjs/primitive-operators.js";
+import { concat as concatS } from "./srxjs/composite-operators.js";
 
 // THE TREE, AS AGDA PRINTS IT (`quickcheck.Code.showCode`), compiled onto
-// real rxjs.  Every node is the rxjs operator of the same name; nothing
-// here is an implementation of an operator.  Variables are positions
-// counted from the innermost binder.
+// real rxjs, or onto srxjs.  Every node is the operator of the same name
+// in either; nothing here is an implementation of an operator.  Variables
+// are positions counted from the innermost binder.
 
 // `quickcheck.Ty`'s values: unit is null, a pair an array, a sum a
 // one-key object.  A natural is exact, as Agda's `ℕ` is: a literal reads
@@ -149,84 +152,132 @@ const cold = (
       : concat(play(sch, frames, false), play(sch, frames, true).pipe(repeat()))
     : concat(play(sch, frames, false), completes ? EMPTY : NEVER);
 
-const flatMapOf = (
-  op: FlatOp,
-  lane: (a: Value) => Observable<Value>,
-): ((s: Observable<Value>) => Observable<Value>) => {
-  switch (op[0]) {
-    case "merge":
-      return op.length === 2 ? mergeMap(lane, op[1]) : mergeMap(lane);
-    case "switch":
-      return switchMap(lane);
-    case "exhaust":
-      return exhaustMap(lane);
-  }
+// One library's operators, `O` its observable of a value.
+type Library<O> = {
+  cold: (source: Observable<Value>) => O;
+  empty: O;
+  of: (values: Value[]) => O;
+  map: (f: (a: Value) => Value, s: O) => O;
+  scan: (f: (acc: Value, a: Value) => Value, seed: Value, s: O) => O;
+  takeWhile: (p: (a: Value) => boolean, inclusive: boolean, s: O) => O;
+  flatMap: (op: FlatOp, lane: (a: Value) => O, s: O) => O;
+  concat: (s: O, t: O) => O;
+  connect: (s: O, body: (shared: O) => O) => O;
+  defer: (make: () => O) => O;
+};
+
+export const rxjs: Library<Observable<Value>> = {
+  cold: (source) => source,
+  empty: EMPTY,
+  of: (values) => of(...values),
+  map: (f, s) => s.pipe(map(f)),
+  scan: (f, seed, s) => s.pipe(scan(f, seed)),
+  takeWhile: (p, inclusive, s) => s.pipe(takeWhile(p, inclusive)),
+  flatMap: (op, lane, s) => {
+    switch (op[0]) {
+      case "merge":
+        return s.pipe(op.length === 2 ? mergeMap(lane, op[1]) : mergeMap(lane));
+      case "switch":
+        return s.pipe(switchMap(lane));
+      case "exhaust":
+        return s.pipe(exhaustMap(lane));
+    }
+  },
+  concat: (s, t) => concat(s, t),
+  connect: (s, body) => s.pipe(connect(body)),
+  defer,
+};
+
+export const srxjs: Library<SObservable<Value>> = {
+  cold: S.fromObservable,
+  empty: S.empty,
+  of: (values) => S.of(...values),
+  map: (f, s) => s.pipe(S.map(f)),
+  scan: (f, seed, s) => s.pipe(S.scan(f, seed)),
+  takeWhile: (p, inclusive, s) => s.pipe(S.takeWhile(p, inclusive)),
+  flatMap: (op, lane, s) =>
+    s.pipe(
+      S.flatMap(
+        op[0] === "merge"
+          ? { type: "merge", concurrent: op[1] }
+          : { type: op[0] },
+        lane,
+      ),
+    ),
+  concat: (s, t) => concatS(s, t),
+  connect: S.connect,
+  defer: S.defer,
 };
 
 // The recursion variables, unfolded at most `n` more times; the last
 // unfolding is a cold that never emits, as `quickcheck.Code.knot` cuts it.
-type Rec = () => Observable<Value>;
+type Rec<O> = () => O;
 
-type Scope = {
+type Scope<O> = {
+  lib: Library<O>;
   sch: SchedulerLike;
   n: number;
-  g: Rec[]; // bound by a `mu`, not yet past a `defer`
-  d: Rec[]; // usable
+  g: Rec<O>[]; // bound by a `mu`, not yet past a `defer`
+  d: Rec<O>[]; // usable
   th: Value[]; // the elements of the enclosing lanes
-  gamma: Observable<Value>[]; // the `connect` handles
+  gamma: O[]; // the `connect` handles
 };
 
 const knot =
-  (s: Scope, c: Code): Rec =>
+  <O>(s: Scope<O>, c: Code): Rec<O> =>
   () =>
     s.n === 0
-      ? NEVER
+      ? s.lib.cold(NEVER)
       : compile(
           { ...s, n: s.n - 1, g: [knot({ ...s, n: s.n - 1 }, c), ...s.g] },
           c,
         );
 
-export const compile = (s: Scope, code: Code): Observable<Value> => {
+const compile = <O>(s: Scope<O>, code: Code): O => {
+  const { lib } = s;
   switch (code[0]) {
     case "cold":
-      return cold(s.sch, code[1], code[2], code[3]);
+      return lib.cold(cold(s.sch, code[1], code[2], code[3]));
     case "fresh":
-      return defer(() => of({ name: {} }));
+      return lib.cold(defer(() => of({ name: {} })));
     case "empty":
-      return EMPTY;
+      return lib.empty;
     case "of":
-      return of(...code[1].map((t) => evalTm(t, s.th)));
+      return lib.of(code[1].map((t) => evalTm(t, s.th)));
     case "map": {
       const f = code[1];
-      return compile(s, code[2]).pipe(map((a) => evalTm(f, [a, ...s.th])));
+      return lib.map((a) => evalTm(f, [a, ...s.th]), compile(s, code[2]));
     }
     case "scan": {
       const f = code[1];
-      return compile(s, code[3]).pipe(
-        scan(
-          (acc: Value, a: Value) => evalTm(f, [a, acc, ...s.th]),
-          evalTm(code[2], s.th),
-        ),
+      return lib.scan(
+        (acc, a) => evalTm(f, [a, acc, ...s.th]),
+        evalTm(code[2], s.th),
+        compile(s, code[3]),
       );
     }
     case "takeWhile": {
       const [, inclusive, p, src] = code;
-      return compile(s, src).pipe(
-        takeWhile((a) => evalTm(p, [a, ...s.th]) === true, inclusive),
+      return lib.takeWhile(
+        (a) => evalTm(p, [a, ...s.th]) === true,
+        inclusive,
+        compile(s, src),
       );
     }
     case "flatMap": {
       const [, op, l, src] = code;
-      return compile(s, src).pipe(
-        flatMapOf(op, (a) => compile({ ...s, th: [a, ...s.th] }, l)),
+      return lib.flatMap(
+        op,
+        (a) => compile({ ...s, th: [a, ...s.th] }, l),
+        compile(s, src),
       );
     }
     case "concat":
-      return concat(compile(s, code[1]), compile(s, code[2]));
+      return lib.concat(compile(s, code[1]), compile(s, code[2]));
     case "connect": {
       const b = code[2];
-      return compile(s, code[1]).pipe(
-        connect((sh) => compile({ ...s, gamma: [sh, ...s.gamma] }, b)),
+      return lib.connect(compile(s, code[1]), (sh) =>
+        compile({ ...s, gamma: [sh, ...s.gamma] }, b),
       );
     }
     case "connected":
@@ -237,14 +288,14 @@ export const compile = (s: Scope, code: Code): Observable<Value> => {
       return s.d[code[1]]();
     case "defer": {
       const c = code[1];
-      return defer(() => compile({ ...s, g: [], d: [...s.g, ...s.d] }, c));
+      return lib.defer(() => compile({ ...s, g: [], d: [...s.g, ...s.d] }, c));
     }
   }
 };
 
-export const compileProg = (
+export const compileProg = <O>(
+  lib: Library<O>,
   sch: SchedulerLike,
   n: number,
   code: Code,
-): Observable<Value> =>
-  compile({ sch, n, g: [], d: [], th: [], gamma: [] }, code);
+): O => compile({ lib, sch, n, g: [], d: [], th: [], gamma: [] }, code);

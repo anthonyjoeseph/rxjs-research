@@ -45,6 +45,11 @@ jobs:
       - name: make ts-gate
         run: make ts-gate
 
+      # srxjs's composite operators against rxjs's own, and what the pinned
+      # programs batch as: node alone, so it is red here in seconds.
+      - name: make composites
+        run: make composites
+
   gate:
     runs-on: ubuntu-latest
     # A cold interface cache rechecks the stdlib and the whole adequacy
@@ -128,8 +133,9 @@ jobs:
       - name: make bug-cache
         run: make bug-cache
 
-  # The oracle: every drawn program, on all three Agda engines,
-  # gives the trace real rxjs does.
+  # The oracle: every drawn program, on all three Agda engines and on
+  # srxjs, gives the trace real rxjs does, and srxjs's batches are the
+  # emission set's values cut by instant.
   oracle:
     runs-on: ubuntu-latest
     timeout-minutes: 20
