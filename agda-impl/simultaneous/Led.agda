@@ -20,11 +20,12 @@ open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 
+import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ; zero; suc; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -35,9 +36,9 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; Path; Instant; instant; ix; last; sub; _⊕_)
-open import denotation.Events using (<ᵖ-between)
+open import denotation.Events using (<ᵖ-between; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; skip; pin; Few; Truncate; After; enter; hot; Proper; shown; ended; late;
-  _≺_; _≼_; at-out; on-out; map-out; map-end; body; module Op; module Scan; module TakeWhile; module Connect; module Bounded; module Merge; module Joining)
+  _≺_; _≼_; at-out; at-end; on-out; map-out; map-end; body; module Op; module Scan; module TakeWhile; module Connect; module Bounded; module Merge; module Joining)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺; ≼-≺-≺; ≺-absurd; ≺-ext; entered-few)
 open import denotation.Laws.Worlds using (InvD; InvAt; Ok; Lawful; world-after; full; ⊕-assoc; ⊕-identityʳ)
@@ -322,6 +323,38 @@ flat-led op d f Id If p ok {ι} np {W} calm lanes r v lt ¬b =
     module J = Joined op d f Id If p ok W ι np (λ _ → ⊥)
     r′ = flat-to op f d p r
 
+-- A MERGE HAS FEW ROWS WHERE ITS OUTER HAS, its lanes' rows lying at the
+-- same finitely many places whatever their value.
+merge-few : ∀ {A B} (f : A → Den B) (o : EmissionSet A) (shape : List Path) → (∀ a s {k e} → enter (f a) s k e → k ∈ L.map (s ⊕_) shape)
+          → ∀ {w} → Few o w → Few (Merge.JoinT f o) w
+merge-few f o shape in-shape {w} (ks , h) = concatMap at ks , pick
+  where
+    at : Pos → List Pos
+    at q = q ∷ (q ⊕ [ ix 0 ]) ∷ L.map ((q ⊕ [ ix 1 ]) ⊕_) shape
+
+    found : ∀ {k q ks′} → q ∈ ks′ → k ∈ at q → k ∈ concatMap at ks′
+    found (here refl) i          = ∈-++⁺ˡ i
+    found {ks′ = z ∷ _} (there m) i = ∈-++⁺ʳ (at z) (found m i)
+
+    lane-in : ∀ {q a k e} → o q (out a) → After (f a) (q ⊕ [ ix 1 ]) k e → k ≺ w → k ∈ concatMap at ks
+    lane-in {q} {a} {k} x (r , lt) kw = found (h x (≺-trans {q} {k} {w} (≺-trans {q} {q ⊕ [ ix 1 ]} {k} (≺-ext q []) lt) kw)) (there (there (in-shape a (q ⊕ [ ix 1 ]) r)))
+
+    pick : ∀ {k e} → Merge.JoinT f o k e → k ≺ w → k ∈ concatMap at ks
+    pick (Joining.val {q = q} x) lt     = found (h x (≺-trans {q} {q ⊕ [ ix 0 ]} {w} (≺-ext q []) lt)) (there (here refl))
+    pick (Joining.step x) lt            = found (h x lt) (here refl)
+    pick (Joining.opin x) lt            = found (h x lt) (here refl)
+    pick (Joining.oend x _) lt          = found (h x lt) (here refl)
+    pick (Joining.opass x _) lt         = found (h x lt) (here refl)
+    pick (Joining.lane x _ l _ _) lt    = lane-in x l lt
+    pick (Joining.lend x _ l _ _ _) lt  = lane-in x l lt
+    pick (Joining.lpass x _ l _ _ _) lt = lane-in x l lt
+    pick (Joining.hand _ _ _ _ ()) _
+    pick (Joining.left x _ l _ _) lt    = lane-in x l lt
+    pick (Joining.run () _) _
+    pick (Joining.rend () _ _) _
+    pick (Joining.rpass () _ _) _
+    pick (Joining.rhand () _) _
+
 ------------------------------------------------------------------------
 -- An `each`
 
@@ -348,18 +381,59 @@ module Each {A B : Set} (f : A → List B) (d : Den A) (p : Pos) where
   hd-row {g} {a} {b} {bs} x eq = Joining.lane x tt (subst (λ l → enter (Op.of l) (g ⊕ [ ix 1 ]) (hd g) (out b)) (sym eq)
     (at-out , of-reach (g ⊕ [ ix 1 ]) 0 (b ∷ bs) {hd g} {out b}) , ≺-ext (g ⊕ [ ix 1 ]) []) (λ ()) tt
 
+  -- What an `each` shows, some row of its source at or before it shows
+  -- in the same instant.
+  origin : ∀ {y e} → M.JoinT y e → Visible e → enter d p y end ⊎ Σ Pos λ q → Σ A λ a → enter d p q (out a) × Σ (Ev B) λ e′ → enter (F a) (q ⊕ [ ix 1 ]) y e′
+  origin {e = out _} x _ with join-out (mergeᶠ nothing) F (enter d p) x
+  ... | q , a , xq , _ , l , _ = inj₂ (q , a , xq , _ , proj₁ l)
+  origin {e = end} x _ with join-end (mergeᶠ nothing) F (enter d p) x
+  ... | inj₁ xe = inj₁ xe
+  ... | inj₂ (q , a , xq , _ , l , _) = inj₂ (q , a , xq , _ , proj₁ l)
+
+  lane-place : ∀ s {a y e} → enter (F a) s y e → instant y ≡ instant s × (s ⊕ [ ix 0 ]) ≼ y
+  lane-place s {a} l with of-idx s 0 (f a) (proj₁ l)
+  ... | inj₁ (zero , _ , refl)  = inst-⊕ s [ ix 0 ] , ≼-refl {s ⊕ [ ix 0 ]}
+  ... | inj₁ (suc j , _ , refl) = inst-⊕ s [ ix (suc j) ] , ≺→≼ {s ⊕ [ ix 0 ]} {s ⊕ [ ix (suc j) ]} (ix-asc s (s≤s z≤n))
+  ... | inj₂ refl               = inst-⊕ s [ last ] , ≺→≼ {s ⊕ [ ix 0 ]} {s ⊕ [ last ]} (Equivalence.from T-≡ (<ᵖ-part s [] [] refl))
+
+  from-src : ∀ {y e} → enter E p y e → Visible e → Σ Pos λ q → Σ (Ev A) λ e′ → enter d p q e′ × Visible e′ × instant q ≡ instant y × q ≼ y
+  from-src {y} r v with origin (proj₁ r) v
+  ... | inj₁ x                    = y , end , x , tt , refl , ≼-refl {y}
+  ... | inj₂ (q , a , x , _ , l) with lane-place (q ⊕ [ ix 1 ]) {a} l
+  ...   | i , le = q , out a , x , tt , trans (sym (inst-⊕ q [ ix 1 ])) (sym i)
+                 , ≺→≼ {q} {y} (≺-≼-≺ {q} {hd q} {y} (subst (q ≺_) (sym (hd-at q)) (≺-ext q (ix 0 ∷ []))) le)
+
+  -- An `each` emitting at most one apiece shows a value's emit where it
+  -- shows the value.
+  hd-in : ∀ {H} → InvAt H p (enter d p) → (∀ a → f a ≡ [] ⊎ Σ B λ b → f a ≡ b ∷ []) → ∀ {g a b bs} → enter d p g (out a) → f a ≡ b ∷ bs → enter E p (hd g) (out b)
+  hd-in I one {g} {a} {b} {bs} x eq = hd-row x eq , proj₁ few , λ r lt _ → proj₂ few r lt
+    where
+      shape : List Path
+      shape = [ ix 0 ] ∷ [ last ] ∷ []
+
+      in-shape : ∀ a s {k e} → enter (F a) s k e → k ∈ L.map (s ⊕_) shape
+      in-shape a s (r , _) with f a | one a
+      in-shape a s (at-end , _)          | _ | inj₁ refl       = there (here refl)
+      in-shape a s (at-out , _)          | _ | inj₂ (_ , refl) = here refl
+      in-shape a s (on-out at-end , _)   | _ | inj₂ (_ , refl) = there (here refl)
+
+      before : Few (enter d p) (hd g)
+      before = let (ks , h) = few-of d p x tt in g ∷ ks , λ {k} r lt → case (≼-or-≻ g k) r lt h
+        where
+          case : ∀ {k e ks} → g ≼ k ⊎ k ≺ g → enter d p k e → k ≺ hd g → (∀ {k e} → enter d p k e → k ≺ g → k ∈ ks) → k ∈ g ∷ ks
+          case (inj₂ kg) r lt h = there (h r kg)
+          case {k} (inj₁ gk) r lt h with ≼-split {g} {k} gk
+          ... | inj₂ refl = here refl
+          ... | inj₁ gk′  = ⊥-elim (≺-absurd {hd g} {k} (subst (_≺ k) (sym (hd-at g)) (under-≺ {X = enter d p} (InvAt.flat I) (ix 1 ∷ ix 0 ∷ []) x r gk′)) lt)
+
+      few : Few M.JoinT (hd g)
+      few = merge-few F (enter d p) shape in-shape before
+
   -- Led by a value whose emits lead.
   each-led : ∀ {H ι W} {W′ : B → Set} → InvAt H p (enter d p) → (∀ {a} → W a → Σ B λ b → Σ (List B) λ bs → f a ≡ b ∷ bs × W′ b)
            → LedAt W ι (enter d p) → LedAt W′ ι (enter E p)
   each-led {ι = ι} {W} {W′} I w L {y} {e} r v lt ¬b = go (origin (proj₁ r) v)
     where
-      origin : ∀ {e} → M.JoinT y e → Visible e → enter d p y end ⊎ Σ Pos λ q → Σ A λ a → enter d p q (out a) × Σ (Ev B) λ e′ → enter (F a) (q ⊕ [ ix 1 ]) y e′
-      origin {out _} x _ with join-out (mergeᶠ nothing) F (enter d p) x
-      ... | q , a , xq , _ , l , _ = inj₂ (q , a , xq , _ , proj₁ l)
-      origin {end} x _ with join-end (mergeᶠ nothing) F (enter d p) x
-      ... | inj₁ xe = inj₁ xe
-      ... | inj₂ (q , a , xq , _ , l , _) = inj₂ (q , a , xq , _ , proj₁ l)
-
       give : ∀ g {a} → enter d p g (out a) → W a → instant g ≡ instant y → hd g ≼ y → ⊥
       give g x wa ig le with w wa
       ... | b , bs , eq , wb = ¬b (hd g , b , raise {t = M.JoinT} r v le (hd-row x eq) , wb , trans (hd-inst g) ig , le)
@@ -374,14 +448,10 @@ module Each {A B : Set} (f : A → List B) (d : Den A) (p : Pos) where
           strict {g} yg wa ig (inj₁ gy) = give g yg wa ig (before yg xe gy (≼-refl {y}))
           strict yg wa ig (inj₂ refl) with InvAt.func I yg xe
           ... | ()
-      go (inj₂ (q , a , xq , e′ , l , _)) = L xq tt (subst (ι ≺ⁱ_) (sym iq) lt) λ (g , a , yg , wa , ig , le) → at yg wa ig (≼-split {g} {q} le)
+      go (inj₂ (q , a , xq , e′ , l)) = L xq tt (subst (ι ≺ⁱ_) (sym iq) lt) λ (g , a , yg , wa , ig , le) → at yg wa ig (≼-split {g} {q} le)
         where
           s = q ⊕ [ ix 1 ]
-          place : instant y ≡ instant s × (s ⊕ [ ix 0 ]) ≼ y
-          place with of-idx s 0 (f a) l
-          ... | inj₁ (zero , _ , refl)  = inst-⊕ s [ ix 0 ] , ≼-refl {s ⊕ [ ix 0 ]}
-          ... | inj₁ (suc j , _ , refl) = inst-⊕ s [ ix (suc j) ] , ≺→≼ {s ⊕ [ ix 0 ]} {s ⊕ [ ix (suc j) ]} (ix-asc s (Data.Nat.s≤s Data.Nat.z≤n))
-          ... | inj₂ refl               = inst-⊕ s [ last ] , ≺→≼ {s ⊕ [ ix 0 ]} {s ⊕ [ last ]} (Equivalence.from T-≡ (denotation.Events.<ᵖ-part s [] [] refl))
+          place = lane-place s {a} l
           iq : instant q ≡ instant y
           iq = trans (sym (inst-⊕ q [ ix 1 ])) (sym (proj₁ place))
           at : ∀ {g a} → enter d p g (out a) → W a → instant g ≡ instant q → g ≺ q ⊎ g ≡ q → ⊥
