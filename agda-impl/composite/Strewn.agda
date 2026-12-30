@@ -21,6 +21,13 @@ module _ (Base : Pos → Set) where
   Strewn : List Pos → List Path → Pos → Set
   Strewn fixed paths k = k ∈ fixed ⊎ Σ Pos λ y → Base y × Σ Path λ zs → zs ∈ paths × k ≡ y ⊕ zs
 
+-- One effect under.
+deeper : List Pos → List Pos
+deeper = L.map (_⊕ [ ix 0 ])
+
+longer : List Path → List Path
+longer = L.map (_++ [ ix 0 ])
+
 module _ {Base : Pos → Set} where
   strewnˡ : ∀ {f f′ p p′ k} → Strewn Base f p k → Strewn Base (f ++ f′) (p ++ p′) k
   strewnˡ (inj₁ i)                     = inj₁ (∈-++⁺ˡ i)
@@ -30,15 +37,12 @@ module _ {Base : Pos → Set} where
   strewnʳ {f} (inj₁ i)                             = inj₁ (∈-++⁺ʳ f i)
   strewnʳ {p = p} (inj₂ (y , b , zs , i , eq)) = inj₂ (y , b , zs , ∈-++⁺ʳ p i , eq)
 
-  -- One effect under.
-  deeper : List Pos → List Pos
-  deeper = L.map (_⊕ [ ix 0 ])
-  longer : List Path → List Path
-  longer = L.map (_++ [ ix 0 ])
+  strewn-on : ∀ ws {f p k} → Strewn Base f p k → Strewn Base (L.map (_⊕ ws) f) (L.map (_++ ws) p) (k ⊕ ws)
+  strewn-on ws (inj₁ i)                        = inj₁ (∈-map⁺ (_⊕ ws) i)
+  strewn-on ws (inj₂ (y , b , zs , i , refl)) = inj₂ (y , b , zs ++ ws , ∈-map⁺ (_++ ws) i , ⊕-assoc y zs ws)
 
   strewn-under : ∀ {f p k} → Strewn Base f p k → Strewn Base (deeper f) (longer p) (k ⊕ [ ix 0 ])
-  strewn-under (inj₁ i)                        = inj₁ (∈-map⁺ (_⊕ [ ix 0 ]) i)
-  strewn-under (inj₂ (y , b , zs , i , refl)) = inj₂ (y , b , zs ++ [ ix 0 ] , ∈-map⁺ (_++ [ ix 0 ]) i , ⊕-assoc y zs [ ix 0 ])
+  strewn-under = strewn-on [ ix 0 ]
 
   strewn-merge : ∀ {A B : Set} {f : A → Den B} {o : EmissionSet A} {fs ps} → (∀ {q e} → o q e → Strewn Base fs ps q)
                → (∀ {q a k e} → o q (out a) → LaneOf f q a k e → Strewn Base fs ps k)

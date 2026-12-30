@@ -192,7 +192,7 @@ module _ {C : Set → Set₁} where
 
   -- `window(c)`, each window put through `F` and flattened by `op`.
   window : ∀ {Γ A B X} → FlatOp → (∀ {Δ} → Obs C Δ A → Obs C Δ B) → Obs C Γ X → Obs C Γ A → Obs C Γ B
-  window op F c s = connect (merge (of (open′ ∷ [])) (spread panes (tokens c s)))
+  window op F c s = connect (concatᵒ (of (open′ ∷ [])) (spread panes (tokens c s)))
     (flatMap op (λ _ → F (spread inPane (takeWhile false unshut (connected (here refl))))) (filter opens (connected (here refl))))
 
   -- `partition(p)` of one shared source, the halves merged again.

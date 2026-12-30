@@ -4,6 +4,7 @@
 -- source shared, by the source's own rows.
 module composite.Heard where
 
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -17,7 +18,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (of; connected)
 open import denotation.Position using (Pos; Path; ix; sub; last; _⊕_)
 open import denotation.Events using (ofᴱ)
-open import denotation.EmissionSet using (EmissionSet; out; end; hot; InE; Few; Ended; LaneOf; _≺_; _≼_; enter; ⟦_⟧)
+open import denotation.EmissionSet using (EmissionSet; out; end; hot; InE; at-out; on-out; at-end; Few; Ended; LaneOf; _≺_; _≼_; enter; ⟦_⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.Laws.Worlds using (Ok; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
@@ -27,6 +28,17 @@ open import composite.Merged using (module Joined; whole; reached)
 open import composite.Operators using (spread)
 open import composite.Shared using (module Shared; module Ear)
 open import composite.Strewn using (Strewn; strewn-merge)
+
+-- A list of one, or none.
+one-row : ∀ {A : Set} b {a : A} {s k e} → InE (ofᴱ s 0 (if b then a ∷ [] else [])) k e → k ≡ s ⊕ [ ix 0 ] ⊎ k ≡ s ⊕ [ last ]
+one-row true  at-out          = inj₁ refl
+one-row true  (on-out at-end) = inj₂ refl
+one-row false at-end          = inj₂ refl
+
+one-val : ∀ {A : Set} b {a c : A} {s k} → InE (ofᴱ s 0 (if b then a ∷ [] else [])) k (out c) → b ≡ true × c ≡ a × k ≡ s ⊕ [ ix 0 ]
+one-val true  at-out      = refl , refl , refl
+one-val true  (on-out ())
+one-val false ()
 
 module Each {A B Y : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) (open Shared s b) (g : A → List Y) {p : Pos} (okp : Ok (Hots ρ) p) where
   open Ear law few-src p

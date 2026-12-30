@@ -13,15 +13,17 @@ open import Data.Nat using (suc; z≤n; s≤s)
 open import Data.Product using (Σ; _×_; _,_; proj₂; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
 
 open import Tree using (of)
 open import denotation.Position using (Pos; ix; last; _⊕_; _<ˡ_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.EmissionSet using (out; end; at-out; on-out; at-end; DenEnv; EmissionSet; Few; _≺_; _≼_; enter; module Joining;
   module Bounded; module Values)
-open import denotation.Laws.Modulus using (entered-few; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺-trans)
-open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; world-after)
+open import denotation.Laws using (inv-⟦⟧)
+open import denotation.Laws.BoundedInv using (end-uniq)
+open import denotation.Laws.Modulus using (entered-few; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺-trans; ≺-ext)
+open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; ⊑-≼; ⊑-snoc⁺; world-after; ok-in; ok-step)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Merged using (module Joined; val-end)
@@ -48,6 +50,11 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
   open Bounded 1 F o using (room; freed; queued)
   open Values o using (Nth; first; next)
 
+  x₀ : o q₀ (out true)
+  x₀ = at-out , of-reach p 0 _ {e = out true}
+  x₁ : o q₁ (out false)
+  x₁ = on-out at-out , of-reach p 0 _ {e = out false}
+
   First : EmissionSet B
   First = enter (F true) p₀
 
@@ -57,15 +64,42 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
     now  : ∀ {c} → First c end → c ≺ q₁ → u ≡ q₁ ⊕ [ ix 1 ] → Turn u
     then : ∀ {c} → First c end → q₁ ≺ c → u ≡ c ⊕ [ ix 1 ] → Turn u
 
+  -- It is subscribed lawfully, past all the first lane shows, and at one
+  -- place.
+  turn-ok : ∀ {u} → Turn u → Ok (Hots ρ) u
+  turn-ok (now _ _ refl)      = ok-step q₁ (ok-in ok (InvAt.world io x₁) (InvAt.real io x₁))
+  turn-ok (then {c} z _ refl) = ok-step c (ok-in (ok-lane x₀) (InvAt.world I z) (InvAt.real I z))
+    where I = lane-inv x₀ true
+
+  turn-inv : ∀ {u} → Turn u → InvAt (Hots ρ) u (enter (F false) u)
+  turn-inv tn = inv-⟦⟧ (plain t) ρ g _ (turn-ok tn)
+
+  after-turn : ∀ {u k e} → Turn u → enter (F false) u k e → u ≺ k
+  after-turn tn y = world-after (InvAt.world (turn-inv tn) y) (InvAt.real (turn-inv tn) y)
+
+  turn-past : ∀ {u k a} → First k (out a) → Turn u → k ≺ u
+  turn-past {k = k} y (now {c} z lt refl)  = ≺-trans {k} {c} {q₁ ⊕ [ ix 1 ]} (val-end (lane-inv x₀ true) y z) (≺-trans {c} {q₁} {q₁ ⊕ [ ix 1 ]} lt (≺-ext q₁ []))
+  turn-past {k = k} y (then {c} z _ refl) = ≺-trans {k} {c} {c ⊕ [ ix 1 ]} (val-end (lane-inv x₀ true) y z) (≺-ext c [])
+
+  turn-in : ∀ {u} → Turn u → p ≺ u
+  turn-in (now _ _ refl)        = ≺-trans {p} {q₁} {q₁ ⊕ [ ix 1 ]} (≺-ext p []) (≺-ext q₁ [])
+  turn-in (then {c} _ lt refl) = ≺-trans {p} {q₁} {c ⊕ [ ix 1 ]} (≺-ext p []) (≺-trans {q₁} {c} {c ⊕ [ ix 1 ]} lt (≺-ext c []))
+
+  turn-fun : ∀ {u u′} → Turn u → Turn u′ → u ≡ u′
+  turn-fun tn tn′ = by tn tn′
+    where
+      one : ∀ {c c′} → First c end → First c′ end → c ≡ c′
+      one = end-uniq (lane-inv x₀ true)
+      by : ∀ {u u′} → Turn u → Turn u′ → u ≡ u′
+      by (now _ _ refl) (now _ _ refl) = refl
+      by (now {c} z lt _) (then {c′} z′ lt′ _) = ⊥-elim (≺-absurd {c} {q₁} lt (subst (q₁ ≺_) (one z′ z) lt′))
+      by (then {c} z lt _) (now {c′} z′ lt′ _) = ⊥-elim (≺-absurd {c′} {q₁} lt′ (subst (q₁ ≺_) (one z z′) lt))
+      by (then z _ refl) (then z′ _ refl) = cong (_⊕ [ ix 1 ]) (one z z′)
+
   q₀-q₁ : q₀ ≺ q₁
   q₀-q₁ = in-list p 0 1 refl
   q₁-e₀ : q₁ ≺ e₀
   q₁-e₀ = subst T (sym (<ᵖ-part p {ix 1} {last} [] [] refl)) tt
-
-  x₀ : o q₀ (out true)
-  x₀ = at-out , of-reach p 0 _ {e = out true}
-  x₁ : o q₁ (out false)
-  x₁ = on-out at-out , of-reach p 0 _ {e = out false}
 
   private
     split : ∀ {q b} → o q (out b) → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false)
@@ -124,22 +158,44 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
       go (inj₂ (refl , refl , refl)) sb y _ = _ , start₁ sb , y
       go (inj₁ (_ , _ , refl)) _ _ ()
 
-  -- What the first lane shows, the whole does.
+  private
+    head : Nth 0 q₀ true
+    head = first x₀ λ x → least (split x)
+      where
+        least : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≼ q
+        least (inj₁ (refl , _)) = ≼-refl {q₀}
+        least (inj₂ (refl , _)) = ≺→≼ {q₀} {q₁} q₀-q₁
+
+    second : Nth 1 q₁ false
+    second = next head x₁ q₀-q₁ λ x lt → after (split x) lt
+      where
+        after : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≺ q → q₁ ≼ q
+        after (inj₁ (refl , _)) lt = ⊥-elim (≺-irrefl {q₀} lt)
+        after (inj₂ (refl , _)) _  = ≼-refl {q₁}
+
+    in-first : ∀ {k e} → First k e → Lane q₀ true k e
+    in-first y = 0 , p₀ , (head , room (s≤s z≤n)) , (y , world-after (InvAt.world I y) (InvAt.real I y))
+      where I = lane-inv x₀ true
+
+    starts : ∀ {u} → Turn u → Sub 1 q₁ u false
+    starts (now {c} z lt refl)  = second , freed (s≤s z≤n) (inj₁ (c , (q₀ , true , p₀ , head , room (s≤s z≤n) , proj₂ (proj₂ (proj₂ (in-first z)))) , lt))
+    starts (then {c} z lt refl) = second , queued (s≤s z≤n) lt (inj₁ (c , ends , refl)) (inj₁ (c , ends , ≼-refl {c})) λ
+      { (inj₁ (c′ , e , lt′)) → ≺-irrefl {c} (subst (_≺ c) (end-uniq (lane-inv x₀ true) (first-end e) z) lt′) ; (inj₂ ()) }
+      where
+        ends : Bounded.Ends 1 F o 0 [] c
+        ends = q₀ , true , p₀ , head , room (s≤s z≤n) , proj₂ (proj₂ (proj₂ (in-first z)))
+
+  -- What either lane shows, the whole does.
   of-first : ∀ {k a} → First k (out a) → JoinT k (out a)
-  of-first {k} y = Joining.lane x₀ (0 , true , head) (0 , p₀ , (head , room (s≤s z≤n)) , (y , world-after (InvAt.world I y) (InvAt.real I y))) (λ ()) tt
-    where
-      I = lane-inv x₀ true
-      head : Nth 0 q₀ true
-      head = first x₀ λ x → least (split x)
-        where
-          least : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≼ q
-          least (inj₁ (refl , _)) = ≼-refl {q₀}
-          least (inj₂ (refl , _)) = ≺→≼ {q₀} {q₁} q₀-q₁
+  of-first y = Joining.lane x₀ (0 , true , head) (in-first y) (λ ()) tt
+
+  of-second : ∀ {u k a} → Turn u → enter (F false) u k (out a) → JoinT k (out a)
+  of-second {u} tn y = Joining.lane x₁ (1 , false , second) (1 , u , starts tn , (y , after-turn tn y)) (λ ()) tt
 
   -- Few rows of the whole lie before a value of the first lane: the
   -- second starts past it.
-  few-first : (∀ {u k e} → enter (F false) u k e → u ⊑ k) → ∀ {q a} → First q (out a) → Few JoinT q
-  few-first deep {q} y = q₀ ∷ q₁ ∷ e₀ ∷ (q₀ ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ ks , λ { {k} x lt → place x lt }
+  few-first : ∀ {q a} → First q (out a) → Few JoinT q
+  few-first {q} y = q₀ ∷ q₁ ∷ e₀ ∷ (q₀ ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ ks , λ { {k} x lt → place x lt }
     where
       ks = proj₁ (entered-few (F true) p₀ tt y)
       Here = λ k → k ∈ q₀ ∷ q₁ ∷ e₀ ∷ (q₀ ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ ks
@@ -153,8 +209,7 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
       ends-later = val-end (lane-inv x₀ true) y
 
       behind : ∀ {u k e} → Turn u → enter (F false) u k e → q ≺ k
-      behind {u} {k} (now {c} z lt refl) w  = ≺-trans {q} {c} {k} (ends-later z) (≺-≼-≺ {c} {q₁} {k} lt (⊑-≼ {q₁} {k} (⊑-trans {q₁} (⊑-snoc⁺ q₁) (deep w))))
-      behind {u} {k} (then {c} z lt refl) w = ≺-≼-≺ {q} {c} {k} (ends-later z) (⊑-≼ {c} {k} (⊑-trans {c} (⊑-snoc⁺ c) (deep w)))
+      behind {u} {k} tn w = ≺-trans {q} {u} {k} (turn-past y tn) (after-turn tn w)
 
       in-lane : ∀ {k e} → First k e ⊎ (Σ Pos λ u → Turn u × enter (F false) u k e) → k ≺ q → Here k
       in-lane (inj₁ z) lt                = there (there (there (there (there (proj₂ (entered-few (F true) p₀ tt y) z lt)))))
@@ -203,15 +258,5 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
       go : Done k → Σ Pos λ u → Σ Pos λ c → Turn u × enter (F false) u c end × c ≼ k
       go ((e , y , le) , h) = at-lane (h x₁ (1 , false , second) (≺-≼-≺ {q₁} {e} {k} (out-end y) le) (λ ()))
         where
-          second : Nth 1 q₁ false
-          second = next (first x₀ λ x → least (split x)) x₁ q₀-q₁ λ x lt → after (split x) lt
-            where
-              least : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≼ q
-              least (inj₁ (refl , _)) = ≼-refl {q₀}
-              least (inj₂ (refl , _)) = ≺→≼ {q₀} {q₁} q₀-q₁
-              after : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≺ q → q₁ ≼ q
-              after (inj₁ (refl , _)) lt = ⊥-elim (≺-irrefl {q₀} lt)
-              after (inj₂ (refl , _)) _  = ≼-refl {q₁}
-
           at-lane : (Σ Pos λ c → Lane q₁ false c end × c ≼ k) → Σ Pos λ u → Σ Pos λ c → Turn u × enter (F false) u c end × c ≼ k
           at-lane (c , l , le) = let (u , tn , y) = second-of l in u , c , tn , y , le

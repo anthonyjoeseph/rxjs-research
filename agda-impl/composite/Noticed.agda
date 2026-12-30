@@ -54,14 +54,10 @@ module Notices {A : Set} (s : SObs [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) wh
 
   -- And each value of the source is told.
   is-told : ∀ {q a} → Source q (out a) → enter (⟦ plain (notices s) ⟧ []) p q (out (just a))
-  is-told {q} {a} y = of-first z , few-reach {e = out (just a)} (few-first deep z)
+  is-told {q} {a} y = of-first z , few-reach {e = out (just a)} (few-first z)
     where
       z : First q (out (just a))
       z = map-out y , few-reach {e = out (just a)} (few-map (entered-few (⟦ plain s ⟧ []) p₀ tt y))
-
-      deep : ∀ {u k e} → enter (F false) u k e → u ⊑ k
-      deep (at-out , _)        = ⊑-snoc⁺ _
-      deep (on-out at-end , _) = ⊑-snoc⁺ _
 
   -- Its completion is told where the source has completed, past its values.
   a-completion : ∀ {q} → JoinT q (out nothing) → Σ Pos λ c → Source c end × c ≺ q × tick q ≡ tick c

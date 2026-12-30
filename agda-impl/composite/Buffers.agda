@@ -81,13 +81,23 @@ of-values xs {rx} m = let (ws , eq , full) = of-timed xs m in
     bare (x ∷ xs) = cong (x ∷_) (bare xs)
 
 module _ {A B : Set} (f : A → B) where
-  mapRows-values : ∀ {t : EmissionSet A} {c rx} → Run t c rx → values (mapRows f rx) ≡ L.map f (values rx)
-  mapRows-values []                                          = refl
-  mapRows-values (_∷_ {e = out _} _ run)                     = cong (_ ∷_) (mapRows-values run)
-  mapRows-values (_∷_ {e = skip} _ run)                      = mapRows-values run
-  mapRows-values (_∷_ {e = pin _} _ run)                     = mapRows-values run
-  mapRows-values (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
+  -- A value put through, at its tick.
+  apply : ℕ × A → ℕ × B
+  apply r = proj₁ r , f (proj₂ r)
+
+  mapRows-timed : ∀ {t : EmissionSet A} {c rx} → Run t c rx → timed (mapRows f rx) ≡ L.map apply (timed rx)
+  mapRows-timed []                                          = refl
+  mapRows-timed (_∷_ {e = out _} _ run)                     = cong (_ ∷_) (mapRows-timed run)
+  mapRows-timed (_∷_ {e = skip} _ run)                      = mapRows-timed run
+  mapRows-timed (_∷_ {e = pin _} _ run)                     = mapRows-timed run
+  mapRows-timed (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
   ... | refl = refl
+
+  applied : ∀ ts → L.map proj₂ (L.map apply ts) ≡ L.map f (L.map proj₂ ts)
+  applied ts = trans (sym (map-∘ ts)) (map-∘ ts)
+
+  mapRows-values : ∀ {t : EmissionSet A} {c rx} → Run t c rx → values (mapRows f rx) ≡ L.map f (values rx)
+  mapRows-values {rx = rx} run = trans (values-timed (mapRows f rx)) (trans (cong (L.map proj₂) (mapRows-timed run)) (trans (applied (timed rx)) (cong (L.map f) (sym (values-timed rx)))))
 
   mapRows-ends : ∀ rx → Ends (mapRows f rx) → Ends rx
   mapRows-ends ((_ , out _) ∷ rx) (here ())
@@ -106,14 +116,14 @@ module _ {A B : Set} (f : A → B) where
   mapRows-begun ((q , skip) ∷ rx)  p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
   mapRows-begun ((q , pin _) ∷ rx) p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
 
-  map-read : ∀ (s : SObs [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
+  map-read : ∀ (s : SObs [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
   map-read s m = laid (from (map-laid f s) m)
     where
-      laid : ∀ {rs} → (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (mapRows f rx)) → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
+      laid : ∀ {rs} → (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (mapRows f rx)) → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
       laid (rx , mx , p) = short (mapRows-begun rx p)
         where
-          short : ∀ {rs} → (Σ _ λ rx′ → Prefix _≡_ rx′ rx × rs ≡ mapRows f rx′) → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
-          short (rx′ , p′ , refl) = rx′ , begins p′ mx , mapRows-values (begins p′ mx) , mapRows-ends rx′
+          short : ∀ {rs} → (Σ _ λ rx′ → Prefix _≡_ rx′ rx × rs ≡ mapRows f rx′) → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
+          short (rx′ , p′ , refl) = rx′ , begins p′ mx , mapRows-timed (begins p′ mx) , mapRows-ends rx′
 
 ------------------------------------------------------------------------
 -- One program after another
@@ -163,6 +173,11 @@ stepped : ∀ {S A B : Set} → (S → A → S × List B) → S → List A → L
 stepped f z []       = []
 stepped f z (a ∷ as) = proj₂ (f z a) ++ stepped f (proj₁ (f z a)) as
 
+lane-ends : ∀ {B : Set} q i (ys : List B) {rs} → Ends (laneRows q i ys ++ rs) → Ends rs
+lane-ends q i []       e         = e
+lane-ends q i (y ∷ ys) (here ())
+lane-ends q i (y ∷ ys) (there e) = lane-ends q (suc i) ys e
+
 module _ {S A B : Set} (f : S → A → S × List B) where
 
   machine-values : ∀ {t : EmissionSet A} {c rx} z l → Run t c rx → values (machineRows f (z , l) rx) ≡ stepped f z (values rx)
@@ -173,11 +188,6 @@ module _ {S A B : Set} (f : S → A → S × List B) where
   machine-values z l (_∷_ {e = pin _} _ run) = machine-values z l run
   machine-values z l (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
   ... | refl = refl
-
-  lane-ends : ∀ q i (ys : List B) {rs} → Ends (laneRows q i ys ++ rs) → Ends rs
-  lane-ends q i []       e         = e
-  lane-ends q i (y ∷ ys) (here ())
-  lane-ends q i (y ∷ ys) (there e) = lane-ends q (suc i) ys e
 
   machine-ends : ∀ st rx → Ends (machineRows f st rx) → Ends rx
   machine-ends (z , l) ((q , out a) ∷ rx) e = there (machine-ends (f z a) rx (lane-ends q 0 (proj₂ (f z a)) e))
@@ -197,11 +207,6 @@ module _ {S A B : Set} (f : S → A → S × List B) where
           ended e = machine-ends _ rx (subst Ends eq e) , trans (cong values eq) (machine-values z [] mx)
             where eq = prefix-end (onto (machine-laid f z s) mx) p e
 
--- The values of one run, then of another, however late.
-after-values : ∀ {A : Set} (r₁ : Rows A) d r₂ → L.map proj₂ (timed r₁ ++ later d (timed r₂)) ≡ values r₁ ++ values r₂
-after-values r₁ d r₂ = trans (map-++ proj₂ (timed r₁) (later d (timed r₂)))
-  (cong₂ _++_ (sym (values-timed r₁)) (trans (sym (map-∘ (timed r₂))) (sym (values-timed r₂))))
-
 ------------------------------------------------------------------------
 -- The values, then the completion
 
@@ -211,23 +216,38 @@ module _ {A B : Set} (f : A → B) (w : B) (s : SObs [] A) where
     some : ∀ {rx} → Met (events s) rx → ¬ done → vs ≡ L.map f (values rx) → Told vs done
     all  : ∀ {rx} → Met (events s) rx → Ends rx → vs ≡ L.map f (values rx) ++ [ w ] → Told vs done
 
-  told-read : ∀ {rs} → Met (events (concatᵒ (map f s) (of [ w ]))) rs → Told (values rs) (Ends rs)
-  told-read {rs} m = made (joined (map f s) (of [ w ]) m)
+  -- The same with each at its tick, the word at some.
+  data Timed (ts : List (ℕ × B)) (done : Set) : Set where
+    some : ∀ {rx} → Met (events s) rx → ¬ done → ts ≡ L.map (apply f) (timed rx) → Timed ts done
+    all  : ∀ {rx d} → Met (events s) rx → Ends rx → ts ≡ L.map (apply f) (timed rx) ++ [ (d , w) ] → Timed ts done
+
+  told-timed : ∀ {rs} → Met (events (concatᵒ (map f s) (of [ w ]))) rs → Timed (timed rs) (Ends rs)
+  told-timed {rs} m = made (joined (map f s) (of [ w ]) m)
     where
       -- The one word is told, or nothing past the source's values is.
-      word : ∀ {vs : List B} {rx} → Met (events s) rx → Ends rx → vs ≡ L.map f (values rx) → ∀ ws {us} → [ w ] ≡ ws ++ us → (Ends rs → ws ≡ [ w ])
-           → values rs ≡ vs ++ ws → Told (values rs) (Ends rs)
+      word : ∀ {vs d rx} → Met (events s) rx → Ends rx → vs ≡ L.map (apply f) (timed rx) → ∀ ws {us} → instantly [ w ] ≡ ws ++ us → (Ends rs → ws ≡ instantly [ w ])
+           → timed rs ≡ vs ++ later d ws → Timed (timed rs) (Ends rs)
       word mx ex refl []       _    n eq = some mx (λ e → empty (n e)) (trans eq (++-identityʳ _))
         where
-          empty : [] ≡ [ w ] → ⊥
+          empty : [] ≡ instantly [ w ] → ⊥
           empty ()
       word mx ex refl (_ ∷ []) refl _ eq = all mx ex eq
 
-      made : Joined (map f s) (of [ w ]) rs → Told (values rs) (Ends rs)
-      made (first {r₁} n m₁ eq) = let (rx , mx , vals , _) = map-read f s m₁ in some mx n (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (trans (sym (values-timed r₁)) vals)))
-      made (both {d = d} {r₂} (r₁ , c , m₁ , refl , _) m₂ eq ends) =
-        let (rx , mx , vals , ex) = map-read f s m₁ ; (_ , whole , full) = of-values [ w ] m₂ in
-        word mx (ex (ends-snoc r₁)) vals _ whole (λ e → full (ends e)) (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (after-values (r₁ ++ [ (c , end) ]) d r₂)))
+      made : Joined (map f s) (of [ w ]) rs → Timed (timed rs) (Ends rs)
+      made (first n m₁ eq) = let (rx , mx , vals , _) = map-read f s m₁ in some mx n (trans eq vals)
+      made (both (r₁ , c , m₁ , refl , _) m₂ eq ends) =
+        let (rx , mx , vals , ex) = map-read f s m₁ ; (_ , whole , full) = of-timed [ w ] m₂ in
+        word mx (ex (ends-snoc r₁)) vals _ whole (λ e → full (ends e)) eq
+
+  told-read : ∀ {rs} → Met (events (concatᵒ (map f s) (of [ w ]))) rs → Told (values rs) (Ends rs)
+  told-read {rs} m = bare (told-timed m)
+    where
+      vals : ∀ rx → L.map proj₂ (L.map (apply f) (timed rx)) ≡ L.map f (values rx)
+      vals rx = trans (applied f (timed rx)) (cong (L.map f) (sym (values-timed rx)))
+
+      bare : Timed (timed rs) (Ends rs) → Told (values rs) (Ends rs)
+      bare (some {rx} mx n eq) = some mx n (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (vals rx)))
+      bare (all {rx} mx e eq)  = all mx e (trans (values-timed rs) (trans (cong (L.map proj₂) eq) (trans (map-++ proj₂ (L.map (apply f) (timed rx)) _) (cong (_++ [ w ]) (vals rx)))))
 
 ------------------------------------------------------------------------
 -- What the buffers hold
@@ -419,11 +439,12 @@ stepped-pre f z (_∷_ {a = a} refl p) = prefix-++ (proj₂ (f z a)) (stepped-pr
 -- What is held between the words
 
 module _ {A : Set} where
-  private
-    mine : Token A → Bool
-    mine cut = false
-    mine _   = true
+  -- The source's own words.
+  mine : Token A → Bool
+  mine cut = false
+  mine _   = true
 
+  private
     hold : List A → List (Token A) → List (List A)
     hold = stepped held
 
@@ -453,25 +474,26 @@ module _ {A : Set} where
   unstopped (stop ∷ ts)   (_ ∷ _)  ()
 
   module _ {X : Set} (c : SObs [] X) (s : SObs [] A) where
+    -- The source's words, and the notifier's.
+    lhs rhs : SObs [] (Token A)
+    lhs = concatᵒ (map item s) (of [ stop ])
+    rhs = map (λ _ → cut) c
+
+    ours : ∀ {q a} → events lhs q (out a) → mine a ≡ true
+    ours x = let (rs , m , i) = shown-in lhs x in lookup (by (told-read item stop s m)) i
+      where
+        items : ∀ vs → All (λ t → mine t ≡ true) (L.map item vs)
+        items []       = []
+        items (_ ∷ vs) = refl ∷ items vs
+
+        by : ∀ {ts D} → Told item stop s ts D → All (λ t → mine t ≡ true) ts
+        by (some {rx} _ _ refl) = items (values rx)
+        by (all {rx} _ _ refl)  = All.++⁺ (items (values rx)) (refl ∷ [])
+
+    theirs : ∀ {q a} → events rhs q (out a) → mine a ≡ false
+    theirs (map-out _ , _) = refl
+
     private
-      lhs rhs : SObs [] (Token A)
-      lhs = concatᵒ (map item s) (of [ stop ])
-      rhs = map (λ _ → cut) c
-
-      ours : ∀ {q a} → events lhs q (out a) → mine a ≡ true
-      ours x = let (rs , m , i) = shown-in lhs x in lookup (by (told-read item stop s m)) i
-        where
-          items : ∀ vs → All (λ t → mine t ≡ true) (L.map item vs)
-          items []       = []
-          items (_ ∷ vs) = refl ∷ items vs
-
-          by : ∀ {ts D} → Told item stop s ts D → All (λ t → mine t ≡ true) ts
-          by (some {rx} _ _ refl) = items (values rx)
-          by (all {rx} _ _ refl)  = All.++⁺ (items (values rx)) (refl ∷ [])
-
-      theirs : ∀ {q a} → events rhs q (out a) → mine a ≡ false
-      theirs (map-out _ , _) = refl
-
       Out : List (List A) → Set → Set
       Out bs done = Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat bs) (values rs′) × (done → Ends rs′ × concat bs ≡ values rs′)
 

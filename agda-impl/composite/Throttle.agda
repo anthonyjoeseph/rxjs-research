@@ -35,7 +35,6 @@ open import denotation.EmissionSet using (out; end; InE; at-out; on-out; on-skip
 open import denotation.Laws.JoinInv using (cur-last)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-irrefl; ≺-≼-≺; ≼-antisym)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; InvAt; ⊕-assoc)
-open import adequacy.Admit using (module ExCur)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.Relations using (events; Met; outs)
 open import simultaneous.SObs using (SObs; plain)
@@ -43,6 +42,7 @@ open import composite.Behind using (module Then)
 open import composite.Heard using (module Each)
 open import composite.Merged using (module Joined)
 open import composite.Noticed using (module Notices)
+import composite.OneByOne as OneByOne
 open import composite.Operators using (notices; filter; present; isNothing; hold; shut-for; let-through; until-over; throttled; throttleTime)
 open import composite.Pair using (tick-≼)
 open import composite.Reading using (⊑-tick)
@@ -209,35 +209,9 @@ module _ {A : Set} (d : ℕ) (s : SObs [] A) where
         go : (Σ Pos λ u → Σ Pos λ c′ → B.Turn u × enter (B.F false) u c′ end × c′ ≼ c) → tick z + suc d ≤ tick c
         go (u , c′ , tn , y , le) = ≤-trans (+-monoˡ-≤ (suc d) (from tn)) (≤-trans (shut-long {ρ = ρ} d y) (tick-≼ {c′} {c} le))
 
-    -- The last lane run, by a row, is the row's own or its wait past every
-    -- lane run before.
     spaced : ∀ {z r} → X.Cur z r → ∀ {y} → X.Run y → y ≼ z → y ≡ r ⊎ Apart y r
-    spaced {z} (X.cur₀ x mn) {y} ry le = inj₁ (≼-antisym {y} {z} le (mn (proj₂ (cur-last ry))))
-    spaced {z} (X.run {q₁} {r₁} {c = c} cu xr l cz x lt nx) {y} ry le = go (≼-split {y} {z} le)
-      where
-        gap : Apart r₁ z
-        gap = ≤-trans (lane-long xr l) (tick-≼ {c} {z} (≺→≼ {c} {z} cz))
-
-        go : y ≺ z ⊎ y ≡ z → y ≡ z ⊎ Apart y z
-        go (inj₂ e)  = inj₁ e
-        go (inj₁ yz) = inj₂ (by (spaced cu ry (before (≼-or-≻ y q₁))))
-          where
-            before : y ≼ q₁ ⊎ q₁ ≺ y → y ≼ q₁
-            before (inj₁ le) = le
-            before (inj₂ gt) = ⊥-elim (nx (proj₂ (cur-last ry)) gt yz)
-
-            by : y ≡ r₁ ⊎ Apart y r₁ → Apart y z
-            by (inj₁ refl) = gap
-            by (inj₂ ap)   = ≤-trans ap (≤-trans (m≤m+n (tick r₁) (suc d)) gap)
-    spaced {z} (X.drop {q₁} {r₁} cu xr no x lt nx) {y} ry le = go (≼-split {y} {z} le)
-      where
-        go : y ≺ z ⊎ y ≡ z → y ≡ r₁ ⊎ Apart y r₁
-        go (inj₁ yz) = spaced cu ry (before (≼-or-≻ y q₁))
-          where
-            before : y ≼ q₁ ⊎ q₁ ≺ y → y ≼ q₁
-            before (inj₁ le) = le
-            before (inj₂ gt) = ⊥-elim (nx (proj₂ (cur-last ry)) gt yz)
-        go (inj₂ refl) = inj₁ (sym (ExCur.cur-fun Hold V.E (InvAt.func Lane.io) (X.drop cu xr no x lt nx) ry))
+    spaced = OneByOne.spaced Hold V.E (InvAt.func Lane.io) Apart (λ {_} {y} ap gap → ≤-trans ap (≤-trans (m≤m+n (tick y) (suc d)) gap))
+      λ {_} {_} {c} {z} xr l cz → ≤-trans (lane-long xr l) (tick-≼ {c} {z} (≺→≼ {c} {z} cz))
 
     order : ∀ {q q′ a a′} → H q (out (just a)) → H q′ (out (just a′)) → spot q ≺ spot q′ → q ≺ q′
     order {q} {q′} h h′ lt = go (T.apart h h′ (under-row q) (under-row q′) lt)

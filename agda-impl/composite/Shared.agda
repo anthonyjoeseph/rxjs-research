@@ -157,10 +157,10 @@ module Shared {A B : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) where
   strewn-conn sb (Connecting.kept x _ _ _) = inj₂ (_ , (_ , x) , _ , here refl , refl)
 
   -- Whatever else a source row causes, few rows lie before it.
-  few-laid : (fixed : List Pos) (paths : List Path)
-           → (∀ {k e} → ConnT k e → Strewn Sources fixed paths k)
-           → ∀ {q e} → H q e → Visible e → ∀ ys → Few ConnT (q ⊕ ys)
-  few-laid fixed paths lay {q} h@(x , _) vi ys = fixed ++ concatMap (λ y → L.map (y ⊕_) paths) (q ∷ ks) , λ y lt → place lt (lay y)
+  few-near : ∀ {X : Set} {t : EmissionSet X} (fixed : List Pos) (paths : List Path)
+           → (∀ {k e} → t k e → Strewn Sources fixed paths k)
+           → ∀ {q e} → H q e → Visible e → ∀ ys → Few t (q ⊕ ys)
+  few-near fixed paths lay {q} h@(x , _) vi ys = fixed ++ concatMap (λ y → L.map (y ⊕_) paths) (q ∷ ks) , λ y lt → place lt (lay y)
     where
       ks = proj₁ (fewσ h vi)
 

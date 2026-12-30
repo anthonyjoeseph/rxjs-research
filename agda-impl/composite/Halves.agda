@@ -25,24 +25,13 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import denotation.Read using (Visible)
 open import simultaneous.SObs using (SObs; plain)
-open import composite.Heard using (module Each)
+open import composite.Heard using (module Each; one-row; one-val)
 open import composite.Merged using (whole; reached; few-part)
 open import composite.Operators using (filter; halves)
 open import composite.Runs using (_≈_)
 open import composite.Shared using (module Shared; module Follow)
 open import composite.Sides using (module Sides)
 open import composite.Strewn using (Strewn; strewn-merge; strewnˡ; strewnʳ)
-
--- A list of one, or none.
-one-row : ∀ {A : Set} b {a : A} {s k e} → InE (ofᴱ s 0 (if b then a ∷ [] else [])) k e → k ≡ s ⊕ [ ix 0 ] ⊎ k ≡ s ⊕ [ last ]
-one-row true  at-out          = inj₁ refl
-one-row true  (on-out at-end) = inj₂ refl
-one-row false at-end          = inj₂ refl
-
-one-val : ∀ {A : Set} b {a c : A} {s k} → InE (ofᴱ s 0 (if b then a ∷ [] else [])) k (out c) → b ≡ true × c ≡ a × k ≡ s ⊕ [ ix 0 ]
-one-val true  at-out      = refl , refl , refl
-one-val true  (on-out ())
-one-val false ()
 
 module _ {A : Set} (p : A → Bool) (s : SObs [] A) where
   private
@@ -170,7 +159,7 @@ module _ {A : Set} (p : A → Bool) (s : SObs [] A) where
         go (inj₂ eq) = _ , there (here refl) , eq
 
     few : ∀ {q e} → H q e → Visible e → ∀ ys → Few ConnT (q ⊕ ys)
-    few = few-laid _ _ (strewn-conn λ (x , _) → strewn-merge {f = Si.F} {fs = q₀ ∷ q₁ ∷ e₀ ∷ [] ++ proj₁ sy ++ proj₁ sn} {ps = proj₁ (proj₂ sy) ++ proj₁ (proj₂ sn)} outer lanes x)
+    few = few-near _ _ (strewn-conn λ (x , _) → strewn-merge {f = Si.F} {fs = q₀ ∷ q₁ ∷ e₀ ∷ [] ++ proj₁ sy ++ proj₁ sn} {ps = proj₁ (proj₂ sy) ++ proj₁ (proj₂ sn)} outer lanes x)
       where
         sy = Y.strewn ([ ix 0 ] ∷ [ last ] ∷ []) (λ a → lie (p a))
         sn = N.strewn ([ ix 0 ] ∷ [ last ] ∷ []) (λ a → lie (not (p a)))
