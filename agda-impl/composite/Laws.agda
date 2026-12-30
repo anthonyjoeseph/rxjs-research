@@ -14,7 +14,6 @@ module composite.Laws where
 open import Data.Bool using (Bool; T)
 open import Data.List using ([]; [_]; replicate; foldr)
 import Data.List as L
-open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.List.Relation.Binary.Sublist.Propositional using (_⊆_)
 open import Data.List.Relation.Unary.All using (All)
@@ -26,17 +25,17 @@ open import Data.Sum using (_⊎_)
 open import Function using (id)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (mergeᶠ; empty; of; map; flatMap)
+open import Tree using (mergeᶠ; empty; map; flatMap)
 open import denotation.Position using (tick)
 open import denotation.EmissionSet using (out; end; _≺_; _≼_)
 open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (switchMap; exhaustMap; concatᵒ; repeat; window; halves; diamond;
-  debounceTime; throttleTime; expand; expandOne; announced)
-open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
-open import composite.Shapes using (Settled; AtMost; Latest; started; Rose; kids; preorder; levelorder)
+open import composite.Operators using (switchMap; exhaustMap; concatᵒ; repeat; window; halves; diamond; debounceTime; throttleTime;
+  announced)
+open import composite.Runs using (timed; _≈_; wait)
+open import composite.Shapes using (Settled; AtMost; Latest; started)
 
 ------------------------------------------------------------------------
 -- Nothing lost, nothing reordered
@@ -95,14 +94,7 @@ postulate
     → Σ _ λ rs′ → Met (events s) rs′ × timed rs ⊆ timed rs′
 
 ------------------------------------------------------------------------
--- Recursion
+-- One after another
 
 postulate
-  expand-finishes : ∀ {A} (f : Rose A → SObs [] (Rose A)) → (∀ t → Live (f t)) → (∀ t → Σ _ λ us → Finishes (f t) us × us ↭ kids t)
-    → ∀ t → Σ _ λ us → Finishes (expand f (of [ t ])) us × us ↭ preorder t
-
-  expand-depth : ∀ {A} (t : Rose A) → expand (λ u → of (kids u)) (of [ t ]) ≈ of (preorder t)
-
-  expandOne-breadth : ∀ {A} (t : Rose A) → expandOne (λ u → of (kids u)) [ t ] ≈ of (levelorder t)
-
   repeat-concats : ∀ {A} n (s : SObs [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)

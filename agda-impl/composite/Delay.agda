@@ -248,7 +248,7 @@ module _ (d : ℕ) where
     delay-finishes {vs} lv fin = from-source (finished s fin)
       where
         few : ∀ {c} → o c end → ∀ v → Few JoinT v
-        few {c} y = few-by-tick one-shot s at-root (live-merged one-shot s at-root lv live-shot (proj₁ (listed s at-root y)) (proj₂ (listed s at-root y)))
+        few {c} y = few-by-tick one-shot s at-root (live-merged one-shot s at-root lv (λ {_} {a} _ → live-shot a) (proj₁ (listed s at-root y)) (proj₂ (listed s at-root y)))
 
         -- The timer the source's end would start is past every other.
         done : ∀ {c} → o c end → M.Done (after c ▸ last)

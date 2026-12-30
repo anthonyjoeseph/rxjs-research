@@ -103,7 +103,7 @@ module Slots {A : Set} (s t : SObs [] A) where
   ... | inj₂ (refl , _) = _ , there (here refl) , refl
 
   few : Live s → Live t → ∀ v → Few JoinT v
-  few ls lt = few-by-tick pick src at-root (live-merged pick src at-root (live-of _) (λ { true → ls ; false → lt }) _ covers)
+  few ls lt = few-by-tick pick src at-root (live-merged pick src at-root (live-of _) (λ { {a = true} _ → ls ; {a = false} _ → lt }) _ covers)
 
   -- A value of the merge is one of a slot's.
   from-slot : ∀ {k a} → JoinT k (out a) → S k (out a) ⊎ T k (out a)

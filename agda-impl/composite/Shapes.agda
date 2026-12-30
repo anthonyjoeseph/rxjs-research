@@ -69,9 +69,12 @@ started (_ ∷ rs)        = started rs
 ------------------------------------------------------------------------
 -- Programs
 
--- Completes within the call that subscribes it, wherever that is.
+-- Completes within the call that subscribes it.
+SyncAt : ∀ {A} → SObs [] A → Pos → Set
+SyncAt s p = Σ Pos λ c → enter (⟦ plain s ⟧ []ᴬ) p c end × instantOf c ≡ instantOf p
+
 Sync : ∀ {A} → SObs [] A → Set
-Sync s = ∀ p → Σ Pos λ c → enter (⟦ plain s ⟧ []ᴬ) p c end × instantOf c ≡ instantOf p
+Sync s = ∀ p → SyncAt s p
 
 -- The same values in the same order, whenever they are shown.
 SameValues : ∀ {A} → SObs [] A → SObs [] A → Set

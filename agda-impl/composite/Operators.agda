@@ -238,8 +238,14 @@ module _ {C : Set → Set₁} where
   -- `expand(f)`: each value shown, then run through `f`, its results too.
   mutual
     expand : ∀ {Γ A} → (A → Obs C Γ A) → Obs C Γ A → Obs C Γ A
-    expand f s = flatMap (mergeᶠ nothing)
-      (λ a → flatMap (mergeᶠ nothing) (λ { true → of (a ∷ []) ; false → defer (expandˡ f a) }) (of (true ∷ false ∷ []))) s
+    expand f s = flatMap (mergeᶠ nothing) (expandEach f) s
+
+    expandEach : ∀ {Γ A} → (A → Obs C Γ A) → A → Obs C Γ A
+    expandEach f a = flatMap (mergeᶠ nothing) (expandLane f a) (of (true ∷ false ∷ []))
+
+    expandLane : ∀ {Γ A} → (A → Obs C Γ A) → A → Bool → Obs C Γ A
+    expandLane f a true  = of (a ∷ [])
+    expandLane f a false = defer (expandˡ f a)
 
     expandˡ : ∀ {Γ A} → (A → Obs C Γ A) → A → Later C Γ A
     expandˡ f a .Later.force = expand f (f a)
@@ -252,9 +258,12 @@ module _ {C : Set → Set₁} where
   -- queued behind every value already waiting.
   mutual
     expandOne : ∀ {Γ A} → (A → Obs C Γ A) → List A → Obs C Γ A
-    expandOne f xs = flatMap (mergeᶠ nothing)
-      (λ { (inj₁ a) → of (a ∷ []) ; (inj₂ []) → empty ; (inj₂ (y ∷ ys)) → defer (expandOneˡ f (y ∷ ys)) })
-      (machine kept [] (notices (level f xs)))
+    expandOne f xs = flatMap (mergeᶠ nothing) (expandNext f) (machine kept [] (notices (level f xs)))
+
+    expandNext : ∀ {Γ A} → (A → Obs C Γ A) → A ⊎ List A → Obs C Γ A
+    expandNext f (inj₁ a)        = of (a ∷ [])
+    expandNext f (inj₂ [])       = empty
+    expandNext f (inj₂ (y ∷ ys)) = defer (expandOneˡ f (y ∷ ys))
 
     expandOneˡ : ∀ {Γ A} → (A → Obs C Γ A) → List A → Later C Γ A
     expandOneˡ f ys .Later.force = expandOne f ys

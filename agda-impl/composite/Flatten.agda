@@ -40,7 +40,7 @@ open import composite.Merged using (module Merged)
 open import composite.Operators using (mergeMap; concatMap)
 open import composite.Reading using (module Total; carries; module Elsewhere; at-root)
 open import composite.Runs using (_⊑_; _≈_; Live)
-open import composite.Shapes using (Sync)
+open import composite.Shapes using (Sync; SyncAt)
 open import composite.Shifted using (Moved; module Image; elsewhere; delayed; under)
 open import composite.Through using (mergeMap-of)
 open import composite.Transfer using (back; module Shift; EvR; flip; _⁻)
@@ -91,8 +91,8 @@ tick-of : ∀ {p q} → instantOf p ≡ instantOf q → tick p ≡ tick q
 tick-of {frame ∙ _}         {frame ∙ _}         refl = refl
 tick-of {cascade _ _ _ ∙ _} {cascade _ _ _ ∙ _} refl = refl
 
-sync-apart : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ a → Sync (f a)) → Lanes.Apart f s
-sync-apart f s sy {q} {a} x with sy a (q ⊕ [ ix 1 ])
+sync-apart : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
+sync-apart f s sy {q} {a} x with sy x
 ... | c , y , same = inj₁ (c , (y , after) , before)
   where
     open Merged f s at-root using (lane-inv)
@@ -110,7 +110,17 @@ sync-apart f s sy {q} {a} x with sy a (q ⊕ [ ix 1 ])
       (EachLayer.past-under {Y = ⊥} (λ _ → []) (⟦ plain s ⟧ []) root (inv-at (plain s)) x x′ lt (ix 1 ∷ proj₁ lies))
 
 concatMap-sync : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
-concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s sy)
+concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s λ {q} {a} _ → sy a (q ⊕ [ ix 1 ]))
+
+-- So the lanes being over at once, one at a time is all at once, row for row.
+module Synced {A B : Set} (f : A → SObs [] B) (s : SObs [] A) (sy : ∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) where
+  private module B = Lanes.Same.Bd f s (sync-apart f s sy) 0
+
+  all-at-once : ∀ {q e} → events (concatMap f s) q e → events (mergeMap f s) q e
+  all-at-once = truncated B.to-merge B.from-merge
+
+  one-by-one : ∀ {q e} → events (mergeMap f s) q e → events (concatMap f s) q e
+  one-by-one = truncated B.from-merge B.to-merge
 
 of-sync : ∀ {A} (xs : List A) → Sync (of xs)
 of-sync xs p = p ⊕ [ last ] , (of-end-row p 0 xs , of-reach p 0 xs {e = end}) , below p
@@ -126,7 +136,7 @@ of-sync xs p = p ⊕ [ last ] , (of-end-row p 0 xs , of-reach p 0 xs {e = end}) 
 
 flatMap-of-right : ∀ {A} op (s : SObs [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 flatMap-of-right op s n =
-  ≈-trans (flatMap op (λ a → of [ a ]) s) (mergeMap (λ a → of [ a ]) s) s (as-merge op (λ a → of [ a ]) s n (sync-apart (λ a → of [ a ]) s λ a → of-sync [ a ]))
+  ≈-trans (flatMap op (λ a → of [ a ]) s) (mergeMap (λ a → of [ a ]) s) s (as-merge op (λ a → of [ a ]) s n (sync-apart (λ a → of [ a ]) s λ {q} {a} _ → of-sync [ a ] (q ⊕ [ ix 1 ])))
     (≈-trans (mergeMap (λ a → of [ a ]) s) (map id s) s (mergeMap-of id s) (same-rows (map id s) s (λ { (map-out x , _) → x ; (map-skip x , _) → x ; (map-pin x , _) → x ; (map-end x , _) → x }) mapped))
   where
     mapped : ∀ {q e} → events s q e → events (map id s) q e

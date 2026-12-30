@@ -302,6 +302,15 @@ bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m
 live-map : ∀ {A B} (f : A → B) (s : SObs [] A) → Live s → Live (map f s)
 live-map f s lv T = let (ks , h) = lv T in ks , λ { (map-out x , _) → h x ; (map-skip x , _) → h x ; (map-pin x , _) → h x ; (map-end x , _) → h x }
 
+map-finishes : ∀ {A B} (f : A → B) (s : SObs [] A) {vs} → Finishes s vs → Finishes (map f s) (L.map f vs)
+map-finishes f s (rs , m , e , refl) = _ , onto (map-laid f s) m , ended rs e , mapRows-values f m
+  where
+    ended : ∀ rx → Ends rx → Ends (mapRows f rx)
+    ended ((_ , end) ∷ _)    _         = here refl
+    ended ((_ , out _) ∷ rx) (there e) = there (ended rx e)
+    ended ((_ , skip) ∷ rx)  (there e) = ended rx e
+    ended ((_ , pin _) ∷ rx) (there e) = ended rx e
+
 concat-finishes : ∀ {A} (s t : SObs [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
 concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
   where
@@ -318,7 +327,7 @@ concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
     live false = lvt
 
     go : ∀ {vs ws} → (Σ _ λ xs → Σ ℕ λ d → Over s xs d × L.map proj₂ xs ≡ vs) → (Σ _ λ ys → Σ ℕ λ e → Over t ys e × L.map proj₂ ys ≡ ws) → Finishes (concatᵒ s t) (vs ++ ws)
-    go (xs , d , p , refl) (ys , e , q , refl) = subst (Finishes (concatᵒ s t)) same (over-finishes (concatᵒ s t) (chain-over f two (live-of _) live ((root ⊕ [ ix 0 ] , out true) ∷ (root ⊕ [ ix 1 ] , out false) ∷ [] , root ⊕ [ last ] , of-run _ , refl , refl) (p ∷ (q ∷ []))))
+    go (xs , d , p , refl) (ys , e , q , refl) = subst (Finishes (concatᵒ s t)) same (over-finishes (concatᵒ s t) (chain-over f two (live-of _) (λ {_} {b} _ → live b) ((root ⊕ [ ix 0 ] , out true) ∷ (root ⊕ [ ix 1 ] , out false) ∷ [] , root ⊕ [ last ] , of-run _ , refl , refl) (p ∷ (q ∷ []))))
       where
         same : L.map proj₂ (later 0 xs ++ later (d ⊔ 0) ys ++ []) ≡ L.map proj₂ xs ++ L.map proj₂ ys
         same = trans (map-++ proj₂ (later 0 xs) _) (cong₂ _++_ (sym (map-∘ xs)) (trans (cong (L.map proj₂) (++-identityʳ _)) (sym (map-∘ ys))))
@@ -337,16 +346,7 @@ machine-finishes f z s (rs , m , e , refl) = _ , onto (machine-laid f z s) m , e
     ended st      ((q , pin _) ∷ rx) (there e)  = ended st rx e
 
 bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
-bufferCount-finishes n s {vs} lv fin = _ , machine-finishes (filled n) [] (notices s) (concat-finishes (map just s) (of [ nothing ]) (live-map just s lv) (live-of _) (mapped fin) (_ , of-run _ , there (here refl) , refl)) , held-all n [] vs
-  where
-    mapped : ∀ {vs} → Finishes s vs → Finishes (map just s) (L.map just vs)
-    mapped (rs , m , e , refl) = _ , onto (map-laid just s) m , ended rs e , mapRows-values just m
-      where
-        ended : ∀ rx → Ends rx → Ends (mapRows just rx)
-        ended ((_ , end) ∷ _)    _         = here refl
-        ended ((_ , out _) ∷ rx) (there e) = there (ended rx e)
-        ended ((_ , skip) ∷ rx)  (there e) = ended rx e
-        ended ((_ , pin _) ∷ rx) (there e) = ended rx e
+bufferCount-finishes n s {vs} lv fin = _ , machine-finishes (filled n) [] (notices s) (concat-finishes (map just s) (of [ nothing ]) (live-map just s lv) (live-of _) (map-finishes just s fin) (_ , of-run _ , there (here refl) , refl)) , held-all n [] vs
 
 bufferCount-sizes : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
 bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)

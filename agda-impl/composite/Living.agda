@@ -33,7 +33,7 @@ live-of xs _ = of-rows root 0 xs , λ (x , _) _ → of-in root 0 xs x
 module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
   open Merged f s ok
 
-  live-merged : Live s → (∀ a → Live (f a)) → (vs : List (Value s p)) → Covers s vs
+  live-merged : Live s → (∀ {q a} → o q (out a) → Live (f a)) → (vs : List (Value s p)) → Covers s vs
               → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → JoinT k e → tick k ≤ T → k ∈ ks
   live-merged lvs lvf vs cov T = os ++ L.map (_⊕ [ ix 0 ]) os ++ L.concatMap lane vs , row
     where
@@ -41,7 +41,7 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (�
       os = proj₁ (live-at s lvs ok T)
 
       lane : Value s p → List Pos
-      lane (q , a , x) = proj₁ (live-at (f a) (lvf a) (ok-lane x) T)
+      lane (q , a , x) = proj₁ (live-at (f a) (lvf x) (ok-lane x) T)
 
       src : ∀ {k e} → o k e → tick k ≤ T → k ∈ os ++ L.map (_⊕ [ ix 0 ]) os ++ L.concatMap lane vs
       src x le = ∈-++⁺ˡ (proj₂ (live-at s lvs ok T) x le)
@@ -51,7 +51,7 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (�
         where
           found : ∀ {q a e} → (Σ (Value s p) λ v → v ∈ vs × proj₁ v ≡ q) → o q (out a) → enter (F a) (q ⊕ [ ix 1 ]) k e → k ∈ L.concatMap lane vs
           found ((_ , a′ , x′) , i , refl) x y with InvAt.func io x x′
-          ... | refl = ∈-concatMap⁺ lane (Any.map (λ { refl → proj₂ (live-at (f a′) (lvf a′) (ok-lane x′) T) y le }) i)
+          ... | refl = ∈-concatMap⁺ lane (Any.map (λ { refl → proj₂ (live-at (f a′) (lvf x′) (ok-lane x′) T) y le }) i)
 
       row : ∀ {k e} → JoinT k e → tick k ≤ T → k ∈ os ++ L.map (_⊕ [ ix 0 ]) os ++ L.concatMap lane vs
       row (Joining.val {q = q} x) le =

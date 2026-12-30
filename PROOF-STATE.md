@@ -42,11 +42,6 @@ Members: `repeat-concats`.
 What the readers of one `connect` show together, in terms of the source's rows. Settled by reading a hot's rejoined rows back as the source's.
 Members: `window-merges`, `partition-merges`, `diamond-settles`, `debounce-silence`, `throttle-{spaced,selects}`.
 
-#### Recursion through defer
-
-A program unfolded as deep as its tree of results. Settled by induction on the tree, once a lane's rows are a program's subscribed there.
-Members: `expand-finishes`, `expand-depth`, `expandOne-breadth`.
-
 #### Lanes counted
 
 How many lanes run at a row, read off the reports lanes make. Settled by induction along a run, over the schedule each policy keeps.

@@ -339,13 +339,13 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
   ----------------------------------------------------------------------
   -- Where nothing hangs, few rows
 
-  module _ (lvs : Live s) (lvf : ∀ a → Live (f a)) where
+  module _ (lvs : Live s) (lvf : ∀ {q a} → o q (out a) → Live (f a)) where
     private
       Seated : ℕ → Set
       Seated j = Σ Pos λ q → Σ Pos λ s₁ → Σ A λ a → Sub j q s₁ a
 
       by-tick : ℕ → ∀ {j} → Seated j → List Pos
-      by-tick T (_ , _ , a , sb) = proj₁ (live-at (f a) (lvf a) (okS sb) T)
+      by-tick T (_ , _ , a , sb) = proj₁ (live-at (f a) (lvf (nth-val (proj₁ sb))) (okS sb) T)
 
       first-by : ℕ → ∀ n → (∀ {j} → j < n → Seated j) → List Pos
       first-by T zero    h = []
@@ -357,8 +357,8 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
           here-in : (z : Seated n) → j ≡ n → k ∈ by-tick T z
           here-in (q′ , s′ , a′ , sb′) refl = as (sub-fun sb sb′) sb′
             where
-              as : ∀ {q′ s′ a′} → q ≡ q′ × a ≡ a′ × s₁ ≡ s′ → (sb′ : Sub n q′ s′ a′) → k ∈ proj₁ (live-at (f a′) (lvf a′) (okS sb′) T)
-              as (refl , refl , refl) sb′ = proj₂ (live-at (f a) (lvf a) (okS sb′) T) y le
+              as : ∀ {q′ s′ a′} → q ≡ q′ × a ≡ a′ × s₁ ≡ s′ → (sb′ : Sub n q′ s′ a′) → k ∈ proj₁ (live-at (f a′) (lvf (nth-val (proj₁ sb′))) (okS sb′) T)
+              as (refl , refl , refl) sb′ = proj₂ (live-at (f a) (lvf (nth-val (proj₁ sb′))) (okS sb′) T) y le
 
           side : j < n ⊎ j ≡ n → k ∈ first-by T (suc n) h
           side (inj₁ lt′) = ∈-++⁺ʳ (by-tick T (h (n<1+n n))) (among T n (λ l → h (m<n⇒m<1+n l)) lt′ (s₁ , sb , y , y′) le)

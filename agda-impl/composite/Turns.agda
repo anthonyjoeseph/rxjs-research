@@ -14,17 +14,23 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; _⊔_; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (tt)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 
+open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet)
+open import denotation.Laws.Modulus using (≺→≼)
+open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Read using (Run; []; _∷_)
-open import simultaneous.Layers using (run-past-end; snoc-view)
+open import simultaneous.Layers using (run-past-end; run-has; run-row; snoc-view)
 open import simultaneous.Relations using (events; Met; outs; values; Ends)
 open import simultaneous.SObs using (SObs)
-open import composite.Chain using (ends-snoc; later; Over; module Chain)
+open import composite.Chain using (ends-snoc; in-outs; later; Over; module Chain)
 open import composite.Layout using (Rows; begins)
 import composite.Onto as Onto
+open import composite.Merged using (val-end)
 open import composite.Operators using (concatMap)
 open import composite.Runs using (Finishes; Live; timed)
 open import composite.Shapes using (SameValues)
@@ -49,6 +55,17 @@ finished s (rs , m , e , refl) = go rs (ends-split m e) m
 
 over-finishes : ∀ {A} (s : SObs [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
 over-finishes s (rs , c , m , refl , _) = _ , m , ends-snoc rs , values-timed (rs ++ [ (c , end) ])
+
+-- A run that completes has met every value.
+all-met : ∀ {A H p} {t : EmissionSet A} → InvAt H p t → ∀ {rs} → Met t rs → Ends rs → ∀ {q a} → t q (out a) → (q , a) ∈ outs rs
+all-met I {rs} m e {q} x = go (ended rs e)
+  where
+    ended : ∀ rs → Ends rs → Σ Pos λ c → (c , end) ∈ rs
+    ended (_ ∷ _)  (here refl) = _ , here refl
+    ended (_ ∷ rs) (there i)   = let (c , j) = ended rs i in c , there j
+
+    go : (Σ Pos λ c → (c , end) ∈ rs) → _
+    go (c , i) = in-outs (run-has (InvAt.func I) m x tt tt (≺→≼ {q} {c} (val-end I x (proj₁ (run-row m i)))) i)
 
 -- A run up to any of its values.
 upto : ∀ {A} (s : SObs [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
