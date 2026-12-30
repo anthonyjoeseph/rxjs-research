@@ -30,7 +30,8 @@ mutual
   w-tick {p = p} (step {x} {l} v _)   = subst (tick p ≤_) (sym (effect-tick x [ l ])) (w-tick⁼ v)
   w-tick (timer t v lt _)              = ≤-trans (w-tick⁼ v) (<⇒≤ lt)
   w-tick {p = p} (join {h} {e} _ v eh) = subst (tick p ≤_) (sym (effect-tick h [ sub e ])) (≤-trans (w-tick⁼ v) (tick-≺ {e} {h} eh))
-  w-tick (told {_ ∙ _} v)              = w-tick⁼ v
+  w-tick (told {frame ∙ _} v)          = w-tick⁼ v
+  w-tick (told {cascade _ _ _ ∙ _} v)  = w-tick⁼ v
 
   w-tick⁼ : ∀ {H p x} → W⁼ H p x → tick p ≤ tick x
   w-tick⁼ W⁼.here = ≤-refl
