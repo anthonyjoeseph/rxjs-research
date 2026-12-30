@@ -161,11 +161,6 @@ module _ {A B : Set} (p : Pos) (σ : Tb.Listed A) (β : Tb.Listed B) where
   ... | inj₂ h with cm⁻ {xs = rows σ} h
   ...   | ((k , e₀) , km , h′) = inj₂ (k , e₀ , km , shown⁻ (ends (rows β)) {k} {e₀} h′)
 
-private
-
--- THE BODY'S ROWS ARE THE CONNECT'S, where they were.
-opaque
-
 -- A CONNECT'S ROW is its body's, or a source row's mark one label down.
 opaque
   conn-out : ∀ {Γ A B} N n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (ρ : All Tb.Listed Γ) p {σ h}
