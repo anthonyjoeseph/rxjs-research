@@ -26,9 +26,8 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows)
 open import simultaneous.HotRows using (cd-tr)
-open import simultaneous.CombRows using (module EachOf)
+open import simultaneous.EachRows using (module EachOf; rj-fr)
 open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
-open import simultaneous.FedRows using (rj-fr)
 open import simultaneous.HorizonTree using (Cut)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.Readings using (instantOf)

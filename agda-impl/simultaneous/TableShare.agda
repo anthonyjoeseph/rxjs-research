@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE SHARE'S LAYER: the closer's record carried out through the share's
+-- THE SHARE'S LAYER: the body's record carried out through the share's
 -- two connects to the flatMap's elaboration, the source's pins returned.
 module simultaneous.TableShare where
 
@@ -36,9 +36,9 @@ open import simultaneous.TableDen using (Aligned; DenOf; Admits; dbd; tab-func; 
 open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; bdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; heard-in; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableSide using (tab-side)
-open import simultaneous.HorizonTree using (bd; module FlatW)
+open import simultaneous.HorizonTree using (bd)
 
-open Elaborate {C = Timeline} ending using (IE; elab; each; closer; watch)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.LayerGrow using (PlacedRow)
@@ -56,8 +56,7 @@ open import simultaneous.PlaceNear using (near)
 open import simultaneous.SharePin using (module SharePin)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.SrcSteps using (src-seen)
-open import simultaneous.TableClose using (module Closer)
-open import simultaneous.CloseRest using (module CloseRest)
+open import simultaneous.BodyTab using (module BodyTab)
 open import simultaneous.ShareHangs using (module ShareHangs)
 open import simultaneous.SrcSeen using (SrcShown)
 open import simultaneous.TableEnv using (rel-pre)
@@ -77,7 +76,6 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
   open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad*
-  open Closer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CloseTab)
 
   ----------------------------------------------------------------------
   -- THE SHARE: the body is the share's two connects' body, its rows shown
@@ -85,18 +83,20 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- label down, so the source's pins return, the layers inside lacking
   -- them.
   module ShareTab {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-    -- The flatMap's own hangs, which the layers inside carry already, and
-    -- the closer's.
+    module BT = BodyTab n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op
+    module BO = BT.Of Os Ls Lc al lk
+
+    -- The flatMap's own hangs, which the body carries already, and the
+    -- body's.
     sr-bd cz-bd* : ℕ → Pos → Tag → Set
-    cz-bd* = CloseTab.cz-bd* op Os Ls Lc al lk
+    cz-bd* = BT.bod-bd*
     sr-bd = bd n (flatMap op f s) ρ uρ (dbd (lw env)) p
 
     R : Rel Sp (Pd op) (λ N → listC (3 + N) n (body op) (ρ*h N) c₃) sr-bd cz-bd* p c₃
-    R = CloseTab.rel′ op Os Ls Lc al lk
+    R = BO.rel′
 
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (bod-q; q-view; bod-near; pin-back; end-pin; sr-row; src-pin)
     open ShareHangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (share-keeps; share-only; src-keeps)
-    module CR = CloseRest.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk
     open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-past; src-before)
 
     P′ Q′ Q″ : ℕ → _
@@ -125,7 +125,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     row-pd : ∀ {N k e} → TR (P op N) k e → (Σ (Ev B) λ e₀ → TR (Pd op N) k e₀) → TR (Pd op N) k e
     row-pd {N} {k} x (e₀ , x₀) = subst (TR (Pd op N) k) (tab-func n (flatMap op f s) uρ (lw env) ad {N} (pd-sub {op} {N} x₀) x) x₀
 
-    -- THE SHARE'S CORRESPONDENCE is the closer's, grown by the source's
+    -- THE SHARE'S CORRESPONDENCE is the body's, grown by the source's
     -- pins, each marked where the shared run shows it (`ShareRows.pin-back`).
     module Grow (N : ℕ) ⦃ ok : OkAt Sp N ⦄ where
       module G = PinGrow {s*′ = p*} {P = TR (P op N)} {K* = TR (Q′ N)} (Rel.corr R N) (λ {k} {e} → pd-sub {op} {N} {k} {e}) (λ {k} {e} → pd-keep {op} {N} {k} {e})
@@ -220,11 +220,11 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-bd* = bd n (elab ρι (flatMap op f s)) ρ* uρ* (dbd (lw* env)) p*
 
     -- Each partner pair cuts every hot in scope alike, and is seen as the
-    -- flatMap's rows are: the closer's pairs, which order the source's
-    -- pins too (`CloseRest`), the share hanging where the closer does.
+    -- flatMap's rows are: the body's pairs, which order the source's pins
+    -- too (`BodyTab`), the share hanging where the body does.
     sr-bcorr-env : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorrX (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (sr-bd N) (sr-bd* N)
                                        (λ z z* → EnvCut (maps env) ρ N z z* × BdFair (maps env) ρ N p p* (TR (P′ N)) (φ′ N) (Late′ N) z z*)
-    sr-bcorr-env N = SubX.restrict row put (λ b → b) (λ b → b) share-keeps share-only (Inter.weakenX _ _ _ _ _ fewer-rows (CR.carried N))
+    sr-bcorr-env N = SubX.restrict row put (λ b → b) (λ b → b) share-keeps share-only (Inter.weakenX _ _ _ _ _ fewer-rows (BO.carried N))
       where
         row : ∀ {k} → Own (TR (P′ N)) (Late′ N) k → Own (TR (Pd op N)) (Rel.Late R N) k
         row (e , x , un , nl) = e , pd-keep {op} {N} x un , un , nl-pd x un nl
@@ -238,14 +238,14 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         fewer-rows (ec , bf) = ec , bdFair (λ o → BdFair.below bf (row o)) (BdFair.ords bf) (BdFair.apart bf)
 
     -- THE SHARE'S HANGS ACROSS CUTS: a row of the body's settles as the
-    -- closer's does, a source pin as the source's, each hanging only where
+    -- lanes' flatMap's does, a source pin as the source's, each hanging only where
     -- the share does.
     sr-stable : Stable Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) φ′ Put′ Late′ (sr-bd) sr-bd*
     sr-stable = record { pull = pull ; put-pull = put-pull ; pin-pull = pin-pull }
       where
         RO = Out.rel Os
 
-        -- What lies before the share's hangs lies before the closer's and
+        -- What lies before the share's hangs lies before the body's and
         -- the source's.
         body-clear : ∀ {N l} → Cuts.Clear (λ M → TR (Q′ M)) sr-bd* N l → Cuts.Clear (λ M → TR (Q″ M)) (cz-bd*) N l
         body-clear cl b = cl (share-keeps b)
@@ -254,7 +254,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         src-hang* b = src-keeps b
 
         src-hang : ∀ {N b g} → Rel.Bd RO N b g → sr-bd N b g
-        src-hang b = FlatW.ownB (src-jbd op b)
+        src-hang b = src-jbd op b
 
         pull : ∀ {N N′ k e} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → TR (P′ N′) k e → Unpinned e → ¬ Late′ N′ k
              → Cuts.Clear (λ M → TR (Q′ M)) sr-bd* N (φ′ N′ k) → TR (P′ N) k e × ¬ Late′ N k × φ′ N k ≡ φ′ N′ k
@@ -282,7 +282,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
             unpin-src ((e₀ , x₀) , _) = unpin-pin (srcPins N′) (P′ N′) (subst (TR (Pd op N′) k) (tab-func n (flatMap op f s) uρ (lw env) ad {N′} (pd-sub {op} {N′} x₀) (src-show op xs)) x₀) (src-pk← xs)
 
         pin-pull : PinPull Sp (λ N → TR (P′ N)) (λ N → TR (Q′ N)) Put′ (sr-bd) sr-bd*
-        pin-pull {N} {N′} {l = l} {r*} le x (inj₁ (pu@(_ , _ , refl , _ , yb) , w)) y c c* hc =
+        pin-pull {N} {N′} {l = l} {r*} le x (inj₁ (pu@(_ , _ , yb) , w)) y c c* hc =
           let (x₀ , pu₀) = Stable.pin-pull (Rel.stable R) le (row-pd x w) pu (sr-row yb y) (λ {b} {g} → c {b} {g})
                              (λ {b} {g} → body-clear {N} {r*} (λ {b} {g} → c* {b} {g}) {b} {g}) (λ {b} bd → hc {b} (share-keeps bd)) in
           pd-sub {op} {N} x₀ , inj₁ (pu₀ , _ , x₀)
@@ -305,7 +305,7 @@ module Sharer {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     sr-bcorr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P′ N)) (Late′ N)) (φ′ N) (OwnPut (TR (P′ N)) (Put′ N)) (sr-bd N) (sr-bd* N)
     sr-bcorr N = Inter.forget _ _ _ _ _ (sr-bcorr-env N)
 
-    -- The closer's images lie past the share, two labels up.
+    -- The body's images lie past the share, two labels up.
     sr-after-φ : ∀ {N k e} ⦃ _ : OkAt Sp N ⦄ → TR (P′ N) k e → Unpinned e → ¬ Late′ N k → p* ≼ φ′ N k
     sr-after-φ {N} {k} x u nl = ≼-trans {p*} {c₃} {φ′ N k} (≼-ˡ p* (ix 0 ∷ ix 0 ∷ [])) (Rel.after-φ R (pd-keep {op} {N} x u) u (nl-pd x u nl))
 

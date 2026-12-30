@@ -7,6 +7,7 @@
 -- every other fact is the smaller run's.
 module simultaneous.PinGrow where
 
+open import Data.Empty using (⊥-elim)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -23,7 +24,7 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Attribution using (Live; One; Shown)
 open import simultaneous.LayerGrow using (PlacedRow)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableCorr using (Corr)
+open import simultaneous.TableCorr using (Corr; Muted)
 open import simultaneous.TableKit using (M)
 
 open Elaborate {C = Timeline} ending using (IE)
@@ -113,6 +114,13 @@ module PinGrow {A : Set} {s s* s*′ : Pos} {φ : Pos → Pos} {Put : Pos → Po
     before (inj₁ refl)       x (inj₁ (pl , _ , x₀)) x′ un′ nl lt | refl = C.put-before x₀ pl (keep x′ un′) un′ (nl-keep x′ un′ nl) lt
     before (inj₂ (_ , refl)) x (inj₁ (pl , _ , x₀)) x′ un′ nl lt | refl = C.pin-before x₀ pl (keep x′ un′) un′ (nl-keep x′ un′ nl) lt
 
+    mute : ∀ {k l} → P k skip → Put⁺ k l → Σ (Ev (IE A)) λ e* → K* l e* × Muted e*
+    mute x (inj₂ sp) with src-pin sp
+    ... | (_ , x′) with func x x′
+    ...   | ()
+    mute x (inj₁ (pl , _ , x₀)) with func (sub x₀) x
+    ... | refl = let (e* , y , mu) = C.put-mute x₀ pl in e* , to* y , mu
+
     place : ∀ {m} → PlacedRow s* φ Late Pd L* m ⊎ Hd m → PlacedRow s*′ φ Late⁺ P K* m ⊎ Hd m
     place (inj₂ h) = inj₂ h
     place (inj₁ (inj₁ eq)) = inj₁ (inj₁ (trans eq ins))
@@ -132,6 +140,7 @@ module PinGrow {A : Set} {s s* s*′ : Pos} {φ : Pos → Pos} {Put : Pos → Po
       ; late-put = late-put
       ; pin→ = pin→
       ; put-before = λ x pl x′ un′ nl lt → before (inj₁ refl) x pl x′ un′ nl lt
+      ; put-mute = mute
       ; pin-before = λ x pl x′ un′ nl lt → before (inj₂ (_ , refl)) x pl x′ un′ nl lt
       ; shown← = shown←
       ; place = λ y lv → place (placed y lv)

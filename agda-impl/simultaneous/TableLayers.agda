@@ -1,16 +1,15 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE FLATMAP'S OUTER LAYERS CARRY OUT: the lanes' flatMap's record
--- (through the combined scan, the closer and the share) to the flatMap's
--- elaboration: that record sealed, the closer as listed, and the
--- flatMap's parts, its source's and lanes' records.
+-- (through the share's body and the share) to the flatMap's
+-- elaboration: that record sealed, and the flatMap's
+-- parts, its source's and lanes' records.
 module simultaneous.TableLayers where
 
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
-import Data.Maybe as M
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
@@ -20,9 +19,8 @@ open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
+open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Same; Rel)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_)
@@ -31,7 +29,7 @@ open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; F
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh)
 open import simultaneous.HorizonTree using (bd)
 
-open Elaborate {C = Timeline} ending using (IE; elab; each; closer; combined; watch)
+open Elaborate {C = Timeline} ending using (IE)
 
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableJoin using (module Joiners)
@@ -77,13 +75,6 @@ module Layers {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     core-rel-≡ : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) → core-rel op Os Ls Lc al lk ≡ flat-core op Os Ls Lc al lk
     core-rel-≡ op Os Ls Lc al lk = refl
 
-  -- The closer, listed: the combined run reads it as its hot.
-  opaque
-    unfolding cl-tab
-    cl-σ : ∀ N → Σ (Tb.Listed (IE B)) λ σ → listC (3 + N) n (closer {B = B}) (ρ*h N) (c₃ ⊕ [ ix 1 ]) ≡ M.just σ × cl-tab N ≡ hotOf σ
-    cl-σ N = proj₁ (listC-ok (3 + N) n (closer {B = B}) {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ]))
-           , proj₁ (proj₂ (listC-ok (3 + N) n (closer {B = B}) {ρ*h N} (uρ*h N) (c₃ ⊕ [ ix 1 ]))) , refl
-
 -- THE FLATMAP'S PARTS: its source's record, under the trigger's hot, and
 -- each lane's, under the hots the lane's elaboration subscribes.
 module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -101,15 +92,14 @@ module FlatRel {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
          (aligned-r* {Ψ = maps env} {ρ = ρ} al path) (linked-on {Ψ = maps env} {y = p} {y* = p*} [] path lk)
 
   Ls : F.Lanes
-  Ls a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ = Ff a ρ uρ F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk (env-wk (env-wk env h₄) h₃) h₂) h₁)
+  Ls a t₃ t₄ u h₄ h₃ = Ff a ρ uρ F.ρι² (λ N → t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk (env-wk env h₄) h₃)
 
   Lc : F.LanesCoh Ls
-  Lc a t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ h₁′ =
-    Ffc a ρ uρ F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₄ h₁) (env-wk E₄ h₁′) (env-wk-eq {E = E₄} {E′ = E₄} h₁ h₁′ (hot-coh E₄))
-    where E₄ = env-wk (env-wk (env-wk env h₄) h₃) h₂
+  Lc a t₃ t₄ u h₄ h₃ = Ffc a ρ uρ F.ρι² (λ N → t₃ N ∷ t₄ N ∷ ρ* N) u E₃ E₃ (hot-coh E₃)
+    where E₃ = env-wk (env-wk env h₄) h₃
 
   -- The lanes' flatMap's record.
-  Rc : Rel Sp (F.Pd op) (λ N → listC (3 + N) n (F.core op) (F.ρ*c N) F.c₁) (F.jbd op) (F.jbd* op) p F.c₁
+  Rc : Rel Sp (F.Pd op) (λ N → listC (3 + N) n (F.core op) (F.ρ*h N) F.c₁) (F.jbd op) (F.jbd* op) p F.c₁
   Rc = G.core-rel op Os Ls Lc al lk
 
 -- THE FLATMAP UNDER TWO ENVIRONMENTS whose hots map alike.  Its
@@ -133,16 +123,12 @@ module FlatTwo {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs T
 
   -- Each lane's, by the lane's.
   ls≡ : Two.LanesX n f s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ X.Ls X′.Ls
-  ls≡ b t₁ t₂ t₃ t₄ u h₄ h₄′ h₃ h₃′ h₂ h₂′ h₁ h₁′ =
-    Ffc b ρ uρ X.F.ρι⁴ (λ N → t₁ N ∷ t₂ N ∷ t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₂ h₁) (env-wk E₂′ h₁′)
-        (env-wk-eq {E = E₂} {E′ = E₂′} h₁ h₁′ (env-wk-eq {E = E₃} {E′ = E₃′} h₂ h₂′ (env-wk-eq {E = E₄} {E′ = E₄′} h₃ h₃′ (env-wk-eq {E = E} {E′ = E′} h₄ h₄′ ee))))
+  ls≡ b t₃ t₄ u h₄ h₄′ h₃ h₃′ =
+    Ffc b ρ uρ X.F.ρι² (λ N → t₃ N ∷ t₄ N ∷ ρ* N) u (env-wk E₄ h₃) (env-wk E₄′ h₃′)
+        (env-wk-eq {E = E₄} {E′ = E₄′} h₃ h₃′ (env-wk-eq {E = E} {E′ = E′} h₄ h₄′ ee))
     where
       E₄  = env-wk E h₄
       E₄′ = env-wk E′ h₄′
-      E₃  = env-wk E₄ h₃
-      E₃′ = env-wk E₄′ h₃′
-      E₂  = env-wk E₃ h₂
-      E₂′ = env-wk E₃′ h₂′
 
   -- So the lanes' flatMap's is one map, with one set of late rows.
   lanes : ∀ N y → Same X.Rc X′.Rc N y

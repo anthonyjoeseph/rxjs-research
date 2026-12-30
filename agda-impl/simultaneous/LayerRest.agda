@@ -1,18 +1,18 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- THE FLATMAP'S ORDER FACTS THROUGH ITS LAYERS (`flatmap-out`): the
--- lanes' flatMap's (`core-order`) carried out through the combined
--- scan (`CombRest`), the closer and the share, each layer's record anchored at the
--- flatMap's own subscription; and the flatMap's case (`flat-rel`),
--- assembled from them.
+-- lanes' flatMap's (`core-order`) carried out through the body
+-- (`BodyTab`) and the share, each layer's record anchored at the flatMap's
+-- own subscription; and the flatMap's case (`flat-rel`), assembled from
+-- them.
 module simultaneous.LayerRest where
 
 open import Data.Bool using (T)
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Empty using (⊥-elim)
 open import Data.Unit using (tt)
-import Data.List as L
+open import Function using (Equivalence; mk⇔)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -20,58 +20,91 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
-open import denotation.Position using (cascade; Pos; ix; root; _⊕_; _≟ᵖ_)
-open import denotation.Events using (Timeline; ending)
-open import simultaneous.SObs using (module Elaborate)
-open import denotation.EmissionSet using (Ev; Unpinned; pin; out; end; _≺_)
-open import denotation.Laws.Worlds using (_⊑_; ⊕-identityʳ)
-import denotation.Laws.Worlds as Wd
-open import denotation.Laws.Reads using (row-is; capprox-reads) renaming (module Reads to EvReads)
-import denotation.EmissionSet as ES
+open import denotation.Position using (cascade; Pos; Label; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline)
+open import denotation.EmissionSet using (Ev; Unpinned; pin; out; _≺_)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (Own)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel)
-open import simultaneous.TableKit using (TR; M) renaming (ends to end-m)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; Ahead;
+open import simultaneous.TableKit using (TR)
+open import simultaneous.TablePos using (asRow; asPut; asRoot; Ren; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; ord-back; Ahead;
   Placed)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt)
-open import simultaneous.TableFair using (Prior; fair-ord; LinkedOn; Fair; Parts)
+open import simultaneous.TableFair using (Prior; fair-ord; LinkedOn; Fair; Parts; Good; good; there′; back; beyond; fair-dn; fair-ext)
 open import simultaneous.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; Full; Coh; EnvR; maps; lw; lw*; ahead-back;
   PutPast)
-open import simultaneous.TableFlat using (module Flat; ≼-ˡ; module TabRows)
-open import simultaneous.CombEnd using (as-over; module CombEnd)
-open import simultaneous.CombRest using (Layer)
+open import simultaneous.TableFlat using (module Flat; ≼-ˡ)
 open import simultaneous.TableLayers using (module FlatRel)
-open import simultaneous.CloseRest using (module CloseRest)
 open import simultaneous.TableShare using (module Sharer)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.SharePin using (module SharePin)
-open TabRows using (endAt; endAt-E)
 open import simultaneous.MergeCorr using (dec)
 
-open Elaborate {C = Timeline} ending using (IE; elab; closer)
+-- Two pairs aside down a walk are aside, neither over the other above it.
+as-back : ∀ {k m y y*} ys ys* → ¬ k ⊑ y → ¬ y ⊑ k → ¬ m ⊑ y* → ¬ y* ⊑ m → Aside k m (y ⊕ˡ ys) (y* ⊕ˡ ys*) → Aside k m y y*
+as-back {k} {m} {y} {y*} ys ys* a b c d (o , _) =
+  mk⇔ (λ h → ord-back [] ys* c d (Equivalence.to o (ord-ext [] ys a h))) (λ h → ord-back [] ys a b (Equivalence.from o (ord-ext [] ys* c h)))
+  , a , b , c , d
+
+-- A pair ahead of everything under a row is aside from the row.
+as-over : ∀ {k m y y*} → ¬ k ⊑ y → (∀ l ls l* ls* → Ahead k m (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*))) → Aside k m y y*
+as-over {k} {m} {y} {y*} na F = as-back (ix 0 ∷ []) (ix 0 ∷ []) na nb c d (o , a′ , b′ , c′ , d′)
+  where
+    under : ∀ {z x} zs → z ≡ x ⊕ zs → z ≡ x ⊕ˡ zs
+    under {x = x} zs e = trans e (⊕-ˡ x zs)
+
+    F₀ = F (ix 0) [] (ix 0) []
+    o  = proj₁ F₀
+    c′ = proj₁ (proj₂ F₀)
+    d′ = proj₁ (proj₂ (proj₂ F₀))
+    b′ = proj₂ (proj₂ (proj₂ F₀))
+
+    nb : ¬ y ⊑ k
+    nb ([] , e)     = na ([] , sym (trans (⊕-identityʳ k) (trans e (⊕-identityʳ y))))
+    nb (l ∷ ls , e) = proj₂ (proj₂ (proj₂ (F l ls (ix 0) []))) (subst ((y ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y ⊕ˡ (l ∷ ls))))
+
+    c : ¬ m ⊑ y*
+    c h = c′ (⊑-trans h ([ ix 0 ] , refl))
+
+    d : ¬ y* ⊑ m
+    d ([] , e)     = c ([] , sym (trans (⊕-identityʳ m) (trans e (⊕-identityʳ y*))))
+    d (l ∷ ls , e) = proj₁ (proj₂ (proj₂ (F (ix 0) [] l ls))) (subst ((y* ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y* ⊕ˡ (l ∷ ls))))
+
+    a′ : ¬ k ⊑ (y ⊕ [ ix 0 ])
+    a′ h = [ na , (λ e → b′ (subst ((y ⊕ [ ix 0 ]) ⊑_) (sym e) (⊑-refl (y ⊕ [ ix 0 ])))) ]′ (⊑-snoc y {ix 0} h)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
 
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; srcPins; pd-keep; src-show; sp*; ρ*s; uρ*s; shared; Ds; ad₄; shD; Dh; uρ*h; Dc; core; inner; body; ρ*c; ρ*h; c₁; c₂; c₃; sh-tab; cl-tab; uρ*c; pd-sub; ρι⁴; ad₁)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; P; Src; Lanes; LanesCoh; pd-keep; src-show; sp*; body; ρ*h; c₃; pd-sub)
   open Sharer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module ShareTab)
-  open CombEnd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (srcZs; fair-src; good-src)
 
   ----------------------------------------------------------------------
-  -- THE SHARE (`ShareRest`) shows the closer's rows where they are and
+  -- The source's subscription, down the share's connect.
+  srcZs : List Label
+  srcZs = ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []
+
+  fair-src : ∀ N {b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (maps env) ρ N p sp* b u u*
+  fair-src N = fair-dn {Ψ = maps env} {ρ = ρ} {N = N} {p = p} {p* = p*} [] srcZs
+
+  good-src : ∀ N {w w*} → Good (maps env) ρ N p p* w w* → Good (maps env) ρ N p sp* w w*
+  good-src N G = good (fair-src N (there′ G)) (fair-ext [] srcZs (back G)) (beyond G)
+
+  ----------------------------------------------------------------------
+  -- THE SHARE (`ShareRest`) shows the body's rows where they are and
   -- returns the source's pins, put one label under the source's puts; a
-  -- row's facts are the closer's, a source pin's the source's.
+  -- row's facts are the body's, a source pin's the source's.
   module ShareRest {Sp} (op : FlatOp) (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     module SH = ShareTab op Os Ls Lc al lk
     R = SH.R
-    Rs = Layer.rest (CloseRest.Of.layer n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk)
+    Rs = SH.BO.order
     R′ = SH.rel′
     SR = Out.rest Os
     RO = Out.rel Os
@@ -79,10 +112,10 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     open ShareRows n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op using (sr-row; src-pin)
     open SharePin.Of n f s ρ uρ ρι ρ* uρ* env p p* ad ad* op Os Ls Lc al lk using (src-below; src-past; src-apart)
 
-    -- A row the elaborated flatMap shows at a put of the closer's is the
-    -- closer's there, alike.
+    -- A row the elaborated flatMap shows at a put of the body's is the
+    -- body's there, alike.
     sr-row← : ∀ N {k l e′} → Rel.Put R N k l → TR (SH.Q′ N) l e′ → TR (listC (3 + N) n (body op) (ρ*h N) c₃) l e′
-    sr-row← N (_ , _ , refl , _ , y) z = sr-row y z
+    sr-row← N (_ , _ , y) z = sr-row y z
 
     sh-un : ∀ {X : Set} {e : Ev X} → T (shownᵇ e) → Unpinned e
     sh-un {e = out _} _ = tt
@@ -109,7 +142,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         apart nk = ≺-trans {Rel.φ R N k} {Rel.φ R N k ⊕ [ ix 0 ]} {l′ ⊕ [ ix 0 ]} (≺-ext (Rel.φ R N k) [])
           (proj₁ (ahead-back (F (ix 0) []) (ord-ext (ix 0 ∷ []) [] nk lt)))
 
-    -- The closer's pairs are the share's, a source pin's put the source's.
+    -- The body's pairs are the share's, a source pin's put the source's.
     partsTo : ∀ {N w w*} {K : Pos → Set}
             → (∀ {k r l′} zs zs* → TR (Tab n s ρ p N) k (pin r) → Rel.Put RO N k l′ → K k → Fair (maps env) ρ N w w* asPut (k ⊕ˡ zs) ((l′ ⊕ [ ix 0 ]) ⊕ˡ zs*))
             → Parts (maps env) ρ R N w w* K → Parts (maps env) ρ R′ N w w* K
@@ -147,7 +180,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       ; own-seat = λ N x un nl → RestAt.own-seat Rs N (pd-keep {op} {N} x un) un (nl-pd {N} x un nl)
       ; put-roots = λ N x un nl x′ pt → putRoots N x un nl x′ pt }
       where
-        -- a body's put as the closer places it, a source pin's as the
+        -- a body's put as the body places it, a source pin's as the
         -- source does
         putPast : ∀ N ⦃ _ : OkAt Sp N ⦄ → PutPast R′ N
         putPast N x sh nl x′ (inj₁ (pu , w) , e′ , y) lt =
@@ -226,7 +259,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   ----------------------------------------------------------------------
   -- THE FLATMAP'S LAYER: the lanes' flatMap's order facts carried out
-  -- through the combined scan, the closer and the share.
+  -- through the body and the share.
   --
   -- Closed into the subterm's record here, where the hangs are spelled one
   -- way: at `Full`'s own telescope the hidden-argument parameters come
