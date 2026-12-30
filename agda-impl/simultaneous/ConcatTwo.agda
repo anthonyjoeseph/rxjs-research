@@ -27,8 +27,8 @@ open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Cut using (ix-asc)
 open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Nth using (module Nths)
-open import simultaneous.LaneLayers using (starts-after)
-open import simultaneous.ColdIdle using (mid)
+open import simultaneous.LaneView using (starts-after)
+open import simultaneous.Instants using (mid)
 
 -- The first lane of a concat starts at once.
 starts₀ : ∀ {A B} {f : A → Den B} {o : EmissionSet A} {q s} → Bounded.Starts 1 f o 0 q [] s → s ≡ q ⊕ [ ix 1 ]
