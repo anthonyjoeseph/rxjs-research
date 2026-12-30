@@ -102,14 +102,14 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
         qp* = proj₁ ct qp
 
     chain-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-               → ∀ {qv a} {xo : oM N qv (out a)} → Chain N xo → Lvl q q* (RS N xo) (laneX (RS* N xo))
+               → ∀ {qv a} {xo : oM N qv (out a)} → Chain N xo → Lvl q q* (RS N xo) (RS* N xo)
     chain-seen N {q} {q*} al′ ct qp {xo = xo} (own ls* e e*) = subst₂ (Lvl q q*) (sym e) (sym e*) (own-seen N al′ ct qp xo ls*)
     chain-seen N {q} {q*} al′ ct qp (queued {xo₁ = xo₁} (mkBehind c y ly _ e ls* e*) C) =
       subst₂ (Lvl q q*) (sym e) (sym (trans e* (lφ-ext R c (ix 1 ∷ ls*))))
         (down (cut (RL′.seen R N ⦃ rc-ok N xo₁ ⦄ al′ L qs) (rt-tab N xo₁ y) tt nl)
           (≺-trans {q} {RS N xo₁} {c} qs ly)
-          (≺-≼-≺ {q*} {laneX (RS* N xo₁)} {φc} (proj₁ L qs) (Rel.after-φ (Out.rel (LaneRec.lane R)) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl))
-          (ix 1 ∷ []) (sub (readerR (RS* N xo₁)) ∷ (proj₁ (lzs-sub R c) ++ (ix 1 ∷ ls*))))
+          (≺-≼-≺ {q*} {(RS* N xo₁)} {φc} (proj₁ L qs) (Rel.after-φ (Out.rel (LaneRec.lane R)) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl))
+          (ix 1 ∷ []) ((ix 1 ∷ ls*)))
       where
         R = RC N xo₁
         φc = Rel.φ (Out.rel (LaneRec.lane R)) N c
@@ -137,19 +137,19 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     -- nothing in its world: past the value the lane's chain begins at,
     -- whose child's world holds every lane queued behind.
     chain-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} {xo : oM N q (out a)} → Chain N xo → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
-              → laneX (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
+              → (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
     chain-pin N {q} {p′ = p′} {xo = xo} (own ls* e e*) xk pu yl lt {y} w =
       pin-out n s uρ (lw env) ad {N} xo xk
         (SR.pin-own N xo tt (nlv N xo) xk pu yl (≼-≺-≺ {RO.φ N q} {own* N q ls*} {p′} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (oZs ls*))) (subst (_≺ p′) e* lt)))
         (subst (λ v → World ρ N v y) e w)
     chain-pin N {p′ = p′} {xo = xo} (queued {xo₁ = xo₁} B C) xk pu yl lt w =
-      chain-pin N C xk pu yl (≺-trans {laneX (RS* N xo₁)} {laneX (RS* N xo)} {p′} (proj₂ (behind-past N B)) lt) (nest⁼ (behind-world N B) w)
+      chain-pin N C xk pu yl (≺-trans {(RS* N xo₁)} {(RS* N xo)} {p′} (proj₂ (behind-past N B)) lt) (nest⁼ (behind-world N B) w)
 
     ----------------------------------------------------------------------
     -- A LANE'S SUBSCRIPTION, a row's to another part.
 
     LRow : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
-    LRow N xo w w* = Fair Ψ ρ N w w* asRow (RS N xo) (laneX (RS* N xo))
+    LRow N xo w w* = Fair Ψ ρ N w w* asRow (RS N xo) (RS* N xo)
 
     -- Along a chain: from the value it begins at, where the other part is
     -- fair to every lane.

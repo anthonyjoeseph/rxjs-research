@@ -127,8 +127,8 @@ module Of3 (F : Pos) where
   ofin x with o-row x
   ... | r₀ = here refl
   ... | r₁ = there (here refl)
-  ... | r₂ = there (there (here refl))
-  ... | rL = there (there (there (here refl)))
+  ... | r₂ = there (here refl)
+  ... | rL = there (there (here refl))
 
 -- THE FRAME'S FIRST LANE, a one-value `of`, ends before the second value
 -- arrives, so the second lane starts at once, whatever it reads.
@@ -347,8 +347,8 @@ module Three {B : Set} (f : ℕ → Den B) (F : Pos) (x₀ x₂ : B) (T : Emissi
   lf₂ : ∀ {s y e′} → Starts 2 q₂ (Sched 2) s → enter (f 2) s y e′ → y ∈ kl
   lf₂ st r with starts₂ st
   ... | refl with r1 x₂ s₂ (f2→ s₂ r)
-  ...   | o1 = there (there (here refl))
-  ...   | e1 = there (there (there (here refl)))
+  ...   | o1 = there (here refl)
+  ...   | e1 = there (there (here refl))
 
   lanes : ∀ {q a y e′} → Lane q a y e′ → y ∈ kl
   lanes (_ , _ , (n , st) , (r , _)) with nth-c n

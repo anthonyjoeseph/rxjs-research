@@ -177,7 +177,7 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           before : r ≼ y ⊎ y ≺ r → y ≺ r
           before (inj₂ h) = h
           before (inj₁ h) = ⊥-elim (pin-off N xo xk pu yl
-            (≼-≺-≺ {laneX (RS* N xo)} {φL L y} {p′} (Rel.after-φ (Out.rel (LaneRec.lane L)) ⦃ rc-ok N xo ⦄ (rt-tab N xo z) un nl) lt)
+            (≼-≺-≺ {(RS* N xo)} {φL L y} {p′} (Rel.after-φ (Out.rel (LaneRec.lane L)) ⦃ rc-ok N xo ⦄ (rt-tab N xo z) un nl) lt)
             w (sub-between {r} {k} {y} rk h (≺→≼ {y} {k} (yk (≼-or-≻ k y)))))
 
       s-pin-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l′ p′ y e} → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
@@ -199,9 +199,9 @@ module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                   no ()
               ... | (_ ∷ _) , refl = RO.flat xb xk
           by (psrc x₀ ne u₀) = SR.pin-own N x₀ (u₀ un) (λ l → nl (src-late← x₀ l)) xk pu yl (under (srcZs N (RO.φ N y)) (src-img N x₀ ne (u₀ un)))
-          by (plane xo z lz ee _) = proj₁ (pin-lane N xo xk pu yl z (unp₀ ee un) (lane-nl xo z lz nl) (under (lZs (RC N xo) y) (lane-img N xo z lz)))
+          by (plane xo z lz ee _) = proj₁ (pin-lane N xo xk pu yl z (unp₀ ee un) (lane-nl xo z lz nl) (under ([]) (lane-img N xo z lz)))
           by (phand {c = c} xo z lz _ _ h) =
-            let (lc , off) = pin-lane N xo xk pu yl z tt (end-nl N xo z lz) (under (lZs (RC N xo) c ++ ix 0 ∷ []) (hand-img N xo z h)) in
+            let (lc , off) = pin-lane N xo xk pu yl z tt (end-nl N xo z lz) (under (ix 0 ∷ []) (hand-img N xo z h)) in
             ord-ext (ix 0 ∷ []) [] off lc
 
       ----------------------------------------------------------------------

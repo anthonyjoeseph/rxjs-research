@@ -51,7 +51,7 @@ open import simultaneous.ConcatSched using (module ConcatSched)
 open import simultaneous.SeatChainRest using (module SeatChainRest)
 open JoinBd using (outerB; laneB; laneH)
 
-open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (elab)
 
 module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -76,7 +76,7 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     BdLf a w = bd n (f a) ρ uρ (dbd (lw env)) w
 
     BdLf* : A → Pos → ℕ → Pos → Tag → Set
-    BdLf* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
+    BdLf* a w = bd n (elab ρι² (f a)) ρ*h uρ*h (dbd Dh) w
 
     BdLc BdLc* : ℕ → Pos → A → Pos → Tag → Set
     BdLc  = CB.LBd BdLf
@@ -155,8 +155,8 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     module CD = ConcatDown.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk k
 
     private
-      stE-≼ : ∀ w z → laneX w ≼ z → w ≼ z
-      stE-≼ w z = ≼-trans {w} {laneX w} {z} (⊑-≼ (CD.stE-⊑ w))
+      stE-≼ : ∀ w z → w ≼ z → w ≼ z
+      stE-≼ w z = ≼-trans {w} {w} {z} (⊑-≼ (CD.stE-⊑ w))
 
       -- A started lane has its level, and its hangs at a deeper record
       -- alike are its queue's.
@@ -170,19 +170,19 @@ module ConcatPair {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
       -- The elaborated merge's tree, its schedule compared across cuts.
       lane* : A → _
-      lane* a = laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)
+      lane* a = elab ρι² (f a)
 
     -- The elaborated join's end and hand-offs, read off its rows up to them.
     cc-done*-agree : ∀ {N N′ z} → N ≤ N′ → GC.CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
-    cc-done*-agree {N} {N′} {z} le cl = CC.done-ag n lane* eachS {ρ*c} uρ*c Dc {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g})
+    cc-done*-agree {N} {N′} {z} le cl = CC.done-ag n lane* eachS {ρ*h} uρ*h Dh {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g})
 
     cc-hand*-agree : ∀ {N N′ z} → N ≤ N′ → GC.CQ N z → (CB*.BN.Queued N z → CB*.BN.Queued N′ z) × (CB*.BN.Queued N′ z → CB*.BN.Queued N z)
-    cc-hand*-agree {N} {N′} {z} le cl = CC.queued-ag n lane* eachS {ρ*c} uρ*c Dc {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g})
+    cc-hand*-agree {N} {N′} {z} le cl = CC.queued-ag n lane* eachS {ρ*h} uρ*h Dh {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g})
 
     -- A running lane row's lane, at a shallower cut before which where the
     -- row hangs lies, is subscribed there, seated alike.
     cc-seat-settle : ∀ {N N′ q a k₀ e z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
-                   → RTc N′ xo′ k₀ e → laneX (LaneRec.stE (RCc N′ xo′)) ≼ z → GC.CQ N z
+                   → RTc N′ xo′ k₀ e → LaneRec.stE (RCc N′ xo′) ≼ z → GC.CQ N z
                    → CB.BN.Indexed N q × GC.LClear N (RCc N′ xo′) z × GC.SeatSame (RCc N xo) (RCc N′ xo′) × Started N xo
                      × OkAt (LaneRec.Sl (RCc N′ xo′)) N
     cc-seat-settle {N} {N′} {q} {z = z} le xo xo′ (st′ , _) lx cl = indexed st , (λ {b} {g} y → cl (hangs* g y)) , alike xo , st , CD.lane-speaks {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) xo′ st′ rz

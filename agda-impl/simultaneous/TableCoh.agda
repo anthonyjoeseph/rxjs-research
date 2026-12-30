@@ -44,7 +44,7 @@ open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 open TabRows using (endAt; rowAt; endsAt)
-open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (elab)
 
 ----------------------------------------------------------------------
 -- Lists related element by element
@@ -120,25 +120,25 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tab-x {N} x = cong₂ (λ b q → Tab n (f b) ρ q N) (LaneX.a≡ x) (LaneX.st≡ x)
 
     out-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.outImage R y ≡ P′.LaneRec.outImage R′ y
-    out-x x y = cong₂ (λ u v → u ⊕ [ sub (readerR v) ]) (LaneX.φ≡ x y) (LaneX.stE≡ x)
+    out-x x y = cong₂ (λ u v → u ⊕ [ sub (READER v) ]) (LaneX.φ≡ x y) (LaneX.stE≡ x)
 
     end-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.endImage R y ≡ P′.LaneRec.endImage R′ y
-    end-x x y = cong₂ (λ u v → (u ⊕ˡ (sub (readerR v) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
+    end-x x y = cong₂ (λ u v → (u ⊕ˡ (sub (READER v) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
                       (LaneX.φ≡ x y) (LaneX.stE≡ x)
 
     -- A lane at alike subscriptions maps alike and is late alike in the
     -- two environments.
-    lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dc st) (ad*′ : Admits X′.Dc st′)
+    lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dh st) (ad*′ : Admits X′.Dh st′)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
-           → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (laneX st)) (al′ : Aligned (maps E′) ρ Sl′ q (laneX st′))
-           → (lk : LinkedOn (maps E) ρ Sl q (laneX st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (laneX st′)) → ∀ N y
+           → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (st)) (al′ : Aligned (maps E′) ρ Sl′ q (st′))
+           → (lk : LinkedOn (maps E) ρ Sl q (st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (st′)) → ∀ N y
            → Same (Out.rel (P.to-lane ad* (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
-                                q (laneX st) ad (P.laneAdm st ad*) al lk)))
+                                q (st) ad (P.laneAdm st ad*) al lk)))
                   (Out.rel (P′.to-lane ad*′ (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
-                                q (laneX st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′))) N y
+                                q (st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′))) N y
     lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y = same-trans (P.from-lane ad* _) (same-trans
      (ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
-          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′ N y)
+          q (st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′ N y)
      (P′.onto-lane ad*′ _))
 
     -- A value's two lanes.
@@ -161,7 +161,7 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         st≡ : P.qSt R c ≡ P′.qSt R′ c
         t≡ : P.ETab R N ≡ P′.ETab R′ N
-        t≡ = cong₂ (λ a u → Tab n (laneˢ (λ k c′ → laneSrc X.ρι⁴ (f a) k c′)) X.ρ*c u N) (LaneX.a≡ x) (LaneX.stE≡ x)
+        t≡ = cong₂ (λ a u → Tab n (laneˢ (λ k c′ → laneSrc X.ρι² (f a) k c′)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)
         st≡ = pick-x t≡ (end-x x c) (cong₂ endAt t≡ (end-x x c)) refl
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
         lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R c) (P′.qAd* R′ c) (P.qAd R cx) (P′.qAd R′ cx′)
@@ -176,9 +176,9 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         tr : ∀ {e′} → TR (P′.LaneRec.tab R′) y e′ → TR (P.LaneRec.tab R) y e′
         tr {e′} x′ = subst (λ t → TR t y e′) (sym (tab-x x)) x′
         via : ∀ {b c u v} → b ≡ c → u ≡ v
-            → (laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P.tabE b u N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR u) ] → ¬ e* ≡ end)
+            → (u ≼ l′ × (l ≡ l′ ⊕ [ sub (READER u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P.tabE b u N) l′ e* × (l ≡ l′ ⊕ [ sub (READER u) ] → ¬ e* ≡ end)
                 × (∀ {r} → TR (P.LaneRec.tab R) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ]))
-            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P′.tabE c v N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR v) ] → ¬ e* ≡ end)
+            → v ≼ l′ × (l ≡ l′ ⊕ [ sub (READER v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P′.tabE c v N) l′ e* × (l ≡ l′ ⊕ [ sub (READER v) ] → ¬ e* ≡ end)
                 × (∀ {r} → TR (P′.LaneRec.tab R′) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ])
         via refl refl (bd , fm , e* , yr , nd , pn) = bd , fm , e* , yr , nd , λ x′ → pn (tr x′)
 

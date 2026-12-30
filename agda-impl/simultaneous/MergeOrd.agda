@@ -39,7 +39,7 @@ open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*; maps; Out; RestAt)
 open import simultaneous.LaneEndSched using (laneX; readerR)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab)
 open import denotation.Up using (up)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; pin-skip; work←; ⇔-subst; module MergeCorr)
@@ -109,31 +109,31 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ... | _ , refl , rc = ≺-absurd {c} {r} lt rc
 
     -- A queued lane is subscribed after the lane it waited on is.
-    behind-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁ → laneX (RS* N xo₁) ≼ laneX (RS* N xo)
+    behind-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁ → (RS* N xo₁) ≼ (RS* N xo)
     behind-after N {xo₁ = xo₁} (mkBehind c yc lc _ _ ls* e*) =
-      subst (laneX (RS* N xo₁) ≼_) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-        (≼-ˡ (laneX (RS* N xo₁)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c) (sub (readerR (LaneRec.stE (RC N xo₁))) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
+      subst ((RS* N xo₁) ≼_) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
+        (≼-ˡ (RS* N xo₁) (Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c) ((ix 1 ∷ ls*))
           (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc)))
 
     -- So past the image of an end of whichever it is queued under.
     under-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₀ a₀} {xo₀ : oM N q₀ (out a₀)} {xo : oM N q (out a)} → Under N xo₀ xo
-              → Σ Pos λ c → RT N xo c end × RS N xo ≺ c × Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c ≼ laneX (RS* N xo₀)
+              → Σ Pos λ c → RT N xo c end × RS N xo ≺ c × Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c ≼ (RS* N xo₀)
     under-end N {xo = xo} (under₁ (mkBehind c yc lc _ _ ls* e*)) =
       c , yc , lc , subst (φc ≼_) (sym (trans e* (lφ-ext (RC N xo) c (ix 1 ∷ ls*))))
-        (⊑-≼ (⊑-⊕ˡ φc (sub (readerR (LaneRec.stE (RC N xo))) ∷ (proj₁ (lzs-sub (RC N xo) c) ++ (ix 1 ∷ ls*)))))
+        (⊑-≼ (⊑-⊕ˡ φc ((ix 1 ∷ ls*))))
       where φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c
     under-end N {xo₀ = xo₀} {xo} (under⁺ {xo₁ = xo₁} B U) =
       let (c , yc , lc , le) = under-end N U
-      in c , yc , lc , ≼-trans {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {laneX (RS* N xo₁)} {laneX (RS* N xo₀)} le (behind-after N B)
+      in c , yc , lc , ≼-trans {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {(RS* N xo₁)} {(RS* N xo₀)} le (behind-after N B)
 
     -- No lane queued under a pin's is imaged before the elaborated pin.
     under-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′ q₀ a₀} (xo : oM N q (out a)) → RT N xo k (pin r)
               → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
-              → {xo₀ : oM N q₀ (out a₀)} → Under N xo₀ xo → laneX (RS* N xo₀) ≺ p′ → ⊥
+              → {xo₀ : oM N q₀ (out a₀)} → Under N xo₀ xo → (RS* N xo₀) ≺ p′ → ⊥
     under-pin N {p′ = p′} xo yk pu yr {xo₀} U lt =
       let (c , yc , lc , le) = under-end N U
       in end-pin N xo yc yk (RL′.pin-own (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo yc) tt (end-nl N xo yc lc) (rt-tab N xo yk) pu yr
-           (≼-≺-≺ {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {laneX (RS* N xo₀)} {p′} le lt))
+           (≼-≺-≺ {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {(RS* N xo₀)} {p′} le lt))
 
     -- A lane's put of a pin, its record's.
     pin-put : ∀ N {q a k r l p′} (xo : oM N q (out a)) → RT N xo k (pin r) → lPut (RC N xo) k l → RT* N xo l (pin p′)
@@ -145,7 +145,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         yr′ = subst (TR (LaneRec.tab* (RC N xo)) l′) (proj₁ (proj₂ w)) yr
         e≡ : e* ≡ pin p′
         e≡ = trans (proj₁ (proj₂ w))
-          (InvAt.func (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC N xo)) N)
+          (InvAt.func (tab-at n (elab ρι² (f (LaneRec.a (RC N xo)))) {ρ*h} uρ*h Dh (LaneRec.adm* (RC N xo)) N)
             (subst (λ z → TR (ETab (RC N xo) N) z (pin (proj₁ w))) (sym (proj₂ (proj₂ w))) (lane-pin-row (RC N xo) yr′)) (rt*-tab N xo y*))
 
     -- A lane pin's connect bounds every other lane's value imaged before
@@ -159,13 +159,13 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         φ₀ = Rel.φ (Out.rel (LaneRec.lane R₀)) N k₀
         nl₀ : ¬ RL R₀ k₀
         nl₀ = nl-ev (Rel.corr (Out.rel (LaneRec.lane R₀)) N ⦃ rc-ok N xo₀ ⦄) (rt-tab N xo₀ y₀) (λ ())
-        seen : Clear N xo₀ (RS N xo) (laneX (RS* N xo)) → k₀ ≺ _
+        seen : Clear N xo₀ (RS N xo) (RS* N xo) → k₀ ≺ _
         seen C = fc (lp-lrow N xo₀ (Clear.lane C) y₀ ly₀ tt nl₀ (kept-row N xo₀ y₀ (λ ()))) lt
         queued : Under N xo₀ xo → ⊥
         queued U = let (_ , pu , yr) = pin-put N xo y lp y* in
           under-pin N xo y pu yr U
-            (≼-≺-≺ {laneX (RS* N xo₀)} {φ₀} {p′} (Rel.after-φ (Out.rel (LaneRec.lane R₀)) ⦃ rc-ok N xo₀ ⦄ (rt-tab N xo₀ y₀) tt nl₀)
-              (≼-≺-≺ {φ₀} {φ₀ ⊕ˡ lZs R₀ k₀} {p′} (⊑-≼ (⊑-⊕ˡ φ₀ (lZs R₀ k₀))) (subst (_≺ p′) (trans (lane-φ xo₀ y₀ ly₀) (lφ-ˡ R₀ k₀)) lt)))
+            (≼-≺-≺ {(RS* N xo₀)} {φ₀} {p′} (Rel.after-φ (Out.rel (LaneRec.lane R₀)) ⦃ rc-ok N xo₀ ⦄ (rt-tab N xo₀ y₀) tt nl₀)
+              (≼-≺-≺ {φ₀} {φ₀ ⊕ˡ []} {p′} (⊑-≼ (⊑-⊕ˡ φ₀ ([]))) (subst (_≺ p′) (trans (lane-φ xo₀ y₀ ly₀) (lφ-ˡ R₀ k₀)) lt)))
 
     module Fields (done-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c))
                   (done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c
@@ -568,7 +568,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           un = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ sh))))
           nl = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
           mt = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
-          bu = InvAt.burst (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC N xo)) N) yc (rt*-tab N xo y*′) cm
+          bu = InvAt.burst (tab-at n (elab ρι² (f (LaneRec.a (RC N xo)))) {ρ*h} uρ*h Dh (LaneRec.adm* (RC N xo)) N) yc (rt*-tab N xo y*′) cm
           w : Pos
           w = proj₁ bu
           ie : instantOf c ≡ instantOf m

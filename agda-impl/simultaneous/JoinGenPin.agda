@@ -67,7 +67,7 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         lp   : lPut (RC N xo) k l
         l′   : Pos
         put  : Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′
-        bnd  : laneX (RS* N xo) ≼ l′
+        bnd  : (RS* N xo) ≼ l′
         row* : TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
         at   : l ≡ l′ ⊕ [ ix 0 ]
 

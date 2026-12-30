@@ -57,7 +57,7 @@ open import simultaneous.ConcatSched using (module ConcatSched; endat)
 import simultaneous.CcTree as CC
 import simultaneous.SchedMap as SM
 
-open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (elab)
 
 module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -115,15 +115,15 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     seat-behind N {c = c} xo x₁ y (SM.Points.queued {c* = c*} _ E) e =
       cong (_⊕ [ ix 1 ]) (Equivalence.from (AG.ee-eq N E (proj₂ (end-of N x₁ y))) (⊕-injˡ c* (lφ (RCc N x₁) c) e))
 
-    stE-⊑ : ∀ w → w ⊑ laneX w
+    stE-⊑ : ∀ w → w ⊑ w
     stE-⊑ w = ⊑-⊕ˡ w (ix 0 ∷ ix 1 ∷ laneXt w)
 
     -- A record's end's image is at its lane's.
     end-under : ∀ {N} (R : LaneRec N) M ⦃ _ : OkAt (LaneRec.Sl R) M ⦄ {c} → TR (Tab n (f (LaneRec.a R)) ρ (LaneRec.st R) M) c end
               → (LaneRec.stE R ≼ Rel.φ (Out.rel (LaneRec.lane R)) M c) × (Rel.φ (Out.rel (LaneRec.lane R)) M c ≼ (endImageAt R M c ⊕ [ ix 1 ]))
     end-under R M {c} y =
-      ≼-trans {LaneRec.stE R} {laneX (LaneRec.stE R)} {φc} (⊑-≼ (stE-⊑ (LaneRec.stE R))) (Rel.after-φ (Out.rel (LaneRec.lane R)) y tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane R)) M) y (λ ())))
-      , ⊑-≼ (⊑-trans (⊑-⊕ˡ φc (sub (readerR (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ [])) (⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)))
+      ≼-trans {LaneRec.stE R} {LaneRec.stE R} {φc} (⊑-≼ (stE-⊑ (LaneRec.stE R))) (Rel.after-φ (Out.rel (LaneRec.lane R)) y tt (nl-ev (Rel.corr (Out.rel (LaneRec.lane R)) M) y (λ ())))
+      , ⊑-≼ (⊑-trans (⊑-⊕ˡ φc (sub (READER (LaneRec.stE R)) ∷ ix 1 ∷ ix 0 ∷ [])) (⊑-trans (⊑-snoc⁺ _) (⊑-snoc⁺ _)))
       where φc = Rel.φ (Out.rel (LaneRec.lane R)) M c
 
     module _ {N N′ z} ⦃ o : OkAt Sp N ⦄ ⦃ o′ : OkAt Sp N′ ⦄ (le : N ≤ N′) (cl : ∀ {b g} → jbd* (mergeᶠ (just k)) N b g → z ≺ b) where
@@ -131,7 +131,7 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       -- Subscribed before the hangs, so at the shallower cut too.
       sub*-down : ∀ {i q* r a} → r ≼ z → CB*.BN.Sub N′ i q* r a → CB*.BN.Sub N i q* r a
       sub*-down {i} {q*} {r} {a} rz sb =
-        CC.sub-down n (λ v → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f v) k′ c′)) eachS {ρ*c} uρ*c Dc {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) {i} {q*} {r} {a} rz sb
+        CC.sub-down n (λ v → elab ρι² (f v)) eachS {ρ*h} uρ*h Dh {c₁} ad₁ k {N} {N′} {z} le (λ {b} {g} → cl {b} {g}) {i} {q*} {r} {a} rz sb
 
       -- A value imaged before the hangs, the shallower cut's, imaged alike.
       val-down : ∀ {q a} → oM N′ q (out a) → val* N′ q ≼ z → oM N q (out a) × val* N q ≡ val* N′ q
@@ -151,7 +151,7 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             (LaneRec.a R) (LaneRec.stE R) (LaneRec.adm* R)
           xo* : oM* N q* (out (LaneRec.a R))
           xo* = Nths.nth-val (oM* N) (proj₁ sb)
-          at : ∀ g → bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a R)) k′ c′)) ρ*c uρ*c (dbd Dc) (LaneRec.stE R) N b g → jbd* (mergeᶠ (just k)) N b g
+          at : ∀ g → bd n (elab ρι² (f (LaneRec.a R))) ρ*h uρ*h (dbd Dh) (LaneRec.stE R) N b g → jbd* (mergeᶠ (just k)) N b g
           at free     y₁ = JoinBd.laneB xo* (i , _ , proj₁ sb) (i , _ , sb , y₁) (λ ())
           at (held r) y₁ = JoinBd.laneH xo* (i , _ , proj₁ sb) (i , _ , sb , y₁) (λ ())
 
@@ -218,11 +218,11 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                       cN : TR (Tab n (f (LaneRec.a R₁)) ρ (LaneRec.st R₁) N) c end
                       cN = proj₁ pr
                       im : endImageAt R₁ N c ≡ endImageAt R₁ N′ c
-                      im = cong (λ w → (w ⊕ˡ (sub (readerR (LaneRec.stE R₁)) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (proj₁ (proj₂ (proj₂ pr)))
+                      im = cong (λ w → (w ⊕ˡ (sub (READER (LaneRec.stE R₁)) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (proj₁ (proj₂ (proj₂ pr)))
                       yN : TR (LaneRec.tab (RCc N x₁)) c end
                       yN = tab-of N (RCc N x₁) (cong (_⊕ [ ix 1 ]) s≡) a≡ cN
                       im≡ : endImageAt R₁ N′ c ≡ lφ (RCc N x₁) c
-                      im≡ = trans (sym im) (trans (cong₂ (λ w r → (w ⊕ˡ (sub (readerR r) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
+                      im≡ = trans (sym im) (trans (cong₂ (λ w r → (w ⊕ˡ (sub (READER r) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
                               (φ≡ (canon-same (proj₁ (rc-canon N x₁)) (view-canon (view-of N′ m₁)) s≡ a≡ e≡ N c)) (sym e≡)) (sym (end-img (RCc N x₁) yN)))
                       ok : OkAt (LaneRec.Sl (queuedRec N′ R₁ x a)) N
                       ok = okAt (ok₁ , cN , trans (qSt-end R₁ N ⦃ ok₁ ⦄ cN) (trans (cong (_⊕ [ ix 1 ]) im) (sym (qd-stE N′ R₁ x))))
@@ -271,16 +271,16 @@ module ConcatDown {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- A value's image lies before its lane's elaborated subscription: at
     -- its second child, or at a queued one past it.
-    val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ laneX (LaneRec.stE (RCc N xo))
-    val-sub N {q} {a} xo = ≼-trans {RO.φ N q} {val* N q} {laneX (LaneRec.stE R)} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))) (at (rc-seat N xo))
+    val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ LaneRec.stE (RCc N xo)
+    val-sub N {q} {a} xo = ≼-trans {RO.φ N q} {val* N q} {LaneRec.stE R} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))) (at (rc-seat N xo))
       where
         R = RCc N xo
-        at : SeatView N xo → val* N q ≼ laneX (LaneRec.stE R)
-        at (inj₁ e) = ⊑-≼ (subst (λ w → val* N q ⊑ laneX w) (sym (own-stE N xo e)) (⊑-trans (⊑-snoc⁺ (val* N q)) (stE-⊑ (val* N q ⊕ [ ix 1 ]))))
+        at : SeatView N xo → val* N q ≼ LaneRec.stE R
+        at (inj₁ e) = ⊑-≼ (subst (λ w → val* N q ⊑ w) (sym (own-stE N xo e)) (⊑-trans (⊑-snoc⁺ (val* N q)) (stE-⊑ (val* N q ⊕ [ ix 1 ]))))
         at (inj₂ (j , a₂ , nth , _ , sts , _)) =
           let sb = nth , sts
               a₂≡ = o-func (NT.nth-val N nth) xo
               st₀ : Started N xo
               st₀ = j , _ , subst (CB.BN.Sub N j q _) a₂≡ sb , sym (proj₁ (cc-rc-sub N xo (subst (CB.BN.Sub N j q _) a₂≡ sb)))
               (i , sb*) = cc-sub*-at N xo st₀
-          in ≺→≼ {val* N q} {laneX (LaneRec.stE R)} (≺-≼-≺ {val* N q} {LaneRec.stE R} {laneX (LaneRec.stE R)} (sub-past N {i} {val* N q} {LaneRec.stE R} {a} sb*) (⊑-≼ (stE-⊑ (LaneRec.stE R))))
+          in ≺→≼ {val* N q} {LaneRec.stE R} (≺-≼-≺ {val* N q} {LaneRec.stE R} {LaneRec.stE R} (sub-past N {i} {val* N q} {LaneRec.stE R} {a} sb*) (⊑-≼ (stE-⊑ (LaneRec.stE R))))

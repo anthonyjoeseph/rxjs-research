@@ -55,7 +55,7 @@ open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} ending using (IE; elab; each; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab; each)
 
 -- AN EXHAUST'S RUN OVER LISTED TABLES IS DECIDED: each value's lane
 -- listed past its subscription, the run read off the listing
@@ -158,8 +158,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                      (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
 
     ex-done*? : ∀ N c → Dec (XJ*.J.Done N c)
-    ex-done*? N c = done-dec (XRun* N) (λ _ → ⊥) (run-dec (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q)) (λ _ → no (λ ()))
-                      (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    ex-done*? N c = done-dec (XRun* N) (λ _ → ⊥) (run-dec (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q)) (λ _ → no (λ ()))
+                      (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q) c
 
     ----------------------------------------------------------------------
     -- A VALUE'S LANE RUNS EXACTLY WHERE ITS ELABORATION'S DOES.  The
@@ -343,8 +343,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       { op = exhaustᶠ ; Runs = XRun ; Off = λ _ _ _ → ⊥ ; Runs* = XRun* ; Off* = λ _ _ _ → ⊥
       ; tr→ = λ {N} x → ex-tr→ n f s uρ p {N} x
       ; tr← = λ {N} j → ex-tr← n f s uρ p {N} j
-      ; tr*→ = λ {N} y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-      ; tr*← = λ {N} j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+      ; tr*→ = λ {N} y → ex-tr→ n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} y
+      ; tr*← = λ {N} j → ex-tr← n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} j
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
       ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
       ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }

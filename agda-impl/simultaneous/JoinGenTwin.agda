@@ -92,18 +92,18 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         -- A put ahead of a lane's row, or of its end handed off.
         lane-aside : ∀ {l q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → Ahead k l k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
         lane-aside {l} xo y ly ah =
-          subst (Aside k l k′) (sym (lane-img N xo y ly)) (as-ext {k} {l} {k′} {φL (RC N xo) k′} [] [] [] (lZs (RC N xo) k′) (ah-as {k} {l} {k′} nk ah))
+          subst (Aside k l k′) (sym (lane-img N xo y ly)) (as-ext {k} {l} {k′} {φL (RC N xo) k′} [] [] [] ([]) (ah-as {k} {l} {k′} nk ah))
 
         lane-aside′ : ∀ {l l′ x q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → l ≡ l′ ⊕ [ x ] → Aside k l′ k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
         lane-aside′ {l′ = l′} {x} xo y ly refl as =
-          subst (Aside k (l′ ⊕ [ x ]) k′) (sym (lane-img N xo y ly)) (as-ext {k} {l′} {k′} {φL (RC N xo) k′} [] (x ∷ []) [] (lZs (RC N xo) k′) as)
+          subst (Aside k (l′ ⊕ [ x ]) k′) (sym (lane-img N xo y ly)) (as-ext {k} {l′} {k′} {φL (RC N xo) k′} [] (x ∷ []) [] ([]) as)
 
       module Hand′ (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {k q a c} (xo : oM N q (out a)) (y : RT N xo c end) (h : Hand N c) where
 
         hand-aside : ∀ {l} us → Aside k l c (φL (RC N xo) c) → Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
         hand-aside {l} us as =
           subst (Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ])) (sym (hand-img N xo y h))
-            (as-ext {k} {l} {c} {φL (RC N xo) c} [] us (ix 0 ∷ []) (lZs (RC N xo) c ++ ix 0 ∷ []) as)
+            (as-ext {k} {l} {c} {φL (RC N xo) c} [] us (ix 0 ∷ []) (ix 0 ∷ []) as)
 
         up : ¬ k ⊑ (c ⊕ [ ix 0 ]) → ¬ k ⊑ c
         up na (zs , eq) = na (zs ++ ix 0 ∷ [] , trans (cong (_⊕ [ ix 0 ]) eq) (⊕-assoc k zs (ix 0 ∷ [])))
@@ -150,7 +150,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           own yc un nl = RL′.put-twin (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) (own-lane N xo x y ly ee (lane-put→ xo y ly pl) nw)
                            (proj₁ (proj₂ lp)) (rt-tab N xo yc) un nl
 
-          seen : ∀ {q′ a′ c e₁} (xo′ : oM N q′ (out a′)) → Clear N xo (RS N xo′) (laneX (RS* N xo′)) → RT N xo′ c e₁ → Unpinned e₁ → ¬ RL (RC N xo′) c
+          seen : ∀ {q′ a′ c e₁} (xo′ : oM N q′ (out a′)) → Clear N xo (RS N xo′) (RS* N xo′) → RT N xo′ c e₁ → Unpinned e₁ → ¬ RL (RC N xo′) c
                → Ahead k l c (φL (RC N xo′) c)
           seen xo′ C yc un nl = RL′.twin (RC N xo′) N ⦃ rc-ok N xo′ ⦄ (lp-put N xo (Clear.lane C) y ly pl (kept-put N xo y ly pl)) (rt-tab N xo′ yc) un nl
 

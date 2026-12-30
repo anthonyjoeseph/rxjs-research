@@ -4,8 +4,8 @@
 -- constructor's (`part`): a value's marker, a source row, or a row of
 -- the lane its value runs.  A source row is the source's (`Rel.corr`),
 -- read through the shared hot and `each` (`srcAt`); a marker its
--- elaborated value's; a lane row its lane's (`simultaneous.LaneCorr`),
--- read through `laneˢ` (`lφ`).  Here each part's rows and their images;
+-- elaborated value's; a lane row its lane's (`simultaneous.LaneCorr`).
+-- Here each part's rows and their images;
 -- the order among parts and the assembly are `simultaneous.MergeOrd`'s.
 module simultaneous.MergeCorr where
 
@@ -33,7 +33,6 @@ open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev;
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; world-after; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
-open import simultaneous.LaneEnd using (corr-end)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ticks; ≺→≼)
 open import simultaneous.Horizon using (past-child)
 open import simultaneous.HorizonJoin using (module JoinS)
@@ -41,7 +40,7 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (same-trans; OkAt; Rel; Corr; nl-ev; Same)
+open import simultaneous.TableCorr using (OkAt; Rel; Corr; nl-ev; Same)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.TakeCut using (inst-⊕)
@@ -50,15 +49,14 @@ open import simultaneous.TableDen using (Admits; Aligned; tab-at; tab-func)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair)
 open import simultaneous.TableEnv using (EnvR; Heard; lw; lw*; maps; Out)
 open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.TableFlat using (unpin-pin; unpin-pin←; lastWith)
+open import simultaneous.TableFlat using (corr-end; unpin-pin; unpin-pin←; lastWith)
 open import simultaneous.MergeHeld using (if-t)
 open import denotation.Up using (up; up-⊕)
 open import simultaneous.MergeEach using (module MergeEach)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.CorrPlace using (endedP?)
-open import simultaneous.LaneEndSched using (laneX)
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 -- An equivalence of equations, its sides rewritten.
 ⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)
@@ -189,14 +187,14 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     LM a q = Cut n (f a) ρ q
 
     LM* : A → Pos → ℕ → EmissionSet (IE B)
-    LM* a q = Cut n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c q
+    LM* a q = Cut n (elab ρι² (f a)) ρ*h q
 
     -- A value's rows, plain and elaborated, are functions of their positions.
     o-func : ∀ {N q a a′} → oM N q (out a) → oM N q (out a′) → a ≡ a′
     o-func x x′ = out-inj (tab-func n s uρ (lw env) ad x x′)
 
     each-func : ∀ {N q a a′} → oM* N q (out a) → oM* N q (out a′) → a ≡ a′
-    each-func x x′ = out-inj (tab-func n eachS {ρ*c} uρ*c Dc ad₁ x x′)
+    each-func x x′ = out-inj (tab-func n eachS {ρ*h} uρ*h Dh ad₁ x x′)
 
     -- A SEATING: the lanes a joiner lists, each value's among them
     -- (`RC′`), the rows its lane holds, plain and elaborated (`RT`,
@@ -288,8 +286,8 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           Off* : ℕ → Pos → Pos → Set
           tr→ : ∀ {N k e} → TR (P op N) k e → JoinS.Jc oM Lane Runs Off Hand N k e
           tr← : ∀ {N k e} → JoinS.Jc oM Lane Runs Off Hand N k e → TR (P op N) k e
-          tr*→ : ∀ {N l e} → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e → JoinS.Jc oM* Lane* Runs* Off* Hand* N l e
-          tr*← : ∀ {N l e} → JoinS.Jc oM* Lane* Runs* Off* Hand* N l e → TR (listC (3 + N) n (core op) (ρ*c N) c₁) l e
+          tr*→ : ∀ {N l e} → TR (listC (3 + N) n (core op) (ρ*h N) c₁) l e → JoinS.Jc oM* Lane* Runs* Off* Hand* N l e
+          tr*← : ∀ {N l e} → JoinS.Jc oM* Lane* Runs* Off* Hand* N l e → TR (listC (3 + N) n (core op) (ρ*h N) c₁) l e
           done? : ∀ N c → Dec (JoinS.J.Done oM Lane Runs Off Hand N c)
           done*? : ∀ N c → Dec (JoinS.J.Done oM* Lane* Runs* Off* Hand* N c)
           runs→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Runs N q → Runs* N (val* N q)
@@ -300,7 +298,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           left-on* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m r} → oM* N q* (out a*) → Lane* N q* a* m (pin r) → T (inside r m) → ¬ Off* N q* r
                    → ¬ Off* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → oM N q′ (out a′) × instantOf (val* N q′) ≡ instantOf m)
           left-pin* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k → T (inside r k)
-                    → ¬ Off N q r → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) asRow u u* → u* ≺ p′ → u ≺ r) → ¬ Off* N (val* N q) p′
+                    → ¬ Off N q r → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (LaneRec.stE (RC′ N xo)) asRow u u* → u* ≺ p′ → u ≺ r) → ¬ Off* N (val* N q) p′
           img-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k → Unpinned e → ¬ RL (RC′ N xo) k
                  → ¬ Off N q k → ¬ Off* N (val* N q) (lφ (RC′ N xo) k)
           put-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l} (xo : oM N q (out a)) → Runs N q → RT N xo k e → RS N xo ≺ k
@@ -319,7 +317,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         open By op Seats RC′ RT lns-unheld lns-mark-unheld lns-end-above lns-mark-above lns-holder public
 
         Q′ : ℕ → Maybe (Tb.Listed (IE B))
-        Q′ N = listC (3 + N) n (core op) (ρ*c N) c₁
+        Q′ N = listC (3 + N) n (core op) (ρ*h N) c₁
 
         module MJ  = JoinS oM Lane Runs Off Hand
         module MJ* = JoinS oM* Lane* Runs* Off* Hand*
@@ -380,7 +378,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         -- A row its lane puts is no end of the lane's.
         lane-at : ∀ {N q a k e₀ e l} (xo : oM N q (out a)) → RT N xo k e₀ → (¬ e₀ ≡ end → e₀ ≡ e) → lPut (RC′ N xo) k l
                 → RT N xo k e
-        lane-at {N} {k = k} {end}   xo y ee (_ , ef , _) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC′ N xo)) (rt-tab N xo y))) ef) tt)
+        lane-at {N} {k = k} {end}   xo y ee (_ , _ , ef , _) = ⊥-elim (subst T (trans (sym (endAt-I (LaneRec.tab (RC′ N xo)) (rt-tab N xo y))) ef) tt)
         lane-at {N} {k = k} {out _} xo y ee _        = subst (RT N xo k) (ee (λ ())) y
         lane-at {N} {k = k} {skip}  xo y ee _        = subst (RT N xo k) (ee (λ ())) y
         lane-at {N} {k = k} {pin _} xo y ee _        = subst (RT N xo k) (ee (λ ())) y
@@ -434,7 +432,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         lane-past* : ∀ N {q a l e′} (xo : oM N q (out a)) → RT* N xo l e′ → RS* N xo ≺ l
         lane-past* N xo y = world-after (InvAt.world I y′) (InvAt.real I y′)
           where
-            I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC′ N xo)) N
+            I = tab-at n (elab ρι² (f (LaneRec.a (RC′ N xo)))) {ρ*h} uρ*h Dh (LaneRec.adm* (RC′ N xo)) N
             y′ = rt*-tab N xo y
 
         s*-end : ∀ {N c} ⦃ _ : OkAt Sp N ⦄ → oM N c end → S* N (RO.φ N c) end
@@ -461,11 +459,11 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         -- uncut, or inside its elaborated connect, which the lane's pin
         -- bounds (`left-pin*`).
         pin-row* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l p′} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k
-                 → Kept N q k r → lPut (RC′ N xo) k l → RT* N xo l (pin p′) → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (laneX (LaneRec.stE (RC′ N xo))) asRow u u* → u* ≺ p′ → u ≺ r) → TR (Q′ N) l (pin p′)
+                 → Kept N q k r → lPut (RC′ N xo) k l → RT* N xo l (pin p′) → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (RC′ N xo)) (LaneRec.stE (RC′ N xo)) asRow u u* → u* ≺ p′ → u ≺ r) → TR (Q′ N) l (pin p′)
         pin-row* N xo rn y lt (inj₁ nc) pu y* _ = lane-row* N xo (runs→ N xo rn) y* (put-on N xo rn y lt nc pu) tt
         pin-row* N xo rn y lt (inj₂ (ins , nr)) pu y* fc =
           j*← (Joining.left (each-row xo) (runs→ N xo rn) (lane-at* N xo y*) (left-pin* N xo rn y lt ins nr fc)
-                 (pin-ok (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC′ N xo))) k′ c′)) (uρ*c N) (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
+                 (pin-ok (3 + N) n (elab ρι² (f (LaneRec.a (RC′ N xo)))) (uρ*h N) (LaneRec.stE (RC′ N xo)) (rt*-tab N xo y*)))
 
         ----------------------------------------------------------------------
         -- IMAGES, part by part.
@@ -481,8 +479,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         hand-φ : ∀ N {q a c} (xo : oM N q (out a)) → RT N xo c end → Hand N c → φ′ N (c ⊕ [ ix 0 ]) ≡ lφ (RC′ N xo) c ⊕ [ ix 0 ]
         hand-φ N {c = c} xo y h =
           trans (cong₂ (rowφ N (c ⊕ [ ix 0 ])) (hand-unheld N xo y h) (hand-above N xo y h))
-            (trans (cong (λ z → LaneRec.endImage (RC′ N xo) z ⊕ [ ix 0 ]) (up-⊕ c (ix 0)))
-                   (cong (_⊕ [ ix 0 ]) (sym (if-t (endAt-I (LaneRec.tab (RC′ N xo)) (rt-tab N xo y))))))
+            (cong (λ z → lφ (RC′ N xo) z ⊕ [ ix 0 ]) (up-⊕ c (ix 0)))
 
         -- Any such row shows a row of the elaborated join, at an end not
         -- handing off.
@@ -754,15 +751,13 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     -- Two cuts' lanes of one value, subscribed alike, are one lane's
     -- records (`LanesCoh`).
-    lane-same-at : ∀ {q a st st′ S₀ S₀′} → st ≡ st′ → (d : Admits Dc st) (d′ : Admits Dc st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
-                 → (al₀ : Aligned (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (al₀′ : Aligned (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → (lk₀ : LinkedOn (maps env) ρ S₀ (q ⊕ [ ix 1 ]) (laneX st)) (lk₀′ : LinkedOn (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) (laneX st′))
-                 → ∀ M y → Same (Out.rel (to-lane d′ (Ls a (trig st′) cl-tab sh-tab tt-tab (utrig st′) ttD shD clD (trigD st′ d′) (q ⊕ [ ix 1 ]) (laneX st′) ad₀′ (laneAdm st′ d′) al₀′ lk₀′)))
-                                 (Out.rel (to-lane d (Ls a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀ (laneAdm st d) al₀ lk₀))) M y
+    lane-same-at : ∀ {q a st st′ S₀ S₀′} → st ≡ st′ → (d : Admits Dh st) (d′ : Admits Dh st′) (ad₀ ad₀′ : Admits (lw env) (q ⊕ [ ix 1 ]))
+                 → (al₀ : Aligned (maps env) ρ S₀ (q ⊕ [ ix 1 ]) st) (al₀′ : Aligned (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) st′)
+                 → (lk₀ : LinkedOn (maps env) ρ S₀ (q ⊕ [ ix 1 ]) st) (lk₀′ : LinkedOn (maps env) ρ S₀′ (q ⊕ [ ix 1 ]) st′)
+                 → ∀ M y → Same (Out.rel (Ls a sh-tab tt-tab uρ*h ttD shD (q ⊕ [ ix 1 ]) st′ ad₀′ d′ al₀′ lk₀′))
+                                 (Out.rel (Ls a sh-tab tt-tab uρ*h ttD shD (q ⊕ [ ix 1 ]) st ad₀ d al₀ lk₀)) M y
     lane-same-at {q} {a} {st} refl d d′ ad₀ ad₀′ al₀ al₀′ lk₀ lk₀′ M y =
-      same-trans (from-lane d′ _) (same-trans
-        (Lc a (trig st) cl-tab sh-tab tt-tab (utrig st) ttD shD clD (trigD st d′) (trigD st d) (q ⊕ [ ix 1 ]) (laneX st) ad₀′ ad₀ (laneAdm st d′) (laneAdm st d) al₀′ al₀ lk₀′ lk₀ M y)
-        (onto-lane d _))
+      Lc a sh-tab tt-tab uρ*h ttD shD (q ⊕ [ ix 1 ]) st ad₀′ ad₀ d′ d al₀′ al₀ lk₀′ lk₀ M y
 
     mg-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → st* N q ≡ st* N′ q
                  → ∀ M y → Same (Out.rel (LaneRec.lane (RC N′ xo′))) (Out.rel (LaneRec.lane (RC N xo))) M y
@@ -786,7 +781,7 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                 → LM* a (val* N q ⊕ [ ix 1 ]) N l e′ × (val* N q ⊕ [ ix 1 ]) ≺ l
     mg-lane-at* N {q} {a} {l} {e′} xo y =
       subst (λ z → LM* a z N l e′ × z ≺ l) (st*-val (proj₁ (mg-valAt N xo))) (y , world-after (InvAt.world I y) (InvAt.real I y))
-      where I = tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) {ρ*c} uρ*c Dc (stAd* N q) N
+      where I = tab-at n (elab ρι² (f a)) {ρ*h} uρ*h Dh (stAd* N q) N
 
     -- An elaborated value's lane is its value's.
     mg-lane-of* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* l e*} → oM* N q* (out a*) → LM* a* (q* ⊕ [ ix 1 ]) N l e*
@@ -850,10 +845,10 @@ module MergeCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     Joiner.Off*      mergeJ = λ _ _ _ → ⊥
     Joiner.tr→       mergeJ {N} x = merge-tr→ n f s uρ p {N} x
     Joiner.tr←       mergeJ {N} j = merge-tr← n f s uρ p {N} j
-    Joiner.tr*→      mergeJ {N} y = merge-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-    Joiner.tr*←      mergeJ {N} j = merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+    Joiner.tr*→      mergeJ {N} y = merge-tr→ n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} y
+    Joiner.tr*←      mergeJ {N} j = merge-tr← n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} j
     Joiner.done?     mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
-    Joiner.done*?    mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    Joiner.done*?    mergeJ = λ N c → done-dec (λ _ → ⊤) (λ _ → ⊥) (λ _ → yes tt) (λ _ → no (λ ())) (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q) c
     Joiner.runs→     mergeJ = λ _ _ _ → tt
     Joiner.runs←     mergeJ = λ _ _ _ → tt
     Joiner.off-up    mergeJ = λ { _ () }

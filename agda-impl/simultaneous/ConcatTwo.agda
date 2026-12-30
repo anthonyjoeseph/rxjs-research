@@ -246,9 +246,9 @@ module Two {A B : Set} (f : A → Den B) (O : EmissionSet A) (Q : Pos) (a₀ a�
       reach (opin x) _ with o-row x
       ... | ()
       reach (oend x _) _ with o-row x
-      ... | rL = there (there (here refl))
+      ... | rL = there (here refl)
       reach (opass x _) _ with o-row x
-      ... | rL = there (there (here refl))
+      ... | rL = there (here refl)
       reach (lane _ _ l _ _) lt       = lane-in l lt
       reach (lend _ _ l _ _ _) lt     = lane-in l lt
       reach (lpass _ _ l _ _ _) lt    = lane-in l lt

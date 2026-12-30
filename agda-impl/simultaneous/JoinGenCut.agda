@@ -109,10 +109,10 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       field
         done*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (MJ*.J.Done N z → MJ*.J.Done N′ z) × (MJ*.J.Done N′ z → MJ*.J.Done N z)
         hand*-agree : ∀ {N N′ z} → N ≤ N′ → CQ N z → (Hand* N z → Hand* N′ z) × (Hand* N′ z → Hand* N z)
-        val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ laneX (RS* N xo)
+        val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → RO.φ N q ≼ (RS* N xo)
         seat-settle : ∀ {N N′ q a k e z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
                     → RT N′ xo′ k e → RS N′ xo′ ≺ k → Runs N′ q → ¬ Off N′ q k
-                    → ZRow N′ xo′ k e z → laneX (RS* N′ xo′) ≼ z → CQ N z
+                    → ZRow N′ xo′ k e z → (RS* N′ xo′) ≼ z → CQ N z
                     → Runs N q × ¬ Off N q k × LClear N (RC N′ xo′) z × SeatSame (RC N xo) (RC N′ xo′) × Live N xo
                       × OkAt (LaneRec.Sl (RC N′ xo′)) N
         off? : ∀ N q k → Dec (Off N q k)
@@ -143,8 +143,8 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         pr = rel-pull R₁ ⦃ o ⦄ ⦃ o′ ⦄ le y′ un nl lc
         ag : AgreeTo k (TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N)) (TR (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′))
         ag = Cuts.Bounded.fwd (Rel.bounded R₁) {N} {k} (proj₂ (proj₂ (proj₂ pr))) le
-        zs≡ : lZs R k ≡ lZs R′ k
-        zs≡ = cong (λ b → if b then sub (readerR st) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (readerR st) ∷ [])
+        zs≡ : [] ≡ []
+        zs≡ = cong (λ b → if b then sub (READER st) ∷ ix 1 ∷ ix 0 ∷ last ∷ [] else sub (READER st) ∷ [])
                 (end-agree (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N) (Tab n (f a) ρ (sa ⊕ [ ix 1 ]) N′)
                   (proj₁ (upto ag {k} {end} (≼-refl {k}))) (proj₂ (upto ag {k} {end} (≼-refl {k}))))
 
@@ -171,7 +171,7 @@ module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     -- A lane's pin settles where both its connects do, placed alike.
     lpin-pull : ∀ {N N′ k r l r* l′} (R : LaneRec N) (R′ : LaneRec N′) ⦃ o : OkAt (LaneRec.Sl R′) N ⦄ ⦃ o′ : OkAt (LaneRec.Sl R′) N′ ⦄ → SeatSame R R′
               → (∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y) → N ≤ N′
-              → TR (LaneRec.tab R′) k (pin r) → lPut R′ k l → Rel.Put (Out.rel (LaneRec.lane R′)) N′ k l′ → laneX (LaneRec.stE R′) ≼ l′ → l ≡ l′ ⊕ [ ix 0 ]
+              → TR (LaneRec.tab R′) k (pin r) → lPut R′ k l → Rel.Put (Out.rel (LaneRec.lane R′)) N′ k l′ → LaneRec.stE R′ ≼ l′ → l ≡ l′ ⊕ [ ix 0 ]
               → TR (LaneRec.tab* R′) l′ (pin r*) → LClear₀ N R′ r → LClear N R′ r* → LHeld N R′ r* l′
               → TR (LaneRec.tab R) k (pin r) × lPut R k l
     lpin-pull {N} {N′} {k} {r} {l} {r*} {l′} (laneRec a sa st _ _ _ _ _ _ _ _) (laneRec _ _ _ _ _ _ _ _ _ _ ln′) ⦃ o ⦄ ⦃ o′ ⦄ (refl , refl , refl) sm le y′

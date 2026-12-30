@@ -48,7 +48,7 @@ open import simultaneous.ConcatChain using (module ConcatChain)
 open import simultaneous.SeatPoints using (module SeatPoints)
 import simultaneous.SchedMap as SM
 
-open Elaborate {C = Timeline} ending using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 -- An end among a level's values' lanes', and its image.
 record EndOf {A : Set} (Nth : Pos → A → Set) (Row : ∀ {q a} → Nth q a → Set) (img : ∀ {q a} → Nth q a → Pos) (c* : Pos) : Set where
@@ -87,7 +87,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                   cc-chain (λ N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁} → cc-hand-one N {q} {a} {q′} {a′} {q₁} {a₁} {c} {xo} {xo′} {xo₁})
 
     lane* : A → Obs Timeline _ (IE B)
-    lane* a = laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)
+    lane* a = elab ρι² (f a)
 
     val≺ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → (q ≺ q′ ⇔ val* N q ≺ val* N q′)
     val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x
@@ -101,7 +101,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
     etab-to : ∀ N (R : LaneRec N) {s₀ a₀ l e} → LaneRec.stE R ≡ s₀ → LaneRec.a R ≡ a₀ → TR (ETab R N) l e → LM* a₀ s₀ N l e × s₀ ≺ l
     etab-to N R refl refl y = y , world-after (InvAt.world I y) (InvAt.real I y)
-      where I = tab-at n (lane* (LaneRec.a R)) {ρ*c} uρ*c Dc (LaneRec.adm* R) N
+      where I = tab-at n (lane* (LaneRec.a R)) {ρ*h} uρ*h Dh (LaneRec.adm* R) N
 
     etab-of : ∀ N (R : LaneRec N) {s₀ a₀ l e} → LaneRec.stE R ≡ s₀ → LaneRec.a R ≡ a₀ → LM* a₀ s₀ N l e → TR (ETab R N) l e
     etab-of N R refl refl y = y
@@ -176,7 +176,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       lanes-end : SM.LanesEnd k (CB.fD N) (oM N) (CB*.fD N) (oM* N) points
       SM.LanesEnd.lane→ lanes-end {i} {q} {s′} {s*} {a} {c} sb@(nth , _) se ((y , _) , lt) =
-        lφ R c , endat nth (st₀ , ty) refl , ent (3 + N) n (lane* a) (uρ*c N) s* (proj₁ y*) , proj₂ y*
+        lφ R c , endat nth (st₀ , ty) refl , ent (3 + N) n (lane* a) (uρ*h N) s* (proj₁ y*) , proj₂ y*
         where
           xo = NT.nth-val N nth
           R = RCc N xo
@@ -244,16 +244,16 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       private
         O* : EmissionSet A
         O* = oM* N
-        ok* = admits-at Dc ad₁ N
+        ok* = admits-at Dh ad₁ N
         fi* : ∀ a → InvD _ (CB*.fD N a)
-        fi* a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (lane* a) (den-ex Dc N) (den-ok Dc N) (uρ*c N) s′ oks)
-        Io* = tab-at n eachS {ρ*c} uρ*c Dc ad₁ N
+        fi* a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (lane* a) (den-ex Dh N) (den-ok Dh N) (uρ*h N) s′ oks)
+        Io* = tab-at n eachS {ρ*h} uρ*h Dh ad₁ N
 
       lane-off : ∀ {i q* s* a l e} → CB*.BN.Sub N i q* s* a → LM* a s* N l e → s* ≺ l → ∀ {e₀} → O* l e₀ → ⊥
       lane-off {s* = s*} {a} {l} sb y lt x with BoundedI.seat* ok* k (CB*.fD N) fi* Io* sb
       ... | BoundedI.seat′ _ _ _ nr rw =
         InvAt.under Io* (Nths*.nth-val nr) x plain-ix
-          (nest⁼ rw (inW (BoundedI.row-w ok* k (CB*.fD N) fi* Io* sb (ent (3 + N) n (lane* a) (uρ*c N) s* y , lt)))) (⊑-refl l)
+          (nest⁼ rw (inW (BoundedI.row-w ok* k (CB*.fD N) fi* Io* sb (ent (3 + N) n (lane* a) (uρ*h N) s* y , lt)))) (⊑-refl l)
         where module Nths* = Nths O*
 
     -- So an elaborated lane's row is no value's image.
@@ -266,7 +266,7 @@ module ConcatSched {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
     -- A put lies at no lane's end's image.
     put-off-end : ∀ {N} (R R′ : LaneRec N) {y l c} → lPut R y l → TR (LaneRec.tab R′) c end → ¬ l ≡ lφ R′ c
     put-off-end {N} R R′ {c = c} ((l′ , _ , _ , sh , _) , _) ty e =
-      put-not-end {l′ = l′} {w = Rel.φ (Out.rel (LaneRec.lane R′)) N c ⊕ˡ (sub (readerR (LaneRec.stE R′)) ∷ ix 1 ∷ ix 0 ∷ [])} sh (trans e (end-img R′ ty))
+      put-not-end {l′ = l′} {w = Rel.φ (Out.rel (LaneRec.lane R′)) N c ⊕ˡ (sub (READER (LaneRec.stE R′)) ∷ ix 1 ∷ ix 0 ∷ [])} sh (trans e (end-img R′ ty))
 
     cc-put-unhanded : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a y e l e′} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e
                     → TR (ETab (RCc N xo) N) l e′ → lPut (RCc N xo) y l → ¬ CB*.BN.Queued N l

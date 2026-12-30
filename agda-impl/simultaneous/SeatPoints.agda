@@ -90,42 +90,42 @@ module SeatPoints {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       tail* : ∀ {N} → LaneRec N → Pos → List Label
       tail* R c = proj₁ (lzs-sub R c) ++ []
 
-      img-ˡ : ∀ {N} (R : LaneRec N) c → lφ R c ≡ Rel.φ (Out.rel (LaneRec.lane R)) N c ⊕ˡ (sub (readerR (LaneRec.stE R)) ∷ tail* R c)
+      img-ˡ : ∀ {N} (R : LaneRec N) c → lφ R c ≡ Rel.φ (Out.rel (LaneRec.lane R)) N c ⊕ˡ (sub (READER (LaneRec.stE R)) ∷ tail* R c)
       img-ˡ R c = lφ-ext R c []
 
       -- A pair another part's to a lane, against the lane's end.
       end-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c u u*} (xo : oM N q (out a)) → SFair N xo asRow u u* → RT N xo c end → Twin u u* c (lφ (RC N xo) c)
       end-twin N {c = c} {u} {u*} xo F y =
         subst (Twin u u* c) (sym (img-ˡ (RC N xo) c))
-          (twin-ext {u} {u*} {c} {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} [] [] [] (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
+          (twin-ext {u} {u*} {c} {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} [] [] [] (sub (READER (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
             (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ F (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y))))
 
       -- A lane's end's image lies past its elaborated subscription.
-      past-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → laneX (RS* N xo) ≺ lφ (RC N xo) c
+      past-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → (RS* N xo) ≺ lφ (RC N xo) c
       past-img N {c = c} xo y =
-        subst (laneX (RS* N xo) ≺_) (sym (img-ˡ (RC N xo) c))
-          (≼-≺-≺ {laneX (RS* N xo)} {φc} {φc ⊕ˡ (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)}
+        subst ((RS* N xo) ≺_) (sym (img-ˡ (RC N xo) c))
+          (≼-≺-≺ {(RS* N xo)} {φc} {φc ⊕ˡ (sub (READER (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)}
             (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo))) ⦃ rc-ok N xo ⦄ (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y)))
-            (past-ˡ φc {sub (readerR (LaneRec.stE (RC N xo)))} {tail* (RC N xo) c}))
+            (past-ˡ φc {sub (READER (LaneRec.stE (RC N xo)))} {tail* (RC N xo) c}))
         where φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c
 
       -- A lane queued under another's lies whole past that other's end.
       under-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ d} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo xo′ → RT N xo′ d end
-                → d ≺ RS N xo × lφ (RC N xo′) d ≺ laneX (RS* N xo)
+                → d ≺ RS N xo × lφ (RC N xo′) d ≺ (RS* N xo)
       under-end N {d = d} {xo} {xo′} (under₁ (mkBehind c y _ _ e ls* e*)) yd = at (end-one N xo′ y yd)
         where
-          at : c ≡ d → d ≺ RS N xo × lφ (RC N xo′) d ≺ laneX (RS* N xo)
+          at : c ≡ d → d ≺ RS N xo × lφ (RC N xo′) d ≺ (RS* N xo)
           at refl = subst (c ≺_) (sym e) (≺-ext c []) , subst (lφ (RC N xo′) c ≺_) (sym e*) (past-ˡ (lφ (RC N xo′) c) {ix 1} {ls*})
       under-end N {d = d} {xo} {xo′} (under⁺ {xo₁ = xo₁} B U) yd =
         let (l , l*) = under-end N U yd ; (m , m*) = behind-past N B in
-        ≺-trans {d} {RS N xo₁} {RS N xo} l m , ≺-trans {lφ (RC N xo′) d} {laneX (RS* N xo₁)} {laneX (RS* N xo)} l* m*
+        ≺-trans {d} {RS N xo₁} {RS N xo} l m , ≺-trans {lφ (RC N xo′) d} {(RS* N xo₁)} {(RS* N xo)} l* m*
 
       -- So its ends lie past that end.
       under-past : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c d} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo xo′ → RT N xo c end → RT N xo′ d end
                  → d ≺ c × lφ (RC N xo′) d ≺ lφ (RC N xo) c
       under-past N {c = c} {d} {xo} {xo′} U yc yd =
         let (l , l*) = under-end N U yd in
-        ≺-trans {d} {RS N xo} {c} l (past₀ N xo yc) , ≺-trans {lφ (RC N xo′) d} {laneX (RS* N xo)} {lφ (RC N xo) c} l* (past-img N xo yc)
+        ≺-trans {d} {RS N xo} {c} l (past₀ N xo yc) , ≺-trans {lφ (RC N xo′) d} {(RS* N xo)} {lφ (RC N xo) c} l* (past-img N xo yc)
 
       -- Two proofs of one value, one image.
       img-same : ∀ N {q a a′ c e} (xo : oM N q (out a)) (xo′ : oM N q (out a′)) → RT N xo c e → RT N xo′ c e → lφ (RC N xo) c ≡ lφ (RC N xo′) c
@@ -168,5 +168,5 @@ module SeatPoints {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
               where
                 F : SFair N xo′ asRow c c*
                 F = subst (SFair N xo′ asRow c) (sym (img-ˡ (RC N xo) c))
-                      (proj₁ (RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ G) [] (sub (readerR (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
+                      (proj₁ (RL′.fair-apart (RC N xo) N ⦃ rc-ok N xo ⦄ G) [] (sub (READER (LaneRec.stE (RC N xo))) ∷ tail* (RC N xo) c)
                         (rt-tab N xo y) tt (end-nl N xo y (past₀ N xo y)) tt)

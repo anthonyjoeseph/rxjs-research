@@ -135,12 +135,12 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           R′ = RC N′ xo′
           RL′ = Out.rel (LaneRec.lane R′)
           z = Rel.φ RL′ N′ k
-          aφ : laneX (RS* N′ xo′) ≼ z
+          aφ : (RS* N′ xo′) ≼ z
           aφ = Rel.after-φ RL′ ⦃ rc-ok N′ xo′ ⦄ (rt-tab N′ xo′ y′) un nl′
           clz : CQ N z
-          clz = clear-≼ z (lφ R′ k) (⊑-≼ (subst (z ⊑_) (sym (lφ-ˡ R′ k)) (⊑-⊕ˡ z (lZs R′ k)))) cl*
+          clz = clear-≼ z (lφ R′ k) (⊑-≼ (subst (z ⊑_) (sym (lφ-ˡ R′ k)) (⊑-⊕ˡ z ([])))) cl*
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) z (≼-trans {RO.φ N′ q} {laneX (RS* N′ xo′)} {z} (val-sub N′ xo′) aφ) clz))
+                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) z (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {z} (val-sub N′ xo′) aφ) clz))
           xo : oM N q (out a)
           xo = proj₁ pr
           ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₁ (refl , un , nl′)) aφ clz
@@ -295,18 +295,18 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           l′ : Pos
           l′ = proj₁ (proj₁ lp′)
           P′ = proj₁ (proj₂ (proj₁ lp′))
-          bnd : laneX (RS* N′ xo′) ≼ l′
+          bnd : (RS* N′ xo′) ≼ l′
           bnd = proj₁ (proj₂ (proj₂ (proj₁ lp′)))
           fm = proj₁ (proj₂ (proj₂ (proj₂ (proj₁ lp′))))
           step : ∀ {x} → l ≡ l′ ⊕ [ x ] → l′ ≼ l
           step e = subst (l′ ≼_) (sym e) (⊑-≼ (⊑-snoc⁺ l′))
-          up≼ : (l ≡ l′ ⊕ [ sub (readerR (LaneRec.stE R′)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) → l′ ≼ l
+          up≼ : (l ≡ l′ ⊕ [ sub (READER (LaneRec.stE R′)) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) → l′ ≼ l
           up≼ (inj₁ e) = step e
           up≼ (inj₂ e) = step e
           cl′ : CQ N l′
           cl′ = clear-≼ l′ l (up≼ fm) cl*
           pr = rel-pull (Out.rel Os) le xo′ tt (nl-ev (RO.corr N′) xo′ (λ ()))
-                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) l′ (≼-trans {RO.φ N′ q} {laneX (RS* N′ xo′)} {l′} (val-sub N′ xo′) bnd) cl′))
+                 (src-cl {z = RO.φ N′ q} (clear-≼ (RO.φ N′ q) l′ (≼-trans {RO.φ N′ q} {(RS* N′ xo′)} {l′} (val-sub N′ xo′) bnd) cl′))
           xo : oM N q (out a)
           xo = proj₁ pr
           ss = seat-settle le xo xo′ y′ ly′ rn′ nc′ (inj₂ (l , lp′ , refl)) bnd cl′

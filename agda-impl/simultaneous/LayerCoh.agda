@@ -91,7 +91,7 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
   open FlatRel n op f s Fs Ff Ffc ρ uρ ρι ρ* uρ* env p p* ad ad* al lk using (Os; Ls; Lc; Rc) public
-  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; core; ρ*c; c₁; ρ*s; sp*)
+  open Flat n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (Pd; core; ρ*h; c₁; ρ*s; sp*)
   open Combs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* using (module CombTab)
 
   frame : Frame
@@ -99,7 +99,7 @@ module Read {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Time
     { atEnd  = λ N k → endAt (Pd op N) k
     ; endImg = λ N → CombTab.aEnd op Os Ls Lc al lk N ⊕ˡ (ix 1 ∷ ix 0 ∷ last ∷ [])
     ; emit   = λ N k z → z ⊕ˡ CombTab.tail op Os Ls Lc al lk N k
-    ; Shown  = λ N l → Σ _ (TR (listC (3 + N) n (core op) (ρ*c N) c₁) l)
+    ; Shown  = λ N l → Σ _ (TR (listC (3 + N) n (core op) (ρ*h N) c₁) l)
     ; Listed = λ N k → Σ (Ev B) λ e → TR (Pd op N) k e
     ; Pinned = λ N k → Σ Pos λ r → TR (Tab n s ρ p N) k (pin r)
     ; Sourced = λ N l → Σ _ (TR (Tab* n (wk ρι) s ρ*s sp* N) l) }

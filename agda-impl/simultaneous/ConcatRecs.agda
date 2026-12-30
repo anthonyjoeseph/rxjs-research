@@ -174,7 +174,7 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     end-same : ∀ {N} {R R′ : LaneRec N} → Canon N R → Canon N R′ → LaneRec.seat R ≡ LaneRec.seat R′ → LaneRec.a R ≡ LaneRec.a R′
              → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ c → endImageAt R N c ≡ endImageAt R′ N c
     end-same {N} C C′ es ea e c =
-      cong₂ (λ z w → (z ⊕ˡ (sub (readerR w) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (φ≡ (canon-same C′ C (sym es) (sym ea) (sym e) N c)) e
+      cong₂ (λ z w → (z ⊕ˡ (sub (READER w) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (φ≡ (canon-same C′ C (sym es) (sym ea) (sym e) N c)) e
 
     -- A queued lane's elaborated subscription, under the waited-on end's
     -- image.
@@ -247,9 +247,9 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- And their subscriptions with their lanes' hidden steps.
     cc-own* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneRec.seat (RCc N xo) ≡ q
-            → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ val* N q ⊕ˡ (ix 1 ∷ ls*)
-    cc-own* N {q} xo e = ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]) , cong laneX (own-stE N xo e)
+            → Σ (List Label) λ ls* → LaneRec.stE (RCc N xo) ≡ val* N q ⊕ˡ (ix 1 ∷ ls*)
+    cc-own* N {q} xo e = ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]) , cong (own-stE N xo e)
 
     cc-behind* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → LaneRec.seat (RCc N xo) ≡ c
-               → RTc N xo′ c end → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
-    cc-behind* N {c = c} xo xo′ e (st , y) = ix 0 ∷ ix 1 ∷ laneXt (lφ (RCc N xo′) c ⊕ [ ix 1 ]) , cong laneX (behind-stE N xo xo′ e st y)
+               → RTc N xo′ c end → Σ (List Label) λ ls* → LaneRec.stE (RCc N xo) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
+    cc-behind* N {c = c} xo xo′ e (st , y) = ix 0 ∷ ix 1 ∷ laneXt (lφ (RCc N xo′) c ⊕ [ ix 1 ]) , cong (behind-stE N xo xo′ e st y)

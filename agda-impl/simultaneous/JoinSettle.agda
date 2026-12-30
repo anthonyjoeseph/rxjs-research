@@ -64,7 +64,7 @@ open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.JoinMerge using (module JoinMerge)
 
-open Elaborate {C = Timeline} ending using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (elab)
 
 ------------------------------------------------------------------------
 -- The first value past a position, among a list's, at or before one given.
@@ -114,7 +114,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       mergeOrd = MergeSeats.MergeSeat.mergeOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J
 
       BdL* : A → Pos → ℕ → Pos → Tag → Set
-      BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
+      BdL* a w = bd n (elab ρι² (f a)) ρ*h uρ*h (dbd Dh) w
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
       BdLM  N q a = bd n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
@@ -148,7 +148,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       st-sv : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → st* N q ≡ val* N q ⊕ [ ix 1 ]
       st-sv N xo = st*-val (proj₁ (MergeHeld.mg-valAt n f s ρ uρ ρι ρ* uρ* env p p* ad ad* N xo))
 
-      val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ laneX (st* N q)
+      val*-⊑-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ⊑ (st* N q)
       val*-⊑-lane N xo = LaneOver.Over.val*-⊑-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk J N xo
 
       -- What holds a lane's boundary lies before it.
@@ -157,7 +157,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
       held-in-l* : ∀ {N q a b r} → oM* N q (out a) → BdLM* N q a b (held r) → r ≺ b
       held-in-l* {N} {q} {a} xo b₀ =
-        Cuts.Bounded.held-in (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
+        Cuts.Bounded.held-in (tree-bounded n (elab ρι² (f a)) ρ*h uρ*h Dh (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*h Dh ad₁ xo)) b₀
 
       private
         module RO = Rel (Out.rel Os)
@@ -221,7 +221,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         -- A shallower cut agrees with a deeper one on the outer up to where it
         -- is clear.
         outer-agree* : ∀ {N N′ z} → N ≤ N′ → CQ N z → AgreeTo z (oM* N) (oM* N′)
-        outer-agree* {N} {N′} {z} le cl = Cuts.Bounded.fwd (tree-bounded n eachS ρ*c uρ*c Dc c₁ ad₁) {N} {z} (λ b₀ → cl (bd*→ N (outerB b₀))) le
+        outer-agree* {N} {N′} {z} le cl = Cuts.Bounded.fwd (tree-bounded n eachS ρ*h uρ*h Dh c₁ ad₁) {N} {z} (λ b₀ → cl (bd*→ N (outerB b₀))) le
 
         -- Cut off by `y`, cut off by all past it.
         off*-≼ : ∀ N {q y z} → Off* N q y → y ≼ z → Off* N q z
@@ -238,7 +238,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         lanes-agree* : ∀ {N N′ z q* a*} → N ≤ N′ → CQ N z → oM* N q* (out a*) → Runs* N q* → ¬ Off* N q* z
                      → AgreeTo z (LM* a* (q* ⊕ [ ix 1 ]) N) (LM* a* (q* ⊕ [ ix 1 ]) N′)
         lanes-agree* {N} {N′} {z} {q*} {a*} le cl x* r nc =
-          Cuts.Bounded.fwd (tree-bounded n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a*) k′ c′)) ρ*c uρ*c Dc (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ x*))
+          Cuts.Bounded.fwd (tree-bounded n (elab ρι² (f a*)) ρ*h uρ*h Dh (q* ⊕ [ ix 1 ]) (admits-row n eachS uρ*h Dh ad₁ x*))
             {N} {z} (lane-cl* cl x* r nc) le
 
         -- The plain side alike.
@@ -256,10 +256,10 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             at (held r) b₁ bz = cl (bd→ N (laneH x rn b₁ (λ c → nc (off-up N c (≺→≼ {r} {z} (≺-≼-≺ {r} {b} {z} (held-in-l x b₁) bz))))))
 
         -- A value's elaborated value lies before its lane's subscription.
-        val*-≼ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ≼ laneX (st* N q)
+        val*-≼ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → val* N q ≼ (st* N q)
         val*-≼ N xo = ⊑-≼ (val*-⊑-lane N xo)
 
-        val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → RO.φ N q ≼ laneX (st* N q)
+        val-sub : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → RO.φ N q ≼ (st* N q)
         val-sub N {q} xo = ⊑-≼ (⊑-trans (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])) (val*-⊑-lane N xo))
 
         -- A deeper cut's value, imaged before the shallower one's hangs, is
@@ -278,10 +278,10 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         -- A VALUE'S LANE AT TWO CUTS, the shallower clear past the lane's
         -- elaborated subscription: seated alike.
         module Seat {N N′ q a z} ⦃ o : OkAt Sp N ⦄ ⦃ o′ : OkAt Sp N′ ⦄ (le : N ≤ N′) (xo′ : oM N′ q (out a))
-                    (bnd : laneX (st* N′ q) ≼ z) (cl : CQ N z) where
+                    (bnd : (st* N′ q) ≼ z) (cl : CQ N z) where
 
           pl : oM N q (out a) × ¬ RO.Late N q × RO.φ N q ≡ RO.φ N′ q × Cuts.Clear oM RO.Bd N q
-          pl = src-pull {z = z} le xo′ (≼-trans {RO.φ N′ q} {laneX (st* N′ q)} {z} (val-sub N′ xo′) bnd) cl
+          pl = src-pull {z = z} le xo′ (≼-trans {RO.φ N′ q} {(st* N′ q)} {z} (val-sub N′ xo′) bnd) cl
 
           xo₀ : oM N q (out a)
           xo₀ = proj₁ pl
@@ -293,7 +293,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           st≡ = trans (st-sv N xo₀) (trans (cong (_⊕ [ ix 1 ]) v≡) (sym (st-sv N′ xo′)))
 
           vz : val* N′ q ≼ z
-          vz = ≼-trans {val* N′ q} {laneX (st* N′ q)} {z} (val*-≼ N′ xo′) bnd
+          vz = ≼-trans {val* N′ q} {(st* N′ q)} {z} (val*-≼ N′ xo′) bnd
 
           -- The deeper record's elaborated boundaries at the shallower cut.
           bdl* : ∀ {b g} → Rel.Bd* (Out.rel (LaneRec.lane (RC N′ xo′))) N b g → BdLM* N (val* N q) a b g
@@ -318,7 +318,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           val≺ N xo x = MergeSeats.PartsOrd.val≺ n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x
 
           LFair : ℕ → Pos → Pos → Pos → Set₁
-          LFair N q = Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX (st* N q)) asRow
+          LFair N q = Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (st* N q) asRow
 
           val-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} (xo : oM N q (out a)) → oM N q′ (out a′) → ¬ q′ ≡ q → LFair N q q′ (val* N q′)
           val-fair N xo x ne = MergeSeats.PartsOrd.val-fair-lane n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk N xo x ne
@@ -354,7 +354,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             l′ : Pos
             l′ = proj₁ (proj₁ lp)
             P′ = proj₁ (proj₂ (proj₁ lp))
-            bnd : laneX (st* N′ q) ≼ l′
+            bnd : (st* N′ q) ≼ l′
             bnd = proj₁ (proj₂ (proj₂ (proj₁ lp)))
             E = proj₂ (proj₂ (proj₂ (proj₂ (proj₁ lp))))
             spin = proj₂ (proj₂ (proj₂ E)) y′
@@ -366,7 +366,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             l′l : l′ ≼ l
             l′l = subst (l′ ≼_) (sym at) (⊑-≼ (⊑-snoc⁺ l′))
 
-            module S₂ = Seat {N} {N′} {q} {a} {l} ⦃ o ⦄ ⦃ o′ ⦄ le xo′ (≼-trans {laneX (st* N′ q)} {l′} {l} bnd l′l) cl
+            module S₂ = Seat {N} {N′} {q} {a} {l} ⦃ o ⦄ ⦃ o′ ⦄ le xo′ (≼-trans {(st* N′ q)} {l′} {l} bnd l′l) cl
             xo = S₂.xo₀
 
             -- The deeper cut's superseding value, the shallower's too.
@@ -413,8 +413,8 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                 lcV : LClear N R′ V
                 lcV {b} {g} y = lane-cl* {N} {V} {val* N q} {a} {b} {g} (clear-≼ V l Vl cl) (each-row xo) (run* N (val* N q)) (unc (≼-refl {V})) (S₂.bdl* y)
 
-                fl : Fair (maps env) ρ N (LaneRec.st R′) (laneX (LaneRec.stE R′)) asRow q₁ V
-                fl = subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (laneX w) asRow q₁ V) S₂.st≡ (val-fair N xo x₁ ne₁)
+                fl : Fair (maps env) ρ N (LaneRec.st R′) (LaneRec.stE R′) asRow q₁ V
+                fl = subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (w) asRow q₁ V) S₂.st≡ (val-fair N xo x₁ ne₁)
 
                 hg : Hung (maps env) N asRow q₁ V
                 hg = hung-row env N (seat-dn [] (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) (seated-at lk N)) (Out.rest Os)
@@ -522,7 +522,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
           -- A VALUE'S LANE AT TWO CUTS, the shallower clear past the lane's
           -- elaborated subscription: seated alike, and running alike.
           module Two {N N′ q a z} ⦃ o : OkAt Sp N ⦄ ⦃ o′ : OkAt Sp N′ ⦄ (le : N ≤ N′) (xo′ : oM N′ q (out a))
-                     (bnd : laneX (st* N′ q) ≼ z) (cl : CQ N z) where
+                     (bnd : (st* N′ q) ≼ z) (cl : CQ N z) where
 
             open Seat {N} {N′} {q} {a} {z} ⦃ o ⦄ ⦃ o′ ⦄ le xo′ bnd cl public
 
@@ -540,7 +540,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
           seat-settle : ∀ {N N′ q a k e z} ⦃ _ : OkAt Sp N ⦄ ⦃ _ : OkAt Sp N′ ⦄ → N ≤ N′ → (xo : oM N q (out a)) (xo′ : oM N′ q (out a))
                       → LM a (q ⊕ [ ix 1 ]) N′ k e → (q ⊕ [ ix 1 ]) ≺ k → Runs N′ q → ¬ Off N′ q k
-                      → ZRow N′ xo′ k e z → laneX (st* N′ q) ≼ z → CQ N z
+                      → ZRow N′ xo′ k e z → (st* N′ q) ≼ z → CQ N z
                       → Runs N q × ¬ Off N q k × LClear N (RC N′ xo′) z × SeatSame (RC N xo) (RC N′ xo′) × Live N xo × OkAt (LaneRec.Sl (RC N′ xo′)) N
           seat-settle {N} {N′} {q} {a} {k} {e} {z} ⦃ o ⦄ ⦃ o′ ⦄ le xo xo′ y′ ly rn′ nc′ zz bnd cl =
             rn , proj₂ (hr zz) , lc , (refl , refl , T₂.st≡) , (λ y → y) , T₂.ok
@@ -555,7 +555,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                   go : ZRow N′ xo′ k e z → ¬ Off* N′ (val* N′ q) z
                   go (inj₁ (eq , un , nl)) c =
                     img-on N′ xo′ rn′ y′ ly un nl nc′
-                      (off*-≼ N′ c (subst (_≼ lφ R′ k) (sym eq) (⊑-≼ (subst (Rel.φ (Out.rel (LaneRec.lane R′)) N′ k ⊑_) (sym (LCo.lφ-ˡ R′ k)) (⊑-⊕ˡ (Rel.φ (Out.rel (LaneRec.lane R′)) N′ k) (LCo.lZs R′ k))))))
+                      (off*-≼ N′ c (subst (_≼ lφ R′ k) (sym eq) (⊑-≼ (subst (Rel.φ (Out.rel (LaneRec.lane R′)) N′ k ⊑_) (sym (LCo.lφ-ˡ R′ k)) (⊑-⊕ˡ (Rel.φ (Out.rel (LaneRec.lane R′)) N′ k) (LCo.[]))))))
                   go (inj₂ (l , lp , refl)) c = put-on N′ xo′ rn′ y′ ly nc′ lp (off*-≼ N′ c (z≼ lp))
                     where
                       z≼ : (lp : lPut R′ k l) → proj₁ (proj₁ lp) ≼ l
@@ -596,7 +596,7 @@ module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             , (refl , refl , T₂.st≡) , (λ y → y) , T₂.ok
             where
               R′ = RC N′ xo′
-              bnd : laneX (st* N′ q) ≼ r*
+              bnd : (st* N′ q) ≼ r*
               bnd = Rel.pin-after* (Out.rel (LaneRec.lane R′)) yr
               module T₂ = Two {N} {N′} {q} {a} {r*} ⦃ o ⦄ ⦃ o′ ⦄ le xo′ bnd cq
               xo = T₂.xo₀
