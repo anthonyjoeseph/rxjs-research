@@ -59,12 +59,12 @@ open import composite.Nested using (mergeMap-assoc)
 open import composite.Pair using (merge-comm)
 open import composite.Buffers using (buffer-joins; bufferCount-finishes; bufferCount-joins; bufferCount-sizes)
 open import composite.Turns using (concatMap-assoc)
+open import composite.Delay using (delay-finishes; delay-shifts)
 open import composite.Laws using
   ( window-merges; partition-merges
-  
   ; diamond-settles; batched-once
   ; merge-bounded; exhaust-bounded; switch-latest; lanes-in-order
-  ; debounce-silence; delay-shifts; delay-finishes; throttle-spaced; throttle-selects
+  ; debounce-silence; throttle-spaced; throttle-selects
   ; expand-finishes; expand-depth; expandOne-breadth; repeat-concats )
 
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle

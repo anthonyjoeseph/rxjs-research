@@ -34,8 +34,8 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### A program subscribed elsewhere
 
-`composite.Chain` and `composite.Onto` settle a sequence of lanes that never hang; what is open is one that may, and lanes that overlap. Settled by few rows of the one from few of the other.
-Members: `repeat-concats`, `delay-finishes`.
+`composite.Chain` and `composite.Onto` settle a sequence of lanes that never hang; what is open is one that may. Settled by few rows of the one from few of the other.
+Members: `repeat-concats`.
 
 #### A source shared by its own readers
 
@@ -54,5 +54,5 @@ Members: `merge-bounded`, `exhaust-bounded`, `switch-latest`, `lanes-in-order`.
 
 #### One source, read through
 
-A source read beside a notifier, behind a timer, or through the batcher. No doubt about any of them.
-Members: `batched-once`, `delay-shifts`.
+A source read through the batcher. No doubt about it.
+Members: `batched-once`.

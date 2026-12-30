@@ -34,7 +34,7 @@ open import simultaneous.Relations using (events; batched; Met; values; Ends; ra
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
 open import composite.Operators using (switchMap; exhaustMap; concatᵒ; repeat; window; halves; diamond;
-  delay; debounceTime; throttleTime; expand; expandOne; announced)
+  debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
 open import composite.Shapes using (Settled; AtMost; Latest; started; Rose; kids; preorder; levelorder)
 
@@ -87,12 +87,6 @@ postulate
     → Σ _ λ q → events s q (out v)
         × ((tick T ≡ tick q + suc d × (∀ {k b} → events s k (out b) → q ≺ k → tick T ≤ tick k))
           ⊎ (Σ _ λ c → events s c end × tick c ≡ tick T × (∀ {k b} → events s k (out b) → k ≼ q)))
-
-  delay-shifts : ∀ {A} d (s : SObs [] A) {rs} → Met (events (delay (wait d) s)) rs
-    → Σ _ λ rs′ → Met (events s) rs′ × timed rs ≡ L.map (λ r → proj₁ r + suc d , proj₂ r) (timed rs′)
-                × (Ends rs → Ends rs′)
-
-  delay-finishes : ∀ {A} d (s : SObs [] A) {vs} → Live s → Finishes s vs → Finishes (delay (wait d) s) vs
 
   throttle-spaced : ∀ {A} d (s : SObs [] A) {rs} → Met (events (throttleTime (wait d) s)) rs
     → Linked (λ x y → proj₁ x + suc d ≤ proj₁ y) (timed rs)
