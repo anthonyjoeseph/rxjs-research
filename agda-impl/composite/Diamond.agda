@@ -32,7 +32,7 @@ open import denotation.Laws.Modulus using (≼-refl; ≺-trans; ≺-irrefl; ≺-
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (InvAt; Lawful; _⊑_; ⊑-≼; ⊕-assoc)
-open import denotation.Laws.Worlds.Leaves using (of-reach)
+open import denotation.Laws.Worlds.Leaves using (of-reach; out-inj)
 open import denotation.Simultaneity using (effect-instant)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; Left)
@@ -225,8 +225,7 @@ module _ {A B : Set} (f : A → B) (s : SObs [] A) where
     iI = inv-⟦⟧ (plain both) ρ good P okP
 
     read-one : ∀ {k x x′} → I k (out x) → I k (out x′) → x ≡ x′
-    read-one x x′ with InvAt.func iI x x′
-    ... | refl = refl
+    read-one x x′ = out-inj (InvAt.func iI x x′)
 
     -- A fold's last step is the row's.
     last-step : ∀ {k st x} → Acc k st → I k (out x) → Σ (Maybe A × Maybe B) λ m → st ≡ latest m x
