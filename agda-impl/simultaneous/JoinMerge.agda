@@ -47,7 +47,6 @@ open import simultaneous.TablePos using (asRow; Ren; Tab*; wk; Order; Twin; twin
 open import simultaneous.PosDown using (down; lvl-sub*)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
-open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-row; dbd; dlist; tab-at; w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; good; fair-to; fair-dn; fair-ext)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out; RestAt; World; at-hot)

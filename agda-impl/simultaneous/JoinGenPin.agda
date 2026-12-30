@@ -31,7 +31,6 @@ open import simultaneous.TableDen using (Aligned; Admits; tab-at)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.PlaceNear using (pin-inj)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
-open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -46,7 +45,7 @@ module JoinGenPin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   module GenPin {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
                 (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
 
     private
       module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))

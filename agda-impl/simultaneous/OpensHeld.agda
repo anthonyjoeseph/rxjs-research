@@ -33,7 +33,7 @@ open import simultaneous.Shut using (r₀)
 open import simultaneous.HeldBase using (carried-vis)
 import Data.List as L
 
-open Elaborate {C = Timeline} ending using (IE; IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A STREAM'S CARRIED ROW, outside the exempt instants, FOLLOWS A BEGIN OF
 -- ITS INSTANT.

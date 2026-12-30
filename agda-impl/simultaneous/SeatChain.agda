@@ -40,8 +40,6 @@ open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; Good; good; there′; back; fair-ext; Seated; abroad) renaming (seat-of to seated-at)
 open import simultaneous.TablePos using (asRow; Ren; _⊕ˡ_; inst-ˡ; twin-ext; ⊑-⊕ˡ)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.LaneCorr using (module LaneCorr)
-open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -62,7 +60,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     module Over (Ps : PlainSeating) where
       open PlainSeating Ps
       open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Ps
-      open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
+
       private
         module SR = RestAt (Out.rest Os)
         module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
@@ -178,13 +176,11 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                   → RS N xo₁ ≺ RS N xo × (RS* N xo₁) ≺ (RS* N xo)
       behind-past N {xo₁ = xo₁} (mkBehind c y ly _ e ls* e*) =
           subst (RS N xo₁ ≺_) (sym e) (≺-trans {RS N xo₁} {c} {c ⊕ [ ix 1 ]} ly (≺-ext c []))
-        , subst ((RS* N xo₁) ≺_) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-            (≼-≺-≺ {(RS* N xo₁)} {φc} {φc ⊕ˡ (rd ∷ tl)} (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt (end-nl N xo₁ y ly))
-              (past-ˡ φc {rd} {tl}))
+        , subst ((RS* N xo₁) ≺_) (sym e*)
+            (≼-≺-≺ {(RS* N xo₁)} {φc} {φc ⊕ˡ (ix 1 ∷ ls*)} (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt (end-nl N xo₁ y ly))
+              (past-ˡ φc {ix 1} {ls*}))
         where
           φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c
-          rd = sub (READER (LaneRec.stE (RC N xo₁)))
-          tl = proj₁ (lzs-sub (RC N xo₁) c) ++ ix 1 ∷ ls*
           past-ˡ : ∀ x {l ls} → x ≺ (x ⊕ˡ (l ∷ ls))
           past-ˡ x {l} {ls} = ≺-≼-≺ {x} {x ⊕ [ l ]} {(x ⊕ [ l ]) ⊕ˡ ls} (≺-ext x []) (⊑-≼ (⊑-⊕ˡ (x ⊕ [ l ]) ls))
 
@@ -228,7 +224,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         inst-step {p} {c₁} {RS N xo₁} {(RS* N xo₁)} {c} {φc} {RS N xo} {(RS* N xo)}
           (proj₁ A′) ly (proj₂ A′) (Rel.after-φ R₁ ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl)
           (trans (cong instantOf e) (inst-⊕ c [ ix 1 ]))
-          (trans (cong instantOf (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*)))) (inst-ˡ φc ((ix 1 ∷ ls*))))
+          (trans (cong instantOf e*) (inst-ˡ φc (ix 1 ∷ ls*)))
           (Corr.home (Rel.corr R₁ N ⦃ rc-ok N xo₁ ⦄) (rt-tab N xo₁ y) tt nl)
           (chain-inst N C)
         where
@@ -288,8 +284,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         apart-clear : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a w w*} (xo : oM N q (out a)) → LGood N xo w w* → Clear N xo w w*
         apart-clear N {w = w} {w*} xo G =
           mkClear ((λ zs zs* x un nl _ → proj₁ FA zs zs* x un nl tt) , (λ zs zs* x pu _ → proj₂ FA zs zs* x pu tt))
-            (λ {c} zs zs* y ly _ → subst (Fair Ψ ρ N w w* asRow ((c ⊕ [ ix 0 ]) ⊕ˡ zs)) (sym (lφ-ext R c (ix 0 ∷ zs*)))
-               (proj₁ FA (ix 0 ∷ zs) ((ix 0 ∷ zs*)) (rt-tab N xo y) tt (end-nl N xo y ly) tt))
+            (λ zs zs* y ly _ → proj₁ FA (ix 0 ∷ zs) (ix 0 ∷ zs*) (rt-tab N xo y) tt (end-nl N xo y ly) tt)
           where
             R = RC N xo
             FA = RL′.fair-apart R N ⦃ rc-ok N xo ⦄ G
@@ -322,7 +317,7 @@ module SeatChain {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A lane's seat's row is imaged in its elaborated subscription's
     -- instant.
     chain-img : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} {xo : oM N q (out a)} → Chain N xo → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)
-    chain-img N {xo = xo} C = trans (go C) (inst-ˡ (RS* N xo) (ix 0 ∷ ix 1 ∷ laneXt (RS* N xo)))
+    chain-img N {xo = xo} C = go C
       where
         at : ∀ {c v ls} → LaneRec.seat (RC N xo) ≡ c → φ′ N (c ⊕ [ ix 0 ]) ≡ v ⊕ [ ix 0 ] → (RS* N xo) ≡ v ⊕ˡ ls
            → instantOf (φ′ N (LaneRec.seat (RC N xo) ⊕ [ ix 0 ])) ≡ instantOf (RS* N xo)

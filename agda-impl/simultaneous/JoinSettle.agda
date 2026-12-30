@@ -41,7 +41,6 @@ open JoinBd using (outerB; laneB; laneH)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.HorizonTree using (bd)
-open import simultaneous.LaneEndSched using (laneX)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)

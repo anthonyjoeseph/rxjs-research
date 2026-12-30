@@ -44,7 +44,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.Position using (root)
 open import simultaneous.SObs using (module Elaborate)
 
-open Elaborate {C = Timeline} ending using (IE; IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- THE LAWS OF A BINDER'S SOURCE where the binder subscribes it.
 module SrcLaws {X} {d : Den (IE X)} {cs} (b : Bound d cs) where

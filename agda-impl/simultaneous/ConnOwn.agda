@@ -33,7 +33,7 @@ open import Data.Unit using (tt)
 import Relation.Nullary as Nl
 
 
-open Elaborate {C = Timeline} ending using (IE; IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A leaving row is visible.
 leaves-vis : ∀ {A} {e : Ev (IE A)} → Leaves e → Visible e

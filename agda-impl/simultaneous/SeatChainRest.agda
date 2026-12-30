@@ -36,8 +36,6 @@ open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World
 open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.LaneCorr using (module LaneCorr)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
@@ -57,7 +55,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
     open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain hiding (RC; rc-ok; RS; RS*)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
+
     open SeatChain.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain
     private
       module SR = RestAt (Out.rest Os)
@@ -105,11 +103,11 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
                → ∀ {qv a} {xo : oM N qv (out a)} → Chain N xo → Lvl q q* (RS N xo) (RS* N xo)
     chain-seen N {q} {q*} al′ ct qp {xo = xo} (own ls* e e*) = subst₂ (Lvl q q*) (sym e) (sym e*) (own-seen N al′ ct qp xo ls*)
     chain-seen N {q} {q*} al′ ct qp (queued {xo₁ = xo₁} (mkBehind c y ly _ e ls* e*) C) =
-      subst₂ (Lvl q q*) (sym e) (sym (trans e* (lφ-ext R c (ix 1 ∷ ls*))))
+      subst₂ (Lvl q q*) (sym e) (sym e*)
         (down (cut (RL′.seen R N ⦃ rc-ok N xo₁ ⦄ al′ L qs) (rt-tab N xo₁ y) tt nl)
           (≺-trans {q} {RS N xo₁} {c} qs ly)
           (≺-≼-≺ {q*} {(RS* N xo₁)} {φc} (proj₁ L qs) (Rel.after-φ (Out.rel (LaneRec.lane R)) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl))
-          (ix 1 ∷ []) ((ix 1 ∷ ls*)))
+          (ix 1 ∷ []) (ix 1 ∷ ls*))
       where
         R = RC N xo₁
         φc = Rel.φ (Out.rel (LaneRec.lane R)) N c

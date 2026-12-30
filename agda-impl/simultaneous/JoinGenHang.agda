@@ -30,7 +30,6 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; sub; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeEach using (out-agree)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; ⊑-snoc⁺; inside-⊑)
 open import denotation.Laws.Modulus using (≼-trans; ≼-≺-≺; ≼-refl; upto)
@@ -64,8 +63,8 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
                  (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put; lZs; lφ-ˡ)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (srcZs; srcAt-ˡ; SrcPut; src-put; outer-put; hand-put)
     open JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (g-each-bd←)
     open JoinGen.GenBase.Pairs.Hangs H using (bd*→; done-src; done-lane)
     open JoinGenPin.GenPin n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J using (PinAt; mkPin; pin-at)
@@ -273,7 +272,7 @@ module JoinGenHang {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
 
       -- No lane's end is placed.
       end-put : ∀ {N q a c l} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → Put′ N c l → ⊥
-      end-put {N} xo y ly pl = subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) (rt-tab N xo y))) (proj₁ (proj₂ (lane-put→ xo y ly pl)))) tt
+      end-put {N} xo y ly pl = subst T (trans (sym (endAt-I (LaneRec.tab (RC N xo)) (rt-tab N xo y))) (proj₁ (proj₂ (proj₂ (lane-put→ xo y ly pl))))) tt
 
       -- A lane's pinned row before its cut is the joiner's.
       left-row : ∀ {N q a k r} (xo : oM N q (out a)) → Runs N q → RT N xo k (pin r) → RS N xo ≺ k → ¬ Off N q r

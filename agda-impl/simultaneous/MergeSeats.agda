@@ -38,7 +38,6 @@ open import simultaneous.TableFair using (LinkedOn; lv-of; Parts; Fair; good; Go
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; rel-twin; rel-pre)
-open import simultaneous.LaneEndSched using (laneXt; laneX)
 
 open Elaborate {C = Timeline} ending using (IE)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
@@ -62,55 +61,54 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                    (J : MergeCorr.Joiners.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
     open Joins J
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lZs; lφ-ˡ)
+
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J using (SeatOrd; module SeatOrd)
     open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergePlain using (SrcClear; mkSrcClear; mkClear; LParts; src-after)
     open Seating mergeSeat using (RT; RT*)
 
-    LS : Pos → List Label
-    LS st = ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ laneXt st
+    LS : List Label
+    LS = ix 1 ∷ ix 0 ∷ ix 1 ∷ []
 
     LFair : ℕ → Pos → Mode → Pos → Pos → Set₁
     LFair N q = Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (st* N q)
 
     -- A value's lane subscribes under its row's image.
-    lx-eq : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q)) ≡ (st* N q)
-    lx-eq N {q} xo = subst (λ z → RO.φ N q ⊕ˡ (sub c₁ ∷ LS z) ≡ z) (sym (st*-val (proj₁ (mg-valAt N xo)))) refl
+    lx-eq : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → RO.φ N q ⊕ˡ (sub c₁ ∷ LS) ≡ (st* N q)
+    lx-eq N {q} xo = sym (st*-val (proj₁ (mg-valAt N xo)))
 
     -- The source's other rows, and its puts, fair to a value's lane.
     below : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → Parts (maps env) ρ (Out.rel Os) N (q ⊕ [ ix 1 ]) (st* N q) (λ k → ¬ k ≡ q)
     below N {q} xo =
       subst (λ z → Parts (maps env) ρ (Out.rel Os) N (q ⊕ [ ix 1 ]) z (λ k → ¬ k ≡ q)) (lx-eq N xo)
-        (RestAt.fair-below (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))
+        (RestAt.fair-below (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) LS)
 
     -- A value's other children, fair to its lane.
     lane-sib : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} → oM N q (out a) → ∀ j → ¬ j ≡ 1 → LFair N q asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])
     lane-sib N {q} xo j nj =
       subst (λ w → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) w asRow (q ⊕ [ ix j ]) (val* N q ⊕ [ ix j ])) (lx-eq N xo)
-        (own-sib (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) j (sub c₁) (ix 1 ∷ ix 0 ∷ ix j ∷ []) (ix 1) [] (sub c₁) (LS (st* N q)) tw)
+        (own-sib (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) j (sub c₁) (ix 1 ∷ ix 0 ∷ ix j ∷ []) (ix 1) [] (sub c₁) LS tw)
       where
         v = val* N q
-        tw : Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q)))
-        tw = subst (Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ])) (trans (cong (sym (st*-val (proj₁ (mg-valAt N xo))))) (sym (lx-eq N xo)))
-               (twin-ext [] [] [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (sib-twin q v nj))
+        tw : Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS))
+        tw = subst (Twin (q ⊕ [ ix j ]) (v ⊕ [ ix j ]) (q ⊕ [ ix 1 ])) refl (sib-twin q v nj)
 
     -- Two lanes' subscriptions, each another part's from the other.
     lane-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
               → Good (maps env) ρ N (q′ ⊕ [ ix 1 ]) (st* N q′) (q ⊕ [ ix 1 ]) (st* N q)
     lane-good N {q} xo xo′ ne = good (seen xo′ xo (λ e → ne (sym e))) (seen xo xo′ ne)
-      (abroad (subst (Seated (maps env) ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo) (RestAt.own-seat (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) (LS (st* N q)))))
+      (abroad (subst (Seated (maps env) ρ N (q ⊕ [ ix 1 ])) (lx-eq N xo) (RestAt.own-seat (Out.rest Os) N xo tt (nl-ev (RO.corr N) xo (λ ())) (ix 1) [] (sub c₁) LS)))
       where
         seen : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → ¬ q′ ≡ q
              → Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (st* N q) asRow (q′ ⊕ [ ix 1 ]) (st* N q′)
         seen {q} {q′ = q′} x x′ n =
           subst (Fair (maps env) ρ N (q ⊕ [ ix 1 ]) (st* N q) asRow (q′ ⊕ [ ix 1 ])) (lx-eq N x′)
-            (proj₁ (below N x) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q′)) x′ tt (nl-ev (RO.corr N) x′ (λ ())) n)
+            (proj₁ (below N x) (ix 1 ∷ []) (sub c₁ ∷ LS) x′ tt (nl-ev (RO.corr N) x′ (λ ())) n)
 
     -- A lane's subscription lies after the merge's, in its instant as
     -- its value's.
     mg-sub-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → p ≺ (q ⊕ [ ix 1 ]) × c₁ ≺ (st* N q)
     mg-sub-after N {q} xo = ≼-≺-≺ {p} {q} {q ⊕ [ ix 1 ]} (RO.after xo) (≺-ext q [])
-                          , subst (c₁ ≺_) (lx-eq N xo) (src-after N xo tt (nl-ev (RO.corr N) xo (λ ())) (sub c₁ ∷ LS (st* N q)))
+                          , subst (c₁ ≺_) (lx-eq N xo) (src-after N xo tt (nl-ev (RO.corr N) xo (λ ())) (sub c₁ ∷ LS))
 
     mg-sub-inst : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a))
                 → (instantOf (q ⊕ [ ix 1 ]) ≡ instantOf p ⇔ instantOf (st* N q) ≡ instantOf c₁)
@@ -118,8 +116,8 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       where
         HS = Corr.home (RO.corr N) xo tt (nl-ev (RO.corr N) xo (λ ()))
         i-S* : instantOf (st* N q) ≡ instantOf (RO.φ N q)
-        i-S* = trans (inst-ˡ (st* N q) (ix 0 ∷ ix 1 ∷ laneXt (st* N q))) (trans (cong instantOf (st*-val (proj₁ (mg-valAt N xo))))
-                 (trans (inst-⊕ (val* N q) [ ix 1 ]) (inst-ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []))))
+        i-S* = trans (cong instantOf (st*-val (proj₁ (mg-valAt N xo))))
+                 (trans (inst-⊕ (val* N q) [ ix 1 ]) (inst-ˡ (RO.φ N q) (sub c₁ ∷ ix 1 ∷ ix 0 ∷ [])))
         to′ : instantOf (q ⊕ [ ix 1 ]) ≡ instantOf p → instantOf (st* N q) ≡ instantOf c₁
         to′ e = trans i-S* (trans (Equivalence.from HS (trans (sym (inst-⊕ q [ ix 1 ])) e)) (sym ic₁))
         from′ : instantOf (st* N q) ≡ instantOf c₁ → instantOf (q ⊕ [ ix 1 ]) ≡ instantOf p
@@ -232,9 +230,8 @@ module MergeSeats {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     row-twin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
              → oM N q₂ (out a₂) → ¬ q₂ ≡ q → Twin k (lφ (RC N xo) k) q₂ (val* N q₂)
     row-twin N {q} {k = k} {q₂ = q₂} xo y un nl xo₂ ne =
-      twin-sym (subst (Twin q₂ (val* N q₂) k) (sym (lφ-ˡ (RC N xo) k)) (twin-ext [] [] [] ([])
-        (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
-           (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) y un nl)))
+      twin-sym (RestAt.twin (Out.rest (LaneRec.lane (RC N xo))) N ⦃ rc-ok N xo ⦄
+           (proj₁ (below N xo) [] (sub c₁ ∷ ix 1 ∷ ix 0 ∷ []) xo₂ tt (nl-ev (RO.corr N) xo₂ (λ ())) ne) y un nl)
 
     row< : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e q₂ a₂} (xo : oM N q (out a)) → LM a (q ⊕ [ ix 1 ]) N k e → Unpinned e → ¬ RL (RC N xo) k
          → oM N q₂ (out a₂) → ¬ q₂ ≡ q → (k ≺ q₂ ⇔ lφ (RC N xo) k ≺ val* N q₂)

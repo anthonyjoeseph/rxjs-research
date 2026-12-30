@@ -37,7 +37,7 @@ open import simultaneous.TableFair using (Hung; Meet; Seated; fair-ord; watch; w
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asPut; asRoot; asRow; hang; Order; Ren; _⊕ˡ_; ord-down; ⊑-⊕ˡ)
 
-open Elaborate {C = Timeline} ending using (IE; IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A creator ordered against a pair, seen from the pair.
 bh-meet : ∀ {z z* u u*} → Order asRoot z z* u u* → Meet asRow u u* z z*
