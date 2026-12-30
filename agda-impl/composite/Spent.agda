@@ -45,7 +45,7 @@ open import composite.Now using (now-of; module Now)
 open import composite.Onto using (lane-row)
 open import composite.Operators using (concatMap)
 open import composite.Pair using (tick-≼; ≺-tick)
-open import composite.Reading using (at-root)
+open import composite.Reading using (⊑-tick; at-root)
 open import composite.Shifted using (Moved; elsewhere; turned; under; module Image)
 open import composite.Transfer using (EvR; forth)
 
@@ -56,9 +56,6 @@ Spent s = Σ (List Pos) λ ks → ∀ {k e} → events s k e → k ∈ ks
 -- A program completed at tick `T` hides nothing at tick `K`.
 Clear : ∀ {A} → SObs [] A → ℕ → ℕ → Set
 Clear s T K = Spent s ⊎ (0 < T × K ≡ T)
-
-⊑-tick : ∀ {w x} → w ⊑ x → tick x ≡ tick w
-⊑-tick {w} (zs , refl) = effect-tick w zs
 
 module Lanes {A B : Set} (f : A → SObs [] B) (xs : List A) where
   open Chain f (of xs)

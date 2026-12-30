@@ -21,8 +21,10 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
+open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_; root)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; _≺_; _≼_; Few; Truncate; Ended; LaneOf;
+open import denotation.Events using (Timeline)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; DenEnv; _≺_; _≼_; Few; Truncate; Ended; LaneOf;
   enter; ⟦_⟧; module Joining; module Merge)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Count using (em)
@@ -32,7 +34,7 @@ open import denotation.Laws.ShowsEv using (sk-⟦⟧)
 open import denotation.Laws.ShowsJoin using (module Flat)
 open import denotation.Laws.Lift using (step-≼)
 open import denotation.Up using (up; up-⊕)
-open import denotation.Laws.Worlds using (InvAt; Ok; Shows; ok-step; ok-in; world-after)
+open import denotation.Laws.Worlds using (InvAt; Ok; Shows; Hots; GoodEnv; ok-step; ok-in; world-after)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
@@ -161,40 +163,41 @@ module _ {A} (s : SObs [] A) where
       run (_ , _ , y₀) = over (reach (plain s) (simulated (plain s)) [] (seen-at (plain s) y₀ tt) tt tt)
 
 ------------------------------------------------------------------------
--- The merge
+-- The merge, in any lawful environment
 
 -- Anything but a value.
 Quiet : ∀ {A : Set} → Ev A → Set
 Quiet (out _) = ⊥
 Quiet _       = ⊤
 
-module Merged {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
+module Joined {Γ : List Set} {A B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
+              {p : Pos} (ok : Ok (Hots ρ) p) where
 
   F : A → Den B
-  F a = ⟦ plain (f a) ⟧ []
+  F a = ⟦ f a ⟧ ρ
 
   o : EmissionSet A
-  o = enter (⟦ plain s ⟧ []) p
+  o = enter (⟦ s ⟧ ρ) p
 
   module J = Merge F o
   open J using (JoinT; Done) public
 
-  io : InvAt (λ _ → ⊥) p o
-  io = inv-⟦⟧ (plain s) [] (λ ()) p ok
+  io : InvAt (Hots ρ) p o
+  io = inv-⟦⟧ s ρ g p ok
 
-  ok-lane : ∀ {q e} → o q e → Ok (λ _ → ⊥) (q ⊕ [ ix 1 ])
+  ok-lane : ∀ {q e} → o q e → Ok (Hots ρ) (q ⊕ [ ix 1 ])
   ok-lane {q} x = ok-step q (ok-in ok (InvAt.world io x) (InvAt.real io x))
 
-  lane-inv : ∀ {q e} → o q e → ∀ a → InvAt (λ _ → ⊥) (q ⊕ [ ix 1 ]) (enter (F a) (q ⊕ [ ix 1 ]))
-  lane-inv x a = inv-⟦⟧ (plain (f a)) [] (λ ()) _ (ok-lane x)
+  lane-inv : ∀ {q e} → o q e → ∀ a → InvAt (Hots ρ) (q ⊕ [ ix 1 ]) (enter (F a) (q ⊕ [ ix 1 ]))
+  lane-inv x a = inv-⟦⟧ (f a) ρ g _ (ok-lane x)
 
   -- A lane's rows are past where it is subscribed.
   past : ∀ {q a k e} → o q (out a) → enter (F a) (q ⊕ [ ix 1 ]) k e → LaneOf F q a k e
   past {a = a} x y = y , world-after (InvAt.world (lane-inv x a) y) (InvAt.real (lane-inv x a) y)
 
   shows : Shows JoinT
-  shows = k-shows λ n → Flat.sk-merge {n = n} (⟦ plain s ⟧ []) F (inv-⟦⟧ (plain s) [] (λ ())) (λ a → inv-⟦⟧ (plain (f a)) [] (λ ())) p ok
-    (sk-⟦⟧ n (plain s) [] (λ ()) p ok) (λ a q okq → sk-⟦⟧ n (plain (f a)) [] (λ ()) q okq)
+  shows = k-shows λ n → Flat.sk-merge {n = n} (⟦ s ⟧ ρ) F (inv-⟦⟧ s ρ g) (λ a → inv-⟦⟧ (f a) ρ g) p ok
+    (sk-⟦⟧ n s ρ g p ok) (λ a q okq → sk-⟦⟧ n (f a) ρ g q okq)
 
   outer-row : ∀ {k e} → o k e → ¬ ¬ Σ Pos λ z → Σ (Ev B) (JoinT z) × Step k z
   outer-row {e = out _} x ¬r = ¬r (_ , (_ , J.val x) , inj₂ refl)
@@ -229,6 +232,9 @@ module Merged {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : 
   end-done (Joining.lane _ _ _ _ ())
   end-done (Joining.run _ ())
   end-done (Joining.rend () _ _)
+
+module Merged {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
+  open Joined {ρ = []} (λ ()) (λ a → plain (f a)) (plain s) ok public
 
   -- The latest of the source's end `e₀` and the lanes' met so far.
   private

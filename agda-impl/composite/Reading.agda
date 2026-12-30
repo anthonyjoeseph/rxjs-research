@@ -17,17 +17,22 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 
 open import denotation.Position using (Pos; tick; root)
+open import denotation.Simultaneity using (effect-tick)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Seen; _≺_; _≼_; enter; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-split; entered-few)
-open import denotation.Laws.Worlds using (InvAt; Ok)
+open import denotation.Laws.Worlds using (InvAt; Ok) renaming (_⊑_ to _⊑ᵖ_)
 open import simultaneous.Layers using (after-≺; pinby-vis)
 open import simultaneous.Relations using (Met; events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Runs using (heard; _⊑_)
 open import composite.Transfer using (forth; back; EvR; out; end; flip; _⁻)
 open import composite.Shifted using (Moved; under; elsewhere)
+
+-- What a row causes at once is at its tick.
+⊑-tick : ∀ {w x} → w ⊑ᵖ x → tick x ≡ tick w
+⊑-tick {w} (zs , refl) = effect-tick w zs
 
 ------------------------------------------------------------------------
 -- What a reader reaches

@@ -212,25 +212,42 @@ module _ {C : Set → Set₁} where
 
   -- Each value waits for its timer or the source's completion, whichever
   -- is first, unless the next value comes before both.
-  debounceTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
-  debounceTime {A = A} t s = connect (notices s) (mergeMap wait (connected (here refl)))
-    where
-      settle : A → Maybe A → List A
-      settle a nothing  = a ∷ []
-      settle a (just _) = []
+  settle : ∀ {A : Set} → A → Maybe A → List A
+  settle a nothing  = a ∷ []
+  settle a (just _) = []
 
-      wait : ∀ {Γ} → Maybe A → Obs C (Maybe A ∷ Γ) A
-      wait nothing  = empty
-      wait (just a) = spread id (take 1 (merge (map (settle a) (connected (here refl))) (map (λ _ → a ∷ []) (cold t))))
+  first-of : ∀ {Γ A} → C ⊤ → A → Obs C (Maybe A ∷ Γ) (List A)
+  first-of t a = merge (map (settle a) (connected (here refl))) (map (λ _ → a ∷ []) (cold t))
+
+  settling : ∀ {Γ A} → C ⊤ → Maybe A → Obs C (Maybe A ∷ Γ) A
+  settling t nothing  = empty
+  settling t (just a) = spread id (take 1 (first-of t a))
+
+  debounceTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
+  debounceTime t s = connect (notices s) (mergeMap (settling t) (connected (here refl)))
 
   -- A value leaves at once and starts the timer; those met while it runs
   -- are dropped.  The source's completion waits for no timer.
+  shut-for : ∀ {Γ A} → C ⊤ → Obs C Γ (Maybe A)
+  shut-for t = spread (λ _ → []) (take 1 (cold t))
+
+  hold : ∀ {Γ A} → C ⊤ → A → Obs C Γ (Maybe A)
+  hold t a = concatᵒ (of (just a ∷ [])) (shut-for t)
+
+  let-through : ∀ {Γ A} → C ⊤ → Obs C (Maybe A ∷ Γ) (Maybe A)
+  let-through t = exhaustMap (hold t) (spread present (connected (here refl)))
+
+  told : ∀ {Γ A} → C ⊤ → Obs C (Maybe A ∷ Γ) (Maybe A)
+  told t = merge (let-through t) (filter isNothing (connected (here refl)))
+
+  until-over : ∀ {Γ A} → C ⊤ → Obs C (Maybe A ∷ Γ) (Maybe A)
+  until-over t = takeWhile false (λ m → not (isNothing m)) (told t)
+
+  throttled : ∀ {Γ A} → C ⊤ → Obs C (Maybe A ∷ Γ) A
+  throttled t = spread present (until-over t)
+
   throttleTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
-  throttleTime {A = A} t s = connect (notices s) (spread present (takeWhile false (λ m → not (isNothing m))
-    (merge (exhaustMap shown (spread present (connected (here refl)))) (filter isNothing (connected (here refl))))))
-    where
-      shown : ∀ {Γ} → A → Obs C Γ (Maybe A)
-      shown a = concatᵒ (of (just a ∷ [])) (spread (λ _ → []) (take 1 (cold t)))
+  throttleTime t s = connect (notices s) (throttled t)
 
   ------------------------------------------------------------------------
   -- Recursion

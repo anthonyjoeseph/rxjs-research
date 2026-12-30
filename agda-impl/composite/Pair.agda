@@ -8,7 +8,7 @@ module composite.Pair where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (_≤_; _<_; z≤n)
@@ -19,18 +19,16 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; subst; subst₂)
 
 open import Tree using (of; merge)
-open import denotation.Position using (Pos; ix; last; _⊕_; root; tick)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; at-out; on-out; at-end; _≺_; _≼_; Few; Ended; LaneOf;
-  enter; ⟦_⟧; module Joining)
+open import denotation.Position using (Pos; root; tick)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_; _≼_; Few; Ended)
 open import denotation.Laws.BoundedInv using (end-uniq)
-open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺→≼; ≼-refl; ≼-or-≻; ≼-trans)
-open import denotation.Laws.Worlds using (Ok)
-open import denotation.Laws.Worlds.Leaves using (of-reach)
+open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-absurd; ≺→≼; ≼-refl; ≼-or-≻; ≼-trans)
 open import denotation.Read using (Visible)
 open import simultaneous.LaneHelp using (tick-≺)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
+open import composite.Sides using (module Sides)
 open import composite.Living using (live-of; live-merged; few-by-tick)
 open import composite.Merged using (module Merged; Covers; reached; val-end)
 open import composite.Reading using (module Total; carries; at-root; module Elsewhere)
@@ -58,44 +56,8 @@ later k l with ≼-or-≻ k l
 -- The two slots
 
 module Slots {A : Set} (s t : SObs [] A) where
-  q₀ q₁ e₀ p₀ p₁ : Pos
-  q₀ = root ⊕ [ ix 0 ]
-  q₁ = root ⊕ [ ix 1 ]
-  e₀ = root ⊕ [ last ]
-  p₀ = q₀ ⊕ [ ix 1 ]
-  p₁ = q₁ ⊕ [ ix 1 ]
-
-  pick : Bool → SObs [] A
-  pick b = if b then s else t
-
-  src : SObs [] Bool
-  src = of (true ∷ false ∷ [])
-
-  open Merged pick src at-root public
-
-  x₀ : o q₀ (out true)
-  x₀ = at-out , of-reach root 0 _ {e = out true}
-
-  x₁ : o q₁ (out false)
-  x₁ = on-out at-out , of-reach root 0 _ {e = out false}
-
-  y₀ : o e₀ end
-  y₀ = on-out (on-out at-end) , of-reach root 0 _ {e = end}
-
-  ok₀ : Ok (λ _ → ⊥) p₀
-  ok₀ = ok-lane x₀
-  ok₁ : Ok (λ _ → ⊥) p₁
-  ok₁ = ok-lane x₁
-
-  S T : Pos → Ev A → Set
-  S = enter (⟦ plain s ⟧ []) p₀
-  T = enter (⟦ plain t ⟧ []) p₁
-
-  -- Each value, and what a value of the source is.
-  split : ∀ {q b} → o q (out b) → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false)
-  split (at-out , _)                 = inj₁ (refl , refl)
-  split (on-out at-out , _)          = inj₂ (refl , refl)
-  split (on-out (on-out ()) , _)
+  open Merged {A = Bool} (λ b → if b then s else t) (of (true ∷ false ∷ [])) at-root using (finished)
+  open Sides {ρ = []} (λ ()) s t at-root public
 
   covers : Covers src {root} ((q₀ , true , x₀) ∷ (q₁ , false , x₁) ∷ [])
   covers x with split x
@@ -104,34 +66,6 @@ module Slots {A : Set} (s t : SObs [] A) where
 
   few : Live s → Live t → ∀ v → Few JoinT v
   few ls lt = few-by-tick pick src at-root (live-merged pick src at-root (live-of _) (λ { {a = true} _ → ls ; {a = false} _ → lt }) _ covers)
-
-  -- A value of the merge is one of a slot's.
-  from-slot : ∀ {k a} → JoinT k (out a) → S k (out a) ⊎ T k (out a)
-  from-slot (Joining.lane x _ (l , _) _ _) with split x
-  ... | inj₁ (refl , refl) = inj₁ l
-  ... | inj₂ (refl , refl) = inj₂ l
-  from-slot (Joining.run () _)
-
-  of-left : ∀ {k a} → S k (out a) → JoinT k (out a)
-  of-left y = J.lane x₀ tt (past x₀ y) (λ ()) tt
-
-  of-right : ∀ {k a} → T k (out a) → JoinT k (out a)
-  of-right y = J.lane x₁ tt (past x₁ y) (λ ()) tt
-
-  -- The merge is done where all three parts are.
-  parts : ∀ {c} → Done c → Ended S c × Ended T c
-  parts {c} ((e , y , le) , h) = part x₀ , part x₁
-    where
-      part : ∀ {q b} → o q (out b) → Ended (enter (⟦ plain (pick b) ⟧ []) (q ⊕ [ ix 1 ])) c
-      part {q} x = let (d , (z , _) , dc) = h x tt (≺-≼-≺ {q} {e} {c} (val-end io x y) le) (λ ()) in d , z , dc
-
-  whole-done : ∀ {c} → e₀ ≼ c → Ended S c → Ended T c → Done c
-  whole-done {c} le (d , y , dc) (d′ , y′ , dc′) = (e₀ , y₀ , le) , λ x _ _ _ → by x
-    where
-      by : ∀ {q b} → o q (out b) → Ended (LaneOf F q b) c
-      by x with split x
-      ... | inj₁ (refl , refl) = d , past x₀ y , dc
-      ... | inj₂ (refl , refl) = d′ , past x₁ y′ , dc′
 
   ends-by : ∀ {d d′ u} → S d end → T d′ end → tick d ≤ u → tick d′ ≤ u → Σ Pos λ k → JoinT k end × tick k ≤ u
   ends-by {d} {d′} {u} y y′ le le′ = close (finished (whole-done {n} en (d , y , ≼-trans {d} {m} {n} dm mn) (d′ , y′ , ≼-trans {d′} {m} {n} dm′ mn)))

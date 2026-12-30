@@ -11,13 +11,11 @@
 -- laws ask that it be `Live`.
 module composite.Laws where
 
-open import Data.Bool using (Bool; T)
+open import Data.Bool using (T)
 open import Data.List using ([]; [_])
 import Data.List as L
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
-open import Data.List.Relation.Binary.Sublist.Propositional using (_⊆_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Relation.Unary.Linked using (Linked)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (suc; _≤_; _+_; _≟_)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
@@ -32,8 +30,8 @@ open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (switchMap; exhaustMap; window; halves; diamond; debounceTime; throttleTime; announced)
-open import composite.Runs using (timed; _≈_; wait)
+open import composite.Operators using (switchMap; exhaustMap; window; diamond; debounceTime; announced)
+open import composite.Runs using (timed; wait)
 open import composite.Shapes using (Settled; AtMost; Latest; started)
 
 ------------------------------------------------------------------------
@@ -43,8 +41,6 @@ postulate
   window-merges : ∀ {A X} (c : SObs [] X) (s : SObs [] A) {rs} → Met (events (window (mergeᶠ nothing) id c s)) rs
     → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (timed rs) (timed rs′)
                 × (Ends rs → Ends rs′ × timed rs ≡ timed rs′)
-
-  partition-merges : ∀ {A} (p : A → Bool) (s : SObs [] A) → halves p s ≈ s
 
 ------------------------------------------------------------------------
 -- Glitch-freedom
@@ -85,9 +81,3 @@ postulate
     → Σ _ λ q → events s q (out v)
         × ((tick T ≡ tick q + suc d × (∀ {k b} → events s k (out b) → q ≺ k → tick T ≤ tick k))
           ⊎ (Σ _ λ c → events s c end × tick c ≡ tick T × (∀ {k b} → events s k (out b) → k ≼ q)))
-
-  throttle-spaced : ∀ {A} d (s : SObs [] A) {rs} → Met (events (throttleTime (wait d) s)) rs
-    → Linked (λ x y → proj₁ x + suc d ≤ proj₁ y) (timed rs)
-
-  throttle-selects : ∀ {A} d (s : SObs [] A) {rs} → Met (events (throttleTime (wait d) s)) rs
-    → Σ _ λ rs′ → Met (events s) rs′ × timed rs ⊆ timed rs′

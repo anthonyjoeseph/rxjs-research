@@ -35,7 +35,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### A source shared by its own readers
 
 What the readers of one `connect` show together, in terms of the source's rows. Settled by reading a hot's rejoined rows back as the source's.
-Members: `window-merges`, `partition-merges`, `diamond-settles`, `debounce-silence`, `throttle-{spaced,selects}`.
+Members: `window-merges`, `diamond-settles`, `debounce-silence`.
 
 #### Lanes counted
 
