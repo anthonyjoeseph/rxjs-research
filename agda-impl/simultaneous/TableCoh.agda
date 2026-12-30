@@ -87,13 +87,12 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- Two environments' lanes, mapping alike however their hots are
   -- recorded and their subscriptions admitted.
   LanesX : X.Lanes → X′.Lanes → Set₁
-  LanesX Ls Ls′ = ∀ b t₁ t₂ t₃ t₄ u (h₄ : HotD (lw* E) t₄) (h₄′ : HotD (lw* E′) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₃′ : HotD (den-cons h₄′) t₃)
-                    (h₂ : HotD (den-cons h₃) t₂) (h₂′ : HotD (den-cons h₃′) t₂) (h₁ : HotD (den-cons h₂) t₁) (h₁′ : HotD (den-cons h₂′) t₁) q q*
+  LanesX Ls Ls′ = ∀ b t₃ t₄ u (h₄ : HotD (lw* E) t₄) (h₄′ : HotD (lw* E′) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₃′ : HotD (den-cons h₄′) t₃) q q*
                     (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
-                    (ad* : Admits (den-cons h₁) q*)
-                    (ad*′ : Admits (den-cons h₁′) q*)
+                    (ad* : Admits (den-cons h₃) q*)
+                    (ad*′ : Admits (den-cons h₃′) q*)
                     {Sp Sp′} (al : Aligned (maps E) ρ Sp q q*) (al′ : Aligned (maps E′) ρ Sp′ q q*) (lk : LinkedOn (maps E) ρ Sp q q*) (lk′ : LinkedOn (maps E′) ρ Sp′ q q*) N y
-                → Same (Out.rel (Ls b t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls′ b t₁ t₂ t₃ t₄ u h₄′ h₃′ h₂′ h₁′ q q* ad′ ad*′ al′ lk′)) N y
+                → Same (Out.rel (Ls b t₃ t₄ u h₄ h₃ q q* ad ad* al lk)) (Out.rel (Ls′ b t₃ t₄ u h₄′ h₃′ q q* ad′ ad*′ al′ lk′)) N y
 
   module On {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
            (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′)
@@ -124,14 +123,10 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
            → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (st)) (al′ : Aligned (maps E′) ρ Sl′ q (st′))
            → (lk : LinkedOn (maps E) ρ Sl q (st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (st′)) → ∀ N y
-           → Same (Out.rel (P.to-lane ad* (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
-                                q (st) ad (P.laneAdm st ad*) al lk)))
-                  (Out.rel (P′.to-lane ad*′ (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
-                                q (st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′))) N y
-    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y = same-trans (P.from-lane ad* _) (same-trans
-     (ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
-          q (st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′ N y)
-     (P′.onto-lane ad*′ _))
+           → Same (Out.rel (Ls b X.sh-tab X.tt-tab X.uρ*h X.ttD X.shD q st ad ad* al lk))
+                  (Out.rel (Ls′ b X′.sh-tab X′.tt-tab X′.uρ*h X′.ttD X′.shD q st′ ad′ ad*′ al′ lk′)) N y
+    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y =
+      ls≡ b X.sh-tab X.tt-tab X.uρ*h X.ttD X′.ttD X.shD X′.shD q st ad ad′ ad* ad*′ {Sl} {Sl′} al al′ lk lk′ N y
 
     -- A value's two lanes.
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)
