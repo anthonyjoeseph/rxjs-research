@@ -11,6 +11,7 @@
 -- (`body-first`), so it lies between the connect and the row.
 module simultaneous.ReaderCorr where
 
+open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (_∷_; [_])
@@ -29,15 +30,14 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _�
 open import denotation.Events using (Timeline; ending)
 open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (module InvAt; world-after⁼)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
 open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.Attribution using (Shown; One)
-open import simultaneous.ElabRead using (Mute; module ElabRead)
-open import simultaneous.HeldSrc using (between-inst)
+open import simultaneous.ElabRead using (module ElabRead)
 open import simultaneous.HotOff using (gone; laned)
 open import simultaneous.HotReader using (headOr; false≢true; module ReaderTab)
 open import simultaneous.HotRows using (hot-ex)
@@ -46,12 +46,12 @@ open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.ReaderSeat using (module ReaderSeat)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (ext; module Elaborate)
-open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
+open import simultaneous.TableCorr using (OkAt; Corr; Muted; module Rel)
 open import simultaneous.TableDen using (Admits; Aligned; admits-ix; inside-at; tab-at)
 open import simultaneous.TableEnv using (EnvR; Heard; lw; lw*; maps; rel-pre)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableFlat using (module TabRows)
-open import simultaneous.TableHot using (reader*; module ConnEnv)
+open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (M; Rows; TR; ends; m-ee; m-ss)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TablePos using (Lvl; Ren; cut; cut-put; inst-ˡ; ord-ext; ψ)
@@ -59,6 +59,12 @@ open import simultaneous.TableRows using (RjRow; unpin)
 
 open Elaborate {C = Timeline} ending using (IE)
 open TabRows using (endAt; endAt-I; endAt-E; endsOf)
+
+-- A row between two of one instant is of it.
+between-inst : ∀ {y q z} → y ≺ q → q ≼ z → instantOf z ≡ instantOf y → instantOf y ≡ instantOf q
+between-inst {y} {q} {z} yq qz zy with instantOf y ≟ⁱ instantOf q
+... | yes e = e
+... | no ne = ⊥-elim (qz (instant-≺ z q (subst (_≺ⁱ instantOf q) (sym zy) (≺-instant y q yq ne))))
 
 module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -129,12 +135,12 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         go true  eq = ⊥-elim (ne (Gen.rd-func ad ad* x (endAt-E (P N) eq)))
 
     -- a row that is no end, on its hot row's image
-    φ-at : ∀ {h} → endAt (P N) (h ⊕ [ sub q ]) ≡ false → φᵣ N (h ⊕ [ sub q ]) ≡ imgAt N (φ₀ h)
-    φ-at {h} ef = trans (cong (λ b → if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (φ₀ (up (h ⊕ [ sub q ])))) ef) (cong (λ z → imgAt N (φ₀ z)) (up-sub h))
+    φ-at : ∀ {h} → endAt (P N) (h ⊕ [ sub q ]) ≡ false → φᵣ N (h ⊕ [ sub q ]) ≡ φ₀ h ⊕ [ sub q* ]
+    φ-at {h} ef = trans (cong (λ b → if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else φ₀ (up (h ⊕ [ sub q ])) ⊕ [ sub q* ]) ef) (cong (λ z → φ₀ z ⊕ [ sub q* ]) (up-sub h))
 
     -- an end, on the elaborated reader's
     φ-end : ∀ {k} → TR (P N) k end → φᵣ N k ≡ headOr (q* ⊕ [ last ]) (endsOf (Q N))
-    φ-end {k} x = cong (λ b → if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else imgAt N (φ₀ (up k))) (endAt-I (P N) x)
+    φ-end {k} x = cong (λ b → if b then headOr (q* ⊕ [ last ]) (endsOf (Q N)) else φ₀ (up k) ⊕ [ sub q* ]) (endAt-I (P N) x)
 
     end-img : ∀ {k} → TR (P N) k end → TR (Q N) (φᵣ N k) end
     end-img x = subst (λ z → TR (Q N) z end) (sym (φ-end x)) (E.rd-ends* x)
@@ -161,7 +167,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
     ...   | inj₂ refl = λ lt → ≺-irrefl {φ₀ h} lt
 
     -- A placement too.
-    put-le : ∀ {h e l} → H h e → Mute e → Rel.Put R₀ N h l → ∀ {c} → TR (S* N) c end → l ≼ c
+    put-le : ∀ {h e l} → H h e → Muted e → Rel.Put R₀ N h l → ∀ {c} → TR (S* N) c end → l ≼ c
     put-le {h} {e} {l} m mu pu yc with S.shown← yc tt
     ... | kc , e₁ , refl , xc , unc , nlc , mc = by mu
       where
@@ -171,27 +177,27 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         lt refl ne with ≼-split {h} {kc} (hot-le m xe)
         ... | inj₁ h≺   = h≺
         ... | inj₂ refl = ⊥-elim (ne (Rel.func R₀ (src-row N m) xe))
-        by : Mute e → l ≼ φ₀ kc
+        by : Muted e → l ≼ φ₀ kc
         by (inj₁ refl)       = S.put-before (src-row N m) pu xe tt (λ L → nlc L) (lt refl (λ ()))
         by (inj₂ (_ , refl)) = S.pin-before (src-row N m) pu xe tt (λ L → nlc L) (lt refl (λ ()))
 
     -- A row of the hot not late, no end, is read at its image.
-    val-img : ∀ {h e} → TR (S N) h e → Unpinned e → ¬ Late₀ h → ¬ e ≡ end → q ≺ h → Σ (Ev (IE A)) λ e′ → TR (Q N) (imgAt N (φ₀ h)) e′ × M e e′
+    val-img : ∀ {h e} → TR (S N) h e → Unpinned e → ¬ Late₀ h → ¬ e ≡ end → q ≺ h → Σ (Ev (IE A)) λ e′ → TR (Q N) (φ₀ h ⊕ [ sub q* ]) e′ × M e e′
     val-img {h} {e} x un nl ne qh with S.row→ x un
     ... | inj₂ (_ , lt , _)       = ⊥-elim (nl lt)
     ... | inj₁ ((e′ , y , mm) , _) = go (E.at-image y (λ { refl → ne (ends un mm) }) (img-le x un nl) q*l)
       where
-        q*l : q* ≺ (φ₀ h ⊕ [ sub (reader* p*) ])
-        q*l = subst (q* ≺_) (ψ-val Rs N x ne) (proj₁ (lvl (hot-in x un) un nl) qh)
+        q*l : q* ≺ φ₀ h
+        q*l = proj₁ (lvl (hot-in x un) un nl) qh
 
-        still : ∀ e₀ → Unpinned e₀ → ¬ e₀ ≡ end → M e₀ e′ → Mute e′ → M e₀ skip
+        still : ∀ e₀ → Unpinned e₀ → ¬ e₀ ≡ end → M e₀ e′ → Muted e′ → M e₀ skip
         still skip    _ _  _ _ = m-ss {A}
         still end     _ n₀ _ _ = ⊥-elim (n₀ refl)
         still (out _) _ _ m₀ mu with proj₁ m₀ tt
         still (out _) _ _ m₀ (inj₁ ())       | _ , refl , _
         still (out _) _ _ m₀ (inj₂ (_ , ())) | _ , refl , _
 
-        go : _ → Σ (Ev (IE A)) λ e″ → TR (Q N) (imgAt N (φ₀ h)) e″ × M e e″
+        go : _ → Σ (Ev (IE A)) λ e″ → TR (Q N) (φ₀ h ⊕ [ sub q* ]) e″ × M e e″
         go (inj₁ (_ , refl , z)) = _ , z , mm
         go (inj₂ (mu , z))       = skip , z , still e un ne mm mu
 
@@ -242,21 +248,22 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         mid (inj₂ refl) = eq
 
     -- A hot row placed by its source is placed for the reader.
-    put-on : ∀ {h e l e′} → H h e → Mute e → q ≺ h → (∀ {e₁} → TR (S N) h e₁ → Unpinned e₁ → Late₀ h) → TR (S* N) l e′ → Rel.Put R₀ N h l
+    put-on : ∀ {h e l e′} → H h e → Muted e → q ≺ h → (∀ {e₁} → TR (S N) h e₁ → Unpinned e₁ → Late₀ h) → TR (S* N) l e′ → Muted e′ → Rel.Put R₀ N h l
            → ∀ {e₁} → TR (P N) (h ⊕ [ sub q ]) e₁ → ¬ e₁ ≡ end → S.Homed h → PutOn (h ⊕ [ sub q ])
-    put-on {h} {l = l} {e′} m mu qh hid y pu r ne hm =
-      let (e″ , z) = E.at-put y (put-le m mu pu) (proj₁ (cut-put (al (here refl) N) m (l , (pu , _ , y) , (λ x un → hid x un) , refl)) qh)
-      in (putAt N l , e″ , z , (_ , r) , l , subst (λ z₀ → Rel.Put R₀ N z₀ l) (sym (up-sub h)) pu , (_ , y) , refl , end-off r ne
+    put-on {h} {l = l} m mu qh hid y mu* pu r ne hm =
+      let z = E.at-put y mu* (put-le m mu pu) (proj₁ (cut-put (al (here refl) N) m ((pu , _ , y) , (λ x un → hid x un))) qh)
+      in (l ⊕ [ sub q* ] , skip , z , (_ , r) , l , subst (λ z₀ → Rel.Put R₀ N z₀ l) (sym (up-sub h)) pu , (_ , y , mu*) , refl , end-off r ne
           , λ x un → subst Late₀ (sym (up-sub h)) (hid (subst (λ z₀ → TR (S N) z₀ _) (up-sub h) x) un)) , homed (src-row N m) qh hm
 
     -- A late hot row, and a pin.
     late-on : ∀ {h e} → H h e → q ≺ h → Late₀ h → TR (P N) (h ⊕ [ sub q ]) (unpin e) → e ≡ skip × PutOn (h ⊕ [ sub q ])
     late-on m qh lt r with S.late-put lt (src-row N m)
-    ... | refl , ((l , e′ , y , pu) , hm) = refl , put-on m (inj₁ refl) qh (λ _ _ → lt) y pu r (λ ()) hm
+    ... | refl , ((_ , _ , _ , pu) , hm) =
+      let (_ , y , mu) = S.put-mute (src-row N m) pu in refl , put-on m (inj₁ refl) qh (λ _ _ → lt) y mu pu r (λ ()) hm
 
     pin-on : ∀ {h r} → H h (pin r) → q ≺ h → TR (P N) (h ⊕ [ sub q ]) skip → PutOn (h ⊕ [ sub q ])
     pin-on m qh r with S.pin→ (src-row N m)
-    ... | (l , p′ , y , pu , _) , hm = put-on m (inj₂ (_ , refl)) qh (λ x un → ⊥-elim (subst Unpinned (Rel.func R₀ x (src-row N m)) un)) y pu r (λ ()) hm
+    ... | (l , p′ , y , pu , _) , hm = put-on m (inj₂ (_ , refl)) qh (λ x un → ⊥-elim (subst Unpinned (Rel.func R₀ x (src-row N m)) un)) y (inj₂ (_ , refl)) pu r (λ ()) hm
 
     ----------------------------------------------------------------------
     -- The fields
@@ -293,7 +300,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
     ... | inj₁ (l₀ , x , y₀ , lt , refl , refl) with S.shown← y₀ sh
     ...   | (h , e , refl , xh , un , nl , mm) =
       let ne = λ ee → out-end mm ee
-          qh = proj₁ (proj₂ (lvl (hot-in xh un) un nl)) (subst (q* ≺_) (sym (ψ-val Rs N xh ne)) lt)
+          qh = proj₁ (proj₂ (lvl (hot-in xh un) un nl)) lt
           r  = read (hot-in xh un) un qh
       in h ⊕ [ sub q ] , e , sym (φ-at (end-off r ne)) , r , un , nl-read xh un nl , mm
       where
@@ -327,9 +334,26 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
           l = trans (cong instantOf eq) (inst-ˡ (ψ (srcMap Rs N) h) (sub q* ∷ ws))
       in mk⇔ (λ e → trans (inst-⊕ h [ sub q ]) (Equivalence.from i (trans (sym l) e))) (λ e → trans l (Equivalence.to i (trans (sym (inst-⊕ h [ sub q ])) e)))
 
+    -- A placed row is on a mute one, read as a skip.
+    put-mute : ∀ {k l} → TR (P N) k skip → Putᵣ N k l → Σ (Ev (IE A)) λ e* → TR (Q N) l e* × Muted e*
+    put-mute x (_ , l₀ , pu , (_ , y , mu*) , refl , ef , hid) = skip , go (rd-row x) , inj₁ refl
+      where
+        go : RjRow q (hotOf (σ N)) _ skip → TR (Q N) (l₀ ⊕ [ sub q* ]) skip
+        go (inj₂ (_ , _ , _ , _ , ()))
+        go (inj₁ (h , e₀ , m , qh , refl , ee)) =
+          E.at-put y mu* (put-le m (muted e₀ ee) pu₀) (proj₁ (cut-put (al (here refl) N) m ((pu₀ , _ , y) , hid₀)) qh)
+          where
+            pu₀ : Rel.Put R₀ N h l₀
+            pu₀ = subst (λ z → Rel.Put R₀ N z l₀) (up-sub h) pu
+            hid₀ : ∀ {e₁} → TR (S N) h e₁ → Unpinned e₁ → Late₀ h
+            hid₀ x₁ un = subst Late₀ (up-sub h) (hid (subst (λ z → TR (S N) z _) (sym (up-sub h)) x₁) un)
+            muted : ∀ e₁ → skip ≡ unpin e₁ → Muted e₁
+            muted skip    _ = inj₁ refl
+            muted (pin r) _ = inj₂ (r , refl)
+
     rd-corr : Corr q q* (φᵣ N) (Putᵣ N) (Lateᵣ N) (Heard (ext ρι) ρ*′ N) (TR (P N)) (TR (Q N))
     rd-corr = record
-      { row→ = row→ ; late-put = late-put ; pin→ = λ x → ⊥-elim (rd-no-pin x)
+      { row→ = row→ ; late-put = late-put ; pin→ = λ x → ⊥-elim (rd-no-pin x) ; put-mute = put-mute
       ; put-before = λ {k} {l} {k′} x pl x′ un nl lt → ≺→≼ {l} {φᵣ N k′} (Equivalence.to (proj₁ (C.put-pair x pl (_ , x′ , un , nl))) lt)
       ; pin-before = λ x → ⊥-elim (rd-no-pin x) ; shown← = shown←
       ; place = λ {m} y _ → place {m} (E.q-inst y) ; mono = mono ; inst = inst ; home = home }

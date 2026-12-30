@@ -29,32 +29,24 @@ open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_; _≟
 open import denotation.EmissionSet using (EmissionSet; Unpinned; out; skip; pin; _≺_)
 import denotation.EmissionSet as ES
 open import denotation.Events using (Timeline; <ᵖ-part)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; inW; module InvAt)
-open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-irrefl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; inW; module InvAt)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-irrefl)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Corr; module Rel)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.PosDown using (Aside; as-ext; lane-dn; lane-or-over; before-lane; ext⇔; bh-btw)
+open import simultaneous.PosDown using (Aside; lane-dn; lane-or-over; before-lane; bh-btw)
 open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (Ren; ψ; hang; Tab; Tab*; after-ok; Linked; linked-r*; inst-ˡ; ⊕ˡ-++; ⊕ˡ-⊕; Mode; asRow;
-  asRead; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; lane-inj; ord-down; linked-l; linked-r)
+open import simultaneous.TablePos using (Ren; ψ; hang; Tab; Tab*; after-ok; Linked; inst-ˡ; ⊕ˡ-⊕; Mode; asRow; asRead; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; lane-inj; ord-down; linked-l; linked-r)
 open import simultaneous.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
-open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn; fair-to; fair-ord;
-  fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots; fair-link; Cue;
-  Reads; hots; lanes; over; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond;
-  watch; wcut; Watches; EnvCut; Hid; Prior; puts; Abroad; mkAbroad; abroad; hangs; makers;
-  readers)
+open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn; fair-to; fair-ord; fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots; fair-link; Cue; Reads; hots; lanes; over; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; EnvCut; Hid; Prior; puts; Abroad; mkAbroad; abroad; hangs; makers; readers)
 open import simultaneous.TableEnv using (Rest; RestAt; Out; own-lane; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
 open import simultaneous.Hung using (hang-lead)
-open import simultaneous.RowOut using (hot-gap)
+open import simultaneous.RowOut using (row-gap)
 open import simultaneous.HorizonCorr using (Own; Btw)
-open import simultaneous.TableFlat using (module TabRows)
-open import simultaneous.TableHot using (annZs; endZs; reader*; SeenBelow; SrcHang; module ConnEnv)
+open import simultaneous.TableHot using (SeenBelow; SrcHang; module ConnEnv)
 open import simultaneous.SibFair using (sib-fair; sib-apart)
-
-open TabRows using (endAt)
 
 -- An order holds the second pair over the first in no case.
 ord-over : ∀ b {u u* y y*} → Order b u u* y y* → ¬ y ⊑ u
@@ -80,42 +72,32 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   A0  = p ⊕ [ ix 0 ]
   A0* = p* ⊕ [ ix 0 ]
   A1  = p ⊕ [ ix 1 ]
-  A1* = p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]
+  A1* = p* ⊕ [ ix 1 ]
 
-  -- A live row of the source's hot, its image there, and the labels from
-  -- the source's own image to it.
+  -- A live row of the source's hot, and its image there.
   LiveS : ℕ → Pos → Set
   LiveS N j = Live (Ψ′ Rs) ρ′ N (here refl) j
 
-  zs : ℕ → Pos → L.List Label
-  zs N = annZs (Tab n s ρ (p ⊕ [ ix 1 ]) N) p*
-
-  -- What a source row's image is annotated with past its reader.
-  ez : ℕ → Pos → L.List Label
-  ez N j = endZs (endAt (Tab n s ρ (p ⊕ [ ix 1 ]) N) j)
-
   ψσ : ℕ → Pos → Pos
-  ψσ N j = Rel.φ (Out.rel Rs) N j ⊕ˡ zs N j
+  ψσ N j = Rel.φ (Out.rel Rs) N j
 
   -- FAIR TO THE SOURCE, ORDERED AGAINST EACH OF ITS ROWS' LANES.
   twin-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u* j} → Fair (maps env) ρ N A1 A1* b u u* → LiveS N j
            → ∀ x x* → Order b u u* (j ⊕ [ sub x ]) (ψσ N j ⊕ [ sub x* ])
   twin-src N {b} {u} {u*} {j} F (e , r , un , nl) x x* =
     ord-down {b} {u} {u*} {j} {ψσ N j} [ sub x ] [ sub x* ]
-      (ord-down {b} {u} {u*} {j} {Rel.φ (Out.rel Rs) N j} [] (zs N j) (RestAt.twin (Out.rest Rs) N F (src-row N r) un nl))
+      (RestAt.twin (Out.rest Rs) N F (src-row N r) un nl)
 
   -- Against each source row put and carrying no image, as the source's
   -- record orders its puts.
   src-aside : ∀ N ⦃ _ : OkAt Sp N ⦄ {u u* h m} → Fair (maps env) ρ N A1 A1* asRow u u* → Hid (hotOf (σ N)) (srcMap Rs N) h m → Aside h m u u*
-  src-aside N {u} {u*} {h} F ((_ , r) , _ , (l , (pl , _) , _ , refl)) =
-    as-ext {h} {l} {u} {u*} [] (annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l) [] [] (RestAt.put-ahead (Out.rest Rs) N F (src-row N r) pl)
+  src-aside N F ((_ , r) , _ , ((pl , _) , _)) = RestAt.put-ahead (Out.rest Rs) N F (src-row N r) pl
 
   -- And against each live one's image.
   own-aside : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e h m} → TR (Tab n s ρ A1 N) j e → Unpinned e → ¬ Rel.Late (Out.rel Rs) N j → Hid (hotOf (σ N)) (srcMap Rs N) h m
             → Aside h m j (Rel.φ (Out.rel Rs) N j)
-  own-aside N {j} {h = h} x un nl ((_ , r) , _ , (l , (pl , _) , hid , refl)) =
-    as-ext {h} {l} {j} {Rel.φ (Out.rel Rs) N j} [] (annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l) [] []
-      (RestAt.put-twin (Out.rest Rs) N (src-row N r) (λ (_ , r′ , un′ , nl′) → nl′ (hid r′ un′)) pl x un nl)
+  own-aside N x un nl ((_ , r) , _ , ((pl , _) , hid)) =
+    RestAt.put-twin (Out.rest Rs) N (src-row N r) (λ (_ , r′ , un′ , nl′) → nl′ (hid r′ un′)) pl x un nl
 
   -- A READER, OR WHAT MADE A ROW, ANOTHER PART'S FROM EVERY LANE of the
   -- source's hot.
@@ -190,7 +172,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
 
   -- Seen from the connect, so from its source, and from its body.
   to-src : ∀ {N b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (maps env) ρ N A1 A1* b u u*
-  to-src = fair-dn (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ [])
+  to-src = fair-dn (ix 1 ∷ []) (ix 1 ∷ [])
 
   fair-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {b u u*} → Fair (maps env) ρ N p p* b u u* → Fair (Ψ′ Rs) ρ′ N A0 A0* b u u*
   fair-up N F = up N (to-src F) (fair-dn (ix 0 ∷ []) (ix 0 ∷ []) F)
@@ -198,23 +180,23 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   -- THE CONNECT'S OTHER SUBSCRIPTIONS, seen from its source; the source
   -- seen from its body.
   ct-sib-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {i} → ¬ i ≡ 1 → Fair (maps env) ρ N A1 A1* asRow (p ⊕ [ ix i ]) (p* ⊕ [ ix i ])
-  ct-sib-fair N {i} ne = sib-fair (proj₁ (lk N)) (seat-of lk N) {1} {i} (λ e → ne (sym′ e)) [] [ ix 1 ]
+  ct-sib-fair N {i} ne = sib-fair (proj₁ (lk N)) (seat-of lk N) {1} {i} (λ e → ne (sym′ e)) [] []
     where
       sym′ : ∀ {i j : ℕ} → i ≡ j → j ≡ i
       sym′ refl = refl
 
   ct-body-src-good : ∀ N ⦃ _ : OkAt Sp N ⦄ → Good (maps env) ρ N A1 A1* A0 A0*
   ct-body-src-good N = good (ct-sib-fair N (λ ()))
-    (fair-ext [] [ ix 1 ] (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {1} (λ ()) [] []))
+    (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {1} (λ ()) [] [])
     (abroad (seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N)))
 
   -- Another part from the connect is one from its source and its body.
   src-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → Good (maps env) ρ N A1 A1* w w*
-  src-good N G = good (to-src (there′ G)) (fair-ext (ix 1 ∷ []) (ix 1 ∷ ix 1 ∷ []) (back G)) (beyond G)
+  src-good N G = good (to-src (there′ G)) (fair-ext [ ix 1 ] [ ix 1 ] (back G)) (beyond G)
 
   -- The source seated, as the connect is.
   src-seat : ∀ N ⦃ _ : OkAt Sp N ⦄ → Seated (maps env) ρ N A1 A1*
-  src-seat N = seat-dn [ ix 1 ] (ix 1 ∷ ix 1 ∷ []) (seat-of lk N)
+  src-seat N = seat-dn [ ix 1 ] [ ix 1 ] (seat-of lk N)
 
   -- A SOURCE BOUNDARY'S PAIR, seen as a creator from every live row's
   -- lanes.
@@ -225,8 +207,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
     (λ e e* → mkSeen λ lj y y* → fair-root (bel lj y y*) e e*)
     where
       bel : ∀ {j} → LiveS N j → ∀ y y* → Fair (maps env) ρ N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ]) asRoot z z*
-      bel {j} (e , r , un , nl) y y* = subst (λ f → Fair (maps env) ρ N (j ⊕ [ sub y ]) f asRoot z z*) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j) (zs N j) [ sub y* ])
-        (bl (e , src-row N r , un , nl) (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ]))
+      bel (e , r , un , nl) y y* = bl (e , src-row N r , un , nl) (sub y) [] (sub y*) []
 
   ----------------------------------------------------------------------
   -- The source's own rows, seen from the body
@@ -300,8 +281,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   -- SEEN FROM EVERY LANE OF THE SOURCE'S HOT: a live row's maker and a
   -- put's, and the readers of the lanes each lies in.
   lane-view : ∀ N ⦃ _ : OkAt Sp N ⦄ {j} → LiveS N j → ∀ y y* → SrcView N (j ⊕ [ sub y ]) (ψσ N j ⊕ [ sub y* ])
-  lane-view N {j} (_ , r , un , nl) y y* = subst (SrcView N (j ⊕ [ sub y ])) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N j) (zs N j) [ sub y* ])
-    (under-view N (src-row N r) un nl (sub y) [] (sub (reader* p*)) (ez N j L.++ [ sub y* ]))
+  lane-view N (_ , r , un , nl) y y* = under-view N (src-row N r) un nl (sub y) [] (sub y*) []
 
   row-made : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e r r*} → srcT N j e → Unpinned e → ¬ Rel.Late (Out.rel Rs) N j
            → MadeS N j r (Rel.φ (Out.rel Rs) N j) r* → Seen N asRoot r r*
@@ -325,16 +305,15 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   src-mk : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → SrcView N w w* → ∀ {j m} → Cue (Ψ′ Rs) ρ′ N (here refl) j m
          → ∀ {t c r r*} → instantOf j ≡ cascade t r c → instantOf m ≡ cascade t r* c → Fair (Ψ′ Rs) ρ′ N w w* asRoot r r*
   src-mk N V {j} (inj₁ ((_ , r , un , nl) , refl)) {t} {c} e e* =
-    let mk = t , c , e , trans (sym (inst-ˡ (Rel.φ (Out.rel Rs) N j) (zs N j))) e*
+    let mk = t , c , e , e*
     in made-up N (λ ()) (SrcView.row-mk V (src-row N r) un nl mk) (row-made N (src-row N r) un nl mk)
-  src-mk N V {j} (inj₂ ((_ , r) , (l , (pl , _) , _ , refl))) {t} {c} e e* =
-    let mk = t , c , e , trans (sym (inst-ˡ l (annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l))) e*
+  src-mk N V {j} (inj₂ ((_ , r) , ((pl , _) , _))) {t} {c} e e* =
+    let mk = t , c , e , e*
     in made-up N (λ ()) (SrcView.put-mk V (src-row N r) pl mk) (put-made N (src-row N r) pl mk)
 
   src-linked : ∀ N ⦃ _ : OkAt Sp N ⦄ {j m} → Cue (Ψ′ Rs) ρ′ N (here refl) j m → Linked j m
-  src-linked N {j} (inj₁ ((_ , r , un , nl) , refl)) = linked-r* (RestAt.linked RS N (src-row N r) un nl) (zs N j)
-  src-linked N (inj₂ ((_ , r) , (l , (pl , _) , _ , refl))) =
-    linked-r* (fair-link (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] (src-row N r) pl _)) (annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l)
+  src-linked N {j} (inj₁ ((_ , r , un , nl) , refl)) = RestAt.linked RS N (src-row N r) un nl
+  src-linked N (inj₂ ((_ , r) , ((pl , _) , _))) = fair-link (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] (src-row N r) pl _)
 
   -- No source row lies in another's lane; in an old hot's, whatever sees
   -- the source's rows sees its reader.
@@ -342,13 +321,12 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   src-lanes N V {j} c (here refl) {h} {v} {ys} (_ , r , _) eq _ =
     ⊥-elim (Rel.flat (Out.rel Rs) (src-row N r) (subst (λ z → srcT N z (proj₁ cr)) (trans eq (⊕ˡ-⊕ h (sub v ∷ ys))) (src-row N (proj₂ cr)))) where cr = cue-row {Ψ = Ψ′ Rs} {ρ = ρ′} {N} {here refl} c
   src-lanes N V {j} (inj₁ ((_ , r , un , nl) , refl)) (there i) {h} {v} {ys} {v*} {ys*} lv eq eq* =
-    made-up N (λ ()) (SrcView.row-rd V (zs N j) (src-row N r) un nl i {h} {v} {ys} {v*} {ys*} lv eq eq*)
-      (row-read N (zs N j) (src-row N r) un nl i {h} {v} {ys} {v*} {ys*} lv eq eq*)
-  src-lanes N V {j} (inj₂ ((_ , r) , (l , (pl , _) , hid , refl))) (there i) {h} {v} {ys} {v*} {ys*} lv eq eq* =
-    made-up N (λ ()) (SrcView.put-rd V ws (src-row N r) pl nw i {h} {v} {ys} {v*} {ys*} lv eq eq*)
-      (put-read N ws (src-row N r) pl nw i {h} {v} {ys} {v*} {ys*} lv eq eq*)
+    made-up N (λ ()) (SrcView.row-rd V [] (src-row N r) un nl i {h} {v} {ys} {v*} {ys*} lv eq eq*)
+      (row-read N [] (src-row N r) un nl i {h} {v} {ys} {v*} {ys*} lv eq eq*)
+  src-lanes N V {j} (inj₂ ((_ , r) , ((pl , _) , hid))) (there i) {h} {v} {ys} {v*} {ys*} lv eq eq* =
+    made-up N (λ ()) (SrcView.put-rd V [] (src-row N r) pl nw i {h} {v} {ys} {v*} {ys*} lv eq eq*)
+      (put-read N [] (src-row N r) pl nw i {h} {v} {ys} {v*} {ys*} lv eq eq*)
     where
-      ws = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
       nw : ¬ Own (srcT N) (Rel.Late (Out.rel Rs) N) j
       nw (_ , r′ , un′ , nl′) = nl′ (hid r′ un′)
 
@@ -375,17 +353,16 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
         up N (lanes (src-seat N) i c j {h} {x} {ys} {x*} {ys*} l e e*) (readers Ab i c j {h} {x} {ys} {x*} {ys*} l e e*)
 
   -- From one the source is another part of.
-  abroad-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N A1 A1* w w* → Fair (maps env) ρ N w w* asRow A1 (p* ⊕ [ ix 1 ])
-            → Abroad (Ψ′ Rs) ρ′ N w w*
-  abroad-up N G B = abroad-at N (good-view N G) (λ H → SrcHang.apart H (there′ G) B (beyond G)) (beyond G)
+  abroad-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N A1 A1* w w* → Abroad (Ψ′ Rs) ρ′ N w w*
+  abroad-up N G = abroad-at N (good-view N G) (λ H → SrcHang.apart H (there′ G) (back G) (beyond G)) (beyond G)
 
   body-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w*} → Good (maps env) ρ N p p* w w* → Good (Ψ′ Rs) ρ′ N A0 A0* w w*
-  body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (back G))) (abroad-up N (src-good N G) (fair-ext [ ix 1 ] [ ix 1 ] (back G)))
+  body-good N G = good (fair-up N (there′ G)) (up N (ct-sib-fair N (λ ())) (fair-ext [ ix 0 ] [ ix 0 ] (back G))) (abroad-up N (src-good N G))
 
   -- Each source row is shown, or put: a late one, or a pin.
   src-cued : ∀ N ⦃ _ : OkAt Sp N ⦄ {j e} → Rows (hotOf (σ N)) j e → Σ Pos (Cue (Ψ′ Rs) ρ′ N (here refl) j)
   src-cued N {j} {pin r} m with Corr.pin→ (Rel.corr (Out.rel Rs) N) (src-row N m)
-  ... | (l , q , y , pl , _) , _ = _ , inj₂ ((_ , m) , l , (pl , _ , y) , (λ z un → ⊥-elim (subst Unpinned (Rel.func (Out.rel Rs) z (src-row N m)) un)) , refl)
+  ... | (l , q , y , pl , _) , _ = _ , inj₂ ((_ , m) , (pl , _ , y) , (λ z un → ⊥-elim (subst Unpinned (Rel.func (Out.rel Rs) z (src-row N m)) un)))
   src-cued N {j} {out v} m with Corr.row→ (Rel.corr (Out.rel Rs) N) (src-row N m) _
   ... | inj₁ (_ , nl) = _ , inj₁ ((_ , m , _ , nl) , refl)
   ... | inj₂ (() , _)
@@ -394,7 +371,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   ... | inj₂ (() , _)
   src-cued N {j} {skip} m with Corr.row→ (Rel.corr (Out.rel Rs) N) (src-row N m) _
   ... | inj₁ (_ , nl) = _ , inj₁ ((_ , m , _ , nl) , refl)
-  ... | inj₂ (_ , lt , (l , _ , y , pl) , _) = _ , inj₂ ((_ , m) , l , (pl , _ , y) , (λ _ _ → lt) , refl)
+  ... | inj₂ (_ , lt , (l , _ , y , pl) , _) = _ , inj₂ ((_ , m) , (pl , _ , y) , (λ _ _ → lt))
 
   -- No source row's lane holds the body, before the whole source and
   -- leading none of its rows.
@@ -416,15 +393,10 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
                  × (∀ {k e} → srcT N k e → ¬ k ⊑ z)
 
   hot-cut : ∀ N {z z*} → SrcCuts N z z* → HotCut N z z*
-  hot-cut N {z} {z*} (f , g , up′) =
-    (λ {k} o → let (to , from , off) = f (own o); e = ext⇔ (zs N k) off in (λ lt → proj₁ e (to lt)) , (λ lt → from (proj₂ e lt)))
-    , (λ { ((_ , r) , _ , (l , (pl , _ , y) , _ , refl)) lt → let (a₁ , off) = proj₁ (g (src-row N r) pl y) lt in proj₁ (ext⇔ (zs* l) off) a₁ , (λ le → off (⊑-trans (⊑-⊕ˡ l (zs* l)) le)) })
-    , (λ { ((_ , r) , _ , (l , (pl , _ , y) , _ , refl)) lt → proj₂ (g (src-row N r) pl y) (≼-≺-≺ {l} {l ⊕ˡ zs* l} {z*} (⊑-≼ (⊑-⊕ˡ l (zs* l))) lt) , up′ (src-row N r) })
-    where
-      zs* : Pos → L.List Label
-      zs* l = annZs (Tab* n ρι s ρ* A1* N) p* l
-      own : ∀ {k} → Own (Rows (hotOf (σ N))) (Rel.Late (Out.rel Rs) N) k → Own (srcT N) (Rel.Late (Out.rel Rs) N) k
-      own (e , r , un , nl) = e , src-row N r , un , nl
+  hot-cut N (f , g , up′) =
+    (λ (e , r , un , nl) → let (to , from , _) = f (e , src-row N r , un , nl) in to , from)
+    , (λ { ((_ , r) , _ , ((pl , _ , y) , _)) → proj₁ (g (src-row N r) pl y) })
+    , (λ { ((_ , r) , _ , ((pl , _ , y) , _)) lt → proj₂ (g (src-row N r) pl y) lt , up′ (src-row N r) })
 
   -- By an old hot's hang, which the source sees; and by its own.
   src-cuts-old : ∀ N ⦃ _ : OkAt Sp N ⦄ {X} (i : X ∈ Γ) {z z*} → hang (maps env i N) z z* → SrcCuts N z z*
@@ -443,7 +415,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
   src-cuts-own N {z} {z*} H =
     (λ o → proj₁ (SrcHang.btw H o) , proj₂ (SrcHang.btw H o) , row-off o)
     , (λ x pl y → (λ lt → SrcHang.before H ((_ , x) , pl) lt , SrcHang.off* H y) , SrcHang.after H x pl y)
-    , hot-gap n s uρ (lw env) (admits-step (lw env) a) (SrcHang.marked H)
+    , row-gap n s uρ (lw env) (admits-step (lw env) a) (SrcHang.marked H)
     where
       row-off : ∀ {k} → Own (srcT N) (Rel.Late (Out.rel Rs) N) k → ¬ Rel.φ (Out.rel Rs) N k ⊑ z*
       row-off (_ , x , un , nl) with Corr.row→ (Rel.corr (Out.rel Rs) N) x un
@@ -459,7 +431,7 @@ module ConnFair {Γ A} n (s : Obs Timeline Γ A)
     where
       F  = ct-sib-fair N (λ ())
       s0 = seat-dn [ ix 0 ] [ ix 0 ] (seat-of lk N)
-      Ab = abroad-up N (ct-body-src-good N) (sib-fair (proj₁ (lk N)) (seat-of lk N) {0} {1} (λ ()) [] [])
+      Ab = abroad-up N (ct-body-src-good N)
 
       lk′ : ∀ {X} (i : X ∈ A ∷ Γ) {h m} → Cue (Ψ′ Rs) ρ′ N i h m → Linked h m
       lk′ (here refl) c = src-linked N c

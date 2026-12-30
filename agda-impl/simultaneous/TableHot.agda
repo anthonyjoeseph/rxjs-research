@@ -4,22 +4,20 @@
 -- its two hots listed off it, and the map a body reads them by.
 module simultaneous.TableHot where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (EmissionSet; end; Unpinned; _≺_; enter)
+open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_; enter)
 open import denotation.Laws.Cut using (capprox)
 open import denotation.Laws.Worlds using (_⊑_; here)
 import quickcheck.Tabled as Tb
@@ -33,34 +31,22 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.HorizonCorr using (Own; OwnPut; Btw; PB)
-open import simultaneous.TablePos using (asRow; asRoot; Ren; HotMap; hotMap; π; Tab; Tab*; _⊕ˡ_; ψ)
+open import simultaneous.TablePos using (asRow; asRoot; Ren; HotMap; hotMap; π; Tab; _⊕ˡ_)
 open import simultaneous.TableDen using (Maps; HotD; hbd; hev; den; Admits; HotsAll; den-ex; den-cons; dbd)
 open import simultaneous.TableFair using (Abroad; EnvCut; Fair; Hung; Meet)
 open import simultaneous.TableEnv using (relMap; Out; HotR; EnvR; maps; lw; lw*)
 open import simultaneous.TreeBounded using (listHot; admits-body)
 open import simultaneous.HorizonTree using (bd; _∷ᵇ_)
-open import simultaneous.HotTag using (hot-bd)
-open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableRows using (proper⊆)
 
 open Elaborate {C = Timeline} ending using (IE; elab)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
-
--- No end at a row none ends at.
-end-false : ∀ {X : Set} (t : Maybe (Tb.Listed X)) {k} → (TR t k end → ⊥) → endAt t k ≡ false
-end-false t {k} ne = go (endAt t k) refl
-  where
-    go : ∀ b → endAt t k ≡ b → b ≡ false
-    go false _  = refl
-    go true  eq = ⊥-elim (ne (endAt-E t eq))
 
 -- Seen as a creator from under each live row of a stream.
 SeenBelow : ∀ {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) (N : ℕ) (L : EmissionSet A) (φ : Pos → Pos) (Late : Pos → Set) (z z* : Pos) → Set₁
 SeenBelow Ψ ρ N L φ Late z z* = ∀ {y} → Own L Late y → ∀ l ls l* ls* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) (φ y ⊕ˡ (l* ∷ ls*)) asRoot z z*
 
 -- A HANG OF A CONNECT'S SOURCE AND ITS IMAGE'S: the source's partners,
--- as its record pairs them, or the two sources' subscriptions, each
--- holding its burst; cutting the source's rows and its puts both ways,
+-- as its record pairs them, cutting the source's rows and its puts both ways,
 -- each a mark of what the hot hangs at.  It is seen as a creator from
 -- the connect, subscribed at `c`.
 record SrcHang {Γ A} (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) {Sp} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} (c c* : Pos) {p p*}
@@ -103,10 +89,9 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   uρ*′ : ∀ N → UncutEnv (ρ*′ N)
   uρ*′ N = proj₂ (proj₂ (listC-ok (3 + N) n (elab ρι s) (uρ* N) (p* ⊕ [ ix 1 ]))) , uρ* N
 
-  -- What the new hot hangs at: its source's boundaries, and the burst's
-  -- held by its subscription.
+  -- What the new hot hangs at: its source's boundaries.
   HB : ℕ → Pos → Tag → Set
-  HB = hot-bd true (p ⊕ [ ix 1 ]) (bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ]))
+  HB = bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
 
   Src : (ℕ → Set) → Set₁
   Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
