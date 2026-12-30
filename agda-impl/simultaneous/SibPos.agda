@@ -14,7 +14,7 @@ open import Data.Product using (_×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (ix; sub; last; _∙_; _⊕_; inside; insideᵗ; isLt; cmpPath; cmpLabel; cmpInstant; _<ᵖ_; lt; eq;
+open import denotation.Position using (ix; sub; last; shut; _∙_; _⊕_; inside; insideᵗ; isLt; cmpPath; cmpLabel; cmpInstant; _<ᵖ_; lt; eq;
   gt)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Events using (<ᵖ-part)
@@ -33,6 +33,7 @@ private
   sibᵗ []      (ix (suc (suc (suc _))) ∷ _)  _ _ n _ = ⊥-elim (n _)
   sibᵗ []      (sub _ ∷ _)                   _ _ n _ = ⊥-elim (n _)
   sibᵗ []      (last ∷ _)                    _ _ n _ = ⊥-elim (n _)
+  sibᵗ []      (shut _ _ ∷ _)                _ _ n _ = ⊥-elim (n _)
   sibᵗ (_ ∷ _) []                            () _ _ _
   sibᵗ (x ∷ r) (a ∷ k) h u n w with cmpLabel x a in c
   ... | lt = ⊥-elim (n _)

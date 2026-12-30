@@ -17,13 +17,13 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Function using (Equivalence; mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_; does)
 
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≺_; _≼_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-irrefl; ≼-refl; ≼-or-≻)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-assoc; ⊑-snoc; ⊕-injʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc; ⊕-injʳ)
 open import denotation.Position using (Pos; ix; _⊕_; _∙_; _≟ᵖ_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (anyᵇ)
@@ -32,13 +32,13 @@ open import simultaneous.TableCorr using (keys)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (Lvl)
 
--- A position at or past `p* ⊕ [ix 1] ⊕ [ix 1]` is past `p* ⊕ [ix 0]`,
+-- A position at or past `p* ⊕ [ix 1]` is past `p* ⊕ [ix 0]`,
 -- the first label before the second.
-src-past : ∀ {p* y*} → (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ≼ y* → (p* ⊕ [ ix 0 ]) ≺ y*
-src-past {p*} {y*} le = ≺-≼-≺ {p* ⊕ [ ix 0 ]} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {y*} lt le
+src-past : ∀ {p* y*} → (p* ⊕ [ ix 1 ]) ≼ y* → (p* ⊕ [ ix 0 ]) ≺ y*
+src-past {p*} {y*} le = ≺-≼-≺ {p* ⊕ [ ix 0 ]} {p* ⊕ [ ix 1 ]} {y*} lt le
   where
-    lt : (p* ⊕ [ ix 0 ]) ≺ (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-    lt = subst ((p* ⊕ [ ix 0 ]) ≺_) (sym (⊕-assoc p* [ ix 1 ] [ ix 1 ])) (Equivalence.from T-≡ (<ᵖ-part p* [] [ ix 1 ] refl))
+    lt : (p* ⊕ [ ix 0 ]) ≺ (p* ⊕ [ ix 1 ])
+    lt = Equivalence.from T-≡ (<ᵖ-part p* [] [] refl)
 
 -- No position lies under its own child.
 child-⊑ : ∀ x {l} → ¬ (x ⊕ [ l ]) ⊑ x
@@ -47,30 +47,18 @@ child-⊑ x le = ≺-irrefl {x} (≺-≼-≺ {x} {x ⊕ [ _ ]} {x} (≺-ext x []
 -- THE BODY CUTS ITS SOURCE ALIKE.  Subscribed first, at the first label,
 -- the body is before both sources' subscriptions, in their instant, and
 -- under neither.
-cut-body : ∀ p p* → Lvl (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-cut-body (i ∙ ps) (i* ∙ ps*) = (λ _ → src-past {i* ∙ ps*} {(i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ]} (≼-refl {(i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ]})) , (λ _ → lt)
-                             , mk⇔ (λ _ → refl) (λ _ → refl) , nu₀ , nu₀* , nuo
+cut-body : ∀ p p* → Lvl (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+cut-body (i ∙ ps) (i* ∙ ps*) = (λ _ → lt (i* ∙ ps*)) , (λ _ → lt (i ∙ ps)) , mk⇔ (λ _ → refl) (λ _ → refl) , nu (i ∙ ps) , nu (i* ∙ ps*)
+                             , λ le → ⊥-elim (≺-irrefl {(i* ∙ ps*) ⊕ [ ix 0 ]} (src-past {i* ∙ ps*} {(i* ∙ ps*) ⊕ [ ix 0 ]} (⊑-≼ le)))
   where
-    lt : ((i ∙ ps) ⊕ [ ix 0 ]) ≺ ((i ∙ ps) ⊕ [ ix 1 ])
-    lt = Equivalence.from T-≡ (<ᵖ-part (i ∙ ps) [] [] refl)
+    lt : ∀ q → (q ⊕ [ ix 0 ]) ≺ (q ⊕ [ ix 1 ])
+    lt q = src-past {q} {q ⊕ [ ix 1 ]} (≼-refl {q ⊕ [ ix 1 ]})
 
-    nu₀ : ¬ ((i ∙ ps) ⊕ [ ix 0 ]) ⊑ ((i ∙ ps) ⊕ [ ix 1 ])
-    nu₀ le with ⊑-snoc (i ∙ ps) le
-    ... | inj₁ le′ = child-⊑ (i ∙ ps) le′
-    ... | inj₂ e with ⊕-injʳ (i ∙ ps) (i ∙ ps) e
+    nu : ∀ q → ¬ (q ⊕ [ ix 0 ]) ⊑ (q ⊕ [ ix 1 ])
+    nu q le with ⊑-snoc q le
+    ... | inj₁ le′ = child-⊑ q le′
+    ... | inj₂ e with ⊕-injʳ q q e
     ...   | ()
-
-    nu₀* : ¬ ((i* ∙ ps*) ⊕ [ ix 0 ]) ⊑ ((i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-    nu₀* le with ⊑-snoc ((i* ∙ ps*) ⊕ [ ix 1 ]) le
-    ... | inj₂ e with ⊕-injʳ (i* ∙ ps*) ((i* ∙ ps*) ⊕ [ ix 1 ]) e
-    ...   | ()
-    nu₀* le | inj₁ le′ with ⊑-snoc (i* ∙ ps*) le′
-    ... | inj₁ le″ = child-⊑ (i* ∙ ps*) le″
-    ... | inj₂ e with ⊕-injʳ (i* ∙ ps*) (i* ∙ ps*) e
-    ...   | ()
-
-    nuo : ((i* ∙ ps*) ⊕ [ ix 1 ] ⊕ [ ix 1 ]) ⊑ ((i* ∙ ps*) ⊕ [ ix 0 ]) → ((i ∙ ps) ⊕ [ ix 1 ]) ⊑ ((i ∙ ps) ⊕ [ ix 0 ])
-    nuo le = ⊥-elim (≺-irrefl {(i* ∙ ps*) ⊕ [ ix 0 ]} (src-past {i* ∙ ps*} {(i* ∙ ps*) ⊕ [ ix 0 ]} (⊑-≼ le)))
 
 -- A test known true or false picks its branch.
 if-t : ∀ {X : Set} {c : Bool} {x y : X} → c ≡ true → (if c then x else y) ≡ x

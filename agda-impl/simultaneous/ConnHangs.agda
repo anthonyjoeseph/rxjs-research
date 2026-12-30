@@ -5,14 +5,19 @@
 -- (`RestAt.bcorr-env`).
 module simultaneous.ConnHangs where
 
+open import Data.Bool using (T)
+open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
+open import Function using (Equivalence; mk⇔)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos)
+open import denotation.Position using (Pos; ix; inside; _⊕_)
+open import denotation.Laws.Modulus using (≺-absurd)
 open import denotation.Events using (Timeline; ending)
 import denotation.Laws.Worlds as W
 import quickcheck.Tabled as Tb
@@ -21,17 +26,29 @@ open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonConn using (Mark; mark; mark-q; mark-gap)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.HorizonTree using (bd)
+open import simultaneous.Hung using (hung-seat)
 open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.SibPos using (sib-in; sib-out)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Admits; Aligned; dbd)
 open import simultaneous.TableEnv using (EnvR; HangFrom; HangTo; Out; Rest; RestAt; lw; lw*; maps)
-open import simultaneous.TableFair using (BdFair; EnvCut; LinkedOn; good)
+open import simultaneous.TableFair using (BdFair; EnvCut; LinkedOn; Meet; good; seat-of)
 open import simultaneous.TableHot using (SrcHang; module ConnEnv)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (hang; Ren; Tab; Tab*)
+open import simultaneous.TablePos using (asRow; hang; Ren; Tab; Tab*)
 
 open Elaborate {C = Timeline} ending using (elab)
+
+-- PARTNERS ORDERED AGAINST BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT
+-- TOGETHER.
+home-by : ∀ c c* {b b*} → Meet asRow (c ⊕ [ ix 0 ]) (c* ⊕ [ ix 0 ]) b b* → Meet asRow (c ⊕ [ ix 2 ]) (c* ⊕ [ ix 2 ]) b b*
+        → T (inside (c ⊕ [ ix 1 ]) b) → T (inside (c* ⊕ [ ix 1 ]) b*)
+home-by c c* {b} {b*} (o₀ , _ , u₀) (o₂ , _ , u₂) ins with sib-out c b ins
+... | a₀ , b₂ = sib-in c* b* (Equivalence.to o₀ a₀) u₀ (λ lt → ≺-absurd {b} {c ⊕ [ ix 2 ]} b₂ (Equivalence.from o₂ lt)) u₂
+
+meet-swap : ∀ {u u* y y*} → Meet asRow u u* y y* → Meet asRow u* u y* y
+meet-swap (o , a , c) = mk⇔ (Equivalence.from o) (Equivalence.to o) , c , a
 
 module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -53,6 +70,14 @@ module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
 
   SrcFair : ℕ → Pos → Pos → Set₁
   SrcFair N z z* = BdFair (maps env) ρ N A1 A1* (TR (Tab n s ρ A1 N)) (Rel.φ RS N) (Rel.Late RS N) z z*
+
+  -- PARTNERS IN THE SOURCE'S OWN SCOPE TOGETHER: fair to its
+  -- subscription's siblings, so under it together.
+  src-home : ∀ {N b b*} ⦃ _ : OkAt Sp N ⦄ → SrcFair N b b* → (T (inside A1 b) → T (inside A1* b*)) × (T (inside A1* b*) → T (inside A1 b))
+  src-home {N} {b} {b*} bf = home-by p p* (sib 0 (λ ())) (sib 2 (λ ())) , home-by p* p (meet-swap (sib 0 (λ ()))) (meet-swap (sib 2 (λ ())))
+    where
+      sib : ∀ i → ¬ i ≡ 1 → Meet asRow (p ⊕ [ ix i ]) (p* ⊕ [ ix i ]) b b*
+      sib i ne = BdFair.ords bf (ct-sib-fair N ne) (hung-seat env N (seat-of lk N) [ ix i ] [ ix i ])
 
   ----------------------------------------------------------------------
   -- The pairs

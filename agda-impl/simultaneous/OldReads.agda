@@ -26,7 +26,7 @@ open import Tree using (Obs; connected)
 open import denotation.EmissionSet using (Unpinned)
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-split; ≼-trans)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊑-inside; here; inW; plain-ix; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-≼; ⊑-inside; here; module InvAt)
 open import denotation.Position using (Pos; Label; ix; sub; cascade; _⊕_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
@@ -39,17 +39,15 @@ open import simultaneous.HotReads using (InLane; fair-clears; module Reader; mod
 open import simultaneous.HotRows using (cd-tr; reader-under)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; lane-or-over)
-open import simultaneous.PosPinch using (pinch; pinch-put; pl-ahead; up-as; up-tw)
+open import simultaneous.PosPinch using (in-ix; pinch; pinch-put; pl-ahead; up-as; up-tw)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; Maps; dlist; drow; row-free; admits-step; tab-at; w-mono)
+open import simultaneous.TableDen using (Admits; Aligned; Maps; drow; row-free; admits-step; tab-at; w-mono)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
-open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; free;
-  good; hangs; held; leads; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
+open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; good; hangs; held; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊑-cmp;
-  ⊕ˡ-⊕)
+open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊕ˡ-⊕)
 
 -- What is abroad with a hot fewer.
 abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
@@ -159,7 +157,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
       fr : ∀ {Y} (i : Y ∈ A ∷ Γ) {k} → Live (Ψ′ Rs) ρ′ N i k → ¬ y ⊑ k
       fr (there i)   (_ , r , _) = row-free n′ (connected j) uρ (lw env) ad N t i r
       fr (here refl) {k} lv le =
-        proj₁ (proj₂ (RestAt.put-ahead RO N (kid-seen N S lv (plain-ix {0}) (sub-kids N S (al (here refl) N) lv (plain-ix {0}))) t pt)) (⊑-trans le (⊑-snoc⁺ k))
+        proj₁ (proj₂ (RestAt.put-ahead RO N (kid-seen N S lv (in-ix {0}) (sub-kids N S (al (here refl) N) lv (in-ix {0}))) t pt)) (⊑-trans le (⊑-snoc⁺ k))
 
   ----------------------------------------------------------------------
   -- One row's own place

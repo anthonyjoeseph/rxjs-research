@@ -12,22 +12,23 @@
 -- of a source row under the connect.
 module simultaneous.ConnPast where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Empty using (⊥-elim)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence; mk⇔; _⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; subst₂; sym; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; subst; sym)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; skip; pin; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans; ≼-≺-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≺→≼)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-trans; ⊑-snoc⁺; inside-⊑; step≢root; InvAt)
+open import simultaneous.PastRows using (Low)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.SObs using (ext; module Elaborate)
@@ -37,18 +38,17 @@ open import simultaneous.Horizon using (held; sub-between; module Cuts)
 open import simultaneous.TreeBounded using (conn-through; conn-apart)
 open import simultaneous.HorizonConn using (Mark; mark-gap)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA; ix0-first)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.TablePos using (asRow; asPut; asRoot; inst-ˡ; Tab*; Order; Ahead; _⊕ˡ_; ⊕ˡ-++; ⊕-ˡ; ⊑-⊕ˡ; other)
+open import simultaneous.TablePos using (pin-low-ok; asRow; asPut; asRoot; inst-ˡ; Order; Ahead; _⊕ˡ_; ⊕-ˡ; ⊑-⊕ˡ; other)
 open import simultaneous.TableDen using (admits-step; row-free; tab-at)
 open import simultaneous.TableFair using (EnvCut; BdFair; Fair; Meet; Parts; Prior; fair-ord; fair-read; fair-root; fair-tf; module Seated)
 open import simultaneous.TableEnv using (own-lane; RestAt; Out; EnvTo; EnvFrom; World; cut-to; cut-from; maps; lw; lw*)
-open import simultaneous.TableHot using (annZs; reader*; module ConnEnv)
-open import simultaneous.PosDown using (lane-dn; as-ext; bh-btw; ext⇔; lane-or-over; ix-lane; past-dn)
+open import simultaneous.TableHot using (module ConnEnv)
+open import simultaneous.PosDown using (lane-dn; as-ext; bh-btw; ext⇔; lane-or-over; ix-lane)
 open import simultaneous.ConnCx using (ConnCx; module ConnCx)
 open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnFair using (module ConnFair)
 
-open Elaborate {C = Timeline} ending using (elab; annotate)
+open Elaborate {C = Timeline} ending using (elab)
 
 module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
@@ -57,15 +57,11 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (module ConnTab)
   open ConnTab Rs Ob al lk
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; zs; ez; ψσ; mkSeen; Readers; Makers; extend; row-made; row-read; own-aside; ct-body-src-good; bd-up; SrcCuts; src-cuts-old; src-cuts-own)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; LiveS; ψσ; mkSeen; Readers; Makers; extend; row-made; row-read; own-aside; ct-body-src-good; bd-up; SrcCuts; src-cuts-old; src-cuts-own)
 
   -- The children's order facts.
   RB = Out.rest Ob
   RR = Out.rest Rs
-
-  -- An elaborated source row, down the annotation.
-  zs* : ℕ → Pos → List Label
-  zs* N l = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
 
   Fair₀ Fair₁ : ℕ → Pos → Pos → _ → Pos → Pos → Set₁
   Fair₀ = Fair (maps env) ρ
@@ -86,16 +82,13 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
 
   below-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {j j′ e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → LiveS N j′ → ¬ j ≡ j′ → ∀ y y* ws ws*
             → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asRow (j ⊕ˡ ws) (ψσ N j ⊕ˡ ws*)
-  below-src N {j} {j′} x un nl l ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row l in
-    subst₂ (λ f u → Fair₀ N (j′ ⊕ [ sub y ]) f asRow (j ⊕ˡ ws) u)
-      (⊕ˡ-++ (Rel.φ RS N j′) (zs N j′) [ sub y* ]) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) ws*)
-      (proj₁ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub (reader* p*)) (ez N j′ ++ [ sub y* ])) ws (zs N j ++ ws*) x un nl ne)
+  below-src N x un nl l ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row l in
+    proj₁ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub y*) []) ws ws* x un nl ne
 
   below-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {k j′ e l} → σc N k e → Rel.Put RS N k l → LiveS N j′ → ¬ k ≡ j′ → ∀ y y* ws ws*
             → Fair₀ N (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ]) asPut (k ⊕ˡ ws) (l ⊕ˡ ws*)
-  below-put N {k} {j′} {e} {l} x pl lv ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row lv in
-    subst (λ f → Fair₀ N (j′ ⊕ [ sub y ]) f asPut (k ⊕ˡ ws) (l ⊕ˡ ws*)) (⊕ˡ-++ (Rel.φ RS N j′) (zs N j′) [ sub y* ])
-      (proj₂ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub (reader* p*)) (ez N j′ ++ [ sub y* ])) ws ws* x pl ne)
+  below-put N x pl lv ne y y* ws ws* = let (_ , x′ , un′ , nl′) = live-row lv in
+    proj₂ (RestAt.fair-below RR N x′ un′ nl′ (sub y) [] (sub y*) []) ws ws* x pl ne
 
   ----------------------------------------------------------------------
   -- Seen with the source's hot in scope
@@ -104,23 +97,20 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   -- another part's from every other's.
   row-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* j e c} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → ∀ ws ws*
          → Fair₀ N f f* asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) → Fair₁ N f f* asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
-  row-up N {f} {f*} {j} {e} {c} x un nl ws ws* F = extend N F (λ _ q → as-ext {y = j} {ψσ N j} [] [] (ix c ∷ ws) (ix c ∷ ws*) (as-ext {y = j} {Rel.φ RS N j} [] [] [] (zs N j) (own-aside N x un nl q))) ords rds mks
+  row-up N {f} {f*} {j} {e} {c} x un nl ws ws* F = extend N F (λ _ q → as-ext {y = j} {ψσ N j} [] [] (ix c ∷ ws) (ix c ∷ ws*) (own-aside N x un nl q)) ords rds mks
     where
       ords : ∀ {j′} → LiveS N j′ → ∀ y y* → Order asRow (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*)) (j′ ⊕ [ sub y ]) (ψσ N j′ ⊕ [ sub y* ])
       ords {j′} l y y* with j ≟ᵖ j′
       ... | yes refl = ix-lane j (ψσ N j) ws ws*
       ... | no ne    = fair-ord (below-src N x un nl l ne y y* (ix c ∷ ws) (ix c ∷ ws*))
 
-      img : ψσ N j ⊕ˡ (ix c ∷ ws*) ≡ Rel.φ RS N j ⊕ˡ (zs N j ++ ix c ∷ ws*)
-      img = sym (⊕ˡ-++ (Rel.φ RS N j) (zs N j) (ix c ∷ ws*))
-
       rds : Readers N (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
       rds i {h} {v} {ys} {v*} {ys*} l@(_ , r , _) e₁ e* with lane-or-over j (ix c ∷ ws) {h} {v} {ys} e₁
       ... | inj₂ jh          = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N x i r jh)
-      ... | inj₁ (ys′ , eqj) = row-read N (zs N j ++ ix c ∷ ws*) x un nl i {h} {v} {ys′} {v*} {ys*} l eqj (trans (sym img) e*)
+      ... | inj₁ (ys′ , eqj) = row-read N (ix c ∷ ws*) x un nl i {h} {v} {ys′} {v*} {ys*} l eqj e*
 
       mks : Makers N (j ⊕ˡ (ix c ∷ ws)) (ψσ N j ⊕ˡ (ix c ∷ ws*))
-      mks {t} {l} e₁ e* = row-made N x un nl (t , l , trans (sym (inst-ˡ j (ix c ∷ ws))) e₁ , trans (sym (trans (cong instantOf img) (inst-ˡ (Rel.φ RS N j) (zs N j ++ ix c ∷ ws*)))) e*)
+      mks {t} {l} e₁ e* = row-made N x un nl (t , l , trans (sym (inst-ˡ j (ix c ∷ ws))) e₁ , trans (sym (inst-ˡ (Rel.φ RS N j) (ix c ∷ ws*))) e*)
 
   -- A SOURCE ROW'S PUT, the row not live: another part's from every lane.
   put-up : ∀ N ⦃ _ : OkAt Sp N ⦄ {f f* k e l} → σc N k e → Rel.Put RS N k l → (∀ {j} → LiveS N j → ¬ k ≡ j) → ∀ ws ws*
@@ -130,14 +120,14 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
     (λ e e* → mkSeen λ lv y y* → fair-root (below-put N x pl lv (ne lv) y y* ws ws*) e e*)
 
   ----------------------------------------------------------------------
-  -- The source's parts seen from a pair, down the annotation
+  -- The source's parts seen from a pair
 
   SParts : ℕ → Pos → Pos → (Pos → Set) → Set₁
   SParts N w w* K = Parts (maps env) ρ RS N w w* K
 
   row₀ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j e} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → ∀ ws ws*
        → Fair₀ N w w* asRow (j ⊕ˡ ws) (φσ N j ⊕ˡ ws*)
-  row₀ N {w} {w*} PS {j} x un nl kj ws ws* = subst (Fair₀ N w w* asRow (j ⊕ˡ ws)) (⊕ˡ-++ (Rel.φ RS N j) (zs N j) ws*) (proj₁ PS ws (zs N j ++ ws*) x un nl kj)
+  row₀ N PS x un nl kj ws ws* = proj₁ PS ws ws* x un nl kj
 
   row₁ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j e c} → σc N j e → Unpinned e → ¬ Rel.Late RS N j → K j → ∀ ws ws*
        → Fair₁ N w w* asRow (j ⊕ˡ (ix c ∷ ws)) (φσ N j ⊕ˡ (ix c ∷ ws*))
@@ -146,18 +136,16 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   put₀ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j l₀} → Pσ N j l₀ → K j → ∀ ws ws*
        → Fair₀ N w w* asPut (j ⊕ˡ ws) (l₀ ⊕ˡ ws*)
   put₀ N PS (inj₁ (refl , (_ , x , un , nl))) kj ws ws* = fair-tf (row₀ N PS x un nl kj ws ws*)
-  put₀ N {w} {w*} PS {j} (inj₂ (inj₁ (x , _ , l , (pl , _) , _ , refl))) kj ws ws* =
-    subst (Fair₀ N w w* asPut (j ⊕ˡ ws)) (⊕ˡ-++ l (zs* N l) ws*) (proj₂ PS ws (zs* N l ++ ws*) x pl kj)
-  put₀ N PS (inj₂ (inj₂ (_ , x , _ , _ , pl , _ , refl))) kj ws ws* = proj₂ PS ws (ix 0 ∷ ws*) x pl kj
+  put₀ N PS (inj₂ (inj₁ (x , _ , ((pl , _) , _)))) kj ws ws* = proj₂ PS ws ws* x pl kj
+  put₀ N PS (inj₂ (inj₂ (_ , x , _ , pl , _))) kj ws ws*     = proj₂ PS ws ws* x pl kj
 
   put₁ : ∀ N ⦃ _ : OkAt Sp N ⦄ {w w* K} → SParts N w w* K → ∀ {j l₀ c} → Pσ N j l₀ → K j → ∀ ws ws*
        → Fair₁ N w w* asPut (j ⊕ˡ (ix c ∷ ws)) (l₀ ⊕ˡ (ix c ∷ ws*))
   put₁ N PS (inj₁ (refl , (_ , x , un , nl))) kj ws ws* = fair-tf (row₁ N PS x un nl kj ws ws*)
-  put₁ N {w} {w*} PS {j} {c = c} (inj₂ (inj₁ (x , lt , l , (pl , _) , _ , refl))) kj ws ws* =
-    subst (Fair₁ N w w* asPut (j ⊕ˡ (ix c ∷ ws))) (⊕ˡ-++ l (zs* N l) (ix c ∷ ws*))
-      (put-up N x pl (late-dead lt) (ix c ∷ ws) (zs* N l ++ (ix c ∷ ws*)) (proj₂ PS (ix c ∷ ws) (zs* N l ++ (ix c ∷ ws*)) x pl kj))
-  put₁ N PS {c = c} (inj₂ (inj₂ (_ , x , _ , _ , pl , _ , refl))) kj ws ws* =
-    put-up N x pl (pin-dead x) (ix c ∷ ws) (ix 0 ∷ ix c ∷ ws*) (proj₂ PS (ix c ∷ ws) (ix 0 ∷ ix c ∷ ws*) x pl kj)
+  put₁ N PS {c = c} (inj₂ (inj₁ (x , lt , ((pl , _) , _)))) kj ws ws* =
+    put-up N x pl (late-dead lt) (ix c ∷ ws) (ix c ∷ ws*) (proj₂ PS (ix c ∷ ws) (ix c ∷ ws*) x pl kj)
+  put₁ N PS {c = c} (inj₂ (inj₂ (_ , x , _ , pl , _))) kj ws ws* =
+    put-up N x pl (pin-dead x) (ix c ∷ ws) (ix c ∷ ws*) (proj₂ PS (ix c ∷ ws) (ix c ∷ ws*) x pl kj)
 
   -- The source's parts, seen from the body's subscription.
   from-body : ∀ N ⦃ _ : OkAt Sp N ⦄ → SParts N A0 A0* (λ _ → ⊤)
@@ -176,22 +164,22 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
          → (∀ {k e l e′} → σc N k e → Rel.Put RS N k l → σe N l e′ → k ≺ z → Prior l z*)
          → EnvTo (maps env) ρ N z z* → EnvTo (Ψ′ Rs) ρ′ N z z*
   hot-to N f g ec =
-    ( (λ {k} o lt → let (a₁ , off) = f (live-row o) lt in proj₁ (ext⇔ (zs N k) off) a₁)
-    , (λ { ((_ , r) , _ , (l , (pl , _ , y) , _ , refl)) lt → past-dn {l} (zs* N l) (g (src-row N r) pl y lt) }) )
+    ( (λ o lt → proj₁ (f (live-row o) lt))
+    , (λ ((_ , r) , _ , ((pl , (_ , y)) , _)) lt → g (src-row N r) pl y lt) )
     , ec
 
   hot-from : ∀ N {X z z*} → (∀ {k} → Own (σc N) (Rel.Late RS N) k → Rel.φ RS N k ≺ z* → k ≺ z)
            → (∀ {k e l e′} → σc N k e → Rel.Put RS N k l → σe N l e′ → l ≺ z* → Prior k z ⊎ X)
            → EnvFrom X (maps env) ρ N z z* → EnvFrom X (Ψ′ Rs) ρ′ N z z*
-  hot-from N {_} {z} {z*} f g ec =
-    ( (λ {k} o lt → f (live-row o) (≼-≺-≺ {Rel.φ RS N k} {ψσ N k} {z*} (⊑-≼ (⊑-⊕ˡ (Rel.φ RS N k) (zs N k))) lt))
-    , (λ { ((_ , r) , _ , (l , (pl , _ , y) , _ , refl)) lt → g (src-row N r) pl y (≼-≺-≺ {l} {l ⊕ˡ zs* N l} {z*} (⊑-≼ (⊑-⊕ˡ l (zs* N l))) lt) }) )
+  hot-from N f g ec =
+    ( (λ o lt → f (live-row o) lt)
+    , (λ ((_ , r) , _ , ((pl , (_ , y)) , _)) lt → g (src-row N r) pl y lt) )
     , ec
 
-  ct-body-src : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → Btw (Own (βc N) (Rel.Late Rb N)) (Rel.φ Rb N) z z*
+  ct-body-src : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (Rel.Bd* RS N) z* → SrcX N z z* → Btw (Own (βc N) (Rel.Late Rb N)) (Rel.φ Rb N) z z*
   ct-body-src {N} _ _ sX (_ , x , un , nl) = bh-btw (RestAt.twin RB N (src-seen N sX) x un nl)
 
-  ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcSees N z z*
+  ct-body-src-put : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (Rel.Bd* RS N) z* → SrcX N z z* → SE.SrcSees N z z*
                   → PB (OwnPut (βc N) (Rel.Put Rb N)) z z*
   ct-body-src-put {N} _ _ sX@(mkSrcX ec _) (m , btw , pb , _) ((_ , x) , pl) lt =
     proj₁ (RestAt.put-to RB N
@@ -203,7 +191,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   unreached {z = z} (_ , _ , bd , inj₁ refl) w = ct-gap-at bd w (⊑-refl z)
   unreached (_ , _ , bd , inj₂ refl) w = ct-gap-at bd w (Cuts.Bounded.held-under (Rel.bounded RS) bd)
 
-  ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → SrcX N z z* → SE.SrcSees N z z*
+  ct-body-src-put← : ∀ {N z z*} ⦃ _ : OkAt Sp N ⦄ → Mark (Rel.Bd RS N) z → Mark (Rel.Bd* RS N) z* → SrcX N z z* → SE.SrcSees N z z*
                    → PA (OwnPut (βc N) (Rel.Put Rb N)) z z*
   ct-body-src-put← {N} {z} mk _ sX@(mkSrcX ec _) (_ , btw , _ , pa) ((_ , x) , pl) lt =
     [ proj₁ , ⊥-elim ]′ (RestAt.put-from RB N (unreached mk)
@@ -219,9 +207,9 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
     where
       skip-pin : ∀ {q} → ¬ skip ≡ pin q
       skip-pin ()
-  hung-pin N {k} {z = z} {z*} (_ , g , gap) (r , x , inj₂ (inj₂ (_ , _ , l₀ , _ , pl , y , refl))) = mk⇔
-    (λ lt → let (a₁ , off) = proj₁ (g x pl y) (≺-trans {k} {k ⊕ [ ix 0 ]} {z} (≺-ext k []) lt) in proj₁ (ext⇔ {l₀} {z*} (ix 0 ∷ ix 0 ∷ []) off) a₁)
-    (λ lt → proj₁ (ext⇔ {k} {z} [ ix 0 ] (gap x)) (proj₂ (g x pl y) (≼-≺-≺ {l₀} {l₀ ⊕ˡ (ix 0 ∷ ix 0 ∷ [])} {z*} (⊑-≼ (⊑-⊕ˡ l₀ (ix 0 ∷ ix 0 ∷ []))) lt)))
+  hung-pin N {k} {l} {z} {z*} (_ , g , gap) (r , x , inj₂ (inj₂ (_ , _ , _ , pl , y))) = mk⇔
+    (λ lt → let (a₁ , off) = proj₁ (g x pl y) (≺-trans {k} {k ⊕ [ ix 0 ]} {z} (≺-ext k []) lt) in proj₁ (ext⇔ {l} {z*} [ ix 0 ] off) a₁)
+    (λ lt → proj₁ (ext⇔ {k} {z} [ ix 0 ] (gap x)) (proj₂ (g x pl y) (≺-trans {l} {l ⊕ [ ix 0 ]} {z*} (≺-ext l []) lt)))
 
   pin-orders : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z) → (∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ z*)
              → BdFair (Ψ′ Rs) ρ′ N A0 A0* (βc N) (Rel.φ Rb N) (Rel.Late Rb N) z z* → PB (PinPut N) z z* × PA (PinPut N) z z*
@@ -246,7 +234,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
       gap-b bd x = ct-gap-bs bd x
 
       gap-b* : ∀ {b* g} → Rel.Bd* Rb N b* g → ∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ b*
-      gap-b* bd (_ , x , pσ) = ct-src-put-body x pσ bd
+      gap-b* bd (_ , x , pσ) = ct-src-put-body pσ bd
 
       bodyX : ∀ {z z*} → (∀ {k e} → σc N k e → ¬ (k ⊕ [ ix 0 ]) ⊑ z) → (∀ {k l} → PinPut N k l → ¬ (l ⊕ [ ix 0 ]) ⊑ z*) → X₀ z z* → BodyX N z z*
       bodyX {z} {z*} gap gap* (ec , bf) = let (pb , pa) = pin-orders N {z} {z*} gap gap* bf in mkBodyX ec bf pb pa
@@ -268,9 +256,9 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   ----------------------------------------------------------------------
   -- The body's rows against the source's pins
 
-  -- An elaborated body row leads no annotated source row's first child.
-  ct-apart-bs* : ∀ {N y e k e₀} → βc* N y e → σc* N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
-  ct-apart-bs* = conn-apart ρ* uρ* (lw* env) n (annotate (elab ρι s)) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
+  -- An elaborated body row leads no elaborated source row's first child.
+  ct-apart-bs* : ∀ {N y e k e₀} → βc* N y e → σe N k e₀ → ¬ y ⊑ (k ⊕ [ ix 0 ]) × ¬ (k ⊕ [ ix 0 ]) ⊑ y
+  ct-apart-bs* = conn-apart ρ* uρ* (lw* env) n (elab ρι s) (elab (ext ρι) b) p* a* hD* uρ*′ body-ad* hD*-row
 
   -- A body row where a source pin is put: ordered as its image is.
   pin-put : ∀ N ⦃ _ : OkAt Sp N ⦄ {k e j q l} → βc N k e → Unpinned e → ¬ Rel.Late Rb N k → σc N j (pin q) → Rel.Put RS N j l
@@ -291,8 +279,14 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
            → Rel.φ Rb N k ≺ q* → k ≺ q
   pin-past N {k} {j = j} {q} {l} {q*} xb un nl x pl y lt with ≼-or-≻ q k
   ... | inj₂ kq = kq
-  ... | inj₁ qk = ⊥-elim (in-lane (conn-through ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row (proj₁ (InvAt.pinned (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x)) xb qk′))
+  ... | inj₁ qk = ⊥-elim (in-lane (conn-through ρ uρ (lw env) n s b p a hD uρ′ body-ad hD-row (proj₁ (InvAt.pinned (tab-at n s uρ (lw env) (admits-step (lw env) a) N) x)) q-low xb qk′))
     where
+      -- a pin names a connect below a root
+      q-low : Low q
+      q-low with pin-low-ok (3 + N) n s (uρ N) (p ⊕ [ ix 1 ]) x
+      ... | inj₁ refl = λ i → step≢root p i
+      ... | inj₂ lo   = lo
+
       -- the row lies before where the pin is, so under its connect
       kj : k ≺ (j ⊕ [ ix 0 ])
       kj = let (o , nlk , _ , njk) = pin-put N xb un nl x pl
@@ -308,7 +302,7 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
                (lane-dn {k} {h} {v} {ys} [ ix 0 ] (trans eq₀ (⊕-ˡ (h ⊕ [ sub v ]) ys)))
       ... | lv with live-row lv | own-lane RB N xb un nl (here refl) {h} {v} {ys} lv (trans eq₀ (⊕-ˡ (h ⊕ [ sub v ]) ys))
       ...   | (_ , xh , unh , nlh) | v* , ys* , e* , _ = let u = subst (ψσ N h ⊑_) (sym e*) (⊑-⊕ˡ (ψσ N h) (sub v* ∷ ys*)) in ≺-irrefl {h} (≺-≼-≺ {h} {q} {h}
-                (RestAt.pin-own RR N xh unh nlh x pl y (≼-≺-≺ {Rel.φ RS N h} {Rel.φ Rb N k} {q*} (⊑-≼ (⊑-trans (⊑-⊕ˡ (Rel.φ RS N h) (zs N h)) u)) lt)) (⊑-≼ qh))
+                (RestAt.pin-own RR N xh unh nlh x pl y (≼-≺-≺ {Rel.φ RS N h} {Rel.φ Rb N k} {q*} (⊑-≼ u) lt)) (⊑-≼ qh))
 
   -- THE BODY IS ALIVE AT AN ELABORATED PIN'S CONNECT where it is at the
   -- pin's own: no elaborated end falls before it.
@@ -318,5 +312,4 @@ module ConnPas {Γ A B} (cx : ConnCx Γ A B) where
   ...   | inj₂ lt = lt
   ...   | inj₁ le with ≼-split {Rel.φ Rb N c} {q*} le
   ...     | inj₁ lt = ⊥-elim (≺-absurd {q} {c} (al₀ xc) (pin-past N xc tt nl x pl y lt))
-  ...     | inj₂ eq = ⊥-elim (proj₁ (ct-apart-bs* yc (proj₂ (pin-echo y)))
-                        (subst (_⊑ (l ⊕ [ ix 0 ] ⊕ [ ix 0 ])) (sym eq) (⊑-trans (inside-⊑ q* l (Rel.pin-in* RS y)) (⊑-trans (⊑-snoc⁺ l) (⊑-snoc⁺ (l ⊕ [ ix 0 ]))))))
+  ...     | inj₂ eq = ⊥-elim (proj₁ (ct-apart-bs* yc y) (subst (_⊑ (l ⊕ [ ix 0 ])) (sym eq) (⊑-trans (inside-⊑ q* l (Rel.pin-in* RS y)) (⊑-snoc⁺ l))))

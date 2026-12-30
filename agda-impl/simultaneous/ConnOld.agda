@@ -2,7 +2,7 @@
 
 -- AN OLD HOT'S READER CUTS THE CONNECT'S HOT ALIKE.  The reader's
 -- subscription may lie in a lane of the new hot, so a source row is not
--- seen from there as another part's; its plain children are (`kid-seen`),
+-- seen from there as another part's; its inner children are (`kid-seen`),
 -- and the reader's own order against them cuts the row alike
 -- (`PosPinch`).  A placed row is seen so itself (`put-seen`), unless it
 -- comes no later than the subscription.
@@ -24,27 +24,26 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; ix; sub; cascade; inside; _⊕_)
+open import denotation.Position using (Pos; Label; sub; cascade; inside; _⊕_)
 open import denotation.EmissionSet using (Unpinned)
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-or-≻)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; Plain; here; inW; module InvAt)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-inside; inside-⊑; here; module InvAt)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.HotRows using (cd-tr; reader-under)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.PosPinch using (Kids; pinch; pinch-lane; lane-kids; apart-kids; pl-ahead; ahead-pl; pl-past)
+open import simultaneous.PosPinch using (Inner; Kids; pinch; pinch-lane; lane-kids; apart-kids; pl-ahead; ahead-pl; pl-past)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableCorr using (OkAt; nl-ev; module Rel)
-open import simultaneous.TableDen using (Admits; Aligned; dlist; drow; row-free; admits-step; tab-at; w-mono; Maps)
+open import simultaneous.TableDen using (Admits; Aligned; drow; row-free; admits-step; tab-at; w-mono; Maps)
 open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown-un)
 open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
-open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; Tab*; shownᵇ;
-  _⊕ˡ_; ⊕ˡ-⊕; ⊕ˡ-++; ⊑-⊕ˡ; lane-snoc)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- A pair seen from another subscription, given what is seen there of
@@ -55,8 +54,8 @@ recast : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N p p* q q* b 
        → Fair Ψ ρ N q q* b u u*
 recast (fair _ td cl la _ _) o rf ra = fair o td cl la (λ i {h} {x} {ys} {x*} {ys*} → rf i {h} {x} {ys} {x*} {ys*}) ra
 
--- A plain child lies in the lanes its parent does.
-kid-lane : ∀ {l} → Plain l → ∀ y {h v ys} → y ⊕ [ l ] ≡ h ⊕ˡ (sub v ∷ ys) → Σ (List Label) λ ys′ → y ≡ h ⊕ˡ (sub v ∷ ys′)
+-- An inner child lies in the lanes its parent does.
+kid-lane : ∀ {l} → Inner l → ∀ y {h v ys} → y ⊕ [ l ] ≡ h ⊕ˡ (sub v ∷ ys) → Σ (List Label) λ ys′ → y ≡ h ⊕ˡ (sub v ∷ ys′)
 kid-lane {l} pl y {h} {v} {ys} e with lane-snoc y l {h} {v} {ys} e
 kid-lane {l} pl y e | inj₂ r = r
 kid-lane {l} () y e | inj₁ (_ , refl)
@@ -72,22 +71,19 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
   {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) where
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; zs; RS; ct-body-src-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ; RS; ct-body-src-good)
 
   SrcRows : ℕ → Pos → _ → Set
   SrcRows N = Rows (hotOf (σ N))
 
   -- A source row's child, seen from a subscription seated in the body's
   -- scope and ordered against it.
-  kid-seen : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ {q q*} → Seated (Ψ′ Rs) ρ′ N q q* → ∀ {y l} → LiveS N y → Plain l
+  kid-seen : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ {q q*} → Seated (Ψ′ Rs) ρ′ N q q* → ∀ {y l} → LiveS N y → Inner l
            → Order asRow (y ⊕ [ l ]) (ψσ N y ⊕ [ l ]) q q* → Fair (maps env) ρ N q q* asRow (y ⊕ [ l ]) (ψσ N y ⊕ [ l ])
   kid-seen N {q} {q*} S {y} {l} ly@(_ , r , un , nl) pl o =
-    recast (subst (λ z → Fair (maps env) ρ N A0 A0* asRow (y ⊕ [ l ]) z) (⊕ˡ-++ (Rel.φ (Out.rel Rs) N y) (zs N y) [ l ])
-             (proj₁ (RestAt.fair-apart RS N (ct-body-src-good N)) [ l ] (zs N y L.++ [ l ]) (src-row N r) un nl _))
+    recast (proj₁ (RestAt.fair-apart RS N (ct-body-src-good N)) [ l ] [ l ] (src-row N r) un nl _)
       o rf (λ e e* → fair-wk (proj₂ (hots S (here refl) cue) (trans (sym (inst-⊕ y [ l ])) e) (trans (sym (inst-⊕ (ψσ N y) [ l ])) e*)))
     where
-      A0  = p ⊕ [ ix 0 ]
-      A0* = p* ⊕ [ ix 0 ]
       cue : Cue (Ψ′ Rs) ρ′ N (here refl) y (ψσ N y)
       cue = inj₁ (ly , refl)
       rf : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live (maps env) ρ N i h → y ⊕ [ l ] ≡ h ⊕ˡ (sub x ∷ ys) → ψσ N y ⊕ [ l ] ≡ ψ (maps env i N) h ⊕ˡ (sub x* ∷ ys*)
@@ -97,7 +93,7 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
             (ws₁ , f₁) = kid-lane pl (ψσ N y) {ψ (maps env i N) h} {x*} {ys*} e*
         in fair-wk (lanes S (here refl) cue (there i) {h} {x} {ys₁} {x*} {ws₁} lv e₁ f₁)
 
-  -- A subscription, against each plain child of a live source row: in its
+  -- A subscription, against each inner child of a live source row: in its
   -- lane, or under neither it nor its image.
   sub-kids : ∀ N {q q*} → Seated (Ψ′ Rs) ρ′ N q q* → Alike (Ψ′ Rs (here refl) N) (SrcRows N) q q* → ∀ {y} → LiveS N y → Kids y (ψσ N y) q q*
   sub-kids N {q} {q*} S al {y} ly@(_ , r , un , nl) = go (T? (inside y q))
@@ -112,8 +108,8 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
   -- A placed source row, seen from a subscription it is ahead of.
   put-seen : ∀ N ⦃ _ : OkAt Sp₀ N ⦄ {q q*} → Seated (Ψ′ Rs) ρ′ N q q* → ∀ {y e m} → SrcRows N y e → π (Ψ′ Rs (here refl) N) y m
            → Order asPut y m q q* → Fair (maps env) ρ N q q* asPut y m
-  put-seen N S {y} {e} r pu@(l , (pl , _) , _ , refl) o =
-    recast (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] (annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l) (src-row N r) pl _)
+  put-seen N S {y} {e} r pu@((pl , _) , _) o =
+    recast (proj₂ (RestAt.fair-apart RS N (ct-body-src-good N)) [] [] (src-row N r) pl _)
       o (λ i {h} {x} {ys} {x*} {ys*} lv e₁ e* → fair-wk (lanes S (here refl) cue (there i) {h} {x} {ys} {x*} {ys*} lv e₁ e*))
       (λ e₁ e* → fair-wk (proj₂ (hots S (here refl) cue) e₁ e*))
     where
