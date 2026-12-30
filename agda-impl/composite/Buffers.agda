@@ -8,31 +8,39 @@ module composite.Buffers where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_]; concat; length)
+open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_]; concat; length; filterᵇ)
 import Data.List as L
-open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺; ∈-++⁺ʳ)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; length-++; map-∘; ∷-injective)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
+import Data.List.Relation.Unary.All.Properties as All
+open import Data.List.Relation.Unary.Any using (Any; here; there)
+open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; suc; _≤_; _<_; _≡ᵇ_; z≤n; s≤s; s≤s⁻¹)
 open import Data.Nat.Properties using (≡ᵇ⇒≡; ≡⇒≡ᵇ; ≤∧≢⇒<; ≤-reflexive; +-comm; ≤-trans; n≤1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+import Data.Sum as Sum
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (of; map)
-open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet)
+open import Tree using (of; map; takeWhile; merge)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; map-out)
 open import denotation.Read using (Run; []; _∷_)
-open import simultaneous.Layers using (run-past-end; prefix-end; prefix-values; laneRows)
-open import simultaneous.Prefixes using (prefix-trans; prefix-ext; prefix-++)
-open import simultaneous.Relations using (events; Met; values; values-++; Ends)
-open import simultaneous.SObs using (SObs)
-open import composite.Chain using (module Chain)
-open import composite.Layout using (Rows; from; onto; begins; map-laid; mapRows)
-open import composite.Operators using (concatᵒ; notices; machine; bufferCount; filled)
-open import composite.Runs using (Finishes)
+open import adequacy.Complete using (reach)
+open import adequacy.Simulated using () renaming (cursor to simulated)
+open import simultaneous.Layers using (seen-at; run-past-end; prefix-end; prefix-values; laneRows)
+open import simultaneous.Prefixes using (prefix-trans; prefix-ext; prefix-++; prefix-self)
+open import simultaneous.Relations using (events; Met; outs; values; values-++; Ends)
+open import simultaneous.SObs using (SObs; plain)
+open import composite.Beside using (left-read)
+open import composite.Chain using (module Chain; in-outs)
+open import composite.Layout using (Rows; from; onto; begins; map-laid; mapRows; takeRows; takeWhile-laid)
+open import composite.Operators using (concatᵒ; notices; machine; bufferCount; filled; buffer; tokens; Token; item; cut; stop; going; held)
+open import composite.Runs using (Finishes; timed)
 open import composite.Shapes using (Sized)
 open import composite.Through using (ofRows; of-run; of-most; machineRows; machine-laid; lane-values)
 
@@ -82,10 +90,10 @@ module _ {A B : Set} (f : A → B) where
   map-read s m = laid (from (map-laid f s) m)
     where
       laid : ∀ {rs} → (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (mapRows f rx)) → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
-      laid (rx , mx , p) = cut (mapRows-begun rx p)
+      laid (rx , mx , p) = short (mapRows-begun rx p)
         where
-          cut : ∀ {rs} → (Σ _ λ rx′ → Prefix _≡_ rx′ rx × rs ≡ mapRows f rx′) → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
-          cut (rx′ , p′ , refl) = rx′ , begins p′ mx , mapRows-values (begins p′ mx) , mapRows-ends rx′
+          short : ∀ {rs} → (Σ _ λ rx′ → Prefix _≡_ rx′ rx × rs ≡ mapRows f rx′) → Σ _ λ rx → Met (events s) rx × values rs ≡ L.map f (values rx) × (Ends rs → Ends rx)
+          short (rx′ , p′ , refl) = rx′ , begins p′ mx , mapRows-values (begins p′ mx) , mapRows-ends rx′
 
 ------------------------------------------------------------------------
 -- One program after another
@@ -164,25 +172,29 @@ module _ {S A B : Set} (f : S → A → S × List B) where
 ------------------------------------------------------------------------
 -- The values, then the completion
 
-notices-read : ∀ {A} (s : SObs [] A) {rs} → Met (events (notices s)) rs → Σ _ λ rx → Met (events s) rx
-  × ((¬ Ends rs × values rs ≡ L.map just (values rx)) ⊎ (Ends rx × values rs ≡ L.map just (values rx) ++ [ nothing ]))
-notices-read {A} s {rs} m = made (joined (map just s) (of [ nothing ]) m)
-  where
-    Out = Σ _ λ rx → Met (events s) rx × ((¬ Ends rs × values rs ≡ L.map just (values rx)) ⊎ (Ends rx × values rs ≡ L.map just (values rx) ++ [ nothing ]))
+module _ {A B : Set} (f : A → B) (w : B) (s : SObs [] A) where
+  -- What was told: some of the values, or all of them and the word.
+  data Told (vs : List B) (done : Set) : Set where
+    some : ∀ {rx} → Met (events s) rx → ¬ done → vs ≡ L.map f (values rx) → Told vs done
+    all  : ∀ {rx} → Met (events s) rx → Ends rx → vs ≡ L.map f (values rx) ++ [ w ] → Told vs done
 
-    -- The one word is told, or nothing past the source's values is.
-    word : ∀ {vs : List (Maybe A)} {rx} → Met (events s) rx → Ends rx → vs ≡ L.map just (values rx) → ∀ ws {us} → [ nothing ] ≡ ws ++ us → (Ends rs → ws ≡ [ nothing ]) → values rs ≡ vs ++ ws → Out
-    word {rx = rx} mx ex refl []       _    n eq = rx , mx , inj₁ ((λ e → empty (n e)) , trans eq (++-identityʳ _))
-      where
-        empty : [] ≡ [ nothing {A = A} ] → ⊥
-        empty ()
-    word {rx = rx} mx ex refl (_ ∷ []) refl _ eq = rx , mx , inj₂ (ex , eq)
+  told-read : ∀ {rs} → Met (events (concatᵒ (map f s) (of [ w ]))) rs → Told (values rs) (Ends rs)
+  told-read {rs} m = made (joined (map f s) (of [ w ]) m)
+    where
+      -- The one word is told, or nothing past the source's values is.
+      word : ∀ {vs : List B} {rx} → Met (events s) rx → Ends rx → vs ≡ L.map f (values rx) → ∀ ws {us} → [ w ] ≡ ws ++ us → (Ends rs → ws ≡ [ w ])
+           → values rs ≡ vs ++ ws → Told (values rs) (Ends rs)
+      word mx ex refl []       _    n eq = some mx (λ e → empty (n e)) (trans eq (++-identityʳ _))
+        where
+          empty : [] ≡ [ w ] → ⊥
+          empty ()
+      word mx ex refl (_ ∷ []) refl _ eq = all mx ex eq
 
-    made : Joined (map just s) (of [ nothing ]) rs → Out
-    made (first n m₁ eq) = let (rx , mx , vals , _) = map-read just s m₁ in rx , mx , inj₁ (n , trans eq vals)
-    made (both (r₁ , m₁ , e₁ , refl) m₂ eq ends) =
-      let (rx , mx , vals , ex) = map-read just s m₁ ; (_ , all , full) = of-values [ nothing ] m₂ in
-      word mx (ex e₁) vals _ all (λ e → full (ends e)) eq
+      made : Joined (map f s) (of [ w ]) rs → Told (values rs) (Ends rs)
+      made (first n m₁ eq) = let (rx , mx , vals , _) = map-read f s m₁ in some mx n (trans eq vals)
+      made (both (r₁ , m₁ , e₁ , refl) m₂ eq ends) =
+        let (rx , mx , vals , ex) = map-read f s m₁ ; (_ , whole , full) = of-values [ w ] m₂ in
+        word mx (ex e₁) vals _ whole (λ e → full (ends e)) eq
 
 ------------------------------------------------------------------------
 -- What the buffers hold
@@ -241,24 +253,178 @@ bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m
     Out = Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′) × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
 
     fed : (Σ _ λ rx → Met (events (notices s)) rx × Prefix _≡_ (values rs) (stepped (filled n) [] (values rx)) × (Ends rs → Ends rx × values rs ≡ stepped (filled n) [] (values rx))) → Out
-    fed (rx , mx , p , ended) = told (notices-read s mx)
+    fed (rx , mx , p , ended) = by (told-read just nothing s mx)
       where
-        told : (Σ _ λ ry → Met (events s) ry × ((¬ Ends rx × values rx ≡ L.map just (values ry)) ⊎ (Ends ry × values rx ≡ L.map just (values ry) ++ [ nothing ]))) → Out
-        told (ry , my , inj₁ (n′ , eq)) =
-          ry , my , prefix-trans (concat-pre (subst (λ w → Prefix _≡_ (values rs) (stepped (filled n) [] w)) eq p)) (subst (Prefix _≡_ _) (sym (proj₂ most)) (begin-of _ _)) , λ e → ⊥-elim (n′ (proj₁ (ended e)))
+        by : Told just nothing s (values rx) (Ends rx) → Out
+        by (some {ry} my n′ eq) =
+          ry , my , prefix-trans (concat-pre (subst (λ w → Prefix _≡_ (values rs) (stepped (filled n) [] w)) eq p)) (subst (Prefix _≡_ _) (sym (proj₂ most)) (prefix-self _ _)) , λ e → ⊥-elim (n′ (proj₁ (ended e)))
           where
             most = held-most n [] (values ry)
-            begin-of : ∀ (xs ys : List A) → Prefix _≡_ xs (xs ++ ys)
-            begin-of []       ys = []
-            begin-of (x ∷ xs) ys = refl ∷ begin-of xs ys
-        told (ry , my , inj₂ (ey , eq)) =
-          ry , my , subst (Prefix _≡_ _) all (concat-pre p) , λ e → ey , trans (cong concat (proj₂ (ended e))) all
+        by (all {ry} my ey eq) =
+          ry , my , subst (Prefix _≡_ _) every (concat-pre p) , λ e → ey , trans (cong concat (proj₂ (ended e))) every
           where
-            all : concat (stepped (filled n) [] (values rx)) ≡ values ry
-            all = trans (cong (λ w → concat (stepped (filled n) [] w)) eq) (held-all n [] (values ry))
+            every : concat (stepped (filled n) [] (values rx)) ≡ values ry
+            every = trans (cong (λ w → concat (stepped (filled n) [] w)) eq) (held-all n [] (values ry))
 
 bufferCount-sizes : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
-bufferCount-sizes n s m with machine-read (filled n) [] (notices s) m
-... | rx , mx , p , _ with notices-read s mx
-...   | ry , _ , inj₁ (_ , eq) = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (trans (++-identityʳ _) (sym eq)) (sized n [] (values ry) (inj₁ refl) z≤n))
-...   | ry , _ , inj₂ (_ , eq) = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (sym eq) (sized n [] (values ry) (inj₂ refl) z≤n))
+bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
+  where
+    fed : (Σ _ λ rx → Met (events (notices s)) rx × Prefix _≡_ (values rs) (stepped (filled n) [] (values rx)) × _) → Sized (suc n) (values rs)
+    fed (rx , mx , p , _) = by (told-read just nothing s mx)
+      where
+        by : Told just nothing s (values rx) (Ends rx) → Sized (suc n) (values rs)
+        by (some {ry} _ _ eq) = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (trans (++-identityʳ _) (sym eq)) (sized n [] (values ry) (inj₁ refl) z≤n))
+        by (all {ry} _ _ eq)  = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (sym eq) (sized n [] (values ry) (inj₂ refl) z≤n))
+
+------------------------------------------------------------------------
+-- `takeWhile` with its failing value
+
+-- Up to the first value that fails, and it.
+through : ∀ {X : Set} → (X → Bool) → List X → List X
+through p []       = []
+through p (x ∷ xs) = if p x then x ∷ through p xs else [ x ]
+
+module _ {A : Set} (p : A → Bool) where
+  takeRows-values : ∀ {t : EmissionSet A} {c rx} → Run t c rx → values (takeRows true p rx) ≡ through p (values rx)
+  takeRows-values []                        = refl
+  takeRows-values (_∷_ {e = out a} _ run) with p a
+  ... | true  = cong (a ∷_) (takeRows-values run)
+  ... | false = refl
+  takeRows-values (_∷_ {e = skip} _ run)    = takeRows-values run
+  takeRows-values (_∷_ {e = pin _} _ run)   = takeRows-values run
+  takeRows-values (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
+  ... | refl = refl
+
+  Halted : Rows A → Set
+  Halted rx = Ends rx ⊎ Any (λ a → p a ≡ false) (values rx)
+
+  takeRows-ends : ∀ rx → Ends (takeRows true p rx) → Halted rx
+  takeRows-ends ((q , out a) ∷ rx) i with p a in eq
+  ... | false = inj₂ (here eq)
+  takeRows-ends ((q , out a) ∷ rx) (there i) | true = Sum.map there there (takeRows-ends rx i)
+  takeRows-ends ((q , end) ∷ rx)   _ = inj₁ (here refl)
+  takeRows-ends ((q , skip) ∷ rx)  i = Sum.map₁ there (takeRows-ends rx i)
+  takeRows-ends ((q , pin _) ∷ rx) i = Sum.map₁ there (takeRows-ends rx i)
+
+  through-read : ∀ (s : SObs [] A) {rs} → Met (events (takeWhile true p s)) rs
+    → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (through p (values rx)) × (Ends rs → Halted rx × values rs ≡ through p (values rx))
+  through-read s {rs} m = laid (from (takeWhile-laid true p s) m)
+    where
+      laid : (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (takeRows true p rx))
+           → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (through p (values rx)) × (Ends rs → Halted rx × values rs ≡ through p (values rx))
+      laid (rx , mx , q) = rx , mx , subst (Prefix _≡_ (values rs)) (takeRows-values mx) (prefix-values q) , ended
+        where
+          ended : Ends rs → Halted rx × values rs ≡ through p (values rx)
+          ended e = takeRows-ends rx (subst Ends eq e) , trans (cong values eq) (takeRows-values mx)
+            where eq = prefix-end (onto (takeWhile-laid true p s) mx) q e
+
+values-timed : ∀ {A : Set} (rs : Rows A) → values rs ≡ L.map proj₂ (timed rs)
+values-timed rs = map-∘ (outs rs)
+
+filter-map : ∀ {X : Set} {p : X → Bool} (xs : List (ℕ × X)) → L.map proj₂ (filterᵇ (λ r → p (proj₂ r)) xs) ≡ filterᵇ p (L.map proj₂ xs)
+filter-map []                       = refl
+filter-map {p = p} ((_ , x) ∷ xs) with p x
+... | true  = cong (x ∷_) (filter-map xs)
+... | false = filter-map xs
+
+-- A value shown is in a run.
+shown-in : ∀ {A} (t : SObs [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
+shown-in t {q} {a} x = let (rx , m) = reach (plain t) (simulated (plain t)) [] (seen-at (plain t) x tt) tt tt in
+  rx ++ [ (q , out a) ] , m , ∈-map⁺ proj₂ (in-outs (∈-++⁺ʳ rx (here refl)))
+
+stepped-pre : ∀ {S A B : Set} (f : S → A → S × List B) z {xs ys} → Prefix _≡_ xs ys → Prefix _≡_ (stepped f z xs) (stepped f z ys)
+stepped-pre f z []                          = []
+stepped-pre f z (_∷_ {a = a} refl p) = prefix-++ (proj₂ (f z a)) (stepped-pre f (proj₁ (f z a)) p)
+
+------------------------------------------------------------------------
+-- What is held between the words
+
+module _ {A : Set} where
+  private
+    mine : Token A → Bool
+    mine cut = false
+    mine _   = true
+
+    hold : List A → List (Token A) → List (List A)
+    hold = stepped held
+
+  -- Whatever the source told so far, some of it is held yet.
+  hold-most : ∀ b ts (vs : List A) → filterᵇ mine ts ≡ L.map item vs → Σ _ λ rest → b ++ vs ≡ concat (hold b (through going ts)) ++ rest
+  hold-most b []            []       _  = b , ++-identityʳ b
+  hold-most b (item a ∷ ts) (_ ∷ vs) eq with ∷-injective eq
+  ... | refl , eq′ = let (rest , e) = hold-most (b ∷ʳ a) ts vs eq′ in rest , trans (sym (++-assoc b [ a ] vs)) e
+  hold-most b (cut ∷ ts)    vs       eq =
+    let (rest , e) = hold-most [] ts vs eq in rest , trans (cong (b ++_) e) (sym (++-assoc b (concat (hold [] (through going ts))) rest))
+  hold-most b (stop ∷ ts)   []       ()
+  hold-most b (stop ∷ ts)   (_ ∷ _)  ()
+
+  -- All of it leaves once the source is told to have completed.
+  hold-all : ∀ b ts (vs : List A) → filterᵇ mine ts ≡ L.map item vs ++ [ stop ] → concat (hold b (through going ts)) ≡ b ++ vs
+  hold-all b (item a ∷ ts) []       ()
+  hold-all b (item a ∷ ts) (_ ∷ vs) eq with ∷-injective eq
+  ... | refl , eq′ = trans (hold-all (b ∷ʳ a) ts vs eq′) (++-assoc b [ a ] vs)
+  hold-all b (cut ∷ ts)    vs       eq = cong (b ++_) (hold-all [] ts vs eq)
+  hold-all b (stop ∷ ts)   []       _  = refl
+  hold-all b (stop ∷ ts)   (_ ∷ _)  ()
+
+  unstopped : ∀ ts (vs : List A) → filterᵇ mine ts ≡ L.map item vs → ¬ Any (λ t → going t ≡ false) ts
+  unstopped (item a ∷ ts) (_ ∷ vs) eq (there i) = unstopped ts vs (proj₂ (∷-injective eq)) i
+  unstopped (cut ∷ ts)    vs       eq (there i) = unstopped ts vs eq i
+  unstopped (stop ∷ ts)   []       ()
+  unstopped (stop ∷ ts)   (_ ∷ _)  ()
+
+  module _ {X : Set} (c : SObs [] X) (s : SObs [] A) where
+    private
+      lhs rhs : SObs [] (Token A)
+      lhs = concatᵒ (map item s) (of [ stop ])
+      rhs = map (λ _ → cut) c
+
+      ours : ∀ {q a} → events lhs q (out a) → mine a ≡ true
+      ours x = let (rs , m , i) = shown-in lhs x in lookup (by (told-read item stop s m)) i
+        where
+          items : ∀ vs → All (λ t → mine t ≡ true) (L.map item vs)
+          items []       = []
+          items (_ ∷ vs) = refl ∷ items vs
+
+          by : ∀ {ts D} → Told item stop s ts D → All (λ t → mine t ≡ true) ts
+          by (some {rx} _ _ refl) = items (values rx)
+          by (all {rx} _ _ refl)  = All.++⁺ (items (values rx)) (refl ∷ [])
+
+      theirs : ∀ {q a} → events rhs q (out a) → mine a ≡ false
+      theirs (map-out _ , _) = refl
+
+      Out : List (List A) → Set → Set
+      Out bs done = Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat bs) (values rs′) × (done → Ends rs′ × concat bs ≡ values rs′)
+
+    -- What a buffer made of a run of the tokens.
+    held-read : ∀ {rs ry r₁} → Prefix _≡_ (values rs) (hold [] (through going (values ry)))
+      → (Ends rs → (Ends ry ⊎ Any (λ t → going t ≡ false) (values ry)) × values rs ≡ hold [] (through going (values ry)))
+      → values r₁ ≡ filterᵇ mine (values ry) → (Ends ry → Ends r₁) → Told item stop s (values r₁) (Ends r₁) → Out (values rs) (Ends rs)
+    held-read {ry = ry} p ended eq e₁ (some {rz} mz n told) =
+      rz , mz , prefix-trans (concat-pre p) (subst (Prefix _≡_ _) (sym (proj₂ most)) (prefix-self _ _)) , λ e → ⊥-elim (still (proj₁ (ended e)))
+      where
+        told′ = trans (sym eq) told
+        most  = hold-most [] (values ry) (values rz) told′
+
+        still : Ends ry ⊎ Any (λ t → going t ≡ false) (values ry) → ⊥
+        still (inj₁ e) = n (e₁ e)
+        still (inj₂ i) = unstopped (values ry) (values rz) told′ i
+    held-read {ry = ry} p ended eq e₁ (all {rz} mz ez told) =
+      rz , mz , subst (Prefix _≡_ _) every (concat-pre p) , λ e → ez , trans (cong concat (proj₂ (ended e))) every
+      where
+        every = hold-all [] (values ry) (values rz) (trans (sym eq) told)
+
+    buffer-joins : ∀ {rs} → Met (events (buffer c s)) rs → Out (values rs) (Ends rs)
+    buffer-joins {rs} m = tokened (machine-read held [] (tokens c s) m)
+      where
+        tokened : (Σ _ λ rx → Met (events (tokens c s)) rx × Prefix _≡_ (values rs) (hold [] (values rx)) × (Ends rs → Ends rx × values rs ≡ hold [] (values rx))) → Out (values rs) (Ends rs)
+        tokened (rx , mx , p , e) = cut-off (through-read going (merge lhs rhs) mx)
+          where
+            cut-off : (Σ _ λ ry → Met (events (merge lhs rhs)) ry × Prefix _≡_ (values rx) (through going (values ry))
+                        × (Ends rx → (Ends ry ⊎ Any (λ t → going t ≡ false) (values ry)) × values rx ≡ through going (values ry))) → Out (values rs) (Ends rs)
+            cut-off (ry , my , q , e′) = sided (left-read mine lhs rhs ours theirs my)
+              where
+                sided : (Σ _ λ r₁ → Met (events lhs) r₁ × timed r₁ ≡ filterᵇ (λ r → mine (proj₂ r)) (timed ry) × (Ends ry → Ends r₁)) → Out (values rs) (Ends rs)
+                sided (r₁ , m₁ , eq , e₁) = held-read {rs} {ry} {r₁} (prefix-trans p (stepped-pre held [] q))
+                  (λ e″ → let (ex , eqx) = e e″ ; (ey , eqy) = e′ ex in ey , trans eqx (cong (hold []) eqy))
+                  (trans (values-timed r₁) (trans (cong (L.map proj₂) eq) (trans (filter-map (timed ry)) (cong (filterᵇ mine) (sym (values-timed ry)))))) e₁ (told-read item stop s m₁)

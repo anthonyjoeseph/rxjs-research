@@ -60,4 +60,4 @@ Members: `merge-bounded`, `exhaust-bounded`, `switch-latest`, `lanes-in-order`.
 #### One source, read through
 
 A source read beside a notifier, behind a timer, or through the batcher. No doubt about any of them.
-Members: `buffer-joins`, `batched-once`, `delay-shifts`.
+Members: `batched-once`, `delay-shifts`.

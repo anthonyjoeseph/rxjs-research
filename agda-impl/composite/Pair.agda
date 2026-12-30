@@ -82,6 +82,11 @@ module Slots {A : Set} (s t : SObs [] A) where
   y₀ : o e₀ end
   y₀ = on-out (on-out at-end) , of-reach root 0 _ {e = end}
 
+  ok₀ : Ok (λ _ → ⊥) p₀
+  ok₀ = ok-lane x₀
+  ok₁ : Ok (λ _ → ⊥) p₁
+  ok₁ = ok-lane x₁
+
   S T : Pos → Ev A → Set
   S = enter (⟦ plain s ⟧ []) p₀
   T = enter (⟦ plain t ⟧ []) p₁
@@ -157,12 +162,7 @@ module Comm {A : Set} (s t : SObs [] A) (ls : Live s) (lt : Live t)
     module E = Slots s t
     module D = Slots t s
 
-    open E using (p₀; p₁; q₀; q₁)
-
-    ok₀ : Ok (λ _ → ⊥) p₀
-    ok₀ = E.ok-lane E.x₀
-    ok₁ : Ok (λ _ → ⊥) p₁
-    ok₁ = E.ok-lane E.x₁
+    open E using (p₀; p₁; ok₀; ok₁)
 
     X Y : Pos → Ev A → Set
     X = events (merge s t)

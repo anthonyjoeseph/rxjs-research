@@ -33,8 +33,8 @@ open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; buffer; window; halves;
-  diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
+open import composite.Operators using (concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; window; halves; diamond;
+  delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
 open import composite.Shapes using (Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
 
@@ -42,10 +42,6 @@ open import composite.Shapes using (Settled; AtMost; Latest; started; SameValues
 -- Nothing lost, nothing reordered
 
 postulate
-  buffer-joins : ∀ {A X} (c : SObs [] X) (s : SObs [] A) {rs} → Met (events (buffer c s)) rs
-    → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′)
-                × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
-
   bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs
     → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
 
