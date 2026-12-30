@@ -40,6 +40,33 @@ open import composite.Shifted using (Moved; delayed; under)
 open import composite.Strewn using (Strewn)
 open import composite.Transfer using (module Shift)
 
+------------------------------------------------------------------------
+-- A reader joined at `p`
+
+module Ear {A : Set} {H : EmissionSet A} (law : Lawful H) (few-src : ∀ {q e} → H q e → Visible e → Few H q) (p : Pos) where
+  Hears : EmissionSet A
+  Hears = enter (hot H) p
+
+  hears : ∀ {q e} → H q e → Visible e → p ≺ q → Hears (q ⊕ [ sub p ]) e
+  hears {e = out a} x vi lt = shown x tt lt , row-reach law x (few-src x vi) lt {out a}
+  hears {e = end}   x vi lt = ended x lt , row-reach law x (few-src x vi) lt {end}
+  hears {e = skip}  _ () _
+  hears {e = pin _} _ () _
+
+  hears-strewn : ∀ {Base : Pos → Set} → (∀ {q e} → H q e → Base q) → ∀ {k e} → Hears k e → Strewn Base [ p ⊕ [ last ] ] [ [ sub p ] ] k
+  hears-strewn b (shown x _ _ , _) = inj₂ (_ , b x , _ , here refl , refl)
+  hears-strewn b (heard x _ , _)   = inj₂ (_ , b x , _ , here refl , refl)
+  hears-strewn b (ended x _ , _)   = inj₂ (_ , b x , _ , here refl , refl)
+  hears-strewn _ (late _ _ , _)          = inj₁ (here refl)
+
+  heard-of : ∀ {k a} → Hears k (out a) → Σ Pos λ q → H q (out a) × p ≺ q × k ≡ q ⊕ [ sub p ]
+  heard-of (shown x _ lt , _) = _ , x , lt , refl
+
+  end-of : ∀ {k} → Hears k end → Σ Pos λ c → H c end × (p ≺ c × k ≡ c ⊕ [ sub p ] ⊎ c ≼ p × k ≡ p ⊕ [ last ])
+  end-of (shown _ () _ , _)
+  end-of (ended x lt , _) = _ , x , inj₁ (lt , refl)
+  end-of (late x le , _)  = _ , x , inj₂ (le , refl)
+
 module Shared {A B : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) where
   -- Where the body is read, and the source.
   P R : Pos
@@ -149,33 +176,6 @@ module Shared {A B : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) where
               side (inj₁ yq) = there (proj₂ (fewσ h vi) x′ yq)
               side (inj₂ eq) = here eq
           near (inj₂ qy) = ⊥-elim (≺-absurd {y ⊕ zs} {q ⊕ ys} lt (≺-≼-≺ {q ⊕ ys} {y} {y ⊕ zs} (past-under x x′ qy ys) (⊑-≼ {y} {y ⊕ zs} (zs , refl))))
-
-  ------------------------------------------------------------------------
-  -- A reader joined at `p`
-
-  module Ear (p : Pos) where
-    Hears : EmissionSet A
-    Hears = enter (hot H) p
-
-    hears : ∀ {q e} → H q e → Visible e → p ≺ q → Hears (q ⊕ [ sub p ]) e
-    hears {e = out a} x vi lt = shown x tt lt , row-reach law x (few-src x vi) lt {out a}
-    hears {e = end}   x vi lt = ended x lt , row-reach law x (few-src x vi) lt {end}
-    hears {e = skip}  _ () _
-    hears {e = pin _} _ () _
-
-    hears-strewn : ∀ {k e} → Hears k e → Strewn Sources [ p ⊕ [ last ] ] [ [ sub p ] ] k
-    hears-strewn (shown (x , _) _ _ , _) = inj₂ (_ , (_ , x) , _ , here refl , refl)
-    hears-strewn (heard (x , _) _ , _)   = inj₂ (_ , (_ , x) , _ , here refl , refl)
-    hears-strewn (ended (x , _) _ , _)   = inj₂ (_ , (_ , x) , _ , here refl , refl)
-    hears-strewn (late _ _ , _)          = inj₁ (here refl)
-
-    heard-of : ∀ {k a} → Hears k (out a) → Σ Pos λ q → H q (out a) × p ≺ q × k ≡ q ⊕ [ sub p ]
-    heard-of (shown x _ lt , _) = _ , x , lt , refl
-
-    end-of : ∀ {k} → Hears k end → Σ Pos λ c → H c end × (p ≺ c × k ≡ c ⊕ [ sub p ] ⊎ c ≼ p × k ≡ p ⊕ [ last ])
-    end-of (shown _ () _ , _)
-    end-of (ended x lt , _) = _ , x , inj₁ (lt , refl)
-    end-of (late x le , _)  = _ , x , inj₂ (le , refl)
 
 -- A BODY SHOWING EACH ROW OF ITS SOURCE ONCE, under that row, is it.
 module Follow {A : Set} (s : SObs [] A) (b : SObs (A ∷ []) A) (open Shared s b)

@@ -7,8 +7,10 @@ module composite.Behind where
 open import Data.Bool using (Bool; T; true; false; if_then_else_)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
-open import Data.Nat using (suc; s≤s)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Nat using (suc; z≤n; s≤s)
+open import Data.Product using (Σ; _×_; _,_; proj₂; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
@@ -16,13 +18,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (of)
 open import denotation.Position using (Pos; ix; last; _⊕_; _<ˡ_)
 open import denotation.Events using (<ᵖ-part)
-open import denotation.EmissionSet using (out; end; at-out; on-out; at-end; DenEnv; EmissionSet; _≺_; _≼_; enter; module Joining;
+open import denotation.EmissionSet using (out; end; at-out; on-out; at-end; DenEnv; EmissionSet; Few; _≺_; _≼_; enter; module Joining;
   module Bounded; module Values)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺)
-open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv)
+open import denotation.Laws.Modulus using (entered-few; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺-trans)
+open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺; world-after)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import simultaneous.SObs using (SObs; plain)
-open import composite.Merged using (module Joined)
+open import composite.Merged using (module Joined; val-end)
 
 -- Two values of one list stand in its order.
 in-list : ∀ p i j → (ix i <ˡ ix j) ≡ true → (p ⊕ [ ix i ]) ≺ (p ⊕ [ ix j ])
@@ -121,6 +123,64 @@ module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : S
       go : ∀ {i q b u} → (i ≡ 0 × q ≡ q₀ × b ≡ true) ⊎ (i ≡ 1 × q ≡ q₁ × b ≡ false) → Sub i q u b → enter (F b) u k e → b ≡ false → Σ Pos λ u → Turn u × enter (F false) u k e
       go (inj₂ (refl , refl , refl)) sb y _ = _ , start₁ sb , y
       go (inj₁ (_ , _ , refl)) _ _ ()
+
+  -- What the first lane shows, the whole does.
+  of-first : ∀ {k a} → First k (out a) → JoinT k (out a)
+  of-first {k} y = Joining.lane x₀ (0 , true , head) (0 , p₀ , (head , room (s≤s z≤n)) , (y , world-after (InvAt.world I y) (InvAt.real I y))) (λ ()) tt
+    where
+      I = lane-inv x₀ true
+      head : Nth 0 q₀ true
+      head = first x₀ λ x → least (split x)
+        where
+          least : ∀ {q b} → (q ≡ q₀ × b ≡ true) ⊎ (q ≡ q₁ × b ≡ false) → q₀ ≼ q
+          least (inj₁ (refl , _)) = ≼-refl {q₀}
+          least (inj₂ (refl , _)) = ≺→≼ {q₀} {q₁} q₀-q₁
+
+  -- Few rows of the whole lie before a value of the first lane: the
+  -- second starts past it.
+  few-first : (∀ {u k e} → enter (F false) u k e → u ⊑ k) → ∀ {q a} → First q (out a) → Few JoinT q
+  few-first deep {q} y = q₀ ∷ q₁ ∷ e₀ ∷ (q₀ ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ ks , λ { {k} x lt → place x lt }
+    where
+      ks = proj₁ (entered-few (F true) p₀ tt y)
+      Here = λ k → k ∈ q₀ ∷ q₁ ∷ e₀ ∷ (q₀ ⊕ [ ix 0 ]) ∷ (q₁ ⊕ [ ix 0 ]) ∷ ks
+
+      outer : ∀ {k e} → o k e → Here k
+      outer (at-out , _)                 = here refl
+      outer (on-out at-out , _)          = there (here refl)
+      outer (on-out (on-out at-end) , _) = there (there (here refl))
+
+      ends-later : ∀ {c} → First c end → q ≺ c
+      ends-later = val-end (lane-inv x₀ true) y
+
+      behind : ∀ {u k e} → Turn u → enter (F false) u k e → q ≺ k
+      behind {u} {k} (now {c} z lt refl) w  = ≺-trans {q} {c} {k} (ends-later z) (≺-≼-≺ {c} {q₁} {k} lt (⊑-≼ {q₁} {k} (⊑-trans {q₁} (⊑-snoc⁺ q₁) (deep w))))
+      behind {u} {k} (then {c} z lt refl) w = ≺-≼-≺ {q} {c} {k} (ends-later z) (⊑-≼ {c} {k} (⊑-trans {c} (⊑-snoc⁺ c) (deep w)))
+
+      in-lane : ∀ {k e} → First k e ⊎ (Σ Pos λ u → Turn u × enter (F false) u k e) → k ≺ q → Here k
+      in-lane (inj₁ z) lt                = there (there (there (there (there (proj₂ (entered-few (F true) p₀ tt y) z lt)))))
+      in-lane {k} (inj₂ (u , tn , w)) lt = ⊥-elim (≺-absurd {k} {q} lt (behind tn w))
+
+      handed : ∀ {c} → First c end ⊎ (Σ Pos λ u → Turn u × enter (F false) u c end) → q ≺ c
+      handed (inj₁ z)            = ends-later z
+      handed (inj₂ (_ , tn , w)) = behind tn w
+
+      place : ∀ {k e} → JoinT k e → k ≺ q → Here k
+      place (Joining.val x) _ with split x
+      ... | inj₁ (refl , _) = there (there (there (here refl)))
+      ... | inj₂ (refl , _) = there (there (there (there (here refl))))
+      place (Joining.step x) _              = outer x
+      place (Joining.opin x) _              = outer x
+      place (Joining.oend x _) _            = outer x
+      place (Joining.opass x _) _           = outer x
+      place (Joining.lane _ _ l _ _) lt     = in-lane (lane-of l) lt
+      place (Joining.lend _ _ l _ _ _) lt   = in-lane (lane-of l) lt
+      place (Joining.lpass _ _ l _ _ _) lt  = in-lane (lane-of l) lt
+      place (Joining.left _ _ l _ _) lt     = in-lane (lane-of l) lt
+      place (Joining.hand {c = c} _ _ l _ _) lt = ⊥-elim (≺-absurd {c ⊕ [ ix 0 ]} {q} lt (≺-≼-≺ {q} {c} {c ⊕ [ ix 0 ]} (handed (lane-of l)) (⊑-≼ {c} {c ⊕ [ ix 0 ]} (⊑-snoc⁺ c))))
+      place (Joining.run () _) _
+      place (Joining.rend () _ _) _
+      place (Joining.rpass () _ _) _
+      place (Joining.rhand () _) _
 
   value-of : ∀ {k a} → JoinT k (out a) → First k (out a) ⊎ Σ Pos λ u → Turn u × enter (F false) u k (out a)
   value-of (Joining.lane _ _ l _ _) = lane-of l

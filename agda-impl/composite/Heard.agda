@@ -25,11 +25,11 @@ open import simultaneous.Layers using (module EachLayer)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Merged using (module Joined; whole; reached)
 open import composite.Operators using (spread)
-open import composite.Shared using (module Shared)
+open import composite.Shared using (module Shared; module Ear)
 open import composite.Strewn using (Strewn; strewn-merge)
 
 module Each {A B Y : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) (open Shared s b) (g : A → List Y) {p : Pos} (okp : Ok (Hots ρ) p) where
-  open Ear p
+  open Ear law few-src p
   open Joined {ρ = ρ} good (λ a → of (g a)) (connected (here refl)) okp public using (JoinT; Done; module J; shows; o; io; past; end-done)
 
   -- The program read.
@@ -75,7 +75,7 @@ module Each {A B Y : Set} (s : SObs [] A) (b : SObs (A ∷ []) B) (open Shared s
   -- Each list at finitely many places.
   strewn : (ends : List Path) → (∀ a {k e} {s : Pos} → InE (ofᴱ s 0 (g a)) k e → Σ Path λ zs → zs ∈ ends × k ≡ s ⊕ zs)
          → Σ (List Pos) λ fs → Σ (List Path) λ ps → ∀ {k e} → E k e → Strewn Sources fs ps k
-  strewn ends lie = _ , _ , λ (x , _) → strewn-merge {f = λ a → ⟦ of (g a) ⟧ ρ} {ps = [ sub p ] ∷ L.map (λ zs → sub p ∷ ix 1 ∷ zs) ends} (λ h → lift (hears-strewn h)) (λ h l → low (heard-of h) (lie _ (proj₁ (proj₁ l)))) x
+  strewn ends lie = _ , _ , λ (x , _) → strewn-merge {f = λ a → ⟦ of (g a) ⟧ ρ} {ps = [ sub p ] ∷ L.map (λ zs → sub p ∷ ix 1 ∷ zs) ends} (λ h → lift (hears-strewn (λ (x , _) → _ , x) h)) (λ h l → low (heard-of h) (lie _ (proj₁ (proj₁ l)))) x
     where
       lift : ∀ {k} → Strewn Sources [ p ⊕ [ last ] ] [ [ sub p ] ] k → Strewn Sources [ p ⊕ [ last ] ] ([ sub p ] ∷ L.map (λ zs → sub p ∷ ix 1 ∷ zs) ends) k
       lift (inj₁ i)                          = inj₁ i

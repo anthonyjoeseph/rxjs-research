@@ -11,27 +11,23 @@
 -- laws ask that it be `Live`.
 module composite.Laws where
 
-open import Data.Bool using (T)
-open import Data.List using ([]; [_])
+open import Data.List using ([])
 import Data.List as L
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (suc; _≤_; _+_; _≟_)
-open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_)
+open import Data.Nat using (_≟_)
+open import Data.Product using (_×_; Σ; proj₂)
 open import Function using (id)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (mergeᶠ; map; flatMap)
-open import denotation.Position using (tick)
-open import denotation.EmissionSet using (out; end; _≺_; _≼_)
+open import Tree using (mergeᶠ; flatMap)
 open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (switchMap; exhaustMap; window; diamond; debounceTime; announced)
-open import composite.Runs using (timed; wait)
+open import composite.Operators using (switchMap; exhaustMap; window; diamond; announced)
+open import composite.Runs using (timed)
 open import composite.Shapes using (Settled; AtMost; Latest; started)
 
 ------------------------------------------------------------------------
@@ -49,12 +45,6 @@ postulate
   diamond-settles : ∀ {A B} (f : A → B) (s : SObs [] A) {rs} → Met (ranked (batched (diamond f s))) rs
     → All (λ g → Settled f (proj₂ g)) (stampedᴮ rs)
 
-  -- No instant is batched twice, so a batched run grouped again only
-  -- wraps each batch.  Stated of the grouping: the batcher itself reads
-  -- marks, and what it sends carries none.
-  batched-once : ∀ {A} (s : SObs [] A) {rs} → Met (ranked (batched s)) rs
-    → batchSimultaneousᴰ (stampedᴮ rs) ≡ L.map (λ g → proj₁ g , [ proj₂ g ]) (stampedᴮ rs)
-
 ------------------------------------------------------------------------
 -- Subscriptions
 
@@ -71,13 +61,3 @@ postulate
   lanes-in-order : ∀ {A B} n (f : A → SObs [] B) (s : SObs [] A) {rs}
     → Met (events (flatMap (mergeᶠ (just n)) (announced f) s)) rs
     → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (started (values rs)) (values rs′)
-
-------------------------------------------------------------------------
--- Time
-
-postulate
-  -- Shown once the source is silent for the wait, or as it completes.
-  debounce-silence : ∀ {A} d (s : SObs [] A) {T v} → events (debounceTime (wait d) s) T (out v)
-    → Σ _ λ q → events s q (out v)
-        × ((tick T ≡ tick q + suc d × (∀ {k b} → events s k (out b) → q ≺ k → tick T ≤ tick k))
-          ⊎ (Σ _ λ c → events s c end × tick c ≡ tick T × (∀ {k b} → events s k (out b) → k ≼ q)))

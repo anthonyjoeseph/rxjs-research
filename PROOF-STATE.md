@@ -35,14 +35,9 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 #### A source shared by its own readers
 
 What the readers of one `connect` show together, in terms of the source's rows. Settled by reading a hot's rejoined rows back as the source's.
-Members: `window-merges`, `diamond-settles`, `debounce-silence`.
+Members: `window-merges`, `diamond-settles`.
 
 #### Lanes counted
 
 How many lanes run at a row, read off the reports lanes make. Settled by induction along a run, over the schedule each policy keeps.
 Members: `merge-bounded`, `exhaust-bounded`, `switch-latest`, `lanes-in-order`.
-
-#### One source, read through
-
-A source read through the batcher. No doubt about it.
-Members: `batched-once`.

@@ -64,11 +64,12 @@ open import composite.Recursion using (expand-depth; expand-finishes; expandOne-
 open import composite.Repeat using (repeat-concats)
 open import composite.Halves using (partition-merges)
 open import composite.Throttle using (throttle-selects; throttle-spaced)
+open import composite.Debounce using (debounce-silence)
+open import composite.Once using (batched-once)
 open import composite.Laws using
   ( window-merges
-  ; diamond-settles; batched-once
-  ; merge-bounded; exhaust-bounded; switch-latest; lanes-in-order
-  ; debounce-silence )
+  ; diamond-settles
+  ; merge-bounded; exhaust-bounded; switch-latest; lanes-in-order )
 
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle
 -- that renders one program's run on each runtime.

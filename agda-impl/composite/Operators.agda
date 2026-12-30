@@ -111,6 +111,11 @@ kept ys (just (inj₁ a)) = ys , inj₁ a ∷ []
 kept ys (just (inj₂ b)) = ys ∷ʳ b , []
 kept ys nothing         = [] , inj₂ ys ∷ []
 
+-- A value waiting shows as the source completes, not at its next value.
+settle : ∀ {A : Set} → A → Maybe A → List A
+settle a nothing  = a ∷ []
+settle a (just _) = []
+
 -- A lane's start, a value it shows, or its completion, each with the
 -- value it is for.
 data Report (A B : Set) : Set where
@@ -210,12 +215,6 @@ module _ {C : Set → Set₁} where
   delay : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
   delay t = mergeMap (λ a → map (λ _ → a) (cold t))
 
-  -- Each value waits for its timer or the source's completion, whichever
-  -- is first, unless the next value comes before both.
-  settle : ∀ {A : Set} → A → Maybe A → List A
-  settle a nothing  = a ∷ []
-  settle a (just _) = []
-
   first-of : ∀ {Γ A} → C ⊤ → A → Obs C (Maybe A ∷ Γ) (List A)
   first-of t a = merge (map (settle a) (connected (here refl))) (map (λ _ → a ∷ []) (cold t))
 
@@ -223,6 +222,8 @@ module _ {C : Set → Set₁} where
   settling t nothing  = empty
   settling t (just a) = spread id (take 1 (first-of t a))
 
+  -- Each value waits for its timer or the source's completion, whichever
+  -- is first, unless the next value comes before both.
   debounceTime : ∀ {Γ A} → C ⊤ → Obs C Γ A → Obs C Γ A
   debounceTime t s = connect (notices s) (mergeMap (settling t) (connected (here refl)))
 
