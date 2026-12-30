@@ -44,6 +44,32 @@ open import operation.Key using (flat-key)
 -- the theorem's statement already reaches.
 open import Tree using (merge; flatMap; ones)
 
+-- THE COMPOSITE OPERATORS: rxjs's operators built from the primitives,
+-- and what is true of them for every program: nothing lost or reordered,
+-- every output obeying its rule, programs that are the same program,
+-- glitch-freedom, how many lanes run, timing, recursion, and that an
+-- operator never inspecting its values commutes with `map`.
+open import composite.Through using
+  ( scan-linked; distinct-neighbours; pairwise-chains; filter-holds; take-bounds
+  ; mergeMap-of; filter-filter; takeWhile-takeWhile; pipeline-of
+  ; map-instants; scan-instants; filter-instants; end-stops )
+open import composite.Alone using (alike)
+open import composite.Flatten using (concatMap-sync; flatMap-of-left; flatMap-of-right)
+open import composite.Nested using (mergeMap-assoc)
+open import composite.Pair using (merge-comm)
+open import composite.Buffers using (buffer-joins; bufferCount-finishes; bufferCount-joins; bufferCount-sizes)
+open import composite.Turns using (concatMap-assoc)
+open import composite.Delay using (delay-finishes; delay-shifts)
+open import composite.Recursion using (expand-depth; expand-finishes; expandOne-breadth)
+open import composite.Repeat using (repeat-concats)
+open import composite.Halves using (partition-merges)
+open import composite.Throttle using (throttle-selects; throttle-spaced)
+open import composite.Debounce using (debounce-silence)
+open import composite.Once using (batched-once)
+open import composite.Panes using (window-merges)
+open import composite.Diamond using (diamond-settles)
+open import composite.Counted using (merge-bounded; exhaust-bounded; switch-latest; lanes-in-order)
+
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle
 -- that renders one program's run on each runtime.
 open import quickcheck.Quickcheck using (quickcheck)

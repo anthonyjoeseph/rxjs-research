@@ -30,6 +30,10 @@ prefix-++ : ∀ {X : Set} (zs : List X) {xs ys : List X} → Prefix _≡_ xs ys 
 prefix-++ []       p = p
 prefix-++ (z ∷ zs) p = refl ∷ prefix-++ zs p
 
+prefix-self : ∀ {X : Set} (xs ys : List X) → Prefix _≡_ xs (xs ++ ys)
+prefix-self []       ys = []
+prefix-self (x ∷ xs) ys = refl ∷ prefix-self xs ys
+
 -- One list a prefix of another: the other, extended.
 prefix-ext : ∀ {X : Set} {xs ys : List X} → Prefix _≡_ xs ys → Σ (List X) λ zs → ys ≡ xs ++ zs
 prefix-ext {ys = ys} [] = ys , refl

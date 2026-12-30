@@ -50,7 +50,7 @@ open import simultaneous.CutLimit using (listed)
 open import simultaneous.Project using (run-prefix)
 import simultaneous.Spec as Spec
 open Spec _≟ᵖ_ using (batchSimultaneousᴰ)
-open import simultaneous.Prefixes using (prefix-≡; prefix-trans; prefix-++; prefix-ext)
+open import simultaneous.Prefixes using (prefix-self; prefix-ext)
 open import simultaneous.Relations using (Met; values; values-++; ranked; Left; Settled; Settles; lastValue; carried; elaborated)
 open import simultaneous.Ranks using (unrank; ranks-x)
 open import simultaneous.EnterFew using (enter-few)
@@ -69,9 +69,6 @@ data Releases {A : Set} : Step A → List (IE A) → Set where
   now  : ∀ {s m n vs} → proj₂ (bstep s (instEmit (mark m) n)) ≢ [] → Releases s (instEmit (mark m) n ∷ vs)
   wait : ∀ {s m n vs} → proj₂ (bstep s (instEmit (mark m) n)) ≡ []
        → Releases (bstep s (instEmit (mark m) n)) vs → Releases s (instEmit (mark m) n ∷ vs)
-
-prefix-self : ∀ {X : Set} (P Q : List X) → Prefix _≡_ P (P ++ Q)
-prefix-self P Q = prefix-trans (prefix-≡ (sym (++-identityʳ P))) (prefix-++ P Prefix.[])
 
 -- What is held goes out whole at the release.
 released-pending : ∀ {A : Set} (s : Step A) {vs} → Releases s vs → pending (proj₁ s) ≢ [] → Prefix _≡_ (pending (proj₁ s)) (stamped (released s vs))

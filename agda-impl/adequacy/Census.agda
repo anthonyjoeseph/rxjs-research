@@ -27,6 +27,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; out; end; _≺_; _�
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-irrefl; ≺-trans; ≺-absurd; ≼-refl; ≼-trans; ≼-≺-≺; ≺-ext)
 open import denotation.Laws.Worlds using (Ok; InvAt; InvD; world-after)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
+open import denotation.Laws.BoundedOrder using (module Order)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import adequacy.Cursor using (Cur; Owes; Pol; polF; Begun; none; more; l-live; l-dead; h-live; h-end; h-kill; OwedEnd; Ahead; Head; _≈_)
@@ -44,6 +45,7 @@ module Count {A B H at} (ok : Ok H at) (m : ℕ) (F : A → Den B) (fi : ∀ a �
   open Bounded m F O
   open Values O using (Nth; first; next; Next)
   open BoundedI ok m F fi Io using (kth-cons; kth-down; kth-tail; kth-mono; sub-fun; lane-end; LI)
+  open Order ok m F fi Io using (ends-fun)
   open Nths O using (nth-val; nth-fun; nth-lt; nth-inj)
 
   P : Pol A B
@@ -87,10 +89,6 @@ module Count {A B H at} (ok : Ok H at) (m : ℕ) (F : A → Den B) (fi : ∀ a �
   lane-ends : ∀ {i q a c} → Nth i q a → Lane q a c end → Ends i (Sched i) c
   lane-ends nx (j , s , (nj , st) , af) with nth-inj nj nx
   ... | refl = _ , _ , s , nj , st , af
-
-  ends-fun : ∀ {i c c′} → Ends i (Sched i) c → Ends i (Sched i) c′ → c ≡ c′
-  ends-fun (_ , _ , _ , nq , st , af) (_ , _ , _ , nq′ , st′ , af′) with sub-fun (nq , st) (nq′ , st′)
-  ... | refl , refl , refl = lane-end (nq , st) af af′
 
   no-two : ∀ {N c c′} → Ends N (Sched N) c → Ends N (Sched N) c′ → c′ ≺ c → ⊥
   no-two {c = c} e e′ lt = ≺-irrefl {c} (subst (_≺ c) (sym (ends-fun e e′)) lt)
