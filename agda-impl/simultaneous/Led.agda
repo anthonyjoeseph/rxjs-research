@@ -100,8 +100,8 @@ vis-dep {e = out _} _ = tt
 vis-dep {e = end}   _ = tt
 
 -- A row before one shown is reached with it.
-raise : ∀ {A} {t : EmissionSet A} {y e} → Truncate t y e → Visible e → ∀ {g e′} → g ≼ y → t g e′ → Truncate t g e′
-raise {y = y} (_ , ks , h) v {g} le x = x , ks , λ {k} r kl _ → h r (≺-≼-≺ {k} {g} {y} kl le) (vis-dep v)
+sooner : ∀ {A} {t : EmissionSet A} {y e} → Truncate t y e → Visible e → ∀ {g e′} → g ≼ y → t g e′ → Truncate t g e′
+sooner {y = y} (_ , ks , h) v {g} le x = x , ks , λ {k} r kl _ → h r (≺-≼-≺ {k} {g} {y} kl le) (vis-dep v)
 
 few-of : ∀ {A} (d : Den A) p {q e} → enter d p q e → Visible e → Few (enter d p) q
 few-of d p x v = entered-few d p (vis-dep v) x
@@ -111,8 +111,8 @@ few-of d p x v = entered-few d p (vis-dep v) x
 
 map-led : ∀ {A B ι} {W : A → Set} {W′ : B → Set} (f : A → B) (d : Den A) p → (∀ {a} → W a → W′ (f a))
         → LedAt W ι (enter d p) → LedAt W′ ι (enter (Op.map f d) p)
-map-led f d p w L (map-out x , r) v lt ¬b = L x tt lt λ (g , a , y , wa , i , le) → ¬b (g , f a , raise (map-out x , r) tt le (map-out y) , w wa , i , le)
-map-led f d p w L (map-end x , r) v lt ¬b = L x tt lt λ (g , a , y , wa , i , le) → ¬b (g , f a , raise (map-end x , r) tt le (map-out y) , w wa , i , le)
+map-led f d p w L (map-out x , r) v lt ¬b = L x tt lt λ (g , a , y , wa , i , le) → ¬b (g , f a , sooner (map-out x , r) tt le (map-out y) , w wa , i , le)
+map-led f d p w L (map-end x , r) v lt ¬b = L x tt lt λ (g , a , y , wa , i , le) → ¬b (g , f a , sooner (map-end x , r) tt le (map-out y) , w wa , i , le)
 
 module _ {A B : Set} {ι : Instant} {W : A → Set} {W′ : B → Set} (f : B → A → B) (z : B) (d : Den A) (p : Pos) where
   private module Sc = Scan f z (enter d p)
@@ -127,7 +127,7 @@ module _ {A B : Set} {ι : Instant} {W : A → Set} {W′ : B → Set} (f : B �
            → LedAt W ι (enter d p) → LedAt W′ ι (enter (Op.scan f z d) p)
   scan-led w L {y} {e} r@(raw , _) v lt ¬b = src raw v λ x vx → L x vx lt λ (g , a , yg , wa , i , le) →
     fold f z (enter d p) (few-of d p yg tt) yg λ (b , ac) →
-      ¬b (g , f b a , raise r v le (Sc.sval ac) , w yg wa (subst (ι ≺ⁱ_) (sym i) lt) ac , i , le)
+      ¬b (g , f b a , sooner r v le (Sc.sval ac) , w yg wa (subst (ι ≺ⁱ_) (sym i) lt) ac , i , le)
     where
       src : ∀ {e} → Sc.ScanT y e → Visible e → (∀ {e′ : Ev A} → enter d p y e′ → Visible e′ → ⊥) → ⊥
       src (Sc.sval ac) _ k = k (proj₂ (acc-src ac)) tt
@@ -142,7 +142,7 @@ module _ {A : Set} {ι : Instant} {W : A → Set} (i : Bool) (keep : A → Bool)
     where
       from : ∀ {q e′} → enter d p q e′ → Visible e′ → ¬ Tk.Failed q → instant q ≡ instant y → q ≼ y → ⊥
       from {q} x vx nf iq qy = L x vx (subst (ι ≺ⁱ_) (sym iq) lt) λ (g , a , yg , wa , ig , le) →
-        ¬b (g , a , raise r v (≼-trans {g} {q} {y} le qy)
+        ¬b (g , a , sooner r v (≼-trans {g} {q} {y} le qy)
               (Tk.pass yg (w wa) λ (k , b , xk , nk , kg) → nf (k , b , xk , nk , ≺-≼-≺ {k} {g} {q} kg le))
            , wa , trans ig iq , ≼-trans {g} {q} {y} le qy)
 
@@ -161,7 +161,7 @@ of-calm xs p (x , _) _ lt with of-idx p 0 xs x
 -- A defer's body is what it shows.
 defer-led : ∀ {A} {W : A → Set} (d : Den A) p → LedAt W (instant (p ⊕ [ ix 1 ])) (enter d (p ⊕ [ ix 1 ])) → LedAt W (instant p) (enter (Op.defer d) p)
 defer-led d p L r@(body x , _) v lt ¬b = L x v (subst (_≺ⁱ _) (sym (inst-⊕ p [ ix 1 ])) lt) λ (g , a , yg , wa , ig , le) →
-  ¬b (g , a , raise r v le (body yg) , wa , ig , le)
+  ¬b (g , a , sooner r v le (body yg) , wa , ig , le)
 
 ------------------------------------------------------------------------
 -- Connect, and its handle
@@ -172,7 +172,7 @@ module _ {A B : Set} (s : Den A) (F : Den A → Den B) (p : Pos) where
   -- A connect shows its body.
   connect-led : ∀ {W} → LedAt W (instant (p ⊕ [ ix 0 ])) Cn.β → LedAt W (instant p) (enter (Op.connect s F) p)
   connect-led L r@(Cn.body x , _) v lt ¬b = L x v (subst (_≺ⁱ _) (sym (inst-⊕ p [ ix 0 ])) lt) λ (g , a , yg , wa , ig , le) →
-    ¬b (g , a , raise r v le (Cn.body yg) , wa , ig , le)
+    ¬b (g , a , sooner r v le (Cn.body yg) , wa , ig , le)
 
 proper-led : ∀ {A ι} {W : A → Set} {t : EmissionSet A} → LedAt W ι t → LedAt W ι (Proper t)
 proper-led L {y} (x , pr) v lt ¬b = L x v lt λ (g , a , yg , wa , ig , le) →
@@ -186,7 +186,7 @@ hot-led {A} {W} {t} Lw {ι} L p np {y} {e} r@(raw , _) v lt ¬b = go raw v
     from {q} x vx refl = L x vx past λ (g , a , yg , wa , ig , le) →
       let pg = instant-≺ p g (subst (instant p ≺ⁱ_) (trans (inst-⊕ q [ sub p ]) (sym ig)) lt)
           le′ = λ lt′ → le (lower Lw yg x lt′) in
-      ¬b (g ⊕ [ sub p ] , a , raise r v le′ (shown yg tt pg) , wa , trans (inst-⊕ g [ sub p ]) (trans ig (sym (inst-⊕ q [ sub p ]))) , le′)
+      ¬b (g ⊕ [ sub p ] , a , sooner r v le′ (shown yg tt pg) , wa , trans (inst-⊕ g [ sub p ]) (trans ig (sym (inst-⊕ q [ sub p ]))) , le′)
       where
         pq : instant p ≺ⁱ instant q
         pq = subst (instant p ≺ⁱ_) (inst-⊕ q [ sub p ]) lt
@@ -316,7 +316,7 @@ flat-led : ∀ {A B H} op (d : Den A) (f : A → Den B) → InvD H d → (∀ a 
          → LedAt W ι (enter (Op.flatMap op f d) p)
 flat-led op d f Id If p ok {ι} np {W} calm lanes r v lt ¬b =
   J.joined (λ x v′ l → ⊥-elim (calm x v′ l)) lanes (proj₁ r′) v lt λ
-    { (inj₁ (g , a , x , w , i , le)) → ¬b (g , a , flat-from op f d p (raise r′ v le x) , w , i , le)
+    { (inj₁ (g , a , x , w , i , le)) → ¬b (g , a , flat-from op f d p (sooner r′ v le x) , w , i , le)
     ; (inj₂ (_ , () , _)) }
   where
     module J = Joined op d f Id If p ok W ι np (λ _ → ⊥)
@@ -435,7 +435,7 @@ module Each {A B : Set} (f : A → List B) (d : Den A) (p : Pos) where
     where
       give : ∀ g {a} → enter d p g (out a) → W a → instant g ≡ instant y → hd g ≼ y → ⊥
       give g x wa ig le with w wa
-      ... | b , bs , eq , wb = ¬b (hd g , b , raise {t = M.JoinT} r v le (hd-row x eq) , wb , trans (hd-inst g) ig , le)
+      ... | b , bs , eq , wb = ¬b (hd g , b , sooner {t = M.JoinT} r v le (hd-row x eq) , wb , trans (hd-inst g) ig , le)
 
       before : ∀ {g a q e′} → enter d p g (out a) → enter d p q e′ → g ≺ q → q ≼ y → hd g ≼ y
       before {g} {q = q} x xq gq qy = ≺→≼ {hd g} {y} (≺-≼-≺ {hd g} {q} {y} (subst (_≺ q) (sym (hd-at g)) (under-≺ {X = enter d p} (InvAt.flat I) (ix 1 ∷ ix 0 ∷ []) x xq gq)) qy)

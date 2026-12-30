@@ -8,24 +8,24 @@
 module simultaneous.LedCold where
 
 open import Data.Bool using (Bool; true; false; T; _∨_; if_then_else_)
+open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-import Function
-import Data.Bool.Properties
-import Data.List.Membership.Propositional
+open import Function using (module Equivalence)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (Obs; mergeᶠ; cold; of; map; scan; merge)
 open import denotation.Position using (Pos; instant; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (EmissionSet; Ev; DenEnv; enter; approx; out; end; skip; pin; _≼_; at-out; map-out; module Op;
-  module Scan; module Bounded; module Joining)
+open import denotation.EmissionSet using (EmissionSet; Ev; DenEnv; enter; approx; out; end; skip; pin; _≼_; at-out; on-out; map-out; module Op;
+  module Scan; module Bounded; module Merge; module Joining)
 open import denotation.Read using (Visible)
 open import denotation.Laws using (inv-approx)
 open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-ext)
@@ -36,7 +36,7 @@ open import simultaneous.ConcatTwo using (module Two; starts₀)
 open import simultaneous.DenRows using (of-mem)
 open import simultaneous.InstEmit using (InstEmit; begin)
 open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; instant-≺)
-open import simultaneous.Led using (LedAt; raise; of-calm; flat-led; scan-led; module Each)
+open import simultaneous.Led using (LedAt; sooner; of-calm; flat-led; scan-led; module Each)
 open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.TakeCut using (inst-⊕)
 
@@ -85,7 +85,7 @@ module _ {Γ : List Set} (n : ℕ) (ρ : DenEnv Γ) (g : GoodEnv ρ) {A : Set} (
       module Tw = Two F O s true false (λ x → x) (λ x → x)
 
       self : ∀ {t} → JoinT y (out t) → Step t → ⊥
-      self {t} x st = ¬b (y , t , raise {t = JoinT} (raw , rch) v (≼-refl {y}) x , st , refl , ≼-refl {y})
+      self {t} x st = ¬b (y , t , sooner {t = JoinT} (raw , rch) v (≼-refl {y}) x , st , refl , ≼-refl {y})
 
       -- The cold's end, were it the concat's, would find the tag's lane
       -- ended before it.
@@ -102,11 +102,11 @@ module _ {Γ : List Set} (n : ℕ) (ρ : DenEnv Γ) (g : GoodEnv ρ) {A : Set} (
       -- The tag's lane ends after the tag.
       done-end : ∀ {q} → O q (out false) → Bounded.Indexed 1 F O q → Lane q false y end → ⊥
       done-end x ix′ (i , s₁ , sb , (r , _)) with of-idx s₁ 0 (cdone ∷ []) (proj₁ r) | denotation.Laws.Worlds.Leaves.of-end s₁ 0 (cdone ∷ []) (proj₁ r)
-      ... | _ | refl = ¬b (k , cdone , raise {t = JoinT} (raw , rch) v k≼ row , tt , trans (inst-⊕ s₁ [ ix 0 ]) (sym (inst-⊕ s₁ [ last ])) , k≼)
+      ... | _ | refl = ¬b (k , cdone , sooner {t = JoinT} (raw , rch) v k≼ row , tt , trans (inst-⊕ s₁ [ ix 0 ]) (sym (inst-⊕ s₁ [ last ])) , k≼)
         where
           k = s₁ ⊕ [ ix 0 ]
           k≼ : k ≼ (s₁ ⊕ [ last ])
-          k≼ = ≺→≼ {k} {s₁ ⊕ [ last ]} (Function.Equivalence.from Data.Bool.Properties.T-≡ (denotation.Events.<ᵖ-part s₁ [] [] refl))
+          k≼ = ≺→≼ {k} {s₁ ⊕ [ last ]} (Equivalence.from T-≡ (denotation.Events.<ᵖ-part s₁ [] [] refl))
           row : JoinT k (out cdone)
           row = Joining.lane x ix′ (i , s₁ , sb , ((at-out , of-reach s₁ 0 (cdone ∷ []) {k} {out cdone}) , ≺-ext s₁ [])) (λ ()) tt
 
@@ -115,7 +115,7 @@ module _ {Γ : List Set} (n : ℕ) (ρ : DenEnv Γ) (g : GoodEnv ρ) {A : Set} (
         where
           is-val : ∀ {t} → enter (F true) s₁ y (out t) → Step t
           is-val (map-out _ , _) = tt
-          tg : ∀ {t} → JoinT y (out t) → t Data.List.Membership.Propositional.∈ (cdone ∷ []) → ⊥
+          tg : ∀ {t} → JoinT y (out t) → t ∈ (cdone ∷ []) → ⊥
           tg z (here refl) = self z tt
           tag : ∀ a {t} → JoinT y (out t) → enter (F a) s₁ y (out t) → ⊥
           tag true  z r = self z (is-val r)
@@ -168,11 +168,15 @@ module _ {Γ : List Set} (n : ℕ) (ρ : DenEnv Γ) (g : GoodEnv ρ) {A : Set} (
     tk-inst : instant tk ≡ instant p
     tk-inst = trans (inst-⊕ ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) [ ix 0 ]) (trans (inst-⊕ (p ⊕ [ ix 1 ]) [ ix 1 ]) (inst-⊕ p [ ix 1 ]))
 
+    tick-row : Merge.JoinT (λ b → approx n (Fm b) ρ) (enter (Op.of both) p) tk (out tick)
+    tick-row = Joining.lane (on-out at-out , of-reach p 0 both {p ⊕ [ ix 1 ]} {out false}) tt
+      ((at-out , of-reach ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) 0 (tick ∷ []) {tk} {out tick}) , ≺-ext ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) []) (λ ()) tt
+
     scan-late : LedAt Late (instant p) (enter (approx n (scan phase (false , tick) mergᵒ) ρ) p)
     scan-late = scan-led phase (false , tick) (approx n mergᵒ ρ) p (λ {q} {a} {b} → late {q} {a} {b}) (merg-led p ok)
       where
         late : ∀ {q a b} → M q (out a) → Step a → instant p ≺ⁱ instant q → Sc.Acc q (phase b a) → Late (phase b a)
-        late {q} x st lt ac = flag (raise x tt le tick-row) le ac , st
+        late {q} x st lt ac = flag (sooner x tt le tick-row) le ac , st
           where le = ≺→≼ {tk} {q} (instant-≺ tk q (subst (_≺ⁱ instant q) (sym tk-inst) lt))
 
     cold-led : LedAt IsBegin (instant p) (enter (approx n (coldˢ c) ρ) p)

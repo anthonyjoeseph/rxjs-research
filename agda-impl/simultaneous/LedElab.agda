@@ -44,7 +44,7 @@ open import denotation.Laws.Worlds using (GoodEnv; Hots; Ok; InvD; InvAt; Lawful
 open import simultaneous.InstEmit using (begin; value; valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; irrⁱ; transⁱ; instant-≺)
 open import simultaneous.LaneView using (join-out; join-end; join-in)
-open import simultaneous.Led using (LedAt; raise; few-of; past-sub; under-≺; of-calm; map-led; scan-led; take-led; defer-led;
+open import simultaneous.Led using (LedAt; sooner; few-of; past-sub; under-≺; of-calm; map-led; scan-led; take-led; defer-led;
   connect-led; proper-led; hot-led; flat-led; flat-to; flat-from; module Joined; module Each)
 open import simultaneous.LedCold using (IsBegin; both-calm; cold-led)
 open import simultaneous.SObs using (ext; module Elaborate)
@@ -296,7 +296,7 @@ module Flat {Γ Δ A B} (n : ℕ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s
 
         give : ∀ {g e s} → Truncate Mg y e → Visible e → ∀ c → O s (out c) → enter (mm c) (s ⊕ [ ix 1 ]) g (out begin) → (s ⊕ [ ix 1 ]) ≺ g
              → instant g ≡ instant y → g ≼ y → ⊥
-        give {g} rw v c xs r sg ig le = ¬b (g , begin , raise {t = Mg} rw v le (join-in (mergeᶠ nothing) mm O xs tt (r , sg) (λ ()) tt) , refl , ig , le)
+        give {g} rw v c xs r sg ig le = ¬b (g , begin , sooner {t = Mg} rw v le (join-in (mergeᶠ nothing) mm O xs tt (r , sg) (λ ()) tt) , refl , ig , le)
 
         x₁ : O (b ⊕ [ ix 0 ]) (out true)
         x₁ = at-out , of-reach b 0 both {b ⊕ [ ix 0 ]} {out true}
@@ -316,7 +316,7 @@ module Flat {Γ Δ A B} (n : ℕ) (op : FlatOp) (f : A → Obs Timeline Γ B) (s
             inn a = approx n (inner a) ρ₂
             module J = Joined op (approx n values ρ₂) inn (inv-approx n values ρ₂ g₂) (λ a → inv-approx n (inner a) ρ₂ g₂) p₂ okp₂ IsBegin (instant p₂) irrⁱ K
             in-lane : ∀ {g} → _ → g ≼ y → enter (mm false) p₂ g (out begin)
-            in-lane x le = flat-from op inn (approx n values ρ₂) p₂ (raise (flat-to op inn (approx n values ρ₂) p₂ l) v′ le x)
+            in-lane x le = flat-from op inn (approx n values ρ₂) p₂ (sooner (flat-to op inn (approx n values ρ₂) p₂ l) v′ le x)
 
         go : ∀ {e} → Mg y e → Visible e → Truncate Mg y e → ⊥
         go {out _} j v rw with join-out (mergeᶠ nothing) mm O j
@@ -341,9 +341,9 @@ elab-led n (scan f z s) r ρ g le p ok np =
   map-led proj₂ (Op.scan (scanIE f) (z , begin) (approx n (elab r s) ρ)) p (λ e → e)
     (scan-led (scanIE f) (z , begin) (approx n (elab r s) ρ) p (λ { _ refl _ _ → refl }) (elab-led n s r ρ g le p ok np))
 elab-led n (takeWhile i c s) r ρ g le p ok np = take-led i (passes c) (approx n (elab r s) ρ) p (λ { refl → tt }) (elab-led n s r ρ g le p ok np)
-elab-led n (flatMap op f s) r ρ g {ι} le p ok np = Fl.flat _ refl
+elab-led n (flatMap op f s) r ρ g {ι} le p ok np = Fl.flat
   (λ s′ oks ns → elab-led n s (λ i → there (r i)) Fl.ρ₁ Fl.g₁ le s′ oks (not-down ns np))
-  (λ a s′ oks ns → elab-led n (f a) (λ i → there (there (r i))) Fl.ρ₂ Fl.g₂ le s′ oks (not-down ns np))
+  (λ a s′ oks ns → elab-led n (f a) (λ i → there (there (r i))) Fl.ρ₂ Fl.g₂ le s′ oks (not-down ns np)) _ refl
   where module Fl = Flat n op f s r ρ g p ok
 elab-led n {Γ} (connect {A = X} s b) r ρ g {ι} le p ok np = connect-led ds F p (elab-led n b (ext r) (hot h ∷ ρ) (good-cons Lw g) env (p ⊕ [ ix 0 ])
     (body-ok {s = ds} {F = F} Is IF p ok) (same-not (inst-⊕ p [ ix 0 ])))

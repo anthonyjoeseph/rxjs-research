@@ -33,6 +33,7 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-split; ≼-or-≻; ≼-≺-≺)
 open import denotation.Laws.Worlds using (InvAt; Hots)
 open import simultaneous.Heeded using (up-lane; module Reading)
+open import simultaneous.Told using (module Tell)
 open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺; btw; frame-below)
 open import simultaneous.Keeps using (own-sub)
@@ -102,6 +103,7 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   (early : ∀ {q e} → enter (⟦ e₀ ⟧ []ᴬ) core q e → Visible e → Early q)
   (led : ∀ {y e} → enter (⟦ e₀ ⟧ []ᴬ) core y e → Visible e → frame ≺ⁱ instant y → Σ Pos λ s → enter (⟦ e₀ ⟧ []ᴬ) core s (out begin) × instant s ≡ instant y)
   (listing : Listing (enter (⟦ e₀ ⟧ []ᴬ) core)) where
+  open Tell e₀ I
   open Reading e₀ I
 
   private
@@ -201,8 +203,8 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     ... | no ne    = far {k = k} x F pr (≺-instant q k qk ne)
     ... | yes same with why
     ...   | inj₁ ne   = ⊥-elim (ne (sym same))
-    ...   | inj₂ refl = told-done y (sym same)
-    closing′ {q} x (inj₂ (ks , h)) = go (seek (proj₁ L) (λ i → proj₂ (proj₂ (proj₂ L) i)))
+    ...   | inj₂ refl = told-done {q} y (sym same)
+    closing′ {q} x (inj₂ (ks , h)) = go (seek (proj₁ lst) (λ i → proj₂ (proj₂ (proj₂ lst) i)))
       where
         fq = few-at x tt
 
@@ -216,12 +218,12 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
             ...   | inj₂ refl = here refl
             ...   | inj₁ qk   = there (∈-++⁺ʳ (proj₁ fq) (proj₁ (h y qk)))
 
-        L = listing {beyond q} (all (beyond q))
+        lst = listing {beyond q} (all (beyond q))
 
-        go : (Σ Pos λ c → X c end) ⊎ (∀ {c} → c ∈ proj₁ L → ¬ X c end) → Closer R q
-        go (inj₂ n) = close x (λ z _ → all z) λ {c} y e → n (proj₁ (proj₂ L) y (instant-≺ c (beyond q) (subst (_≺ⁱ instant (beyond q)) (sym e) (beyond-past q)))) y
+        go : (Σ Pos λ c → X c end) ⊎ (∀ {c} → c ∈ proj₁ lst → ¬ X c end) → Closer R q
+        go (inj₂ n) = close x (λ z _ → all z) λ {c} y e → n (proj₁ (proj₂ lst) y (instant-≺ c (beyond q) (subst (_≺ⁱ instant (beyond q)) (sym e) (beyond-past q)))) y
         go (inj₁ (c , y)) with instant c ≟ⁱ instant q
-        ... | yes e = told-done y e
+        ... | yes e = told-done {q} y e
         ... | no ne = close x (λ z _ → all z) λ {c′} y′ e → ne (trans (cong instant (one-end y y′)) e)
 
     -- An instant before a value read is one before the value.

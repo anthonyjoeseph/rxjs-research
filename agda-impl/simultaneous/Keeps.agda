@@ -39,22 +39,24 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
   Kept t = ∀ {y e} → t y e → Q y
 
   -- Kept wherever it is read.
-  Keep : ∀ {A} → Den A → Set
-  Keep d = ∀ p → Q p → Kept (enter d p)
+  record Keep {A} (d : Den A) : Set where
+    constructor keep-at
+    field keeps : ∀ p → Q p → Kept (enter d p)
+  open Keep
 
   ----------------------------------------------------------------------
   -- Leaves
 
   of-keep : ∀ {A} (xs : List A) → Keep (Op.of xs)
-  of-keep xs p qp (x , _) with of-idx p 0 xs x
+  of-keep xs .keeps p qp (x , _) with of-idx p 0 xs x
   ... | inj₁ (_ , _ , refl) = down own-ix qp
   ... | inj₂ refl           = down own-last qp
 
   empty-keep : ∀ {A} → Keep (Op.empty {A})
-  empty-keep p qp (at-end , _) = down own-last qp
+  empty-keep .keeps p qp (at-end , _) = down own-last qp
 
   spin-keep : ∀ {A} → Keep (Op.⊥ {A})
-  spin-keep p qp (spin _ , _) = down own-ix qp
+  spin-keep .keeps p qp (spin _ , _) = down own-ix qp
 
   -- A fixed cold, once a timer's steps are kept.
   module _ (timer : ∀ {t e l} → Own l → Q (fired t e ▸ l)) where
@@ -72,25 +74,25 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
       burst-keep τ r i (close k)  h (on-skip x) = frames-keep τ (r ▸ last) (From∞.force k) (h own-last) x
 
     cold-keep : ∀ {A} (m : From A 0) → Keep (Op.cold (fixed m))
-    cold-keep done             p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (done {t = 0}) (down own-last qp) x
-    cold-keep quiet            p qp (() , _)
-    cold-keep (at zero _ b)    p qp (x , _) = burst-keep (tick p) (nested p) 0 b (λ o → down o qp) x
-    cold-keep (at (suc t) l b) p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (at (suc t) l b) (down own-last qp) x
+    cold-keep done             .keeps p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (done {t = 0}) (down own-last qp) x
+    cold-keep quiet            .keeps p qp (() , _)
+    cold-keep (at zero _ b)    .keeps p qp (x , _) = burst-keep (tick p) (nested p) 0 b (λ o → down o qp) x
+    cold-keep (at (suc t) l b) .keeps p qp (x , _) = frames-keep (tick p) (p ⊕ [ last ]) (at (suc t) l b) (down own-last qp) x
 
   ----------------------------------------------------------------------
   -- One input
 
   map-keep : ∀ {A B} (f : A → B) {d} → Keep d → Keep (Op.map f d)
-  map-keep f k p qp (map-out x , _)  = k p qp x
-  map-keep f k p qp (map-skip x , _) = k p qp x
-  map-keep f k p qp (map-pin x , _)  = k p qp x
-  map-keep f k p qp (map-end x , _)  = k p qp x
+  map-keep f k .keeps p qp (map-out x , _)  = k .keeps p qp x
+  map-keep f k .keeps p qp (map-skip x , _) = k .keeps p qp x
+  map-keep f k .keeps p qp (map-pin x , _)  = k .keeps p qp x
+  map-keep f k .keeps p qp (map-end x , _)  = k .keeps p qp x
 
   scan-keep : ∀ {A B} (f : B → A → B) z {d} → Keep d → Keep (Op.scan f z d)
-  scan-keep f z k p qp (Scan.sval ac , _) = k p qp (proj₂ (acc-at ac))
-  scan-keep f z k p qp (Scan.sstep x , _) = k p qp x
-  scan-keep f z k p qp (Scan.spin x , _)  = k p qp x
-  scan-keep f z k p qp (Scan.send x , _)  = k p qp x
+  scan-keep f z k .keeps p qp (Scan.sval ac , _) = k .keeps p qp (proj₂ (acc-at ac))
+  scan-keep f z k .keeps p qp (Scan.sstep x , _) = k .keeps p qp x
+  scan-keep f z k .keeps p qp (Scan.spin x , _)  = k .keeps p qp x
+  scan-keep f z k .keeps p qp (Scan.send x , _)  = k .keeps p qp x
 
   take-kept : ∀ {A i keep} {t : EmissionSet A} → Kept t → Kept (TakeWhile.TakeT i keep t)
   take-kept k (TakeWhile.pass x _ _)   = k x
@@ -101,21 +103,21 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
   take-kept k (TakeWhile.left x _ _)   = k x
 
   take-keep : ∀ {A} i (keep : A → _) {d} → Keep d → Keep (Op.takeWhile i keep d)
-  take-keep i keep k p qp (x , _) = take-kept (k p qp) x
+  take-keep i keep k .keeps p qp (x , _) = take-kept (k .keeps p qp) x
 
   defer-keep : ∀ {A} {d : Den A} → Keep d → Keep (Op.defer d)
-  defer-keep k p qp (guard , _)  = down own-ix qp
-  defer-keep k p qp (body x , _) = k (p ⊕ [ ix 1 ]) (down own-ix qp) x
+  defer-keep k .keeps p qp (guard , _)  = down own-ix qp
+  defer-keep k .keeps p qp (body x , _) = k .keeps (p ⊕ [ ix 1 ]) (down own-ix qp) x
 
   ----------------------------------------------------------------------
   -- Connect
 
   -- A hot's rows are rekeyed below.
   hot-keep : ∀ {A} {t : EmissionSet A} → Kept t → Keep (hot t)
-  hot-keep k p qp (shown x _ _ , _) = down own-sub (k x)
-  hot-keep k p qp (heard x _ , _)   = down own-sub (k x)
-  hot-keep k p qp (ended x _ , _)   = down own-sub (k x)
-  hot-keep k p qp (late _ _ , _)    = down own-last qp
+  hot-keep k .keeps p qp (shown x _ _ , _) = down own-sub (k x)
+  hot-keep k .keeps p qp (heard x _ , _)   = down own-sub (k x)
+  hot-keep k .keeps p qp (ended x _ , _)   = down own-sub (k x)
+  hot-keep k .keeps p qp (late _ _ , _)    = down own-last qp
 
   conn-kept : ∀ {A B p} {σ : EmissionSet A} {β : EmissionSet B} → Kept σ → Kept β → Kept (Connecting.ConnT p σ β)
   conn-kept s b (Connecting.body x)       = b x
@@ -124,10 +126,10 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
   conn-kept s b (Connecting.kept x _ _ _) = down own-ix (s x)
 
   connect-keep : ∀ {A B} {s : Den A} {F : Den A → Den B} → Keep s → (∀ {h} → Keep h → Keep (F h)) → Keep (Op.connect s F)
-  connect-keep {s = s} {F} ks kF p qp (x , _) = conn-kept σk (kF {hot (Proper (enter s (p ⊕ [ ix 1 ])))} (hot-keep (λ y → σk (proj₁ y))) (p ⊕ [ ix 0 ]) (down own-ix qp)) x
+  connect-keep {s = s} {F} ks kF .keeps p qp (x , _) = conn-kept σk (kF {hot (Proper (enter s (p ⊕ [ ix 1 ])))} (hot-keep (λ y → σk (proj₁ y))) .keeps (p ⊕ [ ix 0 ]) (down own-ix qp)) x
     where
       σk : Kept (enter s (p ⊕ [ ix 1 ]))
-      σk = ks (p ⊕ [ ix 1 ]) (down own-ix qp)
+      σk = ks .keeps (p ⊕ [ ix 1 ]) (down own-ix qp)
 
   ----------------------------------------------------------------------
   -- FlatMap
@@ -153,7 +155,7 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
   module _ {A B : Set} {f : A → Den B} (kf : ∀ a → Keep (f a)) {o : EmissionSet A} (ko : Kept o) where
 
     lane-kept : ∀ {q a} → o q (out a) → Kept (LaneOf f q a)
-    lane-kept {q} {a} x (y , _) = kf a (q ⊕ [ ix 1 ]) (down own-ix (ko x)) y
+    lane-kept {q} {a} x (y , _) = kf a .keeps (q ⊕ [ ix 1 ]) (down own-ix (ko x)) y
 
     -- A queued lane starts below an earlier lane's end.
     module _ (n : ℕ) where
@@ -162,7 +164,7 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
 
       mutual
         sub-kept : ∀ i {q s a} → Sub i q s a → Kept (After (f a) s)
-        sub-kept i {s = s} {a} (nt , st) (y , _) = kf a s (start-kept i (ko (nth-val nt)) st) y
+        sub-kept i {s = s} {a} (nt , st) (y , _) = kf a .keeps s (start-kept i (ko (nth-val nt)) st) y
 
         start-kept : ∀ i {q s} → Q q → Starts i q (Sched i) s → Q s
         start-kept i qq (room _)              = down own-ix qq
@@ -177,7 +179,7 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
       sched-kept x (i , _ , sb , aft) = sub-kept i sb aft
 
   flat-keep : ∀ {A B} op {f : A → Den B} {d : Den A} → (∀ a → Keep (f a)) → Keep d → Keep (Op.flatMap op f d)
-  flat-keep (mergeᶠ nothing)  {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x
-  flat-keep (mergeᶠ (just n)) {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → sched-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) n y) x
-  flat-keep switchᶠ           {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x
-  flat-keep exhaustᶠ          {f} {d} kf kd p qp (x , _) = join-kept (kd p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd p qp {k} {e}) y) x
+  flat-keep (mergeᶠ nothing)  {f} {d} kf kd .keeps p qp (x , _) = join-kept (kd .keeps p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd .keeps p qp {k} {e}) y) x
+  flat-keep (mergeᶠ (just n)) {f} {d} kf kd .keeps p qp (x , _) = join-kept (kd .keeps p qp) (λ y → sched-kept {f = f} kf {enter d p} (λ {k} {e} → kd .keeps p qp {k} {e}) n y) x
+  flat-keep switchᶠ           {f} {d} kf kd .keeps p qp (x , _) = join-kept (kd .keeps p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd .keeps p qp {k} {e}) y) x
+  flat-keep exhaustᶠ          {f} {d} kf kd .keeps p qp (x , _) = join-kept (kd .keeps p qp) (λ y → lane-kept {f = f} kf {enter d p} (λ {k} {e} → kd .keeps p qp {k} {e}) y) x

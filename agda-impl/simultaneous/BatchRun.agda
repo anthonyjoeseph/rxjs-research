@@ -158,7 +158,7 @@ carried-snoc rs = go rs
 
     go : ∀ rs {q n a} → lastValue valuesOf (rs ++ [ (q , out (n , value a)) ]) ≡ just q
     go []                             = refl
-    go ((q , out (n , value a)) ∷ rs) = last-∷ q _ (go rs)
+    go ((p , out (m , value b)) ∷ rs) {q} {n} {a} = last-∷ p (L.map proj₁ (carried valuesOf (rs ++ [ (q , out (n , value a)) ]))) (go rs)
     go ((q , out (n , begin)) ∷ rs)   = go rs
     go ((q , skip) ∷ rs)              = go rs
     go ((q , end) ∷ rs)               = go rs
@@ -396,6 +396,11 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
       go (just _) r = rx , false , mx , tt , trans (but-last (values rr) (good mr tt) r) (cong (grouped false) (sym same))
       go nothing  r = rx , true , mx , subst (Settled valuesOf X) (sym (carried-snoc rs)) (settled r) , trans (proj₁ (all-out (values rr) (good mr tt) r)) (cong (grouped true) (sym same))
 
+  private
+    no-value : ∀ {r v} → Closing r → _≡_ {A = Ev (Read A)} (out (emit v)) (out r) → ⊥
+    no-value c-over ()
+    no-value c-done ()
+
   -- WHAT A RUN'S GROUPING HOLDS IS RELEASED, its last group once over.
   releases : ∀ {rx ov} → Met (ranked X) rx → Closes valuesOf X rx ov → Σ _ λ rr → Met (ranked R) rr × Prefix _≡_ (grouped ov (stampedᴮ rx)) (shed [] (values rr))
   releases {rx} {ov} mx cl with snoc-view (carried valuesOf rx)
@@ -446,10 +451,8 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
 
           near : ∀ {q′ b n₁} → X q′ (out (value b)) → (rq q′ , out (n₁ , emit (value b))) ∈ rr → q′ ≼ q
           near {q′} x′ i lt with ≼-split {rq q′} {z} (upto-last rs mr i)
-          ... | inj₂ refl with RR.func yz (proj₁ (proj₁ (run-row mr i)))
-          near x′ i lt | inj₂ refl | refl with clz
-          ... | ()
-          near {q′} x′ i lt | inj₁ qz with left x′ lt (trans (sym (rq-inst q′)) (trans (btw (rq q) (rq q′) z (rq-mono x x′ lt) qz (trans (rq-inst q) (sym sz))) (rq-inst q)))
+          ... | inj₂ eq = no-value clz (RR.func (subst (λ k → R k (out (emit (value _)))) eq (proj₁ (proj₁ (run-row mr i)))) yz)
+          ... | inj₁ qz with left x′ lt (trans (sym (rq-inst q′)) (trans (btw (rq q) (rq q′) z (rq-mono x x′ lt) qz (trans (rq-inst q) (sym sz))) (rq-inst q)))
           ... | ()
 
           same : stampedᴮ rx ≡ taken (values rr)
@@ -470,13 +473,13 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
   private
     idle : ∀ (rr : List (Pos × Ev (ℕ × Read A))) → (∀ {t} → t ∈ heard rr → ⊥) → rank nothing (values rr) ≡ nothing
     idle [] _ = refl
-    idle ((k , out (n , emit (value a))) ∷ rr) no = ⊥-elim (no (here refl))
-    idle ((k , out (n , emit begin)) ∷ rr)     no = idle rr no
-    idle ((k , out (n , over)) ∷ rr)           no = idle rr no
-    idle ((k , out (n , done)) ∷ rr)           no = idle rr no
-    idle ((k , skip) ∷ rr)                     no = idle rr no
-    idle ((k , end) ∷ rr)                      no = idle rr no
-    idle ((k , pin _) ∷ rr)                    no = idle rr no
+    idle ((k , out (n , emit (value a))) ∷ rr) none = ⊥-elim (none (here refl))
+    idle ((k , out (n , emit begin)) ∷ rr)     none = idle rr none
+    idle ((k , out (n , over)) ∷ rr)           none = idle rr none
+    idle ((k , out (n , done)) ∷ rr)           none = idle rr none
+    idle ((k , skip) ∷ rr)                     none = idle rr none
+    idle ((k , end) ∷ rr)                      none = idle rr none
+    idle ((k , pin _) ∷ rr)                    none = idle rr none
 
     -- Past the end's telling, nothing is held.
     emptied : ∀ {c m z n rr} → Run (ranked R) c rr → (z , out (n , done)) ∈ rr → (∀ {t} → t ∈ heard rr → proj₁ t ≺ z) → rank m (values rr) ≡ nothing
