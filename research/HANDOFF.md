@@ -24,7 +24,7 @@ Read this first when picking the work up. Delete it once `spec` is green.
 
 - `Timeline` gets `ending : A → Timeline A` and loses `fresh`, which only
   the old elaboration needed.
-- `denotation.Position.Label` gets `shut : Pos → Label`, after every other
+- `denotation.Position.Label` gets `shut : ℕ → Pos → Label`, a round and the asker, after every other
   label. A leaf subscribed at `p = i ∙ _` plays a one-value burst nested at
   `i ∙ [ shut p ]`: past everything in instant `i` that is not itself an
   ending, before the next instant, and two endings in subscription order,
@@ -59,9 +59,9 @@ every `Held*` module and what only they use. Two facts:
 ## Progress
 
 - [x] `InstEmit`, `SObs`
-- [ ] the leaf: `Position`, `Events`, `EmissionSet`, `denotation/Laws`, `Flat`, `Key`
-- [ ] the leaf in the engine and in `adequacy`
-- [ ] `quickcheck`, `composite`, the IO runtime
+- [x] the leaf: `Position`, `Events`, `EmissionSet`, `denotation/Laws`, `Flat`, `Key`
+- [x] the leaf in the engine, in `adequacy` and in the IO runtime
+- [ ] `quickcheck` (`Clock`, `Code`: `fresh` becomes a leaf heard ending, in the TypeScript oracle too), `composite`
 - [ ] `Relations` and what reads it
 - [ ] the erasure
 - [ ] the batcher

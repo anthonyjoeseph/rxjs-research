@@ -44,8 +44,9 @@
 -- `u ⊕ [ix i]`, as a pure cold's subscribe burst does.  Any other
 -- delivery comes when the machine has nothing owed, so it is a cascade
 -- of its own, minted as the pure runtime's are, with the count of
--- arrivals for its tick: the one thing IO does not know is the clock.  Its leaves are never due:
--- what a cold makes is pushed, never scheduled.
+-- arrivals for its tick: the one thing IO does not know is the clock.  A cold is never due:
+-- what it makes is pushed, never scheduled.  An instant's end is due as
+-- the pure runtime's is, past everything the instant still owes.
 module operation.Observable where
 
 open import Agda.Builtin.IO using (IO)
@@ -57,8 +58,8 @@ open import Data.Product using (_×_; _,_)
 open import Data.Unit using (⊤; tt)
 open import IO.Primitive.Core using (pure; _>>=_)
 
-open import denotation.Position using (Pos; ix; last; fired; _▸_; _⊕_)
-open import operation.Key using (Key; _<ᴷ_)
+open import denotation.Position using (Pos; ix; last; shutAt; fired; _▸_; _⊕_)
+open import operation.Key using (Key; _<ᴷ_) renaming (at to atᴷ)
 open import Tree using (Obs)
 
 ------------------------------------------------------------------------
@@ -191,8 +192,14 @@ record Slot : Set where
     spent    : IORef Bool
     tearDown : IORef (Maybe (IO ⊤))
 
+-- A leaf: a cold, or a value told as the instant its subscription is in
+-- ends, and then a completion.
+data Source (A : Set) : Set₁ where
+  cold   : IOCold A → Source A
+  ending : A → Source A
+
 Observable : Set → Set₁
-Observable = Obs IOCold []
+Observable = Obs Source []
 
 -- The machine's configuration lives in `Set₁`, so its ref is one level up.
 postulate
@@ -210,21 +217,37 @@ postulate
 -- machine not yet taken in, oldest first — a value, or `nothing` for its
 -- completion — its slot, and, while its `subscription` runs, where it
 -- was begun and its next value's index.
-record Leaf (A : Set) : Set₁ where
+record Made (A : Set) : Set₁ where
   field
     inbox : IORef (List (Maybe A))
     slot  : Slot
     burst : IORef (Maybe (Pos × ℕ))
     base  : Pos                        -- where it was subscribed: its cascades' creator
 
-never : ∀ {A} → Leaf A → Maybe Key
-never _ = nothing
+-- What the machine keeps of a leaf: a started cold; or the value, or the
+-- completion after it, an instant's end owes, at its position; or nothing.
+data Leaf (A : Set) : Set₁ where
+  made : Made A → Leaf A
+  owed : A → Pos → Leaf A
+  done : Pos → Leaf A
+  over : Leaf A
 
-unseen : ∀ {A} → Leaf A → Maybe (Maybe A)
-unseen _ = nothing
+-- A cold is never due: what it makes is pushed.  An instant's end is due
+-- where the pure runtime has it.
+due : ∀ {A} → Leaf A → Maybe Key
+due (made _)   = nothing
+due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))
+due (done e)   = just (atᴷ (e ⊕ [ last ]))
+due over       = nothing
+
+shows : ∀ {A} → Leaf A → Maybe (Maybe A)
+shows (made _)   = nothing
+shows (owed a _) = just (just a)
+shows (done _)   = just nothing
+shows over       = nothing
 
 import operation.AbstractObservable
-module Machine = operation.AbstractObservable IOCold Leaf never unseen
+module Machine = operation.AbstractObservable Source Leaf due shows
 open Machine using (Conf; Stepped; moved; starting; turn; quiet; Shown; Torn; Ev; nx; cp; load; Poke; gone; leaf; poke; spot; calm; next)
   renaming (step to stepᴹ)
 
@@ -269,22 +292,30 @@ module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
 
   tear : Torn → IO ⊤
   tear []             = pure tt
-  tear ((_ , l) ∷ ls) = writeIORef (Slot.spent (Leaf.slot l)) true >> runTeardown (Leaf.slot l) >> tear ls
+  tear ((_ , made l) ∷ ls) = writeIORef (Slot.spent (Made.slot l)) true >> runTeardown (Made.slot l) >> tear ls
+  tear (_ ∷ ls)            = tear ls
 
-  push : ∀ {A} → Leaf A → Maybe A → IO ⊤
-  push l e = readIORef (Leaf.inbox l) >>= λ es → writeIORef (Leaf.inbox l) (es ++ e ∷ [])
+  push : ∀ {A} → Made A → Maybe A → IO ⊤
+  push l e = readIORef (Made.inbox l) >>= λ es → writeIORef (Made.inbox l) (es ++ e ∷ [])
 
   -- Where a delivery goes: in its cold's subscribe burst, or the first
   -- step of the cascade of the n-th arrival, created where the cold's
   -- burst ended: each async delivery an instant of its own.
-  placed : ∀ {A} → Leaf A → IO Pos
-  placed l = readIORef (Leaf.burst l) >>= λ where
-    (just (u , i)) → writeIORef (Leaf.burst l) (just (u , suc i)) >> pure (u ⊕ [ ix i ])
-    nothing        → readIORef (Loop.roots lp) >>= λ n → writeIORef (Loop.roots lp) (suc n) >> pure (fired (suc n) (Leaf.base l ⊕ [ last ]) ▸ ix 0)
+  placed : ∀ {A} → Made A → IO Pos
+  placed l = readIORef (Made.burst l) >>= λ where
+    (just (u , i)) → writeIORef (Made.burst l) (just (u , suc i)) >> pure (u ⊕ [ ix i ])
+    nothing        → readIORef (Loop.roots lp) >>= λ n → writeIORef (Loop.roots lp) (suc n) >> pure (fired (suc n) (Made.base l ⊕ [ last ]) ▸ ix 0)
 
   delivered : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → Leaf A → Maybe A → Pos → Conf R
   delivered dv l (just a) p = dv (nx a) l true p
   delivered dv l nothing  p = dv cp l false p
+
+  -- An instant's end told: its value, then its completion.
+  told : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → (Leaf A → Conf R) → Bool → Leaf A → Maybe (Conf R)
+  told dv st live (made _)   = nothing
+  told dv st true (owed a e) = just (dv (nx a) (done e) true (e ⊕ [ ix 0 ]))
+  told dv st true (done e)   = just (dv cp over false (e ⊕ [ last ]))
+  told dv st _    _          = just (st over)
 
   module Body (self : Call → IO ⊤) where
     settle : Maybe Key → IO ⊤
@@ -295,7 +326,7 @@ module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
       newIORef [] >>= λ ib → newIORef false >>= λ sp → newIORef nothing >>= λ td → newIORef (just (u , 0)) >>= λ bs →
       let sl = record { spent = sp ; tearDown = td }
           l  = record { inbox = ib ; slot = sl ; burst = bs ; base = u }
-          k′ = k l
+          k′ = k (made l)
           π  = spot k′
           st = IOCold.create x (record
             { produce  = λ a → atomically lp (unless sp (push l (just a) >> self (pulse π)))
@@ -310,8 +341,12 @@ module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
 
     taken : Stepped R → Maybe Key → IO ⊤
     taken (moved k s t)    b = writeIORef₁ (Loop.conf lp) k >> shown s >> tear t >> settle b
-    taken (starting x u k) b = started x u k b
-    taken (turn _)         b = pure tt
+    taken (starting (cold x) u k)   b = started x u k b
+    taken (starting (ending a) u k) b = writeIORef₁ (Loop.conf lp) (k (owed a (shutAt u))) >> settle b
+    taken (turn gone)      b = pure tt
+    taken (turn (leaf v l cl dv st)) b with told dv st (v ∧ not cl) l
+    ... | just k  = writeIORef₁ (Loop.conf lp) k >> settle b
+    ... | nothing = pure tt
     taken quiet            b = pure tt
 
     -- The oldest thing a cold made, delivered if the cold is still live;
@@ -319,10 +354,12 @@ module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
     -- owed before.
     pulsed : Maybe Key → Poke R → IO ⊤
     pulsed b gone                = pure tt
-    pulsed b (leaf v l cl dv st) = readIORef (Leaf.inbox l) >>= λ where
+    pulsed b (leaf v (made l) cl dv st) = readIORef (Made.inbox l) >>= λ where
       []       → pure tt
-      (e ∷ es) → writeIORef (Leaf.inbox l) es >>
-                 (if v then placed l >>= (λ p → writeIORef₁ (Loop.conf lp) (delivered dv l e p) >> settle b) else pure tt)
+      (e ∷ es) → writeIORef (Made.inbox l) es >>
+                 (if v then placed l >>= (λ p → writeIORef₁ (Loop.conf lp) (delivered dv (made l) e p) >> settle b) else pure tt)
+
+    pulsed b _                   = pure tt
 
     call : Call → IO ⊤
     call (settling b) = readIORef₁ (Loop.conf lp) >>= λ k →
