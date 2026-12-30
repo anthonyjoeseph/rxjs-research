@@ -34,13 +34,13 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### A program subscribed elsewhere
 
-`composite.Shifted` shows a program's rows are the same wherever subscribed; what is open is reading a lane of a flattening back as such a program, and that nothing after it is hidden. Settled by a law of one lane.
-Members: `repeat-concats`, `flatMap-of-left`, `bufferCount-{joins,finishes,sizes}`, `delay-finishes`.
+`composite.Flatten` reads one lane back as the program subscribed there; what is open is a sequence of lanes, one after another's end. Settled by the rows of a `concatᵒ`.
+Members: `repeat-concats`, `bufferCount-{joins,finishes,sizes}`, `delay-finishes`.
 
 #### Lanes nested differently
 
 The same lanes under differently nested flattenings keep one order. The hardest is `concatMap`, whose left nesting subscribes earlier. Settled by a renaming of positions between the two nestings.
-Members: `mergeMap-assoc`, `concatMap-assoc`, `concatMap-sync`, `merge-comm`, `flatMap-of-right`.
+Members: `mergeMap-assoc`, `concatMap-assoc`, `merge-comm`.
 
 #### A source shared by its own readers
 

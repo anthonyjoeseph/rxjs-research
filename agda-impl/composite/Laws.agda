@@ -36,7 +36,7 @@ open Grouping _≟_ using (batchSimultaneousᴰ)
 open import composite.Operators using (mergeMap; concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; buffer; window;
   halves; diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
-open import composite.Shapes using (Sized; Settled; AtMost; Latest; started; Sync; SameValues; Rose; kids; preorder; levelorder)
+open import composite.Shapes using (Sized; Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
 
 ------------------------------------------------------------------------
 -- Nothing lost, nothing reordered
@@ -65,14 +65,8 @@ postulate
 -- Two programs are the same program
 
 postulate
-  concatMap-sync : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
-
   merge-comm : ∀ {A} (s t : SObs [] A) → Live s → Live t
     → (∀ {q r a b} → events s q (out a) → events t r (out b) → tick q ≢ tick r) → merge s t ≈ merge t s
-
-  flatMap-of-left : ∀ {A B} op (a : A) (f : A → SObs [] B) → Live (f a) → op ≢ mergeᶠ (just 0) → flatMap op f (of [ a ]) ≈ f a
-
-  flatMap-of-right : ∀ {A} op (s : SObs [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 
   mergeMap-assoc : ∀ {A B C} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
     → mergeMap g (mergeMap f s) ≈ mergeMap (λ a → mergeMap g (f a)) s
