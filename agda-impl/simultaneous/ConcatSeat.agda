@@ -36,19 +36,18 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Cut using (inv-sub)
 open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
 open import denotation.Laws.JoinInv using (ix10)
-open import simultaneous.Sends using (w-in)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
 open import Relation.Nullary using (¬_; Dec; does; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; After; module Values)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (Same)
 open import simultaneous.TableKit using (TR)
@@ -67,7 +66,7 @@ open import simultaneous.TableFlat using (lastWith; lastWith-∈)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.LaneCorr using (module LaneCorr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 
 module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -362,7 +361,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
         Pq = maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m
         w′ = proj₁ Pq
         go : Rooted′ N (proj₁ w′) → Rooted′ N (queuedRec N (proj₁ w′) (proj₂ w′) a)
-        go (q₀ , a₀ , r , w) = q₀ , a₀ , r , inW (w-in w (step (inW (IR.world (proj₁ w′) (proj₂ w′))) plain-ix))
+        go (q₀ , a₀ , r , w) = q₀ , a₀ , r , inW (nest w (step (inW (IR.world (proj₁ w′) (proj₂ w′))) plain-ix))
 
     rooted-recs : ∀ N es {acc} → (∀ {R} → R ∈ acc → Rooted′ N R) → ∀ {R} → R ∈ SR.recs N es acc → Rooted′ N R
     rooted-recs N []                     ra m = ra m
@@ -381,7 +380,7 @@ module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
     seat-world : ∀ N {R y e} → R ∈ Seats N → TR (LaneRec.tab R) y e
                → Σ Pos λ q₀ → Σ A λ a₀ → TR (S N) q₀ (out a₀) × W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y
     seat-world N {R} m y with seats-rooted N m
-    ... | q₀ , a₀ , r , w = q₀ , a₀ , r , inW (w-in w (IR.world R y))
+    ... | q₀ , a₀ , r , w = q₀ , a₀ , r , inW (nest w (IR.world R y))
 
     -- A position no seat holds, or ends just above.
     unheld-c : ∀ N {y} → (∀ {q₀ a₀} → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y → ⊥) → holder (Seats N) y ≡ nothing

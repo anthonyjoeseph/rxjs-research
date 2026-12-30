@@ -14,7 +14,7 @@ open import Data.String using (String; _++_; intersperse)
 open import denotation.Events using (ML; Burst; Burst∞; ML∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time)
 open import quickcheck.Ty using (⟦_⟧ᵀ; showᵀ)
-open import quickcheck.Code using (Code; cold; fresh; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; Prog)
+open import quickcheck.Code using (Code; cold; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; Prog)
 
 ------------------------------------------------------------------------
 -- Traces
@@ -62,7 +62,6 @@ mutual
 -- this index never reaches `Op.⊥`: on a cut tree the denotation is exact.
 defers : ∀ {Γ Δᵍ Δ Θ t} → Code Γ Δᵍ Δ Θ t → ℕ
 defers (cold _)              = 0
-defers fresh                 = 0
 defers empty                 = 0
 defers (of _)                = 0
 defers (map _ s)             = defers s

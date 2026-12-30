@@ -31,8 +31,8 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; Label; lt; eq; gt; lexi; cmpℕ; cmpLabel; cmpPos; cmpInstant; frame; cascade; ix; sub;
-  last; _<ˡ_; _∙_; _⊕_; instant; tick; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part; ix-<)
+  last; _<ˡ_; _∙_; _⊕_; instant; tick)
+open import denotation.Events using (Timeline; ending; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; _≺_; Unpinned)
 open import denotation.Simultaneity using (eqᵖ; reflᵖ; reflⁱ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
@@ -44,7 +44,7 @@ open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.ColdWalk using (tick-at)
 open import simultaneous.CutAlike using (env-cut)
 open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
 open import simultaneous.TableDen using (Maps; Aligned)
@@ -59,7 +59,7 @@ open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Ord
   ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- Apart by their instants

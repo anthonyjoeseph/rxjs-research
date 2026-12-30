@@ -18,33 +18,32 @@ open import Data.Maybe using (Maybe; just; nothing; maybe; is-just)
 import Data.Maybe.Relation.Binary.Pointwise as MP
 open MP using (just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (does; ¬_)
 
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; _≟ᵖ_; root; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
-open import simultaneous.SObs using (lone; module Elaborate)
-open import denotation.EmissionSet using (end; pin; _≼_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Events using (Timeline; ending)
+open import simultaneous.SObs using (module Elaborate)
+open import denotation.EmissionSet using (end)
 import quickcheck.Tabled as Tb
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (same-trans; Same; module Same; same; Rel)
+open import simultaneous.TableCorr using (Same; module Same; same; Rel)
 open import simultaneous.TableKit using (TR)
 open import denotation.Up using (up)
 open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_)
 open import simultaneous.TableDen using (Aligned; Admits; HotD; den-cons)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
 open import simultaneous.TableJoin using (module Joiners)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 
 open TabRows using (endAt; rowAt; endsAt)
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (elab)
 
 ----------------------------------------------------------------------
 -- Lists related element by element
@@ -88,13 +87,12 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   -- Two environments' lanes, mapping alike however their hots are
   -- recorded and their subscriptions admitted.
   LanesX : X.Lanes → X′.Lanes → Set₁
-  LanesX Ls Ls′ = ∀ b t₁ t₂ t₃ t₄ u (h₄ : HotD (lw* E) t₄) (h₄′ : HotD (lw* E′) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₃′ : HotD (den-cons h₄′) t₃)
-                    (h₂ : HotD (den-cons h₃) t₂) (h₂′ : HotD (den-cons h₃′) t₂) (h₁ : HotD (den-cons h₂) t₁) (h₁′ : HotD (den-cons h₂′) t₁) q q*
+  LanesX Ls Ls′ = ∀ b t₃ t₄ u (h₄ : HotD (lw* E) t₄) (h₄′ : HotD (lw* E′) t₄) (h₃ : HotD (den-cons h₄) t₃) (h₃′ : HotD (den-cons h₄′) t₃) q q*
                     (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
-                    (ad* : Admits (den-cons h₁) q*)
-                    (ad*′ : Admits (den-cons h₁′) q*)
+                    (ad* : Admits (den-cons h₃) q*)
+                    (ad*′ : Admits (den-cons h₃′) q*)
                     {Sp Sp′} (al : Aligned (maps E) ρ Sp q q*) (al′ : Aligned (maps E′) ρ Sp′ q q*) (lk : LinkedOn (maps E) ρ Sp q q*) (lk′ : LinkedOn (maps E′) ρ Sp′ q q*) N y
-                → Same (Out.rel (Ls b t₁ t₂ t₃ t₄ u h₄ h₃ h₂ h₁ q q* ad ad* al lk)) (Out.rel (Ls′ b t₁ t₂ t₃ t₄ u h₄′ h₃′ h₂′ h₁′ q q* ad′ ad*′ al′ lk′)) N y
+                → Same (Out.rel (Ls b t₃ t₄ u h₄ h₃ q q* ad ad* al lk)) (Out.rel (Ls′ b t₃ t₄ u h₄′ h₃′ q q* ad′ ad*′ al′ lk′)) N y
 
   module On {Sp Sp′} (Os : X.Src Sp) (Os′ : X′.Src Sp′) (Ls : X.Lanes) (Ls′ : X′.Lanes) (Lc : X.LanesCoh Ls) (Lc′ : X′.LanesCoh Ls′)
            (os≡ : ∀ N y → Same (Out.rel Os) (Out.rel Os′) N y) (ls≡ : LanesX Ls Ls′)
@@ -119,27 +117,16 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     tab-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.LaneRec.tab R ≡ P′.LaneRec.tab R′
     tab-x {N} x = cong₂ (λ b q → Tab n (f b) ρ q N) (LaneX.a≡ x) (LaneX.st≡ x)
 
-    out-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.outImage R y ≡ P′.LaneRec.outImage R′ y
-    out-x x y = cong₂ (λ u v → u ⊕ [ sub (readerR v) ]) (LaneX.φ≡ x y) (LaneX.stE≡ x)
-
-    end-x : ∀ {N} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → ∀ y → P.LaneRec.endImage R y ≡ P′.LaneRec.endImage R′ y
-    end-x x y = cong₂ (λ u v → (u ⊕ˡ (sub (readerR v) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ])
-                      (LaneX.φ≡ x y) (LaneX.stE≡ x)
-
     -- A lane at alike subscriptions maps alike and is late alike in the
     -- two environments.
-    lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dc st) (ad*′ : Admits X′.Dc st′)
+    lane-x : ∀ {b q st st′} → st ≡ st′ → (ad* : Admits X.Dh st) (ad*′ : Admits X′.Dh st′)
            → (ad : Admits (lw E) q) (ad′ : Admits (lw E′) q)
-           → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (laneX st)) (al′ : Aligned (maps E′) ρ Sl′ q (laneX st′))
-           → (lk : LinkedOn (maps E) ρ Sl q (laneX st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (laneX st′)) → ∀ N y
-           → Same (Out.rel (P.to-lane ad* (Ls b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X.shD X.clD (P.trigD st ad*)
-                                q (laneX st) ad (P.laneAdm st ad*) al lk)))
-                  (Out.rel (P′.to-lane ad*′ (Ls′ b (P′.trig st′) X′.cl-tab X′.sh-tab X′.tt-tab (P′.utrig st′) X′.ttD X′.shD X′.clD (P′.trigD st′ ad*′)
-                                q (laneX st′) ad′ (P′.laneAdm st′ ad*′) al′ lk′))) N y
-    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y = same-trans (P.from-lane ad* _) (same-trans
-     (ls≡ b (P.trig st) X.cl-tab X.sh-tab X.tt-tab (P.utrig st) X.ttD X′.ttD X.shD X′.shD X.clD X′.clD (P.trigD st ad*) (P′.trigD st ad*′)
-          q (laneX st) ad ad′ (P.laneAdm st ad*) (P′.laneAdm st ad*′) {Sl} {Sl′} al al′ lk lk′ N y)
-     (P′.onto-lane ad*′ _))
+           → ∀ {Sl Sl′} (al : Aligned (maps E) ρ Sl q (st)) (al′ : Aligned (maps E′) ρ Sl′ q (st′))
+           → (lk : LinkedOn (maps E) ρ Sl q (st)) (lk′ : LinkedOn (maps E′) ρ Sl′ q (st′)) → ∀ N y
+           → Same (Out.rel (Ls b X.sh-tab X.tt-tab X.uρ*h X.ttD X.shD q st ad ad* al lk))
+                  (Out.rel (Ls′ b X′.sh-tab X′.tt-tab X′.uρ*h X′.ttD X′.shD q st′ ad′ ad*′ al′ lk′)) N y
+    lane-x {b} {q} {st} refl ad* ad*′ ad ad′ {Sl} {Sl′} al al′ lk lk′ N y =
+      ls≡ b X.sh-tab X.tt-tab X.uρ*h X.ttD X′.ttD X.shD X′.shD q st ad ad′ ad* ad*′ {Sl} {Sl′} al al′ lk lk′ N y
 
     -- A value's two lanes.
     valRec-x : ∀ {N} v → LaneX (P.valRec N v) (P′.valRec N v)
@@ -161,26 +148,20 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
       where
         st≡ : P.qSt R c ≡ P′.qSt R′ c
         t≡ : P.ETab R N ≡ P′.ETab R′ N
-        t≡ = cong₂ (λ a u → Tab n (laneˢ (λ k c′ → laneSrc X.ρι⁴ (f a) k c′)) X.ρ*c u N) (LaneX.a≡ x) (LaneX.stE≡ x)
-        st≡ = pick-x t≡ (end-x x c) (cong₂ endAt t≡ (end-x x c)) refl
+        t≡ = cong₂ (λ a u → Tab n (elab X.ρι² (f a)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)
+        st≡ = pick-x t≡ (LaneX.φ≡ x c) (cong₂ endAt t≡ (LaneX.φ≡ x c)) refl
         lx : ∀ y → Same (Out.rel (P.LaneRec.lane (P.queuedRec N R cx b))) (Out.rel (P′.LaneRec.lane (P′.queuedRec N R′ cx′ b))) N y
         lx = lane-x {b} {c ⊕ [ ix 1 ]} {P.qSt R c} {P′.qSt R′ c} st≡ (P.qAd* R c) (P′.qAd* R′ c) (P.qAd R cx) (P′.qAd R′ cx′)
                         (P.qAlX R c) (P′.qAlX R′ c) (P.qLkX R c) (P′.qLkX R′ c) N
 
     -- A lane's placement, alike.
     lput-x : ∀ {N y l} {R : P.LaneRec N} {R′ : P′.LaneRec N} → LaneX R R′ → P.lPut R y l → P′.lPut R′ y l
-    lput-x {N} {y} {l} {R} {R′} x ((l′ , pu , e) , ne , sp) =
-      (l′ , LaneX.put→ x y pu , via (LaneX.a≡ x) (LaneX.stE≡ x) e) , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne
-      , λ {e′} x′ → sp (tr x′)
+    lput-x {N} {y} {l} {R} {R′} x (pu , (e* , y* , pn) , ne , sp) =
+      LaneX.put→ x y pu , (e* , subst (λ t → TR t l e*) (cong₂ (λ a u → Tab n (elab X.ρι² (f a)) X.ρ*h u N) (LaneX.a≡ x) (LaneX.stE≡ x)) y* , λ x′ → pn (tr x′))
+      , trans (cong (λ t → endAt t y) (sym (tab-x x))) ne , λ x′ → sp (tr x′)
       where
         tr : ∀ {e′} → TR (P′.LaneRec.tab R′) y e′ → TR (P.LaneRec.tab R) y e′
         tr {e′} x′ = subst (λ t → TR t y e′) (sym (tab-x x)) x′
-        via : ∀ {b c u v} → b ≡ c → u ≡ v
-            → (laneX u ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR u) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P.tabE b u N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR u) ] → ¬ e* ≡ end)
-                × (∀ {r} → TR (P.LaneRec.tab R) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ]))
-            → laneX v ≼ l′ × (l ≡ l′ ⊕ [ sub (readerR v) ] ⊎ l ≡ l′ ⊕ [ ix 0 ]) × Σ _ λ e* → TR (P′.tabE c v N) l′ e* × (l ≡ l′ ⊕ [ sub (readerR v) ] → ¬ e* ≡ end)
-                × (∀ {r} → TR (P′.LaneRec.tab R′) y (pin r) → Σ Pos λ p′ → e* ≡ pin p′ × l ≡ l′ ⊕ [ ix 0 ])
-        via refl refl (bd , fm , e* , yr , nd , pn) = bd , fm , e* , yr , nd , λ x′ → pn (tr x′)
 
     LanesX′ : ∀ {N} → List (P.LaneRec N) → List (P′.LaneRec N) → Set₁
     LanesX′ = Pointwise LaneX
@@ -214,8 +195,8 @@ module Two {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
     -- give one image, the source read through its alike map.
     module _ (op : FlatOp) (lanes : ∀ N → List (P.LaneRec N)) (lanes′ : ∀ N → List (P′.LaneRec N)) where
       rowφ-x : ∀ {N y m m′ e e′} → PickX m m′ → PickX e e′ → P.Tabs.rowφ op lanes N y m e ≡ P′.Tabs.rowφ op lanes′ N y m′ e′
-      rowφ-x {N} {y} (just x) _ = if-≡ (cong (λ t → endAt t y) (tab-x x)) (λ _ → end-x x y) (λ _ → out-x x y)
-      rowφ-x {N} {y} nothing (just x) = cong (_⊕ [ ix 0 ]) (end-x x (up y))
+      rowφ-x {N} {y} (just x) _ = LaneX.φ≡ x y
+      rowφ-x {N} {y} nothing (just x) = cong (_⊕ [ ix 0 ]) (LaneX.φ≡ x (up y))
       rowφ-x {N} {y} nothing nothing =
         if-≡ {b = isMarker N y} {b′ = isMarker N y} refl (λ _ → cong (λ u → (u ⊕ˡ (sub X.c₁ ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ ix 0 ]) (Same.φ≡ (os≡ N (up y))))
                   (λ _ → cong (P.srcAt N) (Same.φ≡ (os≡ N y)))

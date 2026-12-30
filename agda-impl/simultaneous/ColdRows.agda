@@ -17,10 +17,9 @@
 -- burst.
 --
 -- A tag's render (`Rend`, its own rows) is subscribed one step down and
--- ends there: an early value is shown at once; a late value and a late
--- completion mint a name, and the value sits between `begin` and `over`
--- under it.  The last part to end is the scan's, so the end is its end
--- and every render's end is silent.
+-- ends there: an early value alone, a late value after its `begin`, a
+-- late completion as a `begin` alone.  The last part to end is the
+-- scan's, so the end is its end and every render's end is silent.
 module simultaneous.ColdRows where
 
 open import Data.Bool using (Bool; true; false; not)
@@ -33,11 +32,11 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (yes; does)
 
-open import denotation.Position using (Pos; _≟ⁱ_; ix; last; _⊕_; root)
+open import denotation.Position using (Pos; _≟ⁱ_; ix; last; _⊕_)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; _≼_; Work)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≺-ext)
 open import quickcheck.Tabled using (Row)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; begin; over; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; value; begin; valuesOf)
 open import simultaneous.SObs using (Tag; val; cdone; tick)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
@@ -59,7 +58,7 @@ kind (pin _) = ks
 module At {A : Set} (P : Pos) where
 
   IE : Set
-  IE = InstEmit Pos A
+  IE = InstEmit A
 
   -- Where the concat is subscribed, and the cold.
   C₀ : Pos
@@ -81,7 +80,7 @@ module At {A : Set} (P : Pos) where
 
   σ : Kind → Bool → Pos → Pos
   σ kv true  y = y ⊕ [ ix 1 ] ⊕ [ ix 0 ]
-  σ kv false y = y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ]
+  σ kv false y = y ⊕ [ ix 1 ] ⊕ [ ix 1 ]
   σ ks _     y = y
   σ ke true  y = P ⊕ [ last ]
   σ ke false y = y ⊕ [ ix 1 ] ⊕ [ last ]
@@ -115,15 +114,10 @@ module At {A : Set} (P : Pos) where
   -- A tag's render, for the tag at `q`.
   data Rend (q : Pos) : Bool × Tag A → Pos → Ev IE → Set where
     r-end : ∀ {x} → Rend q x (q ⊕ [ ix 1 ] ⊕ [ last ]) end
-    r-sv  : ∀ {a} → Rend q (false , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (instEmit (value a) root))
-    r-mn  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 0 ]) skip
-    r-mv  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) skip
-    r-mc  : Rend q (true , cdone) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) skip
-    r-ab  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (instEmit (mark begin) (q ⊕ [ ix 1 ])))
-    r-av  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (out (instEmit (value a) (q ⊕ [ ix 1 ])))
-    r-ao  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 2 ]) (out (instEmit (mark over) (q ⊕ [ ix 1 ])))
-    r-ae  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ last ]) skip
-    r-cb  : Rend q (true , cdone) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (instEmit (mark begin) (q ⊕ [ ix 1 ])))
+    r-sv  : ∀ {a} → Rend q (false , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out (value a))
+    r-ab  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out begin)
+    r-av  : ∀ {a} → Rend q (true , val a) (q ⊕ [ ix 1 ] ⊕ [ ix 1 ]) (out (value a))
+    r-cb  : Rend q (true , cdone) (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (out begin)
 
   -- The elaboration's.
   data CRow (J : List (Row A)) : Pos → Ev IE → Set where
@@ -180,13 +174,8 @@ module At {A : Set} (P : Pos) where
   rend-placed : ∀ {J x k e} q → Placed J q → Rend q x k e → Placed J k
   rend-placed q pq r-end = dn (q ⊕ [ ix 1 ]) last (dn q (ix 1) pq)
   rend-placed q pq r-sv  = dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)
-  rend-placed q pq r-mn  = dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 0) (dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq))
-  rend-placed q pq r-mv  = dn (q ⊕ [ ix 1 ]) (ix 1) (dn q (ix 1) pq)
-  rend-placed q pq r-mc  = dn (q ⊕ [ ix 1 ]) (ix 1) (dn q (ix 1) pq)
-  rend-placed q pq r-ab  = dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 0) (dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)))
-  rend-placed q pq r-av  = dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 1) (dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)))
-  rend-placed q pq r-ao  = dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 2) (dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)))
-  rend-placed q pq r-ae  = dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) last (dn (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)))
+  rend-placed q pq r-ab  = dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)
+  rend-placed q pq r-av  = dn (q ⊕ [ ix 1 ]) (ix 1) (dn q (ix 1) pq)
   rend-placed q pq r-cb  = dn (q ⊕ [ ix 1 ]) (ix 0) (dn q (ix 1) pq)
 
   crow-placed : ∀ {J l e} → CRow J l e → Placed J l
@@ -206,8 +195,8 @@ module At {A : Set} (P : Pos) where
     not-t : ∀ {b} → not b ≡ true → b ≡ false
     not-t {false} _ = refl
 
-    mark-hid : ∀ {m} {n : Pos} → Shown (One valuesOf) (out (instEmit {Pos} {A} (mark m) n)) → ⊥
-    mark-hid (_ , ())
+    begin-hid : Shown (One valuesOf) (out (begin {A})) → ⊥
+    begin-hid (_ , ())
 
     ke-at : ∀ c b → sync c ≡ b → σ ke b c ≡ im {A} c end
     ke-at c _ s = cong (λ b → σ ke b c) (sym s)
@@ -225,13 +214,8 @@ module At {A : Set} (P : Pos) where
   crow-bwd (c-lane (cval {y = y} {a = a} x nb) r-sv _) = inj₁ (y , out a , x , kv-at y {a} true (not-f nb) , m-val refl)
   crow-bwd (c-lane (cval {y = y} {a = a} x nb) r-av _) = inj₁ (y , out a , x , kv-at y {a} false (not-t nb) , m-val refl)
   crow-bwd (c-lane s r-end ())
-  crow-bwd (c-lane s r-mn w)          = inj₂ ((λ ()) , crow-placed (c-lane s r-mn w))
-  crow-bwd (c-lane s r-mv w)          = inj₂ ((λ ()) , crow-placed (c-lane s r-mv w))
-  crow-bwd (c-lane s r-mc w)          = inj₂ ((λ ()) , crow-placed (c-lane s r-mc w))
-  crow-bwd (c-lane s r-ae w)          = inj₂ ((λ ()) , crow-placed (c-lane s r-ae w))
-  crow-bwd (c-lane {q = q} s r-ab w)  = inj₂ (mark-hid {begin} {q ⊕ [ ix 1 ]} , crow-placed (c-lane s r-ab w))
-  crow-bwd (c-lane {q = q} s r-ao w)  = inj₂ (mark-hid {over} {q ⊕ [ ix 1 ]} , crow-placed (c-lane s r-ao w))
-  crow-bwd (c-lane {q = q} s r-cb w)  = inj₂ (mark-hid {begin} {q ⊕ [ ix 1 ]} , crow-placed (c-lane s r-cb w))
+  crow-bwd (c-lane s r-ab w)          = inj₂ (begin-hid , crow-placed (c-lane s r-ab w))
+  crow-bwd (c-lane s r-cb w)          = inj₂ (begin-hid , crow-placed (c-lane s r-cb w))
   crow-bwd (c-lend s)                 = inj₂ ((λ ()) , crow-placed (c-lend s))
 
   ------------------------------------------------------------------------
@@ -239,8 +223,8 @@ module At {A : Set} (P : Pos) where
 
   crow-fwd : ∀ {J y e} → (∀ {k r} → (k , pin r) ∈ J → ⊥) → (y , e) ∈ J → Σ (Ev IE) λ e′ → CRow J (im y e) e′ × M e e′
   crow-fwd {y = y} {e = out a} _ x with sync y in s
-  ... | true  = out (instEmit (value a) root) , c-lane (cval x (cong not s)) r-sv tt , m-val refl
-  ... | false = out (instEmit (value a) (y ⊕ [ ix 1 ])) , c-lane (cval x (cong not s)) r-av tt , m-val refl
+  ... | true  = out (value a) , c-lane (cval x (cong not s)) r-sv tt , m-val refl
+  ... | false = out (value a) , c-lane (cval x (cong not s)) r-av tt , m-val refl
   crow-fwd {e = skip} _ x = skip , c-skp (cskp x) , m-ss {A}
   crow-fwd {y = y} {e = end} _ x with sync y in s
   ... | true  = end , c-end (se-e x s) , m-ee
@@ -291,13 +275,8 @@ module At {A : Set} (P : Pos) where
     rend-after : ∀ {q x k e} → P ≼ q → Rend q x k e → P ≼ k
     rend-after {q = q} pq r-end = d≼ (q ⊕ [ ix 1 ]) last (d≼ q (ix 1) pq)
     rend-after {q = q} pq r-sv  = d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)
-    rend-after {q = q} pq r-mn  = d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 0) (d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq))
-    rend-after {q = q} pq r-mv  = d≼ (q ⊕ [ ix 1 ]) (ix 1) (d≼ q (ix 1) pq)
-    rend-after {q = q} pq r-mc  = d≼ (q ⊕ [ ix 1 ]) (ix 1) (d≼ q (ix 1) pq)
-    rend-after {q = q} pq r-ab  = d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 0) (d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)))
-    rend-after {q = q} pq r-av  = d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 1) (d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)))
-    rend-after {q = q} pq r-ao  = d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 2) (d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)))
-    rend-after {q = q} pq r-ae  = d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) last (d≼ (q ⊕ [ ix 1 ] ⊕ [ ix 0 ]) (ix 1) (d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)))
+    rend-after {q = q} pq r-ab  = d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)
+    rend-after {q = q} pq r-av  = d≼ (q ⊕ [ ix 1 ]) (ix 1) (d≼ q (ix 1) pq)
     rend-after {q = q} pq r-cb  = d≼ (q ⊕ [ ix 1 ]) (ix 0) (d≼ q (ix 1) pq)
 
     crow-after : ∀ {l e} → CRow J l e → P ≼ l

@@ -24,10 +24,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix; last; _⊕_; nested; _▸_)
-open import denotation.Events using (Timeline; timelineAt; Frame; emit; stall; close; module From∞)
+open import denotation.Events using (Timeline; seat; tape; Frame; emit; stall; close; module From∞)
 open import denotation.EmissionSet using (EmissionSet; out; skip; module TakeWhile; ⟦_⟧; InE; at-out; at-end; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-trans; ≺-irrefl; ≺-≼-≺; ≼-antisym; ≼-trans; ≼-refl; entered-reach; ticks)
-open import denotation.Laws.Worlds using (notT; Ok; Hots; ok-step)
+open import denotation.Laws.Worlds using (first-child; notT; Ok; Hots; ok-step)
 open import operation.Key using (at; after; at-after)
 open import operation.PureObservable using (PureObs; module Machine; module Driver; Tape; play; ending; over; opening)
 open Machine using (St; Ctx; Conf; Scope; binds; scopeOf; ⟨_,_,_,_⟩; subscribing; absorbed; rising; load; moved; plug; search; found; Mark; ofM; attM;
@@ -55,7 +55,6 @@ open import adequacy.Bound using (bound; owes-≼; behind-past; behind-pend; joi
 open import adequacy.FrShift using (fr-shift; rc; hr; HR)
 open import adequacy.Few using (lag; owes-call)
 open import adequacy.Apart.Floor using (floor)
-open import denotation.Laws.BoundedInv using (first-child)
 open import adequacy.Up using (NoRow; rise-body-nx; rise-body-cp)
 open import adequacy.PinTail using (took-tail)
 open import denotation.Laws.ColdInv using (slot-last)
@@ -423,7 +422,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
 
   -- A cold subscribed: its tape owes its timeline's stream from there.
   sub-cold : ∀ {Cr C Γ A} {c : Ctx R Γ A} {x : Timeline A} {q p}
-           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS true (opening q (timelineAt x q)) , absorbed , q ⟩
+           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS true (opening (seat x q) (tape x)) , absorbed , q ⟩
   sub-cold {x = x} {q} i with pend-view i
   ... | _ , _ , fr , (ow , ok , ad , eq , wi) = settled c-abs fr (cold-sync x q ok ad ow eq wi)
 

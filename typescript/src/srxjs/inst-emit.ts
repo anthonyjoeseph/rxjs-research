@@ -17,8 +17,8 @@ export type InstEmit<A> =
   | { readonly type: "value"; readonly value: A };
 
 // The Agda elaboration (`simultaneous.SObs`), which the spec is proven of,
-// has no `over`: it counts the routes of an instant to learn its end.  The
-// two are tied only by the oracle.
+// has no `over`: its batcher subscribes a leaf that emits as the instant it
+// is subscribed in ends.  The oracle ties the two.
 export type SObservable<A> = Observable<InstEmit<A>>;
 
 export const value = <A>(a: A): InstEmit<A> => ({ type: "value", value: a });

@@ -29,15 +29,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; flatMap; of; scan)
-open import denotation.Position using (Pos; _≟ᵖ_; root; ix; last; _⊕_)
-open import denotation.Events using (Timeline; From; fresh)
+open import denotation.Position using (Pos; ix; last; _⊕_)
+open import denotation.Events using (Timeline; From; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Ended; Work; LaneOf; _≺_; _≼_;
   module Merge; module Scan; module Values)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-irrefl; ≺-absurd)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (Row)
 open import quickcheck.Tabled.Exact.Base using (Exact)
-open import simultaneous.SObs using (Tag; val; cdone; tick; lone; module Elaborate)
+open import simultaneous.SObs using (Tag; val; cdone; tick; module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.Readings using (instantOf)
@@ -47,7 +47,7 @@ open import simultaneous.ColdOrder using (dn2; dn3; down; part; module Ord)
 open import simultaneous.ColdRows using (module At)
 open import simultaneous.ColdCat using (module Cat)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (phase)
+open Elaborate {C = Timeline} ending using (phase)
 
 module Phase {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀; sync; SRow; mv₀; mv₁; cv₀; cv₁; tk; tke; ce; cval; cskp; se-c; se-d; se-k; se-e; ae-h; ae-d; ae-e; me-p)

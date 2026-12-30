@@ -127,7 +127,7 @@ module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
   -- The share's reader and the lanes' flatMap begin in one instant.
   ic₁ : instantOf c₁ ≡ instantOf sp*
-  ic₁ = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
+  ic₁ = trans (inst-⊕ (c₃ ⊕ [ ix 1 ]) [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 1 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ p* [ ix 0 ])
           (sym (inst-ˡ p* (ix 1 ∷ last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []))))))
 
   private

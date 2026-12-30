@@ -15,7 +15,7 @@ open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≡ᵇ_)
 open import Data.Product using (_×_; _,_)
 
 open import Tree using (Obs)
-open import denotation.Events using (Timeline; timelineAt; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
+open import denotation.Events using (Timeline; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time; Pos; ix; last; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_)
 open import operation.Key using (Key) renaming (at to atᴷ)
 
@@ -129,7 +129,7 @@ module Driver (R : Set) where
   took (moved c ((p , nx a) ∷ _) _) = value (tick p) p a c
   took (moved c ((p , cp) ∷ _) _)   = complete p
   took (moved c [] _)               = silent (tick (Conf.pos c)) c
-  took (starting x p k)             = silent (tick p) (k (opening p (timelineAt x p)))
+  took (starting x p k)             = silent (tick p) (k (opening (seat x p) (tape x)))
   took (turn pk)                    = played pk
   took quiet                        = drained
 

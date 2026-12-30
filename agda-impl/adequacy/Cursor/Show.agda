@@ -19,14 +19,13 @@ open import Relation.Nullary using (¬_; yes) renaming (no to nay)
 open import Data.Nat using (_<_)
 open import Data.Nat.Properties using (<-cmp)
 open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
-open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; inside; _<ᵖ_; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; shut; last; inside; _<ᵖ_; _⊕_)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 
 open import Tree using (Obs)
 open import denotation.Events using (Timeline; <ᵖ-step; <ᵖ-part; <ᵖ-split; inside-++; inside-self)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; pin; _≺_; _≼_; Reach; Few; PDep; skip; module Connecting; module Joining; module Bounded; Den; After; end; MapT; map-pin; ⟦_⟧; module Scan; module TakeWhile)
 open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-absurd; ≼-or-≻; ≺-trans; ≺-irrefl; ≼-refl; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≼-antisym)
-open import denotation.Laws.BoundedInv using (first-child)
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
 open import Data.Unit using (tt)
@@ -36,7 +35,7 @@ open import adequacy.Rows using (Frozen; full)
 open import adequacy.Cursor using (origin; bef; aft; Thru; Owes; Dom; Up; UpA; upa; Lifts; Onward; Bursts; _≈_; voc; NoFail; NoKill; Unkilled; Pol; Runs;
   Lane; polF; up; JoinF; JoinE; JInv; JRo; JRl; LanesIn; Sound; Behind; Parts; Flags; ConnE;
   Src; src-pend; src-on; src-shut; bursts; BurstsAt; AttFin)
-open import denotation.Laws.Worlds using (notT; Hots; Real; InvAt; W⁼; here; inW; step; timer; join; real-snoc; plain-ix; real-init; world-after; world-after⁼; inside-⊑; ⊑-inside; Disj; conv; plain-last; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ; step≢root)
+open import denotation.Laws.Worlds using (told; top; first-child; notT; Hots; Real; InvAt; W⁼; here; inW; step; timer; join; real-snoc; plain-ix; real-init; world-after; world-after⁼; inside-⊑; ⊑-inside; Disj; conv; plain-last; ⊕-assoc; ⊕-identityʳ; ⊕-injˡ; ⊕-injʳ; step≢root)
 open import adequacy.Bound using (next-slot; in-slot; owes?; owes-≼)
 open import adequacy.Rows using (≼-≢)
 import denotation.Laws.Worlds as W
@@ -194,6 +193,8 @@ no-slot {c = c} _ here eq with ⊕-injʳ c c eq
 no-slot {c = c} rc (inW (step {x} w pl)) eq with ⊕-injˡ x c eq
 ... | refl = world-after⁼ w rc (≺-ext c [])
 no-slot {c = c} _ (inW (timer _ _ _ _)) eq = step≢root c _ (sym eq)
+no-slot {c = c} _ (inW (told {e} _)) eq with ⊕-injʳ (top e) c eq
+... | ()
 no-slot {c = c} _ (inW (join {h} _ _ _)) eq with ⊕-injʳ h c eq
 ... | ()
 
@@ -207,6 +208,7 @@ hot-past {r = r} {c} dj hc a with ≼-or-≻ (r ⊕ [ ix 2 ]) c
 ...   | ix i ∷ zs , refl = λ _ → dj hc (step here plain-ix) (⊑-inside {r ⊕ [ ix i ]} (zs , sym (⊕-assoc r [ ix i ] zs)))
 ...   | last ∷ zs , refl = λ _ → dj hc (step here plain-last) (⊑-inside {r ⊕ [ last ]} (zs , sym (⊕-assoc r [ last ] zs)))
 ...   | sub l ∷ zs , refl = λ _ → ≺-absurd {r ⊕ (sub l ∷ zs)} {r ⊕ [ ix 2 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] zs refl))
+...   | shut n l ∷ zs , refl = λ _ → ≺-absurd {r ⊕ (shut n l ∷ zs)} {r ⊕ [ ix 2 ]} lt (Equivalence.from T-≡ (<ᵖ-part r [] zs refl))
 
 -- A hot past an isle's first slot, read by a cursor within the call: past
 -- all it has reached, and owed there, since the hot is not the next slot.

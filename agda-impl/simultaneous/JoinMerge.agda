@@ -11,7 +11,6 @@
 
 module simultaneous.JoinMerge where
 
-open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (nothing)
@@ -25,20 +24,20 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec) renaming (yes to yesᵈ; no to noᵈ)
 
 open import Tree using (Obs; mergeᶠ)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; _≼_; Ev; out; skip; end; pin; EmissionSet; Superseded; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; inW; step; plain-ix; module InvAt)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
 open import simultaneous.Horizon using (Tag; free; held; module Cuts)
-open import simultaneous.HorizonTree using (bd; bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinJ; module JoinBd)
 open JoinBd using (laneB; laneH)
 open import simultaneous.TreeBounded using (tree-bounded)
 open import simultaneous.CutParts using (merge-tr←)
 import quickcheck.Tabled as Tb
 open import simultaneous.HorizonCorr using (ix0-first)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Side; OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
@@ -47,7 +46,6 @@ open import simultaneous.TablePos using (asRow; Ren; Tab*; wk; Order; Twin; twin
 open import simultaneous.PosDown using (down; lvl-sub*)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
-open import simultaneous.LaneEndSched using (laneX; laneXt)
 open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; admits-row; dbd; dlist; tab-at; w-mono⁼)
 open import simultaneous.TableFair using (LinkedOn; lv-of; Fair; Good; good; fair-to; fair-dn; fair-ext)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out; RestAt; World; at-hot)
@@ -57,11 +55,10 @@ open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.MergeSeats using (module MergeSeats)
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.LaneOver using (module LaneOver)
-open import simultaneous.LaneBd using (module LaneBd)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.JoinGenRest using (module JoinGenRest)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 -- A JOINER'S ROW, READ AS THE MERGE'S: every joiner's rows are the
 -- merge's, a completion or none where the merge completes.
@@ -112,10 +109,10 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       module G = JoinGen.GenBase n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk mergeSeat J mergeOrd
 
       BdL* : A → Pos → ℕ → Pos → Tag → Set
-      BdL* a w = bd n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c (dbd Dc) w
+      BdL* a w = bd n (elab ρι² (f a)) ρ*h uρ*h (dbd Dh) w
 
       BdLM BdLM* : ℕ → Pos → A → Pos → Tag → Set
-      BdLM  N q a = bdP n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
+      BdLM  N q a = bd n (f a) ρ uρ (dbd (lw env)) (q ⊕ [ ix 1 ]) N
       BdLM* N q a = BdL* a (q ⊕ [ ix 1 ]) N
 
       -- A value's elaborated lane, read at its schedule's subscription.
@@ -136,12 +133,10 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       bdl← N xo _ x = x
 
       bdl*→ : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → BdLM* N (val* N q) a b g → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g
-      bdl*→ N {q} {a} xo y = (LA.lane-bd→ (bdl*-from N xo y))
-        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+      bdl*→ N xo y = bdl*-from N xo y
 
       bdl*← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b g} (xo : oM N q (out a)) → ⊤ → Rel.Bd* (Out.rel (LaneRec.lane (RC N xo))) N b g → BdLM* N (val* N q) a b g
-      bdl*← N {q} {a} xo _ y = bdl*-to N xo (LA.lane-bd← y)
-        where module LA = LaneBd.Over.At n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) a (st* N q) (LaneRec.adm* (RC N xo))
+      bdl*← N xo _ y = bdl*-to N xo y
 
       -- THE LANES' BOUNDARIES ARE THE MERGE'S.
       mg-laneB : ∀ N {q a b g} → oM N q (out a) → BdLM N q a b g → jbd (mergeᶠ nothing) N b g
@@ -161,7 +156,7 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       mg-gap* : ∀ N {b g y e} → jbd* (mergeᶠ nothing) N b g → Rx*.RJ.Jc N y e → ¬ y ⊑ b
       mg-gap* N b₀ y = Cuts.Bounded.gap (Side.bounded (core-side (mergeᶠ nothing))) b₀
-        (merge-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
+        (merge-tr← n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} (proj₂ (Rx*.relax (Joiner.done*? mergeJ N) y)))
 
       hold : G.Hold
       hold .G.Hold.BdL = BdLM
@@ -177,9 +172,9 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       hold .G.Hold.gap-l* = λ N xo b₀ y → mg-gap* N (mg-laneB* N xo b₀) y
       hold .G.Hold.held-l = λ N xo b₀ y yr → mg-gap N (mg-laneB N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (jtree (mergeᶠ nothing)) (mg-laneB N xo b₀)))
       hold .G.Hold.held-l* = λ N xo b₀ y yr → mg-gap* N (mg-laneB* N xo b₀) y (⊑-trans yr (Cuts.Bounded.held-under (Side.bounded (core-side (mergeᶠ nothing))) (mg-laneB* N xo b₀)))
-      hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded true n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
+      hold .G.Hold.held-in-l = λ N {q} {a} xo b₀ → Cuts.Bounded.held-in (tree-bounded n (f a) ρ uρ (lw env) (q ⊕ [ ix 1 ]) (admits-row n s uρ (lw env) ad xo)) b₀
       hold .G.Hold.held-in-l* = λ N {q} {a} xo b₀ →
-            Cuts.Bounded.held-in (tree-bounded false n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) ρ*c uρ*c Dc (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*c Dc ad₁ xo)) b₀
+            Cuts.Bounded.held-in (tree-bounded n (elab ρι² (f a)) ρ*h uρ*h Dh (q ⊕ [ ix 1 ]) (admits-row n eachS uρ*h Dh ad₁ xo)) b₀
       hold .G.Hold.o-fair = λ N bf xo → LO.bd-lane N bf xo
       hold .G.Hold.o-out = λ N mk xo → LO.mark-out {N} mk xo
       hold .G.Hold.l-out = λ { _ _ _ (under₁ (mkBehind _ _ _ () _ _ _)) ; _ _ _ (under⁺ (mkBehind _ _ _ () _ _ _) _) }
@@ -214,17 +209,17 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       seat-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) {b u u*} → Fair Ψ ρ N p p* b u u* → LFair N q b u u*
       seat-fair N {q} xo F = fair-to {Ψ = Ψ} {ρ = ρ} {N = N} {p = p} {p* = p*} (λ {b} {u} {u*} G → ord {b} {u} {u*} G) (ord F) F
         where
-          ord : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* (q ⊕ [ ix 1 ]) (laneX (st* N q))
+          ord : ∀ {b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* (q ⊕ [ ix 1 ]) (st* N q)
           ord {b} {u} {u*} G = subst (Order b u u* (q ⊕ [ ix 1 ])) (lx-eq N xo)
-            (ord-down {b} {u} {u*} {q} {RO.φ N q} (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) (SR.twin N (to-src N G) xo tt (nlv N xo)))
+            (ord-down {b} {u} {u*} {q} {RO.φ N q} (ix 1 ∷ []) (sub c₁ ∷ LS) (SR.twin N (to-src N G) xo tt (nlv N xo)))
 
       seat-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-                → ∀ {qv a} → oM N qv (out a) → Lvl q q* (qv ⊕ [ ix 1 ]) (laneX (st* N qv))
+                → ∀ {qv a} → oM N qv (out a) → Lvl q q* (qv ⊕ [ ix 1 ]) (st* N qv)
       seat-seen N {q} {q*} al′ ct qp {qv} xo =
         subst (Lvl q q* (qv ⊕ [ ix 1 ])) (lx-eq N xo)
           (down (cut (SR.seen N al′ (lvl-sub* ct qp* spZs) qp) xo tt (nlv N xo))
             (≺-≼-≺ {q} {p} {qv} qp (RO.after xo)) (≺-≼-≺ {q*} {sp*} {RO.φ N qv} (≺-≼-≺ {q*} {p*} {sp*} qp* (⊑-≼ (⊑-⊕ˡ p* spZs))) (RO.after-φ xo tt (nlv N xo)))
-            (ix 1 ∷ []) (sub c₁ ∷ LS (st* N qv)))
+            (ix 1 ∷ []) (sub c₁ ∷ LS))
         where
           qp* : q* ≺ p*
           qp* = proj₁ ct qp
@@ -237,25 +232,25 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- A pin of the source's connecting past a lane's subscription, past
       -- its value.
       seat-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} → oM N q (out a) → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
-               → laneX (st* N q) ≺ p′ → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
+               → (st* N q) ≺ p′ → ∀ {y} → World ρ N (q ⊕ [ ix 1 ]) y → ¬ r ⊑ y
       seat-pin N {q} {p′ = p′} xo xk pu yl lt =
         pin-out n s uρ (lw env) ad {N} xo xk (SR.pin-own N xo tt (nlv N xo) xk pu yl
-          (≼-≺-≺ {RO.φ N q} {laneX (st* N q)} {p′} (subst (RO.φ N q ≼_) (lx-eq N xo) (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ LS (st* N q))))) lt))
+          (≼-≺-≺ {RO.φ N q} {(st* N q)} {p′} (subst (RO.φ N q ≼_) (lx-eq N xo) (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (sub c₁ ∷ LS)))) lt))
 
       LRow : ∀ N → Pos → Pos → Pos → Set₁
-      LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (laneX (st* N q))
+      LRow N q w w* = Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ]) (st* N q)
 
       seat-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a w w*} → oM N q (out a) → Good Ψ ρ N p p* w w* → LRow N q w w*
       seat-back N {q} {w = w} {w*} xo G =
         subst (Fair Ψ ρ N w w* asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-          (proj₁ (SR.fair-apart N (good-src N G)) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) tt)
+          (proj₁ (SR.fair-apart N (good-src N G)) (ix 1 ∷ []) (sub c₁ ∷ LS) xo tt (nlv N xo) tt)
 
       -- A row of the source's other than the value.
       below-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → Unpinned e → ¬ RO.Late N b → ¬ q ≡ b
                  → ∀ l ls l* ls* → LRow N q (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
       below-back N {q} {b = b} xo xb un nl ne l ls l* ls* =
         subst (Fair Ψ ρ N (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-          (proj₁ (SR.fair-below N xb un nl l ls l* ls*) (ix 1 ∷ []) (sub c₁ ∷ LS (st* N q)) xo tt (nlv N xo) ne)
+          (proj₁ (SR.fair-below N xb un nl l ls l* ls*) (ix 1 ∷ []) (sub c₁ ∷ LS) xo tt (nlv N xo) ne)
 
       src-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b e} → oM N q (out a) → oM N b e → (∀ {a′} → ¬ e ≡ out a′) → Unpinned e → ¬ RO.Late N b
                → ∀ l ls l* ls* → LRow N q (b ⊕ˡ (l ∷ ls)) (RO.φ N b ⊕ˡ (l* ∷ ls*))
@@ -266,13 +261,11 @@ module JoinMerge {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                → ∀ l ls l* ls* → LRow N q ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((val* N q ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
       own-back N {q} xo l ls l* ls* =
         subst (Fair Ψ ρ N ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)) asRow (q ⊕ [ ix 1 ])) (lx-eq N xo)
-          (own-sib (Out.rest Os) N xo tt (nlv N xo) 1 (sub c₁) (LS (st* N q)) (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*) tw)
+          (own-sib (Out.rest Os) N xo tt (nlv N xo) 1 (sub c₁) LS (ix 0) (l ∷ ls) (sub c₁) (ix 1 ∷ ix 0 ∷ ix 0 ∷ l* ∷ ls*) tw)
         where
           v = val* N q
-          tw : Twin (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS (st* N q))) ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
-          tw = subst (λ w → Twin (q ⊕ [ ix 1 ]) w ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*)))
-                 (trans (sym (cong laneX (st-sv N xo))) (sym (lx-eq N xo)))
-                 (twin-ext [] (ix 0 ∷ ix 1 ∷ laneXt (v ⊕ [ ix 1 ])) (l ∷ ls) (l* ∷ ls*) (sib-twin q v {1} {0} (λ ())))
+          tw : Twin (q ⊕ [ ix 1 ]) (RO.φ N q ⊕ˡ (sub c₁ ∷ LS)) ((q ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) ((v ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))
+          tw = twin-ext [] [] (l ∷ ls) (l* ∷ ls*) (sib-twin q v {1} {0} (λ ()))
 
       mark-back : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a b a′} → oM N q (out a) → oM N b (out a′)
                 → ∀ l ls l* ls* → LRow N q ((b ⊕ [ ix 0 ]) ⊕ˡ (l ∷ ls)) (φ′ N (b ⊕ [ ix 0 ]) ⊕ˡ (l* ∷ ls*))

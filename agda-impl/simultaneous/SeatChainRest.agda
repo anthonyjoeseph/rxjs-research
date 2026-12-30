@@ -6,25 +6,25 @@
 -- carried to a queued lane from under the end it waited on.
 module simultaneous.SeatChainRest where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; pin; _≺_; out)
 open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; inW; step; nest⁼; plain-ix; module InvAt)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.HorizonTree using (bdP)
+open import simultaneous.HorizonTree using (bd)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.PosDown using (down; lvl-sub*)
@@ -33,18 +33,17 @@ open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.TableCorr using (OkAt; Rel)
 open import simultaneous.TableDen using (Admits; Aligned; AlignedAt; tab-at; w-mono⁼; dbd; dlist)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt; World; at-hot)
-open import simultaneous.TableFair using (BdFair; LinkedOn; lv-of; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad; beyond)
+open import simultaneous.TableFair using (BdFair; LinkedOn; Fair; Good; good; there′; back; fair-to; fair-dn; fair-ext; Abroad; abroad;
+  beyond)
 open import simultaneous.TablePos using (asRow; asRoot; Ren; Tab; Tab*; wk; _⊕ˡ_; ⊑-⊕ˡ; Order; ord-down; Lvl; cut; twin-ext)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.LaneCorr using (module LaneCorr)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
 open import simultaneous.MergeHeld using (module MergeHeld)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.SeatUnder using (module SeatUnder)
 open import simultaneous.SeatChain using (module SeatChain)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 
 module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -57,7 +56,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
     open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
     open SeatUnder.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain hiding (RC; rc-ok; RS; RS*)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lzs-sub)
+
     open SeatChain.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk plain
     private
       module SR = RestAt (Out.rest Os)
@@ -102,14 +101,14 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
         qp* = proj₁ ct qp
 
     chain-seen : ∀ N ⦃ _ : OkAt Sp N ⦄ {q q*} → AlignedAt Ψ ρ N q q* → Lvl q q* p p* → q ≺ p
-               → ∀ {qv a} {xo : oM N qv (out a)} → Chain N xo → Lvl q q* (RS N xo) (laneX (RS* N xo))
+               → ∀ {qv a} {xo : oM N qv (out a)} → Chain N xo → Lvl q q* (RS N xo) (RS* N xo)
     chain-seen N {q} {q*} al′ ct qp {xo = xo} (own ls* e e*) = subst₂ (Lvl q q*) (sym e) (sym e*) (own-seen N al′ ct qp xo ls*)
     chain-seen N {q} {q*} al′ ct qp (queued {xo₁ = xo₁} (mkBehind c y ly _ e ls* e*) C) =
-      subst₂ (Lvl q q*) (sym e) (sym (trans e* (lφ-ext R c (ix 1 ∷ ls*))))
+      subst₂ (Lvl q q*) (sym e) (sym e*)
         (down (cut (RL′.seen R N ⦃ rc-ok N xo₁ ⦄ al′ L qs) (rt-tab N xo₁ y) tt nl)
           (≺-trans {q} {RS N xo₁} {c} qs ly)
-          (≺-≼-≺ {q*} {laneX (RS* N xo₁)} {φc} (proj₁ L qs) (Rel.after-φ (Out.rel (LaneRec.lane R)) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl))
-          (ix 1 ∷ []) (sub (readerR (RS* N xo₁)) ∷ (proj₁ (lzs-sub R c) ++ (ix 1 ∷ ls*))))
+          (≺-≼-≺ {q*} {(RS* N xo₁)} {φc} (proj₁ L qs) (Rel.after-φ (Out.rel (LaneRec.lane R)) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ y) tt nl))
+          (ix 1 ∷ []) (ix 1 ∷ ls*))
       where
         R = RC N xo₁
         φc = Rel.φ (Out.rel (LaneRec.lane R)) N c
@@ -137,19 +136,19 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
     -- nothing in its world: past the value the lane's chain begins at,
     -- whose child's world holds every lane queued behind.
     chain-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′} {xo : oM N q (out a)} → Chain N xo → oM N k (pin r) → RO.Put N k l′ → TR (Tab* n (wk ρι) s ρ*s sp* N) l′ (pin p′)
-              → laneX (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
+              → (RS* N xo) ≺ p′ → ∀ {y} → World ρ N (RS N xo) y → ¬ r ⊑ y
     chain-pin N {q} {p′ = p′} {xo = xo} (own ls* e e*) xk pu yl lt {y} w =
       pin-out n s uρ (lw env) ad {N} xo xk
         (SR.pin-own N xo tt (nlv N xo) xk pu yl (≼-≺-≺ {RO.φ N q} {own* N q ls*} {p′} (⊑-≼ (⊑-⊕ˡ (RO.φ N q) (oZs ls*))) (subst (_≺ p′) e* lt)))
         (subst (λ v → World ρ N v y) e w)
     chain-pin N {p′ = p′} {xo = xo} (queued {xo₁ = xo₁} B C) xk pu yl lt w =
-      chain-pin N C xk pu yl (≺-trans {laneX (RS* N xo₁)} {laneX (RS* N xo)} {p′} (proj₂ (behind-past N B)) lt) (nest⁼ (behind-world N B) w)
+      chain-pin N C xk pu yl (≺-trans {(RS* N xo₁)} {(RS* N xo)} {p′} (proj₂ (behind-past N B)) lt) (nest⁼ (behind-world N B) w)
 
     ----------------------------------------------------------------------
     -- A LANE'S SUBSCRIPTION, a row's to another part.
 
     LRow : ∀ N {q a} → oM N q (out a) → Pos → Pos → Set₁
-    LRow N xo w w* = Fair Ψ ρ N w w* asRow (RS N xo) (laneX (RS* N xo))
+    LRow N xo w w* = Fair Ψ ρ N w w* asRow (RS N xo) (RS* N xo)
 
     -- Along a chain: from the value it begins at, where the other part is
     -- fair to every lane.
@@ -200,7 +199,7 @@ module SeatChainRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline 
 
     -- No mark of the source's lies in a lane's world, nor one of a lane's
     -- in that of a lane queued under it.
-    src-out : ∀ N {z q a} {xo : oM N q (out a)} → Mark (bdP n s ρ uρ (dbd (lw env)) p N) z → Chain N xo → ¬ World ρ N (RS N xo) z
+    src-out : ∀ N {z q a} {xo : oM N q (out a)} → Mark (bd n s ρ uρ (dbd (lw env)) p N) z → Chain N xo → ¬ World ρ N (RS N xo) z
     src-out N {z} {xo = xo} mk (own _ e _) w = row-out n s uρ (lw env) ad {N} mk xo (subst (λ v → World ρ N v z) e w)
     src-out N mk (queued B C) w = src-out N mk C (nest⁼ (behind-world N B) w)
 

@@ -28,7 +28,8 @@ open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_)
 open import simultaneous.Horizon using (hold)
-open import simultaneous.HorizonTree using (Cut; bdM)
+open import simultaneous.HorizonTree using (Cut; bd)
+open import simultaneous.Readings using (core)
 open import simultaneous.TableDen using (Admits; none; dbd)
 open import simultaneous.TreeHeld using (Many; Backed; hold-≼; tree-backed)
 open import simultaneous.TreeOff using (tree-off)
@@ -44,24 +45,27 @@ crowd ks lt T all with pigeonhole lt (λ i → index (all (Many.holds T i)))
 ok-root : Admits none root
 ok-root = (tt , λ { (_ , ()) }) , tt
 
+ok-core : Admits none core
+ok-core = (tt , λ { (_ , ()) }) , tt
+
 -- A closed program's boundary is backed.
-backed : ∀ m n {A : Set} (o : Obs Timeline [] A) p → Admits none p → ∀ {N b g} → bdM m n o (λ _ → []) (λ _ → tt) (dbd none) p N b g
+backed : ∀ n {A : Set} (o : Obs Timeline [] A) p → Admits none p → ∀ {N b g} → bd n o (λ _ → []) (λ _ → tt) (dbd none) p N b g
        → Backed (Cut n o (λ _ → []) p N) (3 + N) p b (hold g b)
-backed m n o p ok bd with tree-backed m n o (λ _ → []) (λ _ → tt) none p ok bd
+backed n o p ok bd with tree-backed n o (λ _ → []) (λ _ → tt) none p ok bd
 ... | inj₂ k = k
 
 -- What it holds lies at or before it.
-root-hold : ∀ m n {A : Set} (o : Obs Timeline [] A) → ∀ {N b g} → bdM m n o (λ _ → []) (λ _ → tt) (dbd none) root N b g → hold g b ≼ b
-root-hold m n o {g = g} bd = hold-≼ (tree-bounded m n o (λ _ → []) (λ _ → tt) none root ok-root) g bd
+root-hold : ∀ n {A : Set} (o : Obs Timeline [] A) → ∀ {N b g} → bd n o (λ _ → []) (λ _ → tt) (dbd none) root N b g → hold g b ≼ b
+root-hold n o {g = g} bd = hold-≼ (tree-bounded n o (λ _ → []) (λ _ → tt) none root ok-root) g bd
 
 -- It leads no row.
-root-off : ∀ m n {A : Set} (o : Obs Timeline [] A) → ∀ {N b g y e} → bdM m n o (λ _ → []) (λ _ → tt) (dbd none) root N b g
+root-off : ∀ n {A : Set} (o : Obs Timeline [] A) → ∀ {N b g y e} → bd n o (λ _ → []) (λ _ → tt) (dbd none) root N b g
          → Cut n o (λ _ → []) root N y e → ¬ b ⊑ y
-root-off m n o = tree-off m n o (λ _ → []) (λ _ → tt) none root ok-root record { off-p = λ () ; off-h = λ () }
+root-off n o = tree-off n o (λ _ → []) (λ _ → tt) none root ok-root record { off-p = λ () ; off-h = λ () }
 
-few-clear : ∀ m n {A : Set} (o : Obs Timeline [] A) p → Admits none p → ∀ {N q} (ks : List Pos) → length ks < 3 + N
+few-clear : ∀ n {A : Set} (o : Obs Timeline [] A) p → Admits none p → ∀ {N q} (ks : List Pos) → length ks < 3 + N
           → (∀ {y e} → Cut n o (λ _ → []) p N y e → y ≺ q → y ∈ ks)
-          → ∀ {b g} → bdM m n o (λ _ → []) (λ _ → tt) (dbd none) p N b g → q ≺ b
-few-clear m n o p ok {q = q} ks lt all {b} bd with ≼-or-≻ b q
+          → ∀ {b g} → bd n o (λ _ → []) (λ _ → tt) (dbd none) p N b g → q ≺ b
+few-clear n o p ok {q = q} ks lt all {b} bd with ≼-or-≻ b q
 ... | inj₂ qb = qb
-... | inj₁ bq = ⊥-elim (crowd ks lt (Backed.deep (backed m n o p ok bd)) λ { {y} (_ , x , yb , _) → all x (≺-≼-≺ {y} {b} {q} yb bq) })
+... | inj₁ bq = ⊥-elim (crowd ks lt (Backed.deep (backed n o p ok bd)) λ { {y} (_ , x , yb , _) → all x (≺-≼-≺ {y} {b} {q} yb bq) })

@@ -52,7 +52,7 @@ module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
   -- And with it what it tells of its source's rows past its own (`src`).
   record Joined (op : FlatOp) {Sp} (Os : Src Sp) : Set₁ where
     field
-      rel     : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*c N) c₁) (jbd op) (jbd* op) p c₁
+      rel     : Rel Sp (Pd op) (λ N → listC (3 + N) n (core op) (ρ*h N) c₁) (jbd op) (jbd* op) p c₁
       rest    : RestAt (maps env) ρ p p* rel
       src     : SrcSeen (maps env) ρ p* rel (Out.rel Os)
       hears   : ∀ {N m} → Rel.Hd rel N m → Heard ρι ρ* N m

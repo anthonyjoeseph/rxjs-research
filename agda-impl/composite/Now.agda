@@ -27,8 +27,7 @@ open import Tree using (Later; empty; of; map; scan; merge; defer)
 open import denotation.Position using (Pos; _∙_; ix; last; _⊕_; root; tick)
 open import denotation.Simultaneity using (effect-tick)
 open import denotation.EmissionSet using (out; skip; end; pin; enter; ⟦_⟧; module Joining; module Scan; LaneOf; MapT; map-out; map-skip; map-pin; map-end)
-open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Worlds using (InvAt; Ok; inW; ok-step)
+open import denotation.Laws.Worlds using (Ok; ok-step)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-idx; of-rows)
 open import denotation.Read using (Run; []; _∷_)
 open import simultaneous.Layers using (inv-at; at-func; run-row; run-det; run-past-end; prefix-end; scanRows)
@@ -38,7 +37,8 @@ open import simultaneous.Relations using (events; Met; values; Ends)
 open import simultaneous.SObs using (SObs; Fixed; plain)
 open import composite.Buffers using (instantly; of-values; stepped; map-finishes; machine-finishes)
 open import composite.Chain using (Over; module Chain)
-open import composite.Flatten using (here-or-later⁼; module Synced; same-rows)
+open import composite.Under using (here-or-later)
+open import composite.Flatten using (module Synced; same-rows)
 open import composite.Deferred using (unfolds; live-defer; tick-defer)
 open import composite.Layout using (Rows; scan-laid; module Laid)
 open import composite.Living using (live-merged)
@@ -125,7 +125,7 @@ module _ {A} (s : SObs [] A) {as} (n : Now s as) where
       below (_ ∙ _) _ = refl
 
       go : (Σ Pos λ c → Moved root p (proj₁ ends-now) c × enter (⟦ plain s ⟧ []) p c end) → SyncAt s p
-      go (c , _ , y) with here-or-later⁼ (inW (InvAt.world (inv-⟦⟧ (plain s) [] (λ ()) p ok) y))
+      go (c , _ , y) with here-or-later s y
       ... | inj₁ (ys , refl) = c , y , below p ys
       ... | inj₂ lt          = ⊥-elim (<-irrefl (sym (still-at ok y)) lt)
 

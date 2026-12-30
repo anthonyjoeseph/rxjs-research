@@ -10,11 +10,11 @@ open import Data.Bool using (Bool)
 open import Data.List using (List; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (lookup) renaming (_∷_ to _∷ᴬ_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; trans; cong; subst)
 
 open import Tree using (Obs; empty; of; map; scan; takeWhile; flatMap; connect; connected)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Den; DenEnv; enter; module Op; approx; ⟦_⟧)
+open import denotation.EmissionSet using (Den; DenEnv; enter; module Op)
 open import denotation.Laws.Cut using (capprox; capprox-is)
 
 Eval : Set₁
@@ -41,16 +41,6 @@ record Reads (𝓔 : Eval) : Set₁ where
 -- A denotation's row, of an equal one's.
 row-is : ∀ {X} {d d′ : Den X} {p k e} → d ≡ d′ → enter d p k e → enter d′ p k e
 row-is {p = p} {k} {e} eq = subst (λ w → enter w p k e) eq
-
-approx-reads : ∀ n → Reads (approx n)
-approx-reads n = record
-  { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
-  ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
-
-sem-reads : Reads ⟦_⟧
-sem-reads = record
-  { empty-is = λ _ → refl ; of-is = λ _ _ → refl ; map-is = λ _ _ _ → refl ; scan-is = λ _ _ _ _ → refl
-  ; take-is = λ _ _ _ _ → refl ; flat-is = λ _ _ _ _ → refl ; conn-is = λ _ _ _ → refl ; cd-is = λ _ _ → refl }
 
 capprox-reads : ∀ N n → Reads (capprox N n)
 capprox-reads N n = record

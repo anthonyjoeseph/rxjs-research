@@ -32,7 +32,6 @@
 -- RECOVERY: git show 5da952e2^ restores that route, its switch cut proven.
 module simultaneous.RootErasure where
 
-open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -51,8 +50,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; root; _≟ⁱ_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; enter; approx)
 open import denotation.Laws.Limit using (at-stage)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-absurd)
@@ -61,22 +60,22 @@ open import denotation.Laws using (inv-approx)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Readings using (instantOf)
+open import simultaneous.SObs using (module Elaborate)
+open import simultaneous.Readings using (core; instantOf)
 open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Spent)
 open import simultaneous.Attribution using (Live; Every; One; Reads; Shown)
 open import simultaneous.Attributed using (Attribution; Into; Told; Apart)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; keys; in-keys; rel-put-pull) renaming (Every to Everyᶜ)
+open import simultaneous.TableCorr using (Corr; Rel; module Rel; in-keys; rel-put-pull)
 open import simultaneous.TableKit using (M)
 open import simultaneous.HorizonCorr using (module Inter)
-open import simultaneous.RootDeep using (ok-root)
+open import simultaneous.RootDeep using (ok-root; ok-core)
 open import simultaneous.RootLead using (module Lead)
 open import simultaneous.RootSame using (module Same)
 open import simultaneous.Settled using (module Run; module Reaches; reaches)
-open import simultaneous.TableTop using (Top; module Top; core₀)
+open import simultaneous.TableTop using (Top; module Top)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; elaborate)
+open Elaborate {C = Timeline} ending using (IE; elab; elaborate)
 
 -- Lists kept for each cut up to one.
 module _ (f : ℕ → List Pos) where
@@ -95,9 +94,9 @@ live-plain : ∀ n {A : Set} (R : Obs Timeline [] A) {k e} → enter (approx n R
 live-plain n R tk up {c} tc ck with InvAt.quiet (inv-approx n R [] (λ ()) root (tt , λ ())) tc tk ck
 ... | r , refl , _ = up
 
-module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (top : Top n P Q core₀) where
-  module TP = Run true n P root ok-root
-  module TQ = Run false n Q core₀ ((tt , λ { (_ , ()) }) , tt)
+module Erased (n : ℕ) {A : Set} (P : Obs Timeline [] A) (Q : Obs Timeline [] (IE A)) (top : Top n P Q) where
+  module TP = Run n P root ok-root
+  module TQ = Run n Q core ok-core
 
   t : EmissionSet A
   t = TP.run

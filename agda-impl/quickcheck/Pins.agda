@@ -15,22 +15,21 @@ import Data.List.Relation.Unary.All as All
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_; _*_; _≡ᵇ_; _<ᵇ_; z≤n; s≤s)
 open import Data.Nat.Show using () renaming (show to showℕ)
-open import Data.Product using (_×_; _,_; proj₂)
+open import Data.Product using (_×_; _,_)
 open import Data.String using (String) renaming (_++_ to _+++_)
 open import IO.Primitive.Core using (_>>=_)
 open import IO.Primitive.Finite using (putStrLn)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (Obs; cold; map; flatMap; of; mergeᶠ; connect; connected; takeWhile; merge)
-open import denotation.Events using (Timeline; fixed; From∞; done; at; emit; close; fresh)
-open import denotation.Position using (Pos; root; _≟ᵖ_)
+open import denotation.Events using (Timeline; fixed; From∞; done; at; emit; close; ending)
+open import denotation.Position using (Pos; root)
 open import denotation.EmissionSet using (Ev)
-open import simultaneous.Readings using (stamped)
-open import simultaneous.SObs using (lone; module Elaborate)
-open import simultaneous.Relations using (values)
+open import simultaneous.SObs using (module Elaborate)
+open import simultaneous.Relations using (vals)
 open import quickcheck.Tabled using (Listed; rows; short; listT; sort; proper)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate; batchSimultaneous)
+open Elaborate {C = Timeline} ending using (IE; elaborate; batchSimultaneous)
 
 private
   over : ∀ {A t} → From∞ A t
@@ -155,7 +154,7 @@ private
   -- MATCHED IN A HELPER, NEVER BY A `with` ON THE RUN: see the runner.
   judged : String → List (List ℕ) → Maybe (List (Pos × Ev (IE (List ℕ)))) → String
   judged s want nothing   = "bug-cache: FAIL pinned " +++ s +++ " cut by its budget"
-  judged s want (just rb) = verdict (mapL proj₂ (stamped (values rb)))
+  judged s want (just rb) = verdict (vals rb)
     where
       verdict : List (List ℕ) → String
       verdict got = if eqAll got want then "bug-cache: pinned " +++ s +++ " batches " +++ showBatches got

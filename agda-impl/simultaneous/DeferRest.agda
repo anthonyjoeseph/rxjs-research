@@ -21,13 +21,13 @@ open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; cascade)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; ix; _⊕_; cascade)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-≺-≺; ticks)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-identityʳ; here; inW; step; plain-ix; nest⁼)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import simultaneous.Horizon using (Tag)
@@ -43,7 +43,7 @@ open import simultaneous.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair
   seat-dn; watch; seat-of; Parts; BdFair; bdFair; EnvCut; Hung; LinkedOn)
 open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; World)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
   (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where

@@ -41,7 +41,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 import denotation.Events as E
 open import denotation.Position using (Pos; _<ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; timelineAt; start; ofᴱ)
+open import denotation.Events using (Timeline; tape; seat; start; ofᴱ)
 
 ------------------------------------------------------------------------
 -- Rows
@@ -417,7 +417,7 @@ module Connect {A B : Set} (s : Den A) (F : Den A → Den B) (p : Pos) where
 module Op where
 
   cold : ∀ {A} → Timeline A → Den A
-  cold c = Den.coldAt λ p → InE (start p (timelineAt c p))
+  cold c = Den.coldAt λ p → InE (start (seat c p) (tape c))
 
   empty : ∀ {A} → Den A
   empty = Den.coldAt λ p → InE (E.end (p ⊕ [ last ]))

@@ -5,7 +5,7 @@
 -- `simultaneous.HorizonCc.CcB` asks of them; and a tree's (`cc-tree`).
 module simultaneous.TreeCc where
 
-open import Data.Bool using (Bool; T)
+open import Data.Bool using (T)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (proj₂)
 open import Data.List using ([_])
@@ -17,7 +17,7 @@ open import denotation.Laws.Worlds using (Hots; _⊑_; Ok; InvAt; W⁼)
 import denotation.Laws.Join as LJ
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.Placed using (module Placing)
-open import simultaneous.HorizonTree using (Cut; bdM; EnvB)
+open import simultaneous.HorizonTree using (Cut; bd; EnvB)
 open import simultaneous.TreeBounded using (tree-bounded; tree-placed; env-lead)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableDen using (DenOf; Admits; den; dbd; admits-at; tab-at; tab-inv; den-ex; den-ok; admits-row)
@@ -55,18 +55,18 @@ record Cc (A B : Set) : Set₁ where
     pl : ∀ {a s} → Adm s → Placing.Placed H Env s (L a s) (BdL a s)
     el : ∀ {N b g} → Env N b g → ∀ {w} → W⁼ (H N) p w → ¬ w ⊑ b
 
-cc-tree : (t : Bool) → ∀ {Γ A B} n k (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+cc-tree : ∀ {Γ A B} n k (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
         → ∀ p → Admits D p → Cc A B
-cc-tree t n k f s ρ uρ D p a = record
-  { m = k ; o = Cut n s ρ p ; Bdo = bdM t n s ρ uρ (dbd D) p ; Bo = tree-bounded t n s ρ uρ D p a
-  ; L = λ v q → Cut n (f v) ρ q ; BdL = λ v q → bdM t n (f v) ρ uρ (dbd D) q ; Adm = Admits D
-  ; BL = λ {v} {q} ad → tree-bounded t n (f v) ρ uρ D q ad
+cc-tree n k f s ρ uρ D p a = record
+  { m = k ; o = Cut n s ρ p ; Bdo = bd n s ρ uρ (dbd D) p ; Bo = tree-bounded n s ρ uρ D p a
+  ; L = λ v q → Cut n (f v) ρ q ; BdL = λ v q → bd n (f v) ρ uρ (dbd D) q ; Adm = Admits D
+  ; BL = λ {v} {q} ad → tree-bounded n (f v) ρ uρ D q ad
   ; reach = λ {N} {v} {q} x → proj₂ (ent (3 + N) n (f v) (uρ N) q x)
   ; pin-after = λ {N} {v} {q} l → pin-after-ok (3 + N) n (f v) (uρ N) q l
   ; pin-in = λ {N} {v} {q} l → pin-ok (3 + N) n (f v) (uρ N) q l
   ; H = λ N → Hots (den D N) ; Env = EnvB (dbd D) ; p = p ; ok = λ N → admits-at D a N ; io = λ N → tab-at n s uρ D a N
   ; li = λ N v q oks → tab-inv (3 + N) n (f v) (den-ex D N) (den-ok D N) (uρ N) q oks
   ; adm-row = λ {N} x → admits-row n s uρ D a x ; adm-end = λ {N} {v} {q} ad x → admits-row n (f v) uρ D ad x
-  ; po = λ {N} {b} {g} → tree-placed t n s ρ uρ D p a {N} {b} {g}
-  ; pl = λ {v} {q} ad {M} {b} {g} → tree-placed t n (f v) ρ uρ D q ad {M} {b} {g}
+  ; po = λ {N} {b} {g} → tree-placed n s ρ uρ D p a {N} {b} {g}
+  ; pl = λ {v} {q} ad {M} {b} {g} → tree-placed n (f v) ρ uρ D q ad {M} {b} {g}
   ; el = λ {N} {b} {g} env {w} → env-lead D a {N} {b} {g} env {w} }

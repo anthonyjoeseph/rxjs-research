@@ -52,20 +52,20 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-apart)
+open import denotation.Position using (Pos; inside; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; ending; <ᵖ-apart)
 open import denotation.EmissionSet using (out; end; pin; EmissionSet; Few; _≺_; _≼_; Rejoin; shown; heard; ended; late;
   module TakeWhile; module Connecting)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; AgreeTo-sym; ≺-ext; ≺-trans; ≺-absurd; ≼-refl; ≺→≼; ≼-split;
   ≼-or-≻; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊑-≼; ⊑-snoc; ⊑-inside; inside-⊑)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableKit using (TR; ag-≃)
 open import simultaneous.SpinKit using (S; sp→; sp←; step-inj; ix-inj; widen)
 open import simultaneous.TakeKit using (Run; ≼-last; module Take)
 open import denotation.Laws.Cut using (ix-back)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- Positions under a position

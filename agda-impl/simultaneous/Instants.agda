@@ -25,7 +25,8 @@ open import Function using (Equivalence)
 
 open import denotation.Position using (Instant; frame; cascade; Cmp; lt; eq; gt; isLt; lexi; cmpInstant; cmpPath; _<ⁱ_; _∙_;
   instant; tick; _≟ⁱ_)
-open import denotation.EmissionSet using (_≺_)
+open import denotation.EmissionSet using (_≺_; _≼_)
+open import denotation.Laws.Modulus using (≼-split; ≼-≺-≺)
 open import denotation.Simultaneity using (eqⁱ; reflⁱ; ltⁱ; gtⁱ; earlier-tick)
 
 -- Instants in order.
@@ -188,3 +189,9 @@ frame-below : ∀ {q k} → q ≺ k → instant k ≡ frame → instant q ≡ fr
 frame-below {q} {k} qk fr with instant q ≟ⁱ instant k
 ... | yes e = trans e fr
 ... | no ne = ⊥-elim (frame-least (subst (λ i → instant q ≺ⁱ i) fr (≺-instant q k qk ne)))
+
+-- Past a row and before a row of its instant, only that instant.
+mid : ∀ q c w y → q ≼ c → c ≺ w → w ≼ y → instant q ≡ instant y → instant w ≡ instant q
+mid q c w y qc cw wy qy with ≼-split {w} {y} wy
+... | inj₂ refl = sym qy
+... | inj₁ wy′  = btw q w y (≼-≺-≺ {q} {c} {w} qc cw) wy′ qy

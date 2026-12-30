@@ -3,7 +3,7 @@
 -- THE ELABORATED SOURCE READ BY `each` (`MergeEach.Each`).  The shared
 -- hot is the share's table kept up to its end: the child's rows past its
 -- subscription, and an end only once the child has ended
--- (`LaneEndSched.Share.share-end⁻`), so the source's image shows there
+-- (`ShareSched.Share.share-end⁻`), so the source's image shows there
 -- whole up to its own end.  `each` reads the hot one `sub` down: a value
 -- as its marker with the value a value step below, a skip or a pin as a
 -- skip, an end as its end, every lane of it ended before.
@@ -31,8 +31,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; does)
 
 open import Tree using (Obs; of; connected)
-open import denotation.Position using (Pos; Instant; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Instant; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; Work; Ev; out; skip; end; pin; _≼_; _≺_; EmissionSet; enter; module Joining)
 open import denotation.Laws.Worlds using (_⊑_; InvAt; Hots; world-after; ⊑-trans; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺-ext; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺)
@@ -44,13 +44,13 @@ open import simultaneous.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
 open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁻; ≟-true; ends⁺)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv; of-is; connected-is)
 open import simultaneous.ListTR using (tr-at; at-tr)
 open import simultaneous.TableCorr using (OkAt; Rel; Corr)
 open import simultaneous.TableKit using (TR; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Live)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark; valuesOf)
+open import simultaneous.InstEmit using (InstEmit; value; begin; valuesOf)
 open import simultaneous.TablePos using (Ren; _⊕ˡ_)
 open import simultaneous.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
 open import simultaneous.TableEnv using (maps; EnvR; lw; lw*; Out)
@@ -60,10 +60,10 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
-open import simultaneous.LaneEndSched using (tr-in; module Share)
+open import simultaneous.ShareSched using (tr-in; module Share)
 open import simultaneous.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; srcLane)
+open Elaborate {C = Timeline} ending using (IE; srcLane)
 
 -- A table tests no value where it lists none.
 outAt-f : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y e} → (∀ {e′} → TR m y e′ → e′ ≡ e) → (∀ {a} → ¬ e ≡ out a)
@@ -128,30 +128,30 @@ unpin-out {e₀ = pin _} ()
 
 -- An `of` of one emit's values: its end at the subscription's last, its
 -- value, if any, at the first child.
-ofv-end : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q → TR (listC K n (of (valuesOf x)) ρ q) (q ⊕ [ last ]) end
-ofv-end K n x@(instEmit (value a) _) q = at-tr (of-is K n (valuesOf x) q) (there (here refl))
-ofv-end K n x@(instEmit (mark _) _)  q = at-tr (of-is K n (valuesOf x) q) (here refl)
+ofv-end : ∀ {Θ} {X : Set} K n (x : InstEmit X) {ρ : All Tb.Listed Θ} q → TR (listC K n (of (valuesOf x)) ρ q) (q ⊕ [ last ]) end
+ofv-end K n x@(value a) q = at-tr (of-is K n (valuesOf x) q) (there (here refl))
+ofv-end K n x@begin  q = at-tr (of-is K n (valuesOf x) q) (here refl)
 
-ofv-end⁻ : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k} → TR (listC K n (of (valuesOf x)) ρ q) k end → k ≡ q ⊕ [ last ]
-ofv-end⁻ K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-end⁻ : ∀ {Θ} {X : Set} K n (x : InstEmit X) {ρ : All Tb.Listed Θ} q {k} → TR (listC K n (of (valuesOf x)) ρ q) k end → k ≡ q ⊕ [ last ]
+ofv-end⁻ K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | there (here refl) = refl
-ofv-end⁻ K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-end⁻ K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl = refl
 
 -- Its rows lie in its subscription's instant.
-ofv-inst : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k e} → TR (listC K n (of (valuesOf x)) ρ q) k e → instantOf k ≡ instantOf q
-ofv-inst K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-inst : ∀ {Θ} {X : Set} K n (x : InstEmit X) {ρ : All Tb.Listed Θ} q {k e} → TR (listC K n (of (valuesOf x)) ρ q) k e → instantOf k ≡ instantOf q
+ofv-inst K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl         = inst-⊕ q [ ix 0 ]
 ... | there (here refl) = inst-⊕ q [ last ]
-ofv-inst K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-inst K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl         = inst-⊕ q [ last ]
 
-ofv-val : ∀ {Θ} {Nm X : Set} K n (x : InstEmit Nm X) {ρ : All Tb.Listed Θ} q {k b} → TR (listC K n (of (valuesOf x)) ρ q) k (out b)
+ofv-val : ∀ {Θ} {X : Set} K n (x : InstEmit X) {ρ : All Tb.Listed Θ} q {k b} → TR (listC K n (of (valuesOf x)) ρ q) k (out b)
         → k ≡ q ⊕ [ ix 0 ] × valuesOf x ≡ b ∷ []
-ofv-val K n x@(instEmit (value a) _) q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-val K n x@(value a) q y with tr-at (of-is K n (valuesOf x) q) y
 ... | here refl = refl , refl
 ... | there (there ())
-ofv-val K n x@(instEmit (mark _) _)  q y with tr-at (of-is K n (valuesOf x) q) y
+ofv-val K n x@begin  q y with tr-at (of-is K n (valuesOf x) q) y
 ... | there ()
 
 -- A row matched by an elaborated value is a value it reads.
@@ -194,14 +194,14 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     oM oM* : ℕ → EmissionSet A
     oM  = Cut n s ρ p
-    oM* = Cut n eachS ρ*c c₁
+    oM* = Cut n eachS ρ*h c₁
 
     S* : ℕ → EmissionSet (IE A)
     S* = Cut n s* ρ*s sp*
 
     -- The shared hot, read by `each` at its subscription.
     Hot : ℕ → EmissionSet (IE A)
-    Hot = Cut n (connected (there (here refl))) ρ*c c₁
+    Hot = Cut n (connected (here refl)) ρ*h c₁
 
     -- The source's laws, its image's, and the shared hot's as read.
     src-inv : ∀ N → InvAt _ p (oM N)
@@ -211,20 +211,20 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     s*-inv N = tab-at n s* uρ*s Ds adS N
 
     hot-inv : ∀ N → InvAt _ c₁ (Hot N)
-    hot-inv N = tab-at n (connected (there (here refl))) uρ*c Dc ad₁ N
+    hot-inv N = tab-at n (connected (here refl)) uρ*h Dh ad₁ N
 
     s*-after : ∀ {N l e} → S* N l e → sp* ≺ l
     s*-after {N} y = world-after (InvAt.world (s*-inv N) y) (InvAt.real (s*-inv N) y)
 
     c₁-sp : c₁ ≺ sp*
-    c₁-sp = part-≺ p* (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl
+    c₁-sp = part-≺ p* (ix 0 ∷ ix 1 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ []) refl
 
     c₁-past : ∀ {N l e} → S* N l e → c₁ ≺ l
     c₁-past y = ≺-trans {c₁} {sp*} c₁-sp (s*-after y)
 
     -- `each`'s subscription lies in the share's instant.
     ic₁p : instantOf c₁ ≡ instantOf p*
-    ic₁p = trans (inst-⊕ c₂ [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 0 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (inst-⊕ p* [ ix 0 ])))
+    ic₁p = trans (inst-⊕ (c₃ ⊕ [ ix 1 ]) [ ix 1 ]) (trans (inst-⊕ c₃ [ ix 1 ]) (trans (inst-⊕ (p* ⊕ [ ix 0 ]) [ ix 0 ]) (inst-⊕ p* [ ix 0 ])))
 
     -- The image's end is live.
     end-live : ∀ N {l} → S* N l end → Live (S* N) l
@@ -262,19 +262,19 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
          (≼-split {k} {c} (skip-live N x xe))
 
     -- `each`'s rows are its join's.
-    module EJ = MergeJ Hot (λ x q → Cut n (of (valuesOf x)) ρ*c q)
+    module EJ = MergeJ Hot (λ x q → Cut n (of (valuesOf x)) ρ*h q)
 
     ej← : ∀ {N l e} → EJ.Jc N l e → oM* N l e
-    ej← {N} j = merge-tr← n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} uρ*c c₁ {N} j
+    ej← {N} j = merge-tr← n (λ x → of (valuesOf x)) (connected (here refl)) {ρ*h} uρ*h c₁ {N} j
 
     ej→ : ∀ {N l e} → oM* N l e → EJ.Jc N l e
-    ej→ {N} y = merge-tr→ n (λ x → of (valuesOf x)) (connected (there (here refl))) {ρ*c} uρ*c c₁ {N} y
+    ej→ {N} y = merge-tr→ n (λ x → of (valuesOf x)) (connected (here refl)) {ρ*h} uρ*h c₁ {N} y
 
     hot-row : ∀ {N k e} → (k , e) ∈ rows (rejoin c₁ (sh-tab N)) → Hot N k e
-    hot-row {N} m = at-tr (connected-is (3 + N) n (there (here refl)) c₁) m
+    hot-row {N} m = at-tr (connected-is (3 + N) n (here refl) c₁) m
 
     hot-row⁻ : ∀ {N k e} → Hot N k e → RjRow c₁ (sh-tab N) k e
-    hot-row⁻ {N} x = rejoin-inv c₁ (sh-tab N) (tr-at (connected-is (3 + N) n (there (here refl)) c₁) x)
+    hot-row⁻ {N} x = rejoin-inv c₁ (sh-tab N) (tr-at (connected-is (3 + N) n (here refl) c₁) x)
 
     module SS (N : ℕ) = Share n (λ c → srcLane ρι s c) refl uρ* (lw* env) p* ad* N
 
@@ -368,9 +368,9 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- A lane of `each` ends at its subscription's last, before any later
     -- row of the shared hot.
     lane-ended : ∀ N {q x c e} → Hot N q (out x) → Hot N c e → q ≺ c
-               → Σ Pos λ c₀ → (Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N c₀ end × (q ⊕ [ ix 1 ]) ≺ c₀) × c₀ ≼ c
+               → Σ Pos λ c₀ → (Cut n (of (valuesOf x)) ρ*h (q ⊕ [ ix 1 ]) N c₀ end × (q ⊕ [ ix 1 ]) ≺ c₀) × c₀ ≼ c
     lane-ended N {q} {x} xo xc qc =
-      (q ⊕ [ ix 1 ]) ⊕ [ last ] , (ofv-end (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) , ≺-ext (q ⊕ [ ix 1 ]) [])
+      (q ⊕ [ ix 1 ]) ⊕ [ last ] , (ofv-end (3 + N) n x {ρ*h N} (q ⊕ [ ix 1 ]) , ≺-ext (q ⊕ [ ix 1 ]) [])
       , ≺→≼ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} (below-before (hot-inv N) xo xc qc (ix 1) last)
 
     -- The image's end is `each`'s, every lane ended by it.
@@ -400,8 +400,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
         go (inj₁ cq) = ⊥-elim (no (≼-split {c} {q} cq))
 
     -- No lane of `each` ends it: the shared hot ends after.
-    lend-no : ∀ N {q x c} → Hot N q (out x) → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N c end → EJ.J.Done N c → ⊥
-    lend-no N {q} {x} xo y ((c₀ , x₀ , le) , _) with ofv-end⁻ (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y
+    lend-no : ∀ N {q x c} → Hot N q (out x) → Cut n (of (valuesOf x)) ρ*h (q ⊕ [ ix 1 ]) N c end → EJ.J.Done N c → ⊥
+    lend-no N {q} {x} xo y ((c₀ , x₀ , le) , _) with ofv-end⁻ (3 + N) n x {ρ*h N} (q ⊕ [ ix 1 ]) y
     ... | refl = ≺-irrefl {(q ⊕ [ ix 1 ]) ⊕ [ last ]}
                    (≺-≼-≺ {(q ⊕ [ ix 1 ]) ⊕ [ last ]} {c₀} (below-before (hot-inv N) xo x₀ (val-before N xo x₀) (ix 1) last) le)
 
@@ -441,7 +441,7 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     val-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → EJ.Jc N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
     val-j N (Joining.lane {q = q} {a = x} xo _ (y , _) _ _) =
-      val-row N (hot-row⁻ xo) (proj₁ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y))
+      val-row N (hot-row⁻ xo) (proj₁ (ofv-val (3 + N) n x {ρ*h N} (q ⊕ [ ix 1 ]) y)) (proj₂ (ofv-val (3 + N) n x {ρ*h N} (q ⊕ [ ix 1 ]) y))
     val-j N (Joining.run () _)
 
     mg-val← : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a*} → oM* N q* (out a*) → Σ Pos λ q → Σ A λ a → oM N q (out a) × q* ≡ val* N q
@@ -468,8 +468,8 @@ module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     img-each-at : ∀ N {m e} → oM* N m e → EachAt N (instantOf m)
     img-each-at N y = ej-at (ej→ y)
       where
-        lane-i : ∀ q x {k e} → Cut n (of (valuesOf x)) ρ*c (q ⊕ [ ix 1 ]) N k e → instantOf q ≡ instantOf k
-        lane-i q x y′ = sym (trans (ofv-inst (3 + N) n x {ρ*c N} (q ⊕ [ ix 1 ]) y′) (inst-⊕ q [ ix 1 ]))
+        lane-i : ∀ q x {k e} → Cut n (of (valuesOf x)) ρ*h (q ⊕ [ ix 1 ]) N k e → instantOf q ≡ instantOf k
+        lane-i q x y′ = sym (trans (ofv-inst (3 + N) n x {ρ*h N} (q ⊕ [ ix 1 ]) y′) (inst-⊕ q [ ix 1 ]))
 
         ej-at : ∀ {m e} → EJ.Jc N m e → EachAt N (instantOf m)
         ej-at (Joining.val {q = q} xq)                            = hot-at N xq (sym (inst-⊕ q [ ix 0 ]))

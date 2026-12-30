@@ -33,28 +33,29 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; root)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Values; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺→≼; ≼-trans; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
-open import simultaneous.Readings using (stamped)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.CutLimit using (listed)
+open import denotation.Laws using (inv-⟦⟧)
+open import denotation.Laws.Worlds using (module InvAt)
+open import simultaneous.Readings using (core)
 open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)
 open import simultaneous.Reaching using (module Reaching; visible-unpinned)
-open import simultaneous.Approximants using (VE; single-values)
-open import simultaneous.CoreErase using (VX; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
+open import simultaneous.Approximants using (VE; VX; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elaborate)
+open Elaborate {C = Timeline} ending using (IE; elaborate)
 open Values using (Nth; Next; first; next)
 open Equivalence using (to; from)
 
@@ -202,9 +203,8 @@ private
 vals-picks : ∀ {A : Set} (rs : List (Pos × Ev (IE A))) → vals rs ≡ L.map proj₂ (picks valuesOf rs)
 vals-picks []                 = refl
 vals-picks ((q , out x) ∷ rs) =
-  trans (map-++ proj₂ (L.map (λ a → _ , a) (valuesOf x)) (stamped (values rs)))
-    (trans (cong₂ _++_ (trans (pairs _ (valuesOf x)) (sym (pairs q (valuesOf x)))) (vals-picks rs))
-      (sym (map-++ proj₂ (L.map (q ,_) (valuesOf x)) (picks valuesOf rs))))
+  trans (cong₂ _++_ (sym (pairs q (valuesOf x))) (vals-picks rs))
+    (sym (map-++ proj₂ (L.map (q ,_) (valuesOf x)) (picks valuesOf rs)))
 vals-picks ((q , skip) ∷ rs)  = vals-picks rs
 vals-picks ((q , end) ∷ rs)   = vals-picks rs
 vals-picks ((q , pin _) ∷ rs) = vals-picks rs
@@ -227,7 +227,7 @@ module Erasing {A : Set} (o : SObs [] A) where
     E = events o
 
     funcX : ∀ {y e e′} → X y e → X y e′ → e ≡ e′
-    funcX = at-func (elaborate (plain o))
+    funcX = InvAt.func (inv-⟦⟧ (elaborate (plain o)) [] (λ ()) core (tt , λ ()))
 
     funcE : ∀ {y e e′} → E y e → E y e′ → e ≡ e′
     funcE = at-func (plain o)
@@ -237,8 +237,8 @@ module Erasing {A : Set} (o : SObs [] A) where
 
     module EX = Enumerate {IE A} {A} {valuesOf} single-values {X} funcX
     module EE = Enumerate {A} {A} {[_]} svE {E} funcE
-    module RX = Reaching {IE A} {X} funcX (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) {q})
-    module RE = Reaching {A} {E} funcE (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) {q})
+    module RX = Reaching {IE A} {X} funcX (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) core {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
+    module RE = Reaching {A} {E} funcE (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) root (tt , λ ()) {q})
     module NX = Nths (VX o)
     module NE = Nths (VE o)
 
@@ -256,14 +256,14 @@ module Erasing {A : Set} (o : SObs [] A) where
     ...   | refl = cong₂ _,_ (instant-rank (erase-rank o nx lx ne le rx) re refl) (same-val ne′ ne)
 
     -- Two runs' values to one index: one stamped list, the last values of one index.
-    core : ∀ {i L L′} → SEnum valuesOf X i L → SEnum [_] E i L′ → length L ≡ length L′
+    lined : ∀ {i L L′} → SEnum valuesOf X i L → SEnum [_] E i L′ → length L ≡ length L′
          → L.map proj₂ L ≡ L.map proj₂ L′ × LastRel o (L.last (L.map proj₁ L)) (L.last (L.map proj₁ L′))
-    core [] [] _ = refl , none
-    core ((nx , lx , rx) ∷ []) ((ne , le , re) ∷ []) _ = cong (_∷ []) (head-eq nx lx rx ne le re) , both nx lx ne le
-    core ((nx , lx , rx) ∷ sx@(_ ∷ _)) ((ne , le , re) ∷ se@(_ ∷ _)) len with core sx se (suc-injective len)
+    lined [] [] _ = refl , none
+    lined ((nx , lx , rx) ∷ []) ((ne , le , re) ∷ []) _ = cong (_∷ []) (head-eq nx lx rx ne le re) , both nx lx ne le
+    lined ((nx , lx , rx) ∷ sx@(_ ∷ _)) ((ne , le , re) ∷ se@(_ ∷ _)) len with lined sx se (suc-injective len)
     ... | eq , lr = cong₂ _∷_ (head-eq nx lx rx ne le re) eq , lr
-    core (_ ∷ []) (_ ∷ _ ∷ _) ()
-    core (_ ∷ _ ∷ _) (_ ∷ []) ()
+    lined (_ ∷ []) (_ ∷ _ ∷ _) ()
+    lined (_ ∷ _ ∷ _) (_ ∷ []) ()
 
     -- Two runs' values to one index, unstamped.
     vmatch : ∀ {i xs ys} → Enum valuesOf X i xs → Enum [_] E i ys → length xs ≡ length ys → L.map proj₂ xs ≡ L.map proj₂ ys
@@ -349,7 +349,7 @@ module Erasing {A : Set} (o : SObs [] A) where
       matched : ∀ {rs′} → Met (ranked E) rs′ → length (carried valuesOf rx) ≡ length (carried [_] rs′)
               → Σ _ λ rs″ → Met (ranked E) rs″ × Settles [_] E rs″ ov × stampedᴮ rx ≡ stampedᴰ rs″
       matched {rs′} mr′ len =
-        rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (core sx se len)) cl , proj₁ (core sx se len)
+        rs′ , mr′ , settles-x ov {rx} {rs′} (proj₂ (lined sx se len)) cl , proj₁ (lined sx se len)
         where
           se : SEnum [_] E 0 (carried [_] rs′)
           se = carried-enum svE {t = E} {nothing} {rs′} {0} mr′ (proj₁ (EE.run-enum {unrank rs′} (proj₂ (ranks-e o) {rs′} mr′)))
@@ -377,7 +377,7 @@ module Erasing {A : Set} (o : SObs [] A) where
       matched : ∀ {rx} → Met (ranked X) rx → length (carried valuesOf rx) ≡ length (carried [_] rs′)
               → Σ _ λ rx′ → Met (ranked X) rx′ × Closes valuesOf X rx′ ov × stampedᴰ rs′ ≡ stampedᴮ rx′
       matched {rx} mr len =
-        rx , mr , closes-e ov {rx} {rs′} (proj₂ (core sx se len)) cl , sym (proj₁ (core sx se len))
+        rx , mr , closes-e ov {rx} {rs′} (proj₂ (lined sx se len)) cl , sym (proj₁ (lined sx se len))
         where
           sx : SEnum valuesOf X 0 (carried valuesOf rx)
           sx = carried-enum single-values {t = X} {nothing} {rx} {0} mr (proj₁ (EX.run-enum {unrank rx} (proj₂ (ranks-x o) {rx} mr)))

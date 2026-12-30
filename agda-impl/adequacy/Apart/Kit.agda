@@ -29,8 +29,8 @@ open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import operation.PureObservable using (module Machine; module Driver)
 open Machine using (Ctx; St; Mode; Conf; ⟨_,_,_,_⟩; plug; subscribing; absorbed; rising; Stepped)
 open import operation.Key using (at; after; _<ᴷ_; <ᴷ-irrefl; clash; <ᴷ-asym; after-in)
-open import adequacy.Apart.Cone using (Cone; pre; cone-trans; cone-up; cone-apart; cone-after)
-open import adequacy.Apart.Region using (Rg; cn; tl; pt; cl; In; Out; Sep; NoCl; Sub; Fut; Keyed; sub-cl; f-cn; f-tl; far-of)
+open import adequacy.Apart.Cone using (Cone; Kid; pre; cone-trans; cone-up; cone-apart; cone-after)
+open import adequacy.Apart.Region using (Rg; cn; tl; pt; cl; In; Out; Sep; NoCl; Sub; Fut; Keyed; sub-in; self; f-cn; f-tl; far-of)
 open import adequacy.Apart.Items using (items; plug-items; lhs; rhs; hole; thin; no-cl; ap-++⁻)
 
 ------------------------------------------------------------------------
@@ -90,13 +90,13 @@ private
   ne-of {a} lt refl = clash lt (cong isLt (reflˡ a))
 
 -- A later step's subtree is past the run in an earlier one.
-far-sib : ∀ r {a b y} → a <ˡ b ≡ true → Cone (r ▸ b) y
+far-sib : ∀ r {a b y} → a <ˡ b ≡ true → {_ : Kid a} {_ : Kid b} → Cone (r ▸ b) y
         → (at y <ᴷ after (r ▸ a) ≡ false) × (Cone (r ▸ a) y → ⊥)
-far-sib r {a} {b} {y} ab c = <ᴷ-asym (after (r ▸ a)) (at y) (cone-after r ab c) , λ c′ → cone-apart r (ne-of ab) c′ c
+far-sib r {a} {b} {y} ab {ka} {kb} c = <ᴷ-asym (after (r ▸ a)) (at y) (cone-after r ab {ka} {kb} c) , λ c′ → cone-apart r (ne-of ab) {ka} {kb} c′ c
 
 -- The run in a child, a later sibling's subtree owed.
-cl-cn : ∀ {p a b} → a <ˡ b ≡ true → Sep (cl (p ⊕ [ a ])) (cn (p ⊕ [ b ]))
-cl-cn {p} ab = (λ y ()) , λ y c → far-sib (nested p) ab c
+cl-cn : ∀ {p a b} → a <ˡ b ≡ true → {_ : Kid a} {_ : Kid b} → Sep (cl (p ⊕ [ a ])) (cn (p ⊕ [ b ]))
+cl-cn {p} ab {ka} {kb} = (λ y ()) , λ y c → far-sib (nested p) ab {ka} {kb} c
 
 -- The run in a value's subtree, the later values and the end owed.
 cl-tl : ∀ {u i} → Sep (cl (u ▸ ix i)) (tl u (suc i))
@@ -122,8 +122,11 @@ cn-up : ∀ {p l} → Sep (cn (p ⊕ [ l ])) (pt p)
 cn-up {p} {l} = (λ c → ⊥-elim (cone-up l [] c)) , λ y ()
 
 -- A child's subtree, inside the run.
+child-in : ∀ {p q} → Cone p q → ∀ l → Sub (cn (q ⊕ [ l ])) (cl p)
+child-in pq l = sub-in (f-cn _) pq (λ y c → cone-trans (pre [ l ]) c) (cone-up l [])
+
 sub-child : ∀ {p} l → Sub (cn (p ⊕ [ l ])) (cl p)
-sub-child {p} l = sub-cl (f-cn _) (λ y c → cone-trans (pre [ l ]) c) (λ c → ⊥-elim (cone-up l [] c))
+sub-child {p} = child-in (self p)
 
 private
   ext : ∀ {x y} → Cone x y → Cone (x ⊕ []) y
@@ -134,16 +137,20 @@ base-in : ∀ {v i y} → In (tl v i) y → Σ Label λ l → Σ (List Label) λ
 base-in (inj₁ (j , _ , c)) = ix j , [] , ext c
 base-in (inj₂ c)           = last , [] , ext c
 
--- An of's values, inside the run.
-sub-vals : ∀ {p} i → Sub (tl (nested p) i) (cl p)
-sub-vals {p} i = sub-cl (f-tl (nested p) i) inc out
+-- A burst's values, inside the run.
+vals-in : ∀ {p q} → Cone p q → ∀ i → Sub (tl (nested q) i) (cl p)
+vals-in {q = q} pq i = sub-in (f-tl (nested q) i) pq inc out
   where
-    inc : ∀ y → In (tl (nested p) i) y → Cone p y
+    inc : ∀ y → In (tl (nested q) i) y → Cone q y
     inc y (inj₁ (j , _ , c)) = cone-trans (pre [ ix j ]) c
     inc y (inj₂ c)           = cone-trans (pre [ last ]) c
-    out : In (tl (nested p) i) p → ⊥
+    out : In (tl (nested q) i) q → ⊥
     out (inj₁ (j , _ , c)) = cone-up (ix j) [] c
     out (inj₂ c)           = cone-up last [] c
+
+-- An of's values, inside the run.
+sub-vals : ∀ {p} i → Sub (tl (nested p) i) (cl p)
+sub-vals {p} = vals-in (self p)
 
 ------------------------------------------------------------------------
 -- The shapes a step takes

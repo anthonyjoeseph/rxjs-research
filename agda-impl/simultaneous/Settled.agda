@@ -14,7 +14,6 @@
 -- program but that it is closed.
 module simultaneous.Settled where
 
-open import Data.Bool using (Bool)
 open import Data.Empty using (⊥)
 open import Data.List using (List; [])
 open import Data.List.Membership.Propositional using (_∈_)
@@ -45,7 +44,7 @@ open import simultaneous.Attribution using (Live)
 open import simultaneous.Carry using (live-ag)
 open import simultaneous.CutLimit using (cut-exact; cuts-reach)
 open import simultaneous.Horizon using (Tag; module Cuts)
-open import simultaneous.HorizonTree using (Cut; bdM)
+open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.Listing using (Listing; listed-ag; listed-exact; listC; listC-ok)
 open import simultaneous.RootDeep using (few-clear)
 open import simultaneous.TableCorr using (keys; in-keys)
@@ -92,7 +91,7 @@ module Along {X : Set} {c : ℕ → EmissionSet X} {Bd : ℕ → Pos → Tag →
 ------------------------------------------------------------------------
 -- The run
 
-module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok : Admits none p) where
+module Run (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok : Admits none p) where
   run : EmissionSet X
   run = enter (approx n R []) p
 
@@ -105,12 +104,12 @@ module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok 
   cut = Cut n R (λ _ → []) p
 
   Bd : ℕ → Pos → Tag → Set
-  Bd = bdM m n R (λ _ → []) (λ _ → tt) (dbd none) p
+  Bd = bd n R (λ _ → []) (λ _ → tt) (dbd none) p
 
   open Prefix cut Bd public
 
   bounded : Cuts.Bounded cut Bd
-  bounded = tree-bounded m n R (λ _ → []) (λ _ → tt) none p ok
+  bounded = tree-bounded n R (λ _ → []) (λ _ → tt) none p ok
 
   open Along bounded public
 
@@ -143,7 +142,7 @@ module Run (m : Bool) (n : ℕ) {X : Set} (R : Obs Timeline [] X) (p : Pos) (ok 
 
   -- And every late enough prefix reaches it.
   settle : ∀ {q} → Few run q → Eventually λ N → At N q
-  settle {q} fw@(ks , few) = proj₁ (reach fw) , λ N le → reaches (few-clear m n R p ok ks (≤-trans (n≤1+n _) (≤-trans le (m≤n+m N 3)))
+  settle {q} fw@(ks , few) = proj₁ (reach fw) , λ N le → reaches (few-clear n R p ok ks (≤-trans (n≤1+n _) (≤-trans le (m≤n+m N 3)))
     λ {y} x yq → few (proj₂ (upto (proj₂ (reach fw) N le) (≺→≼ {y} {q} yq)) x) yq)
 
   -- An approximant shows its hangs (`denotation.Laws.ShowsEv.sk-approx`).

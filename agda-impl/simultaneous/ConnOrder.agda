@@ -7,7 +7,7 @@
 -- the elaborated one, cuts its own rows as its second child would.
 module simultaneous.ConnOrder where
 
-open import Data.List using ([]; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (T)
@@ -19,23 +19,23 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl; subst; sym)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; ix; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; module Connecting)
 open import denotation.Laws.Modulus using (≺-ext; ≺-≼-≺; ≺-trans)
 open import denotation.Laws.Worlds using (⊑-≼; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Rel; module Rel; OkAt)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import simultaneous.HorizonConn using (Mark)
-open import simultaneous.TablePos using (asRoot; Order; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; ord-down)
+open import simultaneous.TablePos using (asRoot; Order; Lvl; Placed; shownᵇ; Alike; alike; cut; cut-put; _⊕ˡ_; ord-down)
 open import simultaneous.TableDen using (AlignedAt)
 open import simultaneous.TableFair using (EnvCut; BdFair; bdFair; back; Parts; fair-rt; fair-wk; fair-ord; ord-meet; seat-of; seat-root; clears; puts)
 open import simultaneous.TableEnv using (Rest; RestAt; maps; PutPast; relMap; shown-un)
-open import simultaneous.TableHot using (reader*; SrcHang; module ConnEnv)
+open import simultaneous.TableHot using (SrcHang; module ConnEnv)
 open import simultaneous.PosDown using (before-lane; lvl-sub*; lvl-dn*; pl-sub*; down)
 open import simultaneous.CutAlike using (pl-dn; lvl-placed; env-cut)
 open import simultaneous.SibFair using (sib-fair)
@@ -46,11 +46,10 @@ open import simultaneous.ConnTable using (module Conn)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnPast using (module ConnPas)
-open import simultaneous.ConnStable using (module ConnStab)
 open import simultaneous.ConnCorr using (module ConnCor)
 open import simultaneous.ConnRows using (module ConnRow)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (AIE; elab; annotate)
+open Elaborate {C = Timeline} ending using (elab)
 
 module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 
@@ -60,10 +59,9 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   open Conn n s b ρ uρ ρι ρ* uρ* env p p* a a* using (P; Q; module ConnTab)
   open ConnTab Rs Ob al lk
   open ConnRec cx using (ct-rel; ct-owes)
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; zs; ez; up; to-src; fair-up; ct-sib-fair; src-good; body-good)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk using (A0; A0*; A1; A1*; up; to-src; fair-up; ct-sib-fair; src-good; body-good)
   open ConnPas cx
-    using (RB; RR; zs*; Fair₀; row₁; from-body; src-seen; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
-  open ConnStab cx using (img-⊑)
+    using (RB; RR; Fair₀; row₁; from-body; src-seen; ct-body-src; ct-body-src-put; ct-body-src-put←; ct-body-pins)
   open ConnCor cx using (OwnC; bodyC; echoC; own-c)
   open ConnRow cx
 
@@ -92,24 +90,20 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     q1* : q* ≺ (p* ⊕ [ ix 1 ])
     q1* = ≺-trans {q*} {p*} {p* ⊕ [ ix 1 ]} qp* (≺-ext p* [])
 
-    q11* : q* ≺ (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ])
-    q11* = ≺-trans {q*} {p* ⊕ [ ix 1 ]} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} q1* (≺-ext (p* ⊕ [ ix 1 ]) [])
-
     srcS : Alike (relMap RS N) (σc N) q q*
-    srcS = RestAt.seen RR N al₀ (lvl-sub* (down lv qp qp* [ ix 1 ] [ ix 1 ]) q1* [ ix 1 ]) q1
+    srcS = RestAt.seen RR N al₀ (down lv qp qp* [ ix 1 ] [ ix 1 ]) q1
 
     -- A source row and its image past the pair.
     qj : ∀ {j e₀} → σc N j e₀ → q ≺ j
     qj {j} x = ≺-≼-≺ {q} {p ⊕ [ ix 1 ]} {j} q1 (Rel.after RS x)
 
     qj* : ∀ {j e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → q* ≺ Rel.φ RS N j
-    qj* {j} x un nl = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {Rel.φ RS N j} q11* (Rel.after-φ RS x un nl)
+    qj* {j} x un nl = ≺-≼-≺ {q*} {p* ⊕ [ ix 1 ]} {Rel.φ RS N j} q1* (Rel.after-φ RS x un nl)
 
     hotS : Alike (srcMap Rs N) (Rows (hotOf (σ N))) q q*
     hotS = alike
-      (λ {k} x un nl → lvl-sub* (cut srcS (src-row N x) un nl) (qj* (src-row N x) un nl) (zs N k))
-      (λ { x (l , pr , _ , refl) → pl-sub* (cut-put srcS (src-row N x) pr)
-             (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS (proj₂ (proj₂ pr)))) (zs* N l) })
+      (λ x un nl → cut srcS (src-row N x) un nl)
+      (λ x (pr , _) → cut-put srcS (src-row N x) pr)
       (λ {k} {_} {v} {ys} x eq → ⊥-elim (before-lane {p = p ⊕ [ ix 1 ]} {k = k} {v = v} {ys = ys} q1 (Rel.after RS (src-row N x)) eq))
 
     alB : AlignedAt (Ψ′ Rs) ρ′ N q q*
@@ -121,25 +115,20 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
 
     -- A source row not late, its first child against its image's.
     src-lvl : ∀ {j e₀} → σc N j e₀ → Unpinned e₀ → ¬ Rel.Late RS N j → Lvl q q* (j ⊕ [ ix 0 ]) (φσ N j ⊕ [ ix 0 ])
-    src-lvl {j} x un nl =
-      lvl-sub* (lvl-sub* (lvl-dn* (cut srcS x un nl) (qj x) [ ix 0 ]) (qj* x un nl) (zs N j))
-        (≺-≼-≺ {q*} {Rel.φ RS N j} {φσ N j} (qj* x un nl) (⊑-≼ (⊑-⊕ˡ (Rel.φ RS N j) (zs N j)))) [ ix 0 ]
+    src-lvl x un nl = lvl-sub* (lvl-dn* (cut srcS x un nl) (qj x) [ ix 0 ]) (qj* x un nl) [ ix 0 ]
 
     c-cut : ∀ {k l} → OwnC N k l → Lvl q q* k l
     c-cut (bodyC x un nl) = cut bodyS x un nl
     c-cut (echoC x un nl) = src-lvl x un nl
 
-    -- A source row put on an elaborated source row, both labels down.
-    src-dn : ∀ {j e₀ l} → σc N j e₀ → Rel.Put RS N j l → ∀ {e*} → σe N l e* → ∀ ys → Placed q q* (j ⊕ [ ix 0 ]) (l ⊕ˡ ys)
-    src-dn {j} {l = l} x pt y ys =
-      pl-sub* (pl-dn (cut-put srcS x (pt , _ , y)) (qj x) (ix 0)) (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]} {l} q11* (Rel.after* RS y)) ys
-
     -- A source row's put, one label down.
+    src-dn : ∀ {j e₀ l} → σc N j e₀ → Rel.Put RS N j l → ∀ {e*} → σe N l e* → Placed q q* (j ⊕ [ ix 0 ]) (l ⊕ [ ix 0 ])
+    src-dn {l = l} x pt y = pl-sub* (pl-dn (cut-put srcS x (pt , _ , y)) (qj x) (ix 0)) (≺-≼-≺ {q*} {p* ⊕ [ ix 1 ]} {l} q1* (Rel.after* RS y)) [ ix 0 ]
+
     src-put : ∀ {j e₀ l′} → σc N j e₀ → Pσ N j l′ → Placed q q* (j ⊕ [ ix 0 ]) (l′ ⊕ [ ix 0 ])
-    src-put x (inj₁ (refl , (_ , x′ , u′ , nl′))) = lvl-placed (src-lvl x′ u′ nl′)
-    src-put {j} x (inj₂ (inj₁ (_ , _ , l , (pt , _ , y) , _ , refl))) =
-      subst (Placed q q* (j ⊕ [ ix 0 ])) (⊕ˡ-++ l (zs* N l) [ ix 0 ]) (src-dn x pt y (zs* N l ++ [ ix 0 ]))
-    src-put x (inj₂ (inj₂ (_ , _ , _ , _ , pt , y , refl))) = src-dn x pt y (ix 0 ∷ ix 0 ∷ [])
+    src-put x (inj₁ (refl , (_ , x′ , u′ , nl′)))         = lvl-placed (src-lvl x′ u′ nl′)
+    src-put x (inj₂ (inj₁ (_ , _ , ((pt , (_ , y)) , _)))) = src-dn x pt y
+    src-put x (inj₂ (inj₂ (_ , _ , _ , pt , y)))          = src-dn x pt y
 
     c-put : ∀ {k l} → PutC N k l → Placed q q* k l
     c-put (bodyP x pl y) = cut-put bodyS x (pl , _ , y)
@@ -178,9 +167,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   -- A SOURCE BOUNDARY'S.
   src-below : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Below N z z*
   src-below N sX (bodyC x un nl) l ls l* ls* = fair-wk (seen-under N x un nl (src-seen N sX) l ls l* ls*)
-  src-below N {z} {z*} (mkSrcX _ bf) (echoC {j} x un nl) l ls l* ls* =
-    subst (λ w* → Fair₀ N (j ⊕ˡ (ix 0 ∷ l ∷ ls)) w* asRoot z z*) (img-walk N j (ix 0 ∷ l* ∷ ls*))
-      (BdFair.below bf (_ , x , un , nl) (ix 0) (l ∷ ls) (sub (reader* p*)) (ez N j ++ ix 0 ∷ l* ∷ ls*))
+  src-below N (mkSrcX _ bf) (echoC x un nl) l ls l* ls* = BdFair.below bf (_ , x , un , nl) (ix 0) (l ∷ ls) (ix 0) (l* ∷ ls*)
 
   src-bd : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → SrcX N z z* → Bd₀ N z z*
   src-bd N sX@(mkSrcX _ bf) = bdFair
@@ -188,7 +175,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
     (λ F H → BdFair.ords bf (to-src F) H)
     (λ G → BdFair.apart bf (src-good N G))
 
-  σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (ct-ann-bd* N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
+  σZ : ∀ N ⦃ _ : OkAt Sp N ⦄ {z z*} → Mark (Rel.Bd RS N) z → Mark (Rel.Bd* RS N) z* → CP.IS.Between N z z* → SrcX N z z* → ZC N z z*
   σZ N _ _ _ sX@(mkSrcX ec _) = ec , src-bd N sX
 
   -- A BODY BOUNDARY'S.
@@ -212,11 +199,7 @@ module ConnOrd {Γ A B} (cx : ConnCx Γ A B) where
   c-after N (bodyC {k} x un nl) =
     ≺-≼-≺ {p} {A0} {k} (≺-ext p []) (Rel.after Rb x) , ≺-≼-≺ {p*} {A0*} {Rel.φ Rb N k} (≺-ext p* []) (Rel.after-φ Rb x un nl)
   c-after N (echoC {j} x un nl) = src-after x ,
-    ≺-≼-≺ {p*} {φσ N j} {φσ N j ⊕ [ ix 0 ]}
-      (≺-≼-≺ {p*} {Rel.φ RS N j} {φσ N j}
-        (≺-≼-≺ {p*} {A1*} {Rel.φ RS N j} (≺-trans {p*} {p* ⊕ [ ix 1 ]} {A1*} (≺-ext p* []) (≺-ext (p* ⊕ [ ix 1 ]) [])) (Rel.after-φ RS x un nl))
-        (⊑-≼ (img-⊑ N j)))
-      (⊑-≼ (⊑-snoc⁺ (φσ N j)))
+    ≺-≼-≺ {p*} {φσ N j} {φσ N j ⊕ [ ix 0 ]} (≺-≼-≺ {p*} {A1*} {φσ N j} (≺-ext p* []) (Rel.after-φ RS x un nl)) (⊑-≼ (⊑-snoc⁺ (φσ N j)))
 
   p-behind : ∀ N ⦃ _ : OkAt Sp N ⦄ {y m} → OwnC N y m → Order asRoot p p* y m
   p-behind N {y} {m} o = past-behind {p} {p*} {y} {m}

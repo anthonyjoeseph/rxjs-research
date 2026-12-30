@@ -17,7 +17,7 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as E
 open import denotation.Position using (tick; Pos; Time; _<ᵖ_; _≟ᵖ_; inside; ix; sub; last; root; _⊕_)
-open import denotation.Events using (Timeline; timelineAt)
+open import denotation.Events using (Timeline; seat; tape)
 open import denotation.Events using (start; ofᴱ)
 open import denotation.EmissionSet using (Ev; out; skip; pin; end)
 open import Relation.Nullary using (does)
@@ -493,7 +493,7 @@ open ConnL public using (connRows)
 
 -- `EmissionSet.approx`'s clauses, approximant n, subscribed at `p`.
 listT : ∀ {Γ A} → ℕ → Obs Timeline Γ A → All Listed Γ → Pos → Maybe (Listed A)
-listT n       (cold c)          ρ p = just (walk fuel (start p (timelineAt c p)))
+listT n       (cold c)          ρ p = just (walk fuel (start (seat c p) (tape c)))
 listT n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
 listT n       (of xs)           ρ p = just (walk fuel (ofᴱ p 0 xs))
 listT n       (map f s)         ρ p = bind (listT n s ρ p) λ l → just (mapRows f l)

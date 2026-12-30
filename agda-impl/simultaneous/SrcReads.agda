@@ -40,9 +40,9 @@ open import simultaneous.TableCorr using (OkAt; module Rel)
 open import simultaneous.TableDen using (Admits; admits-step; row-free)
 open import simultaneous.TableEnv using (EnvR; Out; RestAt; lw; lw*; maps; rel-twin)
 open import simultaneous.TableFair using (Clears; Fair; Fresh; Hid; LinkedOn; Live; Seated; clear; clears-lead; fair-lanes; held; mkClears; mkFresh; mkLanes; over; puts; under)
-open import simultaneous.TableHot using (annZs; module ConnEnv)
+open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows)
-open import simultaneous.TablePos using (Linked; Order; Ren; Tab*; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; asPut; asRow; lt-up; twin-ext; ψ; ≺-ˡ)
+open import simultaneous.TablePos using (Linked; Order; Ren; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊕ˡ-++; asPut; asRow; lt-up; twin-ext; ψ; ≺-ˡ)
 
 module SrcReads {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -51,7 +51,7 @@ module SrcReads {Γ A} n (s : Obs Timeline Γ A)
   (N : ℕ) ⦃ _ : OkAt Sp₀ N ⦄ where
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
-  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; RS; ct-body-src-good; own-aside; ψσ) renaming (zs to sz)
+  open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; RS; ct-body-src-good; own-aside; ψσ)
 
   private
     R₀ = Out.rel Rs
@@ -84,18 +84,17 @@ module SrcReads {Γ A} n (s : Obs Timeline Γ A)
 
   pair-rows : ∀ {h k} → LiveS N h → LiveS N k → ¬ h ≡ k → Twin h (ψσ N h) k (ψσ N k)
   pair-rows {h} {k} (_ , r , un , nl) (_ , r′ , un′ , nl′) ne =
-    twin-ext {h} {Rel.φ R₀ N h} {k} {Rel.φ R₀ N k} [] (sz N h) [] (sz N k) (rel-twin RS N (src-row N r) (src-row N r′) un un′ nl nl′ ne)
+    rel-twin RS N (src-row N r) (src-row N r′) un un′ nl nl′ ne
 
   pair-puts : ∀ {h m k} → Hidden h m → LiveS N k → Aside h m k (ψσ N k)
-  pair-puts {h} {m} {k} hd (_ , r , un , nl) = as-ext {h} {m} {k} {Rel.φ R₀ N k} [] [] [] (sz N k) (own-aside N (src-row N r) un nl hd)
+  pair-puts hd (_ , r , un , nl) = own-aside N (src-row N r) un nl hd
 
   -- A live row, any walk down, clears every lane but its own.
   row-clears : ∀ {h} v v* zs zs* → LiveS N h → Clears (Ψ′ Rs) ρ′ N asRow (h ⊕ˡ (sub v ∷ zs)) (ψσ N h ⊕ˡ (sub v* ∷ zs*))
   row-clears {h} v v* zs zs* lv@(_ , r , un , nl) = mkClears pt cl
     where
       old : Clears (maps env) ρ N asRow (h ⊕ˡ (sub v ∷ zs)) (ψσ N h ⊕ˡ (sub v* ∷ zs*))
-      old = subst (Clears (maps env) ρ N asRow (h ⊕ˡ (sub v ∷ zs))) (⊕ˡ-++ (Rel.φ R₀ N h) (sz N h) (sub v* ∷ zs*))
-              (fair-clears (proj₁ FA (sub v ∷ zs) (sz N h L.++ (sub v* ∷ zs*)) (src-row N r) un nl _))
+      old = fair-clears (proj₁ FA (sub v ∷ zs) (sub v* ∷ zs*) (src-row N r) un nl _)
 
       pt : asRow ≡ asRow → ∀ {X} (i : X ∈ A ∷ Γ) {k m} → Hid (lookup (ρ′ N) i) (Ψ′ Rs i N) k m → Aside k m (h ⊕ˡ (sub v ∷ zs)) (ψσ N h ⊕ˡ (sub v* ∷ zs*))
       pt _ (here refl) {k} {m} hd = as-ext {k} {m} {h} {ψσ N h} [] [] (sub v ∷ zs) (sub v* ∷ zs*) (pair-puts hd lv)
@@ -109,19 +108,16 @@ module SrcReads {Γ A} n (s : Obs Timeline Γ A)
 
   -- And a put one.
   put-clears : ∀ {h m} v v* zs zs* → Hidden h m → Clears (Ψ′ Rs) ρ′ N asPut (h ⊕ˡ (sub v ∷ zs)) (m ⊕ˡ (sub v* ∷ zs*)) × Fresh (Ψ′ Rs) ρ′ N (h ⊕ [ sub v ])
-  put-clears {h} {m} v v* zs zs* hd@((_ , r) , nw , (l , (pl , _) , _ , refl)) = mkClears (λ ()) cl , mkFresh fr
+  put-clears {h} {m} v v* zs zs* hd@((_ , r) , _ , ((pl , _) , _)) = mkClears (λ ()) cl , mkFresh fr
     where
-      as : List Label
-      as = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
-
-      part : ∀ ys ys* → Fair (maps env) ρ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) asPut (h ⊕ˡ ys) (l ⊕ˡ ys*)
+      part : ∀ ys ys* → Fair (maps env) ρ N (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]) asPut (h ⊕ˡ ys) (m ⊕ˡ ys*)
       part ys ys* = proj₂ FA ys ys* (src-row N r) pl _
 
       cl : ∀ {X} (i : X ∈ A ∷ Γ) {k} → Live (Ψ′ Rs) ρ′ N i k → (∀ x ys → ¬ h ⊕ˡ (sub v ∷ zs) ≡ k ⊕ˡ (sub x ∷ ys))
          → ∀ x x* → Order asPut (h ⊕ˡ (sub v ∷ zs)) (m ⊕ˡ (sub v* ∷ zs*)) (k ⊕ [ sub x ]) (_ ⊕ [ sub x* ])
       cl (here refl) {k} lk _ x x* =
         as-ah (as-ext {h} {m} {k} {ψσ N k} (sub v ∷ zs) (sub v* ∷ zs*) [ sub x ] [ sub x* ] (pair-puts hd lk))
-      cl (there i) = clear (subst (Clears (maps env) ρ N asPut (h ⊕ˡ (sub v ∷ zs))) (⊕ˡ-++ l as (sub v* ∷ zs*)) (fair-clears (part (sub v ∷ zs) (as L.++ (sub v* ∷ zs*))))) i
+      cl (there i) = clear (fair-clears (part (sub v ∷ zs) (sub v* ∷ zs*))) i
 
       fr : ∀ {X} (i : X ∈ A ∷ Γ) {k} → Live (Ψ′ Rs) ρ′ N i k → ¬ (h ⊕ [ sub v ]) ⊑ k
       fr i {k} lk le = go i lk (⊑-trans {h} {h ⊕ [ sub v ]} {k} ([ sub v ] , refl) le)
@@ -141,21 +137,18 @@ module SrcReads {Γ A} n (s : Obs Timeline Γ A)
 
       wi : ∀ {X} (i : X ∈ A ∷ Γ) {k x ys} → Live (Ψ′ Rs) ρ′ N i k → h ≡ k ⊕ˡ (sub x ∷ ys) → Σ Pos λ x* → Σ (List Label) λ ys* → ψσ N h ≡ ψ (Ψ′ Rs i N) k ⊕ˡ (sub x* ∷ ys*)
       wi (here refl) {k} {x} {ys} (_ , r′ , _) e = ⊥-elim (own-lane r r′ {x} {ys} e)
-      wi (there i) {k} {x} {ys} = under (fair-lanes (proj₁ FA [] (sz N h) (src-row N r) un nl _)) i {k} {x} {ys}
+      wi (there i) {k} {x} {ys} = under (fair-lanes (proj₁ FA [] [] (src-row N r) un nl _)) i {k} {x} {ys}
 
   put-lies : ∀ {h m} → Hidden h m → Lies (Ψ′ Rs) ρ′ N h m
-  put-lies {h} ((_ , r) , nw , (l , (pl , _) , _ , refl)) = lies it (mkLanes wi)
+  put-lies {h} {m} ((_ , r) , nw , ((pl , _) , _)) = lies it (mkLanes wi)
     where
-      as : List Label
-      as = annZs (Tab* n ρι s ρ* (p* ⊕ [ ix 1 ] ⊕ [ ix 1 ]) N) p* l
-
-      it : ∀ {X} (i : X ∈ A ∷ Γ) → Live (Ψ′ Rs) ρ′ N i h → l ⊕ˡ as ≡ ψ (Ψ′ Rs i N) h
+      it : ∀ {X} (i : X ∈ A ∷ Γ) → Live (Ψ′ Rs) ρ′ N i h → m ≡ ψ (Ψ′ Rs i N) h
       it (here refl) lv           = ⊥-elim (nw lv)
       it (there i)   (_ , r′ , _) = ⊥-elim (row-free n s uρ (lw env) (admits-step (lw env) a) N (src-row N r) i r′ (⊑-refl h))
 
-      wi : ∀ {X} (i : X ∈ A ∷ Γ) {k x ys} → Live (Ψ′ Rs) ρ′ N i k → h ≡ k ⊕ˡ (sub x ∷ ys) → Σ Pos λ x* → Σ (List Label) λ ys* → l ⊕ˡ as ≡ ψ (Ψ′ Rs i N) k ⊕ˡ (sub x* ∷ ys*)
+      wi : ∀ {X} (i : X ∈ A ∷ Γ) {k x ys} → Live (Ψ′ Rs) ρ′ N i k → h ≡ k ⊕ˡ (sub x ∷ ys) → Σ Pos λ x* → Σ (List Label) λ ys* → m ≡ ψ (Ψ′ Rs i N) k ⊕ˡ (sub x* ∷ ys*)
       wi (here refl) {k} {x} {ys} (_ , r′ , _) e = ⊥-elim (own-lane r r′ {x} {ys} e)
-      wi (there i) {k} {x} {ys} = under (fair-lanes (proj₂ FA [] as (src-row N r) pl _)) i {k} {x} {ys}
+      wi (there i) {k} {x} {ys} = under (fair-lanes (proj₂ FA [] [] (src-row N r) pl _)) i {k} {x} {ys}
 
   -- What a reader of this hot reads.
   module _ {q q*} (S : Seated (Ψ′ Rs) ρ′ N q q*) (lkq : Linked q q*) (Sole : Set) where

@@ -6,7 +6,7 @@ open import Data.Bool using (Bool; true; false; _∧_)
 open import Data.List using (List; _∷_; []; _++_; [_])
 open import Data.Product using (_×_; _,_; Σ)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
-open import denotation.Position using (Time; Pos; Path; ix; sub; last; _∙_; tick; _⊕_; Root; nested; fired; _▸_; lt; eq; gt; lexi; isLt; isEq;
+open import denotation.Position using (Time; Pos; Path; ix; sub; last; shut; shutAt; _∙_; tick; _⊕_; Root; nested; fired; _▸_; lt; eq; gt; lexi; isLt; isEq;
   cmpLabel; cmpInstant; cmpPath; cmpPos; _<ˡ_; _<ᵖ_; insideᵗ; inside)
 open import denotation.Simultaneity using (ℕ-lt; ℕ-eq; reflˡ; reflⁱ; reflᵖ; eqˡ; eqⁱ; eqᵖ; ltˡ; ltⁱ; ltᵖ; gtᵖ; lexi-l; isLt-lt)
 open import Level using (Lift; 0ℓ) renaming (suc to lsuc)
@@ -69,18 +69,22 @@ mutual
 -- The cold leaf
 
 -- WHAT A COLD LEAF IS: a timeline fixed relative to its subscription, or
--- `fresh`, which emits the position it is subscribed at and completes —
--- a name no other subscription has.  So a leaf is a timeline read at its
--- subscription position, and every runtime that knows the position plays
--- the same one.  In `Set₁` because the leaf slot of a program tree is.
+-- `ending a`, which emits `a` as the instant it is subscribed in ends, and
+-- completes.  So a leaf is a timeline played from its SEAT: where it is
+-- subscribed, or the end of that instant.  In `Set₁` because the leaf slot
+-- of a program tree is.
 data Timeline : Set → Set₁ where
-  fixed : ∀ {A} → From A 0 → Timeline A
-  fresh : ∀ {A} → (Pos → A) → Timeline A
+  fixed  : ∀ {A} → From A 0 → Timeline A
+  ending : ∀ {A} → A → Timeline A
 
-timelineAt : ∀ {A} → Timeline A → Pos → From A 0
-timelineAt (fixed m) p = m
-timelineAt (fresh f) p = at 0 z≤n (emit (f p) (close λ where
+tape : ∀ {A} → Timeline A → From A 0
+tape (fixed m)  = m
+tape (ending a) = at 0 z≤n (emit a (close λ where
   .From∞.force → done))
+
+seat : ∀ {A} → Timeline A → Pos → Pos
+seat (fixed _)  p = p
+seat (ending _) p = shutAt p
 
 ------------------------------------------------------------------------
 -- The order, a position at a time
@@ -128,6 +132,7 @@ private
   ... | false = refl
   top (sub _) = refl
   top last    = refl
+  top (shut _ _) = refl
 
   shiftᵗ : ∀ (p q : Path) → p <ᵗ q ≡ false → (p ++ [ ix 0 ]) <ᵗ (q ++ [ ix 0 ]) ≡ false
   shiftᵗ []      []      h = refl
@@ -143,6 +148,7 @@ private
   stepᵗ []      (ix (suc _) ∷ _)  h = refl
   stepᵗ []      (sub _ ∷ _)       h = refl
   stepᵗ []      (last ∷ _)        h = refl
+  stepᵗ []      (shut _ _ ∷ _)      h = refl
   stepᵗ (a ∷ p) []                ()
   stepᵗ (a ∷ p) (b ∷ q)           h with cmpLabel a b in c | cmpLabel b a in d
   ... | lt | lt with () ← trans (sym (reflˡ a)) (ltˡ a b a c d)
@@ -187,6 +193,7 @@ private
   nextᵗ []      (ix (suc _) ∷ _)    y h = refl
   nextᵗ []      (sub _ ∷ _)         y h = refl
   nextᵗ []      (last ∷ _)          y h = refl
+  nextᵗ []      (shut _ _ ∷ _)        y h = refl
   nextᵗ (a ∷ p) []                  y ()
   nextᵗ (a ∷ p) (b ∷ q)             y h with cmpLabel a b
   ... | lt = refl

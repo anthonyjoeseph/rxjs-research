@@ -32,13 +32,13 @@ open import Relation.Nullary using (yes; no)
 
 open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Events; Timeline; timelineAt; start; <ᵖ-part; ix-<)
+open import denotation.Events using (Events; Timeline; tape; seat; start; <ᵖ-part; ix-<)
 open import denotation.EmissionSet
   using (Ev; out; skip; end; pin; EmissionSet; _≺_; Dep; Truncate; Den; coldAt; hot; DenEnv; approx;
   Spin; spin; InE; at-out; at-skip; at-end; on-out; on-skip; Unpinned; module Op)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; reach-via; _~⟨_⟩_; ~-refl)
 open import denotation.Laws.Count using (Cov; AgC; trunc-ag; _≈ᶜ⟨_∣_⟩_; ≈ᶜ-refl; ≈ᶜ-mono; contract; pick)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; GoodEnv; ok-step; full)
+open import denotation.Laws.Worlds using (real-seat; _⊑_; ⊑-≼; ⊑-cmp; ⊕-cancelˡ; ⊕-assoc; ⊕-identityʳ; Real; Ok; InvAt; InvD; Hots; GoodEnv; ok-step; full)
 open import denotation.Laws.Worlds.Leaves using (ine-pin; empty-inv; of-inv; spin-inv; map-inv; scan-inv; defer-inv)
 open import denotation.Laws.ColdInv using (depth; cold-asc; cold-reach; cold-inv)
 open import denotation.Laws.TakeInv using (takeWhile-inv)
@@ -147,7 +147,7 @@ ine-unpinned {e = pin _} x = ine-pin x
 
 -- A cold stream's first `N` rows.
 coldN : ∀ {A} → ℕ → Timeline A → Den A
-coldN N c = coldAt λ p → Deep (InE (start p (timelineAt c p))) depth N
+coldN N c = coldAt λ p → Deep (InE (start (seat c p) (tape c))) depth N
 
 -- A spin's first `N` rows.
 spinIx : ∀ {A} {p y} {e : Ev A} → Spin p y e → ℕ
@@ -177,8 +177,8 @@ private
   spin-at : ∀ {A} {p k} {e : Ev A} (x : Spin p k e) j → j ≤ spinIx x → Σ Pos λ k′ → Σ (Ev A) λ e′ → Σ (Spin p k′ e′) λ z → spinIx z ≡ j
   spin-at {p = p} (spin i) j _ = p ⊕ [ ix j ] , skip , spin j , refl
 
-  module ColdB {A : Set} (c : Timeline A) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start p (timelineAt c p)) k e → InE (start p (timelineAt c p)) (k ⊕ (l ∷ ys)) e′ → ⊥) =
-    Bound {A} (InE (start p (timelineAt c p))) depth (cold-asc p (timelineAt c p) rp) flat row-at
+  module ColdB {A : Set} (c : Timeline A) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c)) k e → InE (start (seat c p) (tape c)) (k ⊕ (l ∷ ys)) e′ → ⊥) =
+    Bound {A} (InE (start (seat c p) (tape c))) depth (cold-asc (seat c p) (tape c) (real-seat c p rp)) flat row-at
 
 -- A spin's rows, counted by index.
 module SpinB {A : Set} (p : Pos) = Bound {A} (Spin p) spinIx (λ { (spin i) (spin j) lt → ix-asc p lt }) spin-flat spin-at
@@ -187,8 +187,8 @@ module SpinB {A : Set} (p : Pos) = Bound {A} (Spin p) spinIx (λ { (spin i) (spi
 coldN-ne : ∀ {A H m N} (c : Timeline A) → suc (suc m) ≤ N → coldN N c ≈ᶜ⟨ Ok H ∣ m ⟩ Op.cold c
 coldN-ne {A} {H} c mN p ok@(rp , _) = trunc-ag (ColdB.cut-ag c p rp flat mN λ x → full (ine-unpinned x))
   where
-    re = cold-reach p (timelineAt c p) rp
-    flat : ∀ {k e l ys e′} → InE (start p (timelineAt c p)) k e → InE (start p (timelineAt c p)) (k ⊕ (l ∷ ys)) e′ → ⊥
+    re = cold-reach (seat c p) (tape c) (real-seat c p rp)
+    flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c)) k e → InE (start (seat c p) (tape c)) (k ⊕ (l ∷ ys)) e′ → ⊥
     flat x x′ = InvAt.flat (cold-inv {A} {H} c p ok) (x , re x) (x′ , re x′)
 
 -- So is a spin.
@@ -196,7 +196,7 @@ spinN-ne : ∀ {A R m N} → suc (suc m) ≤ N → spinN {A} N ≈ᶜ⟨ R ∣ m
 spinN-ne {A} mN p _ = trunc-ag (SpinB.cut-ag {A} p mN λ { (spin _) → tt })
 
 coldN-inv : ∀ {A H} N (c : Timeline A) → InvD H (coldN N c)
-coldN-inv {A} {H} N c p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach p (timelineAt c p) rp (proj₁ x) }) (cold-inv {A} {H} c p ok)
+coldN-inv {A} {H} N c p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach (seat c p) (tape c) (real-seat c p rp) (proj₁ x) }) (cold-inv {A} {H} c p ok)
 
 spinN-inv : ∀ {A H} N → InvD H (spinN {A} N)
 spinN-inv {A} {H} N p ok = inv-sub sub (spin-inv {A} {H} p ok)

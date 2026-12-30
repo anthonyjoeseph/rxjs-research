@@ -8,17 +8,16 @@ module simultaneous.Layers where
 
 open import Data.List using (List; []; _∷_; concatMap; _++_; [_])
 import Data.List as L
-open import Data.List.Properties using (∷-injectiveʳ; ++-assoc)
+open import Data.List.Properties using (∷-injectiveʳ)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-concatMap⁺; ∈-++⁺ʳ; ∈-++⁺ˡ; ∈-∃++)
+open import Data.List.Membership.Propositional.Properties using (∈-concatMap⁺; ∈-++⁺ʳ; ∈-++⁺ˡ)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
 open import Data.List.Relation.Unary.Any.Properties using (++⁺ʳ)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Bool using (Bool; T; not; true; false; if_then_else_)
-open import Relation.Nullary using (¬_)
+open import Data.Bool using (true)
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
 open import Data.Unit using (tt)
@@ -28,12 +27,10 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym; subst)
 
-open import Tree using (Obs; scan; map; of; takeWhile; merge; cold; mergeᶠ)
-open import denotation.Position using (Pos; Path; root; _≟ᵖ_; _<ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-apart; <ᵖ-between; <ᵖ-part; ix-<)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; _≺_; _≼_; enter; ⟦_⟧; module Scan; Den; module Op; InE;
-  at-out; on-out; on-skip; Seen; Reach; Dep; Ended; LaneOf; module Merge; module TakeWhile;
-  MapT; map-out; map-end; map-skip; map-pin)
+open import Tree using (Obs; scan; map; of; mergeᶠ)
+open import denotation.Position using (Pos; Path; root; _<ᵖ_; ix; last; _⊕_)
+open import denotation.Events using (Timeline; ending; ofᴱ; <ᵖ-apart; <ᵖ-between; <ᵖ-part; ix-<)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; _≺_; _≼_; enter; ⟦_⟧; module Scan; Den; module Op; InE; at-out; on-out; Seen; Reach; Dep; Ended; LaneOf; module Merge; MapT; map-out; map-end; map-skip; map-pin)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (InvAt; PinBy; Hots; ⊕-assoc; ⊕-identityʳ)
@@ -41,12 +38,11 @@ open import denotation.Laws.Worlds.Leaves using (module AccF; of-end; of-end-row
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; entered-reach; entered-few; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≺-≼-≺; ≼-trans; ≼-or-≻; ≺-ext)
 open import denotation.Laws.Fold using (fold)
 open import adequacy.SubOne using (scan-reach; map-reach; lift-in)
-open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (Met; values; values-++; Ends)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (each)
+open Elaborate {C = Timeline} ending using (each)
 
 -- A closed program's emission set, subscribed at the root.
 at : ∀ {A} → Obs Timeline [] A → EmissionSet A
@@ -184,16 +180,6 @@ module ScanLayer {A B : Set} (f : B → A → B) (z : B) (d : Den A) (P : Pos) (
   in-go st (_∷_ {e = skip}  (_ , () , _) _)
   in-go st (_∷_ {e = pin _} (_ , () , _) _)
 
-scan-out : ∀ {A B} (f : B → A → B) z (s : Obs Timeline [] A) {sc} → Met (at (scan f z s)) sc
-         → Σ _ λ rx → Met (at s) rx × values sc ≡ scans f z (values rx) × (Ends sc → Ends rx)
-scan-out f z s m with ScanLayer.out-go f z (⟦ s ⟧ []) root (InvAt.func (inv-at s)) ScanLayer.none m
-... | rx , mx , eq , en , _ = rx , mx , eq , en
-
-scan-in : ∀ {A B} (f : B → A → B) z (s : Obs Timeline [] A) {rx} → Met (at s) rx
-        → Σ _ λ sc → Met (at (scan f z s)) sc × values sc ≡ scans f z (values rx) × (Ends rx → Ends sc)
-scan-in f z s m with ScanLayer.in-go f z (⟦ s ⟧ []) root (InvAt.func (inv-at s)) ScanLayer.none m
-... | sc , ms , eq , en , _ = sc , ms , eq , en
-
 ------------------------------------------------------------------------
 -- Runs
 
@@ -218,13 +204,6 @@ cursor-++ c ((q , _) ∷ xs) ys = cursor-++ (just q) xs ys
 
 cursor-snoc : ∀ {A} c (xs : List (Pos × Ev A)) {q e} → cursor c (xs ++ [ (q , e) ]) ≡ just q
 cursor-snoc c xs {q} {e} = cursor-++ c xs [ (q , e) ]
-
--- A cursor is where the run began or a row it met.
-cursor-in : ∀ {A} c (xs : List (Pos × Ev A)) {y} → cursor c xs ≡ just y → c ≡ just y ⊎ Σ (Ev A) λ e → (y , e) ∈ xs
-cursor-in c []             eq = inj₁ eq
-cursor-in c ((q , e) ∷ xs) eq with cursor-in (just q) xs eq
-... | inj₁ refl     = inj₂ (e , here refl)
-... | inj₂ (e′ , m) = inj₂ (e′ , there m)
 
 after-≺ : ∀ c {k k′} → After c k → k ≺ k′ → After c k′
 after-≺ nothing  _ _ = tt
@@ -297,14 +276,6 @@ snoc≢[] : ∀ {B : Set} (r : List B) z → r ++ [ z ] ≡ [] → ⊥
 snoc≢[] []      _ ()
 snoc≢[] (_ ∷ _) _ ()
 
-pre-∈ : ∀ {B : Set} {xs ys : List B} {x} → Prefix _≡_ xs ys → x ∈ xs → x ∈ ys
-pre-∈ (refl ∷ _) (here refl) = here refl
-pre-∈ (_ ∷ pr)   (there i)   = there (pre-∈ pr i)
-
-pre-++ : ∀ {B : Set} {xs ys zs : List B} → Prefix _≡_ xs ys → Prefix _≡_ xs (ys ++ zs)
-pre-++ []        = []
-pre-++ (eq ∷ pr) = eq ∷ pre-++ pr
-
 -- A row met before the last lies before it.
 before-last : ∀ {A} {t : EmissionSet A} {c} xs {y e k e′} → Run t c (xs ++ [ (k , e′) ]) → (y , e) ∈ xs → y ≺ k
 before-last (_ ∷ xs) (_ ∷ run) (here refl) = run-after run (++⁺ʳ xs (here refl))
@@ -315,18 +286,6 @@ snoc-view []       = inj₁ refl
 snoc-view (x ∷ xs) with snoc-view xs
 ... | inj₁ refl           = inj₂ ([] , x , refl)
 ... | inj₂ (ys , y , refl) = inj₂ (x ∷ ys , y , refl)
-
--- Where a run met stands: nowhere yet, or at a row it met.
-Last : ∀ {A} → EmissionSet A → Maybe Pos → List (Pos × Ev A) → Set
-Last t nothing  rs = Data.Unit.⊤
-Last t (just y) rs = Σ _ λ e → (y , e) ∈ rs × t y e × Visible e
-
-last-met : ∀ {A} {t : EmissionSet A} {rs} → Run t nothing rs → Last t (cursor nothing rs) rs
-last-met {t = t} {rs} run with snoc-view rs
-... | inj₁ refl = tt
-... | inj₂ (ys , (q , e) , refl) =
-  subst (λ z → Last t z (ys ++ [ (q , e) ])) (sym (cursor-snoc nothing ys))
-    (e , ∈-++⁺ʳ ys (here refl) , run-row run (∈-++⁺ʳ ys (here refl)))
 
 last-in : ∀ {A : Set} (ys : List A) {y} xs {z zs} → ys ++ [ y ] ≡ xs ++ z ∷ zs → y ∈ (z ∷ zs)
 last-in []       []       refl = here refl
@@ -684,32 +643,6 @@ module EachLayer {X Y : Set} (f : X → List Y) (d : Den X) (P : Pos) {H : Pos �
 module EachClosed {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   open EachLayer f (⟦ s ⟧ []) root (inv-at s) using (E; S; Vis; vis; vis-anc; vend-src; seenS; found)
 
-  each-out′ : ∀ {rs} → Met E rs
-            → Σ _ λ sc → Met S sc × Prefix _≡_ (values rs) (concatMap f (values sc))
-                       × (Ends rs → Ends sc × values rs ≡ concatMap f (values sc))
-  each-out′ {rs} m with snoc-view rs
-  ... | inj₁ refl = [] , [] , [] , λ ()
-  ... | inj₂ (ys , (k , e) , refl) with run-row m (∈-++⁺ʳ ys (here refl))
-  ...   | kE , vi with vis kE vi
-  ...     | q , v with vis-anc v
-  ...       | e₀ , x₀ , vi₀ with reach s (simulated s) [] (seenS x₀ vi₀) vi₀ tt
-  ...         | rs″ , mS with found (at-func (each f s)) m v rs″ mS
-  ...           | rs′ , mE , longer , eq , _ = rs″ ++ [ (q , e₀) ] , mS , pre , ends
-    where
-      sl = rs″ ++ [ (q , e₀) ]
-      rl = ys ++ [ (k , e) ]
-
-      pre : Prefix _≡_ (values rl) (concatMap f (values sl))
-      pre = subst (Prefix _≡_ (values rl)) eq (prefix-values longer)
-
-      ends : Ends rl → Ends sl × values rl ≡ concatMap f (values sl)
-      ends h = ++⁺ʳ rs″ (here ((at-func s) x₀ (vend-src (subst (Vis k q) (ends-last ys m h) v)))) , trans (cong values (prefix-end mE longer h)) eq
-
-each-out : ∀ {X Y} (f : X → List Y) (s : Obs Timeline [] X) {rs} → Met (at (each f s)) rs
-         → Σ _ λ sc → Met (at s) sc × Prefix _≡_ (values rs) (concatMap f (values sc))
-                    × (Ends rs → Ends sc × values rs ≡ concatMap f (values sc))
-each-out f s = EachClosed.each-out′ f s
-
 each-in : ∀ {X Y} (f : X → List Y) (s : Obs Timeline [] X) {sc} → Met (at s) sc
         → Σ _ λ rs → Met (at (each f s)) rs × values rs ≡ concatMap f (values sc) × (Ends sc → Ends rs)
 each-in f s = EachLayer.each-in′ f (⟦ s ⟧ []) root (inv-at s)
@@ -740,109 +673,3 @@ module MapLayer {A B : Set} (g : A → B) (s : Obs Timeline [] A) where
   ... | refl = _ ∷ [] , (seen-at s y tt , tt , aft , least-src {c} lst) ∷ [] , refl , λ _ → here refl
   out-go (((((map-skip _ , _) , _) , _) , () , _) ∷ _)
   out-go (((((map-pin _ , _) , _) , _) , () , _) ∷ _)
-
-map-back : ∀ {A B} (g : A → B) (s : Obs Timeline [] A) {rx} → Met (at (map g s)) rx
-         → Σ _ λ sc → Met (at s) sc × values rx ≡ L.map g (values sc) × (Ends rx → Ends sc)
-map-back g s = MapLayer.out-go g s
-
-------------------------------------------------------------------------
--- A takeWhile
-
--- A TAKEWHILE'S LAST VALUE FAILS: an inclusive takeWhile of a source that
--- never ends ends only at a failing value, so a run of it that ends has
--- met that value last.  Its end is the first failure's, whose kept copy
--- it has met, and past that failure nothing passes.
-module TakeLayer {X : Set} (keep : X → Bool) (s : Obs Timeline [] X) (endless : ∀ {c} → at s c end → ⊥) where
-  open TakeWhile true keep (at s) using (TakeT; Failed; pass; fail; stop; tend)
-
-  K = at (takeWhile true keep s)
-
-  -- Past a failing value's kept copy, no value is met.
-  past-fail : ∀ {q a k x} → at s q (out a) → T (not (keep a)) → ¬ Failed q → K k (out x) → (q ⊕ [ ix 0 ]) ≺ k → ⊥
-  past-fail {q} {a} xq na nf (pass {k} _ _ nk , _) lt = nk (q , a , xq , na , ≺-trans {q} {q ⊕ [ ix 0 ]} {k} (≺-ext q {ix 0} []) lt)
-  past-fail {q} {a} xq na nf (fail {q′} xq′ na′ nf′ _ , _) lt with ≼-or-≻ q′ q
-  ... | inj₂ qq′ = nf′ (q , a , xq , na , qq′)
-  ... | inj₁ q′q with ≼-split {q′} {q} q′q
-  ...   | inj₁ lt′  = nf (q′ , _ , xq′ , na′ , lt′)
-  ...   | inj₂ refl = ≺-irrefl {q ⊕ [ ix 0 ]} lt
-
-  -- A list of rows with no value has no values.
-  quiet-values : ∀ (zs : List (Pos × Ev X)) → (∀ {k x} → (k , out x) ∈ zs → ⊥) → values zs ≡ []
-  quiet-values []                 _ = refl
-  quiet-values ((k , out x) ∷ zs) h = ⊥-elim (h (here refl))
-  quiet-values ((k , skip) ∷ zs)  h = quiet-values zs (λ m → h (there m))
-  quiet-values ((k , end) ∷ zs)   h = quiet-values zs (λ m → h (there m))
-  quiet-values ((k , pin _) ∷ zs) h = quiet-values zs (λ m → h (there m))
-
-  take-last′ : ∀ {sc} → Met K sc → Ends sc → Σ (List X) λ vs → Σ X λ x → values sc ≡ vs ++ [ x ] × T (not (keep x))
-  take-last′ {sc} m en with snoc-view sc
-  ... | inj₁ refl with en
-  ...   | ()
-  take-last′ {sc} m en | inj₂ (ys , (qe , e) , refl) with ends-last ys m en
-  ... | refl with run-row m (∈-++⁺ʳ ys (here refl))
-  ...   | (tend xe _ , _) , _ = ⊥-elim (endless xe)
-  ...   | (stop {q} {a} xq na nf , (ks , rq)) , _ with ∈-∃++ inRun
-    where
-      kf = q ⊕ [ ix 0 ]
-      kfq : kf ≺ (q ⊕ [ last ])
-      kfq = to≺ kf (q ⊕ [ last ]) (<ᵖ-part q {ix 0} {last} [] [] refl)
-      rowF : K kf (out a)
-      rowF = fail xq na nf tt , ks , λ {k′} y lt _ → rq y (≺-trans {k′} {kf} {q ⊕ [ last ]} lt kfq) tt
-      inRun : (kf , out a) ∈ (ys ++ [ (q ⊕ [ last ] , end) ])
-      inRun = run-has (at-func (takeWhile true keep s)) m rowF tt tt (≺→≼ {kf} {q ⊕ [ last ]} kfq) (∈-++⁺ʳ ys (here refl))
-  ...     | as , zs , eq = values as , a ,
-    trans (cong values eq) (trans (values-++ as ((q ⊕ [ ix 0 ] , out a) ∷ zs)) (cong (λ w → values as ++ a ∷ w) (quiet-values zs past))) , na
-    where
-      kf = q ⊕ [ ix 0 ]
-      tl : Run K (just kf) zs
-      tl = subst (λ w → Run K w zs) (cursor-snoc nothing as)
-             (run-tail (as ++ [ (kf , out a) ]) (subst (Run K nothing) (trans eq (sym (++-assoc as [ (kf , out a) ] zs))) m))
-      past : ∀ {k x} → (k , out x) ∈ zs → ⊥
-      past mem = past-fail xq na nf (proj₁ (run-row tl mem)) (run-after tl mem)
-
-take-last : ∀ {X} (keep : X → Bool) (s : Obs Timeline [] X) → (∀ {c} → at s c end → ⊥) → ∀ {sc} → Met (at (takeWhile true keep s)) sc → Ends sc
-          → Σ (List X) λ vs → Σ X λ x → values sc ≡ vs ++ [ x ] × T (not (keep x))
-take-last keep s endless = TakeLayer.take-last′ keep s endless
-
-------------------------------------------------------------------------
--- Beside a lone
-
--- A PROGRAM MERGED WITH A LONE NEVER ENDS: a merge ends only once every
--- lane has, and a lone, after its value, is silent forever.
-module LoneLayer {X : Set} (s : Obs Timeline [] X) (a : X) where
-  bs : List Bool
-  bs = true ∷ false ∷ []
-
-  laneˡ : Bool → Obs Timeline [] X
-  laneˡ b = if b then s else cold (lone a)
-
-  F : Bool → Den X
-  F b = ⟦ laneˡ b ⟧ []
-
-  O = enter (Op.of bs) root
-
-  open Merge F O using (Done; oend; lend; lane; run; rend)
-
-  lone-endless : ∀ {p c} → enter (F false) p c end → ⊥
-  lone-endless (on-out (on-skip ()) , _)
-
-  q₁ : Pos
-  q₁ = root ⊕ [ ix 1 ]
-
-  x₁ : O q₁ (out false)
-  x₁ = on-out at-out , of-reach root 0 bs {q₁} {out false}
-
-  undone : ∀ {c} → Done c → ⊥
-  undone {c} ((c₀ , xo , c₀c) , lanes) with of-end root 0 bs (proj₁ xo)
-  ... | refl with lanes x₁ tt (≺-≼-≺ {q₁} {root ⊕ [ last ]} {c} tt c₀c) (λ ())
-  ...   | _ , (yL , _) , _ = lone-endless yL
-
-  endless′ : ∀ {c} → at (merge s (cold (lone a))) c end → ⊥
-  endless′ (oend _ d , _)         = undone d
-  endless′ (lend _ _ _ _ _ d , _) = undone d
-  endless′ (lane _ _ _ _ () , _)
-  endless′ (run () _ , _)
-  endless′ (rend () _ _ , _)
-
-beside-lone : ∀ {X} (s : Obs Timeline [] X) (a : X) {c} → at (merge s (cold (lone a))) c end → ⊥
-beside-lone s a = LoneLayer.endless′ s a

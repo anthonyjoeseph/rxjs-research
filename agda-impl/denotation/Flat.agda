@@ -19,7 +19,7 @@ open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 
-open import denotation.Position using (Pos; Path; Label; ix; sub; last; frame; cascade; _∙_; Cmp; lt; eq; gt; cmpℕ; lexi; isLt;
+open import denotation.Position using (Pos; Path; Label; ix; sub; last; shut; frame; cascade; _∙_; Cmp; lt; eq; gt; cmpℕ; lexi; isLt;
   isEq; cmpLabel; cmpPath; cmpPos; insideᵗ; inside; _<ᵖ_)
 
 ------------------------------------------------------------------------
@@ -29,6 +29,7 @@ data FLabel : Set where
   fix  : ℕ → FLabel
   fsub : List FLabel → FLabel
   flast : FLabel
+  fshut : ℕ → List FLabel → FLabel
 
 FPos : Set
 FPos = List FLabel
@@ -44,6 +45,13 @@ mutual
   cmpFL flast    (fix _)  = gt
   cmpFL flast    (fsub _) = gt
   cmpFL flast    flast    = eq
+  cmpFL (fix _)   (fshut _ _) = lt
+  cmpFL (fsub _)  (fshut _ _) = lt
+  cmpFL flast     (fshut _ _) = lt
+  cmpFL (fshut _ _) (fix _)   = gt
+  cmpFL (fshut _ _) (fsub _)  = gt
+  cmpFL (fshut _ _) flast     = gt
+  cmpFL (fshut m p) (fshut n q) = lexi (cmpℕ m n) (cmpFP p q)
 
   cmpFP : FPos → FPos → Cmp
   cmpFP []      []      = eq
@@ -81,6 +89,7 @@ mutual
   flatˡ (ix i)  = fix i
   flatˡ (sub q) = fsub (flat q)
   flatˡ last    = flast
+  flatˡ (shut n q) = fshut n (flat q)
 
 -- Every cascade, however deep, fires past tick 0.
 mutual
@@ -96,9 +105,10 @@ mutual
     ok-ix   : ∀ {i} → Okˡ (ix i)
     ok-sub  : ∀ {q} → Ok q → Okˡ (sub q)
     ok-last : Okˡ last
+    ok-shut : ∀ {n q} → Ok q → Okˡ (shut n q)
 
 -- A flat list led by a tick: tick 0 then any labels, or a later tick, a
--- creator, a step and any labels; every `fsub` holds one such.
+-- creator, a step and any labels; every `fsub` and `fshut` holds one such.
 mutual
   data Flat : FPos → Set where
     flat-frame   : ∀ {p} → Flatᵗ p → Flat (fix 0 ∷ p)
@@ -112,6 +122,7 @@ mutual
     flat-ix   : ∀ {i} → Flatˡ (fix i)
     flat-sub  : ∀ {q} → Flat q → Flatˡ (fsub q)
     flat-last : Flatˡ flast
+    flat-shut : ∀ {n q} → Flat q → Flatˡ (fshut n q)
 
 ------------------------------------------------------------------------
 -- The order agrees
@@ -133,6 +144,13 @@ mutual
   cmp-flatˡ ok-last    ok-ix      = refl
   cmp-flatˡ ok-last    (ok-sub _) = refl
   cmp-flatˡ ok-last    ok-last    = refl
+  cmp-flatˡ ok-ix       (ok-shut _) = refl
+  cmp-flatˡ (ok-sub _)  (ok-shut _) = refl
+  cmp-flatˡ ok-last     (ok-shut _) = refl
+  cmp-flatˡ (ok-shut _) ok-ix       = refl
+  cmp-flatˡ (ok-shut _) (ok-sub _)  = refl
+  cmp-flatˡ (ok-shut _) ok-last     = refl
+  cmp-flatˡ (ok-shut {m} x) (ok-shut {n} y) = cong (lexi (cmpℕ m n)) (cmp-flat x y)
 
   cmp-flatᵗ : ∀ {p q} → Okᵗ p → Okᵗ q → cmpFP (flatᵗ p) (flatᵗ q) ≡ cmpPath p q
   cmp-flatᵗ []       []       = refl
@@ -210,3 +228,5 @@ mutual
   flat-ontoˡ (flat-sub x) with flat-onto x
   ... | q , okq , eq′ = sub q , ok-sub okq , cong fsub eq′
   flat-ontoˡ flat-last = last , ok-last , refl
+  flat-ontoˡ (flat-shut {n} x) with flat-onto x
+  ... | q , okq , eq′ = shut n q , ok-shut okq , cong (fshut n) eq′

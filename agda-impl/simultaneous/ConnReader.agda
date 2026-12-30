@@ -9,7 +9,6 @@ open import Data.List using (_∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁)
@@ -17,13 +16,13 @@ open import Data.Sum using (inj₁; inj₂; [_,_]′)
 open import Relation.Binary.PropositionalEquality using (refl; cong; sym; subst)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; root; _≟ᵖ_; sub)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; sub; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; _≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; here)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; ext; module Elaborate)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (Rel; OkAt; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR)
@@ -38,14 +37,13 @@ open import simultaneous.ReaderStable using (module ReaderStable)
 open import simultaneous.ReaderSeat using (module ReaderSeat)
 open import simultaneous.HotReader using (module ReaderTab)
 open import simultaneous.TableSide using (tab-side)
-open import simultaneous.TableDen using (Aligned; AlignedAt; Admits; dbd)
+open import simultaneous.TableDen using (Aligned; AlignedAt; Admits)
 open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; LinkedOn; BdFair)
-open import simultaneous.TableFair using () renaming (under to lane-of)
 open import simultaneous.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
 open import simultaneous.TableFlat using (if-≡; module TabRows)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader)
-open TabRows using (endAt; endsOf; endAt-I; ends-tr; endAt-E; outAt; outAt-E)
+open Elaborate {C = Timeline} ending using (IE; elab)
+open TabRows using (endAt)
 
 module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -68,9 +66,8 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
     (λ h ((_ , x) , pl) lt → proj₁ (Cut.puts-to ad ad* al lk N (cut-to (Ψ′ Rs) ρ′ N (wcut (seat-of lk N) (here refl) h)) (watch (seat-of lk N) (here refl) h) x pl lt))
     (λ h ((_ , x) , pl) lt → [ proj₁ , ⊥-elim ]′ (Cut.puts-from ad ad* al lk N {X = ⊥} (cut-from (Ψ′ Rs) ρ′ N (wcut (seat-of lk N) (here refl) h)) (watch (seat-of lk N) (here refl) h) x pl lt))
     (λ (_ , x , un , nl) → Cut.own-seat ad ad* al lk N x un nl) (rd-bd N) (rd-bd* N)
-    (λ {b} {g} bd₁ → let (b* , g* , bd* , h) = new-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ N (lv-of lk N (here refl)) bd₁
-                     in b* , g* , HotHangs.read-bd← n′ (here refl) ρ*′ uρ*′ (dbd D*′) q* bd* , h)
-    (λ {b*} {g*} bd* → new-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ N (lv-of lk N (here refl)) (HotHangs.read-bd→ n′ (here refl) ρ*′ uρ*′ (dbd D*′) q* bd*))
+    (new-hangs→ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ N (lv-of lk N (here refl)))
+    (new-hangs← n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al₀ lk₀ N (lv-of lk N (here refl)))
 
   rd-bcorr : ∀ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
            → ∀ N ⦃ _ : OkAt Sp N ⦄ → Inter.BCorr (Own (TR (P N)) (Lateᵣ N)) (φᵣ N) (OwnPut (TR (P N)) (Putᵣ N)) (rd-bd N) (rd-bd* N)
@@ -79,7 +76,7 @@ module ReaderRec {Γ A} n (s : Obs Timeline Γ A)
   rel′ : ∀ {Sp} → Admits D′ q → Admits D*′ q* → Aligned (Ψ′ Rs) ρ′ Sp q q* → LinkedOn (Ψ′ Rs) ρ′ Sp q q* → Rel Sp P Q rd-bd rd-bd* q q*
   rel′ ad ad* al lk = record
     { φ = φᵣ ; Put = Putᵣ ; Late = Lateᵣ ; Hd = Heard (ext ρι) ρ*′ ; corr = λ N → ReaderCorr.AtCut.rd-corr n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ n′ q q* ad ad* al lk N
-    ; side = tab-side true n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side false n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
+    ; side = tab-side n′ (connected (here refl)) ρ′ uρ′ D′ q ad ; side* = tab-side n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
     ; after-φ = rd-after-φ al ; bcorr = rd-bcorr ad ad* al lk
     ; stable = (rd-stable ad ad* al lk) }
 
@@ -149,7 +146,7 @@ opaque
   conn-hot-coh : ∀ {Γ A} n (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) uρ {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) uρ*
                    (E E′ : EnvR ρ ρι ρ*) p p* a a′ a* a*′ → ConnTwo.HotCoh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′
   conn-hot-coh n s ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ Rs Rs′ hs _ _ _ _ _ _ n′ q q* ad ad′ ad* ad*′ al al′ lk lk′ N y =
-    same (if-≡ {b = endAt (X.P N) y} refl (λ _ → refl) (λ _ → cong (X.imgAt N) (φ≡ (hs N (up y)))))
+    same (if-≡ {b = endAt (X.P N) y} refl (λ _ → refl) (λ _ → cong (_⊕ [ sub q* ]) (φ≡ (hs N (up y)))))
          (λ { nl (ne , inj₁ pn)  → nl (ne , inj₁ pn)
             ; nl (ne , inj₂ lt′) → nl→ (hs N (up y)) (λ lt → nl (ne , inj₂ lt)) lt′ })
          (λ { (ne , inj₁ pn) → ne , inj₁ pn ; (ne , inj₂ l) → ne , inj₂ (lt→ (hs N (up y)) l) })

@@ -32,7 +32,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Data.Bool using (Bool; true; false; not) renaming (T to Tr)
 open import Tree using (map; defer)
-open import denotation.Position using (Pos; _∙_; ix; sub; last; instant; inside; _⊕_)
+open import denotation.Position using (Pos; _∙_; ix; sub; last; shut; instant; inside; _⊕_)
 open import denotation.Events using (ix-<; <ᵖ-part; <ᵖ-below; <ᵖ-apart)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Few; Dep; Reach; Truncate; Silent; hush; Spin;
   spin; DeferT; guard; body; _≺_; _≼_; enter; module Op)
@@ -129,6 +129,7 @@ where? s x with ≼-or-≻ (s ⊕ [ ix 0 ]) x
 ...   | yes (ix j ∷ r , refl) = inj₂ (inj₁ (j , r , sym (⊕-assoc s [ ix j ] r)))
 ...   | yes (sub q ∷ r , refl) = inj₂ (inj₂ λ i → Equivalence.from T-≡ (<ᵖ-part s [] r refl))
 ...   | yes (last ∷ r , refl) = inj₂ (inj₂ λ i → Equivalence.from T-≡ (<ᵖ-part s [] r refl))
+...   | yes (shut _ _ ∷ r , refl) = inj₂ (inj₂ λ i → Equivalence.from T-≡ (<ᵖ-part s [] r refl))
 
 -- Past a row under a spin row past the first, and under none such: past
 -- the whole spin.

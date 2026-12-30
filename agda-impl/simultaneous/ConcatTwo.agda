@@ -19,16 +19,14 @@ open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import denotation.Position using (Pos; ix; last; instant; _⊕_)
+open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; enter; out; end; at-out; on-out; at-end; _≺_; _≼_; After; Truncate; module Op; module Values; module Bounded)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-≼-≺; ≼-refl; ≺→≼; ≺-irrefl; ≼-or-≻)
 open import denotation.Laws.Worlds using (⊕-injˡ)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Laws.Cut using (ix-asc)
-open import denotation.Laws.Truth using (instant-⊕)
 open import denotation.Laws.Nth using (module Nths)
-open import simultaneous.LaneLayers using (starts-after)
-open import simultaneous.ColdIdle using (mid)
+open import simultaneous.LaneView using (starts-after)
 
 -- The first lane of a concat starts at once.
 starts₀ : ∀ {A B} {f : A → Den B} {o : EmissionSet A} {q s} → Bounded.Starts 1 f o 0 q [] s → s ≡ q ⊕ [ ix 1 ]
@@ -171,9 +169,6 @@ module Two {A B : Set} (f : A → Den B) (O : EmissionSet A) (Q : Pos) (a₀ a�
     c₀c₁ : c₀ ≺ c₁
     c₀c₁ = ≺-trans {c₀} {s₁} {c₁} (past₀ st₁) (proj₂ e₁)
 
-    Qc₁ : Q ≺ c₁
-    Qc₁ = ≺-trans {Q} {q₀} {c₁} (≺-ext Q []) q₀c₁
-
     -- Both lanes have ended by a position past both ends and the outer's.
     done : ∀ {E} → qL ≼ E → c₁ ≼ E → Done E
     done {E} le ce = (qL , obL , le) , lanes
@@ -211,11 +206,6 @@ module Two {A B : Set} (f : A → Den B) (O : EmissionSet A) (Q : Pos) (a₀ a�
     raw-end : ∀ {E} → EndAt E → JoinT E end
     raw-end (at-outer lt) = oend obL (done (≼-refl {qL}) (≺→≼ {c₁} {qL} lt))
     raw-end (at-lane le)  = lend ob₁ (1 , a₁ , nth₁) (1 , s₁ , sub₁ , e₁) (λ ()) not-queued (done le (≼-refl {c₁}))
-
-    -- The merge ends in its second lane's end's instant.
-    end-inst : ∀ {E} → EndAt E → instant E ≡ instant c₁
-    end-inst (at-lane _)   = refl
-    end-inst (at-outer lt) = trans (instant-⊕ Q [ last ]) (sym (mid Q Q c₁ qL (≼-refl {Q}) Qc₁ (≺→≼ {c₁} {qL} lt) (sym (instant-⊕ Q [ last ]))))
 
     -- THE MERGE'S END, with few rows before it when its lanes have.
     module Row (E : Pos) (ks : List Pos) (fl₀ : ∀ {y e} → After (f a₀) (q₀ ⊕ [ ix 1 ]) y e → y ≺ E → y ∈ ks)

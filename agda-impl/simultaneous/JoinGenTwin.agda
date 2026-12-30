@@ -14,7 +14,7 @@ module simultaneous.JoinGenTwin where
 open import Data.List using ([]; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
@@ -36,7 +36,6 @@ open import simultaneous.TableDen using (Admits; Aligned; tab-func)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
 open import simultaneous.PosDown using (Aside; as-ext; tw-as)
-open import simultaneous.LaneEndSched using (laneX)
 open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.MergeParts using (module MergeParts)
 open import simultaneous.TableFlat using (module Flat)
@@ -55,9 +54,8 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
                  (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J)
                  (Hd : JoinGen.GenBase.Hold n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO) (H : JoinGen.GenBase.Pairs.Hangs n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; module By; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
-    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (Clear; module Clear; module SrcClear; lput-x; SFair; lZs; clear-hand; end-nl; lp-row; lp-put; kept-row; kept-put;
-      srcZs; srcAt-ˡ; SrcPut; src-put; hand-put; obase; outer-fair; lanes-fair; Base; base; hand-twin)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
+    open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO using (Clear; module Clear; module SrcClear; SFair; clear-hand; end-nl; lp-row; lp-put; kept-row; kept-put; srcZs; srcAt-ˡ; SrcPut; src-put; hand-put; obase; outer-fair; lanes-fair; Base; base; hand-twin)
     open JoinGenRest.GenRest n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO Hd H using (Rests; module Ordered)
 
     module By (Rs : Rests) where
@@ -81,7 +79,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
       -- A lane's put row neither.
       own-lane : ∀ N {q a k e e₀ l} (xo : oM N q (out a)) → TR (Pd op N) k e → RT N xo k e₀ → RS N xo ≺ k → (¬ e₀ ≡ end → e₀ ≡ e)
                → lPut (RC N xo) k l → ¬ Own (TR (Pd op N)) (Late′ N) k → ¬ Own (TR (LaneRec.tab (RC N xo))) (RL (RC N xo)) k
-      own-lane N xo x y ly ee (_ , _ , sp) nw (e₁ , y₁ , un₁ , nl₁) = by (sp y₁) (tab-func n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) y₁)
+      own-lane N xo x y ly ee (_ , _ , _ , sp) nw (e₁ , y₁ , un₁ , nl₁) = by (sp y₁) (tab-func n (f (LaneRec.a (RC N xo))) uρ (lw env) (LaneRec.adm (RC N xo)) (rt-tab N xo y) y₁)
         where
           by : e₁ ≡ skip ⊎ (Σ Pos λ r → e₁ ≡ pin r) → _ ≡ e₁ → ⊥
           by (inj₂ (_ , refl)) _ = un₁
@@ -92,18 +90,14 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
         -- A put ahead of a lane's row, or of its end handed off.
         lane-aside : ∀ {l q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → Ahead k l k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
         lane-aside {l} xo y ly ah =
-          subst (Aside k l k′) (sym (lane-img N xo y ly)) (as-ext {k} {l} {k′} {φL (RC N xo) k′} [] [] [] (lZs (RC N xo) k′) (ah-as {k} {l} {k′} nk ah))
-
-        lane-aside′ : ∀ {l l′ x q a e₀} (xo : oM N q (out a)) → RT N xo k′ e₀ → RS N xo ≺ k′ → l ≡ l′ ⊕ [ x ] → Aside k l′ k′ (φL (RC N xo) k′) → Aside k l k′ (φ′ N k′)
-        lane-aside′ {l′ = l′} {x} xo y ly refl as =
-          subst (Aside k (l′ ⊕ [ x ]) k′) (sym (lane-img N xo y ly)) (as-ext {k} {l′} {k′} {φL (RC N xo) k′} [] (x ∷ []) [] (lZs (RC N xo) k′) as)
+          subst (Aside k l k′) (sym (lane-img N xo y ly)) (as-ext {k} {l} {k′} {φL (RC N xo) k′} [] [] [] ([]) (ah-as {k} {l} {k′} nk ah))
 
       module Hand′ (N : ℕ) ⦃ _ : OkAt Sp N ⦄ {k q a c} (xo : oM N q (out a)) (y : RT N xo c end) (h : Hand N c) where
 
         hand-aside : ∀ {l} us → Aside k l c (φL (RC N xo) c) → Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ]) (φ′ N (c ⊕ [ ix 0 ]))
         hand-aside {l} us as =
           subst (Aside k (l ⊕ˡ us) (c ⊕ [ ix 0 ])) (sym (hand-img N xo y h))
-            (as-ext {k} {l} {c} {φL (RC N xo) c} [] us (ix 0 ∷ []) (lZs (RC N xo) c ++ ix 0 ∷ []) as)
+            (as-ext {k} {l} {c} {φL (RC N xo) c} [] us (ix 0 ∷ []) (ix 0 ∷ []) as)
 
         up : ¬ k ⊑ (c ⊕ [ ix 0 ]) → ¬ k ⊑ c
         up na (zs , eq) = na (zs ++ ix 0 ∷ [] , trans (cong (_⊕ [ ix 0 ]) eq) (⊕-assoc k zs (ix 0 ∷ [])))
@@ -146,11 +140,11 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
           past : SFair N xo asRow k′ (φ′ N k′) → Aside k l k′ (φ′ N k′)
           past F = lane-ah N xo F y lp
 
-          own : ∀ {c e₁} → RT N xo c e₁ → Unpinned e₁ → ¬ RL (RC N xo) c → Aside k (proj₁ lp) c (φL (RC N xo) c)
+          own : ∀ {c e₁} → RT N xo c e₁ → Unpinned e₁ → ¬ RL (RC N xo) c → Aside k l c (φL (RC N xo) c)
           own yc un nl = RL′.put-twin (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) (own-lane N xo x y ly ee (lane-put→ xo y ly pl) nw)
-                           (proj₁ (proj₂ lp)) (rt-tab N xo yc) un nl
+                           lp (rt-tab N xo yc) un nl
 
-          seen : ∀ {q′ a′ c e₁} (xo′ : oM N q′ (out a′)) → Clear N xo (RS N xo′) (laneX (RS* N xo′)) → RT N xo′ c e₁ → Unpinned e₁ → ¬ RL (RC N xo′) c
+          seen : ∀ {q′ a′ c e₁} (xo′ : oM N q′ (out a′)) → Clear N xo (RS N xo′) (RS* N xo′) → RT N xo′ c e₁ → Unpinned e₁ → ¬ RL (RC N xo′) c
                → Ahead k l c (φL (RC N xo′) c)
           seen xo′ C yc un nl = RL′.twin (RC N xo′) N ⦃ rc-ok N xo′ ⦄ (lp-put N xo (Clear.lane C) y ly pl (kept-put N xo y ly pl)) (rt-tab N xo′ yc) un nl
 
@@ -161,7 +155,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             where
               sibling : q′ ≡ q → Aside k l k′ (φ′ N k′)
               sibling eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
-                lane-aside′ xo y₁ ly₁ (proj₂ (proj₂ (proj₂ lp))) (own y₁ (unp₀ ee′ un′) (lane-nl xo y₁ ly₁ nl′))
+                subst (Aside k l k′) (sym (lane-img N xo y₁ ly₁)) (own y₁ (unp₀ ee′ un′) (lane-nl xo y₁ ly₁ nl′))
               nephew : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
               nephew nq = [ (λ C → past (lp-row N xo′ (Clear.lane C) y′ ly′ ee′ un′ nl′ (kept-row N xo′ y′ nh′)))
                          , (λ C → lane-aside xo′ y′ ly′ (seen xo′ C y′ (unp₀ ee′ un′) (lane-nl xo′ y′ ly′ nl′))) ]′ (lanes-fair N xo xo′ nq)
@@ -169,8 +163,7 @@ module JoinGenTwin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ
             where
               sibling : q′ ≡ q → Aside k l k′ (φ′ N k′)
               sibling eq = let (y₁ , ly₁) = sameL N xo xo′ eq y′ in
-                subst (λ z → Aside k z k′ (φ′ N k′)) (sym (proj₂ (proj₂ (proj₂ lp))))
-                  (Hand′.hand-aside N xo y₁ h (proj₁ (proj₂ (proj₂ lp)) ∷ []) (own y₁ tt (end-nl N xo y₁ ly₁)))
+                Hand′.hand-aside N xo y₁ h [] (own y₁ tt (end-nl N xo y₁ ly₁))
               nephew : ¬ q′ ≡ q → Aside k l k′ (φ′ N k′)
               nephew nq = [ (λ C → past (clear-hand N xo′ C y′ ly′ h))
                          , (λ C → Hand′.hand-aside N xo′ y′ h [] (ah-as {k} {l} {c} (Hand′.up N xo′ y′ h nk) (seen xo′ C y′ tt (end-nl N xo′ y′ ly′)))) ]′ (lanes-fair N xo xo′ nq)

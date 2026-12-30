@@ -18,11 +18,11 @@ open import Level using (Level)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; ix; sub; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; pin; end; _≺_)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Horizon using (Tag)
 open import simultaneous.HorizonCorr using (module Inter; module SubX; Own; OwnPut; _∪²_)
 open import simultaneous.TableCorr using (OkAt; Rel)
@@ -31,7 +31,7 @@ open import simultaneous.TablePos using (asRow; asPut; asRoot; _⊕ˡ_)
 open import simultaneous.TableFair using (EnvCut; Fair; BdFair; Parts)
 open import simultaneous.TableDen using (Maps)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A SOURCE'S PINS SHOWN PAST THE CORE: each one label under the source's
 -- put, on an elaborated row of the source's.

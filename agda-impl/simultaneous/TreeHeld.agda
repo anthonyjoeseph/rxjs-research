@@ -12,7 +12,7 @@
 -- an unpinned row of that instant before where the boundary holds.
 module simultaneous.TreeHeld where
 
-open import Data.Bool using (Bool; true; false; T)
+open import Data.Bool using (Bool; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ)
 open import Data.Fin.Properties using (toℕ<n; toℕ-injective)
@@ -31,7 +31,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; last; inside; _⊕_; nested; fired; _▸_)
-open import denotation.Events using (Timeline; timelineAt; start; Events; From; Frame; done; quiet; at; emit; stall; close; module From∞; module Frame∞; frames; burst)
+open import denotation.Events using (Timeline; fixed; ending; start; seat; tape; Events; From; Frame; done; quiet; at; emit; stall; close; module From∞; module Frame∞; frames; burst)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; At; Superseded; InE; at-out;
   at-skip; at-end; on-out; on-skip; module TakeWhile; module Joining; module ExhaustOn;
   module Bounded; module Connecting)
@@ -41,7 +41,7 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.JoinInv using (switch-cut-up)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≼-split; ≼-trans)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Real; Hots; here; inW; step; plain-ix; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-inside; inside-⊑;
+open import denotation.Laws.Worlds using (_⊑_; InvAt; Real; real-seat; Hots; here; inW; step; plain-ix; ⊑-refl; ⊑-trans; ⊑-≼; ⊑-inside; inside-⊑;
   ⊕-injˡ; world-after; world-after⁼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact.Base using (complete)
@@ -51,8 +51,7 @@ open import simultaneous.Horizon using (Tag; free; held; hold; past-child; sub-b
   module ConnBd)
 open import simultaneous.HorizonCc using (module CcB)
 open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
-open import simultaneous.HorizonTree using (Cut; bdM; join-bd; EnvB; cold-bd; module FlatW)
-open import simultaneous.HotTag using (hot-bd; burstH; keepH)
+open import simultaneous.HorizonTree using (Cut; bd; join-bd; EnvB; cold-bd)
 open import simultaneous.Listing using (listC; UncutEnv; walkN-exact; cold-is; map-is; scan-is; take-is; spin-is)
 open import simultaneous.ListTR using (via; at-tr; tr-at)
 open import simultaneous.Placed using (module Placing)
@@ -223,17 +222,22 @@ module _ {A : Set} (p : Pos) where
   cold-begun done             x = in-frames {t = 0} 0 (p ⊕ [ last ]) done (inj₁ (inst-⊕ p [ last ])) x
   cold-begun quiet            x = in-frames {t = 0} 0 (p ⊕ [ last ]) quiet (inj₁ (inst-⊕ p [ last ])) x
 
+-- A leaf plays in its subscription's instant.
+seat-inst : ∀ {A} (c : Timeline A) {p} → instantOf (seat c p) ≡ instantOf p
+seat-inst (fixed _)  = refl
+seat-inst (ending _) = refl
+
 cold-backed : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p → Real p → ∀ {N b g} → cold-bd c p N b g → Backed (Cut n (cold c) ρ p N) (3 + N) p b (hold g b)
 cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led = led ; deep = record { spot = λ i → proj₁ (s i) ; holds = hol ; apart = ap } }
   where
     evs : Events A
-    evs = start p (timelineAt c p)
+    evs = start (seat c p) (tape c)
 
     s : ∀ (i : Fin (3 + N)) → Σ Pos λ y → Σ (Ev A) λ e → Σ (InE evs y e) λ x → depth x ≡ toℕ i
     s i = shallower xb (toℕ i) (subst (toℕ i ≤_) (sym db) (<⇒≤ (toℕ<n i)))
 
     before : ∀ {y y′ e e′} (x : InE evs y e) (x′ : InE evs y′ e′) → depth x < depth x′ → y ≺ y′
-    before = cold-asc p (timelineAt c p) rp
+    before = cold-asc (seat c p) (tape c) (real-seat c p rp)
 
     hol : ∀ i → Σ (Ev A) λ e → Cut n (cold c) ρ p N (proj₁ (s i)) e × proj₁ (s i) ≺ b × KeepR b (proj₁ (s i)) e
     hol i = let (y , e , x , d) = s i ; lt = toℕ<n i
@@ -251,8 +255,8 @@ cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led =
     ... | tri> _ _ gt = ⊥-elim (lt-apart {j} {i} gt (sym eq))
 
     led : Led (Cut n (cold c) ρ p N) p b b
-    led with cold-begun p (timelineAt c p) xb
-    ... | inj₁ ip = inj₁ ip
+    led with cold-begun (seat c p) (tape c) xb
+    ... | inj₁ ip = inj₁ (trans ip (seat-inst c))
     ... | inj₂ rt = inj₂ (inj₁ rt)
 
 ------------------------------------------------------------------------
@@ -414,20 +418,20 @@ module CcH {A B : Set} (K : Cc A B) (open Cc K) (Eo : Cuts.Ends o Bdo) (EL : ∀
 ------------------------------------------------------------------------
 -- A connect
 
-module ConnH (m : Bool) {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
+module ConnH {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) p (a : Admits D p)
   (N : ℕ) {M : ℕ}
-  (Hσ : ∀ {c g} → bdM m n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N c g
+  (Hσ : ∀ {c g} → bd n s ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N c g
       → EnvB (dbd D) N c g ⊎ Backed (Cut n s ρ (p ⊕ [ ix 1 ]) N) M (p ⊕ [ ix 1 ]) c (hold g c))
   where
 
-  open ConnO m ρ uρ D n s b p a N using (r; ρ′; u′; D′; a′; H; Bσ; Bβ; I; Ps; module Ap; bw; kw)
+  open ConnO ρ uρ D n s b p a N using (r; ρ′; u′; D′; a′; H; Bσ; Bβ; I; Ps; module Ap; bw; kw)
 
   σ = Cut n s ρ r N
   β = Cut n b ρ′ (p ⊕ [ ix 0 ]) N
 
   open Connecting p σ β using (ConnT; Alive)
 
-  Bs = tree-bounded m n s ρ uρ D r (admits-step D a)
+  Bs = tree-bounded n s ρ uρ D r (admits-step D a)
 
   -- A SOURCE'S BOUNDARY `c`, the connect holding at `h`: its rows in the
   -- burst are the connect's pins, the rest shown while the body lives.
@@ -515,27 +519,17 @@ module ConnH (m : Bool) {Γ A B} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N �
       ... | inj₁ lt   = lt
       ... | inj₂ refl = ⊥-elim (Ap.body-leads (inW (bw y)) (proj₁ (InvAt.pinned (tab-at n s uρ D (admits-step D a) N) x)) (⊑-refl q))
 
-  -- A hot's boundary: its source's own, or one in its burst, held there.
-  hot-cases : ∀ m′ {B : ℕ → Pos → Tag → Set} {c g} → hot-bd m′ r B N c g → B N c g ⊎ (Σ Tag (B N c) × T (inside r c) × g ≡ held r)
-  hot-cases false x              = inj₁ x
-  hot-cases true  (keepH x)      = inj₁ x
-  hot-cases true  (burstH x ins) = inj₂ ((_ , x) , ins , refl)
-
   module _
     (Hβ : ∀ {c g} → Bβ N c g → EnvB (dbd D′) N c g ⊎ Backed β M (p ⊕ [ ix 0 ]) c (hold g c)) where
 
-    Bb = tree-bounded m n b ρ′ u′ D′ (p ⊕ [ ix 0 ]) a′
+    Bb = tree-bounded n b ρ′ u′ D′ (p ⊕ [ ix 0 ]) a′
 
     backed : ∀ {c g} → ConnBd.CBd p (Cut n s ρ r) (Cut n b ρ′ (p ⊕ [ ix 0 ])) Bσ Bβ N c g → EnvB (dbd D) N c g ⊎ Backed ConnT M p c (hold g c)
     backed {g = g} (ConnBd.bodyB bd) with Hβ bd
     ... | inj₂ k = inj₂ (carry (λ y y′ → InvAt.flat (tab-at n b u′ D′ a′ N) y y′) (hold-≼ Bb g bd)
                           (λ y yc k → stay (Connecting.body y) yc k) (λ eq → inj₁ (trans eq (inst-⊕ p [ ix 0 ]))) k)
     ... | inj₁ (inj₂ env) = inj₁ env
-    ... | inj₁ (inj₁ sb) with hot-cases m sb
-    ...   | inj₁ bd₀ = source-ends g bd₀ (tree-ends m n b ρ′ u′ D′ (p ⊕ [ ix 0 ]) a′ bd)
-    ...   | inj₂ ((_ , bd₀) , ins , refl) with source bd₀ r (λ _ → p≼r) (inj₁ ins)
-    ...     | inj₁ env = ⊥-elim (not-env env ins)
-    ...     | inj₂ k   = inj₂ k
+    ... | inj₁ (inj₁ sb) = source-ends g sb (tree-ends n b ρ′ u′ D′ (p ⊕ [ ix 0 ]) a′ bd)
     backed (ConnBd.burstB bd ins) with source bd p (λ _ → ≼-refl {p}) (inj₁ ins)
     ... | inj₁ env = ⊥-elim (not-env env ins)
     ... | inj₂ k   = inj₂ k
@@ -586,95 +580,93 @@ module Same1 {Γ X} n (s : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u
 
 mutual
   -- EVERY BOUNDARY IS BACKED, unless it is the scope's.
-  tree-backed : (m : Bool) → ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
-              → ∀ p → Admits D p → ∀ {N b g} → bdM m n o ρ uρ (dbd D) p N b g → EnvB (dbd D) N b g ⊎ Backed (Cut n o ρ p N) (3 + N) p b (hold g b)
-  tree-backed m n (cold c) ρ uρ D p a bd = inj₂ (cold-backed n c ρ p (proj₁ (proj₁ a)) bd)
-  tree-backed m n empty    ρ uρ D p a ()
-  tree-backed m n (of xs)  ρ uρ D p a ()
-  tree-backed m n (map f s) ρ uρ D p a {N} {b} {g} bd =
+  tree-backed : ∀ {Γ A} n (o : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+              → ∀ p → Admits D p → ∀ {N b g} → bd n o ρ uρ (dbd D) p N b g → EnvB (dbd D) N b g ⊎ Backed (Cut n o ρ p N) (3 + N) p b (hold g b)
+  tree-backed n (cold c) ρ uρ D p a bd = inj₂ (cold-backed n c ρ p (proj₁ (proj₁ a)) bd)
+  tree-backed n empty    ρ uρ D p a ()
+  tree-backed n (of xs)  ρ uρ D p a ()
+  tree-backed n (map f s) ρ uρ D p a {N} {b} {g} bd =
     lift (λ {y} {e} x yb k → stay-as (ev f e) (like e) (via (sym (map-is (3 + N) n f s p)) (tr-map← f (listC (3 + N) n s (ρ N) p) x)) yb k)
-      (tree-backed m n s ρ uρ D p a bd)
+      (tree-backed n s ρ uρ D p a bd)
     where
-      open Same1 n s uρ D p a N (tree-bounded m n s ρ uρ D p a) bd
+      open Same1 n s uρ D p a N (tree-bounded n s ρ uρ D p a) bd
       like : ∀ e → ev (λ _ → tt) (ev f e) ≡ ev (λ _ → tt) e
       like (out _) = refl
       like skip    = refl
       like end     = refl
       like (pin _) = refl
-  tree-backed m n (scan f z s) ρ uρ D p a {N} {b} {g} bd =
+  tree-backed n (scan f z s) ρ uρ D p a {N} {b} {g} bd =
     lift (λ x yb k → let (e′ , sc , eq) = row-to f z (listC (3 + N) n s (ρ N) p) x in
         stay-as e′ eq (via (sym (scan-is (3 + N) n f z s p)) (tr-scan← f z (listC (3 + N) n s (ρ N) p) sc)) yb k)
-      (tree-backed m n s ρ uρ D p a bd)
-    where open Same1 n s uρ D p a N (tree-bounded m n s ρ uρ D p a) bd
-  tree-backed m n (takeWhile i q s) ρ uρ D p a {N} {b} {g} (bd , kp) =
+      (tree-backed n s ρ uρ D p a bd)
+    where open Same1 n s uρ D p a N (tree-bounded n s ρ uρ D p a) bd
+  tree-backed n (takeWhile i q s) ρ uρ D p a {N} {b} {g} (bb , kp) =
     lift (λ x yb k → via-moved (λ tk → via (sym (take-is (3 + N) n i q s p)) (tr-take← i q (listC (3 + N) n s (ρ N) p) tk))
-        (TakeH.move i q (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a) (λ {M} x → pin-ok (3 + M) n s (uρ M) p x) (bd , kp) x yb k))
-      (tree-backed m n s ρ uρ D p a bd)
-    where open Same1 n s uρ D p a N (tree-bounded m n s ρ uρ D p a) bd
-  tree-backed false n (flatMap op f s) ρ uρ D p a bd                   = join-backed false n op f s ρ uρ D p a bd
-  tree-backed true  n (flatMap op f s) ρ uρ D p a (FlatW.ownB bd)      = join-backed true n op f s ρ uρ D p a bd
-  tree-backed true  n (flatMap op f s) ρ uρ D p a (FlatW.watchB env _) = inj₁ env
-  tree-backed m n (connect s b) ρ uρ D p a {N} bd =
+        (TakeH.move i q (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a) (λ {M} x → pin-ok (3 + M) n s (uρ M) p x) (bb , kp) x yb k))
+      (tree-backed n s ρ uρ D p a bb)
+    where open Same1 n s uρ D p a N (tree-bounded n s ρ uρ D p a) bb
+  tree-backed n (flatMap op f s) ρ uρ D p a bd = join-backed n op f s ρ uρ D p a bd
+  tree-backed n (connect s b) ρ uρ D p a {N} bd =
     over (conn-tr← n s b uρ p)
-      (ConnH.backed m ρ uρ D n s b p a N (λ {c} {g} → tree-backed m n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {N} {c} {g})
-        (λ {c} {g} → tree-backed m n b (C.ρ′) (C.u′) (C.D′) (p ⊕ [ ix 0 ]) (C.a′) {N} {c} {g}) bd)
-    where module C = ConnO m ρ uρ D n s b p a N
-  tree-backed m n (connected i) ρ uρ D p a bd = inj₁ (env-in (dbd D) i bd)
-  tree-backed m zero (defer l) ρ uρ D p a {N} (refl , refl) =
+      (ConnH.backed ρ uρ D n s b p a N (λ {c} {g} → tree-backed n s ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {N} {c} {g})
+        (λ {c} {g} → tree-backed n b (C.ρ′) (C.u′) (C.D′) (p ⊕ [ ix 0 ]) (C.a′) {N} {c} {g}) bd)
+    where module C = ConnO ρ uρ D n s b p a N
+  tree-backed n (connected i) ρ uρ D p a bd = inj₁ (env-in (dbd D) i bd)
+  tree-backed zero (defer l) ρ uρ D p a {N} (refl , refl) =
     over {t = TR (S (3 + N) p)} (λ x → at-tr (spin-is (3 + N) l p) (tr-at refl x)) (inj₂ (spin-backed p))
-  tree-backed m (suc n) (defer l) ρ uρ D p a {N} {b} {g} bd with tree-backed m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
+  tree-backed (suc n) (defer l) ρ uρ D p a {N} {b} {g} bd with tree-backed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
   ... | inj₁ env = inj₁ env
   ... | inj₂ k   = inj₂ (carry (λ x x′ → InvAt.flat (tab-at n (Later.force l) uρ D (admits-step D a) N) x x′)
-      (hold-≼ (tree-bounded m n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) g bd)
+      (hold-≼ (tree-bounded n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) g bd)
       (λ x yb k → stay (defer-tr← n l uρ p (inj₂ x)) yb k) (λ eq → inj₁ (trans eq (inst-⊕ p [ ix 1 ]))) k)
 
   -- A flatMap's own, by its join.
-  join-backed : (m : Bool) → ∀ {Γ A B} n op (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
+  join-backed : ∀ {Γ A B} n op (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ)
               → ∀ p → Admits D p → ∀ {N b g}
-              → join-bd op p (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q) N b g
+              → join-bd op p (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q) N b g
               → EnvB (dbd D) N b g ⊎ Backed (Cut n (flatMap op f s) ρ p N) (3 + N) p b (hold g b)
-  join-backed m n (mergeᶠ nothing) f s ρ uρ D p a {N} bd = over (merge-tr← n f s uρ p)
-    (JoinH.backed (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-      (λ {M} {b} {g} {e} → tree-ends m n s ρ uρ D p a {M} {b} {g} {e})
-      (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-      (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
+  join-backed n (mergeᶠ nothing) f s ρ uρ D p a {N} bb = over (merge-tr← n f s uρ p)
+    (JoinH.backed (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a)
+      (λ {M} {b} {g} {e} → tree-ends n s ρ uρ D p a {M} {b} {g} {e})
+      (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q)
+      (λ {M} {q} {v} x → tree-bounded n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
       (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ _ _ → ⊤) (λ _ _ _ → ⊥) (λ ())
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)
-      (λ {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-      (λ {b} {g} → tree-backed m n s ρ uρ D p a {N} {b} {g})
-      (λ {q} {v} x {b} {g} → tree-backed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bd)
-  join-backed m n switchᶠ f s ρ uρ D p a {N} bd = over (sw-tr← n f s uρ p)
-    (JoinH.backed (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-      (λ {M} {b} {g} {e} → tree-ends m n s ρ uρ D p a {M} {b} {g} {e})
-      (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-      (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
+      (λ {q} {v} x {M} {b} {g} → tree-placed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+      (λ {b} {g} → tree-backed n s ρ uρ D p a {N} {b} {g})
+      (λ {q} {v} x {b} {g} → tree-backed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bb)
+  join-backed n switchᶠ f s ρ uρ D p a {N} bb = over (sw-tr← n f s uρ p)
+    (JoinH.backed (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a)
+      (λ {M} {b} {g} {e} → tree-ends n s ρ uρ D p a {M} {b} {g} {e})
+      (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q)
+      (λ {M} {q} {v} x → tree-bounded n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
       (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ _ _ → ⊤) (λ M → Superseded (Cut n s ρ p M)) (λ {M} {q} {k} {y} → switch-cut-up (Cut n s ρ p M) {q} {k} {y})
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)
-      (λ {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-      (λ {b} {g} → tree-backed m n s ρ uρ D p a {N} {b} {g})
-      (λ {q} {v} x {b} {g} → tree-backed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bd)
-  join-backed m n exhaustᶠ f s ρ uρ D p a {N} bd = over (ex-tr← n f s uρ p)
-    (JoinH.backed (Cut n s ρ p) (bdM m n s ρ uρ (dbd D) p) (tree-bounded m n s ρ uρ D p a)
-      (λ {M} {b} {g} {e} → tree-ends m n s ρ uρ D p a {M} {b} {g} {e})
-      (λ v q → Cut n (f v) ρ q) (λ v q → bdM m n (f v) ρ uρ (dbd D) q)
-      (λ {M} {q} {v} x → tree-bounded m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
-      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
+      (λ {q} {v} x {M} {b} {g} → tree-placed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+      (λ {b} {g} → tree-backed n s ρ uρ D p a {N} {b} {g})
+      (λ {q} {v} x {b} {g} → tree-backed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bb)
+  join-backed n exhaustᶠ f s ρ uρ D p a {N} bb = over (ex-tr← n f s uρ p)
+    (JoinH.backed (Cut n s ρ p) (bd n s ρ uρ (dbd D) p) (tree-bounded n s ρ uρ D p a)
+      (λ {M} {b} {g} {e} → tree-ends n s ρ uρ D p a {M} {b} {g} {e})
+      (λ v q → Cut n (f v) ρ q) (λ v q → bd n (f v) ρ uρ (dbd D) q)
+      (λ {M} {q} {v} x → tree-bounded n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x))
+      (λ {M} {q} {v} x {M′} {b} {g} {e} → tree-ends n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M′} {b} {g} {e})
       (λ {M} {q} {v} x l → pin-ok (3 + M) n (f v) (uρ M) (q ⊕ [ ix 1 ]) l)
       (λ M → ExhaustOn.Run (At (λ v q → Cut n (f v) ρ q M)) (Cut n s ρ p M)) (λ _ _ _ → ⊥) (λ ())
       (λ M → Hots (den D M)) (EnvB (dbd D)) p N (tab-at n s uρ D a N)
       (λ {q} {v} x → tab-at n (f v) uρ D (admits-row n s uρ D a x) N)
-      (λ {q} {v} x {M} {b} {g} → tree-placed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
-      (λ {b} {g} → tree-backed m n s ρ uρ D p a {N} {b} {g})
-      (λ {q} {v} x {b} {g} → tree-backed m n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bd)
-  join-backed m n (mergeᶠ (just k)) f s ρ uρ D p a {N} bd = over (cc-tr← n f s uρ p k)
-    (CcH.backed (cc-tree m n k f s ρ uρ D p a)
-      (λ {M} {b} {g} {e} → tree-ends m n s ρ uρ D p a {M} {b} {g} {e})
-      (λ {v} {q} ad {M} {b} {g} {e} → tree-ends m n (f v) ρ uρ D q ad {M} {b} {g} {e})
-      N (λ {b} {g} → tree-backed m n s ρ uρ D p a {N} {b} {g})
-      (λ {v} {q} ad {b} {g} → tree-backed m n (f v) ρ uρ D q ad {N} {b} {g}) bd)
+      (λ {q} {v} x {M} {b} {g} → tree-placed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {M} {b} {g})
+      (λ {b} {g} → tree-backed n s ρ uρ D p a {N} {b} {g})
+      (λ {q} {v} x {b} {g} → tree-backed n (f v) ρ uρ D (q ⊕ [ ix 1 ]) (admits-row n s uρ D a x) {N} {b} {g}) bb)
+  join-backed n (mergeᶠ (just k)) f s ρ uρ D p a {N} bb = over (cc-tr← n f s uρ p k)
+    (CcH.backed (cc-tree n k f s ρ uρ D p a)
+      (λ {M} {b} {g} {e} → tree-ends n s ρ uρ D p a {M} {b} {g} {e})
+      (λ {v} {q} ad {M} {b} {g} {e} → tree-ends n (f v) ρ uρ D q ad {M} {b} {g} {e})
+      N (λ {b} {g} → tree-backed n s ρ uρ D p a {N} {b} {g})
+      (λ {v} {q} ad {b} {g} → tree-backed n (f v) ρ uρ D q ad {N} {b} {g}) bb)

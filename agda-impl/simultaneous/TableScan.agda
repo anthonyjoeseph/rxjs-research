@@ -23,8 +23,8 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _≟ᵖ_; _<ᵖ_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; module Scan; module Values)
 open import denotation.Laws.Fold using (Latest)
 open import denotation.Laws.Modulus using (few-ind; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-antisym; ≼-or-≻; ≼-split; ≼-≺-≺)
@@ -32,11 +32,11 @@ open import denotation.Laws.Worlds.Leaves using (module AccF)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; scanRows)
 open import quickcheck.Tabled.Exact.Scan using (module ScanX)
-open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.InstEmit using (valuesOf; value; begin)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; keys; in-keys; stable-over)
+open import simultaneous.TableCorr using (Muted; Side; Corr; Rel; module Rel; OkAt; keys; in-keys; stable-over)
 open import simultaneous.TableKit using (TR; M; ev; ends; m-back; m-val; m-ee)
 open import simultaneous.TableMap using (Mapped; tr-map→; tr-map←; tr-pin←)
 open import simultaneous.TableTake using (ex-just)
@@ -48,7 +48,7 @@ open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import denotation.Laws using (scan-ag)
 open import simultaneous.HorizonCorr using (module Sub)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; scanIE; marked)
+open Elaborate {C = Timeline} ending using (IE; scanIE)
 open import simultaneous.InstEmit using (begin)
 open Scan using (Acc; acc₀; acc; ScanT; sval; sstep; spin; send)
 
@@ -172,13 +172,13 @@ module _ {X B : Set} (f : B → X → B) (z : B) where
 private
   sv : ∀ {A B : Set} (f : B → A → B) (w₀ : B × IE B) (x₀ : IE A) {a} → valuesOf x₀ ≡ a ∷ []
      → valuesOf (proj₂ (scanIE f w₀ x₀)) ≡ proj₁ (scanIE f w₀ x₀) ∷ []
-  sv f w₀ (instEmit (value a) n) refl = refl
-  sv f w₀ (instEmit (mark m) n) ()
+  sv f w₀ (value a) refl = refl
+  sv f w₀ begin ()
 
   uv : ∀ {A B : Set} (f : B → A → B) (w₀ : B × IE B) (x₀ : IE A) {c} → valuesOf (proj₂ (scanIE f w₀ x₀)) ≡ c ∷ []
      → Σ A λ a → valuesOf x₀ ≡ a ∷ []
-  uv f w₀ (instEmit (value a) n) _ = a , refl
-  uv f w₀ (instEmit (mark m) n) ()
+  uv f w₀ (value a) _ = a , refl
+  uv f w₀ begin ()
 
 ------------------------------------------------------------------------
 -- The record, scanned
@@ -190,7 +190,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
   module R = Rel R
 
   z* : B × IE B
-  z* = z , marked begin
+  z* = z , begin
 
   S* : ℕ → Maybe (Tb.Listed (B × IE B))
   S* N = Scanned (scanIE f) z* (Q N)
@@ -263,7 +263,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     mono-out x x′ = C.mono x x′ tt tt (nl-out x) (nl-out x′)
 
     -- An image is not a mark.
-    mark-img : ∀ {y m n k′ a′} → u y (out (instEmit (mark m) n)) → t k′ (out a′) → φ k′ ≡ y → ⊥
+    mark-img : ∀ {y k′ a′} → u y (out begin) → t k′ (out a′) → φ k′ ≡ y → ⊥
     mark-img xm x′ refl with img-out x′
     ... | x₁ , y₁ , rd with fu* y₁ xm
     ...   | refl with rd
@@ -292,20 +292,20 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     Says y w = ∀ {c} → valuesOf (proj₂ w) ≡ c ∷ [] → c ≡ proj₁ w × Σ Pos λ k → y ≡ φ k × Acc f z t k (proj₁ w)
 
     -- A shown elaborated value read back to its plain value.
-    shown-val : ∀ {y a n} → u y (out (instEmit (value a) n)) → Σ Pos λ k → y ≡ φ k × t k (out a)
+    shown-val : ∀ {y a} → u y (out (value a)) → Σ Pos λ k → y ≡ φ k × t k (out a)
     shown-val xu with C.shown← xu (_ , refl)
     ... | k , e , eq , x , un , _ , mt with m-back un mt (_ , refl)
     ...   | a′ , refl , refl = k , eq , x
 
     acc*→ : ∀ {y w} → Acc (scanIE f) z* u y w → Before y (proj₁ w) × Says y w
-    acc*→ (acc₀ {a = instEmit (value a) n} xu mn) with shown-val xu
+    acc*→ (acc₀ {a = value a} xu mn) with shown-val xu
     ... | k , refl , x = inj₁ (k , pac , ≼-refl {φ k} , λ x′ le → φ-le x x′ le) , λ { refl → refl , k , refl , pac }
       where
         pac : Acc f z t k (f z a)
         pac = acc₀ x λ x′ k′k → mn (proj₁ (proj₂ (img-out x′))) (mono-out x′ x k′k)
-    acc*→ {y} (acc₀ {a = instEmit (mark m) n} xu mn) =
+    acc*→ {y} (acc₀ {a = begin} xu mn) =
       inj₂ (refl , λ {k′} x′ le → mark-img xu x′ (≼-antisym {φ k′} {y} le (mn (proj₁ (proj₂ (img-out x′)))))) , λ ()
-    acc*→ (acc {q = y₀} {b = w₀} {a′ = instEmit (value a) n} ac xu lt nx) with shown-val xu
+    acc*→ (acc {q = y₀} {b = w₀} {a′ = value a} ac xu lt nx) with shown-val xu
     ... | k , refl , x = inj₁ (k , pac , ≼-refl {φ k} , λ x′ le → φ-le x x′ le) , λ { refl → refl , k , refl , pac }
       where
         pac : Acc f z t k (f (proj₁ w₀) a)
@@ -315,7 +315,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
             λ x′ k₀k′ k′k → lat x′ (below-prev {y₀} {φ k} nx x′ (mono-out x′ x k′k)) k₀k′
         ... | inj₂ (eq , none) =
           subst (λ b → Acc f z t k (f b a)) (sym eq) (acc₀ x λ x′ k′k → none x′ (below-prev {y₀} {φ k} nx x′ (mono-out x′ x k′k)))
-    acc*→ {y} (acc {q = y₀} {b = w₀} {a′ = instEmit (mark m) n} ac xu lt nx) = before (proj₁ (acc*→ ac)) , λ ()
+    acc*→ {y} (acc {q = y₀} {b = w₀} {a′ = begin} ac xu lt nx) = before (proj₁ (acc*→ ac)) , λ ()
       where
         shift : ∀ {k′ a′} → t k′ (out a′) → φ k′ ≼ y → φ k′ ≼ y₀
         shift {k′} x′ le y₀k′ = mark-img xu x′ (≼-antisym {φ k′} {y} le (nx (proj₁ (proj₂ (img-out x′))) y₀k′))
@@ -455,6 +455,12 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
     put-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
     ... | sstep xs = let (_ , x₀ , u₀) = back-row x′ un′ in C.put-before xs pl x₀ u₀ nl′ lt
 
+    put-mute′ : ∀ {k l} → TR (P′ N) k skip → R.Put N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+    put-mute′ x pl with tr-scan→ f z (P N) x
+    ... | sstep xs with C.put-mute xs pl
+    ...   | _ , y , inj₁ refl       = skip , q′← (sstep y) , inj₁ refl
+    ...   | _ , y , inj₂ (r , refl) = pin r , q′← (spin y) , inj₂ (r , refl)
+
     pin-before′ : ∀ {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ φ k′
     pin-before′ x pl x′ un′ nl′ lt with tr-scan→ f z (P N) x
     ... | spin xp = let (_ , x₀ , u₀) = back-row x′ un′ in C.pin-before xp pl x₀ u₀ nl′ lt
@@ -486,7 +492,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
     corr′ : Corr s s* φ (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
     corr′ = record
-      { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
+      { row→ = row→′ ; late-put = late-put′ ; pin→ = pin→′ ; put-before = put-before′ ; put-mute = put-mute′ ; pin-before = pin-before′ ; shown← = shown←′ ; place = place′
       ; mono = λ x x′ un un′ nl nl′ lt → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.mono x₀ x₁ u₀ u₁ nl nl′ lt
       ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row x un ; (_ , x₁ , u₁) = back-row x′ un′ in C.inst x₀ x₁ u₀ u₁ nl nl′
       ; home = λ x un nl → let (_ , x₀ , u₀) = back-row x un in C.home x₀ u₀ nl }
@@ -514,7 +520,7 @@ module ScanTab {A B : Set} (f : B → A → B) (z : B)
 
 scan-tab : ∀ {A B} (f : B → A → B) (z : B) {P Q H H* s s* Sp} → Rel Sp P Q H H* s s* → (∀ N → Whole (P N)) → (∀ N → Whole (Q N))
          → Side (λ N → bind (P N) λ l → just (scanRows f z l)) H s
-         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H* s*
+         → Side (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (Tb.mapRows proj₂ l)) H* s*
          → Rel Sp (λ N → bind (P N) λ l → just (scanRows f z l))
-               (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , marked begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
+               (λ N → bind (bind (Q N) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (Tb.mapRows proj₂ l)) H H* s s*
 scan-tab f z R uP uQ = ScanTab.rel′ f z R uP uQ

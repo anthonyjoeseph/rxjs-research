@@ -34,12 +34,13 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺-trans; �
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; inside-⊑; ⊕-identityʳ; world-after; PinBy)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; ine-pin)
-open import simultaneous.LaneHelp using (tick-≺)
+open import composite.Ticks using (tick-≺)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
 open import simultaneous.TablePos using (under-past)
 open import composite.Chain using (module Chain)
-open import composite.Flatten using (live-at; here-or-later)
+open import composite.Flatten using (live-at)
+open import composite.Under using (here-or-later)
 open import composite.Merged using (few-part; few-visible; val-end)
 open import composite.Now using (now-of; module Now)
 open import composite.Onto using (lane-row)
@@ -73,7 +74,7 @@ module Lanes {A B : Set} (f : A → SObs [] B) (xs : List A) where
   apart     x x′ lt (_ ∷ _ , refl) = InvAt.flat io x x′
 
   same-burst : ∀ {i q s₁ a k e} → Sub i q s₁ a → Past (F a) s₁ k e → tick k ≡ tick s₁ → s₁ ⊑ k
-  same-burst {s₁ = s₁} {k = k} sb (y , _) eq = go (here-or-later (InvAt.world (LI sb) y))
+  same-burst {s₁ = s₁} {a = a} {k = k} sb (y , _) eq = go (here-or-later (f a) y)
     where
       go : s₁ ⊑ k ⊎ tick s₁ < tick k → s₁ ⊑ k
       go (inj₁ u)  = u

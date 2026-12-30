@@ -4,7 +4,7 @@
 module simultaneous.TableSwitch where
 
 open import Data.Bool using (T)
-open import Data.List using ([_]; _∷_)
+open import Data.List using ([_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there) renaming (map to any-map)
@@ -15,24 +15,22 @@ open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (⊤; tt)
 open import Function using (_⇔_; Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym)
 open import Relation.Nullary using (Dec; yes)
 
 open import Tree using (Obs; switchᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; inside; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; ix; inside; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (pin; _≼_; _≺_; out; Superseded; Unpinned)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
-open import adequacy.SubOne using (below-or-under)
+open import denotation.Laws.Worlds using (⊑-refl)
 open import simultaneous.PosDown using (as-ah)
 open import simultaneous.HorizonJoin using (module JoinJ)
 open import simultaneous.CutParts using (sw-tr→; sw-tr←)
-open import simultaneous.LaneEndSched using (laneX)
-open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split)
+open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≼-split; ≺→≼)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.Readings using (instantOf)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.MergeCorr using (dec; done-dec; sup?)
 open import simultaneous.InsideInst using (sw-inst-in; left-inst)
@@ -53,7 +51,7 @@ open import simultaneous.JoinSettle using (module JoinSettle)
 open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each)
 
 module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -86,8 +84,8 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
                      (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
 
     sw-done*? : ∀ N c → Dec (SJ*.J.Done N c)
-    sw-done*? N c = done-dec (λ _ → ⊤) (λ q → SOff* N q c) (λ _ → yes tt) (λ q → sup? (listC (3 + N) n eachS (ρ*c N) c₁) q c)
-                      (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    sw-done*? N c = done-dec (λ _ → ⊤) (λ q → SOff* N q c) (λ _ → yes tt) (λ q → sup? (listC (3 + N) n eachS (ρ*h N) c₁) q c)
+                      (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q) c
 
     module PO = MergeSeats.PartsOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
@@ -134,24 +132,18 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- the row (`val-ahead`).
     sw-put-on : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k e l} (xo : B.oM N q (out a)) → B.LM a (q ⊕ [ ix 1 ]) N k e → (q ⊕ [ ix 1 ]) ≺ k
               → ¬ SOff N q k → B.lPut (B.RC N xo) k l → ¬ SOff* N (B.val* N q) l
-    sw-put-on N {q} {k = k} {l = l} xo y _ nc ((l′ , P′ , _ , fm , _) , _) (_ , _ , x* , l₁ , l₂) = sb (B.mg-val← N x*) l₁ l₂
+    sw-put-on N {q} {k = k} {l = l} xo y _ nc (P′ , _) (_ , _ , x* , l₁ , l₂) = sb (B.mg-val← N x*) l₁ l₂
       where
-        sa′ : ∀ {z x} → ¬ l′ ⊑ z → z ≺ (l′ ⊕ [ x ]) → z ≼ l′
-        sa′ {z} {x} nu h = [ (λ le → le) , (λ { (l″ , ls , eq) → ⊥-elim (nu (l″ ∷ ls , eq)) }) ]′ (below-or-under z l′ x h)
-
-        su : ∀ {z} → ¬ l′ ⊑ z → z ≺ l → z ≼ l′
-        su {z} nu lt = [ (λ e → sa′ nu (subst (z ≺_) e lt)) , (λ e → sa′ nu (subst (z ≺_) e lt)) ]′ fm
-
         sb : ∀ {q*} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × q* ≡ B.val* N q′) → B.val* N q ≺ q* → q* ≺ l → ⊥
         sb (q′ , a′ , x′ , refl) m₁ m₂ = nc (q′ , a′ , x′ , sql , sqk)
           where
             sql = Equivalence.from (PO.val≺ N xo x′) m₁
             sne : ¬ q′ ≡ q
             sne refl = ≺-irrefl {q} sql
-            sah : Ahead k l′ q′ (B.val* N q′)
+            sah : Ahead k l q′ (B.val* N q′)
             sah = as-ah (PO.val-ahead N xo y P′ x′ sne)
             snk : ¬ k ≺ q′
-            snk kq = su (proj₁ (proj₂ sah)) m₂ (Equivalence.to (proj₁ sah) kq)
+            snk kq = ≺→≼ {B.val* N q′} {l} m₂ (Equivalence.to (proj₁ sah) kq)
             sqk : q′ ≺ k
             sqk = [ (λ lt → lt) , (λ { refl → ⊥-elim (proj₂ (proj₂ (proj₂ sah)) (⊑-refl q′)) }) ]′ (≼-split {q′} {k} snk)
 
@@ -167,7 +159,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     sw-left-on* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q* a* m r} → B.oM* N q* (out a*) → B.LnM* N q* a* m (pin r) → T (inside r m) → ¬ SOff* N q* r
                 → ¬ SOff* N q* m ⊎ (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × instantOf (B.val* N q′) ≡ instantOf m)
-    sw-left-on* N {q*} {m = m} {r} _ _ ins nr = dec (sup? (listC (3 + N) n eachS (ρ*c N) c₁) q* m) sl* inj₁
+    sw-left-on* N {q*} {m = m} {r} _ _ ins nr = dec (sup? (listC (3 + N) n eachS (ρ*h N) c₁) q* m) sl* inj₁
       where
         sv : ∀ {v} → (Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × v ≡ B.val* N q′) → instantOf v ≡ instantOf m
            → Σ Pos λ q′ → Σ A λ a′ → B.oM N q′ (out a′) × instantOf (B.val* N q′) ≡ instantOf m
@@ -181,7 +173,7 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
     -- bounds it: imaged before the elaborated connect, it lies before the
     -- connect, where the lane is uncut.
     sw-left-pin* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a r p′} (xo : B.oM N q (out a)) → ¬ SOff N q r
-                 → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (B.RC N xo)) (laneX (LaneRec.stE (B.RC N xo))) asRow u u* → u* ≺ p′ → u ≺ r)
+                 → (∀ {u u*} → Fair (maps env) ρ N (LaneRec.st (B.RC N xo)) (LaneRec.stE (B.RC N xo)) asRow u u* → u* ≺ p′ → u ≺ r)
                  → ¬ SOff* N (B.val* N q) p′
     sw-left-pin* N {q} {a} {r} {p′} xo nr fc (v , _ , x* , l₁ , l₂) = sv (B.mg-val← N x*) l₁ l₂
       where
@@ -210,8 +202,8 @@ module Switching {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       { op = switchᶠ ; Runs = λ _ _ → ⊤ ; Off = SOff ; Runs* = λ _ _ → ⊤ ; Off* = SOff*
       ; tr→ = λ {N} x → sw-tr→ n f s uρ p {N} x
       ; tr← = λ {N} j → sw-tr← n f s uρ p {N} j
-      ; tr*→ = λ {N} y → sw-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-      ; tr*← = λ {N} j → sw-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+      ; tr*→ = λ {N} y → sw-tr→ n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} y
+      ; tr*← = λ {N} j → sw-tr← n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} j
       ; done? = sw-done? ; done*? = sw-done*? ; runs→ = λ _ _ _ → tt ; runs← = λ _ _ _ → tt
       ; off-up = λ { _ {_} {k} {k′} (q′ , a′ , x , l₁ , l₂) le → q′ , a′ , x , l₁ , ≺-≼-≺ {q′} {k} {k′} l₂ le }
       ; left-on = sw-left-on ; left-on* = sw-left-on* ; left-pin* = λ N xo _ _ _ _ nr fc → sw-left-pin* N xo nr fc

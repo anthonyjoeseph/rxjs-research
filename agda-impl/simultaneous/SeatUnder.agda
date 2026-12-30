@@ -6,40 +6,38 @@
 -- lane sees.  Read off the seating's plain half and its lanes' records.
 module simultaneous.SeatUnder where
 
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst₂)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; _≺_; out; end)
 open import denotation.Laws.Worlds using (⊑-≼; module InvAt; world-after)
 open import denotation.Laws.Modulus using (ticks; ≺-≼-≺)
 open import denotation.Laws.Truth.Connect.Cuts using (sib-row)
 open import denotation.Laws.JoinInv using (ix01)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Rel; nl-ev)
 open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (asRow; asPut; Mode; ord-down; Ren; _⊕ˡ_; ⊕ˡ-++; ⊑-⊕ˡ; Twin; twin-ext; ord-ext)
+open import simultaneous.TablePos using (asRow; asPut; Mode; ord-down; Ren; _⊕ˡ_; ⊑-⊕ˡ; twin-ext; ord-ext)
 open import simultaneous.TableDen using (Admits; Aligned; tab-at)
-open import simultaneous.TableFair using (Good; good; there′; LinkedOn; lv-of; Parts; Fair; fair-to; fair-ext; Sees; beyond)
+open import simultaneous.TableFair using (Good; good; there′; LinkedOn; Parts; Fair; fair-to; fair-ext; Sees; beyond)
 open import simultaneous.SibFair using (sib-twin)
 open import simultaneous.OwnSib using (own-sib)
 open import simultaneous.TableEnv using (EnvR; lw; lw*; maps; Out; RestAt)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 open import simultaneous.MergeHeld using (module MergeHeld)
-open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; module MergeCorr)
 
 module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
@@ -53,7 +51,7 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
     module Over (Ps : PlainSeating) where
       open PlainSeating Ps
-      open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lφ-ˡ; lzs-sub)
+
 
       -- A value's lane.
       RC : ∀ N {q a} → oM N q (out a) → LaneRec N
@@ -71,7 +69,7 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- A pair fair to a value's lane.
       SFair : ∀ N {q a} → oM N q (out a) → Mode → Pos → Pos → Set₁
-      SFair N xo = Fair (maps env) ρ N (RS N xo) (laneX (RS* N xo))
+      SFair N xo = Fair (maps env) ρ N (RS N xo) (RS* N xo)
 
       -- A lane's rows and puts fair to a pair, those kept, as its own record
       -- holds them.
@@ -114,7 +112,7 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
           hand : Hand N c
           sub≡ : RS N xo ≡ c ⊕ [ ix 1 ]
           ls*  : List Label
-          img≡ : laneX (RS* N xo) ≡ lφ (RC N xo₁) c ⊕ˡ (ix 1 ∷ ls*)
+          img≡ : (RS* N xo) ≡ lφ (RC N xo₁) c ⊕ˡ (ix 1 ∷ ls*)
 
       -- A lane queued under another's end, through however many others.
       data Under (N : ℕ) : ∀ {q a q′ a′} → oM N q (out a) → oM N q′ (out a′) → Set where
@@ -124,7 +122,7 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       -- `each` subscribes before the source's elaborated subscription, and
       -- every image lies under a source row's image.
       c₁-sp* : c₁ ≺ sp*
-      c₁-sp* = ord-ext (ix 0 ∷ ix 0 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
+      c₁-sp* = ord-ext (ix 0 ∷ ix 1 ∷ ix 1 ∷ []) (last ∷ sub (p* ⊕ˡ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])) ∷ ix 1 ∷ [])
                        (sib-row p* ix01) (ticks p* 0)
 
       src-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {b e₀} → oM N b e₀ → Unpinned e₀ → ¬ RO.Late N b → ∀ zs → c₁ ≺ (RO.φ N b ⊕ˡ zs)
@@ -144,37 +142,23 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
       lane-see N {y = y} xo z un nl F l ls l* ls* = fair-to (λ {m} {x} {x*} F′ → cw {m} {x} {x*} F′) (cw F) F
         where
           φy = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N y
-          cw : Sees (maps env) ρ N (RS N xo) (laneX (RS* N xo)) (y ⊕ˡ (l ∷ ls)) (φy ⊕ˡ (l* ∷ ls*))
+          cw : Sees (maps env) ρ N (RS N xo) (RS* N xo) (y ⊕ˡ (l ∷ ls)) (φy ⊕ˡ (l* ∷ ls*))
           cw {m} {x} {x*} F′ = ord-down {m} {x} {x*} {y} {φy} (l ∷ ls) (l* ∷ ls*) (RL′.twin (RC N xo) N ⦃ rc-ok N xo ⦄ F′ (rt-tab N xo z) un nl)
-
-      -- Under a lane's image, as under its record's.
-      lφ-ext : ∀ {N} (R : LaneRec N) y ws
-             → lφ R y ⊕ˡ ws ≡ Rel.φ (Out.rel (LaneRec.lane R)) N y ⊕ˡ (sub (readerR (LaneRec.stE R)) ∷ (proj₁ (lzs-sub R y) ++ ws))
-      lφ-ext {N} R y ws =
-        trans (cong (_⊕ˡ ws) (trans (lφ-ˡ R y) (cong (φy ⊕ˡ_) (proj₂ (lzs-sub R y)))))
-              (sym (⊕ˡ-++ φy (sub (readerR (LaneRec.stE R)) ∷ proj₁ (lzs-sub R y)) ws))
-        where φy = Rel.φ (Out.rel (LaneRec.lane R)) N y
 
       behind-see : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁
                  → ∀ {b u u*} → SFair N xo₁ b u u* → SFair N xo b u u*
       behind-see N {xo₁ = xo₁} (mkBehind c yc lc _ e ls* e*) {b} {u} {u*} F =
-        subst₂ (λ w w* → Fair (maps env) ρ N w w* b u u*) (sym e) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-          (lane-see N xo₁ yc tt (end-nl N xo₁ yc lc) F (ix 1) [] (sub (readerR (RS* N xo₁))) (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
+        subst₂ (λ w w* → Fair (maps env) ρ N w w* b u u*) (sym e) (sym e*)
+          (lane-see N xo₁ yc tt (end-nl N xo₁ yc lc) F (ix 1) [] (ix 1) ls*)
 
       -- An end's children, one seen from under another.
       end-sib : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c → ∀ {i j} → ¬ i ≡ j → ∀ ls ls* zs zs*
               → Fair (maps env) ρ N (c ⊕ˡ (ix i ∷ ls)) (lφ (RC N xo) c ⊕ˡ (ix i ∷ ls*)) asRow ((c ⊕ [ ix j ]) ⊕ˡ zs) ((lφ (RC N xo) c ⊕ [ ix j ]) ⊕ˡ zs*)
       end-sib N {c = c} xo y ly {i} {j} ne ls ls* zs zs* =
-        fair-ext {u = c ⊕ [ ix j ]} zs zs* (subst₂ (λ w v → Fair (maps env) ρ N (c ⊕ˡ (ix i ∷ ls)) w asRow (c ⊕ [ ix j ]) v) (sym ei) (sym ej)
-          (own-sib (Out.rest (LaneRec.lane R)) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) tt (end-nl N xo y ly) j (sub r) (ws ++ (ix j ∷ [])) (ix i) ls (sub r) (ws ++ (ix i ∷ ls*))
-            (subst₂ (λ v w → Twin (c ⊕ [ ix j ]) v (c ⊕ˡ (ix i ∷ ls)) w) ej ei
-              (twin-ext [] [] ls ls* (sib-twin c (lφ R c) {j} {i} (λ e → ne (sym e)))))))
-        where
-          R = RC N xo
-          r = readerR (LaneRec.stE R)
-          ws = proj₁ (lzs-sub R c)
-          ei = lφ-ext R c (ix i ∷ ls*)
-          ej = lφ-ext R c (ix j ∷ [])
+        fair-ext {u = c ⊕ [ ix j ]} zs zs*
+          (own-sib (Out.rest (LaneRec.lane R)) N ⦃ rc-ok N xo ⦄ (rt-tab N xo y) tt (end-nl N xo y ly) j (ix j) [] (ix i) ls (ix i) ls*
+            (twin-ext [] [] ls ls* (sib-twin c (lφ R c) {j} {i} (λ e → ne (sym e)))))
+        where R = RC N xo
 
       clear-map : ∀ N {q a w w* v v*} (xo : oM N q (out a)) → (∀ {b u u*} → Fair (maps env) ρ N w w* b u u* → Fair (maps env) ρ N v v* b u u*)
                 → Clear N xo w w* → Clear N xo v v*
@@ -184,28 +168,23 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- A lane's rows and hand-offs, seen from under its handed-off end.
       behind-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Behind N xo xo′
-                  → Clear N xo′ (RS N xo) (laneX (RS* N xo))
+                  → Clear N xo′ (RS N xo) (RS* N xo)
       behind-fair N {xo′ = xo′} (mkBehind c yc lc hc e ls* e*) =
         subst₂ (Clear N xo′) (sym e) (sym e*) (mkClear
-          ( (λ zs zs* x u nl kk → at₁ (proj₁ FL zs zs* x u nl (nc kk))) , (λ zs zs* x pu kk → at₁ (proj₂ FL zs zs* x pu (nc kk))) ) hs)
+          ( (λ zs zs* x u nl kk → proj₁ FL zs zs* x u nl (nc kk)) , (λ zs zs* x pu kk → proj₂ FL zs zs* x pu (nc kk)) ) hs)
         where
           R′ = RC N xo′
-          W = lφ-ext R′ c (ix 1 ∷ ls*)
-          at₁ : ∀ {b u u*} → Fair (maps env) ρ N (c ⊕ [ ix 1 ]) (Rel.φ (Out.rel (LaneRec.lane R′)) N c ⊕ˡ (sub (readerR (LaneRec.stE R′)) ∷ (proj₁ (lzs-sub R′ c) ++ (ix 1 ∷ ls*)))) b u u*
-              → Fair (maps env) ρ N (c ⊕ [ ix 1 ]) (lφ R′ c ⊕ˡ (ix 1 ∷ ls*)) b u u*
-          at₁ {b} {u} {u*} = subst (λ w → Fair (maps env) ρ N (c ⊕ [ ix 1 ]) w b u u*) (sym W)
-          FL = RL′.fair-below R′ N ⦃ rc-ok N xo′ ⦄ (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) (ix 1) [] (sub (readerR (LaneRec.stE R′))) (proj₁ (lzs-sub R′ c) ++ (ix 1 ∷ ls*))
+          FL = RL′.fair-below R′ N ⦃ rc-ok N xo′ ⦄ (rt-tab N xo′ yc) tt (end-nl N xo′ yc lc) (ix 1) [] (ix 1) ls*
           nc : ∀ {k} → LKeep N xo′ k → ¬ k ≡ c
           nc kk refl = kk (rt-tab N xo′ yc , hc)
           hs : ∀ {c′} zs zs* → RT N xo′ c′ end → RS N xo′ ≺ c′ → Hand N c′
              → Fair (maps env) ρ N (c ⊕ [ ix 1 ]) (lφ R′ c ⊕ˡ (ix 1 ∷ ls*)) asRow ((c′ ⊕ [ ix 0 ]) ⊕ˡ zs) ((lφ R′ c′ ⊕ [ ix 0 ]) ⊕ˡ zs*)
           hs {c′} zs zs* y ly h = dec (c′ ≟ᵖ c)
             (λ { refl → end-sib N xo′ y ly {1} {0} (λ ()) [] ls* zs zs* })
-            (λ ne → at₁ (subst (Fair (maps env) ρ N _ _ asRow ((c′ ⊕ [ ix 0 ]) ⊕ˡ zs)) (sym (lφ-ext R′ c′ (ix 0 ∷ zs*)))
-                      (proj₁ FL (ix 0 ∷ zs) (sub (readerR (LaneRec.stE R′)) ∷ (proj₁ (lzs-sub R′ c′) ++ (ix 0 ∷ zs*))) (rt-tab N xo′ y) tt (end-nl N xo′ y ly) ne)))
+            (λ ne → proj₁ FL (ix 0 ∷ zs) (ix 0 ∷ zs*) (rt-tab N xo′ y) tt (end-nl N xo′ y ly) ne)
 
       under-fair : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′} {xo : oM N q (out a)} {xo′ : oM N q′ (out a′)} → Under N xo xo′
-                 → Clear N xo′ (RS N xo) (laneX (RS* N xo))
+                 → Clear N xo′ (RS N xo) (RS* N xo)
       under-fair N (under₁ B) = behind-fair N B
       under-fair N {xo′ = xo′} (under⁺ B U) = clear-map N xo′ (λ F → behind-see N B F) (under-fair N U)
 
@@ -225,9 +204,9 @@ module SeatUnder {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
 
       -- What is another part's to the lane one is queued behind is to it.
       step-good : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁ w w*} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁
-                → Good (maps env) ρ N (RS N xo₁) (laneX (RS* N xo₁)) w w* → Good (maps env) ρ N (RS N xo) (laneX (RS* N xo)) w w*
+                → Good (maps env) ρ N (RS N xo₁) (RS* N xo₁) w w* → Good (maps env) ρ N (RS N xo) (RS* N xo) w w*
       step-good N {w = w} {w*} {xo₁ = xo₁} B@(mkBehind c yc lc _ e ls* e*) G =
         good (behind-see N B (there′ G))
-          (subst₂ (Fair (maps env) ρ N w w* asRow) (sym e) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-            (proj₁ (RL′.fair-apart (RC N xo₁) N ⦃ rc-ok N xo₁ ⦄ G) (ix 1 ∷ []) (sub (readerR (RS* N xo₁)) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
+          (subst₂ (Fair (maps env) ρ N w w* asRow) (sym e) (sym e*)
+            (proj₁ (RL′.fair-apart (RC N xo₁) N ⦃ rc-ok N xo₁ ⦄ G) (ix 1 ∷ []) (ix 1 ∷ ls*)
               (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc) tt)) (beyond G)

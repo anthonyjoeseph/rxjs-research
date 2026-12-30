@@ -24,15 +24,15 @@ open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; root; _≟ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; ofᴱ; <ᵖ-part)
+open import denotation.Position using (Pos; Label; ix; last; _⊕_)
+open import denotation.Events using (Timeline; ending; ofᴱ; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-ext)
 open import denotation.Laws.Cut using (ix-asc; ix-back)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (Row; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.Listing using (walkN)
@@ -43,7 +43,7 @@ open import simultaneous.TableKit using (TR; M; ev; m-val; m-ee)
 open import simultaneous.SpinKit using (lastL; lastL-⊕)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- An `of`'s rows
@@ -137,6 +137,7 @@ module OfTab {A : Set} (xs : List A) (v : A → IE A) (vals : ∀ x → valuesOf
     ; late-put = λ ()
     ; pin→ = λ { (_ , refl , m) → ⊥-elim (no-pin p 0 xs m) }
     ; put-before = λ _ ()
+    ; put-mute = λ _ ()
     ; pin-before = λ _ ()
     ; shown← = shown←′
     ; place = λ { (_ , refl , m) _ → inj₁ (inj₁ (same m)) }

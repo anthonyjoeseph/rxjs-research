@@ -22,8 +22,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; Instant; _∙_; root; _≟ᵖ_; _⊕_; frame; cascade; inside; ix; sub; instant; path)
-open import denotation.Events using (Timeline; fresh; <ᵖ-split)
+open import denotation.Position using (Pos; Label; Instant; _∙_; _⊕_; frame; cascade; inside; ix; sub; instant; path)
+open import denotation.Events using (Timeline; ending; <ᵖ-split)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-absurd; ≼-or-≻; ≼-false; ≼-split; ≺-irrefl; ≺-≼-≺)
@@ -33,21 +33,21 @@ import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
-open import simultaneous.PastRows using (listed-placed; after; pins)
+open import simultaneous.PastRows using (Low; listed-placed; after; pins)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.TableKit using (TR; Got)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; elab)
 
 ------------------------------------------------------------------------
 -- The subterm's two families of tables
 
 -- The elaboration's scope for a plain scope.
 Ren : List Set → List Set → Set₁
-Ren Γ Δ = ∀ {X} → X ∈ L.map AIE Γ → X ∈ Δ
+Ren Γ Δ = ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ
 
 -- One more binder in the elaboration's scope.
 wk : ∀ {Γ Δ X} → Ren Γ Δ → Ren Γ (X ∷ Δ)
@@ -66,7 +66,11 @@ got-ok N n o u q with listC-ok N n o u q
 
 -- A listed pin lies inside its connect.
 pin-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → T (inside r l)
-pin-ok N n o u q x = proj₂ (pins (listed-placed N n o u q) x)
+pin-ok N n o u q x = proj₁ (proj₂ (pins (listed-placed N n o u q) x))
+
+-- It is the subscription, or below its instant's root.
+pin-low-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {l r} → TR (listC N n o ρL q) l (pin r) → r ≡ q ⊎ Low r
+pin-low-ok N n o u q x = proj₂ (proj₂ (pins (listed-placed N n o u q) x))
 
 -- A listed row lies past its subscription.
 after-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q {k e} → TR (listC N n o ρL q) k e → q ≼ k

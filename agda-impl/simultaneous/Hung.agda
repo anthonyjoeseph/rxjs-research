@@ -19,8 +19,8 @@ open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (refl; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; ix)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; Hots; W⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺)
@@ -28,7 +28,7 @@ import quickcheck.Tabled as Tb
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonConn using (Mark)
 open import simultaneous.PosDown using (bh-btw; ext⇔)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.SrcSeen using (SrcShown)
 open import simultaneous.TableCorr using (Rel; OkAt)
 open import simultaneous.TableDen using (Admits; DenOf; dbd; den; drow; dsettles; reader-lead; w-mono⁼)
@@ -37,7 +37,7 @@ open import simultaneous.TableFair using (Hung; Meet; Seated; fair-ord; watch; w
 open import simultaneous.TableKit using (TR)
 open import simultaneous.TablePos using (asPut; asRoot; asRow; hang; Order; Ren; _⊕ˡ_; ord-down; ⊑-⊕ˡ)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- A creator ordered against a pair, seen from the pair.
 bh-meet : ∀ {z z* u u*} → Order asRoot z z* u u* → Meet asRow u u* z z*

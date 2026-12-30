@@ -21,16 +21,16 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; _<ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _≟ⁱ_; _<ᵖ_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TableKit using (TR; M)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- THE LEAST ROW OF A TABLE among those a decidable test keeps.
 module Least {E : Set} (Q : Pos → E → Set) (Q? : ∀ k e → Dec (Q k e)) (xs : List (Pos × E)) where

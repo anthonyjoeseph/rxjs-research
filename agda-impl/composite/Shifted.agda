@@ -23,7 +23,7 @@ open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong; cong₂)
 open import Data.Empty using (⊥; ⊥-elim)
 
-open import denotation.Position using (Instant; Path; Pos; _∙_; _≟ⁱ_; _⊕_; _▸_; cascade; cmpInstant; cmpPath; cmpPos; cmpℕ; fired; frame; gt; inside; insideᵗ; instant; isEq; isLt; ix; last; lexi; lt; path; sub; tick)
+open import denotation.Position using (Instant; Path; Pos; _∙_; _≟ⁱ_; _⊕_; _▸_; cascade; cmpInstant; cmpPath; cmpPos; cmpℕ; fired; frame; gt; inside; insideᵗ; instant; isEq; isLt; ix; last; lexi; lt; path; shut; sub; tick)
 open import denotation.Simultaneity using (effect-tick; cascade-inj; reflˡ; reflⁱ)
 open import denotation.Laws.Worlds using (Plain; plain-ix; plain-last; ⊕-assoc; ⊕-identityʳ)
 open import composite.Transfer using (Shift; Rows; fixedᴿ)
@@ -197,6 +197,7 @@ module Image (b b′ : Pos) where
     imageᵗ (ix i ∷ ps)  = ix i ∷ imageᵗ ps
     imageᵗ (sub p ∷ ps) = sub (image p) ∷ imageᵗ ps
     imageᵗ (last ∷ ps)  = last ∷ imageᵗ ps
+    imageᵗ (shut n p ∷ ps) = shut n (image p) ∷ imageᵗ ps
 
   private
     past-prefix : ∀ p ys → drop (length p) (imageᵗ (p ++ ys)) ≡ imageᵗ ys
@@ -204,6 +205,7 @@ module Image (b b′ : Pos) where
     past-prefix (ix i ∷ p)  ys = past-prefix p ys
     past-prefix (sub q ∷ p) ys = past-prefix p ys
     past-prefix (last ∷ p)  ys = past-prefix p ys
+    past-prefix (shut _ _ ∷ p) ys = past-prefix p ys
 
     at-b : ∀ (d : Dec (instant b ≡ instant b)) i p → place d i p ≡ b′ ⊕ drop (length (path b)) p
     at-b (yes _) _ _ = refl

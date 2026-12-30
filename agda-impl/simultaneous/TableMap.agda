@@ -21,22 +21,22 @@ open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind; mapRow; mapRows)
-open import simultaneous.InstEmit using (valuesOf; instEmit; value; mark)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.InstEmit using (valuesOf; value; begin)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import denotation.Laws.Modulus using (⟨_⟩; upto)
 open import simultaneous.HorizonCorr using (module Sub)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; OkAt; stable-over)
+open import simultaneous.TableCorr using (Muted; Side; Corr; Rel; module Rel; OkAt; stable-over)
 open import simultaneous.TableKit using (TR; M; ev)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; mapIE)
+open Elaborate {C = Timeline} ending using (IE; mapIE)
 
 ------------------------------------------------------------------------
 -- A table mapped row by row
@@ -212,6 +212,11 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
   pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k p l k′ e′} → TR (P′ N) k (pin p) → R.Put N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ R.Late N k′ → k ≺ k′ → l ≼ R.φ N k′
   pin-before′ N x pl x′ un′ nl′ lt = let (_ , x₀ , u₀) = back-row N x′ un′ in Corr.pin-before (R.corr N) (tr-pin← f (P N) x) pl x₀ u₀ nl′ lt
 
+  put-mute′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → TR (P′ N) k skip → R.Put N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+  put-mute′ N x pl with Corr.put-mute (R.corr N) (tr-skip← f (P N) x) pl
+  ... | _ , y , inj₁ refl       = skip , tr-map← g (Q N) y , inj₁ refl
+  ... | _ , y , inj₂ (r , refl) = pin r , tr-map← g (Q N) y , inj₂ (r , refl)
+
   shown←′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {l e′} → TR (Q′ N) l e′ → Shown (One valuesOf) e′
           → Σ Pos λ k → Σ (Ev B) λ e → l ≡ R.φ N k × TR (P′ N) k e × Unpinned e × ¬ R.Late N k × M e e′
   shown←′ N y sh with tr-map→ g (Q N) y
@@ -229,7 +234,7 @@ module EvTab {A B : Set} (f : A → B) (g : IE A → IE B)
 
   corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr s s* (R.φ N) (R.Put N) (R.Late N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
-    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
+    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; put-mute = put-mute′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
     ; mono = λ x x′ un un′ nl nl′ lt → let (_ , x₀ , u₀) = back-row N x un ; (_ , x₁ , u₁) = back-row N x′ un′ in Corr.mono (R.corr N) x₀ x₁ u₀ u₁ nl nl′ lt
     ; inst = λ x x′ un un′ nl nl′ → let (_ , x₀ , u₀) = back-row N x un ; (_ , x₁ , u₁) = back-row N x′ un′ in Corr.inst (R.corr N) x₀ x₁ u₀ u₁ nl nl′
@@ -257,12 +262,12 @@ ev-tab f g lift back R = EvTab.rel′ f g lift back R
 
 private
   vals-map : ∀ {A B : Set} (f : A → B) (x : IE A) {a} → valuesOf x ≡ a ∷ [] → valuesOf (mapIE f x) ≡ f a ∷ []
-  vals-map f (instEmit (value b) n) refl = refl
-  vals-map f (instEmit (mark m) n) ()
+  vals-map f (value b) refl = refl
+  vals-map f begin ()
 
   shown-map : ∀ {A B : Set} (f : A → B) (e′ : Ev (IE A)) → Shown (One valuesOf) (ev (mapIE f) e′) → Shown (One valuesOf) e′
-  shown-map f (out (instEmit (value a) n)) _ = a , refl
-  shown-map f (out (instEmit (mark m) n)) (_ , ())
+  shown-map f (out (value a)) _ = a , refl
+  shown-map f (out begin) (_ , ())
   shown-map f end _ = tt
   shown-map f skip ()
   shown-map f (pin r) ()

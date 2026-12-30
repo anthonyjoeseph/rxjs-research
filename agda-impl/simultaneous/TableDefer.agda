@@ -9,7 +9,7 @@
 module simultaneous.TableDefer where
 
 open import Data.Bool.Properties using (T-≡)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
@@ -20,24 +20,24 @@ open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (yes; no; ¬_)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; _⊕_)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
 open import denotation.Laws.Worlds using (⊕-assoc)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; short; bind; _⊣_)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
-open import simultaneous.TableCorr using (Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
+open import simultaneous.TableCorr using (Muted; Side; Corr; Rel; module Rel; Stable; OkAt; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
 open import simultaneous.TableKit using (TR; M; Got; m-ss)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
 open import simultaneous.TakeCut using (inst-⊕)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- A table with a skip at `q` before its rows
@@ -124,9 +124,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   under* : ∀ l ys → (g* ⊕ (l ∷ ys)) ≺ o*
   under* l ys = subst (_≺ o*) (sym (⊕-assoc p* [ ix 0 ] (l ∷ ys))) (Equivalence.from T-≡ (<ᵖ-part p* (l ∷ ys) [] refl))
-
-  und : ∀ N {l ys e} → TR (P N) (g ⊕ (l ∷ ys)) e → ⊥
-  und N {l} {ys} x = R.after x (under l ys)
 
   ig : instantOf g ≡ instantOf o
   ig = trans (inst-⊕ p [ ix 0 ]) (sym (inst-⊕ p [ ix 1 ]))
@@ -230,6 +227,11 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
   ... | inj₂ x₀         | inj₂ x₁         =
     subst (l ≼_) (sym (φ-c {N} {k′} (ab N x₁))) (Corr.put-before (R.corr N) x₀ pl x₁ un′ (nl-c x₁ nl′) lt)
 
+  put-mute′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → TR (P′ N) k skip → Put′ N k l → Σ (Ev (IE A)) λ e* → TR (Q′ N) l e* × Muted e*
+  put-mute′ N x (ok , pl) with tr-g→ g (P N) x
+  ... | inj₁ (refl , _) = ⊥-elim (ok (ticks p 0))
+  ... | inj₂ x₀ = let (e* , y , mu) = Corr.put-mute (R.corr N) x₀ pl in e* , tr-g← g* (Q N) y , mu
+
   pin-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (P′ N) k (pin r) → Put′ N k l → TR (P′ N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
   pin-before′ N {k} {l = l} {k′} x (ok , pl) x′ un′ nl′ lt with tr-g→ g (P N) x | tr-g→ g (P N) x′
   ... | inj₁ (_ , ())   | _
@@ -270,7 +272,7 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
 
   corr′ : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr p p* (φ′ N) (Put′ N) (Late′ N) (R.Hd N) (TR (P′ N)) (TR (Q′ N))
   corr′ N = record
-    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
+    { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; put-mute = put-mute′ N ; pin-before = pin-before′ N
     ; shown← = shown←′ N ; place = place′ N
     ; mono = mono′ ; inst = inst′ ; home = home′ }
     where

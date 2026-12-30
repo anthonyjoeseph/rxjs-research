@@ -22,10 +22,10 @@ open import denotation.Position using (Pos; Label; ix; last; cascade; _∙_; _�
 open import denotation.Events using (From; start; quiet)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; InE; _≼_)
 open import denotation.Laws.ColdInv using (depth)
-open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-trans)
+open import denotation.Laws.Modulus using (≺→≼; ≼-refl)
 open import denotation.Laws.Worlds using (∙-inj)
 open import denotation.Simultaneity using (effect-tick)
-open import simultaneous.ColdOrder using (module Ord; ≺-flat; nest5; part; dn2; dn3) renaming (down to dn)
+open import simultaneous.ColdOrder using (module Ord; ≺-flat; nest5; part; dn2)
 open import simultaneous.ColdRows using (module At; kind; kv; ks; ke)
 open import simultaneous.ColdWalk using (Step; now; late; stop; module Walk; tick-at)
 open import simultaneous.MadeOrd using (module Made)
@@ -95,8 +95,7 @@ module Steps {A : Set} (p p* : Pos) (tk : tick p* ≡ tick p) where
   ... | yes q = ⊥-elim (<-irrefl (tick-at p* (sym q)) (proj₂ (before mk h h*)))
 
   σ-in : ∀ kd y → instant (σ kd false y) ≡ instant y
-  σ-in kv y = trans (inst-⊕ (y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) [ ix 1 ]) (trans (inst-⊕ (y ⊕ [ ix 1 ] ⊕ [ ix 0 ]) [ ix 1 ])
-                (trans (inst-⊕ (y ⊕ [ ix 1 ]) [ ix 0 ]) (inst-⊕ y [ ix 1 ])))
+  σ-in kv y = trans (inst-⊕ (y ⊕ [ ix 1 ]) [ ix 1 ]) (inst-⊕ y [ ix 1 ])
   σ-in ks y = refl
   σ-in ke y = trans (inst-⊕ (y ⊕ [ ix 1 ]) [ last ]) (inst-⊕ y [ ix 1 ])
 
@@ -121,7 +120,7 @@ module Steps {A : Set} (p p* : Pos) (tk : tick p* ≡ tick p) where
   img-after : ∀ {k k* e} → St k k* e → k* ≼ im k* e
   img-after {k* = y} {out _} _ with sync y
   ... | true  = ≺→≼ {y} (dn2 y (ix 1) (ix 0))
-  ... | false = ≺→≼ {y} {y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ]} (≺-trans {y} {y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]} {y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ] ⊕ [ ix 1 ]} (dn3 y (ix 1) (ix 0) (ix 1)) (dn (y ⊕ [ ix 1 ] ⊕ [ ix 0 ] ⊕ [ ix 1 ]) (ix 1)))
+  ... | false = ≺→≼ {y} (dn2 y (ix 1) (ix 1))
   img-after {k* = y} {skip}  _ = ≼-refl {y}
   img-after {k* = y} {pin _} _ = ≼-refl {y}
   img-after (stop base) rewrite sync-at {c₀ ⊕ [ last ]} (trans (inst-⊕ c₀ [ last ]) c₀-in) =

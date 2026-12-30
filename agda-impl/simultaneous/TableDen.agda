@@ -20,11 +20,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _⊕_; _∙_; ix; sub)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _⊕_; ix; sub)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; EmissionSet; DenEnv; enter)
 import denotation.EmissionSet as ES
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊑-snoc⁺; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; here;
+open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; Ok; InvAt; GoodEnv; Hots; Lawful; ok-step; W; W⁼; step; timer; join; told; here;
   inW; real-snoc; plain-ix; shrink; ok-in; _∪ʰ_)
 open import denotation.Laws.Cut using (inv-capprox; inv-sub)
 open import denotation.Laws using (good-cons)
@@ -34,7 +34,7 @@ open import quickcheck.Tabled using (rejoin)
 open import quickcheck.Tabled.Exact using (EnvRel; _∷_)
 import quickcheck.Tabled.Exact as Ex
 open import quickcheck.Tabled.Exact.Base using (Exactly; sound)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; listC-exact; UncutEnv)
 open import simultaneous.ListTR using (tr-at)
 open import simultaneous.TableCorr using (OkAt; okAt)
@@ -42,7 +42,7 @@ open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.Horizon using (Tag; module Cuts)
 open import simultaneous.HorizonTree using (BdEnv; _∷ᵇ_; bd)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; AIE; elab; annotate; reader; joinStep)
+open Elaborate {C = Timeline} ending using (IE; elab)
 open import simultaneous.TablePos using (Alike; HotMap; Tab; _⊕ˡ_; alike-l; alike-r; alike-r*; live)
 
 -- Each cut's hots listed exactly off a lawful environment, so a table's
@@ -81,6 +81,7 @@ mutual
   w-mono f (timer i w lt pl)    = timer i (w-mono⁼ f w) lt pl
   w-mono f (join (inj₁ h) w eh) = join (inj₁ (f h)) (w-mono⁼ f w) eh
   w-mono f (join (inj₂ v) w eh) = join (inj₂ (w-mono f v)) (w-mono⁼ f w) eh
+  w-mono f (told w)             = told (w-mono⁼ f w)
 
   w-mono⁼ : ∀ {H H′ : Pos → Set} {p w} → (∀ {h} → H h → H′ h) → W⁼ H p w → W⁼ H′ p w
   w-mono⁼ f here    = here
@@ -93,40 +94,11 @@ mutual
   transfer t fx (timer i w lt pl)    = timer i (transfer⁼ t fx w) lt pl
   transfer t fx (join (inj₁ h) w eh) = join (t h) (transfer⁼ t fx w) eh
   transfer t fx (join (inj₂ v) w eh) = join (inj₂ (transfer t fx v)) (transfer⁼ t fx w) eh
+  transfer t fx (told w)             = told (transfer⁼ t fx w)
 
   transfer⁼ : ∀ {H H′ : Pos → Set} {f x w} → (∀ {h} → H h → H′ h ⊎ W H′ f h) → W⁼ H′ f x → W⁼ H x w → W⁼ H′ f w
   transfer⁼ t fx here    = fx
   transfer⁼ t fx (inW w) = inW (transfer t fx w)
-
--- A timer's first position is led by itself alone.
-fire-lead : ∀ {p i} → p ⊑ (i ∙ []) → p ≡ (i ∙ [])
-fire-lead {i ∙ []}      (_ , refl) = refl
-fire-lead {i ∙ (_ ∷ _)} (_ , ())
-
--- A POSITION LEADING ONE OF A WORLD: past the world's subscription, in
--- the world, or leading a hot row the world joined.
-mutual
-  under-w : ∀ {H : Pos → Set} {f p k} → W⁼ H f k → p ⊑ k → f ⊑ k ⊎ W⁼ H f p ⊎ (Σ Pos λ h → Σ Pos λ e → H h × p ⊑ h × (h ⊕ [ sub e ]) ⊑ k)
-  under-w {f = f} here _ = inj₁ (⊑-refl f)
-  under-w (inW w) u      = under-w′ w u
-
-  under-w′ : ∀ {H : Pos → Set} {f p k} → W H f k → p ⊑ k → f ⊑ k ⊎ W⁼ H f p ⊎ (Σ Pos λ h → Σ Pos λ e → H h × p ⊑ h × (h ⊕ [ sub e ]) ⊑ k)
-  under-w′ (step {x = x} {l} w pl) u with ⊑-snoc x u
-  ... | inj₂ refl = inj₂ (inj₁ (inW (step w pl)))
-  ... | inj₁ v with under-w w v
-  ...   | inj₁ fx                           = inj₁ (⊑-trans fx (⊑-snoc⁺ x))
-  ...   | inj₂ (inj₁ wp)                    = inj₂ (inj₁ wp)
-  ...   | inj₂ (inj₂ (h , e , hh , ph , q)) = inj₂ (inj₂ (h , e , hh , ph , ⊑-trans q (⊑-snoc⁺ x)))
-  under-w′ (timer t w lt pl) u with fire-lead u
-  ... | refl = inj₂ (inj₁ (inW (timer t w lt pl)))
-  under-w′ (join {h = h} {e} hw w eh) u with ⊑-snoc h u
-  ... | inj₂ refl = inj₂ (inj₁ (inW (join hw w eh)))
-  ... | inj₁ v with hw
-  ...   | inj₁ hh = inj₂ (inj₂ (h , e , hh , v , ⊑-refl _))
-  ...   | inj₂ w′ with under-w′ w′ v
-  ...     | inj₁ fx                              = inj₁ (⊑-trans fx (⊑-snoc⁺ h))
-  ...     | inj₂ (inj₁ wp)                       = inj₂ (inj₁ wp)
-  ...     | inj₂ (inj₂ (h′ , e′ , hh , ph , q)) = inj₂ (inj₂ (h′ , e′ , hh , ph , ⊑-trans q (⊑-snoc⁺ h)))
 
 -- Fewer hot rows, still admissible.
 ok-mono : ∀ {H H′ : Pos → Set} {p} → (∀ {h} → H h → H′ h) → Ok H′ p → Ok H p

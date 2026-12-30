@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; root; ix; last; _≟ᵖ_; _⊕_; _▸_)
-open import denotation.Events using (<ᵖ-part; emit; stall; close; From∞; Frame; timelineAt)
+open import denotation.Events using (<ᵖ-part; emit; stall; close; From∞; Frame)
 open import denotation.EmissionSet using (enter; ⟦_⟧; _≼_)
 open import denotation.Read using () renaming (cursor to cursorᴿ)
 open import operation.PureObservable using (PureObs; module Machine; module Driver; opening; due; Tape; rest; play; ending) renaming (over to overT)
@@ -37,7 +37,7 @@ open import denotation.Prefixes using (prefixes)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-least; found-plug)
 open import adequacy.Simulated using (cursor)
 open import adequacy.Path using (Path; Still)
-open import adequacy.Stamped using (frame-ahead; slot-next; open-ahead; pend-focus)
+open import adequacy.Stamped using (frame-ahead; slot-next; seat-ahead; pend-focus)
 open import adequacy.Floor.Keys using (below)
 open import adequacy.Floor using (fed-ahead)
 open import adequacy.Simulation using (Simulation; module Along; Aimed)
@@ -148,7 +148,7 @@ module Begun {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (co
     lt0 (lighter-at c (conn-arith _ (2 + D) (syn (suc D) s′) (syn (suc D) b) (wt-ahead D (at (q ⊕ [ ix 1 ])) (below q))))
   begun (defer l)          pth refl kept =
     ⊥-elim (over q (kept (under-listed o p ks cov (defer-guard o pth m)) (below q)))
-  begun (cold x)           pth refl _ = lt0 (lighter-at c (cold-lt _ (open-ahead q (timelineAt x q))))
+  begun (cold x)           pth refl _ = lt0 (lighter-at c (cold-lt _ (seat-ahead x q)))
   begun empty              pth refl _ = lt0 (lighter-at c (s≤s (wt-ahead D (at (q ⊕ [ last ])) (below q))))
   begun (of xs)            pth refl _ = lt0 (lighter-at c (of-lt xs))
   begun (connected x)      pth eq   _ with closedUp c x

@@ -15,17 +15,17 @@ open import Data.Unit using (⊤; tt)
 open import Data.Empty using (⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; few-ind; ≼-refl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≼-split)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; bind)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Attribution using (Every; One; Reads; Match; Shown)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- An event's value mapped, its constructor kept.
 ev : ∀ {A B : Set} → (A → B) → Ev A → Ev B
@@ -101,10 +101,6 @@ ends {e = out a} _ (c , _) with c tt
 ... | _ , () , _
 ends {e = skip} _ (_ , d) = ⊥-elim (d (λ ()) tt)
 ends {e = end} _ _ = refl
-
--- A matched end, an end; a row matched by a pin, a skip.
-m-end : ∀ {X : Set} {e : Ev X} {e′} → M e e′ → e ≡ end → e′ ≡ end
-m-end m refl = proj₁ m tt
 
 -- A shown elaborated value is matched by the value it reads.
 m-back : ∀ {A : Set} {e : Ev A} {x : IE A} → Unpinned e → M e (out x) → Shown (One valuesOf) (out x)

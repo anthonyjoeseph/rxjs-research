@@ -1,10 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- NAMES TO RANKS: the batcher groups by the names the elaboration mints,
--- the spec by the instant's rank.  Grouping commutes with any
--- relabelling that agrees both ways, one rank per name and one name per
--- rank; read off a run, a value's name and its row's rank are so
--- related, and a batch carries the rank of the values it releases.
+-- INSTANTS TO RANKS: a run's rows are read by position, the spec stamps
+-- them by the rank of their instant.
 --
 -- A RANK IS READ OFF THE ROWS BEFORE IT, LISTED EXACTLY (`Listed`).  A
 -- cover (`Few`) may hold positions with no row, and a rank counts only
@@ -18,8 +15,7 @@
 -- every one an earlier row has, and that row's own.
 module simultaneous.Ranks where
 
-open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_; _∷ʳ_; foldr; filter; length)
+open import Data.List using (List; []; _∷_; foldr; filter; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-filter⁺; ∈-filter⁻)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -28,36 +24,31 @@ open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.List.Relation.Unary.AllPairs.Properties using (filter⁺)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
 import Data.List.Relation.Binary.Pointwise as Pointwise
-open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
+open import Data.List.Relation.Binary.Prefix.Heterogeneous using ([]; _∷_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Nat using (ℕ; _≟_; suc; _≤_)
+open import Data.Nat using (ℕ; suc; _≤_)
 open import Data.Nat.Properties using (≤-antisym; n≮n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (mk⇔; Equivalence)
-open import Relation.Binary.Definitions using (DecidableEquality)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst; subst₂)
-open import Relation.Nullary using (yes; no; ¬?)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
+open import Relation.Nullary using (¬?)
 
-open import denotation.Position using (Pos; _≟ᵖ_; Instant; frame; root; _≟ⁱ_; _∙_)
-open import denotation.Events using (Timeline; fresh)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Seen; Few; ⟦_⟧; _≺_)
+open import denotation.Position using (Pos; Instant; frame; root; _≟ⁱ_)
+open import denotation.Events using (Timeline; ending)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Few; ⟦_⟧; _≺_)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Reaching using (visible-unpinned)
 open import simultaneous.EnterFew using (enter-few)
-open import simultaneous.InstEmit using (InstEmit; instEmit; value; mark)
-open import simultaneous.SObs using (SObs; plain; lone; module Elaborate)
-open import simultaneous.Readings using (instantOf; stamped; closed)
-open import simultaneous.Relations using (Met; values; ranked; Rank; Before; stampedᴮ; events; elaborated; batched; batchedObs)
+open import simultaneous.SObs using (SObs; plain; module Elaborate)
+open import simultaneous.Readings using (core; instantOf)
+open import simultaneous.Relations using (Met; ranked; Rank; Before; events; elaborated)
 open import simultaneous.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
-open import simultaneous.Protocol using (named; carried-name)
-open import simultaneous.Routed using (nm; c-value)
 open import simultaneous.Listing using (Listed; Listing)
 open import simultaneous.CutLimit using (listed)
-import simultaneous.Spec as Spec
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (elaborate; IE)
+open Elaborate {C = Timeline} ending using (elaborate)
 open Equivalence using (to; from)
 
 ------------------------------------------------------------------------
@@ -77,70 +68,6 @@ unrank ((q , e) ∷ rs) = (q , unrankᴱ e) ∷ unrank rs
 Ranks : ∀ {A : Set} → EmissionSet A → Set
 Ranks t = (∀ {rs} → Met t rs → Σ _ λ rs′ → Met (ranked t) rs′ × unrank rs′ ≡ rs)
         × (∀ {rs} → Met (ranked t) rs → Met t (unrank rs))
-
-------------------------------------------------------------------------
--- Relabelling commutes with grouping
-
-module Relabel {P Q : Set} (_≟P_ : DecidableEquality P) (_≟Q_ : DecidableEquality Q) (R : P → Q → Set) where
-  private
-    module SP = Spec _≟P_
-    module SQ = Spec _≟Q_
-
-  -- Labels related, values equal.
-  Lab : ∀ {X : Set} → P × X → Q × X → Set
-  Lab (p , a) (n , b) = R p n × a ≡ b
-
-  Functional : Set
-  Functional = ∀ {p n m} → R p n → R p m → n ≡ m
-
-  Injective : Set
-  Injective = ∀ {p q n} → R p n → R q n → p ≡ q
-
-  module _ (fun : Functional) (inj : Injective) where
-
-    from-rel : ∀ {X : Set} i n (vs : List X) {xs ys} → R i n → Pointwise Lab xs ys
-             → Pointwise Lab (SP.batchFrom i vs xs) (SQ.batchFrom n vs ys)
-    from-rel i n vs r [] = (r , refl) ∷ []
-    from-rel i n vs {(j , v) ∷ xs} {(m , w) ∷ ys} r ((r′ , refl) ∷ ps) with i ≟P j | n ≟Q m
-    ... | yes refl | yes refl = from-rel i n (vs ∷ʳ v) r ps
-    ... | yes refl | no ne    = ⊥-elim (ne (fun r r′))
-    ... | no ne    | yes refl = ⊥-elim (ne (inj r r′))
-    ... | no _     | no _     = (r , refl) ∷ from-rel j m (v ∷ []) r′ ps
-
-    group-rel : ∀ {X : Set} {xs : List (P × X)} {ys} → Pointwise Lab xs ys
-              → Pointwise Lab (SP.batchSimultaneousᴰ xs) (SQ.batchSimultaneousᴰ ys)
-    group-rel []                                             = []
-    group-rel {xs = (i , v) ∷ _} {(n , _) ∷ _} ((r , refl) ∷ ps) = from-rel i n (v ∷ []) r ps
-
-  -- A prefix of one side is a prefix of the other.
-  prefix-rel : Functional → ∀ {X : Set} {xs xs′ : List (P × X)} {ys ys′}
-             → Pointwise Lab xs ys → Pointwise Lab xs′ ys′ → Prefix _≡_ xs xs′ → Prefix _≡_ ys ys′
-  prefix-rel fun [] _ [] = []
-  prefix-rel fun {xs = (p , a) ∷ _} {ys = (n , _) ∷ _} {(n′ , _) ∷ _} ((r , refl) ∷ ps) ((r′ , refl) ∷ ps′) (refl ∷ pre) =
-    cong (λ k → k , a) (fun r r′) ∷ prefix-rel fun ps ps′ pre
-
-closed-rel : ∀ {X Y : Set} {L : X → Y → Set} ov {xs ys} → Pointwise L xs ys → Pointwise L (closed ov xs) (closed ov ys)
-closed-rel true  ps           = ps
-closed-rel false []           = []
-closed-rel false (p ∷ [])     = []
-closed-rel false (p ∷ q ∷ ps) = p ∷ closed-rel false (q ∷ ps)
-
-------------------------------------------------------------------------
--- A ranked run's names and ranks
-
--- A value named `p` at a reached row of rank `n`.
-Carries : ∀ {X : Set} → EmissionSet (InstEmit Pos X) → Pos → ℕ → Set
-Carries t p n = Σ Pos λ q → Σ _ λ v → Seen (ranked t) q (out (n , instEmit (value v) p))
-
--- A ranked run's values, by name and by rank, row for row.
-carried-rel : ∀ {X : Set} {t : EmissionSet (InstEmit Pos X)} {c rs} → Run (ranked t) c rs
-            → Pointwise (Relabel.Lab _≟ᵖ_ _≟_ (Carries t)) (stamped (values (unrank rs))) (stampedᴮ rs)
-carried-rel []                                                                   = []
-carried-rel {rs = (q , out (n , instEmit (value v) p)) ∷ _} ((seen , _) ∷ run) = ((q , v , seen) , refl) ∷ carried-rel run
-carried-rel {rs = (q , out (n , instEmit (mark _) _)) ∷ _}  (_ ∷ run)          = carried-rel run
-carried-rel {rs = (q , skip) ∷ _}                           (_ ∷ run)          = carried-rel run
-carried-rel {rs = (q , end) ∷ _}                            (_ ∷ run)          = carried-rel run
-carried-rel {rs = (q , pin _) ∷ _}                          (_ ∷ run)          = carried-rel run
 
 ------------------------------------------------------------------------
 -- A rank, read off the rows before it
@@ -240,18 +167,12 @@ rank-instant {q = q} {q′} x x′ r r′ with triⁱ (instantOf q) (instantOf q
 ------------------------------------------------------------------------
 -- A reading's ranks
 
-
--- A visible row is unpinned.
 -- A ranked row is a row.
 ranked→ : ∀ {A} {t : EmissionSet A} {q e} → ranked t q e → t q (unrankᴱ e)
 ranked→ {e = out _} r = proj₁ r
 ranked→ {e = skip}  r = r
 ranked→ {e = end}   r = r
 ranked→ {e = pin _} r = r
-
--- A seen row, ranked.
-seen-ranked : ∀ {A} {t : EmissionSet A} {q a n} → Seen t q (out a) → Rank t q n → Seen (ranked t) q (out (n , a))
-seen-ranked {t = t} ((x , ends) , ks , cov) rk = ((x , rk) , ends) , ks , λ {k} {e} y lt → cov (ranked→ {t = t} {k} {e} y) lt
 
 unrank-visible : ∀ {A} {e : Ev (ℕ × A)} → Visible e → Visible (unrankᴱ e)
 unrank-visible {e = out _} v = v
@@ -281,36 +202,10 @@ module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e 
   ranks = up , down
 
 ------------------------------------------------------------------------
--- The elaborated run's names agree with its ranks
+-- The three runs have their ranks
 
 ranks-e : ∀ {A} (o : SObs [] A) → Ranks (events o)
-ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) {q})
+ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) root (tt , λ ()) {q})
 
 ranks-x : ∀ {A} (o : SObs [] A) → Ranks (elaborated o)
-ranks-x o = ranks (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) {q})
-
-ranks-b : ∀ {A} (o : SObs [] A) → Ranks (batched o)
-ranks-b o = ranks (λ {q} {e} r v → enter-few (⟦ batchedObs o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (batchedObs o) {q})
-
--- THE VALUES OF ONE INSTANT CARRY ONE NAME: each carries its instant's
--- last begin, or the root through the subscribe burst.
-one-value-name : ∀ {A} (o : SObs [] A) {q q′ v v′ p p′} → elaborated o q (out (instEmit (value v) p))
-               → elaborated o q′ (out (instEmit (value v′) p′)) → instantOf q ≡ instantOf q′ → p ≡ p′
-one-value-name o x x′ e = trans (carried-name o x c-value) (trans (cong (λ i → nm (i ∙ [])) e) (sym (carried-name o x′ c-value)))
-
-module _ {A : Set} (o : SObs [] A) where
-  private
-    X = elaborated o
-
-    row : ∀ {p n} → Carries X p n → Σ Pos λ q → Σ A λ v → X q (out (instEmit (value v) p)) × Rank X q n
-    row (q , v , seen) = q , v , proj₁ (proj₁ seen)
-
-  -- One rank per name: a name is its instant's.
-  name-rank : Relabel.Functional _≟ᵖ_ _≟_ (Carries X)
-  name-rank c c′ with row c | row c′
-  ... | q , v , x , r | q′ , v′ , x′ , r′ = instant-rank r r′ (trans (sym (named o x)) (named o x′))
-
-  -- One name per rank: a rank is its instant's.
-  rank-name : Relabel.Injective _≟ᵖ_ _≟_ (Carries X)
-  rank-name c c′ with row c | row c′
-  ... | q , v , x , r | q′ , v′ , x′ , r′ = one-value-name o x x′ (rank-instant x x′ r r′)
+ranks-x o = ranks (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []) core {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})

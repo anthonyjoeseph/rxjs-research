@@ -2,8 +2,7 @@
 
 -- THE ELABORATED COLD'S LISTING IS ITS WRITTEN-OUT ROWS (`cold-rows`).
 -- The elaborated cold is the merge of the scan's rows (`scan-rows`) and
--- each tag's render (`rend-rows`), so its rows are `CRow`'s.  They are
--- read at depth `3 + N`, where a render's mint is listed whole.
+-- each tag's render (`rend-rows`), so its rows are `CRow`'s.
 --
 -- The joiner's two side conditions come from one fact about the order
 -- (`srow-lane-end`): every tag's render ends before the scan does.  So
@@ -25,8 +24,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Data.Unit using (tt)
 open import Function using (_⇔_; mk⇔; Equivalence)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ˡ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; From; fixed; fresh)
+open import Tree using (of)
+open import denotation.Position using (Pos; _<ˡ_; ix; last; _⊕_)
+open import denotation.Events using (Timeline; From; fixed; ending)
 open import denotation.EmissionSet using (out; end; _≺_; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-snoc⁺; ⊑-trans; ⊕-assoc)
@@ -34,7 +34,7 @@ open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.TakeCut using (inst-⊕)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.ColdRows using (module At)
@@ -43,7 +43,7 @@ open import simultaneous.ColdScan using (module Phase)
 open import simultaneous.ColdRend using (module Rnd)
 open import simultaneous.ListTR using (merge-tr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; coldˢ; render)
+open Elaborate {C = Timeline} ending using (IE; coldˢ; render)
 
 ------------------------------------------------------------------------
 -- Order under positions
@@ -64,10 +64,10 @@ private
 ------------------------------------------------------------------------
 -- The elaborated cold
 
-module Cold {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
+module Cold {A : Set} (K n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ : UncutEnv ρ) (m : From A 0) (P : Pos) where
   open At {A} P using (C₀; c₀; sync; sync-in; SRow; tk; cval; se-d; se-e; ae-d; ae-e; Rend; CRow; r-end; c-skp; c-end; c-val; c-lane; c-lend)
 
-  open Rnd {A} N n ρ uρ P using (K; fR; rend-rows)
+  open Rnd {A} K n ρ uρ P using (fR; rend-rows)
   open Ord {A} P K m using (J; T₀; inP; c₀-in; T₀-in; sync-or; sync-out; late)
   open Phase K n ρ uρ m P using (scanned; scan-rows)
 
@@ -159,5 +159,5 @@ module Cold {A : Set} (N n : ℕ) {Δ : List Set} (ρ : All Tb.Listed Δ) (uρ :
   top-from (c-lend {q} {x} s) = lpass (fr-s s) tt (Equivalence.from (rend-rows q x) r-end) (λ ()) (λ ()) (undone s)
 
   cold-rows : ∀ {k e} → TR (listC K n (coldˢ (fixed m)) ρ P) k e ⇔ CRow J k e
-  cold-rows = mk⇔ (λ x → top-to (Equivalence.to (merge-tr K n render scanned uρ P) x))
-                  (λ x → Equivalence.from (merge-tr K n render scanned uρ P) (top-from x))
+  cold-rows = mk⇔ (λ x → top-to (Equivalence.to (merge-tr K n (λ x → of (render x)) scanned uρ P) x))
+                  (λ x → Equivalence.from (merge-tr K n (λ x → of (render x)) scanned uρ P) (top-from x))

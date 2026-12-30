@@ -2,7 +2,7 @@
 
 module simultaneous.MergeOrd where
 
-open import Data.List using ([]; _∷_; [_]; _++_)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -15,19 +15,19 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; _⊕_)
 open import denotation.Laws.Worlds using (module InvAt; ⊕-identityʳ; ⊑-≼)
 open import denotation.Laws.Worlds using (inside-⊑)
 open import denotation.Laws.Count using (⊑?)
 open import simultaneous.HorizonCorr using (ix0-first)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import simultaneous.Readings using (instantOf)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-ext; ≼-trans; ≼-≺-≺; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; Corr; Rel; nl-ev)
+open import simultaneous.TableCorr using (Muted; muted-end; OkAt; Corr; Rel; nl-ev)
 open import simultaneous.TableKit using (TR; m-ss; m-ee; ends) renaming (M to Matches)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.InstEmit using (valuesOf)
@@ -37,9 +37,8 @@ open import simultaneous.TablePos using (asRow; Ren; inst-ˡ; _⊕ˡ_; ⊑-⊕ˡ
 open import simultaneous.TableDen using (tab-at; Admits; Aligned)
 open import simultaneous.TableFair using (LinkedOn; lv-of)
 open import simultaneous.TableEnv using (EnvR; Heard; heard-in; lw; lw*; maps; Out; RestAt)
-open import simultaneous.LaneEndSched using (laneX; readerR)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE; elab)
 open import denotation.Up using (up)
 open import simultaneous.LaneCorr using (module LaneCorr)
 open import simultaneous.MergeCorr using (dec; pin-skip; work←; ⇔-subst; module MergeCorr)
@@ -81,9 +80,9 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
                    (Sg : MergeCorr.Joiners.Seating n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk) (J : MergeCorr.Joiners.Seated.Joiner n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg)
                    (SO : MergeParts.SeatOrdOf.SeatOrd n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J) where
     open MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
-    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J hiding (lput-xr; lput-x)
+    open MergeParts.SeatOrdOf n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J
     open MergeParts.SeatParts n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk Sg J SO
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lane-pin-fair; lane-pin-row)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lane-pin-fair)
     private module RL′ {N} (L : LaneRec N) = RestAt (Out.rest (LaneRec.lane L))
 
     -- A join's lane row, as its lane's.
@@ -109,44 +108,31 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         ... | _ , refl , rc = ≺-absurd {c} {r} lt rc
 
     -- A queued lane is subscribed after the lane it waited on is.
-    behind-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁ → laneX (RS* N xo₁) ≼ laneX (RS* N xo)
+    behind-after : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₁ a₁} {xo : oM N q (out a)} {xo₁ : oM N q₁ (out a₁)} → Behind N xo xo₁ → (RS* N xo₁) ≼ (RS* N xo)
     behind-after N {xo₁ = xo₁} (mkBehind c yc lc _ _ ls* e*) =
-      subst (laneX (RS* N xo₁) ≼_) (sym (trans e* (lφ-ext (RC N xo₁) c (ix 1 ∷ ls*))))
-        (≼-ˡ (laneX (RS* N xo₁)) (Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c) (sub (readerR (LaneRec.stE (RC N xo₁))) ∷ (proj₁ (lzs-sub (RC N xo₁) c) ++ (ix 1 ∷ ls*)))
+      subst ((RS* N xo₁) ≼_) (sym e*)
+        (≼-ˡ (RS* N xo₁) (Rel.φ (Out.rel (LaneRec.lane (RC N xo₁))) N c) (ix 1 ∷ ls*)
           (Rel.after-φ (Out.rel (LaneRec.lane (RC N xo₁))) ⦃ rc-ok N xo₁ ⦄ (rt-tab N xo₁ yc) tt (end-nl N xo₁ yc lc)))
 
     -- So past the image of an end of whichever it is queued under.
     under-end : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q₀ a₀} {xo₀ : oM N q₀ (out a₀)} {xo : oM N q (out a)} → Under N xo₀ xo
-              → Σ Pos λ c → RT N xo c end × RS N xo ≺ c × Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c ≼ laneX (RS* N xo₀)
+              → Σ Pos λ c → RT N xo c end × RS N xo ≺ c × Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c ≼ (RS* N xo₀)
     under-end N {xo = xo} (under₁ (mkBehind c yc lc _ _ ls* e*)) =
-      c , yc , lc , subst (φc ≼_) (sym (trans e* (lφ-ext (RC N xo) c (ix 1 ∷ ls*))))
-        (⊑-≼ (⊑-⊕ˡ φc (sub (readerR (LaneRec.stE (RC N xo))) ∷ (proj₁ (lzs-sub (RC N xo) c) ++ (ix 1 ∷ ls*)))))
+      c , yc , lc , subst (φc ≼_) (sym e*)
+        (⊑-≼ (⊑-⊕ˡ φc (ix 1 ∷ ls*)))
       where φc = Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c
     under-end N {xo₀ = xo₀} {xo} (under⁺ {xo₁ = xo₁} B U) =
       let (c , yc , lc , le) = under-end N U
-      in c , yc , lc , ≼-trans {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {laneX (RS* N xo₁)} {laneX (RS* N xo₀)} le (behind-after N B)
+      in c , yc , lc , ≼-trans {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {(RS* N xo₁)} {(RS* N xo₀)} le (behind-after N B)
 
     -- No lane queued under a pin's is imaged before the elaborated pin.
     under-pin : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k r l′ p′ q₀ a₀} (xo : oM N q (out a)) → RT N xo k (pin r)
               → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ → TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
-              → {xo₀ : oM N q₀ (out a₀)} → Under N xo₀ xo → laneX (RS* N xo₀) ≺ p′ → ⊥
+              → {xo₀ : oM N q₀ (out a₀)} → Under N xo₀ xo → (RS* N xo₀) ≺ p′ → ⊥
     under-pin N {p′ = p′} xo yk pu yr {xo₀} U lt =
       let (c , yc , lc , le) = under-end N U
       in end-pin N xo yc yk (RL′.pin-own (RC N xo) N ⦃ rc-ok N xo ⦄ (rt-tab N xo yc) tt (end-nl N xo yc lc) (rt-tab N xo yk) pu yr
-           (≼-≺-≺ {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {laneX (RS* N xo₀)} {p′} le lt))
-
-    -- A lane's put of a pin, its record's.
-    pin-put : ∀ N {q a k r l p′} (xo : oM N q (out a)) → RT N xo k (pin r) → lPut (RC N xo) k l → RT* N xo l (pin p′)
-            → Σ Pos λ l′ → Rel.Put (Out.rel (LaneRec.lane (RC N xo))) N k l′ × TR (LaneRec.tab* (RC N xo)) l′ (pin p′)
-    pin-put N {k = k} {l = l} {p′} xo y ((l′ , pu , _ , _ , e* , yr , _ , pn) , _) y* = l′ , pu , subst (TR (LaneRec.tab* (RC N xo)) l′) e≡ yr
-      where
-        w = pn (rt-tab N xo y)
-        yr′ : TR (LaneRec.tab* (RC N xo)) l′ (pin (proj₁ w))
-        yr′ = subst (TR (LaneRec.tab* (RC N xo)) l′) (proj₁ (proj₂ w)) yr
-        e≡ : e* ≡ pin p′
-        e≡ = trans (proj₁ (proj₂ w))
-          (InvAt.func (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC N xo)) N)
-            (subst (λ z → TR (ETab (RC N xo) N) z (pin (proj₁ w))) (sym (proj₂ (proj₂ w))) (lane-pin-row (RC N xo) yr′)) (rt*-tab N xo y*))
+           (≼-≺-≺ {Rel.φ (Out.rel (LaneRec.lane (RC N xo))) N c} {(RS* N xo₀)} {p′} le lt))
 
     -- A lane pin's connect bounds every other lane's value imaged before
     -- its elaborated pin.
@@ -159,13 +145,12 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         φ₀ = Rel.φ (Out.rel (LaneRec.lane R₀)) N k₀
         nl₀ : ¬ RL R₀ k₀
         nl₀ = nl-ev (Rel.corr (Out.rel (LaneRec.lane R₀)) N ⦃ rc-ok N xo₀ ⦄) (rt-tab N xo₀ y₀) (λ ())
-        seen : Clear N xo₀ (RS N xo) (laneX (RS* N xo)) → k₀ ≺ _
+        seen : Clear N xo₀ (RS N xo) (RS* N xo) → k₀ ≺ _
         seen C = fc (lp-lrow N xo₀ (Clear.lane C) y₀ ly₀ tt nl₀ (kept-row N xo₀ y₀ (λ ()))) lt
         queued : Under N xo₀ xo → ⊥
-        queued U = let (_ , pu , yr) = pin-put N xo y lp y* in
-          under-pin N xo y pu yr U
-            (≼-≺-≺ {laneX (RS* N xo₀)} {φ₀} {p′} (Rel.after-φ (Out.rel (LaneRec.lane R₀)) ⦃ rc-ok N xo₀ ⦄ (rt-tab N xo₀ y₀) tt nl₀)
-              (≼-≺-≺ {φ₀} {φ₀ ⊕ˡ lZs R₀ k₀} {p′} (⊑-≼ (⊑-⊕ˡ φ₀ (lZs R₀ k₀))) (subst (_≺ p′) (trans (lane-φ xo₀ y₀ ly₀) (lφ-ˡ R₀ k₀)) lt)))
+        queued U = under-pin N xo y (proj₁ lp) (rt*-tab N xo y*) U
+          (≼-≺-≺ {(RS* N xo₀)} {φ₀} {p′} (Rel.after-φ (Out.rel (LaneRec.lane R₀)) ⦃ rc-ok N xo₀ ⦄ (rt-tab N xo₀ y₀) tt nl₀)
+            (subst (_≺ p′) (lane-φ xo₀ y₀ ly₀) lt))
 
     module Fields (done-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {c} → oM N c end → MJ.J.Done N c ⇔ MJ*.J.Done N (srcφ N c))
                   (done-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a c} (xo : oM N q (out a)) → RT N xo c end → RS N xo ≺ c
@@ -312,6 +297,42 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       put-before′ : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l k′ e′} → TR (Pd op N) k skip → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′ → l ≼ φ′ N k′
       put-before′ N x pl x′ un′ nl′ lt = put-pair N x pl x′ un′ nl′ lt (pair (part (j→ x)) (part (j→ x′)))
+
+      -- A skip's put shows nothing: a hand-off's its image, a source's
+      -- and a lane's what the source and the lane show there.
+      put-mute-src : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l} → SrcPut N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-src N (l′ , x₀ , pu , refl , _) =
+        let (_ , y , mu) = CO.put-mute N x₀ pu in
+        skip , j*← (Joining.step (each-skip N y (muted-end mu) (put-live N x₀ pu))) , inj₁ refl
+
+      put-mute-lane : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a k l} (xo : oM N q (out a)) → Runs N q → RT N xo k skip → RS N xo ≺ k → ¬ Off N q k → Put′ N k l
+                    → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-lane N xo r y ly nc pl =
+        let pu = lane-put→ xo y ly pl
+            (e* , y* , mu) = Corr.put-mute (lane-corr (RC N xo) ⦃ rc-ok N xo ⦄) (rt-tab N xo y) pu
+        in e* , lane-row* N xo (runs→ N xo r) (rt*-of N xo y y*) (put-on N xo r y ly nc pu) (work-mu mu) , mu
+        where
+          work-mu : ∀ {e : Ev (IE B)} → Muted e → Work e
+          work-mu (inj₁ refl)       = tt
+          work-mu (inj₂ (_ , refl)) = tt
+
+      put-mute-j : ∀ N ⦃ _ : OkAt Sp N ⦄ {k l e} → MJ.Jc N k e → e ≡ skip → Put′ N k l → Σ (Ev (IE B)) λ e* → TR (Q′ N) l e* × Muted e*
+      put-mute-j N (Joining.val xo) _ pl = put-mute-src N (outer-put N (inj₂ (_ , _ , xo , refl)) pl)
+      put-mute-j N (Joining.step x₀) _ pl = put-mute-src N (src-put N x₀ pl)
+      put-mute-j N (Joining.opin x₀) () pl
+      put-mute-j N (Joining.oend x₀ _) () pl
+      put-mute-j N (Joining.opass x₀ _) _ pl = put-mute-src N (src-put N x₀ pl)
+      put-mute-j N (Joining.lane xo r yl nc _) refl pl = put-mute-lane N xo r (lrt xo yl) (lst xo yl) nc pl
+      put-mute-j N (Joining.lend xo _ yl _ _ _) () pl
+      put-mute-j N (Joining.lpass xo _ yl _ _ _) _ pl = ⊥-elim (lput-end (RC N xo) (lane-put→ xo (lrt xo yl) (lst xo yl) pl) (rt-tab N xo (lrt xo yl)))
+      put-mute-j N (Joining.hand xo r yl nc h) _ pl =
+        skip , subst (λ z → TR (Q′ N) z skip) (sym (hand-put N (_ , _ , xo , _ , lrt xo yl , lst xo yl , h , refl) pl))
+                 (proj₁ (proj₂ (img-hand N xo r (lrt xo yl) (lst xo yl) nc h))) , inj₁ refl
+      put-mute-j N (Joining.left _ _ _ _ _) () pl
+      put-mute-j N (Joining.run () _)
+      put-mute-j N (Joining.rend () _ _)
+      put-mute-j N (Joining.rpass () _ _)
+      put-mute-j N (Joining.rhand () _)
 
       pin-pair : ∀ N ⦃ _ : OkAt Sp N ⦄ {k r l k′ e′} → TR (Pd op N) k (pin r) → Put′ N k l → TR (Pd op N) k′ e′ → Unpinned e′ → ¬ Late′ N k′ → k ≺ k′
                → Pair N k k′ (pin r) e′ → l ≼ φ′ N k′
@@ -568,7 +589,7 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
           un = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ sh))))
           nl = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
           mt = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ (proj₂ sh)))))
-          bu = InvAt.burst (tab-at n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f (LaneRec.a (RC N xo))) k′ c′)) {ρ*c} uρ*c Dc (LaneRec.adm* (RC N xo)) N) yc (rt*-tab N xo y*′) cm
+          bu = InvAt.burst (tab-at n (elab ρι² (f (LaneRec.a (RC N xo)))) {ρ*h} uρ*h Dh (LaneRec.adm* (RC N xo)) N) yc (rt*-tab N xo y*′) cm
           w : Pos
           w = proj₁ bu
           ie : instantOf c ≡ instantOf m
@@ -624,5 +645,5 @@ module MergeOrd {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
       j-corr : ∀ N ⦃ _ : OkAt Sp N ⦄ → Corr {B} p c₁ (φ′ N) (Put′ N) (Late′ N) (Heard ρι ρ* N) (TR (Pd op N)) (TR (Q′ N))
       j-corr N = record
-        { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; pin-before = pin-before′ N
+        { row→ = row→′ N ; late-put = late-put′ N ; pin→ = pin→′ N ; put-before = put-before′ N ; put-mute = (λ x pl → put-mute-j N (j→ x) refl pl) ; pin-before = pin-before′ N
         ; shown← = shown←′ N ; place = place′ N ; mono = mono′ N ; inst = inst′ N ; home = home′ N }

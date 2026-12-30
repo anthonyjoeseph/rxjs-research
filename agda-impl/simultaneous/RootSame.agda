@@ -24,8 +24,8 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; _≟ⁱ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _≟ⁱ_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; end; Unpinned; EmissionSet; Few; _≺_; _≼_)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (few-ind; ≼-refl; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≼-≺-≺)
@@ -37,11 +37,11 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Settled using (module Along; module Prefix; reaches)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (Corr; Rel; module Rel; Every; rel-pull; keys; in-keys)
 open import simultaneous.TableKit using (TR; M; ends)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 visible-un : ∀ {X : Set} {e : Ev X} → Visible e → Unpinned e
 visible-un {e = out _} _ = tt

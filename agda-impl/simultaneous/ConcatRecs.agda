@@ -12,8 +12,7 @@
 -- down the levels.
 module simultaneous.ConcatRecs where
 
-open import simultaneous.LaneEndSched using (laneX; laneXt; readerR)
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All)
@@ -28,16 +27,16 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Laws.Worlds using (⊑-refl; ⊕-injˡ)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; root; _≟ᵖ_; ix; _⊕_; Label; sub; last)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_; Label)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; out; end; module Values)
 open import denotation.Up using (up)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TableCorr using (OkAt; φ≡)
 open import simultaneous.TableKit using (TR)
@@ -51,7 +50,7 @@ open import simultaneous.MergeHeld using (module MergeHeld; lastWith-h; lastWith
 open import simultaneous.TableFlat using (lastWith; lastWith-∈)
 open import simultaneous.MergeCorr using (module MergeCorr)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; laneˢ; laneSrc)
+open Elaborate {C = Timeline} ending using (IE)
 
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 
@@ -172,13 +171,12 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
 
     -- Two records alike show their end alike.
     end-same : ∀ {N} {R R′ : LaneRec N} → Canon N R → Canon N R′ → LaneRec.seat R ≡ LaneRec.seat R′ → LaneRec.a R ≡ LaneRec.a R′
-             → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ c → endImageAt R N c ≡ endImageAt R′ N c
-    end-same {N} C C′ es ea e c =
-      cong₂ (λ z w → (z ⊕ˡ (sub (readerR w) ∷ ix 1 ∷ ix 0 ∷ [])) ⊕ [ last ]) (φ≡ (canon-same C′ C (sym es) (sym ea) (sym e) N c)) e
+             → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ c → lφ R c ≡ lφ R′ c
+    end-same {N} C C′ es ea e c = φ≡ (canon-same C′ C (sym es) (sym ea) (sym e) N c)
 
     -- A queued lane's elaborated subscription, under the waited-on end's
     -- image.
-    qd-stE : ∀ N ⦃ _ : OkAt Sp N ⦄ (R : LaneRec N) {c} (x : TR (LaneRec.tab R) c end) → qSt R c ≡ endImageAt R N c ⊕ [ ix 1 ]
+    qd-stE : ∀ N ⦃ _ : OkAt Sp N ⦄ (R : LaneRec N) {c} (x : TR (LaneRec.tab R) c end) → qSt R c ≡ lφ R c ⊕ [ ix 1 ]
     qd-stE N R x = qSt-end R N ⦃ LaneRec.ok R ⦄ x
 
     ----------------------------------------------------------------------
@@ -242,14 +240,13 @@ module ConcatRecs {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
             fin : ∀ {q₁} → (q₁ , R₁) ∈ Tags N → q₁ ≡ q′ → qSt R₁ c ≡ lφ (RCc N xo′) c ⊕ [ ix 1 ]
             fin m₁′ refl =
               trans (qd-stE N R₁ x) (cong (_⊕ [ ix 1 ])
-                (trans (end-same (view-canon (view-of N m₁′)) (view-canon (view-of N m′)) (proj₁ (tag-seat N m₁′ m′)) (proj₂ (tag-seat N m₁′ m′)) (tag-stE N m₁′ m′) c)
-                       (sym (cong (λ b → if b then LaneRec.endImage (RCc N xo′) c else LaneRec.outImage (RCc N xo′) c) (endAt-I (LaneRec.tab (RCc N xo′)) y)))))
+                (end-same (view-canon (view-of N m₁′)) (view-canon (view-of N m′)) (proj₁ (tag-seat N m₁′ m′)) (proj₂ (tag-seat N m₁′ m′)) (tag-stE N m₁′ m′) c))
 
     -- And their subscriptions with their lanes' hidden steps.
     cc-own* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a} (xo : oM N q (out a)) → LaneRec.seat (RCc N xo) ≡ q
-            → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ val* N q ⊕ˡ (ix 1 ∷ ls*)
-    cc-own* N {q} xo e = ix 0 ∷ ix 1 ∷ laneXt (val* N q ⊕ [ ix 1 ]) , cong laneX (own-stE N xo e)
+            → Σ (List Label) λ ls* → LaneRec.stE (RCc N xo) ≡ val* N q ⊕ˡ (ix 1 ∷ ls*)
+    cc-own* N {q} xo e = [] , own-stE N xo e
 
     cc-behind* : ∀ N ⦃ _ : OkAt Sp N ⦄ {q a q′ a′ c} (xo : oM N q (out a)) (xo′ : oM N q′ (out a′)) → LaneRec.seat (RCc N xo) ≡ c
-               → RTc N xo′ c end → Σ (List Label) λ ls* → laneX (LaneRec.stE (RCc N xo)) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
-    cc-behind* N {c = c} xo xo′ e (st , y) = ix 0 ∷ ix 1 ∷ laneXt (lφ (RCc N xo′) c ⊕ [ ix 1 ]) , cong laneX (behind-stE N xo xo′ e st y)
+               → RTc N xo′ c end → Σ (List Label) λ ls* → LaneRec.stE (RCc N xo) ≡ lφ (RCc N xo′) c ⊕ˡ (ix 1 ∷ ls*)
+    cc-behind* N {c = c} xo xo′ e (st , y) = [] , behind-stE N xo xo′ e st y

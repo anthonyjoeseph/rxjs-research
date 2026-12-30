@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; last; _⊕_; _▸_) renaming (sub to subᴾ)
-open import denotation.Events using (From∞; Frame∞; emit; stall; close; timelineAt)
+open import denotation.Events using (From∞; Frame∞; emit; stall; close; seat; tape)
 open import operation.PureObservable using (PureObs; module Machine; module Driver; Tape; play; ending; rest; due; opening) renaming (over to overT)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
@@ -30,7 +30,7 @@ open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLan
 open import operation.Key using (at; after; _<ᴷ_; at-<ᴷ; <ᴷ-asym; at-after; at-after₀)
 open import adequacy.Least using (KeyIn; k-own; k-kid; k-cut; k-take; k-src; k-body; Lo)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-least; found-plug)
-open import adequacy.Stamped using (frame-ahead; open-ahead; slot-next; pend-focus; inbox-asc)
+open import adequacy.Stamped using (frame-ahead; seat-ahead; slot-next; pend-focus; inbox-asc)
 open import adequacy.Weight using (Clock)
 open import adequacy.Path using (_⊑_; ⊑i; ⊑-trans; Path; _⇜_)
 
@@ -173,7 +173,7 @@ module _ {R : Set} where
   begins o c (connect s′ b)     q pth lo refl = ext-⊑ q [ ix 0 ]
   begins o c (defer l)          q pth lo refl = ext-⊑ q [ ix 1 ]
   begins o c (cold x)           q pth lo refl =
-    absorb c (pend (cold x) q) (coldS true (opening q (timelineAt x q))) q (λ {κ} h → inj₂ (<ᴷ-asym (at q) κ (open-ahead q (timelineAt x q) (cold-key h)))) lo
+    absorb c (pend (cold x) q) (coldS true (opening (seat x q) (tape x))) q (λ {κ} h → inj₂ (<ᴷ-asym (at q) κ (seat-ahead x q (cold-key h)))) lo
   begins o c empty              q pth lo refl = absorb c (pend empty q) (ofS 0 q []) q (λ h → inj₂ (of-key 0 q [] h)) lo
   begins o c (of xs)            q pth lo refl = absorb c (pend (of xs) q) (ofS 0 q xs) q (λ h → inj₂ (of-key 0 q xs h)) lo
   begins o c (connected x)      q pth lo eq with closedUp c x

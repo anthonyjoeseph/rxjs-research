@@ -23,8 +23,8 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; exhaustᶠ)
-open import denotation.Position using (Pos; root; _≟ᵖ_; _<ᵖ_; ix; _⊕_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos; _<ᵖ_; ix; _⊕_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_; _≼_; Ev; out; end; Unpinned; At; module ExhaustOn)
 open import denotation.Laws.JoinInv using (cur-val; cur-last; cur-le)
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-≺-≺; upto)
@@ -32,7 +32,7 @@ open import simultaneous.HorizonJoin using (module JoinBd; module JoinJ)
 open import simultaneous.CutParts using (ex-tr→; ex-tr←)
 open JoinBd using (outerB; laneB; laneH)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; UncutEnv)
 open import simultaneous.TableCorr using (OkAt; Corr; nl-ev)
 open import simultaneous.TableKit using (TR; Got; ends) renaming (M to Matches)
@@ -55,7 +55,7 @@ open import simultaneous.JoinGenJoin using (module JoinGenJoin)
 open import simultaneous.JoinPlain using (module JoinPlain)
 open import simultaneous.JoinPolicy using (module ExhaustRuns)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE; elab; each; laneˢ; laneSrc; closer; combined; trackers)
+open Elaborate {C = Timeline} ending using (IE; elab; each)
 
 -- AN EXHAUST'S RUN OVER LISTED TABLES IS DECIDED: each value's lane
 -- listed past its subscription, the run read off the listing
@@ -138,7 +138,7 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
   -- assembly over every lane, a lane running as its run says.
   module ExhaustTab {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open Parts Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
-    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr; lZs; lφ-ˡ)
+    open LaneCorr.Over n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk) using (lane-corr)
 
     module B = MergeCorr.Joiners n f s ρ uρ ρι ρ* uρ* env p p* ad ad* Os Ls Lc al lk
 
@@ -158,8 +158,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
                      (listC (3 + N) n s (ρ N) p) (λ a q → listC (3 + N) n (f a) (ρ N) q) c
 
     ex-done*? : ∀ N c → Dec (XJ*.J.Done N c)
-    ex-done*? N c = done-dec (XRun* N) (λ _ → ⊥) (run-dec (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q)) (λ _ → no (λ ()))
-                      (listC (3 + N) n eachS (ρ*c N) c₁) (λ a q → listC (3 + N) n (laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) (ρ*c N) q) c
+    ex-done*? N c = done-dec (XRun* N) (λ _ → ⊥) (run-dec (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q)) (λ _ → no (λ ()))
+                      (listC (3 + N) n eachS (ρ*h N) c₁) (λ a q → listC (3 + N) n (elab ρι² (f a)) (ρ*h N) q) c
 
     ----------------------------------------------------------------------
     -- A VALUE'S LANE RUNS EXACTLY WHERE ITS ELABORATION'S DOES.  The
@@ -343,8 +343,8 @@ module Exhausting {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ 
       { op = exhaustᶠ ; Runs = XRun ; Off = λ _ _ _ → ⊥ ; Runs* = XRun* ; Off* = λ _ _ _ → ⊥
       ; tr→ = λ {N} x → ex-tr→ n f s uρ p {N} x
       ; tr← = λ {N} j → ex-tr← n f s uρ p {N} j
-      ; tr*→ = λ {N} y → ex-tr→ n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} y
-      ; tr*← = λ {N} j → ex-tr← n (λ a → laneˢ (λ k′ c′ → laneSrc ρι⁴ (f a) k′ c′)) eachS {ρ*c} uρ*c c₁ {N} j
+      ; tr*→ = λ {N} y → ex-tr→ n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} y
+      ; tr*← = λ {N} j → ex-tr← n (λ a → elab ρι² (f a)) eachS {ρ*h} uρ*h c₁ {N} j
       ; done? = ex-done? ; done*? = ex-done*? ; runs→ = ex-runs→ ; runs← = ex-runs←
       ; off-up = λ { _ () } ; left-on = λ _ _ _ _ _ → inj₁ (λ ())
       ; left-on* = λ _ _ _ _ _ → inj₁ (λ ()) ; left-pin* = λ { _ _ _ _ _ _ _ _ () } ; img-on = λ { _ _ _ _ _ _ _ _ () } ; put-on = λ { _ _ _ _ _ _ _ () } ; on← = λ { _ _ _ _ _ _ _ _ _ () }

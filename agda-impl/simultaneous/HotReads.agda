@@ -25,7 +25,7 @@ open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
 open import denotation.Events using (<ᵖ-part)
 open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-irrefl; ≺-trans; ≼-or-≻; ≼-split; ≼-≺-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; ⊑-snoc; ⊑-snoc⁺; inside-⊑; ⊑-refl; ⊑-≼; ⊕-cancelˡ)
-open import denotation.Position using (Pos; Label; ix; sub; last; cascade; inside; _⊕_)
+open import denotation.Position using (Pos; Label; ix; sub; last; shut; cascade; inside; _⊕_)
 import quickcheck.Tabled as Tb
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself; laned; within)
 open import simultaneous.MadeOrd using (tw→)
@@ -66,6 +66,10 @@ lane? h u with T? (inside h u)
 ...   | last ∷ ys , refl  = no λ (v , ys′ , e) → off (⊕-cancelˡ h (last ∷ ys) (sub v ∷ ys′) (trans e (⊕ˡ-⊕ h (sub v ∷ ys′))))
   where
     off : ∀ {v ys′} → ¬ last ∷ ys ≡ sub v ∷ ys′
+    off ()
+...   | shut k r ∷ ys , refl = no λ (v , ys′ , e) → off (⊕-cancelˡ h (shut k r ∷ ys) (sub v ∷ ys′) (trans e (⊕ˡ-⊕ h (sub v ∷ ys′))))
+  where
+    off : ∀ {v ys′} → ¬ shut k r ∷ ys ≡ sub v ∷ ys′
     off ()
 
 -- Two readers' lanes under one row are ordered as the readers are.

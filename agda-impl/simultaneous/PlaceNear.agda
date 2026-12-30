@@ -16,12 +16,12 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_)
-open import denotation.Events using (Timeline; fresh)
+open import denotation.Position using (Pos)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; end; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻; ≺→≼)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (Live)
 open import simultaneous.InsideInst using (sw-inst-in)
@@ -33,7 +33,7 @@ open import simultaneous.TableKit using (TR)
 pin-inj : ∀ {X : Set} {a b : Pos} → _≡_ {A = Ev X} (pin a) (pin b) → a ≡ b
 pin-inj refl = refl
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- An end of a table by a position, or the position live in it.
 ended? : ∀ {X : Set} (t : Maybe (Tb.Listed X)) l → (Σ Pos λ c → TR t c end × c ≼ l) ⊎ Live (TR t) l

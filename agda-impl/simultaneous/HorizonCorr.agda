@@ -37,18 +37,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; root; _≟ᵖ_; inside; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; fresh; <ᵖ-part)
+open import denotation.Position using (Pos; inside; ix; sub; last; shut; _⊕_)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (Ev; Unpinned; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺→≼; ≼-or-≻)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-assoc; ⊕-identityʳ; ⊑-snoc⁺; ⊑-inside; inside-⊑)
 open import denotation.Laws.Cut using (ix-asc)
-open import simultaneous.SObs using (lone; module Elaborate)
+open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableKit using (TR)
 open import simultaneous.SpinKit using (S; sp→)
 open import simultaneous.Horizon using (Tag; free; held; module SpinB; past-child; sub-between)
 
-open Elaborate {C = Timeline} _≟ᵖ_ root (fresh (λ p → p)) lone using (IE)
+open Elaborate {C = Timeline} ending using (IE)
 
 ------------------------------------------------------------------------
 -- Order against a pair of positions
@@ -79,20 +79,9 @@ _∪_ : (Pos → Set) → (Pos → Set) → Pos → Set
 _∪²_ : (Pos → Pos → Set) → (Pos → Pos → Set) → Pos → Pos → Set
 (P ∪² P′) k l = P k l ⊎ P′ k l
 
-pb-∪ : ∀ {P P′ z z*} → PB P z z* → PB P′ z z* → PB (P ∪² P′) z z*
-pb-∪ b b′ (inj₁ x) = b x
-pb-∪ b b′ (inj₂ x) = b′ x
-
-pa-∪ : ∀ {P P′ z z*} → PA P z z* → PA P′ z z* → PA (P ∪² P′) z z*
-pa-∪ a a′ (inj₁ x) = a x
-pa-∪ a a′ (inj₂ x) = a′ x
-
 -- Placements lie on one side of a pair as their late rows do.
 PW : (Pos → Pos → Set) → Pos → Pos → Set
 PW P z z* = PB P z z* × PA P z z*
-
-pw-∪ : ∀ {P P′ z z*} → PW P z z* → PW P′ z z* → PW (P ∪² P′) z z*
-pw-∪ {P} {P′} {z} {z*} (b , a) (b′ , a′) = pb-∪ {P} {P′} {z} {z*} b b′ , pa-∪ {P} {P′} {z} {z*} a a′
 
 pw-sub : ∀ {P P′ : Pos → Pos → Set} {z z*} → (∀ {k l} → P k l → P′ k l) → PW P′ z z* → PW P z z*
 pw-sub f (b , a) = (λ x → b (f x)) , (λ x → a (f x))
@@ -107,6 +96,7 @@ ix0-first {j} {z} lt nj with T? (inside j z)
 ...   | (ix (suc _) ∷ ys) , refl   = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 ...   | (sub _ ∷ ys) , refl        = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 ...   | (last ∷ ys) , refl         = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
+...   | (shut _ _ ∷ ys) , refl     = Equivalence.from T-≡ (<ᵖ-part j [] ys refl)
 
 -- A row made at a row's first child keeps that row's order against a pair
 -- no made row lies over.

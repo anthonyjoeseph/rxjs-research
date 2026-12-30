@@ -22,14 +22,14 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; Label; ix; last; Time; tick; _∙_; frame; Root; nested; fired; _▸_; tickᴿ; _⊕_)
-open import denotation.Events using (From; done; quiet; at; Frame; emit; stall; close; module Frame∞; module From∞; Timeline; timelineAt; <ᵖ-ix; <ᵖ-▸)
+open import denotation.Events using (From; done; quiet; at; Frame; emit; stall; close; module Frame∞; module From∞; Timeline; tape; seat; <ᵖ-ix; <ᵖ-▸)
 open import denotation.Events using (Events; frames; burst; start)
-open import denotation.EmissionSet using (Ev; end; _≺_; _≼_; Reach; InE; at-out; at-skip; at-end; on-out; on-skip; module Op)
+open import denotation.EmissionSet using (Truncate; Ev; end; _≺_; _≼_; Reach; InE; at-out; at-skip; at-end; on-out; on-skip; module Op)
 open import denotation.Laws.Modulus using (≺→≼; ≼-refl; ≺-≼-≺; ≼-≺-≺; ≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (hub; RealR; realR-hub; real-▸; hub-≺; step-par; world-▸; ▸-injʳ; ▸-hub; ⊑-▸; Plain; plain-ix;
   plain-last; W; W⁼; step; here; inW; Real; real-snoc; real-init; InvD; world-after; _⊑_; ⊑-≼;
   ext≢; Anc; self; up; plain; anc-view; parent-fun; anc-trans; anc-≼; world-anc⁼; nest-in;
-  timer-after)
+  timer-after; InvAt; Ok; seat-in; ok-seat; inv-in)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.Simultaneity using (effect-tick; step-tick)
 
@@ -293,8 +293,8 @@ private
     ... | inj₁ e              = ext≢ y ys (trans (sym eq) (trans eq′ (sym e)))
     ... | inj₂ (_ , refl , le) = fl-root Ry ne form le
 
-cold-inv : ∀ {A H} (c : Timeline A) → InvD H (Op.cold c)
-cold-inv {A} {H} c p (rp , dj) = record
+tape-inv : ∀ {A H} (m : From A 0) p → Ok H p → InvAt H p (Truncate (InE (start p m)))
+tape-inv {A} {H} m p (rp , dj) = record
   { world = λ x → wo (row m (proj₁ x))
   ; real  = λ x → re (row m (proj₁ x))
   ; func  = λ x x′ → fu m (proj₁ x) (proj₁ x′)
@@ -305,7 +305,6 @@ cold-inv {A} {H} c p (rp , dj) = record
   ; pinned = λ x → ⊥-elim (ine-pin (proj₁ x))
   }
   where
-    m = timelineAt c p
     open CI {A} H p
     open S rp
 
@@ -352,6 +351,10 @@ cold-inv {A} {H} c p (rp , dj) = record
         ...   | inj₂ (b , a , pb) with parent-fun pb (step-par r₂ pl₂)
         ...     | refl = off xq xy Rq (realR-hub r₂ rr₂) ri₂ (hub-≺ r₂ l₂ rr₂) (anc-trans aq a)
         go xy (r₂ , l₂ , (_ , rr₂ , ri₂) , pl₂ , refl , _) le | inj₂ (_ , refl , le₂) = gr xy ri₂ (realR-hub r₂ rr₂) (hub-≺ r₂ l₂ rr₂) le₂
+
+-- A leaf's, from its seat.
+cold-inv : ∀ {A H} (c : Timeline A) → InvD H (Op.cold c)
+cold-inv c p ok = inv-in (seat-in c p) (tape-inv (tape c) (seat c p) (ok-seat c p ok))
 
 -- A frame played at or after its root's tick: every row at or after its
 -- next slot.

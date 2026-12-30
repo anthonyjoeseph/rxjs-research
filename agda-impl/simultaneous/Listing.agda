@@ -25,7 +25,7 @@ open import Relation.Nullary.Decidable.Core using (T?)
 
 open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as Ev
-open import denotation.Events using (Events; Timeline; timelineAt; start; ofᴱ)
+open import denotation.Events using (Events; Timeline; start; seat; tape; ofᴱ)
 open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
 open import denotation.EmissionSet
   using (out; skip; end; EmissionSet; _≺_; Few; InE; at-out; at-skip; at-end; on-out; on-skip; enter;
@@ -116,7 +116,7 @@ spin-exact N p = record
 -- a type mentions a program's table and never runs it.
 opaque
   listC : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-  listC N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
+  listC N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c)) ⊣ false)
   listC N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
   listC N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
   listC N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -141,7 +141,7 @@ opaque
 
 -- One former of the listing, over its parts' listings.
 LStep : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-LStep N n       (cold c)          ρ p = just (walkN N (start p (timelineAt c p)) ⊣ false)
+LStep N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c)) ⊣ false)
 LStep N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
 LStep N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
 LStep N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -187,7 +187,7 @@ opaque
   listC-is N zero    (defer l) ρ p = refl
   listC-is N (suc n) (defer l) ρ p = refl
 
-  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start p (timelineAt c p)) ⊣ false)
+  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start (seat c p) (tape c)) ⊣ false)
   cold-is N n c p = refl
 
   empty-is : ∀ {Γ A} N n {ρ : All Tb.Listed Γ} p → listC {A = A} N n empty ρ p ≡ just ([ p ⊕ [ last ] , end ] ⊣ false)
@@ -246,17 +246,6 @@ module _ {Γ : List Set} {X Y : Set} (h : ℕ → ℕ) n (i : X ∈ Γ) (t : ℕ
 
     connected-wk : ∀ p → (λ N → listC (h N) n (connected (there i)) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (connected i) (ρ N) p)
     connected-wk p = refl
-
-    scanned-wk : ∀ {B} (f : B → X → B) z p → (λ N → listC (h N) n (scan f z (connected (there i))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (scan f z (connected i)) (ρ N) p)
-    scanned-wk f z p = refl
-
-    of-wk : ∀ {B : Set} → (λ (xs : List B) q N → listC (h N) n (of xs) (t N ∷ ρ N) q) ≡ (λ xs q N → listC (h N) n (of xs) (ρ N) q)
-    of-wk = refl
-
-    -- Two lists read off each scanned value, the elaborated reader's shape.
-    read-wk : ∀ {B C} (u v : B → List C) (f : B → X → B) z p
-            → (λ N → listC (h N) n (two u v (scan f z (connected (there i)))) (t N ∷ ρ N) p) ≡ (λ N → listC (h N) n (two u v (scan f z (connected i))) (ρ N) p)
-    read-wk u v f z p = refl
 
 -- What a reading shows before it is truncated to what it reaches.
 Raw : ∀ {A} → Den A → Pos → EmissionSet A
