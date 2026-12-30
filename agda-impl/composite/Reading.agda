@@ -9,7 +9,6 @@ module composite.Reading where
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_)
 import Data.List as L
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -24,7 +23,7 @@ open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-split; entered-few)
 open import denotation.Laws.Worlds using (InvAt; Ok)
 open import simultaneous.Layers using (after-≺; pinby-vis)
-open import simultaneous.Relations using (Met; values; Ends; events)
+open import simultaneous.Relations using (Met; values; events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Runs using (heard; _⊑_)
 open import composite.Transfer using (forth; back; EvR; out; end; flip; _⁻)
@@ -132,10 +131,6 @@ same-values (keep {e = out _} _ refl r) = cong (_ ∷_) (same-values r)
 same-values (keep {e = skip} _ refl r)  = same-values r
 same-values (keep {e = pin _} _ refl r) = same-values r
 same-values (keep {e = end} _ refl r)   = same-values r
-
-same-ends : ∀ {A} {M : Pos → Pos → Set} {rs rs′ : List (Pos × Ev A)} → Read just M rs rs′ → Ends rs → Ends rs′
-same-ends (keep _ refl _) (here e)  = here e
-same-ends (keep _ refl r) (there h) = there (same-ends r h)
 
 -- Matched all through, a match either way.
 module Total {A} {M : Pos → Pos → Set} {X Y : EmissionSet A}

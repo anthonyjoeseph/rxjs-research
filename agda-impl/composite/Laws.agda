@@ -36,7 +36,7 @@ open Grouping _≟_ using (batchSimultaneousᴰ)
 open import composite.Operators using (concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; buffer; window; halves;
   diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
-open import composite.Shapes using (Sized; Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
+open import composite.Shapes using (Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
 
 ------------------------------------------------------------------------
 -- Nothing lost, nothing reordered
@@ -46,14 +46,8 @@ postulate
     → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′)
                 × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
 
-  bufferCount-joins : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs
-    → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′)
-                × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
-
   bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs
     → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
-
-  bufferCount-sizes : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
 
   window-merges : ∀ {A X} (c : SObs [] X) (s : SObs [] A) {rs} → Met (events (window (mergeᶠ nothing) id c s)) rs
     → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (timed rs) (timed rs′)

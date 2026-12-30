@@ -33,7 +33,7 @@ open import denotation.Laws.ShowsJoin using (module Flat)
 open import denotation.Laws.Lift using (step-≼)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Worlds using (InvAt; Ok; Shows; ok-step; ok-in; world-after)
-open import denotation.Read using (Run; []; _∷_)
+open import denotation.Read using (Run; []; _∷_; Visible)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (at-func; seen-at; run-row; run-det; run-past-end)
@@ -51,6 +51,13 @@ whole {U = U} {v} sh (ks , h) = ks , λ {k} x lt → ∈-stable λ ¬i →
 
 reached : ∀ {A} {U : EmissionSet A} {v k e} → Few U v → k ≼ v → U k e → Truncate U k e
 reached {U = U} fu le x = x , few-reach (few-down {X = U} fu le)
+
+-- Few rows lie before a visible row shown.
+few-visible : ∀ {X : Set} {t : EmissionSet X} {k e} → Truncate t k e → Visible e → Few t k
+few-visible {e = out _} (_ , ks , h) _ = ks , λ x lt → h x lt tt
+few-visible {e = end}   (_ , ks , h) _ = ks , λ x lt → h x lt tt
+few-visible {e = skip}  _ ()
+few-visible {e = pin _} _ ()
 
 -- A value comes before the end.
 val-end : ∀ {A H p} {t : EmissionSet A} {q c a} → InvAt H p t → t q (out a) → t c end → q ≺ c

@@ -19,7 +19,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong;
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; ix; _⊕_; tick)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; _≺_; _≼_; Few; Truncate; Ended; LaneOf; enter;
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; _≺_; _≼_; Few; Ended; LaneOf; enter;
   module Joining)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≼-trans)
@@ -28,7 +28,7 @@ open import denotation.Read using (Visible)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
-open import composite.Merged using (module Merged; Quiet; whole; reached; val-end)
+open import composite.Merged using (module Merged; Quiet; whole; reached; val-end; few-visible)
 open import composite.Operators using (mergeMap)
 open import composite.Reading using (module Total; carries; at-root)
 open import composite.Runs using (_≈_)
@@ -274,12 +274,6 @@ module Nest {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs 
     ML.J.lane (OfLeft.up fl (MI.J.lane x tt (MI.past x y) (λ ()) tt) (≺→≼ {q} {k} (begun ML.F l))) tt l (λ ()) tt
   out-left _ (Joining.lane x _ ((Joining.run () _ , _) , _) _ _)
   out-left _ (Joining.run () _)
-
-  few-visible : ∀ {X} {t : EmissionSet X} {k e} → Truncate t k e → Visible e → Few t k
-  few-visible {e = out _} (_ , ks , h) _ = ks , λ x lt → h x lt tt
-  few-visible {e = end}   (_ , ks , h) _ = ks , λ x lt → h x lt tt
-  few-visible {e = skip}  _ ()
-  few-visible {e = pin _} _ ()
 
   rightward : ∀ {k e} → events E k e → Visible e → events D k e
   rightward {k} {e} x vi = go x (few-visible x vi) vi
