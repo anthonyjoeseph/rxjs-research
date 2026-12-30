@@ -217,7 +217,9 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
 // The values of one instant as one array, released as the instant ends, in
 // the order they came.  The subscribe burst is one batch.  A run's end
 // releases what is held and completes at once: its last instant may never
-// end, where a source it left loops for ever.
+// end, where a source it left loops for ever.  So the run is read through a
+// `connect`: `done` is queued before the run starts, and a run that ends
+// within its subscribe burst is heard to end there and then.
 //
 // Each `begin` is sent on only once its `over` is heard here, so whatever
 // batches the result again hears that `over` later, and meets this batch
@@ -230,15 +232,20 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
 export const batchSimultaneous = <A>(
   source: SObservable<A>,
 ): SObservable<A[]> =>
-  rx.merge(rx.concat(source, rx.of(done)), rx.of(over)).pipe(
-    rx.mergeMap((e: Read<A>) => heed(e)),
-    rx.takeWhile((e) => e.type !== "done", true),
-    rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
-      held: [],
-      out: [],
-    }),
-    rx.mergeMap(({ out }) => rx.from(out)),
-  );
+  rx
+    .merge(
+      source.pipe(rx.connect((run) => rx.concat(run, rx.of(done)))),
+      rx.of(over),
+    )
+    .pipe(
+      rx.mergeMap((e: Read<A>) => heed(e)),
+      rx.takeWhile((e) => e.type !== "done", true),
+      rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
+        held: [],
+        out: [],
+      }),
+      rx.mergeMap(({ out }) => rx.from(out)),
+    );
 
 //////////////////////////////////////////////////////////////////////////
 // To and from rxjs

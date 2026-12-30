@@ -21,10 +21,10 @@ instantOf = instantᵖ
 rootOf : Pos → Pos
 rootOf p = instantOf p ∙ []
 
--- Where the batcher subscribes the program it batches: the concat in the
--- first lane of its merge, the program in the concat's first.
+-- Where the batcher subscribes the program it batches: the source of the
+-- connect in the first lane of its merge.
 core : Pos
-core = frame ∙ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 1 ∷ [])
+core = frame ∙ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
 
 -- A grouping read off a prefix, its last group kept only once its
 -- instant is over: until then it may still grow.

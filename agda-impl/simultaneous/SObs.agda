@@ -24,7 +24,7 @@
 -- its begins read beside the real flatMap, so a switch, an exhaust or a
 -- queue never holds one back.
 --
--- NO CHILD IS A CONNECT'S SOURCE ITSELF (`shareˢ`): rxjs runs a source's
+-- NO ELABORATED CHILD IS A CONNECT'S SOURCE ITSELF (`shareˢ`): rxjs runs a source's
 -- subscribe burst to its end whatever unsubscribed below, so a child the
 -- plain run cuts mid-burst would run on elaborated, and a loop there
 -- would hang the run past every later instant.  The child is a lane of
@@ -257,9 +257,12 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   heed r            = of (r ∷ [])
 
   -- The run, then its end; and, once its subscribe returns, the end of its
-  -- subscribe burst.
+  -- subscribe burst.  The run is a connect's source, so its end is queued
+  -- before it starts, and heard even where the burst it ends in loops for
+  -- ever.  Nothing above cuts the run before its end is told, so it may be
+  -- the source itself.
   told : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
-  told s = merge (concatˢ (map emit s) (of (done ∷ []))) (of (over ∷ []))
+  told s = merge (connect s (concatˢ (map emit (connected (here refl))) (of (done ∷ [])))) (of (over ∷ []))
 
   going : ∀ {A} → Read A → Bool
   going done = false

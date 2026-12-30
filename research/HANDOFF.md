@@ -62,19 +62,21 @@ every `Held*` module and what only they use. Two facts:
 followed by `done`, with an `over` closing the subscribe burst; each begin
 adds an ending `over`; a `takeWhile` completes at `done`. Without `done`, a
 run that completes in an instant that then loops for ever never releases
-its last batch: `concat(timer, connect(loop, take 1))`.
+its last batch: `concat(timer, connect(loop, take 1))`. The run is a
+connect's source, so `done` is queued before it starts; behind a plain
+concat, a run ending inside a subscribe burst that loops would not be heard.
 
 **Position `core`.** The elaborated run is read where the batcher
-subscribes it (`Readings.core`), not at the root, so batcher rows and
-elaborated rows share positions.
+subscribes it (`Readings.core`), not at the root. A run row at `q` is told
+at `q ⊕ [ sub g ]`, `g` the body's subscription.
 
 **The assembly, in order.** Each is a module:
 
 1. `LedTop`: LED at `core`, decided.
 2. no row of the elaborated run lies under a `shut` label, so an ending
    lies past every value of its instant.
-3. the rows of `reads`: a value where the elaborated run has it; the
-   frame's `over`; a begin's `over` at `shutAt` its lane; `done` at the
+3. the rows of `reads`: a value under the elaborated run's; the frame's
+   `over`; a begin's `over` at `shutAt` its lane; `done` under the
    elaborated end. Each finite below when the elaborated row is.
 4. a list lemma: a list of values, overs and `done` in which an `over` or
    `done` of a value's instant follows it before any other instant's row
