@@ -35,6 +35,21 @@ open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; col
 counting : ∀ {A : Set} → ℕ × List A → A → ℕ × List A
 counting (i , _) a = suc i , a ∷ []
 
+-- A value beside the last one.
+changed : ∀ {A : Set} → DecidableEquality A → Maybe A → A → Maybe A × List A
+changed _≟_ nothing  a = just a , a ∷ []
+changed _≟_ (just b) a = just a , (if does (b ≟ a) then [] else a ∷ [])
+
+paired : ∀ {A : Set} → Maybe A → A → Maybe A × List (A × A)
+paired nothing  a = just a , []
+paired (just b) a = just a , (b , a) ∷ []
+
+-- A buffer leaves at `suc n`, or with the completion if it holds any.
+filled : ∀ {A : Set} → ℕ → List A → Maybe A → List A × List (List A)
+filled n b       (just a) = if length (b ∷ʳ a) ≡ᵇ suc n then ([] , (b ∷ʳ a) ∷ []) else (b ∷ʳ a , [])
+filled n []      nothing  = [] , []
+filled n (x ∷ b) nothing  = [] , (x ∷ b) ∷ []
+
 -- A value, a word from the notifier, or the source's completion.
 data Token (A : Set) : Set where
   item : A → Token A
@@ -44,6 +59,10 @@ data Token (A : Set) : Set where
 going : ∀ {A} → Token A → Bool
 going stop = false
 going _    = true
+
+held : ∀ {A} → List A → Token A → List A × List (List A)
+held b (item a) = b ∷ʳ a , []
+held b _        = [] , b ∷ []
 
 -- A window shuts before the next opens, as in rxjs.
 data Pane (A : Set) : Set where
@@ -131,18 +150,10 @@ module _ {C : Set → Set₁} where
   take (suc n) s = spread proj₂ (takeWhile true (λ st → proj₁ st <ᵇ suc n) (scan counting (0 , []) s))
 
   distinctUntilChanged : ∀ {Γ A} → DecidableEquality A → Obs C Γ A → Obs C Γ A
-  distinctUntilChanged {A = A} _≟_ = machine step nothing
-    where
-      step : Maybe A → A → Maybe A × List A
-      step nothing  a = just a , a ∷ []
-      step (just b) a = just a , (if does (b ≟ a) then [] else a ∷ [])
+  distinctUntilChanged _≟_ = machine (changed _≟_) nothing
 
   pairwise : ∀ {Γ A} → Obs C Γ A → Obs C Γ (A × A)
-  pairwise {A = A} = machine step nothing
-    where
-      step : Maybe A → A → Maybe A × List (A × A)
-      step nothing  a = just a , []
-      step (just b) a = just a , (b , a) ∷ []
+  pairwise = machine paired nothing
 
   ------------------------------------------------------------------------
   -- One after another
@@ -163,15 +174,7 @@ module _ {C : Set → Set₁} where
 
   -- Buffers of `suc n`, the rest as the source completes.
   bufferCount : ∀ {Γ A} → ℕ → Obs C Γ A → Obs C Γ (List A)
-  bufferCount {A = A} n s = machine step [] (notices s)
-    where
-      full : List A → List A × List (List A)
-      full b = if length b ≡ᵇ suc n then ([] , b ∷ []) else (b , [])
-
-      step : List A → Maybe A → List A × List (List A)
-      step b       (just a) = full (b ∷ʳ a)
-      step []      nothing  = [] , []
-      step (x ∷ b) nothing  = [] , (x ∷ b) ∷ []
+  bufferCount n s = machine (filled n) [] (notices s)
 
   -- The source and its notifier, over once the source is.
   tokens : ∀ {Γ A X} → Obs C Γ X → Obs C Γ A → Obs C Γ (Token A)
@@ -180,11 +183,7 @@ module _ {C : Set → Set₁} where
   -- `buffer(c)`: what is held leaves at each word from `c`, and as the
   -- source completes.
   buffer : ∀ {Γ A X} → Obs C Γ X → Obs C Γ A → Obs C Γ (List A)
-  buffer {A = A} c s = machine step [] (tokens c s)
-    where
-      step : List A → Token A → List A × List (List A)
-      step b (item a) = b ∷ʳ a , []
-      step b _        = [] , b ∷ []
+  buffer c s = machine held [] (tokens c s)
 
   -- `window(c)`, each window put through `F` and flattened by `op`.
   window : ∀ {Γ A B X} → FlatOp → (∀ {Δ} → Obs C Δ A → Obs C Δ B) → Obs C Γ X → Obs C Γ A → Obs C Γ B

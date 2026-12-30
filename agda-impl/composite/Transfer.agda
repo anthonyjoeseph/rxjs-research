@@ -17,7 +17,7 @@
 module composite.Transfer where
 
 open import Data.Bool using (Bool; T; not; true; false)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_]; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_)
@@ -25,16 +25,16 @@ open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<_; _≤_; _∸_; s≤s; z≤n)
 open import Data.Nat.Properties using (≤-trans)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂; swap)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Sum using (inj₁; inj₂)
+open import Data.Unit using (tt)
 open import Relation.Nullary using (¬_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst; cong)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 import denotation.Events as E
 open import denotation.Events using (fixed; From; Frame; Frame∞; From∞; ofᴱ; frames; burst; start)
-open import denotation.Position using (Pos; Label; Root; Time; ix; sub; last; tick; inside; _<ᵖ_; _⊕_; _∙_; cascade; nested; fired; _▸_)
-open import denotation.EmissionSet
+open import denotation.Position using (Pos; Root; Time; sub; last; tick; inside; _⊕_; nested; fired; _▸_)
+open import denotation.EmissionSet using (After; Bare; module Bounded; module Connecting; DeferT; Den; Dep; EmissionSet; Ended; Ev; module ExhaustOn; InE; module Joining; LaneOf; MapT; module Op; Proper; Reach; Rejoin; module Scan; Spin; Superseded; module TakeWhile; Truncate; Unpinned; module Values; Work; _≺_; _≼_; at-end; at-out; at-skip; body; end; ended; enter; guard; heard; hot; late; map-end; map-out; map-pin; map-skip; on-out; on-skip; out; pin; shown; skip; spin)
 open import denotation.Laws.Modulus using (≼-antisym; ≺-irrefl; entered-reach)
 open import denotation.Laws.Worlds using (Plain; plain-ix; plain-last; notT)
 

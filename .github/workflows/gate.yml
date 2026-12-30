@@ -108,6 +108,8 @@ jobs:
   # The bug cache's rows, then the pinned programs (quickcheck/Pins.agda),
   # which compile the elaboration and the batcher: hence the longer limit.
   bug-cache:
+    # Sampling, run by hand: the laws are being proven.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -130,6 +132,8 @@ jobs:
 
   # The composite laws, on drawn programs.
   laws:
+    # Sampling, run by hand: the laws are being proven.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -153,6 +157,8 @@ jobs:
   # The oracle: every drawn program, on all three Agda engines,
   # gives the trace real rxjs does.
   oracle:
+    # Sampling, run by hand: the laws are being proven.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

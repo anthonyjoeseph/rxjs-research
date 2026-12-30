@@ -7,29 +7,29 @@
 -- is the same program at both.
 module composite.Shifted where
 
-open import Data.Bool using (Bool; true; false; T; _∧_)
-open import Data.List using (List; []; _∷_; [_]; _++_; length; drop)
+open import Data.Bool using (Bool; false; T; _∧_)
+open import Data.List using ([]; _∷_; _++_; length; drop)
 import Data.List as L
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any as Any using ()
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.List.Relation.Binary.Pointwise using (≡⇒Pointwise-≡)
 open import Data.List.Properties using (length-map)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _<_; _<ᵇ_; s≤s; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _<_; s≤s)
 open import Data.Nat.Properties using (≤-reflexive; ≤-trans; m≤n+m; +-identityʳ; +-assoc; m+n∸m≡n; <-irrefl; m<m+n)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong; cong₂)
 open import Data.Empty using (⊥; ⊥-elim)
 
-open import denotation.Position hiding (nested)
+open import denotation.Position using (Instant; Path; Pos; _∙_; _≟ⁱ_; _⊕_; _▸_; cascade; cmpInstant; cmpPath; cmpPos; cmpℕ; fired; frame; gt; inside; insideᵗ; instant; isEq; isLt; ix; last; lexi; lt; path; sub; tick)
 open import denotation.Simultaneity using (effect-tick; cascade-inj; reflˡ; reflⁱ)
 open import denotation.Laws.Worlds using (Plain; plain-ix; plain-last; ⊕-assoc; ⊕-identityʳ)
 open import composite.Transfer using (Shift; Rows; fixedᴿ)
-open import composite.Alike
+open import composite.Alike using (Alike; Alike∞; Handle; Handles; Rel; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
 open import composite.Alone using (alikeᴿ)
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline; From; fixed)
 open import denotation.EmissionSet using (enter; ⟦_⟧)
 open import denotation.Laws.Worlds using (Ok)
@@ -277,8 +277,8 @@ handles []      = []
 handles (_ ∷ Γ) = _≡_ ∷ handles Γ
 
 handle : ∀ {Γ A} (i : A ∈ Γ) → Handle (handles Γ) _≡_ i i
-handle (Any.here refl) = Handle.here
-handle (Any.there i)   = Handle.there (handle i)
+handle (here refl) = Handle.here
+handle (there i)   = Handle.there (handle i)
 
 mutual
   itself-alike : ∀ {Γ A} (s : SObs Γ A) → Alike Same (handles Γ) _≡_ (plain s) (plain s)

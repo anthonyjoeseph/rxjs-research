@@ -34,7 +34,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 #### A program subscribed elsewhere
 
-An author's program shows the same rows wherever and whenever it is subscribed, up to an order-preserving renaming of positions. Every operator reading a source's completion, or resubscribing one, rests on it. Settled by stating it of `enter` at two positions and proving it former by former.
+`composite.Shifted` shows a program's rows are the same wherever subscribed; what is open is reading a lane of a flattening back as such a program, and that nothing after it is hidden. Settled by a law of one lane.
 Members: `repeat-concats`, `flatMap-of-left`, `bufferCount-{joins,finishes,sizes}`, `delay-finishes`.
 
 #### Lanes nested differently
@@ -59,5 +59,5 @@ Members: `merge-bounded`, `exhaust-bounded`, `switch-latest`, `lanes-in-order`.
 
 #### One source, read through
 
-The rows of a source read through operators on top; `simultaneous.Layers` already reads a `scan` and a merge of `of`s this way. No doubt about any of them.
-Members: `buffer-joins`, `scan-linked`, `distinct-neighbours`, `pairwise-chains`, `filter-{holds,filter,instants}`, `take-bounds`, `mergeMap-of`, `takeWhile-takeWhile`, `pipeline-of`, `map-instants`, `scan-instants`, `batched-once`, `end-stops`, `delay-shifts`, `alike`.
+A source read beside a notifier, behind a timer, or through the batcher. No doubt about any of them.
+Members: `buffer-joins`, `batched-once`, `delay-shifts`.

@@ -11,26 +11,26 @@
 module composite.Alone where
 
 open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_; [_]; length)
+open import Data.List using ([]; _∷_; length)
 open import Data.List.Relation.Unary.All using ([]; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
 open import Data.Nat using (ℕ; zero; suc; _≤_)
 open import Data.Nat.Properties using (≤-refl)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; cold)
 open import denotation.Position using (Pos; root)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Den; DenEnv; module Op; approx; ⟦_⟧; enter; EmissionSet; Reach; Ev)
+open import denotation.EmissionSet using (DenEnv; module Op; approx; ⟦_⟧; enter; EmissionSet; Reach; Ev)
 open import denotation.Laws using (from)
 open import denotation.Laws.Worlds using (Ok; ⊑-refl)
 open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Count using (DCnt; AgC; dcnt-back)
-open import composite.Alike
-open import composite.Transfer hiding (Rel)
+open import composite.Alike using (Alike; Alike∞; Handle; Handles; Itself; Leaves; Rel; SameRows; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; itself; mapʳ; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
+open import composite.Transfer using (DenR; EvR; Fwd; Rows; Shift; _⁻; back; connectᴿ; deferᴿ; emptyᴿ; end; flatMapᴿ; flip; forth; hotᴿ; mapʳᴿ; mapᴿ; ofᴿ; on; out; pin; reach-over; rows; scanᴿ; skip; takeWhileᴿ; turn; ⊥ᴿ)
 
 -- Handles related one by one.
 record EnvR (φ : Shift) {Γ Δ} (G : Handles Γ Δ) (ρ : DenEnv Γ) (ρ′ : DenEnv Δ) : Set₁ where
