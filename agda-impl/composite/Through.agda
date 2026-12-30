@@ -39,9 +39,10 @@ open import denotation.Simultaneity using (effect-tick)
 open import simultaneous.Layers using (inv-at; at-func; seen-at; after-≺; to≺; run-det; prefix-end; scanRows; laneRows; eachRows;
   prefix-values)
 open import simultaneous.Readings using (instantOf)
+open import simultaneous.Prefixes using (prefix-refl; prefix-trans)
 open import simultaneous.Relations using (Met; outs; values; Ends; events)
 open import simultaneous.SObs using (SObs; plain)
-open import composite.Layout using (Rows; Laid; onto; from; laid-∘; laid-id; laid-≈; scan-laid; scanRows-pre; mapRows; mapRows-pre; map-laid; spread-laid; eachRows-pre; takeRows; cutRows; takeRows-pre; takeWhile-laid; pre-map; pre-refl; pre-trans; begins)
+open import composite.Layout using (Rows; Laid; onto; from; laid-∘; laid-id; laid-≈; scan-laid; scanRows-pre; mapRows; mapRows-pre; map-laid; spread-laid; eachRows-pre; takeRows; cutRows; takeRows-pre; takeWhile-laid; pre-map; begins)
 open import composite.Operators using (mergeMap; filter; machine; take; counting; changed; paired; distinctUntilChanged; pairwise)
 open import composite.Runs using (heard; _⊑_; _≈_)
 open import composite.Shapes using (Pipeline; done; mapᵖ; filterᵖ; scanᵖ; takeWhileᵖ; piped; listed)
@@ -336,7 +337,7 @@ module _ {A : Set} (all : List A) where
   of-most : ∀ {rs} → Met E rs → Prefix _≡_ rs (ofRows 0 all)
   of-most m with run-det (λ x _ x′ _ → at-func (plain (of all)) x x′) m of-run
   ... | inj₁ p = p
-  ... | inj₂ p = subst (λ w → Prefix _≡_ w (ofRows 0 all)) (prefix-end m p (of-ends 0 all)) (pre-refl _)
+  ... | inj₂ p = subst (λ w → Prefix _≡_ w (ofRows 0 all)) (prefix-end m p (of-ends 0 all)) (prefix-refl _)
 
 -- Two programs whose whole runs tell the same are one.
 whole-⊑ : ∀ {A} {s t : SObs [] A} {rs₀ rt₀} → (∀ {rs} → Met (events s) rs → Prefix _≡_ rs rs₀) → Met (events t) rt₀ → heard rs₀ ≡ heard rt₀ → s ⊑ t
@@ -344,7 +345,7 @@ whole-⊑ most run eq m = let (ws , q , eq′) = pre-map _ _ (most m) eq in ws ,
 
 pipeline-of : ∀ {A B} (p : Pipeline A B) (xs : List A) → piped p (of xs) ≈ of (listed p xs)
 pipeline-of p xs =
-  whole-⊑ {s = piped p (of xs)} {of (listed p xs)} (λ m → let (rx , mx , pr) = from laid m in pre-trans pr (pipeRows-pre p (of-most xs mx))) (of-run (listed p xs)) same ,
+  whole-⊑ {s = piped p (of xs)} {of (listed p xs)} (λ m → let (rx , mx , pr) = from laid m in prefix-trans pr (pipeRows-pre p (of-most xs mx))) (of-run (listed p xs)) same ,
   whole-⊑ {s = of (listed p xs)} {piped p (of xs)} (of-most (listed p xs)) (onto laid (of-run xs)) (sym same)
   where
     laid = pipe-laid p (of xs)

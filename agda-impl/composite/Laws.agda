@@ -24,17 +24,17 @@ open import Data.Nat using (suc; _≤_; _+_; _≟_)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_)
 open import Function using (id)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (mergeᶠ; empty; of; map; flatMap; merge)
+open import Tree using (mergeᶠ; empty; of; map; flatMap)
 open import denotation.Position using (tick)
 open import denotation.EmissionSet using (out; end; _≺_; _≼_)
 open import simultaneous.SObs using (SObs)
 open import simultaneous.Relations using (events; batched; Met; values; Ends; ranked; stampedᴮ)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import composite.Operators using (mergeMap; concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; buffer; window;
-  halves; diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
+open import composite.Operators using (concatMap; switchMap; exhaustMap; concatᵒ; repeat; bufferCount; buffer; window; halves;
+  diamond; delay; debounceTime; throttleTime; expand; expandOne; announced)
 open import composite.Runs using (timed; _≈_; Finishes; Live; wait)
 open import composite.Shapes using (Sized; Settled; AtMost; Latest; started; SameValues; Rose; kids; preorder; levelorder)
 
@@ -65,12 +65,6 @@ postulate
 -- Two programs are the same program
 
 postulate
-  merge-comm : ∀ {A} (s t : SObs [] A) → Live s → Live t
-    → (∀ {q r a b} → events s q (out a) → events t r (out b) → tick q ≢ tick r) → merge s t ≈ merge t s
-
-  mergeMap-assoc : ∀ {A B C} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
-    → mergeMap g (mergeMap f s) ≈ mergeMap (λ a → mergeMap g (f a)) s
-
   concatMap-assoc : ∀ {A B C} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
     → Live (concatMap g (concatMap f s)) → Live (concatMap (λ a → concatMap g (f a)) s)
     → SameValues (concatMap g (concatMap f s)) (concatMap (λ a → concatMap g (f a)) s)

@@ -8,39 +8,39 @@ module composite.Disjoint where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; length)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _∸_; z≤n; s≤s; _≤?_)
+open import Data.Nat using (ℕ; zero; suc; _<_; z≤n; s≤s; _≤?_)
 open import Data.Nat.Induction using (<-wellFounded)
-open import Data.Nat.Properties using (≤-trans; <-irrefl; ≰⇒>; m<n⇒m<1+n; n<1+n; m≤n⇒m<n∨m≡n; ∸-monoʳ-<; <-trans)
+open import Data.Nat.Properties using (≰⇒>; m<n⇒m<1+n; n<1+n; m≤n⇒m<n∨m≡n; ∸-monoʳ-<)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Induction.WellFounded using (Acc; acc)
 open import Relation.Nullary using (¬_; yes; no)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap)
-open import denotation.Position using (Pos; ix; _⊕_; inside; root)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; _≺_; _≼_; Truncate; Ended; LaneOf; Work; enter; ⟦_⟧;
-  module Joining; module Merge; module Bounded; module Switch; module Exhaust; module Values; module ExhaustOn)
+open import denotation.Position using (Pos; ix; _⊕_; inside)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; _≺_; _≼_; Ended; LaneOf; enter; module Joining;
+  module Merge; module Bounded; module Switch; module Values; module ExhaustOn)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
-open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-or-≻; ≺-absurd; ≺-≼-≺; ≼-≺-≺)
+open import denotation.Laws.BoundedInv using (end-uniq)
+open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-or-≻; ≺-absurd; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Worlds using (InvAt; Ok; InvD; real-snoc; plain-ix; ⊕-injˡ; ⊑-≼; inside-⊑)
+open import denotation.Laws.Worlds.Leaves using (out-inj)
+open import denotation.Laws.Worlds using (InvAt; InvD; ⊕-injˡ; ⊑-≼; inside-⊑)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.Layers using (inv-at; seen-at; run-past-end; pinby-vis)
-open import simultaneous.Relations using (events; Met)
+open import simultaneous.Layers using (seen-at; run-past-end)
+open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
+open import composite.Merged using (module Merged)
 open import composite.Reading using (at-root)
-open import composite.Operators using (mergeMap)
 
 ------------------------------------------------------------------------
 -- A source's values, one after another
@@ -77,20 +77,7 @@ module Along {A : Set} (s : SObs [] A) (P : Pos → A → Set) where
 -- The two joins
 
 module Lanes {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
-  private
-    F : A → Den B
-    F a = ⟦ plain (f a) ⟧ []
-
-    o = events s
-
-  io : InvAt (λ _ → ⊥) root o
-  io = inv-at (plain s)
-
-  ok-lane : ∀ {q e} → o q e → Ok (λ _ → ⊥) (q ⊕ [ ix 1 ])
-  ok-lane {q} x = real-snoc q plain-ix (InvAt.real io x) , λ ()
-
-  lane-inv : ∀ {q e} → o q e → ∀ a → InvAt (λ _ → ⊥) (q ⊕ [ ix 1 ]) (enter (F a) (q ⊕ [ ix 1 ]))
-  lane-inv {q} x a = inv-⟦⟧ (plain (f a)) [] (λ ()) (q ⊕ [ ix 1 ]) (ok-lane x)
+  open Merged f s at-root using (F; o; io; ok-lane; lane-inv)
 
   L : Pos → A → EmissionSet B
   L = LaneOf F
@@ -137,10 +124,6 @@ module Lanes {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
       pinned-in : ∀ {q a k r} → o q (out a) → L q a k (pin r) → T (inside r k)
       pinned-in {a = a} x (y , _) = proj₂ (InvAt.pinned (lane-inv x a) y)
 
-      val-first : ∀ {q a a′} → o q (out a) → o q (out a′) → a ≡ a′
-      val-first x x′ with InvAt.func io x x′
-      ... | refl = refl
-
     -- What a policy must say of such lanes for its join to be the merge.
     module Policy (Lane : Pos → A → EmissionSet B) (Runs : Pos → Set) (Cut : Pos → Pos → Set) (Hand : Pos → Set)
                   (runs  : ∀ {q a} → o q (out a) → Runs q)
@@ -181,7 +164,7 @@ module Lanes {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
         ... | _       | inj₂ gt = c₀ , l , ≺→≼ {c₀} {c} (≺-trans {c₀} {q₂} {c} (b x₂ gt) (q≺ l₂))
         ... | inj₁ le | inj₁ le′ with ≼-split {q} {q₂} le
         ...   | inj₁ gt   = ⊥-elim (le′ gt)
-        ...   | inj₂ refl with val-first x x₂
+        ...   | inj₂ refl with out-inj (InvAt.func io x x₂)
         ...     | refl = c , l₂ , ≼-refl {c}
 
         out≢ : ∀ {b : B} {r} → out b ≡ pin r → ⊥

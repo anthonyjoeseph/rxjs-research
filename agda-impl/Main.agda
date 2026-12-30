@@ -55,9 +55,11 @@ open import composite.Through using
   ; map-instants; scan-instants; filter-instants; end-stops )
 open import composite.Alone using (alike)
 open import composite.Flatten using (concatMap-sync; flatMap-of-left; flatMap-of-right)
+open import composite.Nested using (mergeMap-assoc)
+open import composite.Pair using (merge-comm)
 open import composite.Laws using
   ( buffer-joins; bufferCount-joins; bufferCount-finishes; bufferCount-sizes; window-merges; partition-merges
-  ; merge-comm; mergeMap-assoc; concatMap-assoc
+  ; concatMap-assoc
   ; diamond-settles; batched-once
   ; merge-bounded; exhaust-bounded; switch-latest; lanes-in-order
   ; debounce-silence; delay-shifts; delay-finishes; throttle-spaced; throttle-selects

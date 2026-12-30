@@ -39,8 +39,8 @@ Members: `repeat-concats`, `bufferCount-{joins,finishes,sizes}`, `delay-finishes
 
 #### Lanes nested differently
 
-The same lanes under differently nested flattenings keep one order. The hardest is `concatMap`, whose left nesting subscribes earlier. Settled by a renaming of positions between the two nestings.
-Members: `mergeMap-assoc`, `concatMap-assoc`, `merge-comm`.
+`concatMap`'s left nesting subscribes its lanes earlier than its right. Settled by reading a run of either as one lane's values after another's.
+Members: `concatMap-assoc`.
 
 #### A source shared by its own readers
 

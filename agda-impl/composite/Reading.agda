@@ -17,14 +17,13 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 
-open import denotation.Position using (Pos; Instant; frame; cascade; _∙_; tick; root)
+open import denotation.Position using (Pos; tick; root)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; Seen; _≺_; _≼_; enter; ⟦_⟧)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-split; entered-few)
 open import denotation.Laws.Worlds using (InvAt; Ok)
 open import simultaneous.Layers using (after-≺; pinby-vis)
-open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (Met; values; Ends; events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Runs using (heard; _⊑_)
@@ -120,14 +119,6 @@ module _ {A B} {g : Ev A → Maybe (Ev B)} {M : Pos → Pos → Set} {X : Emissi
 
 ------------------------------------------------------------------------
 -- Matched row for row
-
--- What a subscriber is told, each thing in its instant.
-within : ∀ {A : Set} → List (Pos × Ev A) → List (Instant × Ev A)
-within = L.map (λ r → instantOf (proj₁ r) , proj₂ r)
-
-tick-is : ∀ p → tick p ≡ tick (instantOf p ∙ [])
-tick-is (frame ∙ _)         = refl
-tick-is (cascade _ _ _ ∙ _) = refl
 
 module _ {A} {M : Pos → Pos → Set} (on-time : ∀ {k k′} → M k k′ → tick k ≡ tick k′) where
 

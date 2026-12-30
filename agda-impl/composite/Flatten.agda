@@ -6,7 +6,7 @@
 module composite.Flatten where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using ([])
@@ -20,24 +20,25 @@ open import Data.Unit using (tt)
 open import Function using (id)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; map)
-open import denotation.Position using (Pos; Instant; frame; cascade; _∙_; ix; last; _⊕_; root; tick)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; map)
+open import denotation.Position using (Pos; frame; cascade; _∙_; ix; last; _⊕_; root; tick)
 open import denotation.Simultaneity using (effect-tick)
-open import denotation.Events using (ofᴱ)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Den; InE; at-out; on-out; at-end; _≺_; _≼_; Few; Truncate; Ended; LaneOf;
-  enter; ⟦_⟧; MapT; map-out; map-skip; map-pin; map-end; module Joining; module Merge)
-open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≺-irrefl; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≼-or-≻; ≺-absurd; ≺-≼-≺; ≼-≺-≺; ≼-trans; entered-few; entered-reach)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; Den; at-out; on-out; at-end; _≺_; _≼_; Few; Truncate;
+  Ended; LaneOf; enter; ⟦_⟧; MapT; map-out; map-skip; map-pin; map-end; module Joining;
+  module Merge)
+open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≼-or-≻; ≺-absurd; ≺-≼-≺; ≼-≺-≺; entered-few; entered-reach)
 open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join; here; inW; ⊕-assoc; world-after) renaming (_⊑_ to _⊑ᵖ_; ⊑-refl to ⊑ᵖ-refl; ⊑-trans to ⊑ᵖ-trans; ⊑-snoc⁺ to ⊑ᵖ-snoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Read using (Visible)
-open import simultaneous.LaneHelp using (tick-≺; w-tick; w-tick⁼)
-open import simultaneous.Layers using (module EachLayer; inv-at; at-func)
+open import simultaneous.LaneHelp using (tick-≺; w-tick⁼)
+open import simultaneous.Layers using (module EachLayer; inv-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Disjoint using (module Lanes)
+open import composite.Merged using (module Merged)
 open import composite.Operators using (mergeMap; concatMap)
-open import composite.Reading using (Match; module Total; carries; module Elsewhere; at-root)
+open import composite.Reading using (module Total; carries; module Elsewhere; at-root)
 open import composite.Runs using (_⊑_; _≈_; Live)
 open import composite.Shapes using (Sync)
 open import composite.Shifted using (Moved; module Image; elsewhere; delayed; under)
@@ -94,7 +95,7 @@ sync-apart : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ a → Sync
 sync-apart f s sy {q} {a} x with sy a (q ⊕ [ ix 1 ])
 ... | c , y , same = inj₁ (c , (y , after) , before)
   where
-    open Lanes f s using (lane-inv)
+    open Merged f s at-root using (lane-inv)
 
     lies : (q ⊕ [ ix 1 ]) ⊑ᵖ c
     lies with here-or-later (InvAt.world (lane-inv x a) y)
@@ -160,7 +161,7 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
     o  = events (of [ a ])
     q₀ = root ⊕ [ ix 0 ]
     e₀ = root ⊕ [ last ]
-    p₁ = q₀ ⊕ [ ix 1 ]
+    start = q₀ ⊕ [ ix 1 ]
 
     module M = Merge F o
 
@@ -173,16 +174,16 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
     y₀ : o e₀ end
     y₀ = on-out at-end , of-reach root 0 [ a ] {e = end}
 
-    ok : Ok (λ _ → ⊥) p₁
-    ok = Lanes.ok-lane f (of [ a ]) x₀
+    ok : Ok (λ _ → ⊥) start
+    ok = Merged.ok-lane f (of [ a ]) at-root x₀
 
     open Elsewhere (f a) at-root ok using (to-there; from-there)
 
     L : EmissionSet B
     L = LaneOf F q₀ a
 
-    past : ∀ {k e} → enter (F a) p₁ k e → p₁ ≺ k
-    past x = world-after (InvAt.world (Lanes.lane-inv f (of [ a ]) x₀ a) x) (InvAt.real (Lanes.lane-inv f (of [ a ]) x₀ a) x)
+    past : ∀ {k e} → enter (F a) start k e → start ≺ k
+    past x = world-after (InvAt.world (Merged.lane-inv f (of [ a ]) at-root x₀ a) x) (InvAt.real (Merged.lane-inv f (of [ a ]) at-root x₀ a) x)
 
     outer : ∀ {q e} → o q e → (q ≡ q₀ × e ≡ out a) ⊎ (q ≡ e₀ × e ≡ end)
     outer (at-out , _)        = inj₁ (refl , refl)
@@ -220,9 +221,9 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
         go (Joining.rpass () _ _) _
         go (Joining.rhand () _) _
 
-    few-at : ∀ {k e} → enter (F a) p₁ k e → Visible e → Few L k
-    few-at {e = out _} x _ = let (ks , h) = entered-few (F a) p₁ tt x in ks , λ (y , _) → h y
-    few-at {e = end}   x _ = let (ks , h) = entered-few (F a) p₁ tt x in ks , λ (y , _) → h y
+    few-at : ∀ {k e} → enter (F a) start k e → Visible e → Few L k
+    few-at {e = out _} x _ = let (ks , h) = entered-few (F a) start tt x in ks , λ (y , _) → h y
+    few-at {e = end}   x _ = let (ks , h) = entered-few (F a) start tt x in ks , λ (y , _) → h y
     few-at {e = skip}  _ ()
     few-at {e = pin _} _ ()
 
@@ -232,9 +233,9 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
     -- The merge's rows, and the lane's at the root.  The merge completes
     -- as the later of its source and its lane does.
     data At : Pos → Pos → Set where
-      val  : ∀ {k k′ b} → enter (F a) p₁ k (out b) → Moved root p₁ k′ k → At k k′
-      fin  : ∀ {c c′} → enter (F a) p₁ c end → Moved root p₁ c′ c → e₀ ≺ c → At c c′
-      wait : ∀ {c c′} → enter (F a) p₁ c end → Moved root p₁ c′ c → c ≼ e₀ → At e₀ c′
+      val  : ∀ {k k′ b} → enter (F a) start k (out b) → Moved root start k′ k → At k k′
+      fin  : ∀ {c c′} → enter (F a) start c end → Moved root start c′ c → e₀ ≺ c → At c c′
+      wait : ∀ {c c′} → enter (F a) start c end → Moved root start c′ c → c ≼ e₀ → At e₀ c′
 
     on-time : ∀ {k k′} → At k k′ → tick k ≡ tick k′
     on-time (val _ m)     = let (_ , e , e′) = delayed m in trans e′ (sym e)
@@ -246,12 +247,12 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
         ... | inj₁ lt   = tick-≺ {c} {e₀} lt
         ... | inj₂ refl = z≤n
 
-    cmp : ∀ {k k′ l l′} → Moved root p₁ k′ k → Moved root p₁ l′ l → (k ≺ l → k′ ≺ l′) × (k′ ≺ l′ → k ≺ l)
-    cmp m n = let (g , h) = Shift.cmp (under root p₁) m n in h , g
+    cmp : ∀ {k k′ l l′} → Moved root start k′ k → Moved root start l′ l → (k ≺ l → k′ ≺ l′) × (k′ ≺ l′ → k ≺ l)
+    cmp m n = let (g , h) = Shift.cmp (under root start) m n in h , g
 
-    inv = Lanes.lane-inv f (of [ a ]) x₀ a
+    inv = Merged.lane-inv f (of [ a ]) at-root x₀ a
 
-    val-end : ∀ {k c b} → enter (F a) p₁ k (out b) → enter (F a) p₁ c end → k ≺ c
+    val-end : ∀ {k c b} → enter (F a) start k (out b) → enter (F a) start c end → k ≺ c
     val-end {k} {c} x y with ≼-or-≻ c k
     ... | inj₂ lt = lt
     ... | inj₁ le with ≼-split {c} {k} le
@@ -260,7 +261,7 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
     val-end x y | inj₁ le | inj₂ refl with InvAt.func inv x y
     ... | ()
 
-    one-end : ∀ {c d} → enter (F a) p₁ c end → enter (F a) p₁ d end → c ≡ d
+    one-end : ∀ {c d} → enter (F a) start c end → enter (F a) start d end → c ≡ d
     one-end = end-uniq inv
 
     ord : ∀ {k k′ l l′} → At k k′ → At l l′ → (k ≺ l → k′ ≺ l′) × (k′ ≺ l′ → k ≺ l)
@@ -305,7 +306,7 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
     reached : ∀ {k e} → M.JoinT k e → Few L k → X k e
     reached x fw = let (ks , h) = few fw in x , ks , λ y lt _ → h y lt
 
-    done : ∀ {c d} → enter (F a) p₁ c end → c ≼ d → e₀ ≼ d → M.Done d
+    done : ∀ {c d} → enter (F a) start c end → c ≼ d → e₀ ≼ d → M.Done d
     done {c} {d} y le le′ = (e₀ , y₀ , le′) , λ {q} x _ _ _ → by x
       where
         by : ∀ {q b} → o q (out b) → Ended (LaneOf F q b) d

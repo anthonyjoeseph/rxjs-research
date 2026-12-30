@@ -38,6 +38,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (inv-at; at-func; seen-at; vis-end-at; run-past-end; run-row; run-det; after-≺; snoc-view;
   scanRows; module ScanLayer; eachRows; module EachLayer; to≺; run-after; before-last; last-in;
   prefix-split)
+open import simultaneous.Prefixes using (prefix-refl; prefix-trans)
 open import simultaneous.Relations using (Met; events)
 open import simultaneous.SObs using (SObs; plain)
 open import composite.Operators using (spread)
@@ -65,14 +66,6 @@ laid-id s = record { onto = λ m → m ; from = λ {rs} m → rs , m , same rs }
     same []       = []
     same (x ∷ xs) = refl ∷ same xs
 
-pre-refl : ∀ {A : Set} (xs : List A) → Prefix _≡_ xs xs
-pre-refl []       = []
-pre-refl (x ∷ xs) = refl ∷ pre-refl xs
-
-pre-trans : ∀ {A : Set} {xs ys zs : List A} → Prefix _≡_ xs ys → Prefix _≡_ ys zs → Prefix _≡_ xs zs
-pre-trans []         _          = []
-pre-trans (refl ∷ p) (refl ∷ q) = refl ∷ pre-trans p q
-
 -- A run's beginning is a run.
 begins : ∀ {A} {t : EmissionSet A} {c xs ys} → Prefix _≡_ xs ys → Run t c ys → Run t c xs
 begins []         _       = []
@@ -83,7 +76,7 @@ laid-∘ : ∀ {A B C} {s : SObs [] A} {t : SObs [] B} {u : SObs [] C} {L M}
        → (∀ {xs ys} → Prefix _≡_ xs ys → Prefix _≡_ (M xs) (M ys)) → Laid s t L → Laid t u M → Laid s u (λ rx → M (L rx))
 laid-∘ mono a b = record
   { onto = λ m → onto b (onto a m)
-  ; from = λ m → let (ry , my , p) = from b m ; (rx , mx , q) = from a my in rx , mx , pre-trans p (mono q) }
+  ; from = λ m → let (ry , my , p) = from b m ; (rx , mx , q) = from a my in rx , mx , prefix-trans p (mono q) }
 
 -- Two layouts of one source that tell the same are one program.
 pre-map : ∀ {A B C : Set} (f : A → C) (g : B → C) {xs ys zs} → Prefix _≡_ xs ys → L.map f ys ≡ L.map g zs → Σ _ λ ws → Prefix _≡_ ws zs × L.map f xs ≡ L.map g ws
@@ -110,7 +103,7 @@ through : ∀ {A} {t : EmissionSet A} → (∀ {y e e′} → t y e → t y e′
 through {t = t} fu ys {k} {e} {rs} m m′ mem with run-det (λ x _ x′ _ → fu x x′) m m′
 ... | inj₁ p = p
 ... | inj₂ p with prefix-split p
-...   | inj₁ eq = subst (Prefix _≡_ (ys ++ [ (k , e) ])) (sym eq) (pre-refl _)
+...   | inj₁ eq = subst (Prefix _≡_ (ys ++ [ (k , e) ])) (sym eq) (prefix-refl _)
 ...   | inj₂ (z , zs , eq) = ⊥-elim (≺-irrefl {k} (k≺k (last-in ys rs eq)))
   where
     joined : Met t (rs ++ z ∷ zs)
@@ -135,7 +128,7 @@ scan-laid f z s = record { onto = there-on ; from = back-on }
     there-on m = let (sc , mc , _ , _ , eq) = in-go none m in subst (Met _) eq mc
 
     back-on : ∀ {rs} → Met (events (scan f z s)) rs → Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (scanRows f z rx)
-    back-on m = let (rx , mx , _ , _ , eq) = out-go none m in rx , mx , subst (λ w → Prefix _≡_ w (scanRows f z rx)) (sym eq) (pre-refl (scanRows f z rx))
+    back-on m = let (rx , mx , _ , _ , eq) = out-go none m in rx , mx , subst (λ w → Prefix _≡_ w (scanRows f z rx)) (sym eq) (prefix-refl (scanRows f z rx))
 
 scanRows-pre : ∀ {A B : Set} (f : B → A → B) z {xs ys} → Prefix _≡_ xs ys → Prefix _≡_ (scanRows f z xs) (scanRows f z ys)
 scanRows-pre f z []                          = []
@@ -249,7 +242,7 @@ takeRows-pre : ∀ {A : Set} i (p : A → Bool) {xs ys} → Prefix _≡_ xs ys �
 takeRows-pre i p []                          = []
 takeRows-pre i p (_∷_ {a = _ , out a} refl pr) with p a
 ... | true  = refl ∷ takeRows-pre i p pr
-... | false = pre-refl _
+... | false = prefix-refl _
 takeRows-pre i p (_∷_ {a = _ , end} refl pr)   = refl ∷ []
 takeRows-pre i p (_∷_ {a = _ , skip} refl pr)  = takeRows-pre i p pr
 takeRows-pre i p (_∷_ {a = _ , pin _} refl pr) = takeRows-pre i p pr
@@ -260,9 +253,6 @@ module _ {A : Set} (i : Bool) (keep : A → Bool) (s : SObs [] A) where
   private
     S = events s
     K = events (takeWhile i keep s)
-
-    fu : ∀ {y e e′} → S y e → S y e′ → e ≡ e′
-    fu = at-func (plain s)
 
     toK : ∀ {y e} → TakeT y e → K y e
     toK x = x , take-reach (entered-reach (⟦ plain s ⟧ []) root) (InvAt.flat (inv-at (plain s))) x
@@ -282,7 +272,7 @@ module _ {A : Set} (i : Bool) (keep : A → Bool) (s : SObs [] A) where
     ... | inj₂ ck = lst x tt ck lt
     ... | inj₁ kc with ≼-split {k} {c} kc
     ...   | inj₁ lt′ = nf (k , a , x , na , lt′)
-    ...   | inj₂ refl with fu x xc
+    ...   | inj₂ refl with at-func (plain s) x xc
     ...     | refl = both kb na
       where
         both : ∀ {b} → T b → T (not b) → ⊥
@@ -303,7 +293,7 @@ module _ {A : Set} (i : Bool) (keep : A → Bool) (s : SObs [] A) where
     ... | inj₂ h = h
     ... | inj₁ le with ≼-split {q} {c} le
     ...   | inj₁ lt′ = ⊥-elim (nfc (q , _ , x , na , lt′))
-    ...   | inj₂ refl with fu x xc
+    ...   | inj₂ refl with at-func (plain s) x xc
     ...     | refl = ⊥-elim (fine-no kc na)
 
     -- What lies past a cursor hangs under a source row past it.
@@ -336,9 +326,6 @@ module _ {A : Set} (i : Bool) (keep : A → Bool) (s : SObs [] A) where
       ... | inj₁ (refl , _) = ⊥-elim (≺-irrefl {k} lt)
       ... | inj₂ eq         = eq
 
-    no-incl : T i → i ≡ true
-    no-incl = Equivalence.to T-≡
-
     cut-run : ∀ {c q a} → Fine c → (x : S q (out a)) → T (not (keep a)) → After c q → (∀ {k e} → S k e → Visible e → After c k → q ≼ k)
             → Run K c (cutRows i q a)
     cut-run {c} {q} {a} fc x na aft lst = go i refl
@@ -349,9 +336,9 @@ module _ {A : Set} (i : Bool) (keep : A → Bool) (s : SObs [] A) where
         past-q : ∀ {k e} → K k e → Visible e → After c k → q ≺ k
         past-q {k} y vi ak with ≼-split {q} {k} (anchored {c} fc lst y vi ak)
         ... | inj₁ lt = lt
-        past-q (pass y ky _ , _) vi ak      | inj₂ refl with fu x y
+        past-q (pass y ky _ , _) vi ak      | inj₂ refl with at-func (plain s) x y
         ... | refl = ⊥-elim (fine-no ky na)
-        past-q (tend y _ , _) vi ak         | inj₂ refl with fu x y
+        past-q (tend y _ , _) vi ak         | inj₂ refl with at-func (plain s) x y
         ... | ()
         past-q (fail {q₁} y ny _ _ , _) vi ak | inj₂ refl = ⊥-elim (InvAt.flat (inv-at (plain s)) y x)
         past-q (stop {q₁} y ny _ , _) vi ak   | inj₂ refl = ⊥-elim (InvAt.flat (inv-at (plain s)) y x)
