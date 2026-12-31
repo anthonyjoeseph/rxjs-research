@@ -324,5 +324,13 @@ module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
   settled (_ ∷ [])     g = g
   settled (_ ∷ p ∷ ps) g = settled (p ∷ ps) g
 
+  -- Each batch's last pair is a settled one.
+  private
+    Agreed : A × B → Set
+    Agreed p = proj₂ p ≡ f (proj₁ p)
+
+    batches-agree : ∀ {rs} → Met (ranked (batched (diamond f s))) rs → All (λ g → EndsIn Agreed (proj₂ g)) (stampedᴮ rs)
+    batches-agree m = batches-last {A = A × B} Agreed (diamond f s) last-good m
+
   diamond-settles : ∀ {rs} → Met (ranked (batched (diamond f s))) rs → All (λ g → Settled f (proj₂ g)) (stampedᴮ rs)
-  diamond-settles m = All.map (λ {g} → settled (proj₂ g)) (batches-last (λ p → proj₂ p ≡ f (proj₁ p)) (diamond f s) last-good m)
+  diamond-settles m = All.map (λ {g} → settled (proj₂ g)) (batches-agree m)

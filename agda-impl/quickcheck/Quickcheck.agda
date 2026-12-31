@@ -11,7 +11,7 @@ open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.List using (List; []; _∷_; _++_; filterᵇ; upTo; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just; nothing; is-nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _%_; _/_; _≡ᵇ_)
 open import Data.Product using (_×_; _,_)
 open import Data.Unit using (tt)
@@ -132,16 +132,17 @@ private
     fs ← genFrames n
     pure ((k , xs) ∷ fs)
 
-  genScript : Gen (Script natᵗ)
-  genScript = do
+  -- a script that plays forever only where one may
+  genScript : Bool → Gen (Script natᵗ)
+  genScript loops = do
     n ← roll 3
     fs ← genFrames n
     c ← roll 1
     l ← roll 3
-    pure (script fs (c ≡ᵇ 0) (l ≡ᵇ 0))
+    pure (script fs (c ≡ᵇ 0) (loops ∧ (l ≡ᵇ 0)))
 
-  genLeaf : ∀ {B} Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
-  genLeaf {B} Γ Δᵍ Δ Θ = do
+  genLeaf : ∀ {B} → Bool → ∀ Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+  genLeaf {B} loops Γ Δᵍ Δ Θ = do
     k ← roll 4
     j ← roll 2
     leaf k j
@@ -151,7 +152,7 @@ private
       handle j with pick Γ (j % suc (length Γ)) | pick Γ 0
       ... | just i | _      = pure (connected i)
       ... | _      | just i = pure (connected i)
-      ... | _      | _      = do s ← genScript ; pure (cold s)
+      ... | _      | _      = do s ← genScript loops ; pure (cold s)
 
       leaf : ℕ → ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
       leaf 0 _ = pure empty
@@ -160,13 +161,13 @@ private
       leaf 3 j with pick Δ j
       ... | just i  = pure (var i)
       ... | nothing = handle j
-      leaf _ _ = do s ← genScript ; pure (cold s)
+      leaf _ _ = do s ← genScript loops ; pure (cold s)
 
 
   -- where batches are allowed, one former in three is one, its lists read
   -- back as naturals
   gen : ∀ {B} → Maybe B → ℕ → ∀ Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
-  gen           may zero    Γ Δᵍ Δ Θ = genLeaf Γ Δᵍ Δ Θ
+  gen           may zero    Γ Δᵍ Δ Θ = genLeaf (is-nothing may) Γ Δᵍ Δ Θ
   gen {B = B}   may (suc d) Γ Δᵍ Δ Θ = perhaps may
     where
       node : ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
@@ -186,7 +187,7 @@ private
       node 5 = do c ← gen may d Γ (natᵗ ∷ Δᵍ) Δ Θ ; pure (μ c)
       node 6 = do c ← gen may d Γ [] (Δᵍ ++ Δ) Θ ; pure (defer c)
       node 7 = do s ← gen may d Γ Δᵍ Δ Θ ; b ← gen may d (natᵗ ∷ Γ) Δᵍ Δ Θ ; pure (connect s b)
-      node _ = genLeaf Γ Δᵍ Δ Θ
+      node _ = genLeaf (is-nothing may) Γ Δᵍ Δ Θ
 
       either : B → ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
       either b 0 = do s ← gen may d Γ Δᵍ Δ Θ ; pure (map (digits (var (here refl))) (batch {allowed = b} s))
@@ -201,9 +202,11 @@ program : ℕ → Prog natᵗ
 program seed with gen nothing 4 [] [] [] [] seed
 ... | p , _ = p
 
--- And the one it names where batches may stand inside batches.
+-- And the one it names where batches may stand inside batches: a level
+-- shallower, and over inputs that end, since the enumerator reads a
+-- batch's source again at every value and each batch below multiplies it.
 nested : ℕ → Batched natᵗ
-nested seed with gen (just tt) 4 [] [] [] [] seed
+nested seed with gen (just tt) 3 [] [] [] [] seed
 ... | p , _ = p
 
 -- The seeds below k on which the two semantics disagree.
