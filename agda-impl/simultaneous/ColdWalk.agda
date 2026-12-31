@@ -2,18 +2,16 @@
 
 -- A COLD'S STREAM, STEP BY STEP.  A subscribe burst steps one label under
 -- the subscription; its close creates the first timer, each frame's close
--- the next (`Cre`), every frame at a later tick.  So a deeper row lies
--- later (`asc`), a position holds one row (`fun`), nothing follows an end
--- (`ends`), and one cold's streams at two subscriptions of one tick step
--- together (`Walk`).
+-- the next, every frame at a later tick.  So a deeper row lies later
+-- (`asc`), nothing follows an end (`ends`), and one cold's streams at two
+-- subscriptions of one tick step together (`Walk`).
 module simultaneous.ColdWalk where
 
-open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.Nat using (zero; suc; _+_; _<_; _≤_; s≤s; z≤n)
-open import Data.Nat.Properties using (<-cmp; <-irrefl; <-≤-trans; ≤-<-trans; <⇒≤; ≤-refl; ≤-reflexive; m≤m+n; n<1+n; m<m+n; +-monoʳ-≤; +-monoʳ-<; suc-injective)
+open import Data.Nat.Properties using (<-cmp; <-irrefl; <-≤-trans; ≤-<-trans; <⇒≤; ≤-refl; m≤m+n; n<1+n; m<m+n; +-monoʳ-≤;
+  +-monoʳ-<; suc-injective)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
@@ -21,7 +19,7 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos; Label; ix; last; cascade; _∙_; _⊕_; _▸_; instant; tick; tickᴿ; nested; fired)
+open import denotation.Position using (Pos; ix; last; cascade; _∙_; _⊕_; _▸_; instant; tick; tickᴿ; nested; fired)
 open import denotation.Events using (Events; From; Frame; start; frames; burst; done; quiet; at; emit; stall; close; module Frame∞; module From∞; <ᵖ-ix; <ᵖ-▸)
 open import denotation.EmissionSet using (Ev; end; Work; InE; at-out; at-skip; at-end; on-out; on-skip; _≺_)
 open import denotation.Laws.ColdInv using (depth)
@@ -106,13 +104,6 @@ past-start s done              at-end = ≺-ext s []
 past-start s (at zero _ b)     x      = over-b (tick s) (nested s) 0 b s (m≤m+n (tick s) 0) (m≤m+n (tick s) 0) (≺-ext s []) x
 past-start s (at (suc n) _ b) x      = over-b (tick s) (fired (tick s + suc n) (s ⊕ [ last ])) 0 b s ≤-refl (m≤m+n (tick s) (suc n)) (past-tick s (m<m+n (tick s) (s≤s z≤n))) x
 
--- So a position holds one row, and nothing follows an end.
-fun : ∀ {A} p (m : From A 0) {y e e′} (x : InE (start p m) y e) (x′ : InE (start p m) y e′) → depth x ≡ depth x′
-fun p m {y} x x′ with <-cmp (depth x) (depth x′)
-... | tri< h _ _ = ⊥-elim (≺-irrefl {y} (asc p m x x′ h))
-... | tri≈ _ q _ = q
-... | tri> _ _ h = ⊥-elim (≺-irrefl {y} (asc p m x′ x h))
-
 ends : ∀ {A} p (m : From A 0) {c k e} → InE (start p m) c end → InE (start p m) k e → ¬ c ≺ k
 ends p m {c} {k} x x′ ck with <-cmp (depth x′) (depth x)
 ... | tri< h _ _ = ≺-irrefl {c} (≺-trans {c} {k} {c} ck (asc p m x′ x h))
@@ -183,32 +174,8 @@ module Walk {A : Set} (p q : Pos) (tk : tick q ≡ tick p) (C : Pos → Pos → 
   walk quiet             ()
 
 ------------------------------------------------------------------------
--- What creates a timer, at two subscriptions
-
-data Cre (p q : Pos) : Pos → Pos → Set where
-  first : Cre p q (p ⊕ [ last ]) (q ⊕ [ last ])
-  then  : ∀ {a a* T} → Cre p q a a* → tick a < T → tick a* < T → Cre p q (cascade T a last ∙ []) (cascade T a* last ∙ [])
-
--- No earlier than its subscription.
-cre-tick : ∀ {p q a a*} → Cre p q a a* → tick p ≤ tick a
-cre-tick {p} first    = ≤-reflexive (sym (effect-tick p [ last ]))
-cre-tick (then c h _) = <⇒≤ (≤-<-trans (cre-tick c) h)
+-- A timer's instant
 
 -- An instant's tick; so a timer's instant is not its subscription's.
 tick-at : ∀ x {T e l} → instant x ≡ cascade T e l → tick x ≡ T
 tick-at (cascade _ _ _ ∙ _) refl = refl
-
-cre-off : ∀ {p q a a* T l} → Cre p q a a* → tick a < T → ¬ cascade T a l ≡ instant p
-cre-off {p} c h q = <-irrefl (tick-at p (sym q)) (≤-<-trans (cre-tick c) h)
-
--- A cold's own steps.
-steps : ∀ {A} p (m : From A 0) {k e} (x : InE (start p m) k e) → Σ Pos λ k* → Step p p (Cre p p) k k* e
-steps p m x = let (k* , _ , _ , s) = Walk.walk p p refl (Cre p p) first then m x in k* , s
-
--- A step in the subscription's instant lies under it; any other is its
--- instant alone.
-step-at : ∀ {A p k k*} {e : Ev A} → Step p p (Cre p p) k k* e → (Σ Label λ l → k ≡ p ⊕ [ l ]) ⊎ (¬ instant k ≡ instant p × k ≡ (instant k ∙ []))
-step-at (now i _)           = inj₁ (ix i , refl)
-step-at (late _ c h _ _)    = inj₂ (cre-off c h , refl)
-step-at (stop first)        = inj₁ (last , refl)
-step-at (stop (then c h _)) = inj₂ (cre-off c h , refl)

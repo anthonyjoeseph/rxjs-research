@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; cold; of)
-open import denotation.Position using (Pos; root; instant; ix; last; sub; shutAt; _∙_; _⊕_)
+open import denotation.Position using (Pos; instant; ix; last; sub; shutAt; _∙_; _⊕_)
 open import denotation.Events using (Timeline; ending; tape; start; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; skip; end; pin; Few; Truncate; Reach; InE; at-out; on-out; on-skip; at-skip; at-end;
   enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Merge; module Switch; module TakeWhile; Superseded)
@@ -163,9 +163,6 @@ module _ {A : Set} where
 
 module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core)) where
   open Tell e₀ I
-
-  told₀ : Den (Read A)
-  told₀ = ⟦ told e₀ ⟧ []ᴬ
 
   module MH = Switch fH O
 

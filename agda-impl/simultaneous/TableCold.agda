@@ -42,7 +42,7 @@ open import simultaneous.Readings using (instantOf)
 open import simultaneous.Attribution using (One; Shown; Live)
 open import simultaneous.Listing using (walkN; walkN-exact)
 open import simultaneous.ColdLeaf using (module Steps)
-open import simultaneous.ColdWalk using (det; fun; asc; ends; past-start; tick-at)
+open import simultaneous.ColdWalk using (det; asc; ends; past-start; tick-at)
 import simultaneous.ColdWalk as S
 open import simultaneous.MadeOrd using (module Made; leaf-rest)
 open import simultaneous.Horizon using (Tag; free; module Cuts)

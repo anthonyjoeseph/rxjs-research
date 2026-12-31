@@ -19,7 +19,7 @@ TRANSPARENT = ['⟦', 'approx', 'ev']
 # Where every evaluator stops: a `defer` is a limit, or waits on its depth.
 STUCK = {'defer'}
 
-FORMER = re.compile(r'^    (\w+)\s*:.*→ Obs C|^    (\w+)\s*: .*Obs C Γ A$')
+FORMER = re.compile(r'^    ([\w-]+)\s*:.*\bObs(?:Of B)? C')
 TOKEN = re.compile(r'[(){}⟦⟧;]|[^\s(){}⟦⟧;]+')
 STOP = {'=', '→', '≡', '×', ',', ';', '⊎', '⇔', 'λ', '∀', ':', 'in', 'with'}
 
@@ -31,7 +31,7 @@ def formers(src):
             break
         m = FORMER.match(line)
         if m:
-            out.add(m.group(1) or m.group(2))
+            out.add(m.group(1))
     return out - STUCK
 
 

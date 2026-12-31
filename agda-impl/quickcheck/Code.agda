@@ -4,7 +4,8 @@
 -- tree takes a function and a finite script wherever it takes a cold.
 -- First-order, so it can be generated, printed and sent to another
 -- runtime.  `toObs` is the only bridge to the tree, and the tree never
--- sees this module.
+-- sees this module.  A `batch` stands only where the tree lets one
+-- (`B`): rxjs has none, so a program compared with it holds none.
 --
 -- Contexts: `Γ` connects in scope, `Δᵍ` recursion variables bound but not
 -- yet usable, `Δ` usable ones, `Θ` values (an element, inside a lane).
@@ -12,6 +13,8 @@
 -- so an unguarded self-reference is a type error rather than a hang.
 module quickcheck.Code where
 
+open import Data.Empty using (⊥)
+open import Data.Unit using (⊤)
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _++_) renaming (map to mapL)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -27,8 +30,9 @@ open import Data.String using (String; intersperse) renaming (_++_ to _⊕_)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 import Tree as T
-open import Tree using (Obs; Later; LaterOf; renameLater)
+open import Tree using (ObsOf; LaterOf; renameLater)
 open import denotation.Events using (From; Frame; From∞; done; quiet; at; emit; close; Timeline; fixed)
+open import simultaneous.SObs using (Fixed; fixedˢ)
 open import quickcheck.Ty using (Ty; boolᵗ; listᵗ; ⟦_⟧ᵀ; showᵀ)
 open import quickcheck.Tm using (Vals; Tm; ⟦_⟧ᵗ; position; showTm)
 
@@ -43,28 +47,30 @@ record Script (t : Ty) : Set where
     completes : Bool
     loops     : Bool
 
-data Code (Γ Δᵍ Δ Θ : List Ty) : Ty → Set where
-  cold      : ∀ {t} → Script t → Code Γ Δᵍ Δ Θ t
-  empty     : ∀ {t} → Code Γ Δᵍ Δ Θ t
-  of        : ∀ {t} → List (Tm Θ t) → Code Γ Δᵍ Δ Θ t
-  map       : ∀ {s t} → Tm (s ∷ Θ) t → Code Γ Δᵍ Δ Θ s → Code Γ Δᵍ Δ Θ t
+data Code (B : Set) (Γ Δᵍ Δ Θ : List Ty) : Ty → Set where
+  cold      : ∀ {t} → Script t → Code B Γ Δᵍ Δ Θ t
+  empty     : ∀ {t} → Code B Γ Δᵍ Δ Θ t
+  of        : ∀ {t} → List (Tm Θ t) → Code B Γ Δᵍ Δ Θ t
+  map       : ∀ {s t} → Tm (s ∷ Θ) t → Code B Γ Δᵍ Δ Θ s → Code B Γ Δᵍ Δ Θ t
   -- the element, then the accumulator
-  scan      : ∀ {s t} → Tm (s ∷ t ∷ Θ) t → Tm Θ t → Code Γ Δᵍ Δ Θ s → Code Γ Δᵍ Δ Θ t
+  scan      : ∀ {s t} → Tm (s ∷ t ∷ Θ) t → Tm Θ t → Code B Γ Δᵍ Δ Θ s → Code B Γ Δᵍ Δ Θ t
   -- whether inclusive, then the predicate
-  takeWhile : ∀ {t} → Bool → Tm (t ∷ Θ) boolᵗ → Code Γ Δᵍ Δ Θ t → Code Γ Δᵍ Δ Θ t
+  takeWhile : ∀ {t} → Bool → Tm (t ∷ Θ) boolᵗ → Code B Γ Δᵍ Δ Θ t → Code B Γ Δᵍ Δ Θ t
   -- the lane, over the element
-  flatMap   : ∀ {s t} → T.FlatOp → Code Γ Δᵍ Δ (s ∷ Θ) t → Code Γ Δᵍ Δ Θ s → Code Γ Δᵍ Δ Θ t
+  flatMap   : ∀ {s t} → T.FlatOp → Code B Γ Δᵍ Δ (s ∷ Θ) t → Code B Γ Δᵍ Δ Θ s → Code B Γ Δᵍ Δ Θ t
   -- the second subscribed once the first completes
-  concat    : ∀ {t} → Code Γ Δᵍ Δ Θ t → Code Γ Δᵍ Δ Θ t → Code Γ Δᵍ Δ Θ t
-  connect   : ∀ {s t} → Code Γ Δᵍ Δ Θ s → Code (s ∷ Γ) Δᵍ Δ Θ t → Code Γ Δᵍ Δ Θ t
-  connected : ∀ {t} → t ∈ Γ → Code Γ Δᵍ Δ Θ t
-  μ         : ∀ {t} → Code Γ (t ∷ Δᵍ) Δ Θ t → Code Γ Δᵍ Δ Θ t
-  var       : ∀ {t} → t ∈ Δ → Code Γ Δᵍ Δ Θ t
-  defer     : ∀ {t} → Code Γ [] (Δᵍ ++ Δ) Θ t → Code Γ Δᵍ Δ Θ t
+  concat    : ∀ {t} → Code B Γ Δᵍ Δ Θ t → Code B Γ Δᵍ Δ Θ t → Code B Γ Δᵍ Δ Θ t
+  connect   : ∀ {s t} → Code B Γ Δᵍ Δ Θ s → Code B (s ∷ Γ) Δᵍ Δ Θ t → Code B Γ Δᵍ Δ Θ t
+  connected : ∀ {t} → t ∈ Γ → Code B Γ Δᵍ Δ Θ t
+  μ         : ∀ {t} → Code B Γ (t ∷ Δᵍ) Δ Θ t → Code B Γ Δᵍ Δ Θ t
+  var       : ∀ {t} → t ∈ Δ → Code B Γ Δᵍ Δ Θ t
+  defer     : ∀ {t} → Code B Γ [] (Δᵍ ++ Δ) Θ t → Code B Γ Δᵍ Δ Θ t
+  batch     : ∀ {t} {allowed : B} → Code B Γ Δᵍ Δ Θ t → Code B Γ Δᵍ Δ Θ (listᵗ t)
 
--- A whole program.
-Prog : Ty → Set
-Prog = Code [] [] [] []
+-- A whole program: one rxjs can run, and one that may batch.
+Prog Batched : Ty → Set
+Prog    = Code ⊥ [] [] [] []
+Batched = Code ⊤ [] [] [] []
 
 ------------------------------------------------------------------------
 -- To the tree
@@ -77,8 +83,8 @@ Leaf : (Set → Set₁) → Set₁
 Leaf C = ∀ {t} → Script t → C ⟦ t ⟧ᵀ
 
 -- A recursion variable means the recursive program, not yet unfolded.
-Rec : (Set → Set₁) → List Ty → List Ty → Set₁
-Rec C Γ = All λ t → Later C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
+Rec : Set → (Set → Set₁) → List Ty → List Ty → Set₁
+Rec B C Γ = All λ t → LaterOf B C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
 
 private
   mem : ∀ {t Γ} → t ∈ Γ → ⟦ t ⟧ᵀ ∈ ⟦ Γ ⟧ᴳ
@@ -93,8 +99,8 @@ private
 -- between them is exact, and agreement up to the cut is all a finite
 -- trace observes anyway.
 mutual
-  toObs : ∀ {C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code Γ Δᵍ Δ Θ t
-        → Rec C Γ Δᵍ → Rec C Γ Δ → Vals Θ → Obs C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
+  toObs : ∀ {B C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code B Γ Δᵍ Δ Θ t
+        → Rec B C Γ Δᵍ → Rec B C Γ Δ → Vals Θ → ObsOf B C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
   toObs leaf n (cold c)          g d θ = T.cold (leaf c)
   toObs leaf n empty           g d θ = T.empty
   toObs leaf n (of ts)           g d θ = T.of (mapL (λ x → ⟦ x ⟧ᵗ θ) ts)
@@ -108,19 +114,20 @@ mutual
   toObs leaf n (μ c)             g d θ = toObs leaf n c (knot leaf n c g d θ ∷ g) d θ
   toObs leaf n (var i)           g d θ = LaterOf.force (lookup d i)
   toObs leaf n (defer c)         g d θ = T.defer (later leaf n c g d θ)
+  toObs leaf n (batch {allowed = b} s) g d θ = T.batch-simultaneous {allowed = b} (toObs leaf n s g d θ)
 
   -- the recursive program, unfolded only when forced
-  knot : ∀ {C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code Γ (t ∷ Δᵍ) Δ Θ t
-       → Rec C Γ Δᵍ → Rec C Γ Δ → Vals Θ → Later C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
+  knot : ∀ {B C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code B Γ (t ∷ Δᵍ) Δ Θ t
+       → Rec B C Γ Δᵍ → Rec B C Γ Δ → Vals Θ → LaterOf B C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
   knot leaf zero    c g d θ .LaterOf.force = T.cold (leaf (script [] false false))
   knot leaf (suc n) c g d θ .LaterOf.force = toObs leaf n c (knot leaf n c g d θ ∷ g) d θ
 
-  later : ∀ {C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code Γ [] (Δᵍ ++ Δ) Θ t
-        → Rec C Γ Δᵍ → Rec C Γ Δ → Vals Θ → Later C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
+  later : ∀ {B C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code B Γ [] (Δᵍ ++ Δ) Θ t
+        → Rec B C Γ Δᵍ → Rec B C Γ Δ → Vals Θ → LaterOf B C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
   later leaf n c g d θ .LaterOf.force = toObs leaf n c [] (++⁺ g d) θ
 
   -- a recursion variable bound outside a `connect` is used inside it
-  weaken : ∀ {C Γ Δ s} → Rec C Γ Δ → Rec C (s ∷ Γ) Δ
+  weaken : ∀ {B C Γ Δ s} → Rec B C Γ Δ → Rec B C (s ∷ Γ) Δ
   weaken = mapAll (renameLater there)
 
 ------------------------------------------------------------------------
@@ -145,6 +152,9 @@ mutual
 timeline : Leaf Timeline
 timeline (script fs c l) = fixed (scriptML 0 fs fs c l)
 
+authored : Leaf Fixed
+authored (script fs c l) = fixedˢ (scriptML 0 fs fs c l)
+
 ------------------------------------------------------------------------
 -- JSON, for the oracle: a node is an array headed by its constructor,
 -- each binder's variable a position counted from the innermost.
@@ -168,7 +178,7 @@ private
   showBool true  = "true"
   showBool false = "false"
 
-showCode : ∀ {Γ Δᵍ Δ Θ} t → Code Γ Δᵍ Δ Θ t → String
+showCode : ∀ {B Γ Δᵍ Δ Θ} t → Code B Γ Δᵍ Δ Θ t → String
 showCode t (cold (script fs c l)) = "[\"cold\",[" ⊕ intersperse "," (showFrames t 0 fs) ⊕ "]," ⊕ showBool c ⊕ "," ⊕ showBool l ⊕ "]"
 showCode t empty                = "[\"empty\"]"
 showCode t (of xs)              = "[\"of\",[" ⊕ intersperse "," (showTms xs) ⊕ "]]"
@@ -182,3 +192,4 @@ showCode t (connected i)        = "[\"connected\"," ⊕ showℕ (position i) ⊕
 showCode t (μ c)                = "[\"mu\"," ⊕ showCode t c ⊕ "]"
 showCode t (var i)              = "[\"var\"," ⊕ showℕ (position i) ⊕ "]"
 showCode t (defer c)            = "[\"defer\"," ⊕ showCode t c ⊕ "]"
+showCode _ (batch {t} c)        = "[\"batch\"," ⊕ showCode t c ⊕ "]"

@@ -14,7 +14,7 @@ open import Data.String using (String; _++_; intersperse)
 open import denotation.Events using (ML; Burst; Burst∞; ML∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time)
 open import quickcheck.Ty using (⟦_⟧ᵀ; showᵀ)
-open import quickcheck.Code using (Code; cold; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; Prog)
+open import quickcheck.Code using (Code; cold; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; batch)
 
 ------------------------------------------------------------------------
 -- Traces
@@ -60,7 +60,7 @@ mutual
 
 -- Every `defer` on any path of the unfolded tree, so the approximant at
 -- this index never reaches `Op.⊥`: on a cut tree the denotation is exact.
-defers : ∀ {Γ Δᵍ Δ Θ t} → Code Γ Δᵍ Δ Θ t → ℕ
+defers : ∀ {B Γ Δᵍ Δ Θ t} → Code B Γ Δᵍ Δ Θ t → ℕ
 defers (cold _)              = 0
 defers empty                 = 0
 defers (of _)                = 0
@@ -74,8 +74,9 @@ defers (connected _)         = 0
 defers (μ c)                 = defers c
 defers (var _)               = 0
 defers (defer c)             = suc (defers c)
+defers (batch s)             = defers s
 
-depth : ∀ {t} → ℕ → Prog t → ℕ
+depth : ∀ {B t} → ℕ → Code B [] [] [] [] t → ℕ
 depth u p = suc u * suc (defers p)
 
 ------------------------------------------------------------------------

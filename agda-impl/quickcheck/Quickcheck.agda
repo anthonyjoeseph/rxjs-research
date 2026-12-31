@@ -14,12 +14,13 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _%_; _/_; _≡ᵇ_)
 open import Data.Product using (_×_; _,_)
+open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import quickcheck.Ty using (boolᵗ; natᵗ; ⟦_⟧ᵀ; eqᵀ)
-open import quickcheck.Tm using (Tm; var; nat; plus; less)
-open import quickcheck.Code using (Script; script; Code; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; μ; var; defer; Prog)
+open import quickcheck.Tm using (Tm; var; nat; plus; less; digits)
+open import quickcheck.Code using (Script; script; Code; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; μ; var; defer; batch; Prog; Batched)
 open import quickcheck.Trace using (Event; _▸_; tick; val; End; completed; silent; cut; Trace)
 open import quickcheck.Oracle using (denoteTrace; pureTrace)
 
@@ -139,20 +140,20 @@ private
     l ← roll 3
     pure (script fs (c ≡ᵇ 0) (l ≡ᵇ 0))
 
-  genLeaf : ∀ Γ Δᵍ Δ Θ → Gen (Code Γ Δᵍ Δ Θ natᵗ)
-  genLeaf Γ Δᵍ Δ Θ = do
+  genLeaf : ∀ {B} Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+  genLeaf {B} Γ Δᵍ Δ Θ = do
     k ← roll 4
     j ← roll 2
     leaf k j
     where
       -- a `connect` in scope, when there is one
-      handle : ℕ → Gen (Code Γ Δᵍ Δ Θ natᵗ)
+      handle : ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
       handle j with pick Γ (j % suc (length Γ)) | pick Γ 0
       ... | just i | _      = pure (connected i)
       ... | _      | just i = pure (connected i)
       ... | _      | _      = do s ← genScript ; pure (cold s)
 
-      leaf : ℕ → ℕ → Gen (Code Γ Δᵍ Δ Θ natᵗ)
+      leaf : ℕ → ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
       leaf 0 _ = pure empty
       leaf 1 _ = do a ← genNat 1 Θ ; b ← genNat 1 Θ ; pure (of (a ∷ b ∷ []))
       leaf 2 j = handle j
@@ -162,34 +163,47 @@ private
       leaf _ _ = do s ← genScript ; pure (cold s)
 
 
-  gen : ℕ → ∀ Γ Δᵍ Δ Θ → Gen (Code Γ Δᵍ Δ Θ natᵗ)
-  gen zero    Γ Δᵍ Δ Θ = genLeaf Γ Δᵍ Δ Θ
-  gen (suc d) Γ Δᵍ Δ Θ = do
-    k ← roll 8
-    node k
+  -- where batches are allowed, one former in three is one, its lists read
+  -- back as naturals
+  gen : ∀ {B} → Maybe B → ℕ → ∀ Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+  gen           may zero    Γ Δᵍ Δ Θ = genLeaf Γ Δᵍ Δ Θ
+  gen {B = B}   may (suc d) Γ Δᵍ Δ Θ = perhaps may
     where
-      node : ℕ → Gen (Code Γ Δᵍ Δ Θ natᵗ)
-      node 0 = do f ← genNat 2 (natᵗ ∷ Θ) ; s ← gen d Γ Δᵍ Δ Θ ; pure (map f s)
+      node : ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+      node 0 = do f ← genNat 2 (natᵗ ∷ Θ) ; s ← gen may d Γ Δᵍ Δ Θ ; pure (map f s)
       node 1 = do
         f ← genNat 2 (natᵗ ∷ natᵗ ∷ Θ)
         z ← genNat 1 Θ
-        s ← gen d Γ Δᵍ Δ Θ
+        s ← gen may d Γ Δᵍ Δ Θ
         pure (scan f z s)
-      node 2 = do i ← roll 1 ; p ← genBool (natᵗ ∷ Θ) ; s ← gen d Γ Δᵍ Δ Θ ; pure (takeWhile (i ≡ᵇ 0) p s)
+      node 2 = do i ← roll 1 ; p ← genBool (natᵗ ∷ Θ) ; s ← gen may d Γ Δᵍ Δ Θ ; pure (takeWhile (i ≡ᵇ 0) p s)
       node 3 = do
         op ← genOp
-        l ← gen d Γ Δᵍ Δ (natᵗ ∷ Θ)
-        s ← gen d Γ Δᵍ Δ Θ
+        l ← gen may d Γ Δᵍ Δ (natᵗ ∷ Θ)
+        s ← gen may d Γ Δᵍ Δ Θ
         pure (flatMap op l s)
-      node 4 = do s ← gen d Γ Δᵍ Δ Θ ; b ← gen d (natᵗ ∷ Γ) Δᵍ Δ Θ ; pure (connect s b)
-      node 5 = do c ← gen d Γ (natᵗ ∷ Δᵍ) Δ Θ ; pure (μ c)
-      node 6 = do c ← gen d Γ [] (Δᵍ ++ Δ) Θ ; pure (defer c)
-      node 7 = do s ← gen d Γ Δᵍ Δ Θ ; b ← gen d (natᵗ ∷ Γ) Δᵍ Δ Θ ; pure (connect s b)
+      node 4 = do s ← gen may d Γ Δᵍ Δ Θ ; b ← gen may d (natᵗ ∷ Γ) Δᵍ Δ Θ ; pure (connect s b)
+      node 5 = do c ← gen may d Γ (natᵗ ∷ Δᵍ) Δ Θ ; pure (μ c)
+      node 6 = do c ← gen may d Γ [] (Δᵍ ++ Δ) Θ ; pure (defer c)
+      node 7 = do s ← gen may d Γ Δᵍ Δ Θ ; b ← gen may d (natᵗ ∷ Γ) Δᵍ Δ Θ ; pure (connect s b)
       node _ = genLeaf Γ Δᵍ Δ Θ
+
+      either : B → ℕ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+      either b 0 = do s ← gen may d Γ Δᵍ Δ Θ ; pure (map (digits (var (here refl))) (batch {allowed = b} s))
+      either b _ = do k ← roll 8 ; node k
+
+      perhaps : Maybe B → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
+      perhaps nothing  = do k ← roll 8 ; node k
+      perhaps (just b) = do j ← roll 2 ; either b j
 
 -- The program a seed names.
 program : ℕ → Prog natᵗ
-program seed with gen 4 [] [] [] [] seed
+program seed with gen nothing 4 [] [] [] [] seed
+... | p , _ = p
+
+-- And the one it names where batches may stand inside batches.
+nested : ℕ → Batched natᵗ
+nested seed with gen (just tt) 4 [] [] [] [] seed
 ... | p , _ = p
 
 -- The seeds below k on which the two semantics disagree.

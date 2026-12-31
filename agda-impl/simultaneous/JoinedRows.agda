@@ -22,12 +22,12 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Nullary.Decidable using (map′)
 
 open import Tree using (Obs; of; connected)
-open import denotation.Position using (Pos; Label; ix; sub; last; _⊕_; _≟ᵖ_)
+open import denotation.Position using (Pos; ix; sub; last; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Work; Rejoin; shown; heard; ended; late; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Joining)
 import denotation.EmissionSet as ES
@@ -46,7 +46,7 @@ open import simultaneous.ListTR using (of1; Of1; of2; Of2; o₀; o₁; oₑ)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (keys; in-keys)
-open import simultaneous.TableDen using (DenOf; Admits; admits-step; dbd; dfree; dlead; inside-at; tab-at; tab-func)
+open import simultaneous.TableDen using (DenOf; Admits; admits-step; dbd; dfree; dlead; inside-at; tab-at)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (TabE; _⊕ˡ_; inst-ˡ; ⊑-⊕ˡ; ≺-ˡ)
 open import simultaneous.TableRows using (part-≺)
@@ -121,9 +121,6 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
   no-pin : ∀ {N y r} → ¬ TR (RawQ N) y (pin r)
   no-pin x with rd x
   ... | shown _ () _
-
-  raw-func : ∀ {N y e e′} → TR (RawQ N) y e → TR (RawQ N) y e′ → e ≡ e′
-  raw-func {N} = tab-func n (connected j) uρ* D* adq {N}
 
   -- Nothing the reader shows follows its end.
   raw-live : ∀ {N y e c} → TR (RawQ N) y e → TR (RawQ N) c end → ¬ c ≺ y

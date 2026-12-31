@@ -28,10 +28,12 @@ open import operation.PureObservable using () renaming (run to runᴾ)
 open import operation.Observable using (IORef; Source; cold; Emit; Observable; subscribe; forkIO; Signal; newSignal; raise; await; newIORef; readIORef; writeIORef)
 open import quickcheck.Clock using (Clock; newClock; fire; fromTimeline)
 import Tree as T
+open import Tree using (ObsOf)
+open import denotation.Events using (Timeline; ending)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (module Elaborate)
+open import simultaneous.SObs using (SObs; timed; module Elaborate)
 open import quickcheck.Ty using (listᵗ; ⟦_⟧ᵀ)
-open import quickcheck.Code using (Prog; toObs; timeline)
+open import quickcheck.Code using (Code; Prog; Batched; toObs; timeline; authored)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; completed; silent; cut; traceML; depth; showTrace)
 open import quickcheck.Tabled using (listT; traceT)
 
@@ -103,7 +105,7 @@ ioTraceOf {V} o =
 -- One engine's trace, printed
 
 private
-  leaves : ∀ {t} → ℕ → Prog t → Clock → Observable ⟦ t ⟧ᵀ
+  leaves : ∀ {B t} → ℕ → Code B [] [] [] [] t → Clock → ObsOf B Source [] ⟦ t ⟧ᵀ
   leaves u p ck = toObs (λ s → fromTimeline ck (timeline s)) u p [] [] []
 
 ioTrace : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ t ⟧ᵀ)
@@ -114,6 +116,26 @@ ioTrace u p = ioTraceOf (leaves u p)
 batchedIO : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ listᵗ t ⟧ᵀ)
 batchedIO u p = ioTraceOf λ ck → each valuesOf (batchˢ (elaborate (leaves u p ck)))
   where open Elaborate {C = Source} Source.ending using (each; elaborate; batchˢ)
+
+------------------------------------------------------------------------
+-- A program with batches inside, elaborated: rxjs has none to run, so its
+-- trace is what srxjs is compared with.
+
+nestedTrace : ∀ {t} → ℕ → Batched t → Trace ⟦ t ⟧ᵀ
+nestedTrace {t} u p with listT (depth u p) (each valuesOf (elaborate (timed program))) [] root
+  where
+    open Elaborate {C = Timeline} ending using (each; elaborate)
+
+    program : SObs [] ⟦ t ⟧ᵀ
+    program = toObs authored u p [] [] []
+... | just l  = traceT l
+... | nothing = [] ▸ cut
+
+nestedIO : ∀ {t} → ℕ → Batched t → IO (Trace ⟦ t ⟧ᵀ)
+nestedIO u p = ioTraceOf λ ck → each valuesOf (elaborate (leaves u p ck))
+  where open Elaborate {C = Source} Source.ending using (each; elaborate)
+
+------------------------------------------------------------------------
 
 data Engine : Set where
   denotational pureOp ioOp : Engine

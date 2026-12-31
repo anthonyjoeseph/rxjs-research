@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Function using (Equivalence)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; connected)
+open import Tree using (Obs)
 open import denotation.EmissionSet using (EmissionSet; out; skip; end; pin; _≺_; _≼_; Rejoin; shown; heard; ended; late)
 open import denotation.Events using (Timeline; ending)
 open import denotation.Laws.BoundedInv using (end-uniq)

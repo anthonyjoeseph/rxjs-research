@@ -6,10 +6,10 @@
 module quickcheck.Tm where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; foldl)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; lookup) renaming (_∷_ to _∷ᵛ_)
-open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_)
+open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _<ᵇ_)
 open import Data.Nat.Show using () renaming (show to showℕ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.String using (String; _++_)
@@ -38,6 +38,8 @@ data Tm (Θ : List Ty) : Ty → Set where
   case  : ∀ {s t u} → Tm Θ (s +ᵗ t) → Tm (s ∷ Θ) u → Tm (t ∷ Θ) u → Tm Θ u
   nil   : ∀ {t} → Tm Θ (listᵗ t)
   cons  : ∀ {t} → Tm Θ t → Tm Θ (listᵗ t) → Tm Θ (listᵗ t)
+  -- a list read as decimal digits after a leading 1
+  digits : Tm Θ (listᵗ natᵗ) → Tm Θ natᵗ
 
 ⟦_⟧ᵗ : ∀ {Θ t} → Tm Θ t → Vals Θ → ⟦ t ⟧ᵀ
 ⟦ var i ⟧ᵗ      θ = lookup θ i
@@ -55,6 +57,7 @@ data Tm (Θ : List Ty) : Ty → Set where
 ⟦ case e l r ⟧ᵗ θ = [ (λ a → ⟦ l ⟧ᵗ (a ∷ᵛ θ)) , (λ b → ⟦ r ⟧ᵗ (b ∷ᵛ θ)) ] (⟦ e ⟧ᵗ θ)
 ⟦ nil ⟧ᵗ        θ = []
 ⟦ cons a as ⟧ᵗ  θ = ⟦ a ⟧ᵗ θ ∷ ⟦ as ⟧ᵗ θ
+⟦ digits as ⟧ᵗ  θ = foldl (λ n a → n * 10 + a) 1 (⟦ as ⟧ᵗ θ)
 
 ------------------------------------------------------------------------
 -- JSON, for the oracle: a term is an array headed by its constructor.
@@ -80,3 +83,4 @@ showTm (inr b)      = "[\"inr\"," ++ showTm b ++ "]"
 showTm (case e l r) = "[\"case\"," ++ showTm e ++ "," ++ showTm l ++ "," ++ showTm r ++ "]"
 showTm nil          = "[\"nil\"]"
 showTm (cons a as)  = "[\"cons\"," ++ showTm a ++ "," ++ showTm as ++ "]"
+showTm (digits as)  = "[\"digits\"," ++ showTm as ++ "]"
