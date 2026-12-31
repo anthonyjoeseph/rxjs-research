@@ -22,6 +22,10 @@ const mapValue =
   (e: InstEmit<A>): InstEmit<B> =>
     isValue(e) ? value(f(e.value)) : e;
 
+// `a`, as the running instant ends.
+const ending = <A>(a: A): rx.Observable<A> =>
+  rx.of(a).pipe(rx.subscribeOn(rx.queueScheduler));
+
 //////////////////////////////////////////////////////////////////////////
 // The leaves
 
@@ -33,10 +37,7 @@ const LATE = { kind: "late" } as const;
 // a later `complete`, is an instant of its own, even two in one callback.
 //
 // Calling `next` from inside another `next`'s cascade is unsupported: the
-// outer instant is cut in two.
-//
-// The instant's step sends to a subscriber that may be cut part-way, and
-// runs on to `over` all the same.
+// inner call waits for the outer instant to end.
 export const cold = <A>(
   subscribe: (subscriber: rx.Subscriber<A>) => rx.TeardownLogic,
 ): SObservable<A> =>
@@ -55,33 +56,17 @@ export const cold = <A>(
         notification === undefined
           ? rx.EMPTY
           : late
-            ? step(notification)
-            : rx.of(emitOf(notification)),
+            ? ending(notification)
+            : rx.of(notification),
       ),
       rx.dematerialize(),
+      rx.map((a) => value(a)),
     );
 
 type Phase<A> = {
   late: boolean;
   notification?: rx.ObservableNotification<A>;
 };
-
-const emitOf = <A>(
-  n: rx.ObservableNotification<A>,
-): rx.ObservableNotification<InstEmit<A>> =>
-  n.kind === "N" ? { kind: "N", value: value(n.value) } : n;
-
-const step = <A>(
-  n: rx.ObservableNotification<A>,
-): rx.Observable<rx.ObservableNotification<InstEmit<A>>> =>
-  new rx.Observable((out) => {
-    const over = new rx.Subject<void>();
-    out.next({ kind: "N", value: begin({ over }) });
-    out.next(emitOf(n));
-    over.next();
-    over.complete();
-    out.complete();
-  });
 
 export const empty: SObservable<never> = rx.EMPTY;
 
@@ -173,10 +158,16 @@ export const flatMap =
 
 // rxjs's `connect(selector)`: `body` is subscribed first, then `source`,
 // once, however often `body` reads it.
+//
+// A reader says `begin` as it joins: what it reads may hold a batch not yet
+// released, whose own `begin`s went by before it came.
 export const connect = <A, B>(
   source: SObservable<A>,
   body: (shared: SObservable<A>) => SObservable<B>,
-): SObservable<B> => source.pipe(rx.connect(body));
+): SObservable<B> =>
+  source.pipe(
+    rx.connect((shared) => body(shared.pipe(rx.startWith<InstEmit<A>>(begin)))),
+  );
 
 export const defer = <A>(make: () => SObservable<A>): SObservable<A> =>
   rx.defer(make);
@@ -184,7 +175,7 @@ export const defer = <A>(make: () => SObservable<A>): SObservable<A> =>
 //////////////////////////////////////////////////////////////////////////
 // Batching
 
-// An emit, the end of an instant, or the end of the run.
+// An emit, the end of its instant, or the end of the run.
 type Read<A> =
   InstEmit<A> | { readonly type: "over" } | { readonly type: "done" };
 
@@ -196,18 +187,16 @@ type Batching<A> = {
 const over: Read<never> = { type: "over" };
 const done: Read<never> = { type: "done" };
 
-// A begin's end is heard before the begin is passed on.
+// The instant's end is asked for before the emit is passed on.
 const heed = <A>(e: Read<A>): rx.Observable<Read<A>> =>
-  e.type === "begin"
-    ? rx.merge(e.instant.over.pipe(rx.map(() => over)), rx.of(e))
-    : rx.of(e);
+  e.type === "done" ? rx.of(e) : rx.merge(ending(over), rx.of(e));
 
 const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
   switch (e.type) {
     case "value":
-      return { held: [...held, e.value], out: [] };
+      return { held: [...held, e.value], out: [begin] };
     case "begin":
-      return { held, out: [e] };
+      return { held, out: [begin] };
     case "over":
     case "done":
       return { held: [], out: held.length === 0 ? [] : [value([...held])] };
@@ -215,37 +204,30 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
 };
 
 // The values of one instant as one array, released as the instant ends, in
-// the order they came.  The subscribe burst is one batch.  A run's end
-// releases what is held and completes at once: its last instant may never
-// end, where a source it left loops for ever.  So the run is read through a
-// `connect`: `done` is queued before the run starts, and a run that ends
-// within its subscribe burst is heard to end there and then.
+// the order they came.  The source's completion releases what is held at
+// once: nothing more can come of it.
 //
-// Each `begin` is sent on only once its `over` is heard here, so whatever
-// batches the result again hears that `over` later, and meets this batch
-// first.
+// ONE ARRAY PER INSTANT, batches of batches included.  A batch asks for the
+// instant's end again at every emit it hears, forgetting what it asked
+// before, and tells whoever batches its own output to do the same by a
+// `begin`, sent once it has asked.  The queue answers in the order asked, so
+// a batch is always answered after every batch it reads.
 //
-// Meant for the top of a program, which is all the spec speaks of.  Below
-// the top a batch leaves as its instant ends, so an operator reading a
-// batched stream beside an unbatched one of the same instant can see that
-// instant split in two.
+// A batch cut while it waits, by a switch say, is lost.
 export const batchSimultaneous = <A>(
   source: SObservable<A>,
 ): SObservable<A[]> =>
-  rx
-    .merge(
-      source.pipe(rx.connect((run) => rx.concat(run, rx.of(done)))),
-      rx.of(over),
-    )
-    .pipe(
-      rx.mergeMap((e: Read<A>) => heed(e)),
+  share(source, (run) =>
+    rx.concat(run, rx.of(done)).pipe(
+      rx.switchMap(heed),
       rx.takeWhile((e) => e.type !== "done", true),
       rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
         held: [],
         out: [],
       }),
       rx.mergeMap(({ out }) => rx.from(out)),
-    );
+    ),
+  );
 
 //////////////////////////////////////////////////////////////////////////
 // To and from rxjs
@@ -253,8 +235,11 @@ export const batchSimultaneous = <A>(
 export const fromObservable = <A>(source: rx.Observable<A>): SObservable<A> =>
   cold((subscriber) => source.subscribe(subscriber));
 
+// How a program is run: its subscribe burst is an instant too, and only an
+// action of the queue has an end to hear.
 export const toObservable = <A>(source: SObservable<A>): rx.Observable<A> =>
   source.pipe(
+    rx.subscribeOn(rx.queueScheduler),
     rx.filter((e) => isValue(e)),
     rx.map((e) => e.value),
   );

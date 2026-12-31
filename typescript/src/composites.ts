@@ -332,6 +332,101 @@ const pinned: [string, SObservable<unknown>, unknown[]][] = [
     ),
     [[[1, 2]]],
   ],
+  [
+    "a shared burst batched below its connect",
+    P.connect(
+      C.concat(P.of(1, 2), P.fromObservable(rx.timer(1).pipe(rx.map(() => 9)))),
+      (s) => P.batchSimultaneous(s),
+    ),
+    [[[1, 2]], [[9]]],
+  ],
+  [
+    "beside its own batch",
+    P.connect(P.fromObservable(rx.interval(1).pipe(rx.take(2))), (a) =>
+      C.merge<unknown>(a, P.batchSimultaneous(a)),
+    ),
+    [
+      [0, [0]],
+      [1, [1]],
+    ],
+  ],
+  [
+    "beside its own batch, three deep",
+    P.connect(P.fromObservable(rx.interval(1).pipe(rx.take(2))), (a) =>
+      C.merge<unknown>(
+        a,
+        P.batchSimultaneous(a),
+        P.batchSimultaneous(C.merge<unknown>(a, P.batchSimultaneous(a))),
+      ),
+    ),
+    [
+      [0, [0], [0, [0]]],
+      [1, [1], [1, [1]]],
+    ],
+  ],
+  [
+    "a batch joined midway through an instant",
+    P.connect(
+      P.fromObservable(rx.interval(1).pipe(rx.take(2))).pipe(
+        C.mergeMap((x) => (x === 0 ? P.of(1, 2, 3) : P.of(4))),
+      ),
+      (s) => s.pipe(C.exhaustMap(() => P.batchSimultaneous(s))),
+    ),
+    [[[2, 3]], [[4]]],
+  ],
+  // The batch of "b" waits before its reader joins, at 1.
+  [
+    "a reader joining a waiting batch",
+    P.connect(
+      P.fromObservable(rx.timer(1)).pipe(C.mergeMap(() => P.of(0, 1))),
+      (s) =>
+        C.merge<unknown>(
+          s.pipe(C.mergeMap((x) => (x === 0 ? P.of("a") : P.empty))),
+          P.connect(
+            P.batchSimultaneous(
+              s.pipe(C.mergeMap((x) => (x === 0 ? P.of("b") : P.empty))),
+            ),
+            (b) => s.pipe(C.mergeMap((x) => (x === 1 ? b : P.empty))),
+          ),
+        ),
+    ),
+    [["a", ["b"]]],
+  ],
+  [
+    "a reader freed from a queue joining a waiting batch",
+    P.connect(
+      P.fromObservable(rx.timer(1)).pipe(C.mergeMap(() => P.of(0, 1))),
+      (s) =>
+        C.merge<unknown>(
+          s.pipe(C.mergeMap((x) => (x === 0 ? P.of("a") : P.empty))),
+          P.connect(
+            P.batchSimultaneous(
+              s.pipe(C.mergeMap((x) => (x === 0 ? P.of("b") : P.empty))),
+            ),
+            (b) =>
+              C.concat<unknown>(
+                s.pipe(
+                  P.takeWhile((x) => x === 0),
+                  C.mergeMap(() => P.empty),
+                ),
+                b,
+              ),
+          ),
+        ),
+    ),
+    [["a", ["b"]]],
+  ],
+  [
+    "a batch cut while it waits",
+    P.fromObservable(rx.timer(1)).pipe(
+      C.mergeMap(() => P.of("x", "y")),
+      C.switchMap((v) =>
+        P.batchSimultaneous(C.merge(P.of(v), P.fromObservable(rx.NEVER))),
+      ),
+      C.take(1),
+    ),
+    [[["y"]]],
+  ],
 ];
 
 const pin = async ([name, program, want]: (typeof pinned)[number]) => ({
