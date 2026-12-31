@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Tree using (Obs; Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; end)
-open import simultaneous.Layers using (at)
+open import srxjs.Layers using (at)
 
 Rel : Set → Set → Set₁
 Rel A B = A → B → Set

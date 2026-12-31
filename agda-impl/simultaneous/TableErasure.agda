@@ -2,7 +2,7 @@
 
 -- THE ERASURE, over the one record of the two programs' tables: the
 -- program and its elaboration (`simultaneous.TableRel.rel`), read as an
--- attribution at each approximant (`simultaneous.RootErasure.Erased`).
+-- attribution at each approximant (`srxjs.RootErasure.Erased`).
 module simultaneous.TableErasure where
 
 open import Data.List using ([]; _∷_)
@@ -18,21 +18,21 @@ open import denotation.Position using (root; ix)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (enter; approx)
 open import quickcheck.Tabled.Exact using ([])
-open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.Relations using (core)
+open import srxjs.InstEmit using (valuesOf)
+open import srxjs.Operators using (core)
 open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import library.Attribution using (Every; One; Reads)
-open import simultaneous.Attributed using (Attribution)
+open import library.Attributed using (Attribution)
 open import library.OkAt using () renaming (Every to Everyᶜ)
-open import simultaneous.RelRecord using (Rel; module Rel)
+open import srxjs.RelRecord using (Rel; module Rel)
 open import library.TablePos using (framed; inst-ˡ)
 open import library.TableDen using (none; Maps)
 open import library.TableFair using (seated; mkClears; fair-ord; module BdFair)
-open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt)
+open import srxjs.TableEnv using (Out; Heard; envR; module RestAt)
 open import library.HorizonCorr using (module Inter)
-open import simultaneous.RootErasure using (module Erased)
+open import srxjs.RootErasure using (module Erased)
 open import simultaneous.TableRel using (rel)
-open import simultaneous.TableTop using (Top; topOf)
+open import srxjs.TableTop using (Top; topOf)
 
 open Elaborate {C = Timeline} ending using (elab)
 

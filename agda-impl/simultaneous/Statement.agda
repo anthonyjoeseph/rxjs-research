@@ -33,7 +33,7 @@
 --
 -- WHERE INSIDE ITS INSTANT A BATCH LEAVES is not a fact of its stamp, and
 -- the meaning says it: after every value of the instant and every batch it
--- reads (`simultaneous.Batch`).
+-- reads (`srxjs.Batch`).
 --
 -- AN INSTANT'S END IS A FACT OF THE ROWS, NOT OF WHAT IS SHOWN: work no
 -- subscriber sees (a skip, a pin) still runs in some instant, so an
@@ -60,10 +60,11 @@ open import denotation.Position using (root)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; enter; ⟦_⟧)
 open import denotation.Laws.Alike using (_≐_)
-open import simultaneous.InstEmit using (InstEmit)
+open import srxjs.InstEmit using (InstEmit)
 open import simultaneous.SObs using (SObs; Unbatched; timed; module Elaborate)
-open import simultaneous.Relations using (core; events; batched; batchedObs; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
-  Groups; Batches; Erases; EndsWith)
+open import library.Stamps using (Met; ranked; Closes; Settles; Ends; values; stampedᴰ)
+open import srxjs.Operators using (core)
+open import simultaneous.Relations using (events; batched; batchedObs; joined; stampedᴮ; grouped; Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batches using (batches; batcher-ends)
 open import simultaneous.Carried using (batches-alike; ends-alike)
 open import simultaneous.Erasure using (erases)

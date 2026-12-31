@@ -26,14 +26,14 @@ open import denotation.Position using (Pos; Path; ix; sub; last; root; tick; _�
 open import denotation.Events using (ofᴱ)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; InE; at-out; on-out; at-end; Few; enter; ⟦_⟧; _≺_; _≼_;
   module Joining; module Connecting; module TakeWhile)
-open TakeWhile using (TakeT; pass; fail; stop; step; tend; left)
 open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≼-trans; ≺→≼; ≺-irrefl; ≺-absurd; ≺-trans; ≺-≼-≺; ≼-refl; ≺-ext)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Worlds using (Lawful; _⊑_; ⊑-≼; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Run; []; _∷_; Visible)
-open import simultaneous.Layers using (inv-at; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
-open import simultaneous.Relations using (events; Met; values; Ends)
+open import srxjs.Layers using (inv-at; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
+open import library.Stamps using (Met; values; Ends)
+open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Heard using (module Each; one-val)
 open import composite.Merged using (module Joined; whole; reached; few-part; few-visible) renaming (val-end to before-end)
@@ -46,6 +46,8 @@ open import composite.Shared using (module Shared; module Ear)
 open import composite.Shifted using (Moved; delayed; under)
 open import composite.Strewn using (Strewn; strewn-merge; strewn-on; strewnˡ; strewnʳ; deeper; longer)
 open import composite.Transfer using (module Shift)
+
+open TakeWhile using (TakeT; pass; fail; stop; step; tend; left)
 
 module _ {A : Set} (s : Unbatched [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
 

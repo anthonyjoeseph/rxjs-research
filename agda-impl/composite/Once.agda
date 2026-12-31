@@ -17,11 +17,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; con
 open import Relation.Nullary using (yes; no)
 
 open import library.Prefixes using (closed-prefix; prefix-trans)
-open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; stampedᴰ; grouped)
-import simultaneous.Spec as Grouping
-open Grouping _≟_ using (batchFrom; batchSimultaneousᴰ)
+open import library.Stamps using (Met; ranked; stampedᴰ)
+open import simultaneous.Relations using (events; batched; stampedᴮ; grouped)
+import srxjs.Spec as Grouping
 open import simultaneous.SObs using (Unbatched)
 open import simultaneous.Statement using (module Spec; spec)
+
+open Grouping _≟_ using (batchFrom; batchSimultaneousᴰ)
 
 -- No two side by side at one stamp.
 Fresh : ∀ {X : Set} → List (ℕ × X) → Set

@@ -4,7 +4,7 @@
 -- finite, and its listing (`listC`, the oracle's `listT` with the cut
 -- leaves) is never cut short, so holds exactly its rows (`listC-exact`).
 -- Where a run or a meaning agrees with a cut, its rows are listed too
--- (`library.CutLimit`, `simultaneous.Settled`).
+-- (`library.CutLimit`, `srxjs.Settled`).
 module library.Listing where
 
 open import Data.Bool using (Bool; true; false; _∨_; if_then_else_)

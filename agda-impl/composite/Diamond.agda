@@ -26,7 +26,6 @@ open import denotation.Events using (ofᴱ; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; InE; at-out; on-out; at-end; Few; Truncate; hot; MapT; map-out;
   map-skip; map-pin; map-end; LaneOf; enter; ⟦_⟧; _≺_; module Joining; module Connecting;
   module Scan)
-open Scan using (ScanT; sval; sstep; spin; send; acc₀; acc)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Modulus using (≼-refl; ≺-trans; ≺-irrefl; ≺-≼-≺; entered-few)
 open import denotation.Laws using (inv-⟦⟧)
@@ -35,7 +34,8 @@ open import denotation.Laws.Worlds using (InvAt; Lawful; _⊑_; ⊑-≼; ⊕-ass
 open import denotation.Laws.Worlds.Leaves using (of-reach; out-inj)
 open import denotation.Simultaneity using (effect-instant)
 open import library.Readings using (instantOf)
-open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; Left)
+open import library.Stamps using (Met; ranked; Left)
+open import simultaneous.Relations using (events; batched; stampedᴮ)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Lasting using (EndsIn; batches-last)
 open import composite.Merged using (module Joined; reached)
@@ -45,6 +45,8 @@ open import composite.Shapes using (Settled)
 open import composite.Shared using (module Shared; module Ear)
 open import composite.Sides using (module Sides)
 open import composite.Strewn using (Strewn; strewn-merge; strewn-on; strewnˡ; strewnʳ; deeper; longer)
+
+open Scan using (ScanT; sval; sstep; spin; send; acc₀; acc)
 
 module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
   private

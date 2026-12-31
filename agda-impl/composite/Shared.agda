@@ -30,7 +30,7 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≺-≼-≺; �
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Worlds using (InvAt; Ok; Hots; GoodEnv; Lawful; _⊑_; ⊑-≼; ok-step; world-after)
 open import denotation.Read using (Visible)
-open import simultaneous.Layers using (module EachLayer)
+open import srxjs.Layers using (module EachLayer)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (reached)

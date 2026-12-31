@@ -45,8 +45,8 @@ open import System.Environment.Primitive using (getArgs)
 
 open import denotation.Position using (_≟ⁱ_; root)
 open import library.Readings using (instantOf)
-open import simultaneous.Relations using (outs)
-import simultaneous.Spec as Grouping
+open import library.Stamps using (outs)
+import srxjs.Spec as Grouping
 open import quickcheck.Ty using (natᵗ; listᵗ; ⟦_⟧ᵀ)
 open import quickcheck.Code using (Prog; showCode; toObs; timeline)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; depth; showTrace)

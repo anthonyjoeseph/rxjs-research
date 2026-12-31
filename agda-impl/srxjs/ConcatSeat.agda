@@ -1,0 +1,700 @@
+{-# OPTIONS --safe --guardedness #-}
+
+-- THE BOUNDED MERGE AS A SEATING (`MergeCorr.Joiners.Seating`), its
+-- plain half (`ccPlain`; the elaborated is `ConcatJoin`'s): its
+-- lanes are the merge's, each seated where the listing subscribes it,
+-- at its value's row or, queued, at the end of the lane whose end frees
+-- its slot.  A queued lane hands its place on at that end
+-- (`Bounded.Queued`); no lane is cut off.
+--
+-- A value's lane record is the listing's: the entries list each value
+-- with its lane at the one start `Bounded.Starts` allows
+-- (`quickcheck.Tabled.Exact.Bounded`), and the records are built level by
+-- level from them (`recs`), a queued lane's from the lane it waited on.
+-- A value whose lane the listing never starts has no row, so its
+-- record is its value's and its rows (`RT`) are none.
+module srxjs.ConcatSeat where
+
+open import Data.Bool using (Bool; true; false)
+open import Data.List using (List; []; _∷_; [_]; _++_; length)
+import Data.List as L
+open import Data.List.Relation.Unary.All using (All)
+open import Data.Maybe using (Maybe; just; nothing; maybe′)
+import Data.Maybe as M
+open import Data.Nat using (ℕ; zero; suc; _+_; _<_)
+open import Data.Nat.Properties using (≤-refl; ≤-trans; ≤-pred; <-cmp)
+open import Data.List.Properties using (++-assoc)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
+open import Data.Empty using (⊥; ⊥-elim)
+open import denotation.Laws.Worlds using (Ok; InvD; _⊑_; ⊑-refl; ⊕-injˡ; ⊕-injʳ; InvAt; W; W⁼; here; inW; step; plain-ix; w-up; Hots;
+  nest; nest⁼; not-up; world-after)
+open import denotation.Laws.BoundedInv using (module BoundedI)
+open import denotation.Laws.Cut using (inv-sub)
+open import Relation.Binary.Definitions using (Tri; tri<; tri≈; tri>)
+open import denotation.Laws.JoinInv using (ix10)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst; subst₂)
+open import Relation.Nullary using (¬_; Dec; does; yes; no)
+
+open import Tree using (Obs)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; _⊕_)
+open import denotation.Events using (Timeline)
+open import denotation.EmissionSet using (Ev; _≺_; out; end; EmissionSet; After; module Values)
+open import denotation.Laws.Nth using (module Nths)
+open import denotation.Up using (up; up-⊕)
+import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (rows; values; afterL; module BoundedL; module Order)
+open import srxjs.InstEmit using (IE)
+open import library.Listing using (listC; UncutEnv)
+open import srxjs.RelRecord using (Same)
+open import library.TableKit using (TR)
+open import library.TablePos using (Tab; Order)
+open import srxjs.ElabTab using (Ren; FlatE)
+open import library.TableDen using (tab-at; tab-inv; admits-at; den-ex; den-ok; DenOf; Admits; Aligned)
+open import library.TableFair using (LinkedOn; lv-of)
+open import srxjs.TableEnv using (EnvR; lw; lw*; maps; Out)
+open import library.HorizonJoin using (module CcJ)
+open import library.ListTR using (ent; bounded-entries; laneD)
+open import quickcheck.Tabled.Exact.Bounded using (LevelsFine)
+open import quickcheck.Tabled.Exact.Base using (≟-true; ≟-refl)
+open import srxjs.SeatRecs using (Rising; rising-before; split; maybe-∈; no-just; endsAt-some; module LevelsRise; module StartsOne; module Recs)
+open import srxjs.BoundedDone using (queued?)
+open import srxjs.MergeHeld using (module MergeHeld; lastWith-h; lastWith-some; lastWith-none; lastWith-map; lastWith-cong; false-if; rowAt-I; rowAt-E; up-⊑)
+open import srxjs.TableFlat using (lastWith; lastWith-∈)
+open import srxjs.MergeCorr using (module MergeCorr)
+open import srxjs.LaneCorr using (module LaneCorr)
+
+module ConcatSeat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (ad : Admits (lw env) p) (ad* : Admits (lw* env) p*) where
+
+  open MergeHeld n f s ρ uρ ρι ℓ ρ* uρ* env p p* ad ad*
+
+  -- A listing's levels rise, read off its package with the listing a
+  -- variable: never the listing itself, which runs the program.
+  rising-pkg : ∀ K (ln : A → Pos → Maybe (Tb.Listed B)) {X : Tb.Listed A → Set} {Y : Tb.Listed A → List (ℕ × Pos × A × List (Pos × Tb.Listed B)) → Set}
+    (P : Σ (Tb.Listed A) λ o → Σ (List (ℕ × Pos × A × List (Pos × Tb.Listed B))) λ G
+           → X o × BoundedL.levels K ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) ≡ just G × Y o G)
+    → Rising (proj₁ (proj₂ P))
+  rising-pkg K ln (o , G , _ , eG , _) = proj₂ (LevelsRise.levels-rising K ln o (length (values (rows o))) 0 [] (Order.nths (values (rows o)) 0) eG)
+
+  -- The bounded merge's entries at a cut: each value with its
+  -- subscriptions, as the schedule starts them, level by level.
+  opaque
+    entriesAt : ℕ → ℕ → List (ℕ × Pos × A × List (Pos × Tb.Listed B))
+    entriesAt k N = proj₁ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))
+
+    ent-fine : ∀ k N → LevelsFine k (laneD (3 + N) n f (ρ N)) (TR (S N)) (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (entriesAt k N)
+    ent-fine k N = proj₂ (proj₂ (proj₂ (proj₂ (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p))))
+
+    ent-rising : ∀ k N → Rising (entriesAt k N)
+    ent-rising k N = rising-pkg k (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (bounded-entries (3 + N) n k f s {ρ N} (uρ N) p)
+
+  module Seat {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
+              (k : ℕ) where
+    open MergeCorr.Joiners n f s ρ uρ ρι ℓ ρ* uρ* env p p* ad ad* Os Ls Lc al lk hiding (RS; RS*; HandAt; Joiner; module Joiner; module Joins; RC; rc-ok)
+
+    module LCo = LaneCorr.Over n f s ρ uρ ρι ℓ ρ* uρ* env p p* ad ad* Os Ls Lc (lv-of {Ψ = maps env} {y = p} {y* = p*} lk)
+
+    -- The bounded joins at a cut, plain and elaborated.
+    module CB  = CcJ k oM (λ a q → LM a q)
+    module CB* = CcJ k oM* (λ a q → LM* a q)
+
+    -- A subscription's lane: its value's, under the value's row, or a
+    -- queued one, under the end of the lane it waited on.
+    oneBy : ∀ N → Pos → A → List (LaneRec N) → Pos → Bool → List (LaneRec N)
+    oneBy N q a acc st true  = maybe′ (λ v → [ valRec N v ]) [] (valAtPos N q)
+    oneBy N q a acc st false = maybe′ (λ w → [ queuedRec N (proj₁ w) (proj₂ w) a ]) [] (waitedOn acc (up st))
+
+    one : ∀ N → Pos → A → List (LaneRec N) → Pos × Tb.Listed B → List (LaneRec N)
+    one N q a acc (st , _) = oneBy N q a acc st (does (st ≟ᵖ (q ⊕ [ ix 1 ])))
+
+    -- Each entry's lanes, after those of the levels before, each tagged
+    -- with its value's row.
+    module SR (N : ℕ) = Recs (one N)
+
+    Seats : ∀ N → List (LaneRec N)
+    Seats N = SR.recs N (entriesAt k N) []
+
+    -- A value's lane record: the listing's, or its value's where the
+    -- listing starts none.
+    RCc : ∀ N {q a} → oM N q (out a) → LaneRec N
+    RCc N {q} {a} xo =
+      maybe′ proj₂ (valRec N (valAt q a (proj₁ (mg-valAt N xo))))
+        (lastWith (λ t → does (proj₁ t ≟ᵖ q)) (SR.recsT N (entriesAt k N) []))
+
+    -- A value's lane started where its record is subscribed.
+    Started : ∀ N {q a} → oM N q (out a) → Set
+    Started N {q} {a} xo = Σ ℕ λ i → Σ Pos λ s′ → CB.BN.Sub N i q s′ a × s′ ≡ LaneRec.st (RCc N xo)
+
+    -- The value at `q`'s lane, wherever the schedule subscribes it, read
+    -- off its listing as is.
+    LaneC : ℕ → Pos → A → EmissionSet B
+    LaneC N q a y e = Σ ℕ λ i → Σ Pos λ s′ → CB.BN.Sub N i q s′ a × LM a s′ N y e × s′ ≺ y
+
+    LaneC* : ℕ → Pos → A → EmissionSet (IE B)
+    LaneC* N q a y e = Σ ℕ λ i → Σ Pos λ s′ → CB*.BN.Sub N i q s′ a × LM* a s′ N y e × s′ ≺ y
+
+    ----------------------------------------------------------------------
+    -- THE RECORDS AGAINST THE SCHEDULE.
+    module SO (N : ℕ) = StartsOne k (CB.fD N) (oM N)
+    module NT (N : ℕ) = Nths (oM N)
+
+    -- The lane among some that ends at an end of one of them.
+    waitedOn-some : ∀ {N} (Rs : List (LaneRec N)) {R c} → R ∈ Rs → TR (LaneRec.tab R) c end
+                  → Σ (Σ (LaneRec N) λ R′ → TR (LaneRec.tab R′) c end) λ w → waitedOn Rs c ≡ just w
+    waitedOn-some (R₁ ∷ Rs) {c = c} (here refl) x with endsAt (LaneRec.tab R₁) c in eq
+    ... | just x′ = (R₁ , x′) , refl
+    ... | nothing with trans (sym eq) (proj₂ (endsAt-some {m = LaneRec.tab R₁} x))
+    ...   | ()
+    waitedOn-some (R₁ ∷ Rs) {c = c} (there m) x with endsAt (LaneRec.tab R₁) c
+    ... | just x′ = (R₁ , x′) , refl
+    ... | nothing = waitedOn-some Rs m x
+
+    queued-∈ : ∀ N (a : A) acc c (w : Σ (LaneRec N) λ R → TR (LaneRec.tab R) c end) → waitedOn acc c ≡ just w
+             → queuedRec N (proj₁ w) (proj₂ w) a ∈ maybe′ (λ w′ → [ queuedRec N (proj₁ w′) (proj₂ w′) a ]) [] (waitedOn acc c)
+    queued-∈ N a acc c w e = subst (λ m → queuedRec N (proj₁ w) (proj₂ w) a ∈ maybe′ (λ w′ → [ queuedRec N (proj₁ w′) (proj₂ w′) a ]) [] m) (sym e) (here refl)
+
+    -- A subscription's record is subscribed there, for its value.
+    oneBy-sound : ∀ N {q a acc s R} (d : Dec (s ≡ q ⊕ [ ix 1 ])) → oM N q (out a) → Σ Pos (λ c → s ≡ c ⊕ [ ix 1 ])
+                → R ∈ oneBy N q a acc s (does d) → LaneRec.st R ≡ s × LaneRec.a R ≡ a
+    oneBy-sound N {q} (yes e) xo _ m =
+      val-sound N (valAtPos N q) (λ {v} ev → ≟-true {ValAt.q v} {q} (lastWith-h (λ v′ → does (ValAt.q v′ ≟ᵖ q)) (valsAt N) ev)) e xo m
+      where
+        val-sound : ∀ N {q s a R} (mv : Maybe (ValAt N)) → (∀ {v} → mv ≡ just v → ValAt.q v ≡ q) → s ≡ q ⊕ [ ix 1 ]
+                  → oM N q (out a) → R ∈ maybe′ (λ v → [ valRec N v ]) [] mv → LaneRec.st R ≡ s × LaneRec.a R ≡ a
+        val-sound N (just v) hq e′ xo′ (here eq) =
+          trans (cong LaneRec.st eq) (trans (cong (_⊕ [ ix 1 ]) (hq refl)) (sym e′))
+          , trans (cong LaneRec.a eq) (o-func (subst (λ z → oM N z (out (ValAt.a v))) (hq refl) (ValAt.row v)) xo′)
+        val-sound N (just _) _ _ _ (there ())
+        val-sound N nothing  _ _ _ ()
+    oneBy-sound N {q} {a} {acc} (no ne) xo (c , refl) m = queued-sound N c (waitedOn acc (up (c ⊕ [ ix 1 ]))) m
+      where
+        queued-sound : ∀ N {a R} c (mw : Maybe (Σ (LaneRec N) λ R′ → TR (LaneRec.tab R′) (up (c ⊕ [ ix 1 ])) end))
+                     → R ∈ maybe′ (λ w → [ queuedRec N (proj₁ w) (proj₂ w) a ]) [] mw → LaneRec.st R ≡ c ⊕ [ ix 1 ] × LaneRec.a R ≡ a
+        queued-sound N c (just _) (here refl) = cong (_⊕ [ ix 1 ]) (up-⊕ c (ix 1)) , refl
+        queued-sound N c (just _) (there ())
+        queued-sound N c nothing  ()
+
+    one-sound : ∀ N {i q a ls acc R} {sl : Pos × Tb.Listed B} → oM N q (out a) → CB.BN.Starts N i q ls (proj₁ sl) → R ∈ one N q a acc sl
+              → LaneRec.st R ≡ proj₁ sl × LaneRec.a R ≡ a
+    one-sound N {q = q} {sl = s , _} xo sts m = oneBy-sound N (s ≟ᵖ (q ⊕ [ ix 1 ])) xo (SO.start-pos N sts) m
+
+    -- An entry's subscription has its record: its value's, or one queued
+    -- at the end of a lane of a lower level, whose entry lies before.
+    seated : ∀ F N {pre j q a ss post} → entriesAt k N ≡ pre ++ (j , q , a , ss) ∷ post → j < F
+           → ∀ {sl} → sl ∈ ss → Σ (LaneRec N) λ R → R ∈ one N q a (SR.recs N pre []) sl
+    seated zero    N eq () m
+    seated (suc F) N {pre} {j} {q} {a} {ss} {post} eq lt {s , l} m = by (s ≟ᵖ (q ⊕ [ ix 1 ])) (SO.start-shape N sts)
+      where
+        fe = proj₁ (ent-fine k N) (subst ((j , q , a , ss) ∈_) (sym eq) (∈-++⁺ʳ pre (here refl)))
+        sts = proj₁ (proj₁ (proj₂ fe) m)
+        xo = NT.nth-val N (proj₁ fe)
+        acc = SR.recs N pre []
+        by : (d : Dec (s ≡ q ⊕ [ ix 1 ]))
+           → s ≡ q ⊕ [ ix 1 ] ⊎ Σ Pos (λ c → s ≡ c ⊕ [ ix 1 ] × q ≺ c × CB.BN.Kth N (_≡ c) (CB.BN.Sched N j) 0)
+           → Σ (LaneRec N) λ R → R ∈ oneBy N q a acc s (does d)
+        by (yes _) _ = valRec N (valAt q a (proj₁ (mg-valAt N xo)))
+          , subst (λ v → valRec N (valAt q a (proj₁ (mg-valAt N xo))) ∈ maybe′ (λ v′ → [ valRec N v′ ]) [] v) (sym (proj₂ (mg-valAt N xo))) (here refl)
+        by (no ne) (inj₁ e) = ⊥-elim (ne e)
+        by (no ne) (inj₂ (c , e , _ , k₀)) = queuedRec N (proj₁ (proj₁ Wt)) (proj₂ (proj₁ Wt)) a , queued-∈ N a acc (up s) (proj₁ Wt) (proj₂ Wt)
+          where
+            SE = SO.sched-end N j k₀
+            en = proj₂ (proj₂ SE)
+            nth′ = proj₁ (proj₂ (proj₂ (proj₂ en)))
+            sts′ = proj₁ (proj₂ (proj₂ (proj₂ (proj₂ en))))
+            aft = proj₂ (proj₂ (proj₂ (proj₂ (proj₂ en))))
+            fa = proj₂ (ent-fine k N) nth′
+            sl′ = proj₂ (proj₂ (proj₁ (ent-fine k N) (proj₂ fa))) sts′
+            SP = split pre (rising-before pre (subst Rising eq (ent-rising k N)) (subst (λ z → (proj₁ SE , proj₁ en , proj₁ (proj₂ en) , proj₁ fa) ∈ z) eq (proj₂ fa)) (proj₁ (proj₂ SE)))
+            IH = seated F N {proj₁ SP} {post = proj₁ (proj₂ SP) ++ (j , q , a , ss) ∷ post}
+                   (trans eq (trans (cong (_++ (j , q , a , ss) ∷ post) (proj₂ (proj₂ SP))) (++-assoc (proj₁ SP) _ ((j , q , a , ss) ∷ post))))
+                   (≤-trans (proj₁ (proj₂ SE)) (≤-pred lt)) (proj₂ sl′)
+            os = one-sound N {sl = _ , proj₁ sl′} (NT.nth-val N nth′) sts′ (proj₂ IH)
+            R∈ : proj₁ IH ∈ acc
+            R∈ = subst (λ z → proj₁ IH ∈ SR.recs N z []) (sym (proj₂ (proj₂ SP))) (SR.one-∈ N (proj₁ SP) {post = proj₁ (proj₂ SP)} (proj₂ sl′) (proj₂ IH))
+            tc : TR (LaneRec.tab (proj₁ IH)) c end
+            tc = subst₂ (λ w b → TR (Tab n (f b) ρ w N) c end) (sym (proj₁ os)) (sym (proj₂ os)) (proj₁ (proj₁ aft))
+            Wt : Σ (Σ (LaneRec N) λ R → TR (LaneRec.tab R) (up s) end) λ w → waitedOn acc (up s) ≡ just w
+            Wt = subst (λ c′ → Σ (Σ (LaneRec N) λ R → TR (LaneRec.tab R) c′ end) λ w → waitedOn acc c′ ≡ just w)
+                  (sym (trans (cong up e) (up-⊕ c (ix 1)))) (waitedOn-some acc R∈ tc)
+
+    -- A value's record, read off the listing or its value's.
+    rc-is : ∀ N {q a} (xo : oM N q (out a)) {t} → lastWith (λ t → does (proj₁ t ≟ᵖ q)) (SR.recsT N (entriesAt k N) []) ≡ just t → RCc N xo ≡ proj₂ t
+    rc-is N {q} {a} xo e = cong (maybe′ proj₂ (valRec N (valAt q a (proj₁ (mg-valAt N xo))))) e
+
+    rc-none : ∀ N {q a} (xo : oM N q (out a)) → lastWith (λ t → does (proj₁ t ≟ᵖ q)) (SR.recsT N (entriesAt k N) []) ≡ nothing
+            → RCc N xo ≡ valRec N (valAt q a (proj₁ (mg-valAt N xo)))
+    rc-none N {q} {a} xo e = cong (maybe′ proj₂ (valRec N (valAt q a (proj₁ (mg-valAt N xo))))) e
+
+    -- A started lane's value has a tagged record.
+    rec-of : ∀ N {i q a s′} → CB.BN.Sub N i q s′ a → Σ (LaneRec N) λ R → (q , R) ∈ SR.recsT N (entriesAt k N) []
+    rec-of N {i} {q} (nth , sts) =
+      proj₁ R₀ , subst (λ es → (q , proj₁ R₀) ∈ SR.recsT N es []) (sym (proj₂ (proj₂ SP))) (SR.recsT-⁺ N (proj₁ SP) (proj₂ sl) (proj₂ R₀))
+      where
+        fa = proj₂ (ent-fine k N) nth
+        sl = proj₂ (proj₂ (proj₁ (ent-fine k N) (proj₂ fa))) sts
+        SP = split (entriesAt k N) (proj₂ fa)
+        R₀ = seated (suc i) N (proj₂ (proj₂ SP)) ≤-refl (proj₂ sl)
+
+    -- A tagged record is a scheduled lane's, subscribed at its start.
+    rec-sub : ∀ N {q′ R′} → (q′ , R′) ∈ SR.recsT N (entriesAt k N) []
+            → Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂
+    rec-sub N {q′} m with SR.recsT-⁻ N (entriesAt k N) m
+    ... | pre₂ , j₂ , a₂ , ss₂ , post₂ , eq₂ , (s₂ , l₂) , sm , R∈ = j₂ , s₂ , a₂ , (nth₂ , sts₂) , one-sound N {sl = s₂ , l₂} (NT.nth-val N nth₂) sts₂ R∈
+      where
+        fe = proj₁ (ent-fine k N) (subst ((j₂ , q′ , a₂ , ss₂) ∈_) (sym eq₂) (∈-++⁺ʳ pre₂ (here refl)))
+        nth₂ = proj₁ fe
+        sts₂ = proj₁ (proj₁ (proj₂ fe) sm)
+
+    -- One value, one lane.
+    same-lane : ∀ N {i j q a a₂ s′ s₂} → CB.BN.Sub N i q s′ a → CB.BN.Sub N j q s₂ a₂ → s₂ ≡ s′ × a₂ ≡ a
+    same-lane N (nth , sts) (nth₂ , sts₂) with NT.nth-inj N nth₂ nth
+    ... | refl = SO.starts-unique N sts₂ sts , o-func (NT.nth-val N nth₂) (NT.nth-val N nth)
+
+    -- A started lane's record is subscribed at its start, for its value.
+    cc-rc-sub : ∀ N {i q a s′} (xo : oM N q (out a)) → CB.BN.Sub N i q s′ a → LaneRec.st (RCc N xo) ≡ s′ × LaneRec.a (RCc N xo) ≡ a
+    cc-rc-sub N {i} {q} {a} {s′} xo (nth , sts) = go (lastWith hq (SR.recsT N (entriesAt k N) [])) refl
+      where
+        hq : Pos × LaneRec N → Bool
+        hq t = does (proj₁ t ≟ᵖ q)
+        go : ∀ m → lastWith hq (SR.recsT N (entriesAt k N) []) ≡ m → LaneRec.st (RCc N xo) ≡ s′ × LaneRec.a (RCc N xo) ≡ a
+        go nothing e = ⊥-elim (no-just (trans (sym e) (proj₂ (lastWith-some hq (SR.recsT N (entriesAt k N) []) (proj₂ (rec-of N (nth , sts))) (≟-refl q)))))
+        go (just (q′ , R′)) e = fin (rec-sub N (lastWith-∈ hq (SR.recsT N (entriesAt k N) []) e))
+          where
+            rc : RCc N xo ≡ R′
+            rc = rc-is N xo e
+            qq : q′ ≡ q
+            qq = ≟-true {q′} {q} (lastWith-h hq (SR.recsT N (entriesAt k N) []) e)
+            fin : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂)
+                → LaneRec.st (RCc N xo) ≡ s′ × LaneRec.a (RCc N xo) ≡ a
+            fin (j , s₂ , a₂ , sb , st≡ , a≡) =
+              trans (cong LaneRec.st rc) (trans st≡ (proj₁ sl)) , trans (cong LaneRec.a rc) (trans a≡ (proj₂ sl))
+              where
+                sl = same-lane N {i} {j} {q} {a} {a₂} {s′} {s₂} (nth , sts) (subst (λ z → CB.BN.Sub N j z s₂ a₂) qq sb)
+
+    -- A value's record seated at its row, or queued at the end of a lane
+    -- of a lower level.
+    SeatView : ∀ N {q a} → oM N q (out a) → Set
+    SeatView N {q} xo = LaneRec.seat (RCc N xo) ≡ q
+      ⊎ Σ ℕ λ j → Σ A λ a₂ → Values.Nth (oM N) j q a₂ × Σ Pos λ c → CB.BN.Starts N j q (CB.BN.Sched N j) (c ⊕ [ ix 1 ])
+        × LaneRec.seat (RCc N xo) ≡ c × CB.BN.Kth N (_≡ c) (CB.BN.Sched N j) 0
+
+    rc-seat : ∀ N {q a} (xo : oM N q (out a)) → SeatView N xo
+    rc-seat N {q} {a} xo = go (lastWith hq (SR.recsT N (entriesAt k N) [])) refl
+      where
+        hq : Pos × LaneRec N → Bool
+        hq t = does (proj₁ t ≟ᵖ q)
+        go : ∀ m → lastWith hq (SR.recsT N (entriesAt k N) []) ≡ m → SeatView N xo
+        go nothing e = inj₁ (cong LaneRec.seat (rc-none N xo e))
+        go (just (q′ , R′)) e = fin (rec-sub N (lastWith-∈ hq (SR.recsT N (entriesAt k N) []) e))
+          where
+            qq : q′ ≡ q
+            qq = ≟-true {q′} {q} (lastWith-h hq (SR.recsT N (entriesAt k N) []) e)
+            fin : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂) → SeatView N xo
+            fin (j₂ , s₂ , a₂ , sb′ , st≡ , _) = shape (SO.start-shape N (proj₂ sb))
+              where
+                sb : CB.BN.Sub N j₂ q s₂ a₂
+                sb = subst (λ z → CB.BN.Sub N j₂ z s₂ a₂) qq sb′
+                stq : LaneRec.seat (RCc N xo) ⊕ [ ix 1 ] ≡ s₂
+                stq = trans (cong LaneRec.st (rc-is N xo e)) st≡
+                shape : s₂ ≡ q ⊕ [ ix 1 ] ⊎ Σ Pos (λ c → s₂ ≡ c ⊕ [ ix 1 ] × q ≺ c × CB.BN.Kth N (_≡ c) (CB.BN.Sched N j₂) 0) → SeatView N xo
+                shape (inj₁ e₁) = inj₁ (⊕-injˡ (LaneRec.seat (RCc N xo)) q (trans stq e₁))
+                shape (inj₂ (c , e₁ , _ , k₀)) =
+                  inj₂ (j₂ , a₂ , proj₁ sb , c , subst (CB.BN.Starts N j₂ q (CB.BN.Sched N j₂)) e₁ (proj₂ sb) , ⊕-injˡ (LaneRec.seat (RCc N xo)) c (trans stq e₁) , k₀)
+
+    -- A record's table is its value's at its subscription.
+    tab-of : ∀ N (R : LaneRec N) {s₀ a₀ c e} → LaneRec.st R ≡ s₀ → LaneRec.a R ≡ a₀ → TR (Tab n (f a₀) ρ s₀ N) c e → TR (LaneRec.tab R) c e
+    tab-of N R refl refl y = y
+
+    -- The lane a queued one waited on: of a lower level, started, its
+    -- record ending at the queued one's seat, subscribed before.
+    Waited : ∀ N → ℕ → Pos → Set
+    Waited N j c = Σ ℕ λ j′ → j′ < j × Σ Pos λ q′ → Σ A λ a′ → Σ (Values.Nth (oM N) j′ q′ a′) λ nth′
+      → (Started N (NT.nth-val N nth′) × TR (LaneRec.tab (RCc N (NT.nth-val N nth′))) c end) × LaneRec.st (RCc N (NT.nth-val N nth′)) ≺ c
+
+    -- Over its parts as variables: a projection of the schedule against
+    -- its `where` name compares two whole records (`docs/agda-traps.md`).
+    waited-of : ∀ N {j c j′ q′ a′ s₀} → j′ < j → (nth′ : Values.Nth (oM N) j′ q′ a′) → CB.BN.Starts N j′ q′ (CB.BN.Sched N j′) s₀
+              → TR (Tab n (f a′) ρ s₀ N) c end → s₀ ≺ c → Waited N j c
+    waited-of N {c = c} {j′} {q′} {a′} {s₀} lt nth′ sts′ y l =
+      j′ , lt , q′ , a′ , nth′ , ((j′ , s₀ , (nth′ , sts′) , sym (proj₁ r)) , tab-of N (RCc N (NT.nth-val N nth′)) (proj₁ r) (proj₂ r) y)
+      , subst (_≺ c) (sym (proj₁ r)) l
+      where
+        r = cc-rc-sub N (NT.nth-val N nth′) (nth′ , sts′)
+
+    waited : ∀ N {j c} → CB.BN.Kth N (_≡ c) (CB.BN.Sched N j) 0 → Waited N j c
+    waited N {j} {c} k₀ = go (SO.sched-end N j k₀)
+      where
+        go : _ → Waited N j c
+        go (_ , lt , _ , _ , _ , nth′ , sts′ , (y , _) , l) = waited-of N lt nth′ sts′ y l
+
+    ----------------------------------------------------------------------
+    -- EVERY SEAT IN A VALUE'S WORLD: a value's lane under its row's
+    -- second child, a queued one under the end of the lane it waited on,
+    -- in that lane's world; so no seat holds the source's rows.
+    module IO (N : ℕ) = InvAt (tab-at n s uρ (lw env) ad N)
+    module IR {N} (R : LaneRec N) = InvAt (tab-at n (f (LaneRec.a R)) uρ (lw env) (LaneRec.adm R) N)
+
+    Hs : ℕ → Pos → Set
+    Hs N = Hots (DenOf.den (lw env) N)
+
+    Rooted′ : ∀ N → LaneRec N → Set
+    Rooted′ N R = Σ Pos λ q₀ → Σ A λ a₀ → TR (S N) q₀ (out a₀) × W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) (LaneRec.st R)
+
+    waitedOn-∈ : ∀ {N} (Rs : List (LaneRec N)) {c w} → waitedOn Rs c ≡ just w → proj₁ w ∈ Rs
+    waitedOn-∈ (R₁ ∷ Rs) {c} e with endsAt (LaneRec.tab R₁) c
+    waitedOn-∈ (R₁ ∷ Rs) refl | just x = here refl
+    waitedOn-∈ (R₁ ∷ Rs) e    | nothing = there (waitedOn-∈ Rs e)
+
+    rooted-oneBy : ∀ N {q a acc st R} b → (∀ {R′} → R′ ∈ acc → Rooted′ N R′) → R ∈ oneBy N q a acc st b → Rooted′ N R
+    rooted-oneBy N {q} true _ m =
+      let (v , _ , eq) = maybe-∈ {g = valRec N} (valAtPos N q) m
+      in subst (Rooted′ N) (sym eq) (ValAt.q v , ValAt.a v , ValAt.row v , here)
+    rooted-oneBy N {q} {a} {acc} {st} false ra m =
+      subst (Rooted′ N) (sym (proj₂ (proj₂ Pq))) (go (ra (waitedOn-∈ acc (proj₁ (proj₂ Pq)))))
+      where
+        Pq = maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m
+        w′ = proj₁ Pq
+        go : Rooted′ N (proj₁ w′) → Rooted′ N (queuedRec N (proj₁ w′) (proj₂ w′) a)
+        go (q₀ , a₀ , r , w) = q₀ , a₀ , r , inW (nest w (step (inW (IR.world (proj₁ w′) (proj₂ w′))) plain-ix))
+
+    rooted-recs : ∀ N es {acc} → (∀ {R} → R ∈ acc → Rooted′ N R) → ∀ {R} → R ∈ SR.recs N es acc → Rooted′ N R
+    rooted-recs N []                     ra m = ra m
+    rooted-recs N ((j , q , a , ss) ∷ es) {acc} ra m = rooted-recs N es ra′ m
+      where
+        ra′ : ∀ {R} → R ∈ acc ++ SR.new N acc (j , q , a , ss) → Rooted′ N R
+        ra′ {R} m′ with ∈-++⁻ acc m′
+        ... | inj₁ h = ra h
+        ... | inj₂ h with SR.cm⁻ N {g = one N q a acc} {xs = ss} h
+        ...   | (s′ , l′) , _ , h′ = rooted-oneBy N (does (s′ ≟ᵖ (q ⊕ [ ix 1 ]))) ra h′
+
+    seats-rooted : ∀ N {R} → R ∈ Seats N → Rooted′ N R
+    seats-rooted N = rooted-recs N (entriesAt k N) (λ ())
+
+    -- A seat's row lies in a value's world.
+    seat-world : ∀ N {R y e} → R ∈ Seats N → TR (LaneRec.tab R) y e
+               → Σ Pos λ q₀ → Σ A λ a₀ → TR (S N) q₀ (out a₀) × W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y
+    seat-world N {R} m y with seats-rooted N m
+    ... | q₀ , a₀ , r , w = q₀ , a₀ , r , inW (nest w (IR.world R y))
+
+    -- A position no seat holds, or ends just above.
+    unheld-c : ∀ N {y} → (∀ {q₀ a₀} → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) y → ⊥) → holder (Seats N) y ≡ nothing
+    unheld-c N {y} none = lastWith-none (λ R → rowAt (LaneRec.tab R) y) (Seats N) λ m → false-if λ h →
+      let W₀ = seat-world N m (proj₂ (rowAt-E _ h)) in none (proj₁ (proj₂ (proj₂ W₀))) (proj₂ (proj₂ (proj₂ W₀)))
+
+    no-end-c : ∀ N {y} → (∀ {q₀ a₀} → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) (up y) → ⊥)
+             → lastWith (λ R → endAt (LaneRec.tab R) (up y)) (Seats N) ≡ nothing
+    no-end-c N {y} none = lastWith-none (λ R → endAt (LaneRec.tab R) (up y)) (Seats N) λ m → false-if λ h →
+      let W₀ = seat-world N m (endAt-E _ h) in none (proj₁ (proj₂ (proj₂ W₀))) (proj₂ (proj₂ (proj₂ W₀)))
+
+    -- No source row lies under a value's world, nor its marker.
+    src-out : ∀ N {k e q₀ a₀ w} → TR (S N) k e → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) w → w ⊑ k → ⊥
+    src-out N x r w le = IO.under N r x plain-ix w le
+
+    mark-out : ∀ N {q a q₀ a₀} → TR (S N) q (out a) → TR (S N) q₀ (out a₀) → W⁼ (Hs N) (q₀ ⊕ [ ix 1 ]) (q ⊕ [ ix 0 ]) → ⊥
+    mark-out N {q} {q₀ = q₀} xo r w with w-up {x = q} {l = ix 0} plain-ix w
+    ... | inj₁ eq = ix10 (⊕-injʳ q₀ q eq)
+    ... | inj₂ w′ = IO.under N r xo plain-ix w′ (⊑-refl q)
+
+    cc-unheld : ∀ N {y e} → TR (S N) y e → holder (Seats N) y ≡ nothing
+    cc-unheld N {y} x = unheld-c N λ r w → src-out N x r w (⊑-refl y)
+
+    cc-mark-unheld : ∀ N {q a} → TR (S N) q (out a) → holder (Seats N) (q ⊕ [ ix 0 ]) ≡ nothing
+    cc-mark-unheld N xo = unheld-c N λ r w → mark-out N xo r w
+
+    cc-end-above : ∀ N {y e} → TR (S N) y e → lastWith (λ R → endAt (LaneRec.tab R) (up y)) (Seats N) ≡ nothing
+    cc-end-above N {y} x = no-end-c N λ r w → src-out N x r w (up-⊑ y)
+
+    cc-mark-above : ∀ N {q a} → TR (S N) q (out a) → lastWith (λ R → endAt (LaneRec.tab R) (up (q ⊕ [ ix 0 ]))) (Seats N) ≡ nothing
+    cc-mark-above N {q} xo = no-end-c N λ r w → src-out N xo r w (subst (_⊑ q) (sym (up-⊕ q (ix 0))) (⊑-refl q))
+
+    -- A hand-off decided: some entry starts a lane at the second child.
+    cc-hand? : ∀ N c → Dec (CB.BN.Queued N c)
+    cc-hand? N = queued? k (laneD (3 + N) n f (ρ N)) (TR (S N)) (afterL (λ a → listC (3 + N) n (f a) (ρ N))) (entriesAt k N) (ent-fine k N)
+
+    ----------------------------------------------------------------------
+    -- TWO LANES SHARE NO ROW: under distinct values' second children,
+    -- or the later under an end of the earlier, whose rows keep clear of
+    -- it (`denotation.Laws.BoundedInv`).
+    module Lanes (N : ℕ) where
+      -- `BoundedI`'s members reached by name: applying it here copies it
+      -- into every consumer of the seating (`docs/agda-traps.md`).
+      okN : Ok (Hs N) p
+      okN = admits-at (lw env) ad N
+      fiN : ∀ a → InvD (Hs N) (CB.fD N a)
+      fiN a s′ oks = inv-sub proj₁ (tab-inv (3 + N) n (f a) (den-ex (lw env) N) (den-ok (lw env) N) (uρ N) s′ oks)
+      IoN = tab-at n s uρ (lw env) ad N
+
+      Lr = BoundedI.Lr okN k (CB.fD N) fiN IoN
+      rel = λ {i i′ q s′ a q′ s₂ a′} → BoundedI.rel okN k (CB.fD N) fiN IoN {i} {i′} {q} {s′} {a} {q′} {s₂} {a′}
+      apart-ww = λ {r r′ b b′ y} → BoundedI.apart-ww okN k (CB.fD N) fiN IoN {r} {r′} {b} {b′} {y}
+      apart-lead = λ {r r′ b b′ w y} → BoundedI.apart-lead okN k (CB.fD N) fiN IoN {r} {r′} {b} {b′} {w} {y}
+      LI = λ {i q s′ a} → BoundedI.LI okN k (CB.fD N) fiN IoN {i} {q} {s′} {a}
+      row-w = λ {i q s′ a y e} → BoundedI.row-w okN k (CB.fD N) fiN IoN {i} {q} {s′} {a} {y} {e}
+      lane-end = λ {i q s′ a c c′} → BoundedI.lane-end okN k (CB.fD N) fiN IoN {i} {q} {s′} {a} {c} {c′}
+      nest-lead = λ {i q s′ a c y y′} → BoundedI.nest-lead okN k (CB.fD N) fiN IoN {i} {q} {s′} {a} {c} {y} {y′}
+      lr-w = λ {i q s′ a y} → BoundedI.lr-w okN k (CB.fD N) fiN IoN {i} {q} {s′} {a} {y}
+      sub-fun = λ {i q q′ s′ s₂ a a′} → BoundedI.sub-fun okN k (CB.fD N) fiN IoN {i} {q} {q′} {s′} {s₂} {a} {a′}
+
+      -- A lane's table row lies in its world.
+      tw : ∀ {i q s₁ a y e} → CB.BN.Sub N i q s₁ a → TR (Tab n (f a) ρ s₁ N) y e → W (Hs N) s₁ y
+      tw {s₁ = s₁} {a} sb x = InvAt.world (LI sb) (ent (3 + N) n (f a) (uρ N) s₁ x)
+
+      -- The earlier lane's row, past its subscription, against the
+      -- later's.
+      early : ∀ {i i′ q s₁ a q′ s₂ a′ y e e′} → i < i′ → CB.BN.Sub N i q s₁ a → CB.BN.Sub N i′ q′ s₂ a′
+            → After (CB.fD N a) s₁ y e → TR (Tab n (f a′) ρ s₂ N) y e′ → ⊥
+      early {y = y} lt sb sb′ x x′ with rel lt sb sb′
+      ... | BoundedI.apart xr xr′ ne rw rw′ = apart-lead xr xr′ ne (inW (nest rw (row-w sb x))) (nest rw′ (tw sb′ x′)) (⊑-refl y)
+      ... | BoundedI.queued-in {c} ac Q v with c ≟ᵖ y
+      ...   | yes refl = not-up (InvAt.real (LI sb) (proj₁ x)) (nest⁼ v (inW (tw sb′ x′))) (⊑-refl _)
+      ...   | no ne = nest-lead sb ac Q (BoundedI.lr-row x (λ ay _ → ne (lane-end sb ac ay))) (nest v (tw sb′ x′)) (⊑-refl y)
+
+      -- The earlier lane's shown row against the later's.
+      early-lr : ∀ {i i′ q s₁ a q′ s₂ a′ y e′} → i < i′ → CB.BN.Sub N i q s₁ a → CB.BN.Sub N i′ q′ s₂ a′
+               → Lr a s₁ y → TR (Tab n (f a′) ρ s₂ N) y e′ → ⊥
+      early-lr {y = y} lt sb sb′ l x′ with rel lt sb sb′
+      ... | BoundedI.apart xr xr′ ne rw rw′ = apart-lead xr xr′ ne (inW (nest rw (lr-w sb l))) (nest rw′ (tw sb′ x′)) (⊑-refl y)
+      ... | BoundedI.queued-in ac Q v = nest-lead sb ac Q l (nest v (tw sb′ x′)) (⊑-refl y)
+
+      -- The earlier lane's row against the later's world.
+      late : ∀ {i i′ q s₁ a q′ s₂ a′ y e} → i < i′ → CB.BN.Sub N i q s₁ a → CB.BN.Sub N i′ q′ s₂ a′
+           → TR (Tab n (f a) ρ s₁ N) y e → W (Hs N) s₂ y → ⊥
+      late {s₁ = s₁} {a} {y = y} lt sb sb′ x w with rel lt sb sb′
+      ... | BoundedI.apart xr xr′ ne rw rw′ = apart-lead xr′ xr (λ eq → ne (sym eq)) (inW (nest rw′ w)) (nest rw (tw sb x)) (⊑-refl y)
+      ... | BoundedI.queued-in ac _ v = InvAt.under (LI sb) (proj₁ ac) (ent (3 + N) n (f a) (uρ N) s₁ x) plain-ix (nest⁼ v (inW w)) (⊑-refl y)
+
+    -- One level, one value.
+    sub-fun-at : ∀ N {i j q q′ s s′ a a′} → j ≡ i → CB.BN.Sub N j q′ s′ a′ → CB.BN.Sub N i q s a → q′ ≡ q × a′ ≡ a × s′ ≡ s
+    sub-fun-at N refl sb₂ sb = Lanes.sub-fun N sb₂ sb
+
+    -- A record lists a started lane's row past its subscription exactly
+    -- when it is that lane's value's, whichever test reads the row.
+    held-by-c : ∀ N (h : Maybe (Tb.Listed B) → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
+              → (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
+              → ∀ {t} → t ∈ SR.recsT N (entriesAt k N) [] → h (LaneRec.tab (proj₂ t)) ≡ does (proj₁ t ≟ᵖ q)
+    held-by-c N h {q} {a} {y} {e} hI hE xo (i , s′ , sb , _) x lt {q′ , R′} m = go (rec-sub N m) (q′ ≟ᵖ q)
+      where
+        rc = cc-rc-sub N xo sb
+        x′ : TR (Tab n (f a) ρ s′ N) y e
+        x′ = subst₂ (λ w b → TR (Tab n (f b) ρ w N) y e) (proj₁ rc) (proj₂ rc) x
+        aft : After (CB.fD N a) s′ y e
+        aft = ent (3 + N) n (f a) (uρ N) s′ x′ , subst (_≺ y) (proj₁ rc) lt
+        go : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂)
+           → (d : Dec (q′ ≡ q)) → h (LaneRec.tab R′) ≡ does d
+        go (j , s₂ , a₂ , sb₂ , st≡ , a≡) (yes qq) =
+          trans (cong₂ (λ b w → h (Tab n (f b) ρ w N)) (trans a≡ (proj₂ sl)) (trans st≡ (proj₁ sl))) (hI x′)
+          where
+            sl = same-lane N {i} {j} {q} {a} {a₂} {s′} {s₂} sb (subst (λ z → CB.BN.Sub N j z s₂ a₂) qq sb₂)
+        go (j , s₂ , a₂ , sb₂ , st≡ , a≡) (no ne) =
+          false-if λ h′ → apart-c (<-cmp j i) (proj₂ (hE (trans (sym (cong₂ (λ b w → h (Tab n (f b) ρ w N)) a≡ st≡)) h′)))
+          where
+            apart-c : Tri (j < i) (j ≡ i) (i < j) → ∀ {e₂} → TR (Tab n (f a₂) ρ s₂ N) y e₂ → ⊥
+            apart-c (tri< j<i _ _) x₂ = Lanes.late N j<i sb₂ sb x₂ (Lanes.row-w N sb aft)
+            apart-c (tri≈ _ ji _)  x₂ = ne (proj₁ (sub-fun-at N ji sb₂ sb))
+            apart-c (tri> _ _ i<j) x₂ = Lanes.early N i<j sb sb₂ aft x₂
+
+    -- The last record listing such a row is the lane's.
+    holds-c : ∀ N (h : Maybe (Tb.Listed B) → Bool) {q a y e} → (∀ {m} → TR m y e → h m ≡ true) → (∀ {m} → h m ≡ true → Σ (Ev B) (TR m y))
+            → (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
+            → lastWith (λ R → h (LaneRec.tab R)) (Seats N) ≡ just (RCc N xo)
+    holds-c N h {q} hI hE xo st@(i , s′ , sb , _) x lt =
+      trans (cong (lastWith (λ R → h (LaneRec.tab R))) (SR.recs-T N (entriesAt k N) []))
+        (trans (lastWith-map (λ R → h (LaneRec.tab R)) proj₂ T)
+          (trans (cong (M.map proj₂) (lastWith-cong _ hq T (held-by-c N h hI hE xo st x lt)))
+            (pk (lastWith hq T) refl)))
+      where
+        T = SR.recsT N (entriesAt k N) []
+        hq : Pos × LaneRec N → Bool
+        hq t = does (proj₁ t ≟ᵖ q)
+        pk : ∀ m → lastWith hq T ≡ m → M.map proj₂ m ≡ just (RCc N xo)
+        pk nothing e = ⊥-elim (no-just (trans (sym e) (proj₂ (lastWith-some hq T (proj₂ (rec-of N sb)) (≟-refl q)))))
+        pk (just t) e = cong just (sym (rc-is N xo e))
+
+    -- A lane's row lies past its subscription.
+    rc-after : ∀ N {q a y e} (xo : oM N q (out a)) → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
+    rc-after N xo x = world-after (IR.world (RCc N xo) x) (IR.real (RCc N xo) x)
+
+    opaque
+      -- The seats' holding, as the merge's.
+      cc-holder : ∀ N {q a y e} (xo : TR (S N) q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) y e → LaneRec.st (RCc N xo) ≺ y
+                → holder (Seats N) y ≡ just (RCc N xo)
+      cc-holder N {y = y} = holds-c N (λ m → rowAt m y) (λ {m} → rowAt-I m) (λ {m} → rowAt-E m)
+
+      -- A queued end's lane is the last ending just above its first child.
+      cc-hand-above : ∀ N {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB.BN.Queued N c
+                    → lastWith (λ R → endAt (LaneRec.tab R) (up (c ⊕ [ ix 0 ]))) (Seats N) ≡ just (RCc N xo)
+      cc-hand-above N {c = c} xo st cx _ =
+        subst (λ z → lastWith (λ R → endAt (LaneRec.tab R) z) (Seats N) ≡ just (RCc N xo)) (sym (up-⊕ c (ix 0)))
+          (holds-c N (λ m → endAt m c) (λ {m} → endAt-I m) (λ {m} h → end , endAt-E m h) xo st cx (rc-after N xo cx))
+
+      -- No record lists a queued end's first child: its own lane is flat
+      -- there, and the others keep clear of the hand-off.
+      cc-hand-unheld : ∀ N {q a c} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → CB.BN.Queued N c
+                     → holder (Seats N) (c ⊕ [ ix 0 ]) ≡ nothing
+      cc-hand-unheld N {q} {a} {c} xo (i , s′ , sb , _) cx Q =
+        trans (cong (λ Rs → holder Rs (c ⊕ [ ix 0 ])) (SR.recs-T N (entriesAt k N) []))
+          (trans (lastWith-map (λ R → rowAt (LaneRec.tab R) (c ⊕ [ ix 0 ])) proj₂ T)
+            (cong (M.map proj₂) (lastWith-none _ T λ {t} m → false-if λ h → no-row m (proj₂ (rowAt-E (LaneRec.tab (proj₂ t)) h)))))
+        where
+          T : List (Pos × LaneRec N)
+          T = SR.recsT N (entriesAt k N) []
+          rc : LaneRec.st (RCc N xo) ≡ s′ × LaneRec.a (RCc N xo) ≡ a
+          rc = cc-rc-sub N xo sb
+          cx′ : TR (Tab n (f a) ρ s′ N) c end
+          cx′ = subst₂ (λ w b → TR (Tab n (f b) ρ w N) c end) (proj₁ rc) (proj₂ rc) cx
+          ac : After (CB.fD N a) s′ c end
+          ac = ent (3 + N) n (f a) (uρ N) s′ cx′ , subst (_≺ c) (proj₁ rc) (rc-after N xo cx)
+          l : Lanes.Lr N a s′ (c ⊕ [ ix 0 ])
+          l = BoundedI.lr-hand ac Q refl
+          apart-c : ∀ {j q₂ s₂ a₂ e₂} → CB.BN.Sub N j q₂ s₂ a₂ → TR (Tab n (f a₂) ρ s₂ N) (c ⊕ [ ix 0 ]) e₂ → ⊥
+          apart-c {j} sb₂ x₂ = by (<-cmp j i) sb₂ x₂
+            where
+              by : ∀ {q₂ s₂ a₂ e₂} → Tri (j < i) (j ≡ i) (i < j) → CB.BN.Sub N j q₂ s₂ a₂ → TR (Tab n (f a₂) ρ s₂ N) (c ⊕ [ ix 0 ]) e₂ → ⊥
+              by (tri< j<i _ _) sb₂′ x₂′ = Lanes.late N j<i sb₂′ sb x₂′ (Lanes.lr-w N sb l)
+              by (tri> _ _ i<j) sb₂′ x₂′ = Lanes.early-lr N i<j sb sb₂′ l x₂′
+              by {q₂} {s₂} {a₂} {e₂} (tri≈ _ ji _) sb₂′ x₂′ =
+                InvAt.flat (Lanes.LI N sb) (proj₁ ac)
+                  (ent (3 + N) n (f a) (uρ N) s′ (subst₂ (λ w b → TR (Tab n (f b) ρ w N) (c ⊕ [ ix 0 ]) e₂) (proj₂ (proj₂ sf)) (proj₁ (proj₂ sf)) x₂′))
+                where
+                  sf : q₂ ≡ q × a₂ ≡ a × s₂ ≡ s′
+                  sf = sub-fun-at N ji sb₂′ sb
+          no-row : ∀ {t e₂} → t ∈ T → TR (LaneRec.tab (proj₂ t)) (c ⊕ [ ix 0 ]) e₂ → ⊥
+          no-row {q₂ , R₂} {e₂} m x = fin (rec-sub N m)
+            where
+              fin : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q₂ s₂ a₂ × LaneRec.st R₂ ≡ s₂ × LaneRec.a R₂ ≡ a₂) → ⊥
+              fin (j , s₂ , a₂ , sb₂ , st≡ , a≡) = apart-c sb₂ (subst₂ (λ w b → TR (Tab n (f b) ρ w N) (c ⊕ [ ix 0 ]) e₂) st≡ a≡ x)
+
+    ----------------------------------------------------------------------
+    -- A LANE SEATED AND ELABORATED ALIKE IS RELATED ALIKE: a record is a
+    -- value's or a queued one, either's lane made at its seat.
+    data Canon (N : ℕ) : LaneRec N → Set₁ where
+      cval : ∀ q a (x : TR (S N) q (out a)) → Canon N (valRec N (valAt q a x))
+      cqd  : ∀ R {c} (x : TR (LaneRec.tab R) c end) a → Canon N (queuedRec N R x a)
+
+    canon-oneBy : ∀ N {q a acc st R} b → R ∈ oneBy N q a acc st b → Canon N R
+    canon-oneBy N {q} true m =
+      let (v , _ , eq) = maybe-∈ {g = valRec N} (valAtPos N q) m in subst (Canon N) (sym eq) (cval (ValAt.q v) (ValAt.a v) (ValAt.row v))
+    canon-oneBy N {a = a} {acc} {st} false m =
+      let (w , _ , eq) = maybe-∈ {g = λ w → queuedRec N (proj₁ w) (proj₂ w) a} (waitedOn acc (up st)) m in subst (Canon N) (sym eq) (cqd (proj₁ w) (proj₂ w) a)
+
+    rc-canon : ∀ N {q a} (xo : oM N q (out a)) → Canon N (RCc N xo) × LaneRec.a (RCc N xo) ≡ a
+    rc-canon N {q} {a} xo = go (lastWith hq (SR.recsT N (entriesAt k N) [])) refl
+      where
+        hq : Pos × LaneRec N → Bool
+        hq t = does (proj₁ t ≟ᵖ q)
+        go : ∀ m → lastWith hq (SR.recsT N (entriesAt k N) []) ≡ m → Canon N (RCc N xo) × LaneRec.a (RCc N xo) ≡ a
+        go nothing e = subst (Canon N) (sym (rc-none N xo e)) (cval q a (proj₁ (mg-valAt N xo))) , cong LaneRec.a (rc-none N xo e)
+        go (just (q′ , R′)) e =
+          subst (Canon N) (sym (rc-is N xo e)) (built (SR.recsT-⁻ N (entriesAt k N) m))
+          , trans (cong LaneRec.a (rc-is N xo e)) (is-a (rec-sub N m))
+          where
+            m : (q′ , R′) ∈ SR.recsT N (entriesAt k N) []
+            m = lastWith-∈ hq (SR.recsT N (entriesAt k N) []) e
+            qq : q′ ≡ q
+            qq = ≟-true {q′} {q} (lastWith-h hq (SR.recsT N (entriesAt k N) []) e)
+            built : SR.Built N (entriesAt k N) [] q′ R′ → Canon N R′
+            built (_ , _ , _ , _ , _ , _ , (s′ , _) , _ , h) = canon-oneBy N (does (s′ ≟ᵖ (q′ ⊕ [ ix 1 ]))) h
+            is-a : (Σ ℕ λ j → Σ Pos λ s₂ → Σ A λ a₂ → CB.BN.Sub N j q′ s₂ a₂ × LaneRec.st R′ ≡ s₂ × LaneRec.a R′ ≡ a₂) → LaneRec.a R′ ≡ a
+            is-a (_ , _ , _ , (nth , _) , _ , a≡) = trans a≡ (o-func (subst (λ z → oM N z (out _)) qq (NT.nth-val N nth)) xo)
+
+    canon-same : ∀ {N N′} {R : LaneRec N} {R′ : LaneRec N′} → Canon N R → Canon N′ R′ → LaneRec.seat R ≡ LaneRec.seat R′ → LaneRec.a R ≡ LaneRec.a R′
+               → LaneRec.stE R ≡ LaneRec.stE R′ → ∀ M y → Same (Out.rel (LaneRec.lane R′)) (Out.rel (LaneRec.lane R)) M y
+    canon-same {R = R} {R′} (cval _ _ _) (cval _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cval _ _ _) (cqd _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cqd _ _ _) (cval _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+    canon-same {R = R} {R′} (cqd _ _ _) (cqd _ _ _) refl refl e =
+      lane-same-at e (LaneRec.adm* R) (LaneRec.adm* R′) (LaneRec.adm R) (LaneRec.adm R′) (LaneRec.alX R) (LaneRec.alX R′) (LaneRec.lkX R) (LaneRec.lkX R′)
+
+    cc-lane-same : ∀ {N N′ q a} (xo : oM N q (out a)) (xo′ : oM N′ q (out a)) → LaneRec.seat (RCc N xo) ≡ LaneRec.seat (RCc N′ xo′)
+                 → LaneRec.stE (RCc N xo) ≡ LaneRec.stE (RCc N′ xo′)
+                 → ∀ M y → Same (Out.rel (LaneRec.lane (RCc N′ xo′))) (Out.rel (LaneRec.lane (RCc N xo))) M y
+    cc-lane-same {N} {N′} xo xo′ es e =
+      canon-same (proj₁ (rc-canon N xo)) (proj₁ (rc-canon N′ xo′)) es (trans (proj₂ (rc-canon N xo)) (sym (proj₂ (rc-canon N′ xo′)))) e
+
+    -- A hand-off is at no outer row: its lane's end is in a value's
+    -- world.
+    cc-hand-not-src : ∀ N {q a c e} (xo : oM N q (out a)) → Started N xo → TR (LaneRec.tab (RCc N xo)) c end → ¬ TR (S N) (c ⊕ [ ix 0 ]) e
+    cc-hand-not-src N {c = c} xo st cx x = src-out N x (proj₁ (proj₂ (proj₂ W₀))) (inW (step (proj₂ (proj₂ (proj₂ W₀))) plain-ix)) (⊑-refl (c ⊕ [ ix 0 ]))
+      where
+        W₀ = seat-world N (lastWith-∈ (λ R → rowAt (LaneRec.tab R) c) (Seats N) (cc-holder N xo st cx (rc-after N xo cx))) cx
+
+    -- A value's lane is seated at its row, or queued at the end of a
+    -- started lane.
+    cc-seat-of : ∀ N {q a} (xo : oM N q (out a))
+      → LaneRec.seat (RCc N xo) ≡ q
+      ⊎ Σ Pos λ q′ → Σ A λ a′ → Σ (oM N q′ (out a′)) λ xo′ → (Started N xo′ × TR (LaneRec.tab (RCc N xo′)) (LaneRec.seat (RCc N xo)) end)
+        × CB.BN.Queued N (LaneRec.seat (RCc N xo))
+    cc-seat-of N {q} xo = view (rc-seat N xo)
+      where
+        Goal = LaneRec.seat (RCc N xo) ≡ q
+          ⊎ Σ Pos λ q′ → Σ A λ a′ → Σ (oM N q′ (out a′)) λ xo′ → (Started N xo′ × TR (LaneRec.tab (RCc N xo′)) (LaneRec.seat (RCc N xo)) end)
+            × CB.BN.Queued N (LaneRec.seat (RCc N xo))
+        view : SeatView N xo → Goal
+        view (inj₁ e) = inj₁ e
+        view (inj₂ (j , a₂ , nth₂ , c , sts₂ , es , k₀)) = from (waited N k₀)
+          where
+            from : Waited N j c → Goal
+            from (_ , _ , q′ , a′ , nth′ , (stt , tc) , _) =
+              inj₂ (q′ , a′ , NT.nth-val N nth′ , (stt , subst (λ z → TR (LaneRec.tab (RCc N (NT.nth-val N nth′))) z end) (sym es) tc)
+                   , subst (CB.BN.Queued N) (sym es) (j , q , a₂ , nth₂ , sts₂))
+
+    -- A started lane's rows, as its record lists them.
+    RTc : ∀ N {q a} → oM N q (out a) → EmissionSet B
+    RTc N xo y e = Started N xo × TR (LaneRec.tab (RCc N xo)) y e
+
+    RTc* : ∀ N {q a} → oM N q (out a) → EmissionSet (IE B)
+    RTc* N xo l e′ = Started N xo × TR (ETab (RCc N xo) N) l e′
+
+    -- A lane's row is its record's, subscribed at its start.
+    lane→c : ∀ N {q a y e} (xo : oM N q (out a)) → LaneC N q a y e → RTc N xo y e × LaneRec.st (RCc N xo) ≺ y
+    lane→c N {q} {a} {y} {e} xo (i , s′ , sb , ly , lt) =
+      ((i , s′ , sb , sym (proj₁ rs)) , subst₂ (λ w b → TR (Tab n (f b) ρ w N) y e) (sym (proj₁ rs)) (sym (proj₂ rs)) ly)
+      , subst (_≺ y) (sym (proj₁ rs)) lt
+      where rs = cc-rc-sub N xo sb
+
+    →lane-c : ∀ N {q a y e} (xo : oM N q (out a)) → RTc N xo y e → LaneRec.st (RCc N xo) ≺ y → LaneC N q a y e
+    →lane-c N {q} {a} {y} {e} xo ((i , s′ , sb , eq) , ty) lt =
+      i , s′ , sb , subst₂ (λ w b → TR (Tab n (f b) ρ w N) y e) (proj₁ rs) (proj₂ rs) ty , subst (_≺ y) (proj₁ rs) lt
+      where rs = cc-rc-sub N xo sb
+
+    -- Which proof places a value is no matter: its lane is the one its
+    -- start subscribes.
+    rt-irr-c : ∀ N {q a y e} (xo xo′ : oM N q (out a)) → RTc N xo y e → RTc N xo′ y e
+    rt-irr-c N {q} {a} {y} {e} xo xo′ ((i , s′ , sb , _) , ty) =
+      (i , s′ , sb , sym (proj₁ r′))
+      , subst₂ (λ w b → TR (Tab n (f b) ρ w N) y e) (trans (proj₁ r) (sym (proj₁ r′))) (trans (proj₂ r) (sym (proj₂ r′))) ty
+      where
+        r = cc-rc-sub N xo sb
+        r′ = cc-rc-sub N xo′ sb
+
+    -- THE BOUNDED MERGE'S SEATING, its plain half.
+    ccPlain : PlainSeating
+    PlainSeating.Seats ccPlain = Seats
+    PlainSeating.RC′ ccPlain = RCc
+    PlainSeating.RT ccPlain = RTc
+    PlainSeating.Lane ccPlain = LaneC
+    PlainSeating.Hand ccPlain = λ N → CB.BN.Queued N
+    PlainSeating.rt-tab ccPlain = λ N xo y → proj₂ y
+    PlainSeating.rt-of ccPlain = λ N xo y y₀ → proj₁ y , y₀
+    PlainSeating.lns-unheld ccPlain = cc-unheld
+    PlainSeating.lns-mark-unheld ccPlain = cc-mark-unheld
+    PlainSeating.lns-end-above ccPlain = cc-end-above
+    PlainSeating.lns-mark-above ccPlain = cc-mark-above
+    PlainSeating.lns-holder ccPlain = λ N xo y lt → cc-holder N xo (proj₁ y) (proj₂ y) lt
+    PlainSeating.lane→ ccPlain = lane→c
+    PlainSeating.→lane ccPlain = →lane-c
+    PlainSeating.lane-same ccPlain = cc-lane-same
+    PlainSeating.rt-irr ccPlain = rt-irr-c
+    PlainSeating.hand? ccPlain = cc-hand?
+    PlainSeating.hand-not-src ccPlain = λ N xo y _ → cc-hand-not-src N xo (proj₁ y) (proj₂ y)
+    PlainSeating.seat-of ccPlain = cc-seat-of
+    PlainSeating.hand-unheld ccPlain = λ N xo y h → cc-hand-unheld N xo (proj₁ y) (proj₂ y) h
+    PlainSeating.hand-above ccPlain = λ N xo y h → cc-hand-above N xo (proj₁ y) (proj₂ y) h

@@ -2,7 +2,7 @@
 
 -- WHAT A PROGRAM THAT BATCHES MEANS, said of its runs and never of a
 -- rewritten program.  A batch is the instants of the run it batches, each
--- one list (`simultaneous.Batch`): nothing here says how a list is
+-- one list (`srxjs.Batch`): nothing here says how a list is
 -- gathered, or how an instant's end is come by.
 --
 -- THE OTHER FORMERS MEAN WHAT THEY MEAN PLAIN, over runs whose emits are
@@ -30,12 +30,13 @@ open import denotation.Position using (ix; _⊕_)
 open import denotation.Events using (Timeline; ending; fixed)
 open import denotation.EmissionSet using (Den; DenEnv; coldAt; enter; module Op)
 open import denotation.Laws.Modulus using (LimD)
-open import simultaneous.Batch using (BatchT)
-open import simultaneous.Batched using (batcherᴰ)
-open import simultaneous.InstEmit using (begin; value; valuesOf)
-open import simultaneous.SObs using (Fixed; fixedˢ; module Elaborate)
+open import srxjs.Batch using (BatchT)
+open import srxjs.Batched using (batcherᴰ)
+open import srxjs.InstEmit using (begin; value; valuesOf; IE)
+open import simultaneous.SObs using (Fixed; fixedˢ)
+open import srxjs.Operators using (module Operators)
 
-open Elaborate {C = Timeline} ending using (IE; both; beginsOf; mapIE; scanIE; passes)
+open Operators {C = Timeline} ending using (both; beginsOf; mapIE; scanIE; passes)
 
 -- Each value of a run as a list of them, in place.
 eachᴰ : ∀ {A B} → (A → List B) → Den A → Den B

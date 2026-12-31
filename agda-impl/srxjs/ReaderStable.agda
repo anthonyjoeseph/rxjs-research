@@ -1,0 +1,214 @@
+{-# OPTIONS --safe --guardedness #-}
+
+-- A READER OF THE CONNECT'S HOT IS CUT-INDEPENDENT BEFORE ITS ELABORATED
+-- HANGS (`rd-stable`): the elaborated reader hangs wherever the
+-- elaborated source does, the annotation adding only hangs, and each
+-- image and placement lies past its source row's.  So what lies before
+-- the reader's hangs is a source row before the source's (`rel-pull`,
+-- `rel-put-pull`), and the elaborated source lists it alike at both cuts.
+module srxjs.ReaderStable where
+
+open import Data.Empty using (⊥-elim)
+open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using (All)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Nat using (ℕ; _≤_; _+_)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (tt)
+open import Function using (Equivalence)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
+open import Relation.Nullary using (¬_)
+
+open import Tree using (Obs; connected)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _≺_; _≼_; late)
+open import denotation.Events using (Timeline)
+open import denotation.Laws.Modulus using (upto; ≺→≼; ≺-ext; ≼-≺-≺; ≼-refl; ≼-or-≻)
+open import denotation.Laws.Worlds using (⊑-snoc⁺; ⊑-≼)
+open import denotation.Position using (Pos; sub; last; _⊕_)
+open import denotation.Up using (up)
+import quickcheck.Tabled as Tb
+open import quickcheck.Tabled using (hotOf)
+open import library.HotRows using (cd-tr)
+open import srxjs.ElabRead using (module ElabRead)
+open import library.Horizon using (Tag; module Cuts)
+open import library.HorizonTree using (bd)
+open import srxjs.HotReader using (false≢true; module ReaderTab)
+open import srxjs.TableFlat using (corr-end; module TabRows)
+open import library.Listing using (UncutEnv)
+open import srxjs.ReaderCorr using (module ReaderCorr)
+open import srxjs.Operators using (ext)
+open import srxjs.TableCorr using (nl-ev)
+open import library.OkAt using (OkAt)
+open import srxjs.RelRecord using (Stable; module Rel; rel-pull; rel-put-pull)
+open import library.TableDen using (Admits; Aligned; dbd)
+open import srxjs.TableEnv using (EnvR; lw; lw*; maps)
+open import srxjs.InstEmit using (IE)
+open import library.TableFair using (LinkedOn)
+open import srxjs.TableHot using (module ConnEnv)
+open import library.TableKit using (Rows; TR)
+open import srxjs.ElabTab using (Ren; hotᴱ)
+open import library.TableRows using (RjRow; unpin)
+open import library.TreeBounded using (tree-bounded)
+
+open TabRows using (endAt; endAt-E; endAt-I; outAt; outAt-E; outAt-t)
+
+module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
+  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
+  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*)
+  {Sp₀} (Rs : ConnEnv.Src n s ρ uρ ρι sᵉ ρ* uρ* env p p* a a* Sp₀) (lk₀ : LinkedOn (maps env) ρ Sp₀ p p*) n′ (q q* : Pos) where
+  open ConnEnv n s ρ uρ ρι sᵉ ρ* uρ* env p p* a a*
+  open ReaderTab n s ρ uρ ρι sᵉ ρ* uρ* env p p* a a* Rs n′ q q*
+  open ReaderCorr n s ρ uρ ρι sᵉ ρ* uρ* env p p* a a* Rs lk₀ n′ q q* using (module AtCut)
+  open ElabRead n s ρ uρ ρι sᵉ ρ* uρ* env p p* a a* Rs n′ q q* using (module Elab)
+
+  -- The reader's boundaries, its hot's; the elaborated reader's, its
+  -- tree's.
+  rd-bd : ℕ → Pos → Tag → Set
+  rd-bd = bd n′ (connected (here refl)) ρ′ uρ′ (dbd D′) q
+
+  rd-bd* : ℕ → Pos → Tag → Set
+  rd-bd* = bd n′ (hotᴱ (ext ρι) (here refl)) ρ*′ uρ*′ (dbd D*′) q*
+
+  rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
+  rd-bounded* ad* = tree-bounded n′ (hotᴱ (ext ρι) (here refl)) ρ*′ uρ*′ D*′ q* ad*
+
+  Clearᵣ Clear₀ : ℕ → Pos → Set
+  Clearᵣ = Cuts.Clear (λ N → TR (Q N)) rd-bd*
+  Clear₀ = Cuts.Clear (λ N → TR (S* N)) (Rel.Bd* R₀)
+
+  -- THE ELABORATED READER HANGS WHERE THE ELABORATED SOURCE DOES.
+  clear-src : ∀ {N l m} → Clearᵣ N m → l ≼ m → Clear₀ N l
+  clear-src {N} {l} {m} cl le {b} {g} bd₀ = ≼-≺-≺ {l} {m} {b} le
+    (cl (subst (λ B → B N b g) (sym hD*-bd) bd₀))
+
+  module _ {Sp} (ad : Admits D′ q) (ad* : Admits D*′ q*) (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*) where
+
+    -- TWO CUTS, the first shallower.
+    module Two {N N′ : ℕ} ⦃ o : OkAt Sp N ⦄ ⦃ o′ : OkAt Sp N′ ⦄ (le : N ≤ N′) where
+
+      private
+        module X  = AtCut ad ad* al lk N
+        module X′ = AtCut ad ad* al lk N′
+
+        instance
+          s₁ : OkAt Sp₀ N
+          s₁ = src-ok lk N
+          s₂ : OkAt Sp₀ N′
+          s₂ = src-ok lk N′
+
+        φ₀ = λ M → Rel.φ R₀ M
+
+      -- The elaborated source lists a clear position alike.
+      same← : ∀ {l e} → Clear₀ N l → TR (S* N′) l e → TR (S* N) l e
+      same← {l} cl = proj₂ (upto (Cuts.Bounded.fwd (Rel.bounded* R₀) {N} {l} cl le) (≼-refl {l}))
+
+      -- One label down lies past.
+      past* : ∀ l → l ≼ (l ⊕ [ sub q* ])
+      past* l = ⊑-≼ {l} {l ⊕ [ sub q* ]} (⊑-snoc⁺ l)
+
+      -- The reader's end, past its source's image.
+      end-past : ∀ {h c} → TR (S N′) h end → TR (Q N′) c end → φ₀ N′ h ≼ c
+      end-past {h} {c} x y = go (Elab.rd-end-src* ad* N′ y)
+        where
+          ye : TR (S* N′) (φ₀ N′ h) end
+          ye = corr-end (Rel.corr R₀ N′) x
+          go : ∀ {c} → c ≡ q* ⊕ [ last ] × (∀ {w} → TR (S* N′) w end → ¬ q* ≺ w)
+                     ⊎ (Σ Pos λ w → TR (S* N′) w end × q* ≺ w × c ≡ w ⊕ [ sub q* ]) → φ₀ N′ h ≼ c
+          go (inj₁ (refl , nq)) = ≺→≼ {φ₀ N′ h} {q* ⊕ [ last ]} (≼-≺-≺ {φ₀ N′ h} {q*} {q* ⊕ [ last ]} (nq ye) (≺-ext q* []))
+          go (inj₂ (w , yw , _ , refl)) with Elab.one-end ad* N′ ye yw
+          ... | refl = past* w
+
+      ------------------------------------------------------------------
+      -- Rows
+
+      Pulled : Pos → Ev A → Set
+      Pulled k e = TR (P N) k e × ¬ Lateᵣ N k × φᵣ N k ≡ φᵣ N′ k
+
+      -- The end: both readers', settled before the hangs.
+      pull-end : ∀ {k h} → TR (P N′) k end → Rows (hotOf (σ N′)) h end → (TR (S N) h end → TR (P N) k end) → Clearᵣ N (φᵣ N′ k) → Pulled k end
+      pull-end {k} {h} x m mk cl = r , X.end-nl r , Elab.one-q ad* N (X.end-img r) y₀
+        where
+          y  = X′.end-img x
+          xh = src-row N′ m
+          r  = mk (proj₁ (rel-pull R₀ le xh tt (nl-ev (Rel.corr R₀ N′) xh (λ ())) (clear-src {N} {φ₀ N′ h} {φᵣ N′ k} cl (end-past xh y))))
+          y₀ : TR (Q N) (φᵣ N′ k) end
+          y₀ = proj₂ (upto (Cuts.Bounded.fwd (rd-bounded* ad*) {N} {φᵣ N′ k} cl le) (≼-refl {φᵣ N′ k})) y
+
+      -- Any other row, off its hot row.
+      pull-row : ∀ {h e} → TR (P N′) (h ⊕ [ sub q ]) e → TR (S N′) h e → Unpinned e → ¬ e ≡ end → ¬ Rel.Late R₀ N′ h → q ≺ h
+               → Clearᵣ N (φᵣ N′ (h ⊕ [ sub q ])) → Pulled (h ⊕ [ sub q ]) e
+      pull-row {h} {e} x xh un ne nl qh cl = r , X.nl-read x₀ un nl₀ , at
+        where
+          im′ : φᵣ N′ (h ⊕ [ sub q ]) ≡ φ₀ N′ h ⊕ [ sub q* ]
+          im′ = X′.φ-at (X′.end-off x ne)
+          cl₀ : Clear₀ N (φ₀ N′ h)
+          cl₀ = clear-src {N} {φ₀ N′ h} {φᵣ N′ (h ⊕ [ sub q ])} cl (subst (φ₀ N′ h ≼_) (sym im′) (past* (φ₀ N′ h)))
+          pl  = rel-pull R₀ le xh un nl cl₀
+          x₀  = proj₁ pl
+          nl₀ = proj₁ (proj₂ pl)
+          r   = X.read (X.hot-in x₀ un) un qh
+          at : φᵣ N (h ⊕ [ sub q ]) ≡ φᵣ N′ (h ⊕ [ sub q ])
+          at = trans (X.φ-at (X.end-off r ne)) (trans (cong (_⊕ [ sub q* ]) (proj₁ (proj₂ (proj₂ pl)))) (sym im′))
+
+      pull : ∀ {k e} → TR (P N′) k e → Unpinned e → ¬ Lateᵣ N′ k → Clearᵣ N (φᵣ N′ k) → Pulled k e
+      pull x un nl cl = go x (rd-row x) nl cl
+        where
+          go : ∀ {k e} → TR (P N′) k e → RjRow q (hotOf (σ N′)) k e → ¬ Lateᵣ N′ k → Clearᵣ N (φᵣ N′ k) → Pulled k e
+          go r (inj₂ (h , m , nq , refl , refl)) nl cl =
+            pull-end r m (λ x₀ → Equivalence.from (cd-tr (3 + N) n′ (here refl) (uρ′ N) q) (late (X.hot-in x₀ tt) (λ lt → nq lt))) cl
+          go r (inj₁ (h , end , m , qh , refl , refl)) nl cl = pull-end r m (λ x₀ → X.read (X.hot-in x₀ tt) tt qh) cl
+          go r (inj₁ (h , pin _ , m , qh , refl , refl)) nl cl = ⊥-elim (proj₁ (rd-src {N′} refl (X′.end-off r (λ ())) m nl))
+          go r (inj₁ (h , out _ , m , qh , refl , refl)) nl cl = pull-row r (src-row N′ m) tt (λ ()) (proj₂ (rd-src {N′} refl (X′.end-off r (λ ())) m nl)) qh cl
+          go r (inj₁ (h , skip , m , qh , refl , refl)) nl cl = pull-row r (src-row N′ m) tt (λ ()) (proj₂ (rd-src {N′} refl (X′.end-off r (λ ())) m nl)) qh cl
+
+      ------------------------------------------------------------------
+      -- Placements
+
+      PulledPut : Pos → Pos → Set
+      PulledPut k l = Σ (Ev A) (TR (P N) k) × Putᵣ N k l × (Lateᵣ N′ k → Lateᵣ N k)
+
+      -- A hot row the shallower cut lists is in its hot.
+      hot-still : ∀ {h e} → Rows (hotOf (σ N′)) h e → TR (S N) h e → Cuts.Clear (λ M → TR (S M)) (Rel.Bd R₀) N h → Rows (hotOf (σ N)) h e
+      hot-still {h} m x cl = X.hot-by x bf
+        where
+          bf : ∀ {c} → TR (S N) c end → h ≼ c
+          bf {c} xc with ≼-or-≻ h c
+          ... | inj₁ hc = hc
+          ... | inj₂ ch = X′.hot-le m (proj₁ (upto (Cuts.Bounded.fwd (Rel.bounded R₀) {N} {h} cl le) (≺→≼ {c} {h} ch)) xc)
+
+      put-pull : ∀ {k e l} → TR (P N′) k e → Putᵣ N′ k l → Clearᵣ N l → PulledPut k l
+      put-pull x pl cl = go x (rd-row x) pl cl
+        where
+          go : ∀ {k e l} → TR (P N′) k e → RjRow q (hotOf (σ N′)) k e → Putᵣ N′ k l → Clearᵣ N l → PulledPut k l
+          go r (inj₂ (_ , _ , _ , _ , refl)) (_ , _ , _ , _ , _ , ef , _) _ = ⊥-elim (false≢true (trans (sym ef) (endAt-I (P N′) r)))
+          go {l = l} r (inj₁ (h , e₀ , m , qh , refl , refl)) (_ , l₀ , pu , (e* , y , mu) , refl , ef , hid) cl =
+            (_ , r₀) , ((_ , r₀) , l₀ , subst (λ z → Rel.Put R₀ N z l₀) (sym (X.up-sub h)) (proj₁ (proj₂ pp)) , (e* , same← cl₀ y , mu) , refl , ef₀ , hid₀)
+            , λ { (_ , inj₁ (r′ , yr)) → ef₀ , inj₁ (r′ , subst (λ z → TR (S N) z (pin r′)) (sym (X.up-sub h)) (still (subst (λ z → TR (S N′) z (pin r′)) (X′.up-sub h) yr)))
+                ; (_ , inj₂ lt)        → ef₀ , inj₂ (subst (Rel.Late R₀ N) (sym (X.up-sub h)) (late₀ (subst (Rel.Late R₀ N′) (X′.up-sub h) lt))) }
+            where
+              cl₀ : Clear₀ N l₀
+              cl₀ = clear-src {N} {l₀} {l₀ ⊕ [ sub q* ]} cl (past* l₀)
+              pp : TR (S N) h e₀ × Rel.Put R₀ N h l₀ × Cuts.Clear (λ M → TR (S M)) (Rel.Bd R₀) N h × (Rel.Late R₀ N′ h → Rel.Late R₀ N h)
+              pp = rel-put-pull R₀ le (src-row N′ m) (subst (λ z → Rel.Put R₀ N′ z l₀) (X′.up-sub h) pu) cl₀
+              late₀ = proj₂ (proj₂ (proj₂ pp))
+              ne₀ : ¬ e₀ ≡ end
+              ne₀ refl = false≢true (trans (sym ef) (endAt-I (P N′) r))
+              ne₁ : ¬ unpin e₀ ≡ end
+              ne₁ eq = ne₀ (unpin-end e₀ eq)
+              r₀ : TR (P N) (h ⊕ [ sub q ]) (unpin e₀)
+              r₀ = X.read-any (hot-still m (proj₁ pp) (proj₁ (proj₂ (proj₂ pp)))) qh
+              ef₀ = X.end-off r₀ ne₁
+              -- the source's row there, the same event at both cuts
+              still : ∀ {e₁} → TR (S N′) h e₁ → TR (S N) h e₁
+              still x′ = subst (TR (S N) h) (Rel.func R₀ (src-row N′ m) x′) (proj₁ pp)
+              hid₀ : ∀ {e₁} → TR (S N) (up (h ⊕ [ sub q ])) e₁ → Unpinned e₁ → Rel.Late R₀ N (up (h ⊕ [ sub q ]))
+              hid₀ {e₁} x₁ un = subst (Rel.Late R₀ N) (sym (X.up-sub h)) (late₀ (subst (Rel.Late R₀ N′) (X′.up-sub h)
+                (hid (subst (λ z → TR (S N′) z e₀) (sym (X′.up-sub h)) (src-row N′ m))
+                     (subst Unpinned (Rel.func R₀ (subst (λ z → TR (S N) z e₁) (X.up-sub h) x₁) (proj₁ pp)) un))))
+
+    rd-stable : Stable Sp (λ N → TR (P N)) (λ N → TR (Q N)) φᵣ Putᵣ Lateᵣ rd-bd rd-bd*
+    rd-stable = record
+      { pull     = λ le x un nl cl → Two.pull le x un nl cl
+      ; put-pull = λ le x pl cl → Two.put-pull le x pl cl
+      ; pin-pull = λ _ x _ _ _ _ _ → ⊥-elim (rd-no-pin x) }
