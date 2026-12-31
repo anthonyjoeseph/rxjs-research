@@ -43,7 +43,7 @@ open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; C
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; hotᴱ; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- A pair seen from another subscription, given what is seen there of
