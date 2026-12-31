@@ -9,6 +9,10 @@ import { InstEmit, SObservable, begin, value } from "./inst-emit.js";
 // Errors are outside the model: one passes through as rxjs passes it, and
 // a batch not yet released is lost with it.
 
+const isBegin = (
+  e: InstEmit<unknown>,
+): e is Extract<InstEmit<unknown>, { type: "begin" }> => e.type === "begin";
+
 const isValue = <A>(
   e: InstEmit<A>,
 ): e is Extract<InstEmit<A>, { type: "value" }> => e.type === "value";
@@ -137,29 +141,33 @@ const share = <A, B>(
     ),
   );
 
-// Every outer emit sends a `begin` around the real operator, and so does
-// every lane as it ends: the first may subscribe a lane and the second a
-// queued one, and either may join a reader to a batch not yet released.
-// Around it, so a switch, an exhaust or a queue never holds one back.
+// The outer's `begin`s go around the real operator, so a switch, an exhaust
+// or a queue never holds one back.
 export const flatMap =
   <A, B>(op: FlatOp, f: (a: A) => SObservable<B>) =>
   (source: SObservable<A>): SObservable<B> =>
     share(source, (outer) =>
       rx.merge(
-        outer.pipe(rx.map(() => begin)),
+        outer.pipe(rx.filter(isBegin)),
         outer.pipe(
           rx.filter((e) => isValue(e)),
-          flattening(op, (e) => rx.concat(f(e.value), rx.of(begin))),
+          flattening(op, (e) => f(e.value)),
         ),
       ),
     );
 
 // rxjs's `connect(selector)`: `body` is subscribed first, then `source`,
 // once, however often `body` reads it.
+//
+// A reader says `begin` as it joins: what it reads may hold a batch not yet
+// released, whose own `begin`s went by before it came.
 export const connect = <A, B>(
   source: SObservable<A>,
   body: (shared: SObservable<A>) => SObservable<B>,
-): SObservable<B> => source.pipe(rx.connect(body));
+): SObservable<B> =>
+  source.pipe(
+    rx.connect((shared) => body(shared.pipe(rx.startWith<InstEmit<A>>(begin)))),
+  );
 
 export const defer = <A>(make: () => SObservable<A>): SObservable<A> =>
   rx.defer(make);
@@ -178,6 +186,10 @@ type Batching<A> = {
 
 const over: Read<never> = { type: "over" };
 const done: Read<never> = { type: "done" };
+
+// The instant's end is asked for before the emit is passed on.
+const heed = <A>(e: Read<A>): rx.Observable<Read<A>> =>
+  e.type === "done" ? rx.of(e) : rx.merge(ending(over), rx.of(e));
 
 const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
   switch (e.type) {
@@ -206,19 +218,15 @@ export const batchSimultaneous = <A>(
   source: SObservable<A>,
 ): SObservable<A[]> =>
   share(source, (run) =>
-    rx
-      .merge(
-        run.pipe(rx.switchMap(() => ending(over))),
-        rx.concat(run, rx.of(done)),
-      )
-      .pipe(
-        rx.takeWhile((e) => e.type !== "done", true),
-        rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
-          held: [],
-          out: [],
-        }),
-        rx.mergeMap(({ out }) => rx.from(out)),
-      ),
+    rx.concat(run, rx.of(done)).pipe(
+      rx.switchMap(heed),
+      rx.takeWhile((e) => e.type !== "done", true),
+      rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
+        held: [],
+        out: [],
+      }),
+      rx.mergeMap(({ out }) => rx.from(out)),
+    ),
   );
 
 //////////////////////////////////////////////////////////////////////////

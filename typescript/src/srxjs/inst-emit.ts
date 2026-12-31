@@ -7,9 +7,8 @@ import { Observable } from "rxjs";
 // scheduling on the queue (`ending`), and nothing here names an instant.
 
 // What every srxjs observable emits.  `begin` says that more may still come
-// in this instant, from work whoever reads this cannot otherwise see: a
-// batch not yet released below, or a reader newly joined.  Only a batch
-// heeds it; to every other operator it is nothing.
+// in this instant: a batch below holds values, or a reader has just joined a
+// shared run.  Only a batch heeds it; to every other operator it is nothing.
 export type InstEmit<A> =
   { readonly type: "begin" } | { readonly type: "value"; readonly value: A };
 
