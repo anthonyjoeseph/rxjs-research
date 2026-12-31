@@ -7,7 +7,7 @@ Scratch modules are named `scratch.*`: to typecheck one, link
 ## 1. Stating the relation on the emission set
 
 **Not constructively.** Already recorded as dead routes in
-`srxjs/RootErasure.agda` and `simultaneous/Approximants.agda`.
+`sobs/proof/assembly/RootErasure.agda` and `sobs/proof/assembly/Approximants.agda`.
 
 - An emission set is truncated: a row exists only past finitely many
   earlier rows. An open subterm cannot decide that.
@@ -41,7 +41,7 @@ not. That is needed wherever a proof branches on a row.
 
 ## 2. `Rel`'s fields
 
-**Landed**, in `srxjs/RelRecord.agda`: `Rel` has 10 fields, from
+**Landed**, in `sobs/proof/common/RelRecord.agda`: `Rel` has 10 fields, from
 27.
 
 - A `Side` holds one table's own facts: at most one event a position,
@@ -132,14 +132,14 @@ translation are one mutual family; the proof is by the same recursion.
 **What it would save: next to nothing, so it is not wired in.** Counted
 by what is proven rather than by what is mentioned, the proofs whose
 conclusion is an order fact are about 2,100 lines of the 46,700 in
-`library/` and `srxjs/`. Files that name the pair vocabulary are far
+`library/` and `sobs/proof/`. Files that name the pair vocabulary are far
 longer, but most of their lines prove that rows exist, not that they are
 in order.
 
 Those proofs are also already compositional. A former hands on its
-child's fact in two to six lines (`srxjs.ConnRows`'s `c-twin`,
-`srxjs.TakeRest`'s `own-seat′`), and only a leaf and a reader argue it
-from the ground (`srxjs.MadeOrd`, `srxjs.HotReads`). One theorem over
+child's fact in two to six lines (`sobs.proof.connect.ConnRows`'s `c-twin`,
+`sobs.proof.takeWhile.TakeRest`'s `own-seat′`), and only a leaf and a reader argue it
+from the ground (`sobs.proof.leaves.MadeOrd`, `sobs.proof.connect.HotReads`). One theorem over
 all formers would ask each for a proof of the same length, that its rows
 are translated, in place of the ones it removes.
 

@@ -21,7 +21,7 @@ open import denotation.Laws using (compositional; map-fusion)
 -- depth, runs what it means; a batch is the grouping by instant of what
 -- it batches; and where nothing inside batches, that is plain rxjs's own
 -- run.
-open import simultaneous.Statement using (spec)
+open import sobs.proof.Statement using (spec)
 
 -- THE INSTANT IS THE TIMESTAMP: the subscribe frame is one instant, and
 -- each async emission is its own.  An effect runs in its cause's
@@ -49,26 +49,26 @@ open import Tree using (merge; flatMap; ones)
 -- every output obeying its rule, programs that are the same program,
 -- glitch-freedom, how many lanes run, timing, recursion, and that an
 -- operator never inspecting its values commutes with `map`.
-open import composite.Through using
+open import composite.proof.oneSource.Through using
   ( scan-linked; distinct-neighbours; pairwise-chains; filter-holds; take-bounds
   ; mergeMap-of; filter-filter; takeWhile-takeWhile; pipeline-of
   ; map-instants; scan-instants; filter-instants; end-stops )
-open import composite.Alone using (alike)
-open import composite.Flatten using (concatMap-sync; flatMap-of-left; flatMap-of-right)
-open import composite.Nested using (mergeMap-assoc)
-open import composite.Pair using (merge-comm)
-open import composite.Buffers using (buffer-joins; bufferCount-finishes; bufferCount-joins; bufferCount-sizes)
-open import composite.Turns using (concatMap-assoc)
-open import composite.Delay using (delay-finishes; delay-shifts)
-open import composite.Recursion using (expand-depth; expand-finishes; expandOne-breadth)
-open import composite.Repeat using (repeat-concats)
-open import composite.Halves using (partition-merges)
-open import composite.Throttle using (throttle-selects; throttle-spaced)
-open import composite.Debounce using (debounce-silence)
-open import composite.Once using (batched-once)
-open import composite.Panes using (window-merges)
-open import composite.Diamond using (diamond-settles)
-open import composite.Counted using (merge-bounded; exhaust-bounded; switch-latest; lanes-in-order)
+open import library.Alone using (alike)
+open import composite.proof.flatMap.Flatten using (concatMap-sync; flatMap-of-left; flatMap-of-right)
+open import composite.proof.flatMap.Nested using (mergeMap-assoc)
+open import composite.proof.merge.Pair using (merge-comm)
+open import composite.proof.buffer.Buffers using (buffer-joins; bufferCount-finishes; bufferCount-joins; bufferCount-sizes)
+open import composite.proof.flatMap.Turns using (concatMap-assoc)
+open import composite.proof.delay.Delay using (delay-finishes; delay-shifts)
+open import composite.proof.expand.Recursion using (expand-depth; expand-finishes; expandOne-breadth)
+open import composite.proof.repeat.Repeat using (repeat-concats)
+open import composite.proof.partition.Halves using (partition-merges)
+open import composite.proof.throttle.Throttle using (throttle-selects; throttle-spaced)
+open import composite.proof.debounce.Debounce using (debounce-silence)
+open import composite.proof.batchSimultaneous.Once using (batched-once)
+open import composite.proof.window.Panes using (window-merges)
+open import composite.proof.combineLatest.Diamond using (diamond-settles)
+open import composite.proof.flatMap.Counted using (merge-bounded; exhaust-bounded; switch-latest; lanes-in-order)
 
 -- THE TESTS: the property the theorem asserts, sampled — and the oracle
 -- that renders one program's run on each runtime.
@@ -101,7 +101,7 @@ module Pinned where
   open import operation.Key using (flex; fkey; keyAt; _<ᴷ_)
   open import operation.PureObservable using (PureObs)
   open import adequacy.Adequacy using (Sound; Complete)
-  open import simultaneous.Statement using (Spec)
+  open import sobs.proof.Statement using (Spec)
   open import quickcheck.Tabled using (listT)
   open import quickcheck.Tabled.Exact.Base using (Exactly)
 

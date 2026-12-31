@@ -32,7 +32,7 @@ consumers, which is exactly the code it is answerable for. Agda leaves profiling
 options out of an interface's validity key, so profiling rechecks nothing.
 
 Names are as Agda prints them: fully qualified, with `_` for an anonymous module,
-so a `where`-bound helper reads `simultaneous.M.Mod._.helper`. Time is charged to
+so a `where`-bound helper reads `sobs.proof.M.Mod._.helper`. Time is charged to
 the innermost definition being checked, which is not always the one that caused
 it: see `docs/agda-traps.md`, "Cost".
 

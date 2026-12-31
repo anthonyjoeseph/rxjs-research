@@ -54,7 +54,7 @@ all: help
 
 help:
 	@echo "  gate          WHAT YOU TYPE: every cheap check, then Agda on Main, then the time budget"
-	@echo "                the same on the files you touched:  make gate F='simultaneous/A.agda simultaneous/B.agda'"
+	@echo "                the same on the files you touched:  make gate F='sobs/proof/A.agda sobs/proof/B.agda'"
 	@echo "  gate-cheap    the textual checks alone (seconds, no Agda)"
 	@echo "  agda          typecheck $(SRC)/Main.agda — everything Main reaches"
 	@echo "  bug-cache     compile the bug cache's runner and run every row"
@@ -103,7 +103,7 @@ gate-cheap:
 # a cold cone outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := srxjs/ConnCorr.agda srxjs/JoinGen.agda srxjs/JoinGenHang.agda srxjs/JoinGenJoin.agda srxjs/JoinSettle.agda srxjs/ConcatPair.agda srxjs/ConcatOrd.agda srxjs/ConcatRest.agda srxjs/TableSwitch.agda srxjs/TableJoin.agda srxjs/LayerRest.agda srxjs/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda
+AGDA_STAGES := sobs/proof/connect/ConnCorr.agda sobs/proof/flatMap/JoinGen.agda sobs/proof/flatMap/JoinGenHang.agda sobs/proof/flatMap/JoinGenJoin.agda sobs/proof/flatMap/JoinSettle.agda sobs/proof/flatMap/concat/ConcatPair.agda sobs/proof/flatMap/concat/ConcatOrd.agda sobs/proof/flatMap/concat/ConcatRest.agda sobs/proof/flatMap/TableSwitch.agda sobs/proof/flatMap/TableJoin.agda sobs/proof/flatMap/LayerRest.agda sobs/proof/connect/TableHot.agda sobs/proof/assembly/TableRel.agda sobs/proof/assembly/Erasure.agda
 
 # A stage whose module is gone fails every target now, not the build once
 # it gets there.

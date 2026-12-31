@@ -12,7 +12,7 @@ import { Observable } from "rxjs";
 export type InstEmit<A> =
   { readonly type: "begin" } | { readonly type: "value"; readonly value: A };
 
-// The oracle ties this to the Agda elaboration (`simultaneous.SObs`).
+// The oracle ties this to the Agda elaboration (`sobs.implementation.SObs`).
 export type SObservable<A> = Observable<InstEmit<A>>;
 
 export const value = <A>(a: A): InstEmit<A> => ({ type: "value", value: a });
