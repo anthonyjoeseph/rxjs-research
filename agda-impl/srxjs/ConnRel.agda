@@ -40,7 +40,8 @@ open import srxjs.ConnCx using (ConnCx)
 open import srxjs.ConnRecord using (module ConnRec)
 open import srxjs.ConnOrder using (module ConnOrd)
 
--- body's, in the scope the source's hot extends.
+-- THE CONNECT'S CHILDREN: the source's record, two labels down, and the
+-- body's, in the scope the source's hot extends; and the connect's.
 module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (es : Elabs Γ A) (eb : Elabs (A ∷ Γ) B) (Fs : Full n s es) (Fb : Full n b eb)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
   (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
@@ -71,12 +72,18 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   cx = record { n = n ; s = s ; b = b ; ρ = ρ ; uρ = uρ ; ρι = ρι ; sᵉ = es ρι ; bᵉ = eb (ext ρι) ; ρ* = ρ* ; uρ* = uρ* ; env = env ; p = p ; p* = p*
               ; a = a ; a* = a* ; Rs = Rs ; Ob = Ob ; al = al ; lk = lk }
 
+  -- Each tree's hangs, spelled as the record's.
+  hangs  = C.ConnTab.ct-hangs Rs Ob al lk
+  hangs* = C.ConnTab.ct-hangs* Rs Ob al lk
+
+  -- The connect's record.  Read through this module by name: an `open` of
+  -- its application copies everything it holds.
+  whole : Out n (connect s b) (connect (es ρι) (eb (ext ρι))) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
+  whole = out-at refl refl hangs hangs* (ConnRec.ct-rel cx) (ConnOrd.conn-order cx) (λ h → h)
+
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {es : Elabs Γ A} {eb : Elabs (A ∷ Γ) B}
          → Full n s es → Full n b eb → Full n (connect s b) (λ ρι → connect (es ρι) (eb (ext ρι)))
-conn-rel {Γ} {A} n s b {es} {eb} Fs Fb ρ uρ {Δ} ρι ρ* uρ* env p p* a a* {Sp} al lk =
-  out-at refl refl (C.ConnTab.ct-hangs Rs Ob al lk) (C.ConnTab.ct-hangs* Rs Ob al lk)
-      (ConnRec.ct-rel cx) (ConnOrd.conn-order cx) (λ h → h)
-  where open ConnRel n s b es eb Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* {Sp} al lk
+conn-rel n s b {es} {eb} Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* al lk = ConnRel.whole n s b es eb Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* al lk
 
 -- Rows late alike on each branch of a test are late alike under it.
 put-if : ∀ (c : Bool) {c′} {A A′ B B′ : Set} → c ≡ c′ → (c ≡ true → A → A′) → (c ≡ false → B → B′) → (if c then A else B) → (if c′ then A′ else B′)
@@ -158,15 +165,9 @@ module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 
   -- Both, in the spelling `Coh` checks against.
   conn-same : ∀ N y → CohAt n (connect s b) (conn-rel n s b Fs Fb) ρ uρ ρι ρ* uρ* E E′ p p* a a′ a* a*′ al al′ lk lk′ N y
-  conn-same N y = same-at refl refl (H.ct-hangs R₁ O₁ al lk) (H′.ct-hangs R₂ O₂ al′ lk′) (H.ct-hangs* R₁ O₁ al lk) (H′.ct-hangs* R₂ O₂ al′ lk′)
+  conn-same N y = same-at refl refl (ConnRel.hangs n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.hangs n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
+    (ConnRel.hangs* n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk) (ConnRel.hangs* n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′)
     (same (conn-φ N y) (conn-nl N y) (conn-lt N y) (conn-put N y))
-    where
-      module H  = Conn.ConnTab n s b ρ uρ ρι (es ρι) (eb (ext ρι)) ρ* uρ* E p p* a a*
-      module H′ = Conn.ConnTab n s b ρ uρ ρι (es ρι) (eb (ext ρι)) ρ* uρ* E′ p p* a′ a*′
-      R₁ = ConnRel.Rs n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk
-      O₁ = ConnRel.Ob n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E p p* a a* al lk
-      R₂ = ConnRel.Rs n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
-      O₂ = ConnRel.Ob n s b es eb Fs Fb ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
 
 -- A connect's map and late rows are its body's on the body's rows and
 -- its source's one label down on the rest: coherent where both children are, the body's
