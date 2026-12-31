@@ -16,7 +16,7 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong)
 open import Relation.Nullary using (yes; no)
 
-open import simultaneous.Prefixes using (closed-prefix; prefix-trans)
+open import library.Prefixes using (closed-prefix; prefix-trans)
 open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; stampedᴰ; grouped)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchFrom; batchSimultaneousᴰ)

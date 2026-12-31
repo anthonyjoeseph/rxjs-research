@@ -23,7 +23,7 @@ open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; _≺
 open import denotation.Laws.Modulus using (≼-split)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Simultaneity using (between)
-open import simultaneous.Readings using (instantOf; closed)
+open import library.Readings using (instantOf; closed)
 open import simultaneous.Layers using (run-past-end; from≺)
 open import simultaneous.Ranks using (instant-rank; carry-before)
 open import simultaneous.Relations using (events; batched; Met; ranked; Rank; Before; stampedᴮ; stampedᴰ; grouped; Left; Settles)

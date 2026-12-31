@@ -21,7 +21,7 @@ open import denotation.EmissionSet using (Den; DenEnv; approx; enter; from; ⟦_
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Position using (Pos; tick; fired; _▸_; _⊕_)
 open import denotation.Simultaneity using (effect-tick)
-open import simultaneous.Keeps using (Own; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
+open import library.Keeps using (Own; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
 open import simultaneous.SObs using (Unbatched; plain; fixedˢ)
 
 module _ (p₀ : Pos) where
