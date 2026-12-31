@@ -112,8 +112,8 @@ ioTrace u p = ioTraceOf (leaves u p)
 -- The program elaborated and batched, its batches logged as they leave:
 -- what srxjs's `batchSimultaneous` is compared with.
 batchedIO : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ listᵗ t ⟧ᵀ)
-batchedIO u p = ioTraceOf λ ck → each valuesOf (batchSimultaneous (elaborate (leaves u p ck)))
-  where open Elaborate {C = Source} Source.ending using (each; elaborate; batchSimultaneous)
+batchedIO u p = ioTraceOf λ ck → each valuesOf (batchˢ (elaborate (leaves u p ck)))
+  where open Elaborate {C = Source} Source.ending using (each; elaborate; batchˢ)
 
 data Engine : Set where
   denotational pureOp ioOp : Engine
