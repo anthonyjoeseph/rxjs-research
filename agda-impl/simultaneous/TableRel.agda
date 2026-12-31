@@ -57,6 +57,7 @@ open import simultaneous.TableSpin using (spin-tab; spin-order)
 open import simultaneous.TableOf using (of-tab)
 open import simultaneous.BurstRest using (of-order)
 open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
+open import simultaneous.JoinedRead using (module JoinedRead; joined-coh)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
@@ -376,7 +377,7 @@ rel n (scan f z s)      = scan-rel n f z (plain s) (rel n s)
 rel n (takeWhile i q s) = take-rel n i q (plain s) (rel n s)
 rel n (flatMap op f s)  = flat-rel n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a))
 rel n (connect s b)     = conn-rel n (plain s) (plain b) (rel n s) (rel n b)
-rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = hot env i uρ uρ* n p p* a a* al lk
+rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = JoinedRead.joined-out n i ρ uρ ρι ρ* uρ* env p p* a a* al lk
 rel zero    (defer l)   = spin-rel (timedˡ l)
 rel (suc n) (defer l)   = defer-rel n (timedˡ l) (rel n (LaterOf.force l))
 
@@ -389,6 +390,6 @@ rel-coh n (takeWhile i q s) = take-coh n i q (plain s) (rel n s) (rel-coh n s)
 rel-coh n (flatMap op f s)  =
   flat-coh n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a)) (rel-coh n s)
 rel-coh n (connect s b)     = conn-coh n (plain s) (plain b) (rel n s) (rel n b) (rel-coh n s) (rel-coh n b)
-rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = ee i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′
+rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = joined-coh n i ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
 rel-coh zero    (defer l)   = spin-coh (timedˡ l)
 rel-coh (suc n) (defer l)   = defer-coh n (timedˡ l) (rel n (LaterOf.force l)) (rel-coh n (LaterOf.force l))

@@ -32,13 +32,13 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Work; Rejoin; shown; heard; ended; late; out; skip; end; pin; EmissionSet; _≺_; _≼_; module Joining)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-refl; ≺→≼; ≺-ext)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; ⊑-trans; ⊕-injʳ)
+open import denotation.Laws.Worlds using (_⊑_; InvAt; ⊕-injʳ)
 import quickcheck.Tabled as Tb
 open import simultaneous.Attribution using (One; Shown)
 open import simultaneous.CutParts using (merge-tr→; merge-tr←)
-open import simultaneous.Horizon using (Tag; held; past-sub; module Cuts)
+open import simultaneous.Horizon using (Tag; free; held; past-sub)
 open import simultaneous.HorizonJoin using (module MergeJ; module JoinBd)
-open import simultaneous.HorizonTree using (Cut)
+open import simultaneous.HorizonTree using (Cut; bd)
 open import simultaneous.HotRows using (cd-tr)
 open import simultaneous.InstEmit using (begin; valuesOf)
 open import simultaneous.Listing using (UncutEnv)
@@ -46,10 +46,9 @@ open import simultaneous.ListTR using (of1; Of1; of2; Of2; o₀; o₁; oₑ)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.TableCorr using (keys; in-keys)
-open import simultaneous.TableDen using (DenOf; Admits; admits-step; dbd; dfree; dlead; dsettles; inside-at; tab-at; tab-func)
+open import simultaneous.TableDen using (DenOf; Admits; admits-step; dbd; dfree; dlead; inside-at; tab-at; tab-func)
 open import simultaneous.TableKit using (TR; Rows)
 open import simultaneous.TablePos using (TabE; _⊕ˡ_; inst-ˡ; ⊑-⊕ˡ; ≺-ˡ)
-open import simultaneous.TableLayers using (tbd)
 open import simultaneous.TableRows using (part-≺)
 
 open Elaborate {C = Timeline} ending using (IE; joined)
@@ -73,7 +72,7 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
   JQ   = TabE n (joined j) ρ* p*
 
   jbd : ℕ → Pos → Tag → Set
-  jbd = tbd n (joined j) uρ* D* p*
+  jbd = bd n (joined j) ρ* uρ* (dbd D*) p*
 
   private
     H : ℕ → EmissionSet (IE A)
@@ -100,19 +99,12 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
     sub-past : ∀ zs {N h e} → H N h e → q ≺ h → (p* ⊕ˡ zs) ≺ (h ⊕ [ sub q ])
     sub-past zs {N} {h} r lt = ≺-trans {p* ⊕ˡ zs} {h} {h ⊕ [ sub q ]} (past-all zs (free-row {N} r) (≺→≼ {p*} {h} (≺-trans {p*} {q} {h} q-past lt))) (≺-ext h [])
 
-  -- A boundary, or the connect one waits on, lies on one side of all the
-  -- merge subscribes.
+  -- A boundary lies on one side of all the merge subscribes.
   Aloof : Pos → Set
   Aloof z = ¬ p* ⊑ z
 
   bd-aloof : ∀ {N b g} → dbd D* j N b g → Aloof b
   bd-aloof bd = dlead D* j bd (inside-at D* (proj₂ ad*) j)
-
-  held-aloof : ∀ {N b r} → dbd D* j N b (held r) → Aloof r
-  held-aloof bd pr = bd-aloof bd (⊑-trans pr (Cuts.Settles.held-under (dsettles D* j) bd))
-
-  aloof→ : ∀ {z} → Aloof z → (q ⊕ [ last ]) ≺ z → (p* ⊕ [ last ]) ≺ z
-  aloof→ {z} al lt = past-all (last ∷ []) al (≺→≼ {p*} {z} (≺-trans {p*} {q ⊕ [ last ]} {z} (≺-ˡ p* (ix 1) (ix 1 ∷ last ∷ [])) lt))
 
   aloof← : ∀ {z} → Aloof z → (p* ⊕ [ last ]) ≺ z → (q ⊕ [ last ]) ≺ z
   aloof← {z} al lt = past-all (ix 1 ∷ ix 1 ∷ last ∷ []) al (≺→≼ {p*} {z} (≺-trans {p*} {p* ⊕ [ last ]} {z} (≺-ext p* []) lt))
@@ -258,8 +250,10 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
 
   -- THE MERGE'S ROWS: the reader's, or its end where the run was over; or
   -- hidden, where the merge was subscribed.
-  joined-view : ∀ {N m e} → TR (JQ N) m e
-              → (¬ Over N × TR (RawQ N) m e) ⊎ (Over N × m ≡ p* ⊕ [ last ] × e ≡ end) ⊎ (Hid e × instantOf m ≡ instantOf p*)
+  View : ℕ → Pos → Ev (IE A) → Set
+  View N m e = (¬ Over N × TR (RawQ N) m e) ⊎ (Over N × m ≡ p* ⊕ [ last ] × e ≡ end) ⊎ (Hid e × instantOf m ≡ instantOf p*)
+
+  joined-view : ∀ {N m e} → TR (JQ N) m e → View N m e
   joined-view {N} y = go (j→ y)
     where
       -- a row of the reader's that is no end at once
@@ -270,7 +264,7 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
           at-once (inj₁ ()) (refl , refl)
           at-once (inj₂ le) (refl , refl) = ≺-irrefl {p* ⊕ [ last ]} (≼-≺-≺ {p* ⊕ [ last ]} {q ⊕ [ last ]} {p* ⊕ [ last ]} le q-last)
 
-      go : ∀ {m e} → Mg N m e → (¬ Over N × TR (RawQ N) m e) ⊎ (Over N × m ≡ p* ⊕ [ last ] × e ≡ end) ⊎ (Hid e × instantOf m ≡ instantOf p*)
+      go : ∀ {m e} → Mg N m e → View N m e
       go (val x) with two N x
       ... | o₀ = inj₂ (inj₂ ((λ ()) , inst-ˡ p* (ix 0 ∷ ix 0 ∷ [])))
       ... | o₁ = inj₂ (inj₂ ((λ ()) , inst-ˡ p* (ix 1 ∷ ix 0 ∷ [])))
@@ -318,7 +312,7 @@ module JoinedRows {Δ A} n (j : IE A ∈ Δ) (ρ* : ℕ → All Tb.Listed Δ) (u
   -- WHERE THE MERGE HANGS: where the run does.
 
   joined-keeps : ∀ {N b g} → dbd D* j N b g → jbd N b g
-  joined-keeps {N} {g = Tag.free}   y = JoinBd.laneB (mk2 N o₁) tt y (λ ())
+  joined-keeps {N} {g = free}   y = JoinBd.laneB (mk2 N o₁) tt y (λ ())
   joined-keeps {N} {g = held _}     y = JoinBd.laneH (mk2 N o₁) tt y (λ ())
 
   joined-only : ∀ {N b g} → jbd N b g → dbd D* j N b g
