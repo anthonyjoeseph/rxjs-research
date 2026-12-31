@@ -45,7 +45,7 @@ open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Ren)
+open import simultaneous.TablePos using (Ren; hotᴱ)
 open import simultaneous.TableRows using (RjRow; unpin)
 open import simultaneous.TreeBounded using (tree-bounded)
 

@@ -28,7 +28,7 @@ open import simultaneous.TableCorr using (Rel; OkAt; Same; same; φ≡; nl→; l
 open import simultaneous.TableKit using (TR)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
 open import denotation.Up using (up)
-open import simultaneous.TablePos using (Ren; ⊑-⊕ˡ; Lvl; Alike; alike)
+open import simultaneous.TablePos using (Ren; ⊑-⊕ˡ; Lvl; Alike; alike; hotᴱ)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.ConnHangs using (new-hangs→; new-hangs←)
 import simultaneous.HotHangs as HotHangs

@@ -49,7 +49,7 @@ open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; mod
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; ⊑ˡ-up)
+open import simultaneous.TablePos using (Ren; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; ⊑ˡ-up; TabE; hotᴱ)
 open import simultaneous.TableDen using (HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; hbd; tab-at; w-mono⁼; drow)
 open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; fair-wk)
 import simultaneous.HotHangs as HotHangs
