@@ -2,7 +2,7 @@
 
 -- WHAT A READER IS TOLD, AND WHAT CARRIES IT: a row live before every end,
 -- a value read off an element, a shown row and its carrier.  The
--- attribution they state is `simultaneous.Attributed`.
+-- attribution they state is `library.Attributed`.
 module library.Attribution where
 
 open import Data.Empty using (⊥)

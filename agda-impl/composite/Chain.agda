@@ -42,10 +42,11 @@ open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; run-after; run-past-end; before-last;
+open import srxjs.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; run-after; run-past-end; before-last;
   snoc-view; run-det; prefix-end)
 open import composite.Ticks using (tick-≺)
-open import simultaneous.Relations using (events; Met; outs; outs-++; Ends)
+open import library.Stamps using (Met; outs; outs-++; Ends)
+open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (val-end; reached; few-visible)
 open import composite.Operators using (concatMap)

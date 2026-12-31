@@ -7,7 +7,7 @@ Scratch modules are named `scratch.*`: to typecheck one, link
 ## 1. Stating the relation on the emission set
 
 **Not constructively.** Already recorded as dead routes in
-`simultaneous/RootErasure.agda` and `simultaneous/Approximants.agda`.
+`srxjs/RootErasure.agda` and `simultaneous/Approximants.agda`.
 
 - An emission set is truncated: a row exists only past finitely many
   earlier rows. An open subterm cannot decide that.
@@ -41,7 +41,7 @@ not. That is needed wherever a proof branches on a row.
 
 ## 2. `Rel`'s fields
 
-**Landed**, in `simultaneous/RelRecord.agda`: `Rel` has 10 fields, from
+**Landed**, in `srxjs/RelRecord.agda`: `Rel` has 10 fields, from
 27.
 
 - A `Side` holds one table's own facts: at most one event a position,

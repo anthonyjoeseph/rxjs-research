@@ -24,13 +24,15 @@ open import denotation.Laws.Modulus using (≼-split)
 open import denotation.Read using (Run; []; _∷_)
 open import denotation.Simultaneity using (between)
 open import library.Readings using (instantOf; closed)
-open import simultaneous.Layers using (run-past-end; from≺)
+open import srxjs.Layers using (run-past-end; from≺)
 open import simultaneous.Ranks using (instant-rank; carry-before)
-open import simultaneous.Relations using (events; batched; Met; ranked; Rank; Before; stampedᴮ; stampedᴰ; grouped; Left; Settles)
-import simultaneous.Spec as Grouping
-open Grouping _≟_ using (batchFrom)
+open import library.Stamps using (Met; ranked; Rank; Before; stampedᴰ; Left; Settles)
+open import simultaneous.Relations using (events; batched; stampedᴮ; grouped)
+import srxjs.Spec as Grouping
 open import simultaneous.SObs using (Unbatched)
 open import simultaneous.Statement using (module Spec; spec)
+
+open Grouping _≟_ using (batchFrom)
 
 -- The last of a list, if any, is `Q`.
 EndsIn : ∀ {A : Set} → (A → Set) → List A → Set

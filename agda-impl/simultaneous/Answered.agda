@@ -39,16 +39,16 @@ open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-or-≻)
 open import denotation.Laws.Worlds using (Ok; step; here; plain-ix; ⊑-inside; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; empty-inv)
-open import simultaneous.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
+open import srxjs.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
   module BoundAt; flat-at; Leads; each-at; found; leads)
-open import simultaneous.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; src-at; conn-at; batch-at; is-begin; begin-read)
+open import srxjs.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; src-at; conn-at; batch-at; is-begin; begin-read)
 open import library.Spread using (before-source)
-open import simultaneous.InstEmit using (begin; value; valuesOf)
+open import srxjs.InstEmit using (begin; value; valuesOf; IE)
 open import library.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
-open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
+open import simultaneous.SObs using (Fixed; fixedˢ; timed; module Elaborate)
+open import srxjs.Operators using (ext)
 
-
-open Elaborate {C = Timeline} ending using (IE; both; beginsOf; begins; values; blockˢ; joined; elab; srcLane; outLane)
+open Elaborate {C = Timeline} ending using (both; beginsOf; begins; values; blockˢ; joined; elab; srcLane; outLane)
 
 open Found
 open Ans

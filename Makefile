@@ -103,7 +103,7 @@ gate-cheap:
 # a cold cone outgrows the heap in one process though
 # no module does alone.  Each stage writes its interfaces and exits; the
 # next loads them.  Main is still the last stage, and the claim graph.
-AGDA_STAGES := simultaneous/ConnCorr.agda simultaneous/JoinGen.agda simultaneous/JoinGenHang.agda simultaneous/JoinGenJoin.agda simultaneous/JoinSettle.agda simultaneous/ConcatPair.agda simultaneous/ConcatOrd.agda simultaneous/ConcatRest.agda simultaneous/TableSwitch.agda simultaneous/TableJoin.agda simultaneous/LayerRest.agda simultaneous/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda
+AGDA_STAGES := srxjs/ConnCorr.agda srxjs/JoinGen.agda srxjs/JoinGenHang.agda srxjs/JoinGenJoin.agda srxjs/JoinSettle.agda srxjs/ConcatPair.agda srxjs/ConcatOrd.agda srxjs/ConcatRest.agda srxjs/TableSwitch.agda srxjs/TableJoin.agda srxjs/LayerRest.agda srxjs/TableHot.agda simultaneous/TableRel.agda simultaneous/Erasure.agda
 
 # A stage whose module is gone fails every target now, not the build once
 # it gets there.

@@ -22,7 +22,7 @@ open import denotation.EmissionSet using (EmissionSet; out; end; hot; InE; at-ou
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.Laws.Worlds using (Ok; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
-open import simultaneous.Layers using (module EachLayer)
+open import srxjs.Layers using (module EachLayer)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (module Joined; whole; reached)
 open import composite.Operators using (spread)

@@ -30,21 +30,22 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≼-refl; ≼-split; ≺-absurd; ≼-≺-≺)
-open import simultaneous.BatchList using (shed; taken; rank; rank-++; Good; Is; grouped-run; all-out; but-last; every; none; ascending)
-open import simultaneous.BatchRows using (ends-row)
+open import srxjs.BatchList using (shed; taken; rank; rank-++; Good; Is; grouped-run; all-out; but-last; every; none; ascending)
+open import srxjs.BatchRows using (ends-row)
 open import simultaneous.Heard using (Closing; c-over; c-done; module Hears; Hears)
-open import simultaneous.InstEmit using (value; begin; valuesOf)
+open import srxjs.InstEmit using (value; begin; valuesOf; IE)
 open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
-open import simultaneous.Layers using (run-after; run-row; run-has; run-past-end; before-last; snoc-view; snoc≢[])
+open import srxjs.Layers using (run-after; run-row; run-has; run-past-end; before-last; snoc-view; snoc≢[])
 open import library.Prefixes using (prefix-≡; closed-prefix)
 open import simultaneous.Ranks using (unrankᴱ; unrank; ranked→; instant-rank; rank-instant; Ranks)
 open import library.Readings using (closed)
-open import simultaneous.Relations using (Met; ranked; Rank; values; values-++; carried; stampedᴮ; grouped; Closes; Settles; Settled; Over; Left; Ends; lastValue)
-open import simultaneous.SObs using (module Elaborate)
-import simultaneous.Spec as Grouping
+open import library.Stamps using (Met; ranked; Rank; values; values-++; carried; Closes; Settles; Settled; Over; Left; Ends; lastValue)
+open import simultaneous.Relations using (stampedᴮ; grouped)
+open import srxjs.Operators using (module Operators)
+import srxjs.Spec as Grouping
 
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done)
+open Operators {C = Timeline} ending using (Read; emit; over; done)
 
 ------------------------------------------------------------------------
 -- Ranked rows

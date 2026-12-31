@@ -3,7 +3,7 @@
 -- THE ELABORATION RUNS WHAT THE PROGRAM MEANS (`meant`): row for row, for
 -- every program, its batches at any depth.  By the program, each operator
 -- reading alike rows alike (`denotation.Laws.Alike`), and at a batch by
--- the batcher's rows being the batch's (`simultaneous.Batched`), whose
+-- the batcher's rows being the batch's (`srxjs.Batched`), whose
 -- source answers whoever waits for an instant's end
 -- (`simultaneous.Answered`).
 module simultaneous.Meant where
@@ -40,13 +40,14 @@ open import denotation.Laws.Worlds using (Ok; InvD; GoodEnv; Hots; Lawful; ok-st
 open import denotation.Laws.Worlds.Leaves using (of-inv; empty-inv)
 open import simultaneous.Answered using (elab-at; Told; told-by; block-at; module Share) renaming (more to told-more)
 open import simultaneous.BatchMeant using (batch-agree)
-open import simultaneous.Begun using (At; widen)
-open import simultaneous.BegunOps using (IsBegin; Or; Src; src-at)
-open import simultaneous.InstEmit using (begin; valuesOf)
+open import srxjs.Begun using (At; widen)
+open import srxjs.BegunOps using (IsBegin; Or; Src; src-at)
+open import srxjs.InstEmit using (begin; valuesOf; IE)
 open import simultaneous.Meaning using (eachᴰ; mergedᴰ; pairᴰ; sharedᴰ; means; meaning)
-open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
+open import simultaneous.SObs using (Fixed; fixedˢ; timed; module Elaborate)
+open import srxjs.Operators using (ext)
 
-open Elaborate {C = Timeline} ending using (IE; both; beginsOf; mapIE; scanIE; passes; elab; elaborate; srcLane; outLane)
+open Elaborate {C = Timeline} ending using (both; beginsOf; mapIE; scanIE; passes; elab; elaborate; srcLane; outLane)
 
 open At
 open Told

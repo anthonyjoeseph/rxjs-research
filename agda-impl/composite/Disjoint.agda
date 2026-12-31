@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (InvAt; InvD; ⊕-injˡ; ⊑-≼; insid
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import simultaneous.Layers using (seen-at; run-past-end)
+open import srxjs.Layers using (seen-at; run-past-end)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (module Merged)

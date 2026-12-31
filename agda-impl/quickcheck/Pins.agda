@@ -26,10 +26,11 @@ open import denotation.Events using (Timeline; fixed; From∞; done; at; emit; c
 open import denotation.Position using (Pos; root)
 open import denotation.EmissionSet using (Ev)
 open import simultaneous.SObs using (module Elaborate)
+open import srxjs.InstEmit using (IE)
 open import simultaneous.Relations using (vals)
 open import quickcheck.Tabled using (Listed; rows; short; listT; sort; proper)
 
-open Elaborate {C = Timeline} ending using (IE; elaborate; batchˢ)
+open Elaborate {C = Timeline} ending using (elaborate; batchˢ)
 
 private
   over : ∀ {A t} → From∞ A t

@@ -30,7 +30,7 @@ open import quickcheck.Clock using (Clock; newClock; fire; fromTimeline)
 import Tree as T
 open import Tree using (ObsOf)
 open import denotation.Events using (Timeline; ending)
-open import simultaneous.InstEmit using (valuesOf)
+open import srxjs.InstEmit using (valuesOf)
 open import simultaneous.SObs using (SObs; timed; module Elaborate)
 open import quickcheck.Ty using (listᵗ; ⟦_⟧ᵀ)
 open import quickcheck.Code using (Code; Prog; Batched; toObs; timeline; authored)

@@ -23,7 +23,8 @@ open import denotation.Position using (Pos; tick)
 open import denotation.Events using (From∞; done; at; emit; close)
 open import denotation.EmissionSet using (Ev)
 open import simultaneous.SObs using (Unbatched; Fixed; fixedˢ)
-open import simultaneous.Relations using (events; Met; outs; values; Ends)
+open import library.Stamps using (Met; outs; values; Ends)
+open import simultaneous.Relations using (events)
 
 -- What a subscriber is told, each thing at its tick.
 heard : ∀ {A : Set} → List (Pos × Ev A) → List (ℕ × Ev A)

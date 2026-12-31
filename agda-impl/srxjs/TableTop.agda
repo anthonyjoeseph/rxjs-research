@@ -1,0 +1,54 @@
+{-# OPTIONS --safe --guardedness #-}
+
+-- THE PROGRAM'S OWN RECORD (`Top`): its tables and its elaboration's at
+-- every cut, corresponding, with what a closed program adds.
+module srxjs.TableTop where
+
+open import Data.List using ([])
+open import Data.List.Relation.Unary.All using ([])
+open import Data.Maybe using (Maybe)
+open import Data.Nat using (ℕ; _+_)
+open import Data.Product using (Σ; _×_)
+open import Data.Unit using (tt)
+open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Nullary using (¬_)
+
+open import Tree using (Obs)
+open import denotation.Position using (Pos; root)
+open import denotation.Events using (Timeline)
+open import denotation.EmissionSet using (_≺_)
+import quickcheck.Tabled as Tb
+open import library.HorizonCorr using (Own)
+open import library.HorizonTree using (bd)
+open import library.Readings using (instantOf)
+open import library.TableDen using (none; dbd)
+open import srxjs.Operators using (core)
+open import library.TableKit using (TR)
+open import srxjs.InstEmit using (IE)
+open import library.Horizon using (Tag)
+open import library.Listing using (listC)
+open import library.OkAt using (Every)
+open import srxjs.RelRecord using (Rel; module Rel)
+
+------------------------------------------------------------------------
+-- The tables of one closed program and its elaboration
+
+Plain : ∀ {A} → ℕ → Obs Timeline [] A → ℕ → Maybe (Tb.Listed A)
+Plain n o N = listC (3 + N) n o [] root
+
+At : ∀ {A} → ℕ → Obs Timeline [] (IE A) → ℕ → Maybe (Tb.Listed (IE A))
+At n e N = listC (3 + N) n e [] core
+
+-- THE RECORD: the program at the root, its elaboration where the batcher
+-- subscribes it, hearing nothing, no hot in
+-- scope; its boundaries the trees'; and each plain boundary's partner, no
+-- earlier than an own row's image where the boundary is no earlier than
+-- the row, is in the image's instant only where the boundary is in the
+-- row's.
+record Top {A} (n : ℕ) (o : Obs Timeline [] A) (e : Obs Timeline [] (IE A)) : Set₁ where
+  constructor topOf
+  field
+    rel     : Rel Every (Plain n o) (At n e) (bd n o (λ _ → []) (λ _ → tt) (dbd none) root) (bd n e (λ _ → []) (λ _ → tt) (dbd none) core) root core
+    deaf    : ∀ {N m} → ¬ Rel.Hd rel N m
+    partner : ∀ {N b g} → Rel.Bd rel N b g → Σ Pos λ b* → Σ Tag λ g* → Rel.Bd* rel N b* g*
+            × (∀ {k} → Own (TR (Plain n o N)) (Rel.Late rel N) k → (Rel.φ rel N k ≺ b* → k ≺ b) × (instantOf b* ≡ instantOf (Rel.φ rel N k) → instantOf b ≡ instantOf k))

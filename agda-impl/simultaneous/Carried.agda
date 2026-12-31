@@ -14,8 +14,9 @@ open import Function using (mk⇔; module Equivalence)
 open import denotation.EmissionSet using (EmissionSet; out; skip; end; pin)
 open import denotation.Laws.Alike using (_≐_; rows; to; ≐-sym)
 open import denotation.Read using (Run; []; _∷_)
-open import simultaneous.InstEmit using (InstEmit)
-open import simultaneous.Relations using (Rank; ranked; Before; Over; Settled; Closes; Settles; Batches; EndsWith)
+open import srxjs.InstEmit using (InstEmit)
+open import library.Stamps using (Rank; ranked; Before; Over; Settled; Closes; Settles)
+open import simultaneous.Relations using (Batches; EndsWith)
 
 run-alike : ∀ {A} {t t′ : EmissionSet A} → t ≐ t′ → ∀ {c rs} → Run t c rs → Run t′ c rs
 run-alike a [] = []

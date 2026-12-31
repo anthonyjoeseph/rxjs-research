@@ -30,7 +30,7 @@ open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join;
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import denotation.Read using (Visible)
 open import composite.Ticks using (tick-≺)
-open import simultaneous.Layers using (module EachLayer; inv-at)
+open import srxjs.Layers using (module EachLayer; inv-at)
 open import library.Readings using (instantOf)
 open import simultaneous.Relations using (events)
 open import simultaneous.SObs using (Unbatched; plain)
