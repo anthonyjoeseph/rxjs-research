@@ -9,8 +9,8 @@
 module simultaneous.Meant where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.Empty using (⊥)
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
@@ -18,35 +18,30 @@ open import Data.List.Relation.Unary.All using (_∷_; lookup) renaming ([] to [
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (_,_; proj₁; proj₂)
+open import Data.Product using (_,_; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (refl)
 
-open import Tree using (FlatOp; Obs; ObsOf; LaterOf; mergeᶠ; switchᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+open import Tree using (merge; FlatOp; Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
 open import denotation.Position using (Pos; ix; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; Proper; enter; approx; ⟦_⟧; _≺_; module Op)
 open import denotation.Laws using (inv-approx; good-cons; settle) renaming (from to within)
-open import denotation.Laws.Alike using (_≐_; rows; to; ≐-refl; ≐-sym; ≐-trans; ≐-cut; map-alike; scan-alike; take-alike;
-  defer-alike; hot-alike; conn-alike; lim-alike; flat-alike; Subscribed; subscribed)
+open import denotation.Laws.Alike using (_≐_; rows; ≐-refl; ≐-trans; map-alike; scan-alike; take-alike; defer-alike; hot-alike;
+  conn-alike; lim-alike; flat-alike; Subscribed; subscribed)
 open import denotation.Laws.Connect using (ok₀)
 open import denotation.Laws.Count using (agree-all; limit; ≈ᶜ-trans)
 open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
-open import denotation.Laws.Modulus using (LimD; ≺-trans; ≺-ext; trunc-to)
-open import denotation.Laws.Shows using (k-shows)
-open import denotation.Laws.ShowsEv using (sk-approx)
-open import denotation.Laws.Worlds using (Ok; InvD; GoodEnv; Hots; Lawful; Shows; ok-step; _∪ʰ_)
+open import denotation.Laws.Modulus using (LimD; ≺-trans; ≺-ext)
+open import denotation.Laws.Worlds using (Ok; InvD; GoodEnv; Hots; Lawful; ok-step; _∪ʰ_)
 open import denotation.Laws.Worlds.Leaves using (of-inv; empty-inv)
 open import simultaneous.Answered using (elab-at; Told; told-by; block-at; module Share) renaming (more to told-more)
-open import simultaneous.Batch using (Held; first; more; fresh; BatchT; marks; leaves; closes; ends; quiet)
 open import simultaneous.BatchMeant using (batch-agree)
-open import simultaneous.Batched using (batcherᴰ; module Rows)
 open import simultaneous.Begun using (Ans; At; widen)
 open import simultaneous.BegunOps using (IsBegin; Or; Src; src-at)
-open import simultaneous.Heeded using (fH)
 open import simultaneous.InstEmit using (begin; valuesOf)
 open import simultaneous.Meaning using (eachᴰ; mergedᴰ; pairᴰ; batchᴰ; sharedᴰ; means; meaning)
 open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
@@ -71,10 +66,11 @@ past-or : ∀ {C p z} → p ≺ z → Past C p → Past (Or C p) z
 past-or {p = p} {z} pz h {u} zu (inj₁ c) = h {u} (≺-trans {p} {z} {shutAt u} pz zu) c
 past-or {p = p} {z} pz h {u} zu (inj₂ l) = l (≺-trans {p} {z} {shutAt u} pz zu)
 
--- Two lanes merged alike.
-merged-alike : ∀ {X : Set} z (M M′ : Bool → Den X) → (∀ c {y} → Subscribed (mergeᶠ nothing) M (enter (Op.of both) z) c y → enter (M c) y ≐ enter (M′ c) y)
-             → enter (Op.flatMap (mergeᶠ nothing) M (Op.of both)) z ≐ enter (Op.flatMap (mergeᶠ nothing) M′ (Op.of both)) z
-merged-alike z M M′ a = flat-alike (mergeᶠ nothing) M M′ (Op.of both) (Op.of both) ≐-refl a
+-- Two runs merged.
+merge-agree : ∀ n {Δ} {X : Set} (s t : Obs Timeline Δ X) (ρ : DenEnv Δ) (d d′ : Den X) p
+            → (∀ q → enter (approx n s ρ) q ≐ enter d q) → (∀ q → enter (approx n t ρ) q ≐ enter d′ q) → enter (approx n (merge s t) ρ) p ≐ enter (mergedᴰ d d′) p
+merge-agree n s t ρ d d′ p a b = flat-alike (mergeᶠ nothing) (λ c → approx n (if c then s else t) ρ) (pairᴰ d d′) (Op.of both) (Op.of both) ≐-refl
+  λ { true {q} _ → a q ; false {q} _ → b q }
 
 -- A connect's, given its source's and its body's.
 connect-agree : ∀ n {Δ} {X Y : Set} (s : Obs Timeline Δ X) (b : Obs Timeline (X ∷ Δ) Y) (ρ : DenEnv Δ) (d : Den X) (F : Den X → Den Y) p
@@ -241,8 +237,7 @@ agree n (connect s b)     r ρ ρ′ g e {C} {p} ok k h =
     src : Src (Hots ρ) S (p ⊕ [ ix 1 ]) (Or C p) IsBegin (Proper (enter S (p ⊕ [ ix 1 ])))
     src = src-at {s = S} {F} Is IF ok (elab-at n s r ρ g (ok-step p ok) k)
 agree n (connected i)     r ρ ρ′ g e {p = p} ok k h =
-  merged-alike p (λ c → approx n (if c then of (begin ∷ []) else connected (r (∈-map⁺ IE i))) ρ) (pairᴰ (Op.of (begin ∷ [])) (lookup ρ′ (∈-map⁺ IE i)))
-    λ { true _ → ≐-refl ; false {z} _ → e (∈-map⁺ IE i) z }
+  merge-agree n (of (begin ∷ [])) (connected (r (∈-map⁺ IE i))) ρ (Op.of (begin ∷ [])) (lookup ρ′ (∈-map⁺ IE i)) p (λ _ → ≐-refl) (e (∈-map⁺ IE i))
 agree zero    (defer l)   r ρ ρ′ g e ok k h = ≐-refl
 agree (suc n) (defer l)   r ρ ρ′ g e {C} {p} ok k h = defer-alike (approx n (elab r (timed (LaterOf.force l))) ρ) (means n (LaterOf.force l) ρ′)
   (agree n (LaterOf.force l) r ρ ρ′ g e {C} (ok-step p ok) k (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h))

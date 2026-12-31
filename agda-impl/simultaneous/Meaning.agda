@@ -33,7 +33,7 @@ open import denotation.Laws.Modulus using (LimD)
 open import simultaneous.Batch using (BatchT)
 open import simultaneous.Batched using (batcherᴰ)
 open import simultaneous.InstEmit using (begin; value; valuesOf)
-open import simultaneous.SObs using (Fixed; fixedˢ; SObs; module Elaborate)
+open import simultaneous.SObs using (Fixed; fixedˢ; module Elaborate)
 
 open Elaborate {C = Timeline} ending using (IE; both; beginsOf; mapIE; scanIE; passes)
 

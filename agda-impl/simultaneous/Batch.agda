@@ -15,7 +15,7 @@
 -- what is shown, only what a reader waits through.
 module simultaneous.Batch where
 
-open import Data.List using (List; []; _∷_; _++_; [_])
+open import Data.List using (List; _∷_; _++_; [_])
 open import Data.Product using (Σ; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
 

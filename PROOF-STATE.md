@@ -22,7 +22,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ## Tier 2 — the simultaneous spec
 
-**The spec:** a batched run groups the run below it by instant: plain rxjs's run, or, with batches inside, the elaborated one.
+**The spec:** every program, batches at any depth, runs what it means; a batch groups by instant; with none inside, plain rxjs's run.
 
 ### Ledger
 
