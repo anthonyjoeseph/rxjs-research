@@ -14,10 +14,9 @@
 -- not decided, so answers are read classically.
 module simultaneous.Begun where
 
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Bool using (Bool; T)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; _<_)
 open import Data.Nat.Induction using (<-wellFounded)
@@ -28,22 +27,22 @@ open import Induction.WellFounded using (Acc; acc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
-open import denotation.Position using (Pos; ix; sub; last; shutAt; instant; _⊕_)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Few; Truncate; Den; hot; Proper; enter; _≺_; _≼_; MapT; Rejoin; map-out; map-end;
-  body; shown; ended; late; at-out; on-out; LaneOf; Superseded; module Op; module Scan; module TakeWhile; module Joining; module Bounded; module Switch; module Exhaust; module Connecting)
+open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
+open import denotation.Position using (Pos; ix; shutAt; instant; _⊕_)
+open import denotation.EmissionSet using (out; end; EmissionSet; Few; Truncate; Den; hot; enter; _≺_; _≼_; MapT; Rejoin; map-out;
+  map-end; body; shown; ended; late; at-out; LaneOf; Superseded; module Op; module Scan;
+  module TakeWhile; module Joining; module Bounded; module Exhaust)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-open import denotation.Laws.Connect using (lawful; ok₀)
 open import denotation.Laws.Fold using (fold)
 open import denotation.Laws.Nth using (module Nths)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-or-≻; ≺-absurd; reach-few)
-open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; _∪ʰ_; ok-in; ok-step; plain-ix; step; here; inW; real-snoc)
+open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-≼-≺; ≺-ext; ≼-or-≻; reach-few)
+open import denotation.Laws.Worlds using (Ok; InvAt; InvD; ok-in; plain-ix; step; inW; real-snoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Visible)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Asking using (Asked; asked; ahead; ask-down; ask-mid)
 open import simultaneous.Keeps using (Own; own-ix; own-last; own-sub; Keep)
-open import simultaneous.Spread using (few-of; few-down; reached; past-sub; under-≺)
+open import simultaneous.Spread using (few-of; few-down; reached; past-sub)
 open import simultaneous.TakeCut using (inst-⊕)
 
 ------------------------------------------------------------------------

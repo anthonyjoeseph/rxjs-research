@@ -10,7 +10,7 @@ module simultaneous.Answered where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -18,31 +18,32 @@ open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using ([]; _∷_; lookup)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Nat using (zero; suc)
+open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import Tree using (Obs; ObsOf; LaterOf; FlatOp; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; batch-simultaneous)
+open import Tree using (Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+  connected; defer; batch-simultaneous)
 open import denotation.Position using (Pos; ix; sub; last; shut; shutAt; instant; _∙_; _⊕_)
 open import denotation.Simultaneity using (reflⁱ)
-open import denotation.Events using (Timeline; fixed; ending; <ᵖ-part; <ᵖ-between)
-open import denotation.EmissionSet using (Ev; out; EmissionSet; Den; DenEnv; hot; coldAt; enter; approx; ⟦_⟧; _≺_; _≼_; at-out; module Op)
+open import denotation.Events using (Timeline; ending; <ᵖ-part; <ᵖ-between)
+open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; coldAt; enter; approx; _≺_; _≼_; at-out; module Op)
 open import denotation.Laws using (inv-approx; good-cons)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.FlatInv using (flatMap-inv)
-open import denotation.Laws.Modulus using (upto; ≺-trans; ≺→≼; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-refl; ≼-or-≻)
-open import denotation.Laws.Worlds using (Ok; W; step; here; plain-ix; ⊑-inside; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
+open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-or-≻)
+open import denotation.Laws.Worlds using (Ok; step; here; plain-ix; ⊑-inside; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; empty-inv)
-open import simultaneous.Asking using (ahead)
-open import simultaneous.Begun
-open import simultaneous.BegunOps
+open import simultaneous.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
+  module BoundAt; flat-at; Leads; each-at; found; leads)
+open import simultaneous.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; conn-at; before-source; batch-at; is-begin; begin-read)
 open import simultaneous.InstEmit using (begin; value; valuesOf)
-open import simultaneous.Keeps using (own-ix; empty-keep; spin-keep; cold-keep; map-keep)
+open import simultaneous.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
 open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
 
 
@@ -178,10 +179,13 @@ joined-at : ∀ {n Δ A} {ρ : DenEnv Δ} (g : GoodEnv ρ) (i : IE A ∈ Δ) {t 
 joined-at {n} {Δ} {A} {ρ} g i {t} {C} {p} e says ok = PR.pair-at (of-at (begin ∷ []))
     (subst (λ d → At d C⁺ IsBegin PR.s₂) (sym e) (hot-at (λ _ → says) inj₁ split))
   where
-    d : Bool → Den (IE A)
-    d c = approx n (if c then of (begin ∷ []) else connected i) ρ
+    lane : Bool → Obs Timeline Δ (IE A)
+    lane c = if c then of (begin ∷ []) else connected i
 
-    module PR = Pair ok d (λ c → inv-approx n (if c then of (begin ∷ []) else connected i) ρ g)
+    d : Bool → Den (IE A)
+    d c = approx n (lane c) ρ
+
+    module PR = Pair ok d (λ c → inv-approx n (lane c) ρ g)
 
     C⁺ : Pos → Set
     C⁺ u = C u ⊎ Found IsBegin u (enter (Op.of (begin ∷ [])) PR.s₁)
@@ -227,9 +231,12 @@ elab-at n (scan f z s)      r ρ g ok k = map-at {P = λ b → IsBegin (proj₂ 
 elab-at n (takeWhile i t s) r ρ g ok k = take-at (λ { is-begin → tt }) (elab-at n s r ρ g ok k)
 elab-at n (flatMap op f s)  r ρ g {C} {p} ok k = SH.share-at lanes body
   where
-    module SH = Share (λ h c → approx n (srcLane r (timed s) c) (h ∷ ρ)) (λ h′ h → approx n (flatMap (mergeᶠ nothing) (outLane r op (λ a → timed (f a))) (of both)) (h′ ∷ h ∷ ρ))
+    joins : Obs Timeline (IE _ ∷ ⊤ ∷ _) (IE _)
+    joins = flatMap (mergeᶠ nothing) (outLane r op (λ a → timed (f a))) (of both)
+
+    module SH = Share (λ h c → approx n (srcLane r (timed s) c) (h ∷ ρ)) (λ h′ h → approx n joins (h′ ∷ h ∷ ρ))
       (λ {t} L c → inv-approx n (srcLane r (timed s) c) (hot t ∷ ρ) (good-cons L g))
-      (λ {t} {t′} L L′ → inv-approx n (flatMap (mergeᶠ nothing) (outLane r op (λ a → timed (f a))) (of both)) (hot t′ ∷ hot t ∷ ρ) (good-cons L′ (good-cons L g)))
+      (λ {t} {t′} L L′ → inv-approx n joins (hot t′ ∷ hot t ∷ ρ) (good-cons L′ (good-cons L g)))
       {C} {IsBegin} {IsBegin} ok
 
     lanes : ∀ {t} → SH.Trigger t → ∀ c {q} → Ok (Hots ρ ∪ʰ t) q → At (approx n (srcLane r (timed s) c) (hot t ∷ ρ)) (Or C p) IsBegin q
@@ -237,7 +244,7 @@ elab-at n (flatMap op f s)  r ρ g {C} {p} ok k = SH.share-at lanes body
     lanes {t} src false ok′ = elab-at n s (λ i → there (r i)) (hot t ∷ ρ) (good-cons (Src.law src) g) ok′ (told-by (more inj₁ k .runs))
 
     body : ∀ {t t′} → SH.Trigger t → SH.Child t t′ → Ok ((Hots ρ ∪ʰ t) ∪ʰ t′) (SH.p₁ ⊕ [ ix 0 ])
-         → At (approx n (flatMap (mergeᶠ nothing) (outLane r op (λ a → timed (f a))) (of both)) (hot t′ ∷ hot t ∷ ρ)) (Or (Or C p) SH.p₁) IsBegin (SH.p₁ ⊕ [ ix 0 ])
+         → At (approx n joins (hot t′ ∷ hot t ∷ ρ)) (Or (Or C p) SH.p₁) IsBegin (SH.p₁ ⊕ [ ix 0 ])
     body {t} {t′} src src′ ok′ = Outer.outer-at src′ ok′ {M = λ c → approx n (outLane r op (λ a → timed (f a)) c) ρ″} (λ c → inv-approx n (outLane r op (λ a → timed (f a)) c) ρ″ g″)
         op {f = λ a → approx n (elab r″ (timed (f a))) ρ″} (λ a → inv-approx n (elab r″ (timed (f a))) ρ″ g″)
         (λ {_} {a} w ok″ → elab-at n (f a) r″ ρ″ g″ ok″ (told-by (more (λ c → w (inj₁ (inj₁ c))) k .runs))) refl refl

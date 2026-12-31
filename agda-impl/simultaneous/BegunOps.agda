@@ -9,14 +9,14 @@ module simultaneous.BegunOps where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.Bool.Properties using (T-≡)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Function using (Equivalence)
@@ -26,21 +26,25 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; mergeᶠ; switchᶠ; cold; of; map; connected)
 open import denotation.Position using (Pos; ix; sub; last; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
-open import denotation.EmissionSet using (Ev; out; end; EmissionSet; Few; Den; DenEnv; hot; Proper; Rejoin; shown; heard; ended; late; enter; approx; _≺_; _≼_;
-  at-out; on-out; at-skip; on-skip; at-end; Superseded; module Op; module Joining; module Connecting; module Bounded)
+open import denotation.EmissionSet using (out; EmissionSet; Few; Den; DenEnv; hot; Proper; Rejoin; shown; heard; ended; late; enter;
+  approx; _≺_; _≼_; at-out; on-out; at-skip; on-skip; at-end; Superseded; module Op;
+  module Joining; module Connecting; module Bounded)
 open import denotation.Laws using (inv-approx; good-cons)
 open import denotation.Laws.Connect using (lawful; ok₀)
-open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-ext; ≼-or-≻; ≺-absurd)
+open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-≼-≺; ≺-ext; ≼-or-≻; ≺-absurd)
 open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; Hots; GoodEnv; _∪ʰ_; ok-step; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; of-rows; of-in)
 open import denotation.Read using (Visible)
-open import simultaneous.Asking using (Asked; asked; ahead; passed-after)
-open import simultaneous.Begun
+open import simultaneous.Asking using (Asked; ahead; passed-after)
+open import simultaneous.Begun using (Found; Got; Ans; At; sooner; cut; later; before-down; vac-at; widen; map-at; scan-at;
+  take-at; hot-at; kid-ok; joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans;
+  at-p; found; leads)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
 open import simultaneous.Heeded using (up-lane; low-lane; by-shut)
 open import simultaneous.Keeps using (own-ix; own-last; own-sub; of-keep)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached; join-spread; join-at)
+open import simultaneous.Spread using (By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
+  join-spread)
 
 private module Elab = Elaborate {C = Timeline} ending
 open Elab using (IE; Read; emit; over; done; heed; going; told; Batching; bstep; batchˢ; both; beginsOf; begins)
@@ -165,11 +169,15 @@ before-source p zs = Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} zs [] ref
 ------------------------------------------------------------------------
 -- A batch
 
+-- What an emit is heeded by: its instant's end, asked for, then itself.
+heed-lane : ∀ {Γ A} → IE A → Bool → Obs Timeline Γ (Read A)
+heed-lane e b = if b then cold (ending over) else of (emit e ∷ [])
+
 few-heed : ∀ {A : Set} n {Δ} (ρ : DenEnv Δ) (e : IE A) s {w} → Few (Joining.JoinT _ (enter (Op.of both) s) _ _ (λ _ → ⊤) _ _) w
 few-heed n ρ e s = few-spread (join-spread d (enter (Op.of both) s) _ (λ _ _ → ⊥) shape in-shape) (few-list both s)
   where
     d : Bool → Den _
-    d b = approx n (if b then cold (ending over) else of (emit e ∷ [])) ρ
+    d b = approx n (heed-lane e b) ρ
 
     shape : Pos → List Pos
     shape s = (shutAt s ⊕ [ ix 0 ]) ∷ (shutAt s ⊕ [ ix 1 ]) ∷ (shutAt s ⊕ [ last ]) ∷ (s ⊕ [ ix 0 ]) ∷ (s ⊕ [ last ]) ∷ []
@@ -191,7 +199,7 @@ module _ {n : ℕ} {Δ : List Set} {ρ : DenEnv Δ} (g : GoodEnv ρ) where
   heed-at done     ok = of-at _
   heed-at {A} (emit e) {C} {p} ok = PR.pair-at (at-p λ {u} lt → ans λ { x v a k → k (excused (inj₂ (told-late lt x v a))) }) (of-at _)
     where
-      module PR = Pair ok (λ b → approx n (if b then cold (ending over) else of (emit e ∷ [])) ρ) (λ b → inv-approx n (if b then cold (ending over) else of (emit e ∷ [])) ρ g)
+      module PR = Pair ok (λ b → approx n (heed-lane e b) ρ) (λ b → inv-approx n (heed-lane e b) ρ g)
 
       passed : ∀ {u l} → Asked u (shutAt (up-lane p) ⊕ [ l ]) → u ≺ (low-lane p ⊕ [ ix 0 ]) → up-lane p ≺ shutAt u → Found IsEmit u (enter (Op.of (emit e ∷ [])) PR.s₂)
       passed {u} a h lt = found (at-out , of-reach PR.s₂ 0 (emit e ∷ []) {PR.s₂ ⊕ [ ix 0 ]} {out (emit e)}) is-emit h

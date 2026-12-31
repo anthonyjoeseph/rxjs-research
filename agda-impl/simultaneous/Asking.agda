@@ -7,21 +7,21 @@
 -- later (`shut-mono`).
 module simultaneous.Asking where
 
-open import Data.Bool using (T)
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (zero; suc)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
-open import denotation.Position using (Pos; Path; Cmp; lt; eq; gt; ix; sub; last; shut; shutAt; round; instant; isLt; lexi; cmpℕ; cmpInstant; cmpPath; cmpPos; _∙_; _⊕_)
+open import denotation.Position using (Pos; lt; eq; gt; ix; sub; last; shut; shutAt; round; instant; isLt; lexi; cmpℕ; cmpInstant;
+  cmpPos; _∙_; _⊕_)
 open import denotation.Events using (<ᵖ-apart; <ᵖ-part)
 open import denotation.Simultaneity using (reflⁱ; isLt-lt)
 open import denotation.EmissionSet using (_≺_; _≼_)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≼-or-≻; ≼-split)
+open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (⊕-assoc)
 open import simultaneous.Heeded using (up-lane; low-lane)
 open import simultaneous.Instants using (btw)
