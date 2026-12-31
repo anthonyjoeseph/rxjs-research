@@ -41,14 +41,13 @@ open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
-open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
+open import simultaneous.Relations using (core; Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.CutLimit using (listed)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Worlds using (module InvAt)
-open import simultaneous.Readings using (core)
 open import simultaneous.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import simultaneous.Project using (run-prefix)
 open import simultaneous.Attribution using (Live; Single; V; vrow)

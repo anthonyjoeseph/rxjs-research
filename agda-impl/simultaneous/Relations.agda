@@ -36,7 +36,7 @@ open import Function using (_⇔_)
 open import Data.List.Properties using (map-++)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong) renaming (trans to ≡-trans)
 
-open import denotation.Position using (Pos; Instant; root; frame)
+open import denotation.Position using (Pos; Instant; root; frame; ix; _∙_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Proper; Seen; _≺_; enter; ⟦_⟧)
 open import denotation.Read using (Meets; After)
@@ -44,14 +44,19 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import simultaneous.Readings using (core; instantOf; closed)
+open import simultaneous.Readings using (instantOf; closed)
 open import simultaneous.Instants using (_≺ⁱ_)
 
-open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchSimultaneous)
+open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchˢ)
+
+-- Where the batcher subscribes the program it batches: its connect's
+-- source.
+core : Pos
+core = frame ∙ (ix 1 ∷ [])
 
 -- The program the author's stands for: elaborated, batched on top.
 batchedObs : ∀ {A} → Unbatched [] A → E [] (IE (List A))
-batchedObs o = batchSimultaneous (elaborate (plain o))
+batchedObs o = batchˢ (elaborate (plain o))
 
 -- A program's emission set, its elaborated program's, and the batcher's on
 -- top: the first and last subscribed at the root, the elaborated one where

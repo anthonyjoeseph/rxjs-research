@@ -20,6 +20,7 @@ open import denotation.EmissionSet using (enter; approx)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
+open import simultaneous.Relations using (core)
 open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import simultaneous.Attribution using (Every; One; Reads)
 open import simultaneous.Attributed using (Attribution)
@@ -30,7 +31,6 @@ open import simultaneous.TableFair using (seated; mkClears; fair-ord; module BdF
 open import simultaneous.TableEnv using (Out; Heard; envR; module RestAt)
 open import simultaneous.HorizonCorr using (module Inter)
 open import simultaneous.RootErasure using (module Erased)
-open import simultaneous.Readings using (core)
 open import simultaneous.TableRel using (rel)
 open import simultaneous.TableTop using (Top; topOf)
 

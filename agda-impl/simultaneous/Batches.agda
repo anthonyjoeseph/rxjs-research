@@ -39,16 +39,11 @@ open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Heard using (Hears; module Hearing)
 open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Layers using (at; at-func; inv-at; pinby-vis; seen-at; vis-end-at; run-row; run-past-end; snoc-view; ends-last; prefix-end; scanRows; eachRows; laneRows; module ScanLayer; module EachLayer)
-open import simultaneous.Led using (few-of; By)
-open import simultaneous.LedCold using (IsBegin)
-open import simultaneous.LedTop using (led-top)
 open import simultaneous.Ranks using (unrankᴱ; unrank; carry-before; before-rank; rank-of; Ranks; ranks; ranks-x)
 open import simultaneous.Reaching using (reach-row; visible-unpinned)
-open import simultaneous.Readings using (core)
-open import simultaneous.Relations using (Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
-open import simultaneous.RootDeep using (ok-core)
+open import simultaneous.Relations using (core; Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
 open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
-open import simultaneous.Spread using (few-down)
+open import simultaneous.Spread using (few-of; few-down)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Unshut using (early-core)
 
@@ -326,11 +321,7 @@ module _ {A : Set} (o : Unbatched [] A) where
       ; ranks   = ranks-x o
       }
 
-    by-begin : ∀ {y} → By IsBegin (elaborated o) y → Σ Pos λ s → elaborated o s (out begin) × instant s ≡ instant y
-    by-begin (s , _ , x , refl , same , _) = s , x , same
-
-    module HR = Hearing (elaborate (plain o)) inv (early-core o)
-      (λ {y} x v lt → by-begin {y} (led-top (plain o) core ok-core x v lt)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
+    module HR = Hearing (elaborate (plain o)) inv (early-core o) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
 
   batches : Batches (batched o) (elaborated o)
   batches = Layered.batches-of (reads (elaborate (plain o))) HR.hears runs

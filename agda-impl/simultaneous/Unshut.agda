@@ -2,8 +2,7 @@
 
 -- NOTHING AN ELABORATED PROGRAM RUNS WAITS FOR ITS INSTANT'S END: only the
 -- batcher subscribes an `ending`, so where the batcher reads a program,
--- every row of it comes before the ends told in its instant, and in the
--- subscribe frame before the batcher's own second lane (`Early`).
+-- every row of it comes before the ends told in its instant (`Early`).
 module simultaneous.Unshut where
 
 open import Data.Bool using (true; false; T)
@@ -29,29 +28,27 @@ open import denotation.Laws.Modulus using (upto; ≼-refl)
 open import denotation.Read using (Visible)
 open import simultaneous.Approximants using (module Toward)
 open import simultaneous.Keeps using (Own; own-ix; own-last; own-sub; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
-open import simultaneous.Readings using (core)
-open import simultaneous.Relations using (elaborated)
+open import simultaneous.Relations using (core; elaborated)
 open import simultaneous.SObs using (Unbatched; plain; ext; fixedˢ; module Elaborate)
 open import simultaneous.RootDeep using (ok-core)
 
 open Elaborate {C = Timeline} ending using (IE; elab; elaborate)
 
--- Before every end told in its instant; in the frame, under the batcher's
--- first lane.
+-- Before every end told in its instant.
 Early : Pos → Set
-Early (frame ∙ (ix zero ∷ _))           = ⊤
-Early (frame ∙ _)                       = ⊥
-Early (cascade _ _ _ ∙ (shut _ _ ∷ _)) = ⊥
-Early (cascade _ _ _ ∙ _)               = ⊤
+Early (_ ∙ [])             = ⊤
+Early (_ ∙ (ix _ ∷ _))     = ⊤
+Early (_ ∙ (sub _ ∷ _))    = ⊤
+Early (_ ∙ (last ∷ _))     = ⊤
+Early (_ ∙ (shut _ _ ∷ _)) = ⊥
 
 early-down : ∀ {q l} → Own l → Early q → Early (q ⊕ [ l ])
-early-down {frame ∙ (ix zero ∷ _)}        _        _ = tt
-early-down {cascade _ _ _ ∙ []}           own-ix   _ = tt
-early-down {cascade _ _ _ ∙ []}           own-last _ = tt
-early-down {cascade _ _ _ ∙ []}           own-sub  _ = tt
-early-down {cascade _ _ _ ∙ (ix _ ∷ _)}   _        _ = tt
-early-down {cascade _ _ _ ∙ (sub _ ∷ _)}  _        _ = tt
-early-down {cascade _ _ _ ∙ (last ∷ _)}   _        _ = tt
+early-down {_ ∙ []}          own-ix   _ = tt
+early-down {_ ∙ []}          own-last _ = tt
+early-down {_ ∙ []}          own-sub  _ = tt
+early-down {_ ∙ (ix _ ∷ _)}  _        _ = tt
+early-down {_ ∙ (sub _ ∷ _)} _        _ = tt
+early-down {_ ∙ (last ∷ _)}  _        _ = tt
 
 early-timer : ∀ {t e l} → Own l → Early (fired t e ▸ l)
 early-timer _ = tt
@@ -61,18 +58,14 @@ private
   in-inst i p q lt rewrite reflⁱ i = lt
 
 -- What lies below an early position comes before an end told in its
--- instant, and in the frame before the second lane.
+-- instant.
 early-shut : ∀ {q} l zs {n p ys} → Own l → Early q → (q ⊕ (l ∷ zs)) ≺ (instant q ∙ (shut n p ∷ ys))
-early-shut {frame ∙ (ix zero ∷ _)}               l zs _ _        = tt
-early-shut {i@(cascade _ _ _) ∙ []}              l@(ix _)  zs {n} {p} {ys} own-ix _   = in-inst i (l ∷ zs) (shut n p ∷ ys) tt
-early-shut {i@(cascade _ _ _) ∙ []}              last      zs {n} {p} {ys} own-last _ = in-inst i (last ∷ zs) (shut n p ∷ ys) tt
-early-shut {i@(cascade _ _ _) ∙ []}              l@(sub _) zs {n} {p} {ys} own-sub _  = in-inst i (l ∷ zs) (shut n p ∷ ys) tt
-early-shut {i@(cascade _ _ _) ∙ (l′@(ix _) ∷ xs)} l zs {n} {p} {ys} _ _ = in-inst i (l′ ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
-early-shut {i@(cascade _ _ _) ∙ (l′@(sub _) ∷ xs)} l zs {n} {p} {ys} _ _ = in-inst i (l′ ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
-early-shut {i@(cascade _ _ _) ∙ (last ∷ xs)} l zs {n} {p} {ys} _ _ = in-inst i (last ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
-
-early-frame : ∀ {q} zs {n ys} → instant q ≡ frame → Early q → (q ⊕ zs) ≺ (frame ∙ (ix (suc n) ∷ ys))
-early-frame {frame ∙ (ix zero ∷ _)} zs refl _ = tt
+early-shut {i ∙ []}          l@(ix _)  zs {n} {p} {ys} own-ix _   = in-inst i (l ∷ zs) (shut n p ∷ ys) tt
+early-shut {i ∙ []}          last      zs {n} {p} {ys} own-last _ = in-inst i (last ∷ zs) (shut n p ∷ ys) tt
+early-shut {i ∙ []}          l@(sub _) zs {n} {p} {ys} own-sub _  = in-inst i (l ∷ zs) (shut n p ∷ ys) tt
+early-shut {i ∙ (l′@(ix _) ∷ xs)}  l zs {n} {p} {ys} _ _ = in-inst i (l′ ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
+early-shut {i ∙ (l′@(sub _) ∷ xs)} l zs {n} {p} {ys} _ _ = in-inst i (l′ ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
+early-shut {i ∙ (last ∷ xs)}       l zs {n} {p} {ys} _ _ = in-inst i (last ∷ xs ++ l ∷ zs) (shut n p ∷ ys) tt
 
 ------------------------------------------------------------------------
 -- By the elaboration
@@ -114,10 +107,7 @@ private
 
 -- Every approximant of an elaborated author's program keeps early.
 elab-early : ∀ n {Γ Δ A} (o : Unbatched Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → KEnv {Γ} ρ r → KT n ρ (elab r (plain o))
-elab-early n (cold (fixedˢ m)) r ρ k =
-  flatᵏ (λ _ → ofᵏ)
-    (scanᵏ (flatᵏ (λ { true → flatᵏ (λ { true → mapᵏ (kt (cold-keep D (λ {_} {t} {e} {l} _ _ → early-timer {t} {e} {l}) m)) ; false → ofᵏ }) ofᵏ
-                     ; false → ofᵏ }) ofᵏ))
+elab-early n (cold (fixedˢ m)) r ρ k = mapᵏ (kt (cold-keep D (λ {_} {t} {e} {l} _ _ → early-timer {t} {e} {l}) m))
 elab-early n empty             r ρ k = kt (empty-keep D)
 elab-early n (of xs)           r ρ k = ofᵏ
 elab-early n (map f s)         r ρ k = mapᵏ (elab-early n s r ρ k)
@@ -132,7 +122,7 @@ elab-early n (flatMap op f s)  r ρ k =
                                (flatᵏ (λ _ → ofᵏ) (varᵏ k₂)) }) ofᵏ
 elab-early n (connect s b)     r ρ k =
   connᵏ (elab-early n s r ρ k) λ {h} kh → elab-early n b (ext r) (h ∷ ρ) λ { (here refl) → kh ; (there j) → k j }
-elab-early n (connected i)     r ρ k = varᵏ (k i)
+elab-early n (connected i)     r ρ k = flatᵏ (λ { true → ofᵏ ; false → varᵏ (k i) }) ofᵏ
 elab-early zero    (defer l)   r ρ k = kt (spin-keep D)
 elab-early (suc n) (defer l)   r ρ k = kt (defer-keep D (elab-early n (LaterOf.force l) r ρ k .it))
 
