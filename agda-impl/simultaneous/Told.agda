@@ -62,6 +62,13 @@ module Tell {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt H 
   ... | inj₂ eq = eq
   ... | inj₁ lt = ⊥-elim (vis-end y tt x lt)
 
+  -- A value comes before the end.
+  val-end : ∀ {q v c} → X q (out v) → X c end → q ≺ c
+  val-end {q} {c = c} x y with ≼-split {q} {c} (vis-end x tt y)
+  ... | inj₁ h    = h
+  ... | inj₂ refl with InvAt.func I x y
+  ...   | ()
+
   -- Few rows at one shown, few at all under it.
   few-under : ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
   few-under {q} zs = few-beneath {X = X} (InvAt.flat I) {q} zs

@@ -317,12 +317,12 @@ module Reading {A : Set} (d : Den (IE A)) (p : Pos) {H₀ : Pos → Set} (I : In
   live : ∀ {q e k} → X q e → Visible e → k ≼ q → Running k
   live {q} {k = k} x v le {c} y lt = vis-end x v y (≺-trans {c} {dq c} {q} (c-dq c) (≺-≼-≺ {dq c} {k} {q} lt le))
 
-  -- Under a value there is no end, so before all told past one.
+  -- Under a row before the run's end no end is told.
+  live-past : ∀ {q e} zs → X q e → (∀ {c} → X c end → q ≺ c) → Running (q ⊕ zs)
+  live-past {q} zs x pr {c} y lt = ≺-irrefl {c} (≺-trans {c} {dq c} {c} (c-dq c) (≺-trans {dq c} {q ⊕ zs} {c} lt (under-≺ {X = X} (InvAt.flat I) {q} {c} zs x y (pr y))))
+
   live-under : ∀ {q v} zs → X q (out v) → Running (q ⊕ zs)
-  live-under {q} zs x {c} y lt with ≼-split {q} {c} (vis-end x tt y)
-  ... | inj₁ qc = ≺-irrefl {c} (≺-trans {c} {dq c} {c} (c-dq c) (≺-trans {dq c} {q ⊕ zs} {c} lt (under-≺ {X = X} (InvAt.flat I) {q} {c} zs x y qc)))
-  ... | inj₂ refl with InvAt.func I x y
-  ...   | ()
+  live-under zs x = live-past zs x (val-end x)
 
   read-in : ∀ {k r} → H k (out r) → T (going r) → Running k → Few X k → R k (out r)
   read-in x go n F = reached (TakeWhile.pass x go (running n)) (Sp.few r-sp F)
@@ -347,37 +347,43 @@ module Reading {A : Set} (d : Den (IE A)) (p : Pos) {H₀ : Pos → Set} (I : In
   end-read : ∀ {c} → X c end → R (dq c ⊕ [ last ]) end
   end-read x = reached (TakeWhile.stop (done-heard x) tt (running (alone x))) (Sp.few r-sp (end-few last x))
 
+  -- Where a row of the run has one read: where it is told, or, a value,
+  -- at its first effect.
+  data ReadAt (k : Pos) : Pos → Set where
+    as-told : ReadAt k (tq k)
+    as-val  : ReadAt k (tq k ⊕ [ ix 0 ])
+
+  readat-inst : ∀ {k y} → ReadAt k y → instant y ≡ instant k
+  readat-inst {k} as-told = inst-⊕ k [ sub g ]
+  readat-inst {k} as-val  = trans (inst-⊕ (tq k) [ ix 0 ]) (inst-⊕ k [ sub g ])
+
+  -- Every row of the run reached, before its end, has one read.
+  own-row : ∀ {k e} → X k e → Few X k → (∀ {c} → X c end → k ≺ c) → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × ReadAt k y
+  own-row {k} {e} x Fk pr = go e x
+    where
+      skipped : O (tq k) skip → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × ReadAt k y
+      skipped o = tq k , skip , reached (TakeWhile.step (reached (Joining.step o) (Sp.few h-sp Fₜ)) (running (live-past [ sub g ] x pr))) (Sp.few r-sp Fₜ) , as-told
+        where Fₜ = few-under [ sub g ] x Fk
+
+      go : ∀ e → X k e → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × ReadAt k y
+      go (out w) y = tq k ⊕ [ ix 0 ] , skip , reached (TakeWhile.step (reached (Joining.val (emit-in y)) (Sp.few h-sp Fᵧ)) (running live′)) (Sp.few r-sp Fᵧ) , as-val
+        where
+          under : (tq k ⊕ [ ix 0 ]) ≡ k ⊕ (sub g ∷ ix 0 ∷ [])
+          under = ⊕-assoc k [ sub g ] [ ix 0 ]
+          live′ : Running (tq k ⊕ [ ix 0 ])
+          live′ = subst Running (sym under) (live-past _ x pr)
+          Fᵧ : Few X (tq k ⊕ [ ix 0 ])
+          Fᵧ = subst (Few X) (sym under) (few-under _ x Fk)
+      go skip    y = skipped (skip-in (inj₁ y) Fk λ z → ≺→≼ {k} (pr z))
+      go (pin r) y = skipped (skip-in (inj₂ (r , y)) Fk λ z → ≺→≼ {k} (pr z))
+      go end     y = ⊥-elim (≺-irrefl {k} (pr y))
+
   -- Every row of the run before one shown has one read in its instant.
   own-read : ∀ {k e q e′} → X k e → X q e′ → Visible e′ → k ≺ q → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × instant y ≡ instant k
-  own-read {k} {e} {q} x xq v lt = go e x
+  own-read {k} {e} {q} x xq v lt = let (y , e″ , r , a) = own-row x (few-down {v = k} {q} (≺→≼ {k} {q} lt) F) pr in y , e″ , r , readat-inst a
     where
       F : Few X q
       F = subst (Few X) (⊕-identityʳ q) (few-vis [] xq v)
 
-      Fk : Few X k
-      Fk = few-down {v = k} {q} (≺→≼ {k} {q} lt) F
-
-      -- What lies under `k` lies before `q`.
-      low : ∀ zs → (k ⊕ zs) ≺ q
-      low zs = under-≺ {X = X} (InvAt.flat I) {k} {q} zs x xq lt
-
-      pr : ∀ {c} → X c end → k ≼ c
-      pr {c} y ck = vis-end xq v y (≺-trans {c} {k} {q} ck lt)
-
-      skipped : O (tq k) skip → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × instant y ≡ instant k
-      skipped o = tq k , skip , reached (TakeWhile.step (reached (Joining.step o) (Sp.few h-sp Fₜ)) (running (live xq v (≺→≼ {tq k} {q} (low _))))) (Sp.few r-sp Fₜ)
-                , inst-⊕ k [ sub g ]
-        where Fₜ = few-under [ sub g ] x Fk
-
-      go : ∀ e → X k e → Σ Pos λ y → Σ (Ev (Read A)) λ e″ → R y e″ × instant y ≡ instant k
-      go (out w) x = y , skip , reached (TakeWhile.step (reached (Joining.val (emit-in x)) (Sp.few h-sp Fᵧ)) (running (live xq v (≺→≼ {y} {q} low′)))) (Sp.few r-sp Fᵧ)
-                   , trans (inst-⊕ (tq k) [ ix 0 ]) (inst-⊕ k [ sub g ])
-        where
-          y = tq k ⊕ [ ix 0 ]
-          low′ : y ≺ q
-          low′ = subst (_≺ q) (sym (⊕-assoc k [ sub g ] [ ix 0 ])) (low _)
-          Fᵧ : Few X y
-          Fᵧ = few-down {v = y} {q} (≺→≼ {y} {q} low′) F
-      go skip    x = skipped (skip-in (inj₁ x) Fk pr)
-      go (pin r) x = skipped (skip-in (inj₂ (r , x)) Fk pr)
-      go end     x = ⊥-elim (vis-end xq v x lt)
+      pr : ∀ {c} → X c end → k ≺ c
+      pr {c} y = ≺-≼-≺ {k} {q} {c} lt (vis-end xq v y)
