@@ -46,7 +46,7 @@ open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) renaming (trans to ≡-trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst; sym) renaming (trans to ≡-trans)
 
 open import Tree using (batch-simultaneous)
 open import denotation.Position using (root)
@@ -54,7 +54,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; enter; ⟦_⟧)
 open import simultaneous.InstEmit using (InstEmit)
 open import simultaneous.SObs using (SObs; Unbatched; timed; module Elaborate)
-open import simultaneous.Relations using (events; elaborated; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
+open import simultaneous.Relations using (events; elaborated; batched; batchedObs; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batches using (batches; batcher-ends)
 open import simultaneous.Erasure using (erases)
@@ -108,8 +108,21 @@ grouping {b = b} {x} {e} bat era bend = sound , complete , ends-out , ends-in
     ... | rx , mx , ex , eq with proj₂ bend mx ex
     ...   | rs , mb , eb , eq′ = rs , mb , eb , ≡-trans eq eq′
 
+-- A batch on top of a program elaborates to the batcher over it: said of
+-- the programs, so their meanings are never unfolded to compare them.
+on-top : ∀ {A} (o : SObs [] A) → elaborate (timed (batch-simultaneous o)) ≡ batchedObs o
+on-top o = refl
+
+-- So the two run the same.
+same-run : ∀ {A} (o : SObs [] A) → run (batch-simultaneous o) ≡ batched o
+same-run o = cong (λ p → enter (⟦ p ⟧ []ᴬ) root) (on-top o)
+
+-- Carried between runs as variables, as `grouping` is.
+along : ∀ {A} {b b′ x} → b ≡ b′ → Batches {A} b′ x × EndsWith b′ x → Batches b x × EndsWith b x
+along refl held = held
+
 spec : Spec
 spec = record
-  { over-batched = λ o → batches o , batcher-ends o
+  { over-batched = λ o → along (same-run o) (batches o , batcher-ends o)
   ; over-plain   = λ o → grouping (batches o) (erases o) (batcher-ends o)
   }

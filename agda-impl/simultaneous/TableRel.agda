@@ -232,6 +232,8 @@ rel-coh n (takeWhile i q s) = take-coh n i q (plain s) (rel n s) (rel-coh n s)
 rel-coh n (flatMap op f s)  =
   flat-coh n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a)) (rel-coh n s)
 rel-coh n (connect s b)     = conn-coh n (plain s) (plain b) (rel n s) (rel n b) (rel-coh n s) (rel-coh n b)
-rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = joined-coh n i ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′
+-- Rebuilt from its parts, or the two readers' whole records are compared.
+rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same (φ≡ r) (nl→ r) (lt→ r) (put→ r)
+  where r = joined-coh n i ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
 rel-coh zero    (defer l)   = spin-coh (timedˡ l)
 rel-coh (suc n) (defer l)   = defer-coh n (timedˡ l) (rel n (LaterOf.force l)) (rel-coh n (LaterOf.force l))
