@@ -18,9 +18,9 @@ open import Relation.Nullary using (yes; no)
 
 open import library.Prefixes using (closed-prefix; prefix-trans)
 open import library.Stamps using (Met; ranked; stampedᴰ)
-open import sobs.proof.Relations using (events; batched; stampedᴮ; grouped)
+open import sobs.proof.Relations using (batched; stampedᴮ; grouped)
 import sobs.proof.Spec as Grouping
-open import sobs.implementation.SObs using (Unbatched)
+open import library.Programs using (events; Unbatched)
 open import sobs.proof.Statement using (module Spec; spec)
 
 open Grouping _≟_ using (batchFrom; batchSimultaneousᴰ)

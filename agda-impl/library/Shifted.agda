@@ -5,7 +5,7 @@
 -- same path below `b′`, a timer the same delay past the matched creator.
 -- Two matched positions compare as the two they match do, so a program
 -- is the same program at both.
-module composite.proof.common.Shifted where
+module library.Shifted where
 
 open import Data.Bool using (Bool; false; T; _∧_)
 open import Data.List using ([]; _∷_; _++_; length; drop)
@@ -26,14 +26,14 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import denotation.Position using (Instant; Path; Pos; _∙_; _≟ⁱ_; _⊕_; _▸_; cascade; cmpInstant; cmpPath; cmpPos; cmpℕ; fired; frame; gt; inside; insideᵗ; instant; isEq; isLt; ix; last; lexi; lt; path; shut; sub; tick)
 open import denotation.Simultaneity using (effect-tick; cascade-inj; reflˡ; reflⁱ)
 open import denotation.Laws.Worlds using (Plain; plain-ix; plain-last; ⊕-assoc; ⊕-identityʳ)
-open import composite.proof.common.Transfer using (Shift; Rows; fixedᴿ)
-open import composite.proof.common.Alike using (Alike; Alike∞; Handle; Handles; Rel; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
-open import composite.proof.alike.Alone using (alikeᴿ)
+open import library.Transfer using (Shift; Rows; fixedᴿ)
+open import library.Alike using (Alike; Alike∞; Handle; Handles; Rel; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
+open import library.Alone using (alikeᴿ)
 open import Tree using (Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline; From; fixed)
 open import denotation.EmissionSet using (enter; ⟦_⟧)
 open import denotation.Laws.Worlds using (Ok)
-open import sobs.implementation.SObs using (Unbatched; Fixed; fixedˢ; plain; timedˡ)
+open import library.Programs using (Unbatched; Fixed; fixedˢ; plain; timedˡ)
 
 module _ (b b′ : Pos) where
 

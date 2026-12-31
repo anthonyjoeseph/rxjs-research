@@ -32,7 +32,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 import Tree as T
 open import Tree using (ObsOf; LaterOf; renameLater)
 open import denotation.Events using (From; Frame; From∞; done; quiet; at; emit; close; Timeline; fixed)
-open import sobs.implementation.SObs using (Fixed; fixedˢ)
+open import library.Programs using (Fixed; fixedˢ)
 open import quickcheck.Ty using (Ty; boolᵗ; listᵗ; ⟦_⟧ᵀ; showᵀ)
 open import quickcheck.Tm using (Vals; Tm; ⟦_⟧ᵗ; position; showTm)
 

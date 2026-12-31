@@ -24,10 +24,9 @@ open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_)
 open import denotation.Laws.Modulus using (≺→≼)
 open import denotation.Read using (Run; []; _∷_; After)
-open import sobs.proof.common.Layers using (at-func; seen-at; run-has; run-row; run-after; run-tail; before-last; cursor-snoc)
+open import library.Layers using (at-func; seen-at; run-has; run-row; run-after; run-tail; before-last; cursor-snoc)
 open import library.Stamps using (Met; values)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
+open import library.Programs using (events; Unbatched; plain)
 open import composite.implementation.Operators using (Pane; item; shut; open′)
 
 -- Told so, `true` while a pane is open.

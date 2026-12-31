@@ -42,19 +42,18 @@ open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.proof.common.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; run-after; run-past-end; before-last;
+open import library.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; run-after; run-past-end; before-last;
   snoc-view; run-det; prefix-end)
-open import composite.proof.common.Ticks using (tick-≺)
+open import library.Ticks using (tick-≺)
 open import library.Stamps using (Met; outs; outs-++; Ends)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (val-end; reached; few-visible)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Merged using (val-end; reached; few-visible)
 open import composite.implementation.Operators using (concatMap)
 open import composite.proof.merge.Pair using (tick-≼)
-open import composite.proof.common.Reading using (at-root; closed; closed-at; read-off; Read; []; keep; drop; module Total; module Elsewhere)
-open import composite.proof.Runs using (timed)
-open import composite.proof.common.Shifted using (Moved; delayed; under; module Image)
-open import composite.proof.common.Transfer using (module Shift)
+open import library.Reading using (at-root; closed; closed-at; read-off; Read; []; keep; drop; module Total; module Elsewhere)
+open import library.Runs using (timed)
+open import library.Shifted using (Moved; delayed; under; module Image)
+open import library.Transfer using (module Shift)
 
 ------------------------------------------------------------------------
 -- Rising lists

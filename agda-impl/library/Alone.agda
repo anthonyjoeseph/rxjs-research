@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE FUNDAMENTAL THEOREM, OF WHOLE PROGRAMS: `composite.proof.common.Transfer`'s
+-- THE FUNDAMENTAL THEOREM, OF WHOLE PROGRAMS: `library.Transfer`'s
 -- lemmas put together along a tree, and the meaning reached from its
 -- approximants.
 --
@@ -8,7 +8,7 @@
 -- a tree one shorter.  A row of the meaning waits on finitely many rows,
 -- and so does the row answering it, on no more; an approximant past that
 -- many agrees with the meaning on both.
-module composite.proof.alike.Alone where
+module library.Alone where
 
 open import Data.Empty using (⊥)
 open import Data.List using ([]; _∷_; length)
@@ -29,8 +29,8 @@ open import denotation.Laws using (from)
 open import denotation.Laws.Worlds using (Ok; ⊑-refl)
 open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Count using (DCnt; AgC; dcnt-back)
-open import composite.proof.common.Alike using (Alike; Alike∞; Handle; Handles; Itself; Leaves; Rel; SameRows; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; itself; mapʳ; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
-open import composite.proof.common.Transfer using (DenR; EvR; Fwd; Rows; Shift; _⁻; back; connectᴿ; deferᴿ; emptyᴿ; end; flatMapᴿ; flip; forth; hotᴿ; mapʳᴿ; mapᴿ; ofᴿ; on; out; pin; reach-over; rows; scanᴿ; skip; takeWhileᴿ; turn; ⊥ᴿ)
+open import library.Alike using (Alike; Alike∞; Handle; Handles; Itself; Leaves; Rel; SameRows; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; itself; mapʳ; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
+open import library.Transfer using (DenR; EvR; Fwd; Rows; Shift; _⁻; back; connectᴿ; deferᴿ; emptyᴿ; end; flatMapᴿ; flip; forth; hotᴿ; mapʳᴿ; mapᴿ; ofᴿ; on; out; pin; reach-over; rows; scanᴿ; skip; takeWhileᴿ; turn; ⊥ᴿ)
 
 -- Handles related one by one.
 record EnvR (φ : Shift) {Γ Δ} (G : Handles Γ Δ) (ρ : DenEnv Γ) (ρ′ : DenEnv Δ) : Set₁ where

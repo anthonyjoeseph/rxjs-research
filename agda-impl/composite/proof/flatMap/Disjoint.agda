@@ -36,11 +36,10 @@ open import denotation.Laws.Worlds using (InvAt; InvD; ⊕-injˡ; ⊑-≼; insid
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.proof.common.Layers using (seen-at; run-past-end)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (module Merged)
-open import composite.proof.common.Reading using (at-root)
+open import library.Layers using (seen-at; run-past-end)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Merged using (module Merged)
+open import library.Reading using (at-root)
 
 ------------------------------------------------------------------------
 -- A source's values, one after another

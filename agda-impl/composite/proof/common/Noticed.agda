@@ -26,11 +26,11 @@ open import denotation.Laws.Modulus using (entered-few; ≺→≼; ≺-≼-≺; 
 open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (Ok; InvAt; ⊑-≼; ⊑-trans; ⊑-snoc⁺; world-after)
 open import denotation.Simultaneity using (effect-tick)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Behind using (module Then)
+open import library.Programs using (Unbatched; plain)
+open import library.Behind using (module Then)
 open import composite.implementation.Operators using (notices)
 open import composite.proof.merge.Pair using (tick-≼)
-open import composite.proof.common.Reading using (at-root; module Elsewhere)
+open import library.Reading using (at-root; module Elsewhere)
 
 few-map : ∀ {X Y : Set} {f : X → Y} {t : EmissionSet X} {q} → Few t q → Few (MapT f t) q
 few-map (ks , h) = ks , λ { (map-out x) → h x ; (map-skip x) → h x ; (map-pin x) → h x ; (map-end x) → h x }

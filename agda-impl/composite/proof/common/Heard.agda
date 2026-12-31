@@ -22,12 +22,12 @@ open import denotation.EmissionSet using (EmissionSet; out; end; hot; InE; at-ou
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.Laws.Worlds using (Ok; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
-open import sobs.proof.common.Layers using (module EachLayer)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (module Joined; whole; reached)
+open import library.Layers using (module EachLayer)
+open import library.Programs using (Unbatched; plain)
+open import library.Merged using (module Joined; whole; reached)
 open import composite.implementation.Operators using (spread)
-open import composite.proof.common.Shared using (module Shared; module Ear)
-open import composite.proof.common.Strewn using (Strewn; strewn-merge)
+open import library.Shared using (module Shared; module Ear)
+open import library.Strewn using (Strewn; strewn-merge)
 
 -- A list of one, or none.
 one-row : ∀ {A : Set} b {a : A} {s k e} → InE (ofᴱ s 0 (if b then a ∷ [] else [])) k e → k ≡ s ⊕ [ ix 0 ] ⊎ k ≡ s ⊕ [ last ]

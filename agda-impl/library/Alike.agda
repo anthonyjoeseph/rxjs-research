@@ -5,7 +5,7 @@
 -- `map` one side may have alone.  An operator that never inspects its
 -- values takes related sources to related programs, so it commutes with
 -- `map`: relate a value to its image.
-module composite.proof.common.Alike where
+module library.Alike where
 
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Tree using (Obs; Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; end)
-open import sobs.proof.common.Layers using (at)
+open import library.Layers using (at)
 
 Rel : Set → Set → Set₁
 Rel A B = A → B → Set
@@ -32,7 +32,7 @@ data Handle : ∀ {Γ Δ A B} → Handles Γ Δ → Rel A B → A ∈ Γ → B �
   there : ∀ {A B X Y Γ Δ} {R : Rel A B} {S : Rel X Y} {G : Handles Γ Δ} {i j} → Handle G R i j → Handle (S ∷ G) R (there i) (there j)
 
 -- WHAT RELATES TWO COLDS is a parameter: the fundamental theorem
--- (`composite.proof.alike.Alone`) asks one thing of them where values differ and
+-- (`library.Alone`) asks one thing of them where values differ and
 -- another where subscriptions do.
 Leaves : Set₂
 Leaves = ∀ {A B} → Rel A B → Timeline A → Timeline B → Set₁

@@ -3,7 +3,7 @@
 -- ROWS STREWN over the rows of one source: each at one of finitely many
 -- places, or a fixed step under a source row.  Merging rows so strewn
 -- leaves them strewn, one step deeper at most.
-module composite.proof.common.Strewn where
+module library.Strewn where
 
 open import Data.List using (List; _++_; [_])
 import Data.List as L

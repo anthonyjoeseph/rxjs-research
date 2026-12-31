@@ -36,16 +36,15 @@ open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Laws.Worlds.Leaves using (of-idx; of-reach)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Simultaneity using (effect-tick)
-open import sobs.proof.common.Layers using (inv-at; at-func; seen-at; after-≺; to≺; run-det; prefix-end; scanRows; laneRows; eachRows;
+open import library.Layers using (inv-at; at-func; seen-at; after-≺; to≺; run-det; prefix-end; scanRows; laneRows; eachRows;
   prefix-values)
 open import library.Readings using (instantOf)
 open import library.Prefixes using (prefix-refl; prefix-trans)
 open import library.Stamps using (Met; outs; values; Ends)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
+open import library.Programs using (events; Unbatched; plain)
 open import composite.proof.common.Layout using (Rows; Laid; onto; from; laid-∘; laid-id; laid-≈; scan-laid; scanRows-pre; mapRows; mapRows-pre; map-laid; spread-laid; eachRows-pre; takeRows; cutRows; takeRows-pre; takeWhile-laid; pre-map; begins)
 open import composite.implementation.Operators using (mergeMap; filter; machine; take; counting; changed; paired; distinctUntilChanged; pairwise)
-open import composite.proof.Runs using (heard; _⊑_; _≈_)
+open import library.Runs using (heard; _⊑_; _≈_)
 open import composite.proof.Shapes using (Pipeline; done; mapᵖ; filterᵖ; scanᵖ; takeWhileᵖ; piped; listed)
 
 ------------------------------------------------------------------------

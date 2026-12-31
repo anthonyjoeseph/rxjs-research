@@ -4,7 +4,7 @@
 -- order show runs matched row by row; rows of the one the other has no
 -- match for are passed over.  So a law between two programs is proven of
 -- their rows, all at once, and never by stepping either.
-module composite.proof.common.Reading where
+module library.Reading where
 
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_)
@@ -23,13 +23,12 @@ open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-split; entered-few)
 open import denotation.Laws.Worlds using (InvAt; Ok) renaming (_⊑_ to _⊑ᵖ_)
-open import sobs.proof.common.Layers using (after-≺; pinby-vis)
+open import library.Layers using (after-≺; pinby-vis)
 open import library.Stamps using (Met)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.Runs using (heard; _⊑_)
-open import composite.proof.common.Transfer using (forth; back; EvR; out; end; flip; _⁻)
-open import composite.proof.common.Shifted using (Moved; under; elsewhere)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Runs using (heard; _⊑_)
+open import library.Transfer using (forth; back; EvR; out; end; flip; _⁻)
+open import library.Shifted using (Moved; under; elsewhere)
 
 -- What a row causes at once is at its tick.
 ⊑-tick : ∀ {w x} → w ⊑ᵖ x → tick x ≡ tick w

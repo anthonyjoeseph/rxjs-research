@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- POSITIONS IN ORDER LIE IN TIME'S ORDER.
-module composite.proof.common.Ticks where
+module library.Ticks where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)

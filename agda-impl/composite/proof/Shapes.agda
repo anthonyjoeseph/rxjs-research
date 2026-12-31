@@ -22,8 +22,7 @@ open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (end; enter; ⟦_⟧)
 open import library.Readings using (instantOf)
 open import library.Stamps using (Met; values; Ends)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
+open import library.Programs using (events; Unbatched; plain)
 open import composite.implementation.Operators using (filter; Report; opened; closed; said)
 
 ------------------------------------------------------------------------

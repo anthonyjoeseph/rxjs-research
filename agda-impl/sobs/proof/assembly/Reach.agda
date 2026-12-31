@@ -22,7 +22,7 @@ open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Laws.Modulus using (entered-few; few-ind)
 open import denotation.Laws.Fold using (latest)
 open import library.Stamps using (Met)
-open import sobs.proof.common.Layers using (pinby-vis; run-++; cursor-snoc)
+open import library.Layers using (pinby-vis; run-++; cursor-snoc)
 
 module Reached {A : Set} {H : Pos → Set} (d : Den A) (p : Pos) (IS : InvAt H p (enter d p)) where
 

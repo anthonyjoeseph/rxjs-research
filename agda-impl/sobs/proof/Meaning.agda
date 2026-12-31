@@ -33,7 +33,7 @@ open import denotation.Laws.Modulus using (LimD)
 open import sobs.proof.batchSimultaneous.Batch using (BatchT)
 open import sobs.proof.batchSimultaneous.Batched using (batcherᴰ)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
-open import sobs.implementation.SObs using (Fixed; fixedˢ)
+open import library.Programs using (Fixed; fixedˢ)
 open import sobs.implementation.Operators using (module Operators)
 
 open Operators {C = Timeline} ending using (both; beginsOf; mapIE; scanIE; passes)

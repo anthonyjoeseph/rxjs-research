@@ -4,7 +4,7 @@
 -- author's program hangs its rows below where it is subscribed, and its
 -- timers fire later.  None of them waits for an instant's end, as only the
 -- batcher does.
-module composite.proof.common.Under where
+module library.Under where
 
 open import Data.List using ([]; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -22,7 +22,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc�
 open import denotation.Position using (Pos; tick; fired; _▸_; _⊕_)
 open import denotation.Simultaneity using (effect-tick)
 open import library.Keeps using (Own; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
-open import sobs.implementation.SObs using (Unbatched; plain; fixedˢ)
+open import library.Programs using (Unbatched; plain; fixedˢ)
 
 module _ (p₀ : Pos) where
   private

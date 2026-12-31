@@ -14,7 +14,7 @@
 -- EACH LEMMA IS PROVEN ONE WAY.  A correspondence and a relation flip,
 -- and a pair of related sets flips with them, so the way back is the way
 -- there of the flipped.
-module composite.proof.common.Transfer where
+module library.Transfer where
 
 open import Data.Bool using (Bool; T; not; true; false)
 open import Data.Empty using (⊥)

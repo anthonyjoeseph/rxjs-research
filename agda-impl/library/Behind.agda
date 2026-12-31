@@ -2,7 +2,7 @@
 
 -- `concat(s, t)`, SUBSCRIBED ANYWHERE: the first lane at once, the second
 -- where the first has completed.  A value of the whole is one of a lane's.
-module composite.proof.common.Behind where
+module library.Behind where
 
 open import Data.Bool using (Bool; T; true; false; if_then_else_)
 open import Data.Empty using (⊥-elim)
@@ -25,8 +25,8 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (entered-few; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; ⊑-≼; ⊑-snoc⁺; world-after; ok-in; ok-step)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (module Joined; val-end)
+open import library.Programs using (Unbatched; plain)
+open import library.Merged using (module Joined; val-end)
 
 -- Two values of one list stand in its order.
 in-list : ∀ p i j → (ix i <ˡ ix j) ≡ true → (p ⊕ [ ix i ]) ≺ (p ⊕ [ ix j ])

@@ -5,7 +5,7 @@
 -- hears every row of the source past where it joined, one step under it.
 -- So a body showing each of its source's rows once, under that row, is
 -- its source.
-module composite.proof.common.Shared where
+module library.Shared where
 
 open import Data.List using (List; []; _∷_; _++_; [_]; concatMap)
 import Data.List as L
@@ -30,15 +30,14 @@ open import denotation.Laws.Modulus using (≼-or-≻; ≼-split; ≺-≼-≺; �
 open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Worlds using (InvAt; Ok; Hots; GoodEnv; Lawful; _⊑_; ⊑-≼; ok-step; world-after)
 open import denotation.Read using (Visible)
-open import sobs.proof.common.Layers using (module EachLayer)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (reached)
-open import composite.proof.common.Reading using (closed-at; seen; at-root; carries; module Total; module Elsewhere; ⊑-tick)
-open import composite.proof.Runs using (_≈_)
-open import composite.proof.common.Shifted using (Moved; delayed; under)
-open import composite.proof.common.Strewn using (Strewn)
-open import composite.proof.common.Transfer using (module Shift)
+open import library.Layers using (module EachLayer)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Merged using (reached)
+open import library.Reading using (closed-at; seen; at-root; carries; module Total; module Elsewhere; ⊑-tick)
+open import library.Runs using (_≈_)
+open import library.Shifted using (Moved; delayed; under)
+open import library.Strewn using (Strewn)
+open import library.Transfer using (module Shift)
 
 ------------------------------------------------------------------------
 -- A reader joined at `p`

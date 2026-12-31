@@ -25,13 +25,12 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≺-trans; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≼-trans)
 open import denotation.Laws.Shows using (few-down; few-via)
 open import denotation.Read using (Visible)
-open import sobs.proof.common.Layers using (inv-at)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (module Merged; Quiet; whole; reached; val-end; few-visible)
+open import library.Layers using (inv-at)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Merged using (module Merged; Quiet; whole; reached; val-end; few-visible)
 open import composite.implementation.Operators using (mergeMap)
-open import composite.proof.common.Reading using (module Total; carries; at-root)
-open import composite.proof.Runs using (_≈_)
+open import library.Reading using (module Total; carries; at-root)
+open import library.Runs using (_≈_)
 
 -- One set of visible rows: one program.
 same-visible : ∀ {A} (s t : Unbatched [] A) → (∀ {q e} → events s q e → Visible e → events t q e) → (∀ {q e} → events t q e → Visible e → events s q e) → s ≈ t

@@ -9,7 +9,7 @@
 --
 -- A RUN IS A PREFIX OF WHAT IS SHOWN, so a law over every run speaks of a
 -- program that never completes, or hangs, as well as one that does.
-module composite.proof.Runs where
+module library.Runs where
 
 open import Data.List using (List; [])
 import Data.List as L
@@ -22,9 +22,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import denotation.Position using (Pos; tick)
 open import denotation.Events using (From∞; done; at; emit; close)
 open import denotation.EmissionSet using (Ev)
-open import sobs.implementation.SObs using (Unbatched; Fixed; fixedˢ)
+open import library.Programs using (Unbatched; Fixed; fixedˢ; events)
 open import library.Stamps using (Met; outs; values; Ends)
-open import sobs.proof.Relations using (events)
 
 -- What a subscriber is told, each thing at its tick.
 heard : ∀ {A : Set} → List (Pos × Ev A) → List (ℕ × Ev A)

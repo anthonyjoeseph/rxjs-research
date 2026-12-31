@@ -53,7 +53,7 @@ open import composite.proof.oneSource.Through using
   ( scan-linked; distinct-neighbours; pairwise-chains; filter-holds; take-bounds
   ; mergeMap-of; filter-filter; takeWhile-takeWhile; pipeline-of
   ; map-instants; scan-instants; filter-instants; end-stops )
-open import composite.proof.alike.Alone using (alike)
+open import library.Alone using (alike)
 open import composite.proof.flatMap.Flatten using (concatMap-sync; flatMap-of-left; flatMap-of-right)
 open import composite.proof.flatMap.Nested using (mergeMap-assoc)
 open import composite.proof.merge.Pair using (merge-comm)

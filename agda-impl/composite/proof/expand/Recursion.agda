@@ -21,14 +21,14 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import Tree using (of; map; Later; LaterOf; defer; empty)
-open import sobs.implementation.SObs using (Unbatched; Fixed)
+open import library.Programs using (Unbatched; Fixed)
 open import composite.proof.buffer.Buffers using (stepped)
 open import composite.proof.common.Deferred using (unfolds; live-defer)
 open import composite.proof.expand.Gathered using (Shows; gathered; concatMap-↭)
 open import composite.proof.common.Living using (live-of)
 open import composite.proof.common.Now using (Now; finishes-⊑; now-of; now-empty; now-map; now-merge; now-concat; now-machine; now-defer; now-both; now-then; now-≈)
 open import composite.implementation.Operators using (expand; expandEach; expandLane; expandˡ; expandOne; expandNext; expandOneˡ; level; notices; kept; machine)
-open import composite.proof.Runs using (_≈_; Live; Finishes)
+open import library.Runs using (_≈_; Live; Finishes)
 open import composite.proof.Shapes using (Rose; rose; kids; preorder; preorders; size; sizes; rowsOf; levelorder)
 
 module _ {A : Set} where

@@ -26,11 +26,10 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-irrefl)
 open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.proof.common.Layers using (at-func; seen-at; run-row; run-has; run-after; snoc-view)
+open import library.Layers using (at-func; seen-at; run-row; run-has; run-after; snoc-view)
 open import library.Stamps using (Met; outs)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.Runs using (timed)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Runs using (timed)
 
 outs-has : ∀ {A : Set} {rs : List (Pos × Ev A)} {k a} → (k , a) ∈ outs rs → (k , out a) ∈ rs
 outs-has {rs = (_ , out _) ∷ _} (here refl) = here refl

@@ -3,7 +3,7 @@
 -- THE TWO LANES OF `merge s t`, subscribed anywhere, over any lawful
 -- hots: a value of the merge is a value of one of them, and the merge is
 -- done where both are.
-module composite.proof.common.Sides where
+module library.Sides where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; [_])
@@ -18,8 +18,8 @@ open import denotation.EmissionSet using (Ev; out; end; at-out; on-out; at-end; 
 open import denotation.Laws.Modulus using (≺-≼-≺)
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Merged using (module Joined; val-end)
+open import library.Programs using (Unbatched; plain)
+open import library.Merged using (module Joined; val-end)
 
 module Sides {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : Unbatched Γ A) {p : Pos} (ok : Ok (Hots ρ) p) where
   q₀ q₁ e₀ p₀ p₁ : Pos

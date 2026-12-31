@@ -23,7 +23,8 @@ open import denotation.EmissionSet using (Ev; EmissionSet; enter; ⟦_⟧)
 open import library.Stamps using (ranked; Met; values; carried; stampedᴰ; Settles; Closes; Ends)
 open import sobs.implementation.Operators using (core)
 open import sobs.implementation.InstEmit using (valuesOf; IE)
-open import sobs.implementation.SObs using (Fixed; Unbatched; timed; plain; module Elaborate)
+open import library.Programs using (Fixed; timed)
+open import sobs.implementation.SObs using (module Elaborate)
 import sobs.proof.Spec as Grouping
 open import library.Readings using (closed)
 
@@ -38,9 +39,6 @@ batchedObs o = batchˢ (elaborate (timed o))
 -- A program's emission set, its elaborated program's, and the batcher's on
 -- top: the first and last subscribed at the root, the elaborated one where
 -- the batcher subscribes it.
-events : ∀ {A} → Unbatched [] A → EmissionSet A
-events o = enter (⟦ plain o ⟧ []) root
-
 elaborated : ∀ {B A} → ObsOf B Fixed [] A → EmissionSet (IE A)
 elaborated o = enter (⟦ elaborate (timed o) ⟧ []) core
 

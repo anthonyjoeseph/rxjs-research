@@ -4,7 +4,7 @@
 -- `scan`, or to an `each` (a merge of `of`s), meets, read back as what a
 -- subscriber to its source meets.  Generic in the source: nothing here
 -- knows the batcher.
-module sobs.proof.common.Layers where
+module library.Layers where
 
 open import Data.List using (List; []; _∷_; concatMap; _++_; [_])
 import Data.List as L
@@ -27,9 +27,9 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; trans; sym; subst)
 
-open import Tree using (Obs; scan; map; of; mergeᶠ)
+open import Tree using (Obs; scan; map; of; flatMap; mergeᶠ)
 open import denotation.Position using (Pos; Path; root; _<ᵖ_; ix; last; _⊕_)
-open import denotation.Events using (Timeline; ending; ofᴱ; <ᵖ-apart; <ᵖ-between; <ᵖ-part; ix-<)
+open import denotation.Events using (Timeline; ofᴱ; <ᵖ-apart; <ᵖ-between; <ᵖ-part; ix-<)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; skip; pin; _≺_; _≼_; enter; ⟦_⟧; module Scan; Den; module Op; InE; at-out; on-out; Seen; Reach; Dep; Ended; LaneOf; module Merge; MapT; map-out; map-end; map-skip; map-pin)
 open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws using (inv-⟦⟧)
@@ -39,10 +39,8 @@ open import denotation.Laws.Modulus using (≼-split; ≼-antisym; entered-reach
 open import denotation.Laws.Fold using (fold)
 open import adequacy.SubOne using (scan-reach; map-reach; lift-in)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.implementation.Operators using (module Operators)
 open import library.Stamps using (Met; values; values-++; Ends)
 
-open Operators {C = Timeline} ending using (each)
 
 -- A closed program's emission set, subscribed at the root.
 at : ∀ {A} → Obs Timeline [] A → EmissionSet A
@@ -642,7 +640,7 @@ module EachClosed {X Y : Set} (f : X → List Y) (s : Obs Timeline [] X) where
   open EachLayer f (⟦ s ⟧ []) root (inv-at s) using (E; S; Vis; vis; vis-anc; vend-src; seenS; found)
 
 each-in : ∀ {X Y} (f : X → List Y) (s : Obs Timeline [] X) {sc} → Met (at s) sc
-        → Σ _ λ rs → Met (at (each f s)) rs × values rs ≡ concatMap f (values sc) × (Ends sc → Ends rs)
+        → Σ _ λ rs → Met (at (flatMap (mergeᶠ nothing) (λ x → of (f x)) s)) rs × values rs ≡ concatMap f (values sc) × (Ends sc → Ends rs)
 each-in f s = EachLayer.each-in′ f (⟦ s ⟧ []) root (inv-at s)
 
 ------------------------------------------------------------------------

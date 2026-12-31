@@ -21,9 +21,9 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; �
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; ⊕-assoc; world-after)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Shows using (few-reach)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Behind using (module Then)
-open import composite.proof.common.Merged using (few-visible; reached)
+open import library.Programs using (Unbatched; plain)
+open import library.Behind using (module Then)
+open import library.Merged using (few-visible; reached)
 open import composite.implementation.Operators using (Report; opened; said; closed; announced; concatᵒ)
 
 module Told {Γ : List Set} {A B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (f : A → Unbatched Γ B) (a : A) {s : Pos} (ok : Ok (Hots ρ) s) where

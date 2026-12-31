@@ -5,7 +5,7 @@
 -- or lies one step above one, so up to a point where the merge has few
 -- rows the source and every lane do.  And where all of them have ended,
 -- so has the merge.
-module composite.proof.common.Merged where
+module library.Merged where
 
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; _++_; [_])
@@ -38,12 +38,11 @@ open import denotation.Laws.Worlds using (InvAt; Ok; Shows; Hots; GoodEnv; ok-st
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.proof.common.Layers using (at-func; seen-at; run-row; run-det; run-past-end)
+open import library.Layers using (at-func; seen-at; run-row; run-det; run-past-end)
 open import library.Stamps using (Met)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
-open import composite.proof.common.Reading using (at-root; module Elsewhere)
-open import composite.proof.common.Shifted using (Moved; module Image)
+open import library.Programs using (events; Unbatched; plain)
+open import library.Reading using (at-root; module Elsewhere)
+open import library.Shifted using (Moved; module Image)
 
 ------------------------------------------------------------------------
 -- What shows its hangs hides nothing below a point its rows reach

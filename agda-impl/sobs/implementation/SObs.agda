@@ -42,47 +42,16 @@ import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.Empty using (⊥)
 open import Data.Unit using (⊤)
 
-open import Tree using (Obs; ObsOf; Later; LaterOf; FlatOp; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+open import Tree using (ObsOf; Later; LaterOf; FlatOp; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import denotation.Events using (Timeline; From; fixed)
+open import library.Programs using (Fixed)
 open import sobs.implementation.InstEmit using (IE)
 open import sobs.implementation.Operators using (ext; module Operators)
 
--- An author's cold: a timeline fixed relative to its subscription.
-data Fixed (A : Set) : Set₁ where
-  fixedˢ : From A 0 → Fixed A
-
 SObs : List Set → Set → Set₁
 SObs = ObsOf ⊤ Fixed
-
--- A program batching nothing.
-Unbatched : List Set → Set → Set₁
-Unbatched = ObsOf ⊥ Fixed
-
--- The program's leaves read as timelines, its batches kept.
-mutual
-  timed : ∀ {B Γ A} → ObsOf B Fixed Γ A → ObsOf B Timeline Γ A
-  timed (cold (fixedˢ m))  = cold (fixed m)
-  timed empty              = empty
-  timed (of xs)            = of xs
-  timed (map f s)          = map f (timed s)
-  timed (scan f z s)       = scan f z (timed s)
-  timed (takeWhile i p s)  = takeWhile i p (timed s)
-  timed (flatMap op f s)   = flatMap op (λ a → timed (f a)) (timed s)
-  timed (connect s b)      = connect (timed s) (timed b)
-  timed (connected i)      = connected i
-  timed (defer l)          = defer (timedˡ l)
-  timed (batch-simultaneous {allowed = b} s) = batch-simultaneous {allowed = b} (timed s)
-
-  timedˡ : ∀ {B Γ A} → LaterOf B Fixed Γ A → LaterOf B Timeline Γ A
-  timedˡ l .LaterOf.force = timed (LaterOf.force l)
-
--- A program batching nothing, as plain rxjs runs it.
-plain : ∀ {Γ A} → Unbatched Γ A → Obs Timeline Γ A
-plain = timed
 
 -- `ending a` emits `a` as the instant it is subscribed in ends.
 module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where

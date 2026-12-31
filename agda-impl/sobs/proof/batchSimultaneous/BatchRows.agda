@@ -30,7 +30,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
 open import library.Stamps using (Ends)
 open import library.CutLimit using (listed)
-open import sobs.proof.common.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; scanRows; each-in; module ScanLayer;
+open import library.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; scanRows; each-in; module ScanLayer;
   module EachLayer)
 
 ------------------------------------------------------------------------

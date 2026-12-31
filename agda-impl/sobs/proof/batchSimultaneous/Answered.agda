@@ -45,7 +45,8 @@ open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin; widen-at; of-a
 open import library.Spread using (before-source)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
 open import library.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
-open import sobs.implementation.SObs using (Fixed; fixedˢ; timed; module Elaborate)
+open import library.Programs using (Fixed; fixedˢ; timed)
+open import sobs.implementation.SObs using (module Elaborate)
 open import sobs.implementation.Operators using (ext)
 
 open Elaborate {C = Timeline} ending using (both; beginsOf; begins; values; blockˢ; joined; elab; srcLane; outLane)

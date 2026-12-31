@@ -2,7 +2,7 @@
 
 -- AN EXHAUST'S LANES, ONE BY ONE: if each value run lies `Apart` from the
 -- lane before it, so do any two values run.
-module composite.proof.common.OneByOne where
+module library.OneByOne where
 
 open import Data.Empty using (⊥-elim)
 open import Data.Product using (proj₂)

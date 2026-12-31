@@ -35,15 +35,14 @@ open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Complete using (reach)
 open import adequacy.SubOne using (map-reach; take-reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import sobs.proof.common.Layers using (inv-at; at-func; seen-at; vis-end-at; run-past-end; run-row; run-det; after-≺; snoc-view;
+open import library.Layers using (inv-at; at-func; seen-at; vis-end-at; run-past-end; run-row; run-det; after-≺; snoc-view;
   scanRows; module ScanLayer; eachRows; module EachLayer; to≺; run-after; before-last; last-in;
   prefix-split)
 open import library.Prefixes using (prefix-refl; prefix-trans)
 open import library.Stamps using (Met)
-open import sobs.proof.Relations using (events)
-open import sobs.implementation.SObs using (Unbatched; plain)
+open import library.Programs using (events; Unbatched; plain)
 open import composite.implementation.Operators using (spread)
-open import composite.proof.Runs using (heard; _⊑_; _≈_)
+open import library.Runs using (heard; _⊑_; _≈_)
 
 ------------------------------------------------------------------------
 -- Layouts
