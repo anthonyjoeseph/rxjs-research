@@ -18,7 +18,7 @@ open import denotation.Laws.Modulus using (AgreeTo; ⟨_⟩; upto; ≺→≼; �
 open import denotation.Laws.ConnectNe using (proper-ag)
 open import denotation.Laws.Join using (module Join)
 open import denotation.Laws.Truth using (few-ag)
-open import simultaneous.Attribution using (Live; V; vrow)
+open import library.Attribution using (Live; V; vrow)
 open import simultaneous.Relations using (Rank; Before)
 
 open Values using (Nth)

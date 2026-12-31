@@ -27,7 +27,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (_≺_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import simultaneous.InstEmit using (value; begin)
-open import simultaneous.Readings using (closed; closed-snoc)
+open import library.Readings using (closed; closed-snoc)
 open import simultaneous.SObs using (module Elaborate)
 import simultaneous.Spec as Grouping
 

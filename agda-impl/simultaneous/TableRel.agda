@@ -35,12 +35,13 @@ open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (Unbatched; fixedˢ; plain; timedˡ; ext; module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (same-trans; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
+open import library.Listing using (UncutEnv)
+open import simultaneous.RelRecord using (same-trans; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import denotation.Up using (up)
-open import simultaneous.TablePos using (Ren; alike-l; alike-r)
-open import simultaneous.TableDen using (Maps; Aligned; Admits; admits-step; admits-wk)
-open import simultaneous.TableFair using (LinkedOn; linked-on)
+open import library.TablePos using (alike-l; alike-r)
+open import simultaneous.ElabTab using (Ren)
+open import library.TableDen using (Maps; Aligned; Admits; admits-step; admits-wk)
+open import library.TableFair using (LinkedOn; linked-on)
 open import simultaneous.TableEnv using (out-at; same-at; Out; EnvR; EnvEq; CohAt; maps; lw; lw*; Full; Coh)
 open import simultaneous.JoinedRead using (module JoinedRead; joined-coh)
 open import simultaneous.TableFormers using (map-rel; map-coh; scan-rel; scan-coh; take-rel; take-coh; defer-rel; defer-coh; cold-rel; cold-coh; of-rel; of-coh; empty-rel; empty-coh; spin-rel; spin-coh)
@@ -56,7 +57,7 @@ open import simultaneous.ConnCx using (ConnCx)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
 
-open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE)
+open Elaborate {C = Timeline} ending using (elab)
 
 ------------------------------------------------------------------------
 -- The connect

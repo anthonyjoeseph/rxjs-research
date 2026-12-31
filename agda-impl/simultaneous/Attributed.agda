@@ -20,7 +20,7 @@
 -- tail of rows in instants already carried, never a value or an end of
 -- its own.
 -- Whether a run has ended past a value is decided by listing its rows
--- (`simultaneous.Listing`): past it, finitely many.
+-- (`library.Listing`): past it, finitely many.
 module simultaneous.Attributed where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -46,16 +46,16 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; Emi
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≼-split; ≼-refl; ≼-trans; ≼-≺-≺; ≺→≼; ≺-irrefl; ≺-absurd; ≺-ext; ≺-trans)
 open import denotation.Laws.Nth using (module Nths)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺)
+open import library.Readings using (instantOf)
+open import library.Instants using (_≺ⁱ_; irrⁱ; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Before; Left; Exits; Over; Spent)
-open import simultaneous.Listing using (Listing)
+open import library.Listing using (Listing)
 open import denotation.Laws.Worlds using (Shows)
 open import denotation.Position using (_≟ᵖ_)
 open import Data.List.Relation.Unary.Any using (any?)
 open import Relation.Nullary.Decidable using (decidable-stable)
 open Equivalence using (to; from)
-open import simultaneous.Attribution using (Live; Single; V; vrow; Shown; Carried; Match; Every; One; Reads)
+open import library.Attribution using (Live; Single; V; vrow; Shown; Carried; Match; Every; One; Reads)
 
 open Values using (Nth; Next; first; next)
 

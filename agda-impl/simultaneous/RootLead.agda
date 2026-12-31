@@ -6,8 +6,8 @@
 -- subscribe frame aside.  A boundary at or before the row would have its
 -- partner between the two elaborated rows, so in their instant, and so
 -- lie in the leading row's; but a boundary's instant is begun before it
--- by a row (`simultaneous.TreeHeld.Backed.led`), or it is the instant's
--- root, which leads no row (`simultaneous.TreeOff.tree-off`).
+-- by a row (`library.TreeHeld.Backed.led`), or it is the instant's
+-- root, which leads no row (`library.TreeOff.tree-off`).
 --
 -- Only at the root: below it, a reader's boundaries include its hot's from
 -- before its subscription, which lie mid-instant before a lead the
@@ -28,15 +28,15 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; _≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-trans; ≼-or-≻; ≼-split; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (hold)
-open import simultaneous.Instants using (btw)
-open import simultaneous.Readings using (instantOf; rootOf)
+open import library.Horizon using (hold)
+open import library.Instants using (btw)
+open import library.Readings using (instantOf; rootOf)
 open import simultaneous.RootDeep using (ok-root; backed; root-hold; root-off)
 open import simultaneous.RootSame using (module Same)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Settled using (reaches)
-open import simultaneous.TableCorr using (module Rel)
-open import simultaneous.TreeHeld using (Backed)
+open import simultaneous.RelRecord using (module Rel)
+open import library.TreeHeld using (Backed)
 open import simultaneous.TableTop using (Top; module Top)
 
 open Elaborate {C = Timeline} ending using (IE)

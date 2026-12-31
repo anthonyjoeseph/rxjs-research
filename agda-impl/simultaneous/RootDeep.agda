@@ -2,7 +2,7 @@
 
 -- A DEEP CUT IS CLEAR OF WHAT HAS FEW ROWS BEFORE IT.  Each boundary of a
 -- closed program's cut has `3 + N` rows of the cut before it
--- (`simultaneous.TreeHeld.tree-backed`), so a boundary at or before a
+-- (`library.TreeHeld.tree-backed`), so a boundary at or before a
 -- position with fewer such rows before it is none's (`few-clear`).
 module simultaneous.RootDeep where
 
@@ -27,13 +27,13 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≼-or-≻; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (hold)
-open import simultaneous.HorizonTree using (Cut; bd)
+open import library.Horizon using (hold)
+open import library.HorizonTree using (Cut; bd)
 open import simultaneous.Relations using (core)
-open import simultaneous.TableDen using (Admits; none; dbd)
-open import simultaneous.TreeHeld using (Many; Backed; hold-≼; tree-backed)
-open import simultaneous.TreeOff using (tree-off)
-open import simultaneous.TreeBounded using (tree-bounded)
+open import library.TableDen using (Admits; none; dbd)
+open import library.TreeHeld using (Many; Backed; hold-≼; tree-backed)
+open import library.TreeOff using (tree-off)
+open import library.TreeBounded using (tree-bounded)
 
 -- No list holds more positions than it is long.
 crowd : ∀ {M : ℕ} {P : Pos → Set} (ks : List Pos) → length ks < M → Many M P → (∀ {y} → P y → y ∈ ks) → ⊥

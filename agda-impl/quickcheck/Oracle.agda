@@ -35,7 +35,8 @@ open import simultaneous.SObs using (SObs; timed; module Elaborate)
 open import quickcheck.Ty using (listᵗ; ⟦_⟧ᵀ)
 open import quickcheck.Code using (Code; Prog; Batched; toObs; timeline; authored)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; completed; silent; cut; traceML; depth; showTrace)
-open import quickcheck.Tabled using (listT; traceT)
+open import quickcheck.Tabled using (listT)
+open import quickcheck.Tabled.Json using (traceT)
 
 -- The emission set's listing, `u` bounding each `μ`'s unfolding and the
 -- approximant deep enough that no `defer` is cut; `cut` if it lists

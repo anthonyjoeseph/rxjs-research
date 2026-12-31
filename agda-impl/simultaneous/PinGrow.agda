@@ -20,11 +20,11 @@ open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; 
 open import denotation.Laws.Modulus using (≺-trans)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.Attribution using (Live; One; Shown)
+open import library.Attribution using (Live; One; Shown)
 open import simultaneous.LayerGrow using (PlacedRow)
-open import simultaneous.Readings using (instantOf)
+open import library.Readings using (instantOf)
 open import simultaneous.TableCorr using (Corr; Muted)
-open import simultaneous.TableKit using (M)
+open import simultaneous.Matched using (M)
 
 open Elaborate {C = Timeline} ending using (IE)
 

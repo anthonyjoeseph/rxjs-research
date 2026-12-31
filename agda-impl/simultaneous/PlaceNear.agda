@@ -22,13 +22,13 @@ open import denotation.EmissionSet using (Ev; end; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-split; ≼-or-≻; ≺→≼)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.Attribution using (Live)
-open import simultaneous.InsideInst using (sw-inst-in)
+open import library.Readings using (instantOf)
+open import library.Attribution using (Live)
+open import library.InsideInst using (sw-inst-in)
 open import simultaneous.CorrPlace using (endedP?; module PlaceBy)
 open import simultaneous.LayerGrow using (PlacedRow)
 open import simultaneous.TableCorr using (Corr)
-open import simultaneous.TableKit using (TR)
+open import library.TableKit using (TR)
 
 pin-inj : ∀ {X : Set} {a b : Pos} → _≡_ {A = Ev X} (pin a) (pin b) → a ≡ b
 pin-inj refl = refl

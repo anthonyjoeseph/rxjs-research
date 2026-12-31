@@ -37,17 +37,17 @@ open import simultaneous.Heeded using (module Reading)
 open import simultaneous.Waited using (module Waiting)
 open import simultaneous.Told using (module Tell)
 open import simultaneous.InstEmit using (value)
-open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
-open import simultaneous.Listing using (Listing)
+open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
+open import library.Listing using (Listing)
 open import simultaneous.Ranks using (carry-before; before-rank)
 open import simultaneous.Relations using (core; Rank; Before; Exits)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (under-≺; few-of; few-down; module Sp)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Spread using (under-≺; few-of; few-down; module Sp)
+open import library.Readings using (inst-⊕)
 open import simultaneous.Begun using (Ans)
 open import simultaneous.BegunOps using (IsBegin)
 
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; reads)
+open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done)
 
 -- What releases the values held.
 data Closing {A : Set} : Read A → Set where

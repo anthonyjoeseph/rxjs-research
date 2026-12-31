@@ -15,19 +15,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 
 open import Tree using (Obs; FlatOp)
 open import denotation.Position using (Pos; Label; ix; sub; last)
-open import denotation.Events using (Timeline; ending)
+open import denotation.Events using (Timeline)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableCorr using (Same; Rel)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.TablePos using (Ren; wk; _⊕ˡ_)
-open import simultaneous.TableDen using (Aligned; aligned-r*; Admits; DenOf; dbd)
-open import simultaneous.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
+open import library.Listing using (listC; UncutEnv)
+open import simultaneous.RelRecord using (Same; Rel)
+open import library.Horizon using (Tag)
+open import library.TablePos using (_⊕ˡ_)
+open import simultaneous.ElabTab using (Ren; wk)
+open import library.TableDen using (Aligned; aligned-r*; Admits; DenOf; dbd)
+open import library.TableFair using (EnvCut; LinkedOn; linked-on; BdFair; Fair; wcut; seat-of; lv-of) renaming (watch to watch-at)
 open import simultaneous.TableEnv using (Heard; RestAt; Out; EnvR; maps; lw; lw*; hot-coh; env-wk; env-wk-eq; EnvEq; Full; Coh)
-open import simultaneous.HorizonTree using (bd)
+open import library.HorizonTree using (bd)
 
-open Elaborate {C = Timeline} ending using (IE)
 
 open import simultaneous.TableFlat using (module Flat)
 open import simultaneous.TableJoin using (module Joiners)

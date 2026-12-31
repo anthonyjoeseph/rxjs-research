@@ -29,7 +29,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Relations using (Ends)
-open import simultaneous.CutLimit using (listed)
+open import library.CutLimit using (listed)
 open import simultaneous.Layers using (run-past-end; at; at-func; inv-at; seen-at; run-row; scanRows; each-in; module ScanLayer;
   module EachLayer)
 

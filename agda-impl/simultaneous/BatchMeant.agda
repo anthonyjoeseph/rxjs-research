@@ -36,8 +36,7 @@ open import simultaneous.Meaning using (batchᴰ)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Told using (body)
 
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; going; heed; Batching; bstep; both; beginsOf; mapIE; scanIE; passes;
-  batchˢ; reads; told; concatˢ; elab; elaborate; srcLane; outLane)
+open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; going; heed; Batching; bstep; both; batchˢ; reads; told; concatˢ; elab)
 
 ------------------------------------------------------------------------
 -- A batch reads only its run's rows

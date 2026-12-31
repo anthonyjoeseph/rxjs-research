@@ -41,9 +41,9 @@ open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Visible)
 open import adequacy.SubOne using (acc-at)
 open import simultaneous.Asking using (Asked; asked; ahead; ask-down; ask-mid)
-open import simultaneous.Keeps using (Own; own-ix; own-last; own-sub; Keep)
-open import simultaneous.Spread using (few-of; few-down; reached; past-sub)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Keeps using (Own; own-ix; own-last; own-sub; Keep)
+open import library.Spread using (few-of; few-down; reached; past-sub)
+open import library.Readings using (inst-⊕)
 
 ------------------------------------------------------------------------
 -- Answers
