@@ -40,10 +40,11 @@ open import simultaneous.Begun using (Found; Got; Ans; At; sooner; cut; later; b
   take-at; hot-at; kid-ok; joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans;
   at-p; found; leads)
 open import simultaneous.ConcatTwo using (module Two; starts₀)
-open import simultaneous.Heeded using (up-lane; low-lane; by-shut)
+open import simultaneous.Heeded using (by-shut)
+open import simultaneous.Place using (up-lane; low-lane)
 open import simultaneous.Keeps using (own-ix; own-last; own-sub; of-keep)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
+open import simultaneous.Spread using (before-source; By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
   join-spread)
 
 private module Elab = Elaborate {C = Timeline} ending
@@ -135,36 +136,34 @@ record Src {A : Set} (H : Pos → Set) (s : Den A) (r : Pos) (C : Pos → Set) (
     few     : ∀ {k e} → t k e → Visible e → Few t k
     says    : ∀ {u} → Ans C P u t
 
+-- A connect's source, as its body reads it.
+src-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
+       → ∀ {C} {Pₛ : A → Set} → At s C Pₛ (p ⊕ [ ix 1 ]) → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ (Proper (enter s (p ⊕ [ ix 1 ])))
+src-at {p = p} {s} {F} Is IF ok {C} {Pₛ} g = record
+  { law    = lawful {s = s} {F} Is IF p ok
+  ; of-s   = proj₁
+  ; past-r = λ x → past-sub Iσ (proj₁ x)
+  ; few    = λ x v → let (ks , h) = few-of s r₀ (proj₁ x) v in ks , λ y → h (proj₁ y)
+  ; says   = λ {w} → ans λ {y} x v a k → by (≼-or-≻ (shutAt w) p) {y} x v a k }
+  where
+    r₀ = p ⊕ [ ix 1 ]
+    Iσ = Is r₀ (ok-step p ok)
+
+    by : ∀ {w} → (shutAt w ≼ p) ⊎ (p ≺ shutAt w) → ∀ {y e} → Proper (enter s r₀) y e → Visible e → Asked w y → ¬ ¬ Got (Or C p) Pₛ w (Proper (enter s r₀))
+    by     (inj₁ h) x v a k = k (excused (inj₂ h))
+    by {w} (inj₂ l) {y} x v a k = g .reads (ahead {p} {w} [] own-ix l) .answers (proj₁ x) v a λ
+      { (excused c) → k (excused (inj₁ c))
+      ; (answer r)  → k (answer (found (r .row , λ {c} e → ≺→≼ {r .at} {c} (≺-≼-≺ {r .at} {y} {c} (sooner r a) (proj₂ x e))) (r .is) (r .from) (r .to))) }
+
 conn-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
         → ∀ {C} {Pₛ : A → Set} {P : B → Set} → At s C Pₛ (p ⊕ [ ix 1 ])
         → (∀ {t} → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ t → Ok (H ∪ʰ t) (p ⊕ [ ix 0 ]) → At (F (hot t)) (Or C p) P (p ⊕ [ ix 0 ]))
         → At (Op.connect s F) C P p
 conn-at {p = p} {s} {F} Is IF ok {C} {Pₛ} {P} g body .reads {u} lt = cut λ
-  { (Connecting.body x , _) v a k → body src (ok₀ {s = s} {F} Is IF p ok) .reads (ahead {p} {u} [] own-ix lt) .answers x v a λ
+  { (Connecting.body x , _) v a k → body (src-at {s = s} {F} Is IF ok g) (ok₀ {s = s} {F} Is IF p ok) .reads (ahead {p} {u} [] own-ix lt) .answers x v a λ
     { (excused (inj₁ c)) → k (excused c)
     ; (excused (inj₂ h)) → h lt
     ; (answer r)         → k (answer (found (Connecting.body (r .row)) (r .is) (r .from) (r .to))) } }
-  where
-    r₀ = p ⊕ [ ix 1 ]
-    Iσ = Is r₀ (ok-step p ok)
-
-    src : Src _ s r₀ (Or C p) Pₛ (Proper (enter s r₀))
-    src = record
-      { law    = lawful {s = s} {F} Is IF p ok
-      ; of-s   = proj₁
-      ; past-r = λ x → past-sub Iσ (proj₁ x)
-      ; few    = λ x v → let (ks , h) = few-of s r₀ (proj₁ x) v in ks , λ y → h (proj₁ y)
-      ; says   = λ {w} → ans λ {y} x v a k → by (≼-or-≻ (shutAt w) p) {y} x v a k }
-      where
-        by : ∀ {w} → (shutAt w ≼ p) ⊎ (p ≺ shutAt w) → ∀ {y e} → Proper (enter s r₀) y e → Visible e → Asked w y → ¬ ¬ Got (Or C p) Pₛ w (Proper (enter s r₀))
-        by     (inj₁ h) x v a k = k (excused (inj₂ h))
-        by {w} (inj₂ l) {y} x v a k = g .reads (ahead {p} {w} [] own-ix l) .answers (proj₁ x) v a λ
-          { (excused c) → k (excused (inj₁ c))
-          ; (answer r)  → k (answer (found (r .row , λ {c} e → ≺→≼ {r .at} {c} (≺-≼-≺ {r .at} {y} {c} (sooner r a) (proj₂ x e))) (r .is) (r .from) (r .to))) }
-
--- What a connect's body subscribes in place precedes its source's rows.
-before-source : ∀ p zs → (p ⊕ (ix 0 ∷ zs)) ≺ (p ⊕ [ ix 1 ])
-before-source p zs = Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} zs [] refl)
 
 ------------------------------------------------------------------------
 -- A batch
@@ -174,7 +173,7 @@ heed-lane : ∀ {Γ A} → IE A → Bool → Obs Timeline Γ (Read A)
 heed-lane e b = if b then cold (ending over) else of (emit e ∷ [])
 
 few-heed : ∀ {A : Set} n {Δ} (ρ : DenEnv Δ) (e : IE A) s {w} → Few (Joining.JoinT _ (enter (Op.of both) s) _ _ (λ _ → ⊤) _ _) w
-few-heed n ρ e s = few-spread (join-spread d (enter (Op.of both) s) _ (λ _ _ → ⊥) shape in-shape) (few-list both s)
+few-heed n ρ e s = few-spread (join-spread d (enter (Op.of both) s) _ (λ _ _ → ⊥) shape (λ {_} {b} _ → in-shape b)) (few-list both s)
   where
     d : Bool → Den _
     d b = approx n (heed-lane e b) ρ
@@ -311,7 +310,7 @@ module _ {A B : Set} {n : ℕ} {Δ : List Set} (ρ : DenEnv Δ) {t : EmissionSet
   begin-read : ∀ {u p} → (r : Found IsBegin u t) → Few t (r .at) → p ≺ r .at → Found IsBegin u (enter (approx n (begins {A = A} {B}) (hot t ∷ ρ)) p)
   begin-read {u} {p} r@(found {k} {begin} x is-begin _ l) F pk =
     later r (reached (Joining.lane (reached (shown x tt pk) (few-down (≺→≼ {q} {k′} (≺-trans {q} {s} {k′} (≺-ext q []) (≺-ext s []))) Fk′)) tt ((at-out , of-reach s 0 (begin ∷ []) {k′} {out begin}) , ≺-ext s []) (λ ()) tt)
-              (few-spread (join-spread (λ e → Op.of (beginsOf {A} {B} e)) (enter (hot t) p) _ (λ _ _ → ⊥) shape in-shape) {k′} (proj₁ Fk′ , λ y → proj₂ Fk′ (proj₁ y))))
+              (few-spread (join-spread (λ e → Op.of (beginsOf {A} {B} e)) (enter (hot t) p) _ (λ _ _ → ⊥) shape (λ {_} {e} _ → in-shape e)) {k′} (proj₁ Fk′ , λ y → proj₂ Fk′ (proj₁ y))))
       is-begin (≺-trans {k} {q} {k′} (≺-ext k []) (≺-trans {q} {s} {k′} (≺-ext q []) (≺-ext s []))) (ahead {s} {u} [] own-ix (ahead {q} {u} [] own-ix (ahead {k} {u} [] own-sub l)))
     where
       q  = k ⊕ [ sub p ]

@@ -2,7 +2,8 @@
 
 -- WHAT THE BATCHER IS TOLD, row for row over the run it batches, `X`:
 -- each emit under its own row, and `done` past the run's end.  Few rows of
--- it lie where few of `X` do, and all in `X`'s instants or the frame.
+-- it lie where few of `X` do, and all in `X`'s instants or the one the
+-- batcher subscribes in.
 module simultaneous.Told where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -15,40 +16,46 @@ open import Data.Nat using (s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
+open import Data.Bool.Properties using (T-≡)
+open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (Obs; of; map; connected)
-open import denotation.Position using (Pos; frame; root; instant; ix; last; sub; _∙_; _⊕_)
-open import denotation.Events using (Timeline; ending)
+open import denotation.Position using (Pos; instant; ix; last; sub; _⊕_)
+open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; Ev; out; skip; end; pin; hot; Bare; Proper; Few; Truncate; Rejoin; shown; heard; ended; late;
   MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; at-end; enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Bounded; module Connect)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≼-split; ≺-≼-≺; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc)
+open import denotation.Laws.Worlds using (InvAt; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
 open import simultaneous.ConcatTwo using (module Two)
 open import simultaneous.DenRows using (bounded-out; conn-out; module Cat)
 open import simultaneous.Layers using (pinby-vis)
-open import simultaneous.Relations using (core)
+open import simultaneous.Place using (module Place)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; by-trans; past-sub; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
+open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.Spread using (before-source; By; by-ext; by-trans; past-sub; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; concatˢ)
 
 both : List Bool
 both = true ∷ false ∷ []
 
-module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core)) where
-  d : Den (IE A)
-  d = ⟦ e₀ ⟧ []ᴬ
+-- What the batcher's connect reads: the run's emits, then `done`.
+body : ∀ {A : Set} → Obs Timeline (IE A ∷ []) (Read A)
+body = concatˢ (map emit (connected (here refl))) (of (done ∷ []))
+
+module Tell {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt H (p ⊕ [ ix 1 ]) (enter d (p ⊕ [ ix 1 ]))) where
+  open Place p public
 
   X : EmissionSet (IE A)
-  X = enter d core
+  X = enter d src
 
   ----------------------------------------------------------------------
   -- The run batched
 
-  past : ∀ {q e} → X q e → core ≺ q
+  past : ∀ {q e} → X q e → src ≺ q
   past = past-sub I
 
   vis-end : ∀ {q e c} → X q e → Visible e → X c end → q ≼ c
@@ -59,34 +66,28 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   ... | inj₂ eq = eq
   ... | inj₁ lt = ⊥-elim (vis-end y tt x lt)
 
+  -- A value comes before the end.
+  val-end : ∀ {q v c} → X q (out v) → X c end → q ≺ c
+  val-end {q} {c = c} x y with ≼-split {q} {c} (vis-end x tt y)
+  ... | inj₁ h    = h
+  ... | inj₂ refl with InvAt.func I x y
+  ...   | ()
+
   -- Few rows at one shown, few at all under it.
   few-under : ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
   few-under {q} zs = few-beneath {X = X} (InvAt.flat I) {q} zs
 
   few-vis : ∀ {q e} zs → X q e → Visible e → Few X (q ⊕ zs)
-  few-vis zs x v = few-under zs x (few-of d core x v)
+  few-vis zs x v = few-under zs x (few-of d src x v)
 
   ----------------------------------------------------------------------
   -- The run, handed on
 
-  p₁ b g q₁ : Pos
-  p₁ = root
-  b  = frame ∙ (ix 0 ∷ [])
-  g  = frame ∙ (ix 0 ∷ ix 0 ∷ ix 1 ∷ [])
-  q₁ = b ⊕ [ ix 1 ]
-
-  -- Where a row of the run is told; where `done` is, and where the body
-  -- has ended by.
-  tq dp de : Pos → Pos
-  tq q = q ⊕ [ sub g ]
-  dp c = (tq c ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-  de c = (tq c ⊕ [ ix 1 ]) ⊕ [ last ]
-
   past-g : ∀ {q e} → X q e → g ≺ q
-  past-g {q} x = ≺-trans {g} {core} {q} tt (past x)
+  past-g {q} x = ≺-trans {g} {src} {q} (subst (_≺ src) (sym (trans (⊕-assoc b [ ix 0 ] [ ix 1 ]) (⊕-assoc p [ ix 0 ] (ix 0 ∷ ix 1 ∷ [])))) (before-source p (ix 0 ∷ ix 1 ∷ []))) (past x)
 
   past-b : ∀ {q e} → X q e → q₁ ≺ tq q
-  past-b {q} x = ≺-trans {q₁} {q} {tq q} (≺-trans {q₁} {core} {q} tt (past x)) (≺-ext q [])
+  past-b {q} x = ≺-trans {q₁} {q} {tq q} (≺-trans {q₁} {src} {q} (subst (_≺ src) (sym (⊕-assoc p [ ix 0 ] [ ix 1 ])) (before-source p [ ix 1 ])) (past x)) (≺-ext q [])
 
   h₀ : Den (IE A)
   h₀ = hot (Proper X)
@@ -126,9 +127,6 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
 
   ----------------------------------------------------------------------
   -- The connect's body: the run's emits, then `done`
-
-  body : Obs Timeline (IE A ∷ []) (Read A)
-  body = concatˢ (map emit (connected (here refl))) (of (done ∷ []))
 
   sC : Bool → Obs Timeline (IE A ∷ []) (Read A)
   sC c = if c then map emit (connected (here refl)) else of (done ∷ [])
@@ -208,7 +206,7 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
     where
       go : BC.Done y → Σ Pos λ c → X c end × de c ≼ y
       go ((z , oz , le) , lanes) with of-end b 0 both (proj₁ oz)
-      ... | refl with lanes Tw.ob₁ (1 , false , Tw.nth₁) (≺-≼-≺ {q₁} {b ⊕ [ last ]} {y} tt le) (λ ())
+      ... | refl with lanes Tw.ob₁ (1 , false , Tw.nth₁) (≺-≼-≺ {q₁} {b ⊕ [ last ]} {y} (Equivalence.from T-≡ (<ᵖ-part b {ix 1} {last} [] [] refl)) le) (λ ())
       ...   | e , (i , s , sb , (l , _)) , ey with second-at sb
       ...     | c , x , refl with of-end (tq c ⊕ [ ix 1 ]) 0 (done ∷ []) (proj₁ l)
       ...       | refl = c , x , ey
@@ -275,13 +273,13 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   ----------------------------------------------------------------------
   -- The connect
 
-  module Cn = Connect d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p₁
+  module Cn = Connect d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p
 
   O : EmissionSet (Read A)
   O = Truncate Cn.ConnT
 
   o-out : ∀ {k r} → O k (out r) → CRow k r
-  o-out x = c-out (conn-out d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p₁ x)
+  o-out x = c-out (conn-out d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p x)
 
   o-end : ∀ {y} → O y end → Σ Pos λ c → X c end × de c ≼ y
   o-end (Cn.body w , _) = c-end (proj₁ w)
@@ -297,13 +295,13 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   o-spread (Cn.echo {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
   o-spread (Cn.kept {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
 
-  o-sp : Sp X Cn.ConnT
+  o-sp : Sp (instant p) X Cn.ConnT
   o-sp = sp-of o-spread fr
     where
-      fr : ∀ {k} → k ∈ c-base → instant k ≡ frame
-      fr (here refl)                 = refl
-      fr (there (here refl))         = refl
-      fr (there (there (here refl))) = refl
+      fr : ∀ {k} → k ∈ c-base → instant k ≡ instant p
+      fr (here refl)                 = trans (inst-⊕ (b ⊕ [ ix 0 ]) [ ix 0 ]) (trans (inst-⊕ b [ ix 0 ]) (inst-⊕ p [ ix 0 ]))
+      fr (there (here refl))         = trans (inst-⊕ q₁ [ ix 0 ]) (trans (inst-⊕ b [ ix 1 ]) (inst-⊕ p [ ix 0 ]))
+      fr (there (there (here refl))) = trans (inst-⊕ b [ last ]) (inst-⊕ p [ ix 0 ])
 
   ----------------------------------------------------------------------
   -- The run's rows, told
