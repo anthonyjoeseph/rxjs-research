@@ -32,7 +32,7 @@ open import denotation.Laws.Worlds using (Ok; plain-ix; plain-last; here; InvAt;
 open import denotation.Laws using (inv-⟦⟧; defer-lim)
 open import denotation.Laws.Worlds using (W; W⁼; Plain; inW; nest-in; nest⁼; world-anc⁼; apart; sib; leads; ok-step) renaming (⊑-refl to ⊑ʷ-refl; _⊑_ to _⊑ʷ_; step to wstep)
 open import denotation.EmissionSet using (DeferT) renaming (guard to dg; body to db)
-open import Tree using (Later; defer)
+open import Tree using (Later; LaterOf; defer)
 open import adequacy.Cursor using (Excl)
 open import operation.PureObservable using (module Machine)
 open import adequacy.Rows using (full; pendRows; _⇄_)
@@ -264,10 +264,10 @@ module DeferEntry {Γ A} (sc : Scope Γ) (l : Later Timeline Γ A) (q : Pos) (ok
   H : Pos → Set
   H = Hots (full sc)
 
-  b = ⟦ Later.force l ⟧ (full sc)
+  b = ⟦ LaterOf.force l ⟧ (full sc)
 
   B D : EmissionSet A
-  B = pendRows (full sc) (Later.force l) (q ⊕ [ ix 1 ])
+  B = pendRows (full sc) (LaterOf.force l) (q ⊕ [ ix 1 ])
   D = pendRows (full sc) (defer l) q
 
   out-d : ∀ {r e} → D r e → DeferT b q r e
@@ -312,4 +312,4 @@ module DeferEntry {Γ A} (sc : Scope Γ) (l : Later Timeline Γ A) (q : Pos) (ok
       cv x with out-d x
       ... | dg   = inj₂ (here refl)
       ... | db y = inj₁ y
-      Ib = inv-⟦⟧ (Later.force l) (full sc) (good-full sc ad) (q ⊕ [ ix 1 ]) (ok-step q ok)
+      Ib = inv-⟦⟧ (LaterOf.force l) (full sc) (good-full sc ad) (q ⊕ [ ix 1 ]) (ok-step q ok)

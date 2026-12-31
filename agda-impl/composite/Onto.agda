@@ -45,7 +45,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (at-func; seen-at; run-row; snoc-view)
 open import simultaneous.Relations using (events; Met; outs)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Chain using (Firsts; []; _▹_; firsts; ends-snoc; later; at; Over; over-fun; moved-tick; module Chain)
 open import composite.Flatten using (live-at)
 open import composite.Layout using (through)
@@ -63,7 +63,7 @@ prefix-anti : ∀ {X : Set} {xs ys : List X} → Prefix _≡_ xs ys → Prefix _
 prefix-anti []         []         = refl
 prefix-anti (refl ∷ p) (_ ∷ q)    = cong (_ ∷_) (prefix-anti p q)
 
-same-run : ∀ {X} (s : SObs [] X) xs ys {r} → Met (events s) (xs ++ [ r ]) → Met (events s) (ys ++ [ r ]) → xs ++ [ r ] ≡ ys ++ [ r ]
+same-run : ∀ {X} (s : Unbatched [] X) xs ys {r} → Met (events s) (xs ++ [ r ]) → Met (events s) (ys ++ [ r ]) → xs ++ [ r ] ≡ ys ++ [ r ]
 same-run s xs ys m m′ = prefix-anti (through (at-func (plain s)) xs m m′ (∈-++⁺ʳ ys (here refl))) (through (at-func (plain s)) ys m′ m (∈-++⁺ʳ xs (here refl)))
 
 -- A list's last item, read off its image.
@@ -73,7 +73,7 @@ unsnoc g _ {[]}    () | inj₁ refl
 unsnoc g _ {_ ∷ _} () | inj₁ refl
 unsnoc g _ {ys} eq | inj₂ (zs , z , refl) = let (a , b) = ∷ʳ-injective (L.map g zs) ys (trans (sym (map-++ g zs [ z ])) eq) in zs , z , refl , a , b
 
-module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
+module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   open Chain f s
   open Bounded 1 F o using (Kth; Starts; room; freed; queued; Sched; Sub; Lane; JoinT; Done)
   open Values o using (Nth)

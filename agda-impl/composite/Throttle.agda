@@ -36,7 +36,7 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; InvAt; ⊕-assoc)
 open import simultaneous.Layers using (run-row)
 open import simultaneous.Relations using (events; Met; outs)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Behind using (module Then)
 open import composite.Heard using (module Each)
 open import composite.Merged using (module Joined)
@@ -57,7 +57,7 @@ open import composite.Transfer using (module Shift)
 
 module _ {Γ : List Set} {ρ : DenEnv Γ} (d : ℕ) where
 
-  bell : SObs Γ ⊤
+  bell : Unbatched Γ ⊤
   bell = cold (wait d)
 
   -- Everything it does, it does when it fires.
@@ -95,9 +95,9 @@ module _ {Γ : List Set} {ρ : DenEnv Γ} (d : ℕ) where
 ------------------------------------------------------------------------
 -- The shared notices, read
 
-module _ {A : Set} (d : ℕ) (s : SObs [] A) where
+module _ {A : Set} (d : ℕ) (s : Unbatched [] A) where
   private
-    quiet : SObs (Maybe A ∷ []) (Maybe A)
+    quiet : Unbatched (Maybe A ∷ []) (Maybe A)
     quiet = filter isNothing (connected (here refl))
 
     module T = Shared (notices s) (throttled (wait d))

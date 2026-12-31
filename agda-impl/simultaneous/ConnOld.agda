@@ -43,7 +43,7 @@ open import simultaneous.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; C
 open import simultaneous.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
+open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; Ren; hotᴱ; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- A pair seen from another subscription, given what is seen there of
@@ -117,7 +117,7 @@ module ConnOld {Γ A} n (s : Obs Timeline Γ A)
       cue = inj₂ ((e , r) , pu)
 
   module _ {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits D′ q) {Sp} (al : Aligned (Ψ′ Rs) ρ′ Sp q q*) (lk : LinkedOn (Ψ′ Rs) ρ′ Sp q q*)
-    (O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ o : OkAt Sp N ⦄ where
+    (O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ o : OkAt Sp N ⦄ where
 
     private
       R  = Out.rel O

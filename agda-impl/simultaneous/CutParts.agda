@@ -23,7 +23,7 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect; defer)
+open import Tree using (Obs; Later; LaterOf; mergeᶠ; switchᶠ; exhaustᶠ; flatMap; connect; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; skip; Den; coldAt; Truncate; Ended; LaneOf; At; Superseded; module Joining; module Connecting; module ExhaustOn)
@@ -291,10 +291,10 @@ module _ {Γ A} n (l : Later Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ} (uρ
 
   -- A DEFER'S TABLE is its marker, then its body's, one label down.
   opaque
-    defer-tr→ : ∀ {N y e} → Cut (suc n) (defer l) ρ p N y e → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e
-    defer-tr→ {N} x = mk-to (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (tr-≡ (listC-is (3 + N) (suc n) (defer l) (ρ N) p) x)
+    defer-tr→ : ∀ {N y e} → Cut (suc n) (defer l) ρ p N y e → Marked (p ⊕ [ ix 0 ]) (Cut n (LaterOf.force l) ρ (p ⊕ [ ix 1 ]) N) y e
+    defer-tr→ {N} x = mk-to (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (LaterOf.force l) (ρ N) (p ⊕ [ ix 1 ])} (tr-≡ (listC-is (3 + N) (suc n) (defer l) (ρ N) p) x)
 
-    defer-tr← : ∀ {N y e} → Marked (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]) N) y e → Cut (suc n) (defer l) ρ p N y e
+    defer-tr← : ∀ {N y e} → Marked (p ⊕ [ ix 0 ]) (Cut n (LaterOf.force l) ρ (p ⊕ [ ix 1 ]) N) y e → Cut (suc n) (defer l) ρ p N y e
     defer-tr← {N} x =
-      let ok = listC-ok (3 + N) n (Later.force l) (uρ N) (p ⊕ [ ix 1 ])
-      in tr-≡ (sym (listC-is (3 + N) (suc n) (defer l) (ρ N) p)) (mk-from (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (Later.force l) (ρ N) (p ⊕ [ ix 1 ])} (proj₁ ok , proj₁ (proj₂ ok)) x)
+      let ok = listC-ok (3 + N) n (LaterOf.force l) (uρ N) (p ⊕ [ ix 1 ])
+      in tr-≡ (sym (listC-is (3 + N) (suc n) (defer l) (ρ N) p)) (mk-from (p ⊕ [ ix 0 ]) {m = listC (3 + N) n (LaterOf.force l) (ρ N) (p ⊕ [ ix 1 ])} (proj₁ ok , proj₁ (proj₂ ok)) x)

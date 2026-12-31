@@ -14,7 +14,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤ᵇ_; _≡ᵇ_; _<ᵇ_; _∸_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as E
 open import denotation.Position using (tick; Pos; Time; _<ᵖ_; _≟ᵖ_; inside; ix; sub; last; root; _⊕_)
 open import denotation.Events using (Timeline; seat; tape)
@@ -514,7 +514,7 @@ listT n       (connect s b)     ρ p =
 listT n       (connected i)     ρ p = just (rejoin p (lookup ρ i))
 listT zero    (defer l)         ρ p = just ([] ⊣ true)
 listT (suc n) (defer l)         ρ p =
-  bind (listT n (Later.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (cons (p ⊕ [ ix 0 ] , skip) b)
+  bind (listT n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (cons (p ⊕ [ ix 0 ] , skip) b)
 
 ------------------------------------------------------------------------
 -- The trace
@@ -586,7 +586,7 @@ mutual
   parts n (connect s b)                   ρ p with listT n s ρ (p ⊕ [ ix 1 ])
   ... | just σ  = traceL n s ρ (p ⊕ [ ix 1 ]) ++ traceL n b (hotOf σ ∷ ρ) (p ⊕ [ ix 0 ])
   ... | nothing = traceL n s ρ (p ⊕ [ ix 1 ])
-  parts (suc n) (defer l)                 ρ p = traceL n (Later.force l) ρ (p ⊕ [ ix 1 ])
+  parts (suc n) (defer l)                 ρ p = traceL n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])
   parts _ _                               ρ p = []
 
 -- A generated program's listing, traced node by node.

@@ -49,7 +49,7 @@ open import simultaneous.HorizonConn using (Mark; mark; mark-gap; ConnParts; mod
 open import simultaneous.ConnPairX using (module ConnPairX)
 open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut; Btw; PB; PA)
 open import denotation.Up using (up; up-⊕)
-open import simultaneous.TablePos using (Ren; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; ⊑ˡ-up)
+open import simultaneous.TablePos using (Ren; π; hang; Tab; Tab*; shownᵇ; Alike; alike; cut; cut-put; ⊑ˡ-up; TabE; hotᴱ)
 open import simultaneous.TableDen using (HotsLive; Aligned; aligned-⊕; alignedAt-⊕; AlignedAt; Admits; dbd; admits-step; admits-wk; hbd; tab-at; w-mono⁼; drow)
 open import simultaneous.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; Hid; LinkedOn; BdFair; Fair; fair-wk)
 import simultaneous.HotHangs as HotHangs
@@ -95,7 +95,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
     where
       S = seat-of lk N
 
-      O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
+      O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
       O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
 
       R  = Out.rel O
@@ -123,11 +123,11 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   conn-hangs← Rs _ _ (there j)   N lv bd = hangs← env j N (λ k → lv (there k)) bd
 
   -- An old hot's elaborated reader lists as it did.
-  old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → Tab* n′ (ext ρι) (connected (there j)) ρ*′ q* ≡ Tab* n′ ρι (connected j) ρ* q*
+  old-reads : ∀ {X} (j : X ∈ Γ) n′ q* → TabE n′ (hotᴱ (ext ρι) (there j)) ρ*′ q* ≡ TabE n′ (hotᴱ ρι j) ρ* q*
   old-reads j n′ q* = connected-wk (3 +_) n′ (ρι (∈-map⁺ IE j)) _ ρ* q*
 
   -- And hangs as it did.
-  old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ*′ N)) q* → bd n′ (elab (ext ρι) (connected (there j))) ρ*′ u* (dbd D*′) q* ≡ bd n′ (elab ρι (connected j)) ρ* uρ* (dbd (lw* env)) q*
+  old-hangs : ∀ {X} (j : X ∈ Γ) n′ (u* : ∀ N → UncutEnv (ρ*′ N)) q* → bd n′ (hotᴱ (ext ρι) (there j)) ρ*′ u* (dbd D*′) q* ≡ bd n′ (hotᴱ ρι j) ρ* uρ* (dbd (lw* env)) q*
   old-hangs j n′ u* q* = refl
 
   -- An old hot is read as before; its rows cut the new hot alike.
@@ -154,7 +154,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       ; put-roots = λ N t un nl t′ pl → OldPart.put-roots N (off N) t un nl t′ pl
       }) (λ h → let (i , r) = Out.hears O h in fsuc i , r)
       where
-        O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
+        O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
 
         off : ∀ N ⦃ _ : OkAt Sp N ⦄ → OffHot (maps env) ρ j N q q* (TR (Tab n′ (connected j) ρ q N)) (Rel.φ (Out.rel O) N) (Rel.Put (Out.rel O) N) (Rel.Late (Out.rel O) N)
@@ -174,7 +174,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
       (ConnOld.old-off n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ j n′ q q* (admits-wk hD ad) ad al lk O N
         (hot-off env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk) N))
       where
-        O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
+        O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*
         O = hot env j uρ uρ* n′ q q* (admits-wk hD ad) (admits-wk hD* ad*) (λ i → al (there i)) (lk-tail {Ψ = Ψ′ Rs} {q = q} {q* = q*} lk)
 
     -- An old hot's record maps as it did before, and back.
@@ -247,7 +247,7 @@ module Conn {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B)
   -- the connect and the rest unsubscribed while the body runs.  A body
   -- row is imaged along the body's map; a source row at its image, one
   -- label down, as the elaborated connect shows it.
-  module ConnTab {Sp} (Rs : Src Sp) (Ob : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
+  module ConnTab {Sp} (Rs : Src Sp) (Ob : Out n b (elab (ext ρι) b) ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ]))
     (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
     open ConnHangs n s ρ uρ ρι ρ* uρ* env p p* a a* Rs al lk using (module SR; src-home)
 

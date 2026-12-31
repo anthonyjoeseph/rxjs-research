@@ -12,15 +12,17 @@ open import Data.Nat using (ℕ)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Events using (Timeline; ending)
 import quickcheck.Tabled as Tb
-open import simultaneous.SObs using (ext)
+open import simultaneous.SObs using (ext; module Elaborate)
 open import simultaneous.Listing using (UncutEnv)
 open import simultaneous.TablePos using (Ren)
 open import simultaneous.TableDen using (Aligned; Admits)
 open import simultaneous.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableHot using (module ConnEnv)
+
+open Elaborate {C = Timeline} ending using (elab)
 
 record ConnCx (Γ : List Set) (A B : Set) : Set₂ where
   no-eta-equality
@@ -44,6 +46,6 @@ record ConnCx (Γ : List Set) (A B : Set) : Set₂ where
   field
     {Sp} : ℕ → Set
     Rs   : Src Sp
-    Ob   : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+    Ob   : Out n b (elab (ext ρι) b) ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     al   : Aligned (maps env) ρ Sp p p*
     lk   : LinkedOn (maps env) ρ Sp p p*

@@ -29,7 +29,7 @@ open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Relations using (vals)
 open import quickcheck.Tabled using (Listed; rows; short; listT; sort; proper)
 
-open Elaborate {C = Timeline} ending using (IE; elaborate; batchSimultaneous)
+open Elaborate {C = Timeline} ending using (IE; elaborate; batchˢ)
 
 private
   over : ∀ {A t} → From∞ A t
@@ -161,7 +161,7 @@ private
                     else "bug-cache: FAIL pinned " +++ s +++ " batches " +++ showBatches got +++ ", wanted " +++ showBatches want
 
   pinLine : String × Obs Timeline [] ℕ × List (List ℕ) → String
-  pinLine (s , o , want) = judged s want (whole (listT pinBudget (batchSimultaneous (elaborate o)) All.[] root))
+  pinLine (s , o , want) = judged s want (whole (listT pinBudget (batchˢ (elaborate o)) All.[] root))
 
   go : List (String × Obs Timeline [] ℕ × List (List ℕ)) → IO Unit → IO Unit
   go []       rest = rest

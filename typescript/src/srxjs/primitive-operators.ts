@@ -213,20 +213,23 @@ const batchStep = <A>({ held }: Batching<A>, e: Read<A>): Batching<A> => {
 // `begin`, sent once it has asked.  The queue answers in the order asked, so
 // a batch is always answered after every batch it reads.
 //
+// The run is a `connect`'s source, so its end is heard even where the burst
+// it ends in goes on for ever.  Nothing cuts a run in its burst, for a batch
+// shows no value there.
+//
 // A batch cut while it waits, by a switch say, is lost.
 export const batchSimultaneous = <A>(
   source: SObservable<A>,
 ): SObservable<A[]> =>
-  share(source, (run) =>
-    rx.concat(run, rx.of(done)).pipe(
-      rx.switchMap(heed),
-      rx.takeWhile((e) => e.type !== "done", true),
-      rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
-        held: [],
-        out: [],
-      }),
-      rx.mergeMap(({ out }) => rx.from(out)),
-    ),
+  source.pipe(
+    rx.connect((run) => rx.concat(run, rx.of(done))),
+    rx.switchMap(heed),
+    rx.takeWhile((e) => e.type !== "done", true),
+    rx.scan((b: Batching<A>, e: Read<A>) => batchStep(b, e), {
+      held: [],
+      out: [],
+    }),
+    rx.mergeMap(({ out }) => rx.from(out)),
   );
 
 //////////////////////////////////////////////////////////////////////////

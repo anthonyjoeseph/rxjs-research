@@ -30,7 +30,7 @@ open import denotation.EmissionSet using (Ev; EmissionSet; out; skip; end; pin)
 open import denotation.Read using (Run; []; _∷_)
 open import simultaneous.Layers using (run-row; run-past-end)
 open import simultaneous.Relations using (events; Met; outs; outs-++; Ends)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import composite.Chain using (Over; over-fun; later; end-last; ends-snoc)
 open import composite.Now using (now-≈; now-of; now-empty; now-concat; module Now)
 open import composite.Onto using (unsnoc)
@@ -89,7 +89,7 @@ last-open {rs = rs} {xs} m n eq = go (unsnoc _ rs (trans (told-open m n) (trans 
     go (zs , (k , _) , eq , _ , refl) = zs , k , eq , refl
 
 -- A run to one event is told by another program's run to the same.
-carry : ∀ {A} (s t : SObs [] A) → s ⊑ t → ∀ r {k e} → Met (events s) (r ++ [ (k , e) ])
+carry : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ r {k e} → Met (events s) (r ++ [ (k , e) ])
       → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
 carry s t le r {k} {e} m = go (le m)
   where
@@ -104,7 +104,7 @@ carry s t le r {k} {e} m = go (le m)
                → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
             as at refl m′ eq = zs , k′ , m′ , at , heard-timed (zs ++ [ (k′ , e) ]) (r ++ [ (k , e) ]) (sym eq)
 
-over-⊑ : ∀ {A} (s t : SObs [] A) → s ⊑ t → ∀ {vs d} → Over s vs d → Over t vs d
+over-⊑ : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ {vs d} → Over s vs d → Over t vs d
 over-⊑ s t le (xs , c , m , told , at) = let (ys , c′ , m′ , at′ , told′) = carry s t le xs m in ys , c′ , m′ , trans told′ told , trans at′ at
 
 -- Two programs over alike.
@@ -125,7 +125,7 @@ later-later e u xs = trans (sym (map-∘ xs)) (map-cong (λ r → cong (_, proj�
 later-chain : ∀ {X : Set} e u (bs xs : List (ℕ × X)) → later e (bs ++ later u xs) ≡ later e bs ++ later (e + u) xs
 later-chain e u bs xs = trans (later-++ e bs (later u xs)) (cong (later e bs ++_) (later-later e u xs))
 
-kept-later : ∀ {A B : Set} {f : A → SObs [] B} {K v ts bs u} e → Kept f K v ts bs u → Kept f (e + K) (e + v) ts (later e bs) (e + u)
+kept-later : ∀ {A B : Set} {f : A → Unbatched [] B} {K v ts bs u} e → Kept f K v ts bs u → Kept f (e + K) (e + v) ts (later e bs) (e + u)
 kept-later e [] = []
 kept-later {f = f} {K} e (_∷_ {v} {a} {as} {vs} {d} {bs} {w} (ov , cl) ps) =
   subst (λ z → Kept f _ _ _ z _) (sym (trans (later-++ e (later v vs) bs) (cong (_++ later e bs) (later-later e v vs))))
@@ -136,7 +136,7 @@ kept-later {f = f} {K} e (_∷_ {v} {a} {as} {vs} {d} {bs} {w} (ov , cl) ps) =
     moved (inj₂ (pos , eq)) = inj₂ (≤-trans pos (≤-trans (m≤n+m (v + d) e) (≤-reflexive (sym (+-assoc e v d)))) , trans (cong (e +_) eq) (sym (+-assoc e v d)))
 
 -- Back again, where every program takes `e`.
-kept-earlier : ∀ {A B : Set} {s : SObs [] B} {K e} v {ts : List A} {bs u} → (∀ {vs d} → Over s vs d → d ≡ e) → Kept (λ _ → s) K (e + v) ts bs u
+kept-earlier : ∀ {A B : Set} {s : Unbatched [] B} {K e} v {ts : List A} {bs u} → (∀ {vs d} → Over s vs d → d ≡ e) → Kept (λ _ → s) K (e + v) ts bs u
              → Σ _ λ bs′ → Σ ℕ λ u′ → bs ≡ later e bs′ × u ≡ e + u′ × (∀ {K′} → K ≡ e + K′ → Kept (λ _ → s) K′ v ts bs′ u′)
 kept-earlier v same [] = [] , v , refl , refl , λ _ → []
 kept-earlier {s = s} {K} {e} v {_ ∷ ts} same (_∷_ {vs = vs} {d} {bs} {w} (ov , cl) ps) =
@@ -157,9 +157,9 @@ kept-earlier {s = s} {K} {e} v {_ ∷ ts} same (_∷_ {vs = vs} {d} {bs} {w} (ov
 ------------------------------------------------------------------------
 -- Once more
 
-module Once {A : Set} (times : ℕ) (s t : SObs [] A) (same : repeat times s ≈ t) (now : ∀ {vs} → Over t vs 0 → Spent t) where
+module Once {A : Set} (times : ℕ) (s t : Unbatched [] A) (same : repeat times s ≈ t) (now : ∀ {vs} → Over t vs 0 → Spent t) where
   private
-    g : Bool → SObs [] A
+    g : Bool → Unbatched [] A
     g b = if b then s else t
 
     ts = replicate times tt
@@ -182,7 +182,7 @@ module Once {A : Set} (times : ℕ) (s t : SObs [] A) (same : repeat times s ≈
     alike ov ov′ = proj₂ (over-fun s ov′ ov)
 
     -- A run to the end, told by the other's.
-    ended : ∀ (p q : SObs [] A) {ys k bs u} → Met (events p) (ys ++ [ (k , end) ]) → timed (ys ++ [ (k , end) ]) ≡ bs → tick k ≡ u → Over q bs u
+    ended : ∀ (p q : Unbatched [] A) {ys k bs u} → Met (events p) (ys ++ [ (k , end) ]) → timed (ys ++ [ (k , end) ]) ≡ bs → tick k ≡ u → Over q bs u
           → Σ _ λ rs′ → Met (events q) rs′ × heard (ys ++ [ (k , end) ]) ≡ heard rs′
     ended p q {ys} m told at (zs , l , m′ , told′ , at′) = zs ++ [ (l , end) ] , m′ , same-over ys zs m m′ (trans told (sym told′)) (trans at (sym at′))
 
@@ -309,13 +309,13 @@ module Once {A : Set} (times : ℕ) (s t : SObs [] A) (same : repeat times s ≈
 ------------------------------------------------------------------------
 -- However many times
 
-repeat-concats : ∀ {A} n (s : SObs [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)
+repeat-concats : ∀ {A} n (s : Unbatched [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)
 repeat-concats n s = proj₁ (all n)
   where
-    chained : ℕ → SObs [] _
+    chained : ℕ → Unbatched [] _
     chained n = foldr concatᵒ empty (replicate n s)
 
-    ending : ∀ {A : Set} {t : SObs [] A} {vs} → Over t vs 0 → Σ Pos λ k → events t k end × tick k ≡ 0
+    ending : ∀ {A : Set} {t : Unbatched [] A} {vs} → Over t vs 0 → Σ Pos λ k → events t k end × tick k ≡ 0
     ending (_ , c , run , _ , at) = c , proj₁ (run-row run (ends-row _)) , at
       where
         ends-row : ∀ {X : Set} (ys : List X) {y} → y ∈ (ys ++ [ y ])

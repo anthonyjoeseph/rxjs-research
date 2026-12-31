@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach; out-inj)
 open import denotation.Simultaneity using (effect-instant)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; Left)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Lasting using (EndsIn; batches-last)
 open import composite.Merged using (module Joined; reached)
 open import composite.Noticed using (few-map)
@@ -46,15 +46,15 @@ open import composite.Shared using (module Shared; module Ear)
 open import composite.Sides using (module Sides)
 open import composite.Strewn using (Strewn; strewn-merge; strewn-on; strewnˡ; strewnʳ; deeper; longer)
 
-module _ {A B : Set} (f : A → B) (s : SObs [] A) where
+module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
   private
-    heardˢ : SObs (A ∷ []) A
+    heardˢ : Unbatched (A ∷ []) A
     heardˢ = connected (here refl)
 
-    image : SObs (A ∷ []) B
+    image : Unbatched (A ∷ []) B
     image = map f heardˢ
 
-    first second both : SObs (A ∷ []) (A ⊎ B)
+    first second both : Unbatched (A ∷ []) (A ⊎ B)
     first  = map inj₁ heardˢ
     second = map inj₂ image
     both   = merge first second
@@ -68,7 +68,7 @@ module _ {A B : Set} (f : A → B) (s : SObs [] A) where
     none : Held
     none = (nothing , nothing) , []
 
-    held : SObs (A ∷ []) Held
+    held : Unbatched (A ∷ []) Held
     held = scan step none both
 
     open Shared s (combineLatest heardˢ image)
@@ -324,5 +324,13 @@ module _ {A B : Set} (f : A → B) (s : SObs [] A) where
   settled (_ ∷ [])     g = g
   settled (_ ∷ p ∷ ps) g = settled (p ∷ ps) g
 
+  -- Each batch's last pair is a settled one.
+  private
+    Agreed : A × B → Set
+    Agreed p = proj₂ p ≡ f (proj₁ p)
+
+    batches-agree : ∀ {rs} → Met (ranked (batched (diamond f s))) rs → All (λ g → EndsIn Agreed (proj₂ g)) (stampedᴮ rs)
+    batches-agree m = batches-last {A = A × B} Agreed (diamond f s) last-good m
+
   diamond-settles : ∀ {rs} → Met (ranked (batched (diamond f s))) rs → All (λ g → Settled f (proj₂ g)) (stampedᴮ rs)
-  diamond-settles m = All.map (λ {g} → settled (proj₂ g)) (batches-last (λ p → proj₂ p ≡ f (proj₁ p)) (diamond f s) last-good m)
+  diamond-settles m = All.map (λ {g} → settled (proj₂ g)) (batches-agree m)

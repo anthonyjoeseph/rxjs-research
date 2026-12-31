@@ -23,7 +23,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; �
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events; Met; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (val-end; reached; few-visible)
 open import composite.Pair using (module Slots)
 open import composite.Reading using (closed; read-off; Match; Read; []; keep; drop; at-root; module Elsewhere)
@@ -31,7 +31,7 @@ open import composite.Runs using (timed)
 open import composite.Shifted using (Moved; delayed; under)
 open import composite.Transfer using (module Shift)
 
-module _ {A : Set} (mine : A → Bool) (s t : SObs [] A)
+module _ {A : Set} (mine : A → Bool) (s t : Unbatched [] A)
          (ours : ∀ {q a} → events s q (out a) → mine a ≡ true)
          (theirs : ∀ {q a} → events t q (out a) → mine a ≡ false) where
   private

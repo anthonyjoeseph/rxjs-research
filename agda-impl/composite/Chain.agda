@@ -46,7 +46,7 @@ open import simultaneous.Layers using (at-func; seen-at; pinby-vis; run-row; run
   snoc-view; run-det; prefix-end)
 open import composite.Ticks using (tick-≺)
 open import simultaneous.Relations using (events; Met; outs; outs-++; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (val-end; reached; few-visible)
 open import composite.Operators using (concatMap)
 open import composite.Pair using (tick-≼)
@@ -191,16 +191,16 @@ later : ∀ {X : Set} → ℕ → List (ℕ × X) → List (ℕ × X)
 later u = L.map (λ r → u + proj₁ r , proj₂ r)
 
 -- The program completes at tick `d`, having shown exactly these.
-Over : ∀ {A} → SObs [] A → List (ℕ × A) → ℕ → Set
+Over : ∀ {A} → Unbatched [] A → List (ℕ × A) → ℕ → Set
 Over s vs d = Σ _ λ rs → Σ Pos λ c → Met (events s) (rs ++ [ (c , end) ]) × timed (rs ++ [ (c , end) ]) ≡ vs × tick c ≡ d
 
 -- A row a run ends with is met once.
-one-run : ∀ {X} (s : SObs [] X) xs ys {c c′} → Met (events s) (xs ++ [ (c , end) ]) → Met (events s) (ys ++ [ (c′ , end) ]) → xs ++ [ (c , end) ] ≡ ys ++ [ (c′ , end) ]
+one-run : ∀ {X} (s : Unbatched [] X) xs ys {c c′} → Met (events s) (xs ++ [ (c , end) ]) → Met (events s) (ys ++ [ (c′ , end) ]) → xs ++ [ (c , end) ] ≡ ys ++ [ (c′ , end) ]
 one-run s xs ys m m′ with run-det (λ x _ x′ _ → at-func (plain s) x x′) m m′
 ... | inj₁ p = prefix-end m′ p (ends-snoc xs)
 ... | inj₂ p = sym (prefix-end m p (ends-snoc ys))
 
-over-fun : ∀ {X} (s : SObs [] X) {vs ws d e} → Over s vs d → Over s ws e → vs ≡ ws × d ≡ e
+over-fun : ∀ {X} (s : Unbatched [] X) {vs ws d e} → Over s vs d → Over s ws e → vs ≡ ws × d ≡ e
 over-fun s (xs , c , m , refl , refl) (ys , c′ , m′ , refl , refl) = eq , cong tick (cong proj₁ (proj₂ (∷ʳ-injective xs ys (one-run s xs ys m m′))))
   where eq = cong timed (one-run s xs ys m m′)
 
@@ -221,7 +221,7 @@ at = L.map (λ r → tick (proj₁ r) , proj₂ r)
 ------------------------------------------------------------------------
 -- The parts
 
-module Chain {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
+module Chain {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
 
   -- These values' programs, each run to its end: a value at its tick,
   -- its program from there, or from where the last completed, if later.

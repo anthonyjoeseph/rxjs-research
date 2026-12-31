@@ -28,7 +28,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (at-func; seen-at; run-row; run-has; run-after; snoc-view)
 open import simultaneous.Relations using (events; Met; outs)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Runs using (timed)
 
 outs-has : ∀ {A : Set} {rs : List (Pos × Ev A)} {k a} → (k , a) ∈ outs rs → (k , out a) ∈ rs
@@ -96,7 +96,7 @@ module _ {A : Set} (M : Pos → Pos → Set)
             all (here refl) = k′ , m , j
             all (there i)   = tail i (h (there i))
 
-  chosen : ∀ {X : EmissionSet A} (s : SObs [] A) → (∀ {k a} → X k (out a) → Σ Pos λ k′ → M k k′ × events s k′ (out a))
+  chosen : ∀ {X : EmissionSet A} (s : Unbatched [] A) → (∀ {k a} → X k (out a) → Σ Pos λ k′ → M k k′ × events s k′ (out a))
          → ∀ {rs} → Met X rs → Σ _ λ rs′ → Met (events s) rs′ × timed rs ⊆ timed rs′
   chosen {X} s fwd {rs} m = go (snoc-view (outs rs))
     where

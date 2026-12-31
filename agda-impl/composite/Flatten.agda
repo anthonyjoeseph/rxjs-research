@@ -33,7 +33,7 @@ open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (module EachLayer; inv-at)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Disjoint using (module Lanes)
 open import composite.Merged using (module Merged)
 open import composite.Operators using (mergeMap; concatMap)
@@ -50,7 +50,7 @@ open import adequacy.SubOne using (map-reach)
 ------------------------------------------------------------------------
 -- The same rows at the same positions
 
-same-rows : ∀ {A} (s t : SObs [] A) → (∀ {q e} → events s q e → events t q e) → (∀ {q e} → events t q e → events s q e) → s ≈ t
+same-rows : ∀ {A} (s t : Unbatched [] A) → (∀ {q e} → events s q e → events t q e) → (∀ {q e} → events t q e → events s q e) → s ≈ t
 same-rows s t to fro = carries s t (cong tick) T.there-on , carries t s (λ m → sym (cong tick m)) T.back-on
   where module T = Total {M = _≡_} (λ x _ → _ , refl , to x) (λ y _ → _ , refl , fro y) (λ { refl refl → id , id })
 
@@ -58,7 +58,7 @@ truncated : ∀ {A} {t u : EmissionSet A} → (∀ {q e} → t q e → u q e) �
 truncated to fro (x , ks , h) = to x , ks , λ y → h (fro y)
 
 -- Where lanes never meet, any flattening is the merge.
-as-merge : ∀ {A B} op (f : A → SObs [] B) (s : SObs [] A) → op ≢ mergeᶠ (just 0) → Lanes.Apart f s → flatMap op f s ≈ mergeMap f s
+as-merge : ∀ {A B} op (f : A → Unbatched [] B) (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → Lanes.Apart f s → flatMap op f s ≈ mergeMap f s
 as-merge (mergeᶠ nothing)        f s _ ap = same-rows (mergeMap f s) (mergeMap f s) id id
 as-merge (mergeᶠ (just zero))    f s n ap = ⊥-elim (n refl)
 as-merge (mergeᶠ (just (suc m))) f s _ ap = same-rows (flatMap (mergeᶠ (just (suc m))) f s) (mergeMap f s) (truncated B.to-merge B.from-merge) (truncated B.from-merge B.to-merge)
@@ -75,7 +75,7 @@ tick-of : ∀ {p q} → instantOf p ≡ instantOf q → tick p ≡ tick q
 tick-of {frame ∙ _}         {frame ∙ _}         refl = refl
 tick-of {cascade _ _ _ ∙ _} {cascade _ _ _ ∙ _} refl = refl
 
-sync-apart : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
+sync-apart : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
 sync-apart f s sy {q} {a} x with sy x
 ... | c , y , same = inj₁ (c , (y , after) , before)
   where
@@ -93,11 +93,11 @@ sync-apart f s sy {q} {a} x with sy x
     before {q′} x′ lt = subst (_≺ q′) (sym (trans (proj₂ lies) (⊕-assoc q [ ix 1 ] (proj₁ lies))))
       (EachLayer.past-under {Y = ⊥} (λ _ → []) (⟦ plain s ⟧ []) root (inv-at (plain s)) x x′ lt (ix 1 ∷ proj₁ lies))
 
-concatMap-sync : ∀ {A B} (f : A → SObs [] B) (s : SObs [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
+concatMap-sync : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
 concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s λ {q} {a} _ → sy a (q ⊕ [ ix 1 ]))
 
 -- So the lanes being over at once, one at a time is all at once, row for row.
-module Synced {A B : Set} (f : A → SObs [] B) (s : SObs [] A) (sy : ∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) where
+module Synced {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) (sy : ∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) where
   private module B = Lanes.Same.Bd f s (sync-apart f s sy) 0
 
   all-at-once : ∀ {q e} → events (concatMap f s) q e → events (mergeMap f s) q e
@@ -112,13 +112,13 @@ of-sync xs p = p ⊕ [ last ] , (of-end-row p 0 xs , of-reach p 0 xs {e = end}) 
     below : ∀ p → instantOf (p ⊕ [ last ]) ≡ instantOf p
     below (_ ∙ _) = refl
 
-⊑-trans : ∀ {A} (s t u : SObs [] A) → s ⊑ t → t ⊑ u → s ⊑ u
+⊑-trans : ∀ {A} (s t u : Unbatched [] A) → s ⊑ t → t ⊑ u → s ⊑ u
 ⊑-trans s t u f g m = let (_ , m′ , e) = f m ; (rs , m″ , e′) = g m′ in rs , m″ , trans e e′
 
-≈-trans : ∀ {A} (s t u : SObs [] A) → s ≈ t → t ≈ u → s ≈ u
+≈-trans : ∀ {A} (s t u : Unbatched [] A) → s ≈ t → t ≈ u → s ≈ u
 ≈-trans s t u (a , b) (c , d) = ⊑-trans s t u a c , ⊑-trans u t s d b
 
-flatMap-of-right : ∀ {A} op (s : SObs [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
+flatMap-of-right : ∀ {A} op (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 flatMap-of-right op s n =
   ≈-trans (flatMap op (λ a → of [ a ]) s) (mergeMap (λ a → of [ a ]) s) s (as-merge op (λ a → of [ a ]) s n (sync-apart (λ a → of [ a ]) s λ {q} {a} _ → of-sync [ a ] (q ⊕ [ ix 1 ])))
     (≈-trans (mergeMap (λ a → of [ a ]) s) (map id s) s (mergeMap-of id s) (same-rows (map id s) s (λ { (map-out x , _) → x ; (map-skip x , _) → x ; (map-pin x , _) → x ; (map-end x , _) → x }) mapped))
@@ -135,7 +135,7 @@ flatMap-of-right op s n =
 ------------------------------------------------------------------------
 -- What a live program shows by a tick, wherever it is subscribed
 
-live-at : ∀ {A} (s : SObs [] A) → Live s → ∀ {p} → Ok (λ _ → ⊥) p → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → enter (⟦ plain s ⟧ []) p k e → tick k ≤ T → k ∈ ks
+live-at : ∀ {A} (s : Unbatched [] A) → Live s → ∀ {p} → Ok (λ _ → ⊥) p → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → enter (⟦ plain s ⟧ []) p k e → tick k ≤ T → k ∈ ks
 live-at s lv {p} o T = L.map (Image.image root p) (proj₁ (lv T)) , λ x le → go (back (elsewhere s at-root o) x) le
   where
     go : ∀ {k e} → Σ Pos (λ q → Σ _ λ e′ → Moved root p q k × EvR (flip (under root p)) (_≡_ ⁻) e e′ × events s q e′) → tick k ≤ T → k ∈ L.map (Image.image root p) (proj₁ (lv T))
@@ -147,7 +147,7 @@ live-at s lv {p} o T = L.map (Image.image root p) (proj₁ (lv T)) , λ x le →
 ------------------------------------------------------------------------
 -- One lane
 
-module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
+module One {A B : Set} (a : A) (f : A → Unbatched [] B) (lv : Live (f a)) where
   private
     F : A → Den B
     F a = ⟦ plain (f a) ⟧ []
@@ -323,7 +323,7 @@ module One {A B : Set} (a : A) (f : A → SObs [] B) (lv : Live (f a)) where
   one-lane : mergeMap f (of [ a ]) ≈ f a
   one-lane = carries (mergeMap f (of [ a ])) (f a) on-time T.there-on , carries (f a) (mergeMap f (of [ a ])) (λ m → sym (on-time m)) T.back-on
 
-flatMap-of-left : ∀ {A B} op (a : A) (f : A → SObs [] B) → Live (f a) → op ≢ mergeᶠ (just 0) → flatMap op f (of [ a ]) ≈ f a
+flatMap-of-left : ∀ {A B} op (a : A) (f : A → Unbatched [] B) → Live (f a) → op ≢ mergeᶠ (just 0) → flatMap op f (of [ a ]) ≈ f a
 flatMap-of-left op a f lv n = ≈-trans (flatMap op f (of [ a ])) (mergeMap f (of [ a ])) (f a) (as-merge op f (of [ a ]) n λ x → inj₂ (alone x)) (One.one-lane a f lv)
   where
     alone : ∀ {q b} → events (of [ a ]) q (out b) → ∀ {k c} → events (of [ a ]) k (out c) → k ≼ q

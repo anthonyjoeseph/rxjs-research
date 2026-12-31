@@ -21,7 +21,7 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (cascade; Pos; Label; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; end; _≺_)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
@@ -46,6 +46,9 @@ open import simultaneous.TableShare using (module Sharer)
 open import simultaneous.ShareRows using (module ShareRows)
 open import simultaneous.SharePin using (module SharePin)
 open import simultaneous.MergeCorr using (dec)
+open import simultaneous.SObs using (module Elaborate)
+
+open Elaborate {C = Timeline} ending using (elab)
 
 -- Two pairs aside down a walk are aside, neither over the other above it.
 as-back : ∀ {k m y y*} ys ys* → ¬ k ⊑ y → ¬ y ⊑ k → ¬ m ⊑ y* → ¬ y* ⊑ m → Aside k m (y ⊕ˡ ys) (y* ⊕ˡ ys*) → Aside k m y y*
@@ -267,7 +270,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- way: at `Full`'s own telescope the hidden-argument parameters come
   -- wrapped, and the two trees' hangs would be compared by unfolding both.
   flatmap-out : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              → Out n (flatMap op f s) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
+              → Out n (flatMap op f s) (elab ρι (flatMap op f s)) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
   flatmap-out op Os Ls Lc al lk = out (ShareRest.R′ op Os Ls Lc al lk) (ShareRest.share-order op Os Ls Lc al lk) (λ h → h)
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)

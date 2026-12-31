@@ -38,14 +38,14 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (seen-at; run-past-end)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (module Merged)
 open import composite.Reading using (at-root)
 
 ------------------------------------------------------------------------
 -- A source's values, one after another
 
-module Along {A : Set} (s : SObs [] A) (P : Pos → A → Set) where
+module Along {A : Set} (s : Unbatched [] A) (P : Pos → A → Set) where
   private o = events s
   open Values o using (Next)
 
@@ -76,7 +76,7 @@ module Along {A : Set} (s : SObs [] A) (P : Pos → A → Set) where
 ------------------------------------------------------------------------
 -- The two joins
 
-module Lanes {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
+module Lanes {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   open Merged f s at-root using (F; o; io; ok-lane; lane-inv)
 
   L : Pos → A → EmissionSet B

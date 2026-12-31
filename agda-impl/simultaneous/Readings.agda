@@ -21,11 +21,6 @@ instantOf = instantᵖ
 rootOf : Pos → Pos
 rootOf p = instantOf p ∙ []
 
--- Where the batcher subscribes the program it batches: the source of the
--- connect in the first lane of its merge.
-core : Pos
-core = frame ∙ (ix 0 ∷ ix 1 ∷ ix 1 ∷ [])
-
 -- A grouping read off a prefix, its last group kept only once its
 -- instant is over: until then it may still grow.
 closed : ∀ {X : Set} → Bool → List X → List X

@@ -22,7 +22,7 @@ open import denotation.EmissionSet using (out; enter; Few; LaneOf; module Joinin
 open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
 open import denotation.Laws.Worlds using (InvAt; Ok)
 open import composite.Ticks using (tick-≺)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import composite.Flatten using (live-at)
 open import composite.Merged using (module Merged; Value; Covers)
 open import composite.Runs using (Live)
@@ -30,7 +30,7 @@ open import composite.Runs using (Live)
 live-of : ∀ {A} (xs : List A) → Live (of xs)
 live-of xs _ = of-rows root 0 xs , λ (x , _) _ → of-in root 0 xs x
 
-module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
+module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
   open Merged f s ok
 
   live-merged : Live s → (∀ {q a} → o q (out a) → Live (f a)) → (vs : List (Value s p)) → Covers s vs

@@ -94,7 +94,7 @@ module ConnEnv {Γ A} n (s : Obs Timeline Γ A)
   HB = bd n s ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])
 
   Src : (ℕ → Set) → Set₁
-  Src Sp = Out n s ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
+  Src Sp = Out n s (elab ρι s) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
 
   -- The two hots, each listed off its lawful source, opaque: a type
   -- naming them unfolded exhausts the heap.

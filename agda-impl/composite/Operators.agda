@@ -32,7 +32,7 @@ open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (does)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; merge)
+open import Tree using (Obs; Later; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; merge)
 
 ------------------------------------------------------------------------
 -- What the operators keep and tell
@@ -272,7 +272,7 @@ module _ {C : Set → Set₁} where
     expandLane f a false = defer (expandˡ f a)
 
     expandˡ : ∀ {Γ A} → (A → Obs C Γ A) → A → Later C Γ A
-    expandˡ f a .Later.force = expand f (f a)
+    expandˡ f a .LaterOf.force = expand f (f a)
 
   -- One level of the tree of results: each value shown, its results kept.
   level : ∀ {Γ A} → (A → Obs C Γ A) → List A → Obs C Γ (A ⊎ A)
@@ -290,7 +290,7 @@ module _ {C : Set → Set₁} where
     expandNext f (inj₂ (y ∷ ys)) = defer (expandOneˡ f (y ∷ ys))
 
     expandOneˡ : ∀ {Γ A} → (A → Obs C Γ A) → List A → Later C Γ A
-    expandOneˡ f ys .Later.force = expandOne f ys
+    expandOneˡ f ys .LaterOf.force = expandOne f ys
 
   ------------------------------------------------------------------------
   -- Lanes that announce themselves

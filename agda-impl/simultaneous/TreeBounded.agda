@@ -38,7 +38,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap;
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap;
   connect; connected; defer)
 open import denotation.Position using (Pos; Label; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
@@ -184,14 +184,14 @@ module _ {Γ} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) 
   -- A DEFER'S are its body's, one label down: the body's world lies in
   -- the defer's, and its marker's plain children reach nothing leading a
   -- position of the body's world, apart from it under the subscription.
-  placed-defer : ∀ {A} n (l : Later Timeline Γ A) p → Admits D p → PlacedAt n (Later.force l) (p ⊕ [ ix 1 ])
+  placed-defer : ∀ {A} n (l : Later Timeline Γ A) p → Admits D p → PlacedAt n (LaterOf.force l) (p ⊕ [ ix 1 ])
                → PlacedAt (suc n) (defer l) p
   placed-defer n l p a P {N} bi = [ (λ own → inj₁ (keep own)) , inj₂ ]′ (P bi)
     where
       H : Pos → Set
       H = Hots (den D N)
 
-      module O  = Placing (λ M → Hots (den D M)) (EnvB (dbd D)) (p ⊕ [ ix 1 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ]))
+      module O  = Placing (λ M → Hots (den D M)) (EnvB (dbd D)) (p ⊕ [ ix 1 ]) (Cut n (LaterOf.force l) ρ (p ⊕ [ ix 1 ]))
       module O′ = Placing (λ M → Hots (den D M)) (EnvB (dbd D)) p (Cut (suc n) (defer l) ρ p)
 
       rp : Real p
@@ -244,8 +244,8 @@ module _ {Γ} (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) 
   -- body, subscribed one label down: the body's own lie in its world,
   -- which the marker's sibling does not lead, and its scope's under no
   -- position of the defer's.
-  defer-apart : ∀ {A} n (l : Later Timeline Γ A) p → Admits D p → PlacedAt n (Later.force l) (p ⊕ [ ix 1 ])
-              → ∀ {N b g} → bd n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b g → ¬ (p ⊕ [ ix 0 ]) ⊑ b
+  defer-apart : ∀ {A} n (l : Later Timeline Γ A) p → Admits D p → PlacedAt n (LaterOf.force l) (p ⊕ [ ix 1 ])
+              → ∀ {N b g} → bd n (LaterOf.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]) N b g → ¬ (p ⊕ [ ix 0 ]) ⊑ b
   defer-apart n l p a P {N} bd le with P bd
   ... | inj₂ env = env-lead D a env (inW (step here plain-ix)) le
   ... | inj₁ own with lead (inW (Placing.Own.world own)) le
@@ -610,7 +610,7 @@ mutual
         (tree-placed n b (bodyρ n s uρ p) (bodyU n s uρ p) (den-cons (listHot n s uρ D p a)) (p ⊕ [ ix 0 ]) (admits-body n s uρ D p a)))
   tree-placed n       (connected i)     ρ uρ D p a = λ bi → inj₂ (env-in (dbd D) i bi)
   tree-placed zero    (defer l)         ρ uρ D p a = placed-spin ρ uρ D l p a
-  tree-placed (suc n) (defer l)         ρ uρ D p a = placed-defer ρ uρ D n l p a (tree-placed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
+  tree-placed (suc n) (defer l)         ρ uρ D p a = placed-defer ρ uρ D n l p a (tree-placed n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
 
   tree-bounded n       (cold c)          ρ uρ D p a = cold-bounded n c ρ p (proj₁ a)
   tree-bounded n       empty             ρ uρ D p a =
@@ -654,9 +654,9 @@ mutual
     bounded-≃ (λ {N} x → at-tr (spin-is (3 + N) l p) (tr-at refl x)) (λ {N} x → as-spin {N = N} l p x) (SpinB.bounded p)
   tree-bounded (suc n) (defer l)         ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} → defer-tr← n l uρ p {N} {y} {e}) (λ {N} {y} {e} → defer-tr→ n l uρ p {N} {y} {e})
-      (MarkB.bounded (p ⊕ [ ix 0 ]) (Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])) (bd n (Later.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
-        (tree-bounded n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
-        (λ {N} {b} {g} → defer-apart ρ uρ D n l p a (tree-placed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {N} {b} {g}))
+      (MarkB.bounded (p ⊕ [ ix 0 ]) (Cut n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])) (bd n (LaterOf.force l) ρ uρ (dbd D) (p ⊕ [ ix 1 ]))
+        (tree-bounded n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a))
+        (λ {N} {b} {g} → defer-apart ρ uρ D n l p a (tree-placed n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) {N} {b} {g}))
 
   own-bounded n (mergeᶠ nothing) f s ρ uρ D p a =
     bounded-≃ (λ {N} {y} {e} → merge-tr← n f s uρ p {N} {y} {e}) (λ {N} {y} {e} → merge-tr→ n f s uρ p {N} {y} {e})
@@ -767,7 +767,7 @@ mutual
       (sound (rj (lookup (ρ N) i) p (subst (λ m → Σ _ λ x → m ≡ just x × Uncut x) (connected-is (3 + N) n i p) (listC-ok (3 + N) n (connected i) (uρ N) p))) (tr-at (connected-is (3 + N) n i p) x))
   tree-ends zero    (defer l)         ρ uρ D p a {N} bb x = spin-ends p bb (as-spin {N = N} l p x)
   tree-ends (suc n) (defer l)         ρ uρ D p a {N} bb x =
-    mark-ends (p ⊕ [ ix 0 ]) {c = Cut n (Later.force l) ρ (p ⊕ [ ix 1 ])} (λ {M′} {b′} {g′} {e′} → tree-ends n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}) bb
+    mark-ends (p ⊕ [ ix 0 ]) {c = Cut n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])} (λ {M′} {b′} {g′} {e′} → tree-ends n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) {M′} {b′} {g′} {e′}) bb
       (defer-tr→ n l uρ p x)
 
 -- A SHARED CHILD'S LANE: a connect at `c` whose source is `empty`, its

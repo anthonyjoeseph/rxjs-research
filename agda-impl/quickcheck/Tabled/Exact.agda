@@ -27,7 +27,7 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as E
 open import denotation.Position using (tick; Pos; _<ᵖ_; inside; ix; _⊕_)
 open import denotation.Events using (Timeline)
@@ -466,8 +466,8 @@ listT-exact n (connect s b) {ρL} {ρD} ρ p e with bind⁻ {m = listT n s ρL (
     σx = listT-exact n s ρ (p ⊕ [ ix 1 ]) eσ
 listT-exact n (connected i) ρ p refl = env-lookup ρ i p
 listT-exact zero    (defer l) ρ p refl = λ ()
-listT-exact (suc n) (defer l) {ρL} ρ p e with bind⁻ {m = listT n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
-... | (b , eb , refl) = truncate-exact (defer-exact (listT-exact n (Later.force l) ρ (p ⊕ [ ix 1 ]) eb))
+listT-exact (suc n) (defer l) {ρL} ρ p e with bind⁻ {m = listT n (LaterOf.force l) ρL (p ⊕ [ ix 1 ])} e
+... | (b , eb , refl) = truncate-exact (defer-exact (listT-exact n (LaterOf.force l) ρ (p ⊕ [ ix 1 ]) eb))
 
 -- A closed program, as the oracle lists it.
 tabled-exact : ∀ {A} n (o : Obs Timeline [] A) p {l} → listT n o [] p ≡ just l → Exactly l (enter (approx n o []) p)

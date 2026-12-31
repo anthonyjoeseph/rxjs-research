@@ -41,7 +41,7 @@ open import simultaneous.Layers using (inv-at; at-func; seen-at; after-≺; to�
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Prefixes using (prefix-refl; prefix-trans)
 open import simultaneous.Relations using (Met; outs; values; Ends; events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Layout using (Rows; Laid; onto; from; laid-∘; laid-id; laid-≈; scan-laid; scanRows-pre; mapRows; mapRows-pre; map-laid; spread-laid; eachRows-pre; takeRows; cutRows; takeRows-pre; takeWhile-laid; pre-map; begins)
 open import composite.Operators using (mergeMap; filter; machine; take; counting; changed; paired; distinctUntilChanged; pairwise)
 open import composite.Runs using (heard; _⊑_; _≈_)
@@ -59,7 +59,7 @@ all-pre : ∀ {A : Set} {P : A → Set} {xs ys} → Prefix _≡_ xs ys → All P
 all-pre []         _        = []
 all-pre (refl ∷ p) (h ∷ hs) = h ∷ all-pre p hs
 
-scan-linked : ∀ {A B} (R : B → B → Set) (f : B → A → B) z (s : SObs [] A) → (∀ b a → R b (f b a))
+scan-linked : ∀ {A B} (R : B → B → Set) (f : B → A → B) z (s : Unbatched [] A) → (∀ b a → R b (f b a))
   → ∀ {rs} → Met (events (scan f z s)) rs → Linked R (values rs)
 scan-linked R f z s r m = let (rx , _ , p) = from (scan-laid f z s) m in linked-pre (prefix-values p) (Linked.tail (steps z rx))
   where
@@ -73,14 +73,14 @@ scan-linked R f z s r m = let (rx , _ , p) = from (scan-laid f z s) m in linked-
 machineRows : ∀ {S A B : Set} → (S → A → S × List B) → S × List B → Rows A → Rows B
 machineRows f z rx = eachRows proj₂ (scanRows (λ st a → f (proj₁ st) a) z rx)
 
-machine-laid : ∀ {S A B} (f : S → A → S × List B) z (s : SObs [] A) → Laid s (machine f z s) (machineRows f (z , []))
+machine-laid : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched [] A) → Laid s (machine f z s) (machineRows f (z , []))
 machine-laid f z s = laid-∘ (eachRows-pre proj₂) (scan-laid _ _ s) (spread-laid proj₂ _)
 
 lane-values : ∀ {Y : Set} q i (ys : List Y) rs → values (laneRows q i ys ++ rs) ≡ ys ++ values rs
 lane-values q i []       rs = refl
 lane-values q i (y ∷ ys) rs = cong (y ∷_) (lane-values q (suc i) ys rs)
 
-distinct-neighbours : ∀ {A} (_≟ᴬ_ : DecidableEquality A) (s : SObs [] A) {rs}
+distinct-neighbours : ∀ {A} (_≟ᴬ_ : DecidableEquality A) (s : Unbatched [] A) {rs}
   → Met (events (distinctUntilChanged _≟ᴬ_ s)) rs → Linked _≢_ (values rs)
 distinct-neighbours {A} _≟_ s m = let (rx , _ , p) = from (machine-laid (changed _≟_) nothing s) m in linked-pre (prefix-values p) (start rx)
   where
@@ -100,7 +100,7 @@ distinct-neighbours {A} _≟_ s m = let (rx , _ , p) = from (machine-laid (chang
     start ((_ , skip) ∷ rx)  = start rx
     start ((_ , pin _) ∷ rx) = start rx
 
-pairwise-chains : ∀ {A} (s : SObs [] A) {rs} → Met (events (pairwise s)) rs → Linked (λ p q → proj₂ p ≡ proj₁ q) (values rs)
+pairwise-chains : ∀ {A} (s : Unbatched [] A) {rs} → Met (events (pairwise s)) rs → Linked (λ p q → proj₂ p ≡ proj₁ q) (values rs)
 pairwise-chains {A} s m = let (rx , _ , p) = from (machine-laid paired nothing s) m in linked-pre (prefix-values p) (start rx)
   where
     Chain : A × A → A × A → Set
@@ -123,7 +123,7 @@ pairwise-chains {A} s m = let (rx , _ , p) = from (machine-laid paired nothing s
     start ((_ , skip) ∷ rx)  = start rx
     start ((_ , pin _) ∷ rx) = start rx
 
-filter-holds : ∀ {A} (p : A → Bool) (s : SObs [] A) {rs} → Met (events (filter p s)) rs → All (λ a → T (p a)) (values rs)
+filter-holds : ∀ {A} (p : A → Bool) (s : Unbatched [] A) {rs} → Met (events (filter p s)) rs → All (λ a → T (p a)) (values rs)
 filter-holds {A} p s m = let (rx , _ , pr) = from (spread-laid pick s) m in all-pre (prefix-values pr) (holds rx)
   where
     pick : A → List A
@@ -145,7 +145,7 @@ length-pre : ∀ {A : Set} {xs ys : List A} → Prefix _≡_ xs ys → length xs
 length-pre []         = z≤n
 length-pre (refl ∷ p) = s≤s (length-pre p)
 
-take-bounds : ∀ {A} n (s : SObs [] A) {rs} → Met (events (take n s)) rs → length (values rs) ≤ n
+take-bounds : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (take n s)) rs → length (values rs) ≤ n
 take-bounds zero    s m = none m
   where
     none : ∀ {c rs} → Run (events (take zero s)) c rs → length (values rs) ≤ 0
@@ -175,7 +175,7 @@ lane-heard q i []       rs = refl
 lane-heard q i (y ∷ ys) rs =
   cong₂ _∷_ (cong (_, out y) (trans (effect-tick (q ⊕ [ ix 1 ]) _) (effect-tick q _))) (lane-heard q (suc i) ys rs)
 
-mergeMap-of : ∀ {A B} (f : A → B) (s : SObs [] A) → mergeMap (λ a → of [ f a ]) s ≈ map f s
+mergeMap-of : ∀ {A B} (f : A → B) (s : Unbatched [] A) → mergeMap (λ a → of [ f a ]) s ≈ map f s
 mergeMap-of {A} f s = laid-≈ (spread-laid (λ a → [ f a ]) s) (map-laid f s) (λ {rx} _ → same rx)
   where
     same : ∀ rx → heard (eachRows (λ a → [ f a ]) rx) ≡ heard (mapRows f rx)
@@ -185,7 +185,7 @@ mergeMap-of {A} f s = laid-≈ (spread-laid (λ a → [ f a ]) s) (map-laid f s)
     same ((_ , skip) ∷ rx)  = same rx
     same ((_ , pin _) ∷ rx) = same rx
 
-filter-filter : ∀ {A} (p q : A → Bool) (s : SObs [] A) → filter q (filter p s) ≈ filter (λ a → p a ∧ q a) s
+filter-filter : ∀ {A} (p q : A → Bool) (s : Unbatched [] A) → filter q (filter p s) ≈ filter (λ a → p a ∧ q a) s
 filter-filter {A} p q s = laid-≈ (laid-∘ (eachRows-pre (pick q)) (spread-laid (pick p) s) (spread-laid (pick q) _)) (spread-laid (pick (λ a → p a ∧ q a)) s) (λ {rx} _ → same rx)
   where
     pick : (A → Bool) → A → List A
@@ -206,7 +206,7 @@ filter-filter {A} p q s = laid-≈ (laid-∘ (eachRows-pre (pick q)) (spread-lai
     same ((_ , skip) ∷ rx)  = same rx
     same ((_ , pin _) ∷ rx) = same rx
 
-takeWhile-takeWhile : ∀ {A} i (p q : A → Bool) (s : SObs [] A) → takeWhile i q (takeWhile i p s) ≈ takeWhile i (λ a → p a ∧ q a) s
+takeWhile-takeWhile : ∀ {A} i (p q : A → Bool) (s : Unbatched [] A) → takeWhile i q (takeWhile i p s) ≈ takeWhile i (λ a → p a ∧ q a) s
 takeWhile-takeWhile {A} i p q s = laid-≈ (laid-∘ (takeRows-pre i q) (takeWhile-laid i p s) (takeWhile-laid i q _)) (takeWhile-laid i _ s) (λ {rx} _ → same rx)
   where
     cut-at : ∀ i k k′ (a : A) → tick k ≡ tick k′ → heard (cutRows i k a) ≡ heard (cutRows i k′ a)
@@ -256,7 +256,7 @@ pipeRows-pre (filterᵖ q p)    pr = pipeRows-pre p (eachRows-pre _ pr)
 pipeRows-pre (scanᵖ f z p)    pr = pipeRows-pre p (scanRows-pre f z pr)
 pipeRows-pre (takeWhileᵖ q p) pr = pipeRows-pre p (takeRows-pre false q pr)
 
-pipe-laid : ∀ {A B} (p : Pipeline A B) (s : SObs [] A) → Laid s (piped p s) (pipeRows p)
+pipe-laid : ∀ {A B} (p : Pipeline A B) (s : Unbatched [] A) → Laid s (piped p s) (pipeRows p)
 pipe-laid done             s = laid-id s
 pipe-laid (mapᵖ f p)       s = laid-∘ (pipeRows-pre p) (map-laid f s) (pipe-laid p _)
 pipe-laid (filterᵖ q p)    s = laid-∘ (pipeRows-pre p) (spread-laid _ s) (pipe-laid p _)
@@ -340,7 +340,7 @@ module _ {A : Set} (all : List A) where
   ... | inj₂ p = subst (λ w → Prefix _≡_ w (ofRows 0 all)) (prefix-end m p (of-ends 0 all)) (prefix-refl _)
 
 -- Two programs whose whole runs tell the same are one.
-whole-⊑ : ∀ {A} {s t : SObs [] A} {rs₀ rt₀} → (∀ {rs} → Met (events s) rs → Prefix _≡_ rs rs₀) → Met (events t) rt₀ → heard rs₀ ≡ heard rt₀ → s ⊑ t
+whole-⊑ : ∀ {A} {s t : Unbatched [] A} {rs₀ rt₀} → (∀ {rs} → Met (events s) rs → Prefix _≡_ rs rs₀) → Met (events t) rt₀ → heard rs₀ ≡ heard rt₀ → s ⊑ t
 whole-⊑ most run eq m = let (ws , q , eq′) = pre-map _ _ (most m) eq in ws , begins q run , eq′
 
 pipeline-of : ∀ {A B} (p : Pipeline A B) (xs : List A) → piped p (of xs) ≈ of (listed p xs)
@@ -365,7 +365,7 @@ mapRows-cut f ((q , end) ∷ rx)   (refl ∷ []) = (q , end) ∷ [] , refl ∷ [
 mapRows-cut f ((q , skip) ∷ rx)  p          = let (rx′ , p′ , eq) = mapRows-cut f rx p in (q , skip) ∷ rx′ , refl ∷ p′ , eq
 mapRows-cut f ((q , pin r) ∷ rx) p          = let (rx′ , p′ , eq) = mapRows-cut f rx p in (q , pin r) ∷ rx′ , refl ∷ p′ , eq
 
-map-instants : ∀ {A B} (f : A → B) (s : SObs [] A) {rs} → Met (events (map f s)) rs
+map-instants : ∀ {A B} (f : A → B) (s : Unbatched [] A) {rs} → Met (events (map f s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × outs rs ≡ L.map (λ r → proj₁ r , f (proj₂ r)) (outs rs′)
 map-instants f s m = let (rx , mx , p) = from (map-laid f s) m ; (rx′ , p′ , eq) = mapRows-cut f rx p in rx′ , begins p′ mx , eq
 
@@ -378,7 +378,7 @@ scanRows-cut f z ((q , end) ∷ rx)   (refl ∷ []) = (q , end) ∷ [] , refl �
 scanRows-cut f z ((q , skip) ∷ rx)  p          = let (rx′ , p′ , eq) = scanRows-cut f z rx p in (q , skip) ∷ rx′ , refl ∷ p′ , eq
 scanRows-cut f z ((q , pin r) ∷ rx) p          = let (rx′ , p′ , eq) = scanRows-cut f z rx p in (q , pin r) ∷ rx′ , refl ∷ p′ , eq
 
-scan-instants : ∀ {A B} (f : B → A → B) z (s : SObs [] A) {rs} → Met (events (scan f z s)) rs
+scan-instants : ∀ {A B} (f : B → A → B) z (s : Unbatched [] A) {rs} → Met (events (scan f z s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × L.map proj₁ (outs rs) ≡ L.map proj₁ (outs rs′)
 scan-instants f z s m = let (rx , mx , p) = from (scan-laid f z s) m ; (rx′ , p′ , eq) = scanRows-cut f z rx p in rx′ , begins p′ mx , eq
 
@@ -398,7 +398,7 @@ pre-⊆ f {zs = zs} [] _ = minimum zs
 pre-⊆ f (refl ∷ p) (eq ∷ h)  = eq ∷ pre-⊆ f p h
 pre-⊆ f (refl ∷ p) (z ∷ʳ h)  = z ∷ʳ pre-⊆ f (refl ∷ p) h
 
-filter-instants : ∀ {A} (p : A → Bool) (s : SObs [] A) {rs} → Met (events (filter p s)) rs
+filter-instants : ∀ {A} (p : A → Bool) (s : Unbatched [] A) {rs} → Met (events (filter p s)) rs
   → Σ _ λ rs′ → Met (events s) rs′
       × L.map (λ r → instantOf (proj₁ r) , proj₂ r) (outs rs) ⊆ L.map (λ r → instantOf (proj₁ r) , proj₂ r) (outs rs′)
 filter-instants {A} p s m = let (rx , mx , pr) = from (spread-laid pick s) m in rx , mx , pre-⊆ _ (outs-pre pr) (among rx)
@@ -421,6 +421,6 @@ filter-instants {A} p s m = let (rx , mx , pr) = from (spread-laid pick s) m in 
 ------------------------------------------------------------------------
 -- Subscriptions
 
-end-stops : ∀ {A} (s : SObs [] A) {c k e} → events s c end → events s k e → Unpinned e → k ≼ c
+end-stops : ∀ {A} (s : Unbatched [] A) {c k e} → events s c end → events s k e → Unpinned e → k ≼ c
 end-stops s y x u lt with InvAt.quiet (inv-at (plain s)) y x lt
 ... | _ , refl , _ = u

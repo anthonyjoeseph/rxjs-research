@@ -6,6 +6,7 @@
 module Tree where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Empty using (⊥)
 open import Data.List using (List; _∷_; [])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -46,28 +47,41 @@ data FlatOp : Set where
 --
 -- `takeWhile`'s flag is rxjs's `inclusive`: whether the first failing
 -- value leaves before the completion.
+--
+-- `batch-simultaneous` gathers the values of one instant into one list.  It
+-- is srxjs's own: rxjs has no such operator, so what rxjs runs (`Obs`) holds
+-- none, and an author's program (`simultaneous.SObs`) is elaborated into a
+-- tree without it.  `B` is where it may stand: a node carries a proof of it.
 mutual
-  data Obs (C : Set → Set₁) : List Set → Set → Set₁ where
-    cold      : ∀ {Γ A} → C A → Obs C Γ A
-    empty     : ∀ {Γ A} → Obs C Γ A
-    of        : ∀ {Γ A} → List A → Obs C Γ A
-    map       : ∀ {Γ A B} → (A → B) → Obs C Γ A → Obs C Γ B
-    scan      : ∀ {Γ A B} → (B → A → B) → B → Obs C Γ A → Obs C Γ B
-    takeWhile : ∀ {Γ A} → Bool → (A → Bool) → Obs C Γ A → Obs C Γ A
-    flatMap   : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A → Obs C Γ B
-    connect   : ∀ {Γ A B} → Obs C Γ A → Obs C (A ∷ Γ) B → Obs C Γ B
-    connected : ∀ {Γ A} → A ∈ Γ → Obs C Γ A
-    defer     : ∀ {Γ A} → Later C Γ A → Obs C Γ A
+  data ObsOf (B : Set) (C : Set → Set₁) : List Set → Set → Set₁ where
+    cold      : ∀ {Γ A} → C A → ObsOf B C Γ A
+    empty     : ∀ {Γ A} → ObsOf B C Γ A
+    of        : ∀ {Γ A} → List A → ObsOf B C Γ A
+    map       : ∀ {Γ A X} → (A → X) → ObsOf B C Γ A → ObsOf B C Γ X
+    scan      : ∀ {Γ A X} → (X → A → X) → X → ObsOf B C Γ A → ObsOf B C Γ X
+    takeWhile : ∀ {Γ A} → Bool → (A → Bool) → ObsOf B C Γ A → ObsOf B C Γ A
+    flatMap   : ∀ {Γ A X} → FlatOp → (A → ObsOf B C Γ X) → ObsOf B C Γ A → ObsOf B C Γ X
+    connect   : ∀ {Γ A X} → ObsOf B C Γ A → ObsOf B C (A ∷ Γ) X → ObsOf B C Γ X
+    connected : ∀ {Γ A} → A ∈ Γ → ObsOf B C Γ A
+    defer     : ∀ {Γ A} → LaterOf B C Γ A → ObsOf B C Γ A
+    batch-simultaneous : ∀ {Γ A} {allowed : B} → ObsOf B C Γ A → ObsOf B C Γ (List A)
 
-  record Later (C : Set → Set₁) (Γ : List Set) (A : Set) : Set₁ where
+  record LaterOf (B : Set) (C : Set → Set₁) (Γ : List Set) (A : Set) : Set₁ where
     coinductive
-    field force : Obs C Γ A
+    field force : ObsOf B C Γ A
+
+-- What rxjs runs.
+Obs : (Set → Set₁) → List Set → Set → Set₁
+Obs = ObsOf ⊥
+
+Later : (Set → Set₁) → List Set → Set → Set₁
+Later = LaterOf ⊥
 
 -- Move a program to a larger scope (a `connect` bound around it).
 -- Corecursive through `defer`: the renamed body is produced only when
 -- forced.
 mutual
-  rename : ∀ {C Γ Δ A} → (∀ {X} → X ∈ Γ → X ∈ Δ) → Obs C Γ A → Obs C Δ A
+  rename : ∀ {B C Γ Δ A} → (∀ {X} → X ∈ Γ → X ∈ Δ) → ObsOf B C Γ A → ObsOf B C Δ A
   rename r (cold c)         = cold c
   rename r empty            = empty
   rename r (of xs)          = of xs
@@ -82,19 +96,20 @@ mutual
       ext r (there i) = there (r i)
   rename r (connected i)   = connected (r i)
   rename r (defer l)        = defer (renameLater r l)
+  rename r (batch-simultaneous {allowed = b} s) = batch-simultaneous {allowed = b} (rename r s)
 
-  renameLater : ∀ {C Γ Δ A} → (∀ {X} → X ∈ Γ → X ∈ Δ) → Later C Γ A → Later C Δ A
-  renameLater r l .Later.force = rename r (Later.force l)
+  renameLater : ∀ {B C Γ Δ A} → (∀ {X} → X ∈ Γ → X ∈ Δ) → LaterOf B C Γ A → LaterOf B C Δ A
+  renameLater r l .LaterOf.force = rename r (LaterOf.force l)
 
 ------------------------------------------------------------------------
 -- Derived
 
-merge : ∀ {C Γ A} → Obs C Γ A → Obs C Γ A → Obs C Γ A
+merge : ∀ {B C Γ A} → ObsOf B C Γ A → ObsOf B C Γ A → ObsOf B C Γ A
 merge s t = flatMap (mergeᶠ nothing) (λ b → if b then s else t) (of (true ∷ false ∷ []))
 
 -- The motivating example: no μ, no binder, no restriction on where the
 -- self-reference sits beyond `defer`.  Emits 1 forever, synchronously.
 -- `merge (of [ 1 ]) (defer ones)` unfolded: Agda sees a guard only
 -- under constructors, never through `merge` or `if`.
-ones : ∀ {C Γ} → Obs C Γ ℕ
-ones = flatMap (mergeᶠ nothing) (λ { true → of (1 ∷ []) ; false → defer (λ where .Later.force → ones) }) (of (true ∷ false ∷ []))
+ones : ∀ {B C Γ} → ObsOf B C Γ ℕ
+ones = flatMap (mergeᶠ nothing) (λ { true → of (1 ∷ []) ; false → defer (λ where .LaterOf.force → ones) }) (of (true ∷ false ∷ []))

@@ -26,7 +26,7 @@ open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Read using (Run; []; _∷_)
 open import simultaneous.Layers using (run-past-end; run-has; run-row; snoc-view)
 open import simultaneous.Relations using (events; Met; outs; values; Ends)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import composite.Chain using (ends-snoc; in-outs; later; Over; module Chain)
 open import composite.Layout using (Rows; begins)
 import composite.Onto as Onto
@@ -42,7 +42,7 @@ values-timed : ∀ {A : Set} (rs : Rows A) → values rs ≡ L.map proj₂ (time
 values-timed rs = map-∘ (outs rs)
 
 -- What completes, completes at some tick.
-finished : ∀ {A} (s : SObs [] A) {vs} → Finishes s vs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ vs
+finished : ∀ {A} (s : Unbatched [] A) {vs} → Finishes s vs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ vs
 finished s (rs , m , e , refl) = go rs (ends-split m e) m
   where
     ends-split : ∀ {t : EmissionSet _} {c rs} → Run t c rs → Ends rs → Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]
@@ -53,7 +53,7 @@ finished s (rs , m , e , refl) = go rs (ends-split m e) m
     go : ∀ rs → (Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]) → Met (events s) rs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ values rs
     go rs (ys , k , refl) m = _ , _ , (ys , k , m , refl , refl) , sym (values-timed rs)
 
-over-finishes : ∀ {A} (s : SObs [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
+over-finishes : ∀ {A} (s : Unbatched [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
 over-finishes s (rs , c , m , refl , _) = _ , m , ends-snoc rs , values-timed (rs ++ [ (c , end) ])
 
 -- A run that completes has met every value.
@@ -68,7 +68,7 @@ all-met I {rs} m e {q} x = go (ended rs e)
     go (c , i) = in-outs (run-has (InvAt.func I) m x tt tt (≺→≼ {q} {c} (val-end I x (proj₁ (run-row m i)))) i)
 
 -- A run up to any of its values.
-upto : ∀ {A} (s : SObs [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
+upto : ∀ {A} (s : Unbatched [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
 upto s {rs} xs m eq = let (rs′ , p , eq′) = go rs xs eq in rs′ , begins p m , eq′
   where
     go : ∀ rs xs {ys} → values rs ≡ xs ++ ys → Σ _ λ rs′ → Prefix _≡_ rs′ rs × values rs′ ≡ xs
@@ -81,11 +81,11 @@ upto s {rs} xs m eq = let (rs′ , p , eq′) = go rs xs eq in rs′ , begins p 
 ------------------------------------------------------------------------
 -- The lanes of some values, each to its end
 
-data Lanes {A B : Set} (f : A → SObs [] B) : List A → List B → Set where
+data Lanes {A B : Set} (f : A → Unbatched [] B) : List A → List B → Set where
   []  : Lanes f [] []
   _∷_ : ∀ {a as vs ws} → Finishes (f a) vs → Lanes f as ws → Lanes f (a ∷ as) (vs ++ ws)
 
-module _ {A B : Set} {f : A → SObs [] B} where
+module _ {A B : Set} {f : A → Unbatched [] B} where
   lanes-++ : ∀ {as bs vs ws} → Lanes f as vs → Lanes f bs ws → Lanes f (as ++ bs) (vs ++ ws)
   lanes-++ []       ms = ms
   lanes-++ {ws = ws} (_∷_ {vs = vs} {us} l ls) ms = subst (Lanes f _) (sym (++-assoc vs us ws)) (l ∷ lanes-++ ls ms)
@@ -115,7 +115,7 @@ module _ {A B : Set} {f : A → SObs [] B} where
 ------------------------------------------------------------------------
 -- A `concatMap`'s runs
 
-module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
+module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   open Chain f s using (Parts; []; _∷_; Reads; none; within; whole; chain)
 
   data Turns (rs : Rows B) : Set where
@@ -213,13 +213,13 @@ module _ {A B : Set} (f : A → SObs [] B) (s : SObs [] A) where
 ------------------------------------------------------------------------
 -- Nested either way
 
-module _ {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
+module _ {A B C : Set} (g : B → Unbatched [] C) (f : A → Unbatched [] B) (s : Unbatched [] A)
          (lvˡ : Live (concatMap g (concatMap f s))) (lvʳ : Live (concatMap (λ a → concatMap g (f a)) s)) where
   private
-    h : A → SObs [] C
+    h : A → Unbatched [] C
     h a = concatMap g (f a)
 
-    inner : SObs [] B
+    inner : Unbatched [] B
     inner = concatMap f s
 
     lv-inner : Live inner
@@ -229,7 +229,7 @@ module _ {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] 
     module Kʳ = Never-hangs h s lvʳ
     module M  = Never-hangs f s lv-inner
 
-    Reached : (t : SObs [] C) → List C → Set
+    Reached : (t : Unbatched [] C) → List C → Set
     Reached t vs = Σ _ λ rs → Met (events t) rs × vs ≡ values rs
 
     -- Each value's inner lanes, put through `g`, are its one lane.

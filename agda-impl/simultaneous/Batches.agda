@@ -5,6 +5,7 @@
 -- reads (`placed`), each batch in the instant of the row that released it.
 module simultaneous.Batches where
 
+open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; _++_; [_]; concat)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -21,36 +22,36 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
-open import Tree using (Obs; scan)
-open import denotation.Position using (Pos; root; instant; ix; _⊕_)
+open import Tree using (Obs; ObsOf; scan)
+open import denotation.Position using (Pos; root; instant; ix; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; ⟦_⟧; _≺_)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; ⟦_⟧; enter; _≺_)
 open import denotation.Laws using (inv-⟦⟧)
-open import denotation.Laws.Modulus using (≺→≼)
+open import denotation.Laws.Modulus using (≺→≼; ≼-refl; upto)
+open import denotation.Laws.Limit using (at-stage)
 open import denotation.Laws.Worlds using (Hots; InvAt)
 open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
+open import simultaneous.Answered using (elab-at)
+open import simultaneous.Approximants using (module Toward)
 open import simultaneous.BatchList using (shed)
 open import simultaneous.BatchRows using (scan-src; scan-has; scan-few; module EachRows)
+open import simultaneous.BegunOps using (IsBegin)
+open import simultaneous.Begun using (Ans; At; found; excused; answer; sooner; module Found)
 open import simultaneous.BatchRun using (Runs; unrank-inj; released; releases; ended; ends)
 open import simultaneous.CutLimit using (listed)
 open import simultaneous.EnterFew using (enter-few)
 open import simultaneous.Heard using (Hears; module Hearing)
 open import simultaneous.InstEmit using (value; begin)
 open import simultaneous.Layers using (at; at-func; inv-at; pinby-vis; seen-at; vis-end-at; run-row; run-past-end; snoc-view; ends-last; prefix-end; scanRows; eachRows; laneRows; module ScanLayer; module EachLayer)
-open import simultaneous.Led using (few-of; By)
-open import simultaneous.LedCold using (IsBegin)
-open import simultaneous.LedTop using (led-top)
 open import simultaneous.Ranks using (unrankᴱ; unrank; carry-before; before-rank; rank-of; Ranks; ranks; ranks-x)
 open import simultaneous.Reaching using (reach-row; visible-unpinned)
-open import simultaneous.Readings using (core)
-open import simultaneous.Relations using (Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
+open import simultaneous.Relations using (core; Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
 open import simultaneous.RootDeep using (ok-core)
-open import simultaneous.SObs using (SObs; plain; module Elaborate)
-open import simultaneous.Spread using (few-down)
+open import simultaneous.SObs using (Fixed; timed; module Elaborate)
+open import simultaneous.Spread using (few-of; few-down)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Unshut using (early-core)
 
 open Elaborate {C = Timeline} ending using (IE; Read; Batching; emit; over; done; bstep; each; reads; elaborate)
 
@@ -311,29 +312,32 @@ module Layered {A : Set} (read : Obs Timeline [] (Read A)) where
 ------------------------------------------------------------------------
 -- The elaborated run, batched
 
-module _ {A : Set} (o : SObs [] A) where
+-- Read where a batcher reads it, nobody else to answer.
+begun-core : ∀ {B A} (o : ObsOf B Fixed [] A) {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ elaborate (timed o) ⟧ []ᴬ) core)
+begun-core o {u} lt .Ans.answers {y} x v a k = at-stage (T.down x v) λ m ag →
+    elab-at m o (λ i → i) []ᴬ (λ ()) {C = λ _ → ⊥} (tt , λ ()) (record { runs = λ () }) .At.reads lt .Ans.answers (proj₁ (upto ag (≼-refl {y})) x) v a λ
+      { (excused ()) ; (answer r) → k (answer (found (proj₂ (upto ag (≺→≼ {r .Found.at} {y} (sooner r a))) (r .Found.row)) (r .Found.is) (r .Found.from) (r .Found.to))) }
+  where module T = Toward (elaborate (timed o)) core ok-core
+
+module _ {B : Set} {A : Set} (o : ObsOf B Fixed [] A) where
   private
     opaque
       inv : InvAt (Hots []ᴬ) core (elaborated o)
-      inv = inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) core (tt , λ ())
+      inv = inv-⟦⟧ (elaborate (timed o)) []ᴬ (λ ()) core (tt , λ ())
 
     runs : Runs (elaborated o)
     runs = record
       { func    = InvAt.func inv
       ; vis-end = λ x v y cq → pinby-vis v (InvAt.quiet inv y x cq)
-      ; rank-at = λ x v → rank-of (listed (elaborate (plain o)) core (tt , λ ()) (few-of (⟦ elaborate (plain o) ⟧ []ᴬ) core x v))
+      ; rank-at = λ x v → rank-of (listed (elaborate (timed o)) core (tt , λ ()) (few-of (⟦ elaborate (timed o) ⟧ []ᴬ) core x v))
       ; reaches = reach-row o
       ; ranks   = ranks-x o
       }
 
-    by-begin : ∀ {y} → By IsBegin (elaborated o) y → Σ Pos λ s → elaborated o s (out begin) × instant s ≡ instant y
-    by-begin (s , _ , x , refl , same , _) = s , x , same
-
-    module HR = Hearing (elaborate (plain o)) inv (early-core o)
-      (λ {y} x v lt → by-begin {y} (led-top (plain o) core ok-core x v lt)) (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
+    module HR = Hearing (elaborate (timed o)) inv (begun-core o) (λ {q} → listed (elaborate (timed o)) core (tt , λ ()) {q})
 
   batches : Batches (batched o) (elaborated o)
-  batches = Layered.batches-of (reads (elaborate (plain o))) HR.hears runs
+  batches = Layered.batches-of (reads (elaborate (timed o))) HR.hears runs
 
   batcher-ends : EndsWith (batched o) (elaborated o)
-  batcher-ends = Layered.ends-of (reads (elaborate (plain o))) HR.hears runs
+  batcher-ends = Layered.ends-of (reads (elaborate (timed o))) HR.hears runs

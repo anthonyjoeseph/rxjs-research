@@ -29,7 +29,7 @@ open import denotation.Read using (Run; []; _∷_)
 open import simultaneous.Layers using (run-past-end; prefix-end; laneRows; eachRows)
 open import simultaneous.Prefixes using (prefix-ext; prefix-trans; prefix-++; prefix-self)
 open import simultaneous.Relations using (events; Met; values; Ends)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import composite.Beside using (left-read)
 open import composite.Buffers using (timed-++; of-timed; joined; first; both; lane-ends; through; takeRows-ends; Halted; Timed; some; all; told-timed;
   mine; lhs; rhs; ours; theirs; unstopped; apply; applied; filter-map)
@@ -83,7 +83,7 @@ module _ {A B : Set} (f : A → List B) where
   eachRows-ends ((_ , skip) ∷ rx)  e = there (eachRows-ends rx e)
   eachRows-ends ((_ , pin _) ∷ rx) e = there (eachRows-ends rx e)
 
-  spread-read : ∀ (s : SObs [] A) {rs} → Met (events (spread f s)) rs
+  spread-read : ∀ (s : Unbatched [] A) {rs} → Met (events (spread f s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (timed rs) (along f (timed rx)) × (Ends rs → Ends rx × timed rs ≡ along f (timed rx))
   spread-read s {rs} m = laid (from (spread-laid f s) m)
     where
@@ -110,7 +110,7 @@ module _ {A : Set} (p : A → Bool) where
   takeRows-timed (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
   ... | refl = refl
 
-  while-read : ∀ (s : SObs [] A) {rs} → Met (events (takeWhile true p s)) rs
+  while-read : ∀ (s : Unbatched [] A) {rs} → Met (events (takeWhile true p s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (timed rs) (through p′ (timed rx)) × (Ends rs → Halted p rx × timed rs ≡ through p′ (timed rx))
   while-read s {rs} m = laid (from (takeWhile-laid true p s) m)
     where
@@ -161,13 +161,13 @@ module _ {A : Set} where
 ------------------------------------------------------------------------
 -- What the windows share
 
-module _ {A X : Set} (c : SObs [] X) (s : SObs [] A) where
+module _ {A X : Set} (c : Unbatched [] X) (s : Unbatched [] A) where
   private
     -- The words, before the stream of them is cut.
-    words : SObs [] (Token A)
+    words : Unbatched [] (Token A)
     words = merge (lhs c s) (rhs c s)
 
-    shared : SObs [] (Pane A)
+    shared : Unbatched [] (Pane A)
     shared = concatᵒ (of [ open′ ]) (spread panes (tokens c s))
 
     goes : ℕ × Token A → Bool

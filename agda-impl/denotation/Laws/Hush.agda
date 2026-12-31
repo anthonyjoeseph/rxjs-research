@@ -24,7 +24,7 @@ open import Induction.WellFounded using (Acc; acc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
@@ -322,7 +322,7 @@ hush-approx n       (connect s b)     ρ g sh e =
     (λ {t} L sh′ e′ → hush-approx n b (hot t ∷ ρ) (good-cons L g) sh′ e′)
 hush-approx n       (connected i)     ρ g sh e = e i
 hush-approx zero    (defer l)         ρ g sh e = leaf-hush {d = Op.⊥} (λ {H′} → spin-inv {H = H′}) sh
-hush-approx (suc n) (defer l)         ρ g sh e = defer-hush {s = approx n (Later.force l) ρ} sh (hush-approx n (Later.force l) ρ g sh e)
+hush-approx (suc n) (defer l)         ρ g sh e = defer-hush {s = approx n (LaterOf.force l) ρ} sh (hush-approx n (LaterOf.force l) ρ g sh e)
 
 -- AN APPROXIMANT'S BODY HUSHES by its handle's silence.
 hush-at : ∀ {Γ A B} n (b : Obs Timeline (A ∷ Γ) B) (ρ : DenEnv Γ) → GoodEnv ρ → Hushes (Hots ρ) (λ h → approx n b (h ∷ ρ))

@@ -29,7 +29,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; last; inside; _⊕_; nested; fired; _▸_)
 open import denotation.Events using (Timeline; fixed; ending; start; seat; tape; Events; From; Frame; done; quiet; at; emit; stall; close; module From∞; module Frame∞; frames; burst)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_; At; Superseded; InE; at-out;
@@ -614,10 +614,10 @@ mutual
   tree-backed n (connected i) ρ uρ D p a bd = inj₁ (env-in (dbd D) i bd)
   tree-backed zero (defer l) ρ uρ D p a {N} (refl , refl) =
     over {t = TR (S (3 + N) p)} (λ x → at-tr (spin-is (3 + N) l p) (tr-at refl x)) (inj₂ (spin-backed p))
-  tree-backed (suc n) (defer l) ρ uρ D p a {N} {b} {g} bd with tree-backed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
+  tree-backed (suc n) (defer l) ρ uρ D p a {N} {b} {g} bd with tree-backed n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
   ... | inj₁ env = inj₁ env
-  ... | inj₂ k   = inj₂ (carry (λ x x′ → InvAt.flat (tab-at n (Later.force l) uρ D (admits-step D a) N) x x′)
-      (hold-≼ (tree-bounded n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) g bd)
+  ... | inj₂ k   = inj₂ (carry (λ x x′ → InvAt.flat (tab-at n (LaterOf.force l) uρ D (admits-step D a) N) x x′)
+      (hold-≼ (tree-bounded n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a)) g bd)
       (λ x yb k → stay (defer-tr← n l uρ p (inj₂ x)) yb k) (λ eq → inj₁ (trans eq (inst-⊕ p [ ix 1 ]))) k)
 
   -- A flatMap's own, by its join.

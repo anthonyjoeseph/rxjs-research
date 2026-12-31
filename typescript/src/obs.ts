@@ -47,7 +47,8 @@ export type Tm =
   | ["inr", Tm]
   | ["case", Tm, Tm, Tm]
   | ["nil"]
-  | ["cons", Tm, Tm];
+  | ["cons", Tm, Tm]
+  | ["digits", Tm];
 
 export type FlatOp = ["merge"] | ["merge", number] | ["switch"] | ["exhaust"];
 
@@ -64,7 +65,8 @@ export type Code =
   | ["connected", number]
   | ["mu", Code]
   | ["var", number]
-  | ["defer", Code];
+  | ["defer", Code]
+  | ["batch", Code];
 
 const nat = (v: Value): bigint => BigInt(v as number | bigint);
 const pair = (v: Value): Value[] => v as Value[];
@@ -105,6 +107,11 @@ export const evalTm = (tm: Tm, th: Value[]): Value => {
       return [];
     case "cons":
       return [evalTm(tm[1], th), ...pair(evalTm(tm[2], th))];
+    case "digits":
+      return pair(evalTm(tm[1], th)).reduce<bigint>(
+        (n, a) => n * 10n + nat(a),
+        1n,
+      );
   }
 };
 
@@ -143,7 +150,8 @@ const cold = (
       : concat(play(sch, frames, false), play(sch, frames, true).pipe(repeat()))
     : concat(play(sch, frames, false), completes ? EMPTY : NEVER);
 
-// One library's operators, `O` its observable of a value.
+// One library's operators, `O` its observable of a value.  rxjs has no
+// batch, and is never handed a program holding one.
 type Library<O> = {
   cold: (source: Observable<Value>) => O;
   empty: O;
@@ -155,6 +163,7 @@ type Library<O> = {
   concat: (s: O, t: O) => O;
   connect: (s: O, body: (shared: O) => O) => O;
   defer: (make: () => O) => O;
+  batch?: (s: O) => O;
 };
 
 export const rxjs: Library<Observable<Value>> = {
@@ -198,6 +207,7 @@ export const srxjs: Library<SObservable<Value>> = {
   concat: (s, t) => concatS(s, t),
   connect: S.connect,
   defer: S.defer,
+  batch: (s) => s.pipe(S.batchSimultaneous),
 };
 
 // The recursion variables, unfolded at most `n` more times; the last
@@ -278,6 +288,11 @@ const compile = <O>(s: Scope<O>, code: Code): O => {
     case "defer": {
       const c = code[1];
       return lib.defer(() => compile({ ...s, g: [], d: [...s.g, ...s.d] }, c));
+    }
+    case "batch": {
+      if (lib.batch === undefined)
+        throw new Error("a batch in a program for a library without one");
+      return lib.batch(compile(s, code[1]));
     }
   }
 };

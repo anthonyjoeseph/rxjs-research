@@ -184,12 +184,6 @@ instant-≺ (a ∙ p) (b ∙ r) h = subst (λ x → T (isLt (lexi x (cmpPath p r
 past-tick : ∀ s {u e l ys} → tick s < u → s ≺ (cascade u e l ∙ ys)
 past-tick s {u} {e} {l} {ys} h = Equivalence.from T-≡ (earlier-tick s e l ys h)
 
--- Before a frame position, only the frame.
-frame-below : ∀ {q k} → q ≺ k → instant k ≡ frame → instant q ≡ frame
-frame-below {q} {k} qk fr with instant q ≟ⁱ instant k
-... | yes e = trans e fr
-... | no ne = ⊥-elim (frame-least (subst (λ i → instant q ≺ⁱ i) fr (≺-instant q k qk ne)))
-
 -- Past a row and before a row of its instant, only that instant.
 mid : ∀ q c w y → q ≼ c → c ≺ w → w ≼ y → instant q ≡ instant y → instant w ≡ instant q
 mid q c w y qc cw wy qy with ≼-split {w} {y} wy

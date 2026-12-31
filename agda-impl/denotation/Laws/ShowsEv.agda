@@ -14,7 +14,7 @@ open import Data.Nat.Properties using (suc-injective)
 open import Data.Product using (proj₁; proj₂; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; subst)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (DenEnv; enter; hot; ⟦_⟧; approx)
@@ -46,12 +46,12 @@ sk-⟦⟧ n (connect s b)     ρ g p ok =
 sk-⟦⟧ n (connected i)     ρ g p ok = shows-k (proj₂ (g i) p)
 sk-⟦⟧ n (defer l)         ρ g p ok =
   sk-same (λ x ¬y → ¬y (_ , proj₁ (defer-lim l ρ g p ok) x)) (λ x ¬y → ¬y (_ , proj₂ (defer-lim l ρ g p ok) x))
-    (sk-trunc (Guard.sk-guard b p (λ x → proj₁ (aft b (inv-⟦⟧ (Later.force l) ρ g) p ok x)) (body n)))
+    (sk-trunc (Guard.sk-guard b p (λ x → proj₁ (aft b (inv-⟦⟧ (LaterOf.force l) ρ g) p ok x)) (body n)))
   where
-    b = ⟦ Later.force l ⟧ ρ
+    b = ⟦ LaterOf.force l ⟧ ρ
     body : ∀ n {m} → n ≡ suc m → ShowsK m (enter b (p ⊕ [ ix 1 ]))
     body zero    ()
-    body (suc n) eq = subst (λ m → ShowsK m (enter b (p ⊕ [ ix 1 ]))) (suc-injective eq) (sk-⟦⟧ n (Later.force l) ρ g (p ⊕ [ ix 1 ]) (ok-step p ok))
+    body (suc n) eq = subst (λ m → ShowsK m (enter b (p ⊕ [ ix 1 ]))) (suc-injective eq) (sk-⟦⟧ n (LaterOf.force l) ρ g (p ⊕ [ ix 1 ]) (ok-step p ok))
 
 sk-approx : ∀ n k {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → ∀ p → Ok (Hots ρ) p → ShowsK n (enter (approx k o ρ) p)
 sk-approx n k       (cold c)          ρ g p ok = sk-cold c p
@@ -74,9 +74,9 @@ sk-approx n k       (connect s b)     ρ g p ok =
 sk-approx n k       (connected i)     ρ g p ok = shows-k (proj₂ (g i) p)
 sk-approx n zero    (defer l)         ρ g p ok = sk-⊥ p
 sk-approx n (suc k) (defer l)         ρ g p ok =
-  sk-trunc (Guard.sk-guard b p (λ x → proj₁ (aft b (inv-approx k (Later.force l) ρ g) p ok x)) (body n))
+  sk-trunc (Guard.sk-guard b p (λ x → proj₁ (aft b (inv-approx k (LaterOf.force l) ρ g) p ok x)) (body n))
   where
-    b = approx k (Later.force l) ρ
+    b = approx k (LaterOf.force l) ρ
     body : ∀ n {m} → n ≡ suc m → ShowsK m (enter b (p ⊕ [ ix 1 ]))
     body zero    ()
-    body (suc n) eq = subst (λ m → ShowsK m (enter b (p ⊕ [ ix 1 ]))) (suc-injective eq) (sk-approx n k (Later.force l) ρ g (p ⊕ [ ix 1 ]) (ok-step p ok))
+    body (suc n) eq = subst (λ m → ShowsK m (enter b (p ⊕ [ ix 1 ]))) (suc-injective eq) (sk-approx n k (LaterOf.force l) ρ g (p ⊕ [ ix 1 ]) (ok-step p ok))

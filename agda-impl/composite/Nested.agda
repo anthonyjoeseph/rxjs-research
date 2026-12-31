@@ -27,18 +27,18 @@ open import denotation.Laws.Shows using (few-down; few-via)
 open import denotation.Read using (Visible)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (module Merged; Quiet; whole; reached; val-end; few-visible)
 open import composite.Operators using (mergeMap)
 open import composite.Reading using (module Total; carries; at-root)
 open import composite.Runs using (_≈_)
 
 -- One set of visible rows: one program.
-same-visible : ∀ {A} (s t : SObs [] A) → (∀ {q e} → events s q e → Visible e → events t q e) → (∀ {q e} → events t q e → Visible e → events s q e) → s ≈ t
+same-visible : ∀ {A} (s t : Unbatched [] A) → (∀ {q e} → events s q e → Visible e → events t q e) → (∀ {q e} → events t q e → Visible e → events s q e) → s ≈ t
 same-visible s t to fro = carries s t (cong tick) T.there-on , carries t s (λ m → sym (cong tick m)) T.back-on
   where module T = Total {M = _≡_} (λ x vi → _ , refl , to x vi) (λ y vi → _ , refl , fro y vi) (λ { refl refl → id , id })
 
-module Nest {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A) where
+module Nest {A B C : Set} (g : B → Unbatched [] C) (f : A → Unbatched [] B) (s : Unbatched [] A) where
 
   -- The left nesting's inner merge, its outer, and the right's.
   module MI = Merged f s at-root
@@ -233,7 +233,7 @@ module Nest {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs 
   -- One set of visible rows
 
   private
-    E D : SObs [] C
+    E D : Unbatched [] C
     E = mergeMap g (mergeMap f s)
     D = mergeMap (λ a → mergeMap g (f a)) s
 
@@ -296,6 +296,6 @@ module Nest {A B C : Set} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs 
   assoc : E ≈ D
   assoc = same-visible E D rightward leftward
 
-mergeMap-assoc : ∀ {A B C} (g : B → SObs [] C) (f : A → SObs [] B) (s : SObs [] A)
+mergeMap-assoc : ∀ {A B C} (g : B → Unbatched [] C) (f : A → Unbatched [] B) (s : Unbatched [] A)
   → mergeMap g (mergeMap f s) ≈ mergeMap (λ a → mergeMap g (f a)) s
 mergeMap-assoc g f s = Nest.assoc g f s

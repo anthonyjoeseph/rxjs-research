@@ -22,7 +22,7 @@ open import Data.Unit.Polymorphic using () renaming (tt to tt₁)
 open import Function using (_|>′_)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; subst; cong)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix; last; _⊕_; nested; _▸_)
 open import denotation.Events using (Timeline; seat; tape; Frame; emit; stall; close; module From∞)
 open import denotation.EmissionSet using (EmissionSet; out; skip; module TakeWhile; ⟦_⟧; InE; at-out; at-end; _≺_; _≼_)
@@ -571,7 +571,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
   -- defer owed but its guard.
   sub-defer : ∀ {Cr C Γ A} {c : Ctx R Γ A} {l q p}
             → Inv Rt Cr C ⟨ c , pend (defer l) q , subscribing , p ⟩
-            → Inv Rt Cr C ⟨ c , pend (Later.force l) (q ⊕ [ ix 1 ]) , subscribing , q ⊕ [ ix 1 ] ⟩
+            → Inv Rt Cr C ⟨ c , pend (LaterOf.force l) (q ⊕ [ ix 1 ]) , subscribing , q ⊕ [ ix 1 ] ⟩
   sub-defer {C = C} {c = c} {l = l} {q = q} i =
     pend-view i |>′ λ (_ , _ , fr , ow , ok , ad , eq , wi) →
     DeferEntry.entry (scopeOf c) l q ok ad wi |>′ λ (m , wi′) →

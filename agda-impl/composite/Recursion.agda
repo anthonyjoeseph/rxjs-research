@@ -20,8 +20,8 @@ open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import Tree using (of; map; Later; defer; empty)
-open import simultaneous.SObs using (SObs; Fixed)
+open import Tree using (of; map; Later; LaterOf; defer; empty)
+open import simultaneous.SObs using (Unbatched; Fixed)
 open import composite.Buffers using (stepped)
 open import composite.Deferred using (unfolds; live-defer)
 open import composite.Gathered using (Shows; gathered; concatMap-↭)
@@ -34,7 +34,7 @@ open import composite.Shapes using (Rose; rose; kids; preorder; preorders; size;
 module _ {A : Set} where
   private
     -- A node's program: its kids.
-    down : Rose A → SObs [] (Rose A)
+    down : Rose A → Unbatched [] (Rose A)
     down u = of (kids u)
 
   ------------------------------------------------------------------------
@@ -134,13 +134,13 @@ module _ {A : Set} where
   ------------------------------------------------------------------------
   -- Each node's program its own, in its own time
 
-  module _ (f : Rose A → SObs [] (Rose A)) (lvf : ∀ t → Live (f t)) (kf : ∀ t → Σ _ λ us → Finishes (f t) us × us ↭ kids t) where
+  module _ (f : Rose A → Unbatched [] (Rose A)) (lvf : ∀ t → Live (f t)) (kf : ∀ t → Σ _ λ us → Finishes (f t) us × us ↭ kids t) where
     private
       at-once : ∀ (xs : List (Rose A)) → Shows (of xs) xs
       at-once xs = live-of xs , xs , Now.fin (now-of xs) , ↭-refl
 
-      deferred : ∀ (l : Later Fixed [] (Rose A)) {ts} → Shows (Later.force l) ts → Shows (defer l) ts
-      deferred l (lv , us , fin , p) = live-defer l lv , us , finishes-⊑ (Later.force l) (defer l) (proj₂ (unfolds l)) fin , p
+      deferred : ∀ (l : Later Fixed [] (Rose A)) {ts} → Shows (LaterOf.force l) ts → Shows (defer l) ts
+      deferred l (lv , us , fin , p) = live-defer l lv , us , finishes-⊑ (LaterOf.force l) (defer l) (proj₂ (unfolds l)) fin , p
 
       mutual
         grown : ∀ t → Shows (expandEach f t) (preorder t)

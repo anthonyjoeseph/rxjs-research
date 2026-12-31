@@ -1,9 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- WHAT THE BATCHER IS TOLD, row for row over the run it batches, `X`:
--- each emit under its own row, `done` past the run's end, and `over` once
--- the subscribe burst's own steps are through.  Few rows of it lie where
--- few of `X` do, and all in `X`'s instants or the frame.
+-- each emit under its own row, and `done` past the run's end.  Few rows of
+-- it lie where few of `X` do, and all in `X`'s instants or the frame.
 module simultaneous.Told where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -18,22 +17,21 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import Tree using (Obs; of; map; connect; connected)
+open import Tree using (Obs; of; map; connected)
 open import denotation.Position using (Pos; frame; root; instant; ix; last; sub; _∙_; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; Ev; out; skip; end; pin; hot; Bare; Proper; Few; Truncate; Rejoin; shown; heard; ended; late;
-  MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; at-end; enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Bounded; module Merge; module Connect)
+  MapT; map-out; map-skip; map-pin; map-end; at-out; on-out; at-end; enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Bounded; module Connect)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≼-trans; ≼-split; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≼-split; ≺-≼-≺; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
 open import simultaneous.ConcatTwo using (module Two)
-open import simultaneous.DenRows using (merge-out; bounded-out; conn-out; module Cat)
+open import simultaneous.DenRows using (bounded-out; conn-out; module Cat)
 open import simultaneous.Layers using (pinby-vis)
-open import simultaneous.Led using (few-of; past-sub; under-≺)
-open import simultaneous.Readings using (core)
+open import simultaneous.Relations using (core)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; by-trans; Spread; few-spread; Sp; sp-of; reached)
+open import simultaneous.Spread using (By; by-ext; by-trans; past-sub; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; concatˢ)
 
@@ -63,14 +61,7 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
 
   -- Few rows at one shown, few at all under it.
   few-under : ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
-  few-under {q} {e} zs x (ks , h) = q ∷ ks , go
-    where
-      go : ∀ {k e′} → X k e′ → k ≺ (q ⊕ zs) → k ∈ q ∷ ks
-      go {k} y lt with ≼-or-≻ q k
-      ... | inj₂ kq = there (h y kq)
-      ... | inj₁ le with ≼-split {q} {k} le
-      ...   | inj₂ refl = here refl
-      ...   | inj₁ qk   = ⊥-elim (≺-absurd {q ⊕ zs} {k} (under-≺ {X = X} (InvAt.flat I) {q} {k} zs x y qk) lt)
+  few-under {q} zs = few-beneath {X = X} (InvAt.flat I) {q} zs
 
   few-vis : ∀ {q e} zs → X q e → Visible e → Few X (q ⊕ zs)
   few-vis zs x v = few-under zs x (few-of d core x v)
@@ -79,9 +70,9 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   -- The run, handed on
 
   p₁ b g q₁ : Pos
-  p₁ = frame ∙ (ix 0 ∷ ix 1 ∷ [])
-  b  = frame ∙ (ix 0 ∷ ix 1 ∷ ix 0 ∷ [])
-  g  = frame ∙ (ix 0 ∷ ix 1 ∷ ix 0 ∷ ix 0 ∷ ix 1 ∷ [])
+  p₁ = root
+  b  = frame ∙ (ix 0 ∷ [])
+  g  = frame ∙ (ix 0 ∷ ix 0 ∷ ix 1 ∷ [])
   q₁ = b ⊕ [ ix 1 ]
 
   -- Where a row of the run is told; where `done` is, and where the body
@@ -282,115 +273,37 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
   c-spread (Joining.rhand () _)
 
   ----------------------------------------------------------------------
-  -- The connect, and the merge over it
+  -- The connect
 
   module Cn = Connect d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p₁
 
-  L : EmissionSet (Read A)
-  L = Truncate Cn.ConnT
-
-  sO : Bool → Obs Timeline [] (Read A)
-  sO c = if c then connect e₀ body else of (over ∷ [])
-
-  fO : Bool → Den (Read A)
-  fO c = ⟦ sO c ⟧ []ᴬ
-
-  OO : EmissionSet Bool
-  OO = enter (Op.of both) root
-
-  module MO = Merge fO OO
-
   O : EmissionSet (Read A)
-  O = Truncate MO.JoinT
+  O = Truncate Cn.ConnT
 
-  -- Where the frame's end is told.
-  qf : Pos
-  qf = frame ∙ (ix 1 ∷ ix 1 ∷ ix 0 ∷ [])
+  o-out : ∀ {k r} → O k (out r) → CRow k r
+  o-out x = c-out (conn-out d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p₁ x)
 
-  data ORow : Pos → Read A → Set where
-    o-emit : ∀ {q v} → X q (out v) → ORow (tq q) (emit v)
-    o-done : ∀ {c} → X c end → ORow (dp c) done
-    o-over : ORow qf over
-
-  o-out : ∀ {k r} → O k (out r) → ORow k r
-  o-out x with merge-out fO (Op.of both) root x
-  ... | q , true , (at-out , _) , l , _ with c-out (conn-out d (λ h → ⟦ body ⟧ (h ∷ᴬ []ᴬ)) p₁ l)
-  ...   | c-emit y = o-emit y
-  ...   | c-done y = o-done y
-  o-out x | q , true , (on-out (on-out ()) , _) , _
-  o-out x | q , false , (on-out at-out , _) , (at-out , _) , _ = o-over
-  o-out x | q , false , (on-out at-out , _) , (on-out () , _) , _
-  o-out x | q , false , (on-out (on-out ()) , _) , _
-
-  o-end : ∀ {y} → MO.JoinT y end → Σ Pos λ c → X c end × de c ≼ y
-  o-end {y} = λ { (Joining.oend _ dn) → go dn ; (Joining.lane _ _ _ _ ()) ; (Joining.lend _ _ _ _ _ dn) → go dn ; (Joining.run () _) ; (Joining.rend () _ _) }
-    where
-      go : MO.Done y → Σ Pos λ c → X c end × de c ≼ y
-      go ((z , oz , le) , lanes) with of-end root 0 both (proj₁ oz)
-      ... | refl with lanes (at-out , of-reach root 0 both {root ⊕ [ ix 0 ]} {out true}) tt (≺-≼-≺ {root ⊕ [ ix 0 ]} {root ⊕ [ last ]} {y} tt le) (λ ())
-      ...   | e , ((Cn.body w , _) , _) , ey with c-end (proj₁ w)
-      ...     | c , x , le′ = c , x , ≼-trans {de c} {e} {y} le′ ey
-
-  o-base : List Pos
-  o-base = (root ⊕ (ix 0 ∷ ix 0 ∷ [])) ∷ (root ⊕ (ix 1 ∷ ix 0 ∷ [])) ∷ (root ⊕ [ last ]) ∷ qf ∷ (root ⊕ (ix 1 ∷ ix 1 ∷ last ∷ [])) ∷ c-base
+  o-end : ∀ {y} → O y end → Σ Pos λ c → X c end × de c ≼ y
+  o-end (Cn.body w , _) = c-end (proj₁ w)
 
   o-at : Pos → List Pos
   o-at q = (q ⊕ [ ix 0 ]) ∷ c-at q
 
-  private
-    PlaceO : Pos → Set
-    PlaceO k = k ∈ o-base ⊎ Σ Pos λ q → Σ (Ev (IE A)) λ e′ → X q e′ × k ∈ o-at q × By q k
+  o-spread : Spread X Cn.ConnT c-base o-at
+  o-spread (Cn.body x) with c-spread (proj₁ x)
+  ... | inj₁ m                       = inj₁ m
+  ... | inj₂ (q , _ , y , m , by)    = inj₂ (q , _ , y , there m , by)
+  o-spread (Cn.burst {k} x _)    = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
+  o-spread (Cn.echo {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
+  o-spread (Cn.kept {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
 
-    conn-place : ∀ {k e} → L k e → PlaceO k
-    conn-place (Cn.body x , _) with c-spread (proj₁ x)
-    ... | inj₁ m                       = inj₁ (there (there (there (there (there m)))))
-    ... | inj₂ (q , _ , y , m , by)    = inj₂ (q , _ , y , there m , by)
-    conn-place (Cn.burst {k} x _ , _)    = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-    conn-place (Cn.echo {k} x _ _ _ , _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-    conn-place (Cn.kept {k} x _ _ _ , _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-
-    laneO-place : ∀ {q v k e} → OO q (out v) → enter (fO v) (q ⊕ [ ix 1 ]) k e → PlaceO k
-    laneO-place {v = true}  (at-out , _) l        = conn-place l
-    laneO-place {v = true}  (on-out (on-out ()) , _) _
-    laneO-place {v = false} (on-out at-out , _) (at-out , _)        = inj₁ (there (there (there (here refl))))
-    laneO-place {v = false} (on-out at-out , _) (on-out at-end , _) = inj₁ (there (there (there (there (here refl)))))
-    laneO-place {v = false} (on-out (on-out ()) , _) _
-
-    outerO-place : ∀ {q e} → OO q e → (∀ {v} → e ≡ out v → ⊥) → PlaceO q
-    outerO-place (at-out , _) n                = ⊥-elim (n refl)
-    outerO-place (on-out at-out , _) n         = ⊥-elim (n refl)
-    outerO-place (on-out (on-out at-end) , _) _ = inj₁ (there (there (here refl)))
-
-  o-spread : Spread X MO.JoinT o-base o-at
-  o-spread (Joining.val (at-out , _))        = inj₁ (here refl)
-  o-spread (Joining.val (on-out at-out , _)) = inj₁ (there (here refl))
-  o-spread (Joining.val (on-out (on-out ()) , _))
-  o-spread (Joining.step x)                  = outerO-place x λ ()
-  o-spread (Joining.opin x)                  = outerO-place x λ ()
-  o-spread (Joining.oend x _)                = outerO-place x λ ()
-  o-spread (Joining.opass x _)               = outerO-place x λ ()
-  o-spread (Joining.lane x _ (l , _) _ _)    = laneO-place x l
-  o-spread (Joining.lend x _ (l , _) _ _ _)  = laneO-place x l
-  o-spread (Joining.lpass x _ (l , _) _ _ _) = laneO-place x l
-  o-spread (Joining.hand _ _ _ _ ())
-  o-spread (Joining.left x _ (l , _) _ _)    = laneO-place x l
-  o-spread (Joining.run () _)
-  o-spread (Joining.rend () _ _)
-  o-spread (Joining.rpass () _ _)
-  o-spread (Joining.rhand () _)
-
-  o-sp : Sp X MO.JoinT
+  o-sp : Sp X Cn.ConnT
   o-sp = sp-of o-spread fr
     where
-      fr : ∀ {k} → k ∈ o-base → instant k ≡ frame
-      fr (here refl)                                                         = refl
-      fr (there (here refl))                                                 = refl
-      fr (there (there (here refl)))                                         = refl
-      fr (there (there (there (here refl))))                                 = refl
-      fr (there (there (there (there (here refl)))))                         = refl
-      fr (there (there (there (there (there (here refl))))))                 = refl
-      fr (there (there (there (there (there (there (here refl)))))))         = refl
-      fr (there (there (there (there (there (there (there (here refl)))))))) = refl
+      fr : ∀ {k} → k ∈ c-base → instant k ≡ frame
+      fr (here refl)                 = refl
+      fr (there (here refl))         = refl
+      fr (there (there (here refl))) = refl
 
   ----------------------------------------------------------------------
   -- The run's rows, told
@@ -399,28 +312,14 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
     map-few : ∀ {w} → Few X w → Few (MapT emit (enter h₀ g)) w
     map-few F = let (ks , h) = hot-few F in ks , λ { (map-out x) → h (proj₁ x) ; (map-skip x) → h (proj₁ x) ; (map-pin x) → h (proj₁ x) ; (map-end x) → h (proj₁ x) }
 
-    conn-few : ∀ {w} → Few X w → Few Cn.ConnT w
-    conn-few = few-spread {base = o-base} {o-at} sp
-      where
-        sp : Spread X Cn.ConnT o-base o-at
-        sp (Cn.body x) with c-spread (proj₁ x)
-        ... | inj₁ m                    = inj₁ (there (there (there (there (there m)))))
-        ... | inj₂ (q , _ , y , m , by) = inj₂ (q , _ , y , there m , by)
-        sp (Cn.burst {k} x _)    = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-        sp (Cn.echo {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-        sp (Cn.kept {k} x _ _ _) = inj₂ (k , _ , x , here refl , by-ext k [ ix 0 ])
-
-    past-p₁ : ∀ {q e} zs → X q e → p₁ ≺ (q ⊕ zs)
-    past-p₁ {q} zs x = ≺-≼-≺ {p₁} {q} {q ⊕ zs} (≺-trans {p₁} {core} {q} tt (past x)) (proj₁ (by-ext q zs))
-
-    -- A working row of the body is one of the whole.
-    up : ∀ {k e} → C k e → Few X k → p₁ ≺ k → denotation.EmissionSet.Work e → O k e
-    up x F lt w = reached (Joining.lane (at-out , of-reach root 0 both {root ⊕ [ ix 0 ]} {out true}) tt (reached (Cn.body x) (conn-few F) , lt) (λ ()) w) (Sp.few o-sp F)
+    -- A row of the body is one of the whole.
+    up : ∀ {k e} → C k e → Few X k → O k e
+    up x F = reached (Cn.body x) (Sp.few o-sp F)
 
     -- A row of the run, read by the body's first lane.
     lane₀ : ∀ {q e e′} → X q e → Few X (tq q) → MapT emit (enter h₀ g) (tq q) e′ → denotation.EmissionSet.Work e′ → O (tq q) e′
     lane₀ {q} x F y w = up (reached (Joining.lane Tw.ob₀ (0 , true , Tw.nth₀) (0 , g , Tw.sub₀ , (reached y (map-few F) , ≺-trans {g} {q} {tq q} (past-g x) (≺-ext q []))) (λ ()) w)
-                                    (few-spread c-spread F)) F (past-p₁ [ sub g ] x) w
+                                    (few-spread c-spread F)) F
 
     lone : ∀ {q e e′} → X q e → (∀ {c} → X c end → q ≼ c) → Few X (tq q) → (Proper X q e → Rejoin g (Proper X) (tq q) e′) → enter h₀ g (tq q) e′
     lone x pr F f = reached (f (x , pr)) (hot-few F)
@@ -452,18 +351,13 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
         ... | c₂ , y , refl with one-end x y
         ...   | refl = ≺-irrefl {tq c} lt
 
-    dp-under : ∀ c → dp c ≡ c ⊕ (sub g ∷ ix 1 ∷ ix 0 ∷ [])
-    dp-under c = trans (⊕-assoc (tq c) [ ix 1 ] [ ix 0 ]) (⊕-assoc c [ sub g ] (ix 1 ∷ ix 0 ∷ []))
+  dp-under : ∀ c → dp c ≡ c ⊕ (sub g ∷ ix 1 ∷ ix 0 ∷ [])
+  dp-under c = trans (⊕-assoc (tq c) [ ix 1 ] [ ix 0 ]) (⊕-assoc c [ sub g ] (ix 1 ∷ ix 0 ∷ []))
 
   done-in : ∀ {c} → X c end → O (dp c) (out done)
   done-in {c} x = up (reached (Joining.lane Tw.ob₁ (1 , false , Tw.nth₁) (1 , tq c ⊕ [ ix 1 ] , (Tw.nth₁ , starts₁ x) ,
                                 ((at-out , of-reach (tq c ⊕ [ ix 1 ]) 0 (done ∷ []) {dp c} {out done}) , ≺-ext (tq c ⊕ [ ix 1 ]) [])) (λ ()) tt)
                               (few-spread c-spread F)) F
-                     (subst (p₁ ≺_) (sym (dp-under c)) (past-p₁ (sub g ∷ ix 1 ∷ ix 0 ∷ []) x)) tt
     where
       F : Few X (dp c)
       F = subst (Few X) (sym (dp-under c)) (few-vis (sub g ∷ ix 1 ∷ ix 0 ∷ []) x tt)
-
-  over-in : Few X qf → O qf (out over)
-  over-in F = reached (Joining.lane (on-out at-out , of-reach root 0 both {root ⊕ [ ix 1 ]} {out false}) tt
-                        ((at-out , of-reach (root ⊕ (ix 1 ∷ ix 1 ∷ [])) 0 (over ∷ []) {qf} {out over}) , tt) (λ ()) tt) (Sp.few o-sp F)

@@ -94,7 +94,7 @@ open import adequacy.Few using (lag)
 open import adequacy.Apart.Floor using (Busy)
 open import adequacy.Bound using (good-full; pend-past)
 open Machine using (pend; subscribing)
-open import Tree using (Later; defer)
+open import Tree using (Later; LaterOf; defer)
 open import denotation.EmissionSet using (approx; DeferT; Lim) renaming (from to limᶠ; guard to dg; body to db)
 open import denotation.Laws using (inv-approx)
 open import denotation.Laws.Worlds using (Ok; InvAt; world-after; ok-step)
@@ -749,12 +749,12 @@ defer-row : ∀ {Γ A} (sc : Scope Γ) (l : Later Timeline Γ A) {q} → Adm sc 
           → pendRows (full sc) (defer l) q (q ⊕ [ ix 0 ]) skip
 defer-row sc l {q} a ok = limᶠ 1 row , [] , λ { (limᶠ N h) lt _ → ⊥-elim (before N (proj₁ (h (suc N) (n≤1+n N))) lt) }
   where
-    before : ∀ m {k e} → DeferT (approx m (Later.force l) (full sc)) q k e → k ≺ (q ⊕ [ ix 0 ]) → ⊥
+    before : ∀ m {k e} → DeferT (approx m (LaterOf.force l) (full sc)) q k e → k ≺ (q ⊕ [ ix 0 ]) → ⊥
     before m dg lt = ≺-irrefl {q ⊕ [ ix 0 ]} lt
     before m {k} (db x) lt =
       ≺-irrefl {q ⊕ [ ix 0 ]} (≺-trans {q ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} {q ⊕ [ ix 0 ]} (ticks q 0)
         (≺-trans {q ⊕ [ ix 1 ]} {k} {q ⊕ [ ix 0 ]} (world-after (InvAt.world I x) (InvAt.real I x)) lt))
-      where I = inv-approx m (Later.force l) (full sc) (good-full sc a) (q ⊕ [ ix 1 ]) (ok-step q ok)
+      where I = inv-approx m (LaterOf.force l) (full sc) (good-full sc a) (q ⊕ [ ix 1 ]) (ok-step q ok)
     row : ∀ n → 1 ≤ n → enter (approx n (defer l) (full sc)) q (q ⊕ [ ix 0 ]) skip
     row zero ()
     row (suc m) _ = dg , [] , λ x lt _ → ⊥-elim (before m x lt)

@@ -47,7 +47,7 @@ open import simultaneous.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import simultaneous.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Parts; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; good; hangs; held; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊕ˡ-⊕)
+open import simultaneous.TablePos using (Linked; Order; Ren; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊕ˡ-⊕; hotᴱ)
 
 -- What is abroad with a hot fewer.
 abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
@@ -62,7 +62,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) q) {Sp}
   (al : Aligned (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
   (lk : LinkedOn (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
-  (O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
+  (O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ)

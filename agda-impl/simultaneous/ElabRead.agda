@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Function using (Equivalence)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; connected)
+open import Tree using (Obs)
 open import denotation.EmissionSet using (EmissionSet; out; skip; end; pin; _≺_; _≼_; Rejoin; shown; heard; ended; late)
 open import denotation.Events using (Timeline; ending)
 open import denotation.Laws.BoundedInv using (end-uniq)
@@ -45,7 +45,7 @@ open import simultaneous.TableFlat using (module TabRows)
 open import simultaneous.TableHot using (module ConnEnv)
 open import simultaneous.TableKit using (Rows; TR)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.TablePos using (Ren)
+open import simultaneous.TablePos using (Ren; hotᴱ)
 open import simultaneous.TableRows using (RjRow)
 
 open Elaborate {C = Timeline} ending using (IE; elab)
@@ -125,7 +125,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
     ... | late {w} m _  = w , hot→ m
 
     one-q : ∀ {c c′} → TR (Q N) c end → TR (Q N) c′ end → c ≡ c′
-    one-q = end-uniq (tab-at n′ (elab (ext ρι) (connected (here refl))) uρ*′ D*′ ad* N)
+    one-q = end-uniq (tab-at n′ (hotᴱ (ext ρι) (here refl)) uρ*′ D*′ ad* N)
 
     -- EVERY READER ROW IS IN THE SUBSCRIPTION'S INSTANT, or a hot row's.
     q-inst : ∀ {m e} → TR (Q N) m e → instantOf m ≡ instantOf q* ⊎ Heard (ext ρι) ρ*′ N m

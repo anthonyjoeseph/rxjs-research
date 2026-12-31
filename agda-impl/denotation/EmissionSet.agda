@@ -38,7 +38,7 @@ open import Data.Unit using (⊤)
 open import Relation.Nullary using (¬_)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
+open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 import denotation.Events as E
 open import denotation.Position using (Pos; _<ᵖ_; inside; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline; tape; seat; start; ofᴱ)
@@ -470,7 +470,7 @@ approx n       (flatMap op f s)  ρ = Op.flatMap op (λ a → approx n (f a) ρ)
 approx n       (connect s b)     ρ = Op.connect (approx n s ρ) λ h → approx n b (h ∷ ρ)
 approx n       (connected i)     ρ = lookup ρ i
 approx zero    (defer l)         ρ = Op.⊥
-approx (suc n) (defer l)         ρ = Op.defer (approx n (Later.force l) ρ)
+approx (suc n) (defer l)         ρ = Op.defer (approx n (LaterOf.force l) ρ)
 
 -- THE LIMIT: a row every approximant has from some index on.
 data Lim {A : Set} (c : ℕ → EmissionSet A) (q : Pos) (e : Ev A) : Set where

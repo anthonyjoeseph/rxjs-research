@@ -468,7 +468,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
   -- The source, at the share's subscription, aligned at the cuts `Sp`.
   Src : (ℕ → Set) → Set₁
-  Src Sp = Out n s ρ uρ (wk ρι) ρ*s uρ*s (maps env) Sp (lw env) Ds p sp*
+  Src Sp = Out n s (elab (wk ρι) s) ρ uρ (wk ρι) ρ*s uρ*s (maps env) Sp (lw env) Ds p sp*
 
   -- Each lane, wherever subscribed alike, whatever the two binders hold.
   Lanes : Set₁
@@ -759,7 +759,7 @@ module Flat {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
         lkX : LinkedOn (maps env) ρ Sl (seat ⊕ [ ix 1 ]) stE
         adm : Admits (lw env) (seat ⊕ [ ix 1 ])
         adm* : Admits Dh stE
-        lane : Out n (f a) ρ uρ ρι² ρ*h uρ*h (maps env) Sl (lw env) Dh (seat ⊕ [ ix 1 ]) stE
+        lane : Out n (f a) (elab ρι² (f a)) ρ uρ ρι² ρ*h uρ*h (maps env) Sl (lw env) Dh (seat ⊕ [ ix 1 ]) stE
 
       -- Its subscription, its seat's second child.
       st : Pos

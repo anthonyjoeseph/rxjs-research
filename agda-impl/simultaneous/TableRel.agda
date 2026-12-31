@@ -19,44 +19,31 @@
 -- a child's elaboration.
 module simultaneous.TableRel where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_])
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; sym)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
-open import denotation.Events using (Timeline; From; fixed; ending)
+open import denotation.Events using (Timeline; ending)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (bind; scanRows; mapRows)
-open import Data.Maybe using (Maybe; just)
-open import simultaneous.SObs using (SObs; fixedˢ; plain; plainˡ; ext; module Elaborate)
-open import simultaneous.Listing using (UncutEnv; listC; listC-ok; listC-at)
-open import simultaneous.TableCorr using (same-trans; Side; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
-open import simultaneous.HorizonTree using (bd)
+open import simultaneous.SObs using (Unbatched; fixedˢ; plain; timedˡ; ext; module Elaborate)
+open import simultaneous.Listing using (UncutEnv)
+open import simultaneous.TableCorr using (same-trans; Rel; module Rel; Same; same; φ≡; nl→; lt→; put→)
 open import denotation.Up using (up)
-open import simultaneous.TablePos using (Ren; Tab; Tab*; alike-l; alike-r)
-open import simultaneous.TableDen using (Maps; dbd; Aligned; aligned-⊕; Admits; admits-step; admits-wk)
+open import simultaneous.TablePos using (Ren; alike-l; alike-r)
+open import simultaneous.TableDen using (Maps; Aligned; Admits; admits-step; admits-wk)
 open import simultaneous.TableFair using (LinkedOn; linked-on)
-open import simultaneous.TableEnv using (out-at; same-at; Out; EnvR; EnvEq; CohAt; maps; lw; lw*; hot; Full; Coh)
-open import simultaneous.TableMap using (map-tab)
-open import simultaneous.PlaceRest using (map-order; scan-order)
-open import simultaneous.TakeRest using (take-order)
-open import simultaneous.TableTake using (take-tab; take-hears; take-cong)
-open import simultaneous.TableScan using (scan-tab)
-open import simultaneous.TableDefer using (Guard; Deferred; defer-tab; defer-cong)
-open import simultaneous.DeferRest using (defer-guard; defer-order)
-open import simultaneous.TableSide using (tab-side; side-at)
-open import simultaneous.TableSpin using (spin-tab; spin-order)
-open import simultaneous.TableOf using (of-tab)
-open import simultaneous.BurstRest using (of-order)
-open import simultaneous.TableCold using (cold-tab; cold-order; linked-ticks)
+open import simultaneous.TableEnv using (out-at; same-at; Out; EnvR; EnvEq; CohAt; maps; lw; lw*; Full; Coh)
+open import simultaneous.JoinedRead using (module JoinedRead; joined-coh)
+open import simultaneous.TableFormers using (map-rel; map-coh; scan-rel; scan-coh; take-rel; take-coh; defer-rel; defer-coh; cold-rel; cold-coh; of-rel; of-coh; empty-rel; empty-coh; spin-rel; spin-coh)
 open import simultaneous.LayerRest using (flat-rel)
 open import simultaneous.LayerCoh using (flat-coh)
 open import simultaneous.TableFlat using (if-≡)
@@ -68,7 +55,6 @@ open import simultaneous.ConnFair using (module ConnFair)
 open import simultaneous.ConnCx using (ConnCx)
 open import simultaneous.ConnRecord using (module ConnRec)
 open import simultaneous.ConnOrder using (module ConnOrd)
-open import simultaneous.InstEmit using (value; begin)
 
 open Elaborate {C = Timeline} ending using (IE; elab; passes; mapIE; scanIE)
 
@@ -98,7 +84,7 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
   lkB : LinkedOn (CE.Ψ′ Rs) CE.ρ′ Sp (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   lkB = ConnFair.body-lk n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk
 
-  Ob : Out n b CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (CE.Ψ′ Rs) Sp CE.D′ CE.D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+  Ob : Out n b (elab (ext ρι) b) CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (CE.Ψ′ Rs) Sp CE.D′ CE.D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
   Ob = Fb CE.ρ′ CE.uρ′ (ext ρι) CE.ρ*′ CE.uρ*′ (C.env′ Rs al lk) (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
          CE.body-ad CE.body-ad* (C.al′ Rs al lk) lkB
 
@@ -211,161 +197,19 @@ conn-coh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {
   where module CC = ConnCoh n s b Fs Fb cs cb ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ {Sp} {Sp′} al al′ lk lk′
 
 ------------------------------------------------------------------------
--- The one-to-one formers and `defer`, over any child
-
--- An elaborated scan's listings: its state scanned, then read off.
-scanned-at : ∀ {Δ A B} n (f : B → A → B) z (s : Obs Timeline Δ (IE A)) (ρ : ℕ → All Tb.Listed Δ) p
-           → (λ N → listC (3 + N) n (map proj₂ (scan (scanIE f) (z , begin) s)) (ρ N) p)
-             ≡ (λ N → bind (bind (listC (3 + N) n s (ρ N) p) λ l → just (scanRows (scanIE f) (z , begin) l)) λ l → just (mapRows proj₂ l))
-scanned-at n f z s ρ p = trans (listC-at (3 +_) n (map proj₂ (scan (scanIE f) (z , begin) s)) ρ p)
-  (cong (λ (L : ℕ → Maybe (Tb.Listed _)) N → bind (L N) λ l → just (mapRows proj₂ l)) (listC-at (3 +_) n (scan (scanIE f) (z , begin) s) ρ p))
-
-opaque
-  map-rel : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) → Full n s → Full n (map f s)
-  map-rel n f s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
-        e  = listC-at (3 +_) n (map f s) ρ p
-        e* = listC-at (3 +_) n (map (mapIE f) (elab ρι s)) ρ* p*
-        S  = side-at e refl (tab-side n (map f s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side n (elab ρι (map f s)) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (map-tab f (Out.rel O) S S*) (map-order f (Out.rel O) S S* (Out.rest O)) (Out.hears O)
-
-  map-coh : ∀ {Γ A B} n (f : A → B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (map f s) (map-rel n f s Fs)
-  map-coh n f s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-    let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in
-    same-at (listC-at (3 +_) n (map f s) ρ p) (listC-at (3 +_) n (map (mapIE f) (elab ρι s)) ρ* p*) refl refl refl refl (same (φ≡ c) (nl→ c) (lt→ c) (put→ c))
-
-  scan-rel : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) → Full n s → Full n (scan f z s)
-  scan-rel n f z s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
-        e  = listC-at (3 +_) n (scan f z s) ρ p
-        e* = scanned-at n f z (elab ρι s) ρ* p*
-        S  = side-at e refl (tab-side n (scan f z s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side n (elab ρι (scan f z s)) ρ* uρ* (lw* env) p* a*)
-        uP = λ N → listC-ok (3 + N) n s (uρ N) p
-        uQ = λ N → listC-ok (3 + N) n (elab ρι s) (uρ* N) p*
-    in out-at e e* refl refl (scan-tab f z (Out.rel O) uP uQ S S*) (scan-order f z (Out.rel O) uP uQ S S* (Out.rest O)) (Out.hears O)
-
-  scan-coh : ∀ {Γ A B} n (f : B → A → B) (z : B) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (scan f z s) (scan-rel n f z s Fs)
-  scan-coh n f z s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-    let c = cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y in
-    same-at (listC-at (3 +_) n (scan f z s) ρ p) (scanned-at n f z (elab ρι s) ρ* p*) refl refl refl refl (same (φ≡ c) (nl→ c) (lt→ c) (put→ c))
-
-  take-rel : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) → Full n s → Full n (takeWhile i q s)
-  take-rel n i q s Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let O  = Fs ρ uρ ρι ρ* uρ* env p p* a a* al lk
-        e  = listC-at (3 +_) n (takeWhile i q s) ρ p
-        e* = listC-at (3 +_) n (takeWhile i (passes q) (elab ρι s)) ρ* p*
-        S  = side-at e refl (tab-side n (takeWhile i q s) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side n (elab ρι (takeWhile i q s)) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (take-tab i q (Out.rel O) S S*) (take-order i q (Out.rel O) S S* (Out.rest O)) (λ h → Out.hears O (take-hears i q (Out.rel O) S S* h))
-
-  take-coh : ∀ {Γ A} n i (q : A → Bool) (s : Obs Timeline Γ A) (Fs : Full n s) → Coh n s Fs → Coh n (takeWhile i q s) (take-rel n i q s Fs)
-  take-coh n i q s Fs cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (takeWhile i q s) ρ p) (listC-at (3 +_) n (takeWhile i (passes q) (elab ρι s)) ρ* p*) refl refl refl refl
-    (take-cong i q (Out.rel (Fs ρ uρ ρι ρ* uρ* E p p* a a* al lk)) (Out.rel (Fs ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′))
-      (cs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′) N y)
-
--- THE DEFER'S BODY, one label down, and what it owes the marker: the
--- defer's own table holds the marker, and no row of a tree's table lies
--- over a boundary of the tree's.
-module DeferRel {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l))
-  (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
-  (env : EnvR ρ ρι ρ*) (p p* : Pos) (a : Admits (lw env) p) (a* : Admits (lw* env) p*) {Sp} (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*) where
-
-  al₁ : Aligned (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-  al₁ = aligned-⊕ {Ψ = maps env} {ρ = ρ} al (ix 1) (ix 1) (λ ())
-
-  lk₁ : LinkedOn (maps env) ρ Sp (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-  lk₁ = linked-on {Ψ = maps env} {y = p} {y* = p*} (ix 1 ∷ []) (ix 1 ∷ []) lk
-
-  O : Out n (Later.force l) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-  O = Fl ρ uρ ρι ρ* uρ* env (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ]) (admits-step (lw env) a) (admits-step (lw* env) a*) al₁ lk₁
-
-  G : Guard p p* (Out.rel O)
-  G = defer-guard p p* (Out.rel O) (Out.rest O) lk
-
-  S : Side (Deferred p (Tab n (Later.force l) ρ (p ⊕ [ ix 1 ]))) (bd n (Later.force l) ρ uρ (dbd (lw env)) (p ⊕ [ ix 1 ])) p
-  S = side-at (listC-at (3 +_) (suc n) (defer l) ρ p) refl (tab-side (suc n) (defer l) ρ uρ (lw env) p a)
-
-  S* : Side (Deferred p* (Tab* n ρι (Later.force l) ρ* (p* ⊕ [ ix 1 ]))) (bd n (elab ρι (Later.force l)) ρ* uρ* (dbd (lw* env)) (p* ⊕ [ ix 1 ])) p*
-  S* = side-at (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) refl (tab-side (suc n) (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
-
-opaque
-  defer-rel : ∀ {Γ A} n (l : Later Timeline Γ A) → Full n (Later.force l) → Full (suc n) (defer l)
-  defer-rel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    out-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) refl refl (defer-tab p p* (Out.rel O) G S S*) (defer-order p p* (Out.rel O) G S S* (Out.rest O) lk) (Out.hears O)
-    where open DeferRel n l Fl ρ uρ ρι ρ* uρ* env p p* a a* al lk
-
-  defer-coh : ∀ {Γ A} n (l : Later Timeline Γ A) (Fl : Full n (Later.force l)) → Coh n (Later.force l) Fl → Coh (suc n) (defer l) (defer-rel n l Fl)
-  defer-coh n l Fl cl ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y =
-    let module D₁ = DeferRel n l Fl ρ uρ ρι ρ* uρ* E p p* a a* al lk
-        module D₂ = DeferRel n l Fl ρ uρ ρι ρ* uρ* E′ p p* a′ a*′ al′ lk′
-        r = defer-cong p p* (Out.rel D₁.O) (Out.rel D₂.O) D₁.G D₂.G
-              (cl ρ uρ ρι ρ* uρ* E E′ ee (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])
-                (admits-step (lw E) a) (admits-step (lw E′) a′) (admits-step (lw* E) a*) (admits-step (lw* E′) a*′) D₁.al₁ D₂.al₁ D₁.lk₁ D₂.lk₁) {D₁.S} {D₁.S*} {D₂.S} {D₂.S*} N y
-    in same-at (listC-at (3 +_) (suc n) (defer l) ρ p) (listC-at (3 +_) (suc n) (elab ρι (defer l)) ρ* p*) refl refl refl refl (same (φ≡ r) (nl→ r) (lt→ r) (put→ r))
-
-------------------------------------------------------------------------
--- The leaves, whose maps read no environment
-
-opaque
-  cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (plain (cold (fixedˢ m)))
-  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let e  = listC-at (3 +_) n (cold (fixed m)) ρ p
-        S  = side-at e refl (tab-side n (cold (fixed m)) ρ uρ (lw env) p a)
-        S* = tab-side n (elab ρι (cold (fixed m))) ρ* uρ* (lw* env) p* a*
-    in out-at e refl refl refl (cold-tab m n ρ* uρ* (lw* env) p p* a* (linked-ticks {Ψ = maps env} {ρ} lk) S S*) (cold-order m n ρ* uρ* (lw* env) (maps env) p p* a* al lk S S*) (λ ())
-
-  cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (plain (cold (fixedˢ m))) (cold-rel n m)
-  cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed m)) ρ p) refl refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
-
-  of-rel : ∀ {Γ A} n (xs : List A) → Full {Γ} n (of xs)
-  of-rel n xs ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let e  = listC-at (3 +_) n (of xs) ρ p
-        e* = listC-at (3 +_) n (elab ρι (of xs)) ρ* p*
-        S  = side-at e refl (tab-side n (of xs) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side n (elab ρι (of xs)) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (of-tab xs (λ x → value x) (λ _ → refl) p p* S S*) (of-order xs _ _ (maps env) ρ p p* S S* al lk) (λ ())
-
-  of-coh : ∀ {Γ A} n (xs : List A) → Coh {Γ} n (of xs) (of-rel n xs)
-  of-coh n xs ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (of xs) ρ p) (listC-at (3 +_) n (elab ρι (of xs)) ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
-
-  empty-rel : ∀ {Γ A} n → Full {Γ} {A} n empty
-  empty-rel n ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let e  = listC-at (3 +_) n empty ρ p
-        e* = listC-at (3 +_) n empty ρ* p*
-        S  = side-at e refl (tab-side n empty ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side n empty ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (of-tab [] (λ x → value x) (λ _ → refl) p p* S S*) (of-order [] _ _ (maps env) ρ p p* S S* al lk) (λ ())
-
-  empty-coh : ∀ {Γ A} n → Coh {Γ} {A} n empty (empty-rel n)
-  empty-coh n ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n empty ρ p) (listC-at (3 +_) n empty ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
-
-  spin-rel : ∀ {Γ A} (l : Later Timeline Γ A) → Full zero (defer l)
-  spin-rel l ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let e  = listC-at (3 +_) zero (defer l) ρ p
-        e* = listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*
-        S  = side-at e refl (tab-side zero (defer l) ρ uρ (lw env) p a)
-        S* = side-at e* refl (tab-side zero (elab ρι (defer l)) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (spin-tab p p* S S*) (spin-order (maps env) ρ p p* S S* al lk) (λ ())
-
-  spin-coh : ∀ {Γ A} (l : Later Timeline Γ A) → Coh zero (defer l) (spin-rel l)
-  spin-coh l ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) zero (defer l) ρ p) (listC-at (3 +_) zero (elab ρι (defer l)) ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
-
-------------------------------------------------------------------------
 -- Every author subterm
 
 -- EVERY AUTHOR SUBTERM'S CUTS CORRESPOND.  An author's cold only: a
 -- `fresh` cold emits the position it is subscribed at, and its
 -- elaboration is subscribed deeper, so no map matches its value to the
 -- plain one.
-rel : ∀ {Γ A} n (o : SObs Γ A) → Full n (plain o)
+rel : ∀ {Γ A} n (o : Unbatched Γ A) → Full n (plain o)
 
 -- EVERY AUTHOR SUBTERM'S MAP AND LATE ROWS ARE ITS SUBSCRIPTIONS' (`Coh`): a leaf's map
 -- reads no environment, a one-to-one former's is its child's through its
 -- table, a `connected`'s is its hot's, and a `flatMap`'s and a
 -- `connect`'s are their children's.
-rel-coh : ∀ {Γ A} n (o : SObs Γ A) → Coh n (plain o) (rel n o)
+rel-coh : ∀ {Γ A} n (o : Unbatched Γ A) → Coh n (plain o) (rel n o)
 
 rel n (cold (fixedˢ m)) = cold-rel n m
 rel n empty             = empty-rel n
@@ -375,9 +219,9 @@ rel n (scan f z s)      = scan-rel n f z (plain s) (rel n s)
 rel n (takeWhile i q s) = take-rel n i q (plain s) (rel n s)
 rel n (flatMap op f s)  = flat-rel n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a))
 rel n (connect s b)     = conn-rel n (plain s) (plain b) (rel n s) (rel n b)
-rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = hot env i uρ uρ* n p p* a a* al lk
-rel zero    (defer l)   = spin-rel (plainˡ l)
-rel (suc n) (defer l)   = defer-rel n (plainˡ l) (rel n (Later.force l))
+rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = JoinedRead.joined-out n i ρ uρ ρι ρ* uρ* env p p* a a* al lk
+rel zero    (defer l)   = spin-rel (timedˡ l)
+rel (suc n) (defer l)   = defer-rel n (timedˡ l) (rel n (LaterOf.force l))
 
 rel-coh n (cold (fixedˢ m)) = cold-coh n m
 rel-coh n empty             = empty-coh n
@@ -388,6 +232,8 @@ rel-coh n (takeWhile i q s) = take-coh n i q (plain s) (rel n s) (rel-coh n s)
 rel-coh n (flatMap op f s)  =
   flat-coh n op (λ a → plain (f a)) (plain s) (rel n s) (λ a → rel n (f a)) (λ a → rel-coh n (f a)) (rel-coh n s)
 rel-coh n (connect s b)     = conn-coh n (plain s) (plain b) (rel n s) (rel n b) (rel-coh n s) (rel-coh n b)
-rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ = ee i uρ uρ* n p p* a a′ a* a*′ al al′ lk lk′
-rel-coh zero    (defer l)   = spin-coh (plainˡ l)
-rel-coh (suc n) (defer l)   = defer-coh n (plainˡ l) (rel n (Later.force l)) (rel-coh n (Later.force l))
+-- Rebuilt from its parts, or the two readers' whole records are compared.
+rel-coh n (connected i)     ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same (φ≡ r) (nl→ r) (lt→ r) (put→ r)
+  where r = joined-coh n i ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y
+rel-coh zero    (defer l)   = spin-coh (timedˡ l)
+rel-coh (suc n) (defer l)   = defer-coh n (timedˡ l) (rel n (LaterOf.force l)) (rel-coh n (LaterOf.force l))

@@ -20,8 +20,8 @@ open import simultaneous.Prefixes using (closed-prefix; prefix-trans)
 open import simultaneous.Relations using (events; batched; Met; ranked; stampedᴮ; stampedᴰ; grouped)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchFrom; batchSimultaneousᴰ)
-open import simultaneous.SObs using (SObs)
-open import simultaneous.Statement using (spec)
+open import simultaneous.SObs using (Unbatched)
+open import simultaneous.Statement using (module Spec; spec)
 
 -- No two side by side at one stamp.
 Fresh : ∀ {X : Set} → List (ℕ × X) → Set
@@ -56,9 +56,9 @@ each-alone (x ∷ xs) f = go x xs f
 
 -- Stated of the grouping: the batcher itself reads marks, and what it
 -- sends carries none.
-batched-once : ∀ {A} (s : SObs [] A) {rs} → Met (ranked (batched s)) rs
+batched-once : ∀ {A} (s : Unbatched [] A) {rs} → Met (ranked (batched s)) rs
   → batchSimultaneousᴰ (stampedᴮ rs) ≡ L.map (λ g → proj₁ g , [ proj₂ g ]) (stampedᴮ rs)
-batched-once s {rs} m = go (proj₁ (spec s) m)
+batched-once s {rs} m = go (proj₁ (spec .Spec.over-plain s) m)
   where
     go : (Σ _ λ rs′ → Σ Bool λ ov → Met (ranked (events s)) rs′ × _ × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴰ rs′)))
        → batchSimultaneousᴰ (stampedᴮ rs) ≡ L.map (λ g → proj₁ g , [ proj₂ g ]) (stampedᴮ rs)

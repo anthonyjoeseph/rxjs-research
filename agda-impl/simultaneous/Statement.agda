@@ -8,6 +8,12 @@
 -- (`simultaneous.Relations`): no program can read one, so the batcher is
 -- held to a property of stamps it never sees.
 --
+-- A PROGRAM MAY BATCH INSIDE ITSELF, and be batched again: the batches
+-- of the outer are the grouping of what the inner's program runs, inner
+-- batches its values.  That run is the elaborated one: plain rxjs has no
+-- `batchSimultaneous` to compare it with.  Where the program batches
+-- nothing it does, and the grouping is of the plain run.
+--
 -- WHAT ONE EQUATION CLOSES.  Elaborating every program to `empty` fails
 -- it: the grouping is not empty.  Stamping every emit alike fails it:
 -- one batch where the grouping has one per instant.  Releasing a batch
@@ -37,22 +43,39 @@ module simultaneous.Statement where
 
 open import Data.Bool using (Bool)
 open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) renaming (trans to ≡-trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; subst; sym) renaming (trans to ≡-trans)
 
-open import denotation.EmissionSet using (EmissionSet)
-open import simultaneous.SObs using (SObs)
-open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
+open import Tree using (batch-simultaneous)
+open import denotation.Position using (root)
+open import denotation.Events using (Timeline; ending)
+open import denotation.EmissionSet using (EmissionSet; enter; ⟦_⟧)
+open import simultaneous.InstEmit using (InstEmit)
+open import simultaneous.SObs using (SObs; Unbatched; timed; module Elaborate)
+open import simultaneous.Relations using (events; elaborated; batched; batchedObs; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batches using (batches; batcher-ends)
 open import simultaneous.Erasure using (erases)
 
+open Elaborate {C = Timeline} ending using (elaborate)
+
 ------------------------------------------------------------------------
 -- The statement
 
-Spec : Set₁
-Spec = ∀ {A} (o : SObs [] A) → Groups (batched o) (events o)
+-- A program's run, elaborated, subscribed at the root.
+run : ∀ {A} → SObs [] A → EmissionSet (InstEmit A)
+run o = enter (⟦ elaborate (timed o) ⟧ []ᴬ) root
+
+record Spec : Set₁ where
+  field
+    -- `batch-simultaneous` over any program, batches inside it included,
+    -- shows the grouping of what that program runs, and ends when it does.
+    over-batched : ∀ {A} (o : SObs [] A) → Batches (run (batch-simultaneous o)) (elaborated o) × EndsWith (run (batch-simultaneous o)) (elaborated o)
+
+    -- Over a program batching nothing, what it runs is plain rxjs.
+    over-plain   : ∀ {A} (o : Unbatched [] A) → Groups (batched o) (events o)
 
 -- A batched prefix is within the grouping of an elaborated prefix, which
 -- erases, stamp for stamp, to a plain one; and back.  At the end, the
@@ -85,5 +108,21 @@ grouping {b = b} {x} {e} bat era bend = sound , complete , ends-out , ends-in
     ... | rx , mx , ex , eq with proj₂ bend mx ex
     ...   | rs , mb , eb , eq′ = rs , mb , eb , ≡-trans eq eq′
 
+-- A batch on top of a program elaborates to the batcher over it: said of
+-- the programs, so their meanings are never unfolded to compare them.
+on-top : ∀ {A} (o : SObs [] A) → elaborate (timed (batch-simultaneous o)) ≡ batchedObs o
+on-top o = refl
+
+-- So the two run the same.
+same-run : ∀ {A} (o : SObs [] A) → run (batch-simultaneous o) ≡ batched o
+same-run o = cong (λ p → enter (⟦ p ⟧ []ᴬ) root) (on-top o)
+
+-- Carried between runs as variables, as `grouping` is.
+along : ∀ {A} {b b′ x} → b ≡ b′ → Batches {A} b′ x × EndsWith b′ x → Batches b x × EndsWith b x
+along refl held = held
+
 spec : Spec
-spec o = grouping (batches o) (erases o) (batcher-ends o)
+spec = record
+  { over-batched = λ o → along (same-run o) (batches o , batcher-ends o)
+  ; over-plain   = λ o → grouping (batches o) (erases o) (batcher-ends o)
+  }

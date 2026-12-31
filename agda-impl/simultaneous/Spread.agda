@@ -7,18 +7,24 @@
 -- places'.
 module simultaneous.Spread where
 
+open import Data.Bool.Properties using (T-≡)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_; concatMap)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (tt)
+open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import denotation.Position using (Pos; frame; ix; last; instant; _⊕_)
-open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; Few; Truncate; enter; _≺_; _≼_; module Joining; module Merge; module TakeWhile)
-open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≼-refl; ≼-trans; ≼-≺-≺; ≺-≼-≺)
-open import denotation.Laws.Worlds using (⊕-identityʳ)
+open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; Few; Truncate; enter; _≺_; _≼_; module Joining; module Joiner; module TakeWhile)
+open import denotation.Events using (<ᵖ-between)
+open import denotation.Read using (Visible)
+open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺; entered-few)
+open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; world-after)
 open import simultaneous.TakeCut using (inst-⊕)
 
 -- At or after `q`, in its instant.
@@ -82,34 +88,73 @@ reached : ∀ {A} {t : EmissionSet A} {k e} → t k e → Few t k → Truncate t
 reached x (ks , h) = x , ks , λ y lt _ → h y lt
 
 ------------------------------------------------------------------------
--- A merge whose lanes have one shape
+-- A reading's own rows
 
-module _ {A B : Set} (f : A → Den B) (o : EmissionSet A) (shape : Pos → List Pos)
+-- They come after its subscription.
+past-sub : ∀ {A H p} {X : EmissionSet A} → InvAt H p X → ∀ {q e} → X q e → p ≺ q
+past-sub I x = world-after (InvAt.world I x) (InvAt.real I x)
+
+-- What lies under an earlier row of a flat reading comes before a later
+-- row, and before all under it.
+under-≺ : ∀ {A} {X : EmissionSet A} → (∀ {y e l ys e′} → X y e → X (y ⊕ (l ∷ ys)) e′ → ⊥)
+        → ∀ {g q e e′} zs → X g e → X q e′ → g ≺ q → (g ⊕ zs) ≺ q
+under-≺ {X = X} fl {g} {q} {e} {e′} zs x x′ gq with ≼-or-≻ q (g ⊕ zs)
+... | inj₂ lt = lt
+... | inj₁ le with ≼-split {q} {g ⊕ zs} le
+...   | inj₂ refl = ⊥-elim (lead zs refl)
+  where
+    lead : ∀ ws → q ≡ g ⊕ ws → ⊥
+    lead []       eq = ≺-irrefl {g} (subst (g ≺_) (trans eq (⊕-identityʳ g)) gq)
+    lead (l ∷ ws) eq = fl x (subst (λ z → X z e′) eq x′)
+...   | inj₁ lt with <ᵖ-between g q zs (Equivalence.to T-≡ gq) (Equivalence.to T-≡ lt)
+...     | [] , eq       = ⊥-elim (≺-irrefl {g} (subst (g ≺_) (trans eq (⊕-identityʳ g)) gq))
+...     | (l ∷ ws) , eq = ⊥-elim (fl x (subst (λ z → X z e′) eq x′))
+
+-- Few rows at one of a flat reading, few at all under it.
+few-beneath : ∀ {A} {X : EmissionSet A} → (∀ {y e l ys e′} → X y e → X (y ⊕ (l ∷ ys)) e′ → ⊥) → ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
+few-beneath {X = X} fl {q} {e} zs x (ks , h) = q ∷ ks , go
+  where
+    go : ∀ {k e′} → X k e′ → k ≺ (q ⊕ zs) → k ∈ q ∷ ks
+    go {k} y lt with ≼-or-≻ q k
+    ... | inj₂ kq = there (h y kq)
+    ... | inj₁ le with ≼-split {q} {k} le
+    ...   | inj₂ refl = here refl
+    ...   | inj₁ qk   = ⊥-elim (≺-absurd {q ⊕ zs} {k} (under-≺ {X = X} fl {q} {k} zs x y qk) lt)
+
+-- Few rows come before one shown.
+few-of : ∀ {A} (d : Den A) p {q e} → enter d p q e → Visible e → Few (enter d p) q
+few-of d p {e = out _} x v = entered-few d p tt x
+few-of d p {e = end}   x v = entered-few d p tt x
+
+------------------------------------------------------------------------
+-- A joiner whose lanes have one shape
+
+module _ {A B : Set} (f : A → Den B) (o : EmissionSet A) (Runs : Pos → Set) (Cut : Pos → Pos → Set) (shape : Pos → List Pos)
          (in-shape : ∀ a s {k e} → enter (f a) s k e → k ∈ shape s × By s k) where
 
-  merge-at : Pos → List Pos
-  merge-at q = q ∷ (q ⊕ [ ix 0 ]) ∷ shape (q ⊕ [ ix 1 ])
+  join-at : Pos → List Pos
+  join-at q = q ∷ (q ⊕ [ ix 0 ]) ∷ shape (q ⊕ [ ix 1 ])
 
   private
-    in-lane : ∀ {q a k e} → o q (out a) → enter (f a) (q ⊕ [ ix 1 ]) k e → k ∈ [] ⊎ Σ Pos λ q → Σ (Ev A) λ e′ → o q e′ × k ∈ merge-at q × By q k
+    in-lane : ∀ {q a k e} → o q (out a) → enter (f a) (q ⊕ [ ix 1 ]) k e → k ∈ [] ⊎ Σ Pos λ q → Σ (Ev A) λ e′ → o q e′ × k ∈ join-at q × By q k
     in-lane {q} {a} {k} x y with in-shape a (q ⊕ [ ix 1 ]) y
     ... | m , by = inj₂ (q , _ , x , there (there m) , by-trans {q} {q ⊕ [ ix 1 ]} {k} (by-ext q [ ix 1 ]) by)
 
-  merge-spread : Spread o (Merge.JoinT f o) [] merge-at
-  merge-spread (Joining.val {q} x)                    = inj₂ (q , _ , x , there (here refl) , by-ext q [ ix 0 ])
-  merge-spread (Joining.step {q} x)                   = inj₂ (q , _ , x , here refl , by-refl q)
-  merge-spread (Joining.opin {q} x)                   = inj₂ (q , _ , x , here refl , by-refl q)
-  merge-spread (Joining.oend {q} x _)                 = inj₂ (q , _ , x , here refl , by-refl q)
-  merge-spread (Joining.opass {q} x _)                = inj₂ (q , _ , x , here refl , by-refl q)
-  merge-spread (Joining.lane {q} {a} {k} x _ (y , _) _ _)    = in-lane x y
-  merge-spread (Joining.lend {q} {a} {k} x _ (y , _) _ _ _)  = in-lane x y
-  merge-spread (Joining.lpass {q} {a} {k} x _ (y , _) _ _ _) = in-lane x y
-  merge-spread (Joining.left {q} {a} {k} x _ (y , _) _ _)    = in-lane x y
-  merge-spread (Joining.hand _ _ _ _ ())
-  merge-spread (Joining.run () _)
-  merge-spread (Joining.rend () _ _)
-  merge-spread (Joining.rpass () _ _)
-  merge-spread (Joining.rhand () _)
+  join-spread : Spread o (Joiner.JoinT f o Runs Cut) [] join-at
+  join-spread (Joining.val {q} x)                    = inj₂ (q , _ , x , there (here refl) , by-ext q [ ix 0 ])
+  join-spread (Joining.step {q} x)                   = inj₂ (q , _ , x , here refl , by-refl q)
+  join-spread (Joining.opin {q} x)                   = inj₂ (q , _ , x , here refl , by-refl q)
+  join-spread (Joining.oend {q} x _)                 = inj₂ (q , _ , x , here refl , by-refl q)
+  join-spread (Joining.opass {q} x _)                = inj₂ (q , _ , x , here refl , by-refl q)
+  join-spread (Joining.lane {q} {a} {k} x _ (y , _) _ _)    = in-lane x y
+  join-spread (Joining.lend {q} {a} {k} x _ (y , _) _ _ _)  = in-lane x y
+  join-spread (Joining.lpass {q} {a} {k} x _ (y , _) _ _ _) = in-lane x y
+  join-spread (Joining.left {q} {a} {k} x _ (y , _) _ _)    = in-lane x y
+  join-spread (Joining.hand _ _ _ _ ())
+  join-spread (Joining.run () _)
+  join-spread (Joining.rend () _ _)
+  join-spread (Joining.rpass () _ _)
+  join-spread (Joining.rhand () _)
 
 ------------------------------------------------------------------------
 -- A takeWhile

@@ -39,7 +39,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (inv-at; seen-at; run-row)
 open import simultaneous.Relations using (events; Met; Ends; values)
-open import simultaneous.SObs using (SObs; Fixed; fixedˢ; plain)
+open import simultaneous.SObs using (Unbatched; Fixed; fixedˢ; plain)
 open import composite.Chain using (ends-snoc; Over; over-fun)
 open import composite.Living using (live-merged; few-by-tick)
 open import composite.Merged using (module Merged; val-end; reached; few-visible; listed)
@@ -57,10 +57,10 @@ module _ (d : ℕ) where
   timer : Pos → Root
   timer p = fired (tick p + suc d) (p ⊕ [ last ])
 
-  source : SObs [] ⊤
+  source : Unbatched [] ⊤
   source = cold (wait d)
 
-  one-shot : ∀ {A : Set} → A → SObs [] A
+  one-shot : ∀ {A : Set} → A → Unbatched [] A
   one-shot a = map (λ _ → a) source
 
   -- What it shows.
@@ -144,7 +144,7 @@ module _ (d : ℕ) where
   ----------------------------------------------------------------------
   -- The delay
 
-  module _ {A : Set} (s : SObs [] A) where
+  module _ {A : Set} (s : Unbatched [] A) where
     private
       module M = Merged one-shot s at-root
       open M using (o; JoinT)

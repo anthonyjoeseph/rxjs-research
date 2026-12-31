@@ -23,6 +23,9 @@ import {
 // srxjs runs beside it: its values, batched or not, must be rxjs's at
 // rxjs's times, and its batches the emission set's values cut by instant.
 //
+// A second program a seed holds batches inside batches, which only srxjs
+// and the engines run.
+//
 //   oracle [COUNT] [FROM]
 
 const UNFOLD = 3;
@@ -52,6 +55,8 @@ type Row = {
   table: Trace | null;
   // its batches, `tick` counting them; `null` as `table`
   batches: Trace | null;
+  // the seed's program with batches inside, and its elaboration's trace
+  nested: { prog: Code; trace: Trace };
 };
 
 const bin = process.env.AGDA_CLI_BIN ?? "../agda-impl/_cli/Oracle-CLI";
@@ -201,6 +206,35 @@ const traced = (seed: number): string =>
 // The fraction of the seeds whose batched run the IO engine plays too.
 const BATCHED = 0.1;
 
+// A program with batches inside: rxjs has none, so srxjs is held to the
+// emission set of its elaboration, and to the IO engine's run of it.
+const checkNested = async (row: Row): Promise<string[]> => {
+  const { prog, trace } = row.nested;
+  const srx = await srxjsTrace(prog);
+  const io =
+    loops(prog) || row.seed % (1 / BATCHED) !== 0
+      ? undefined
+      : cli(["nested-io", String(row.seed)]);
+  const got =
+    io === undefined || io.failed !== undefined
+      ? undefined
+      : (exactly(io.out) as Trace);
+  const bad = [
+    ...(agrees(trace, srx) ? [] : [`nested     ${show(trace)}`]),
+    ...(io?.failed === undefined ? [] : [`nested-io  ${io.failed}`]),
+    ...(got === undefined || agrees(got, srx)
+      ? []
+      : [`nested-io  ${show(got)}`]),
+  ];
+  return bad.length === 0
+    ? []
+    : [
+        `with batches inside ${JSON.stringify(prog)}`,
+        ...bad,
+        `srxjs      ${show(srx)}`,
+      ].map((l) => `  ${l}`);
+};
+
 const check = async (row: Row): Promise<string[]> => {
   const rx = await rxjsTrace(row.prog);
   const srx = await srxjsTrace(row.prog);
@@ -288,10 +322,17 @@ const run = async (start: number, count: number): Promise<boolean> => {
         pure: exact.pure,
         table: exact.table,
         batches: exact.batches,
+        nested: {
+          prog: (JSON.parse(l) as Row).nested.prog,
+          trace: exact.nested.trace,
+        },
       };
     });
   const verdicts = await Promise.all(
-    rows.map(async (row) => ({ row, bad: await check(row) })),
+    rows.map(async (row) => ({
+      row,
+      bad: [...(await check(row)), ...(await checkNested(row))],
+    })),
   );
   const failures = verdicts.filter(({ bad }) => bad.length > 0);
   failures.forEach(({ row, bad }) =>

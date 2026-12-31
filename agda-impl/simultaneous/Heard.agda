@@ -3,10 +3,11 @@
 -- WHAT THE BATCHER'S READING IS WORTH, in one record (`Hears`): each value
 -- of the run it batches read once, in order, in its instant; the instant
 -- told over after its last value, once the run leaves it; and the run's
--- end told after every value.
+-- end told after every value.  A value past the end asked for by an emit
+-- has a `begin` before it, asking again, so that end is never told.
 module simultaneous.Heard where
 
-open import Data.Empty using (⊥-elim)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
@@ -21,31 +22,31 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; sub; shut; round; isLt; lexi; _∙_;
+open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; sub; shutAt; isLt; lexi; _∙_;
   _⊕_; _≟ⁱ_)
 open import denotation.Simultaneity using (ℕ-lt)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; _≼_)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; _≼_; Superseded)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-split; ≼-or-≻; ≼-≺-≺)
-open import denotation.Laws.Worlds using (InvAt; Hots)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Worlds using (InvAt; Hots; shut-after)
 open import simultaneous.Heeded using (up-lane; module Reading)
 open import simultaneous.Told using (module Tell)
-open import simultaneous.InstEmit using (value; begin)
-open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺; btw; frame-below)
+open import simultaneous.InstEmit using (value)
+open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import simultaneous.Keeps using (own-sub)
-open import simultaneous.Led using (few-of; under-≺)
 open import simultaneous.Listing using (Listing)
 open import simultaneous.Ranks using (carry-before; before-rank)
-open import simultaneous.Readings using (core)
-open import simultaneous.Relations using (Rank; Before; Exits)
+open import simultaneous.Relations using (core; Rank; Before; Exits)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (few-down; module Sp)
+open import simultaneous.Spread using (under-≺; few-of; few-down; module Sp)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Unshut using (Early; early-shut; early-frame)
+open import simultaneous.Asking using (Asked; asked; ahead; ask-down)
+open import simultaneous.Begun using (Ans; excused; answer; Found; module Found)
+open import simultaneous.BegunOps using (IsBegin)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; reads)
 
@@ -100,8 +101,7 @@ beyond-past c = ≺-instant c (beyond c) (past c) (other c)
 -- The reading's worth
 
 module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core))
-  (early : ∀ {q e} → enter (⟦ e₀ ⟧ []ᴬ) core q e → Visible e → Early q)
-  (led : ∀ {y e} → enter (⟦ e₀ ⟧ []ᴬ) core y e → Visible e → frame ≺ⁱ instant y → Σ Pos λ s → enter (⟦ e₀ ⟧ []ᴬ) core s (out begin) × instant s ≡ instant y)
+  (begun : ∀ {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ e₀ ⟧ []ᴬ) core))
   (listing : Listing (enter (⟦ e₀ ⟧ []ᴬ) core)) where
   open Tell e₀ I
   open Reading e₀ I
@@ -116,12 +116,15 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     done-inst : ∀ c l → instant (dq c ⊕ [ l ]) ≡ instant c
     done-inst c l = trans (inst-⊕ (dq c) [ l ]) (dq-inst c)
 
-    -- A begin's end is told in its instant.
+    -- An emit's end is told in its instant.
     U : Pos → Pos
     U s = up-lane (tq s ⊕ [ ix 1 ])
 
     U-inst : ∀ s → instant (U s) ≡ instant s
     U-inst s = trans (inst-⊕ ((tq s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) [ ix 1 ]) (trans (inst-⊕ (tq s ⊕ [ ix 1 ]) [ ix 0 ]) (trans (inst-⊕ (tq s) [ ix 1 ]) (inst-⊕ s [ sub g ])))
+
+    unlike : ∀ {e e′ : Ev (IE A)} → e ≡ e′ → e ≢ e′ → ⊥
+    unlike e ne = ne e
 
     val-end : ∀ {q v c} → X q (out v) → X c end → q ≺ c
     val-end {q} {c = c} x y with ≼-split {q} {c} (vis-end x tt y)
@@ -136,49 +139,97 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
         (≺-trans {c} {dq c} {dq c ⊕ [ ix 0 ]} (c-dq c) (≺-ext (dq c) []))
 
     after-row : ∀ {z r q a} → RRow z (out r) → Closing r → X q (out (value a)) → instant z ≡ instant q → rq q ≺ z
-    after-row {q = q} (r-over {s} _) c-over x same =
-      subst₂ _≺_ (sym (rq-under q)) (cong (λ i → i ∙ (shut (round (U s)) (U s) ∷ ix 0 ∷ [])) (sym same)) (early-shut {q} (sub g) (ix 1 ∷ ix 0 ∷ []) own-sub (early x tt))
-    after-row {q = q} r-frm c-over x same =
-      subst (_≺ qh) (sym (rq-under q)) (early-frame {q} (sub g ∷ ix 1 ∷ ix 0 ∷ []) {0} {ix 1 ∷ ix 0 ∷ ix 1 ∷ ix 0 ∷ []} (sym same) (early x tt))
+    after-row {q = q} (r-over {s} y nc) c-over x same with ≼-or-≻ (oq s) (rq q)
+    ... | inj₂ h  = h
+    ... | inj₁ le = ⊥-elim (begun u-past .Ans.answers x tt (ask-down {U s} q _ own-sub (subst (Asked (U s)) (rq-under q) waited)) λ
+        { (excused ())
+        ; (answer r) → again r })
+      where
+        s-U : tq s ≺ U s
+        s-U = ≺-trans {tq s} {tq s ⊕ [ ix 1 ]} {U s} (≺-ext (tq s) []) (≺-trans {tq s ⊕ [ ix 1 ]} {(tq s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]} {U s} (≺-ext (tq s ⊕ [ ix 1 ]) []) (≺-ext ((tq s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) []))
+
+        u-past : core ≺ shutAt (U s)
+        u-past = ≺-trans {core} {U s} {shutAt (U s)} (≺-trans {core} {tq s} {U s} (≺-trans {core} {s} {tq s} (past y) (≺-ext s [])) s-U) (shut-after (U s))
+
+        waited : Asked (U s) (rq q)
+        waited = asked (trans same (sym (trans (cong instant (rq-under q)) (inst-⊕ q _)))) (≺→≼ {shutAt (U s)} {rq q} (≺-≼-≺ {shutAt (U s)} {oq s} {rq q} (≺-ext (shutAt (U s)) {ix 0} []) le))
+
+        -- A `begin` told in between would have had the batch ask again.
+        again : Found IsBegin (U s) X → ⊥
+        again r = nc (tq k , _ , emit-in (r .Found.row) , ≺-trans {tq s} {U s} {tq k} s-U (≺-trans {U s} {k} {tq k} (r .Found.from) (≺-ext k [])) ,
+                      ≺-trans {tq k} {shutAt (U s)} {oq s} (ahead {k} {U s} [] own-sub (r .Found.to)) (≺-ext (shutAt (U s)) {ix 0} []))
+          where k = r .Found.at
     after-row (r-done y) c-done x _ = to-done x y
 
-    -- An instant with few rows before its positions, no end in it, is told over.
-    close : ∀ {q a} → X q (out (value a)) → (∀ z → instant z ≡ instant q → Few X z) → (∀ {c} → X c end → instant c ≢ instant q) → Closer R q
-    close {q} x F ne with instant q ≟ⁱ frame
-    ... | yes f = qh , over , frame-read (F qh (sym f)) (λ {c} y h → ne y (trans (trans (sym (dq-inst c)) (frame-below {dq c} {qh} h refl)) (sym f))) , c-over , sym f
-    ... | no nf with led x tt (past-frame nf)
+    -- The last emit of an instant among the rows listed.
+    last-emit : ∀ {ι} ks → (∀ {k} → k ∈ ks → Σ (Ev (IE A)) (X k)) → ∀ {s i} → X s (out i) → instant s ≡ ι
+              → Σ Pos λ s′ → Σ (IE A) λ i′ → X s′ (out i′) × instant s′ ≡ ι × (∀ {k j} → k ∈ ks → X k (out j) → instant k ≡ ι → ¬ s′ ≺ k) × s ≼ s′
+    last-emit []       h {s} x e = s , _ , x , e , (λ ()) , ≼-refl {s}
+    last-emit {ι} (k ∷ ks) h {s} {i} x e = go (h (here refl)) (instant k ≟ⁱ ι) (≼-or-≻ k s)
       where
-        past-frame : ∀ {i} → i ≢ frame → frame ≺ⁱ i
-        past-frame {i} nf with triⁱ frame i
-        ... | inj₁ h         = h
-        ... | inj₂ (inj₁ e)  = ⊥-elim (nf (sym e))
-        ... | inj₂ (inj₂ h)  = ⊥-elim (frame-least h)
-    ...   | s , b , same = oq s , over , over-read b (F (oq s) si) run , c-over , si
+        Best : Set
+        Best = Σ Pos λ s′ → Σ (IE A) λ i′ → X s′ (out i′) × instant s′ ≡ ι × (∀ {k′ j} → k′ ∈ k ∷ ks → X k′ (out j) → instant k′ ≡ ι → ¬ s′ ≺ k′) × s ≼ s′
+
+        rest : ∀ {s₀ i₀} → X s₀ (out i₀) → instant s₀ ≡ ι → s ≼ s₀ → (∀ {j} → X k (out j) → instant k ≡ ι → k ≼ s₀) → Best
+        rest {s₀} x₀ e₀ le top with last-emit ks (λ m → h (there m)) x₀ e₀
+        ... | s′ , i′ , x′ , e′ , f , le′ = s′ , i′ , x′ , e′ , (λ { (here refl) y ek h′ → top y ek (≼-≺-≺ {s₀} {s′} {k} le′ h′) ; (there m) → f m }) , ≼-trans {s} {s₀} {s′} le le′
+
+        go : Σ (Ev (IE A)) (X k) → Dec (instant k ≡ ι) → k ≼ s ⊎ s ≺ k → Best
+        go _           _       (inj₁ le) = rest x e (≼-refl {s}) λ _ _ → le
+        go _           (no ne) (inj₂ _)  = rest x e (≼-refl {s}) λ _ ek → ⊥-elim (ne ek)
+        go (out j , y) (yes p) (inj₂ h′) = rest y p (≺→≼ {s} {k} h′) λ _ _ → ≼-refl {k}
+        go (skip , y)  (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
+        go (pin _ , y) (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
+        go (end , y)   (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
+
+    -- An instant with few rows before a later position, no end in it, is
+    -- told over by its last emit.
+    close : ∀ {q i w} → X q (out i) → Few X w → instant q ≺ⁱ instant w → (∀ {c} → X c end → instant c ≢ instant q) → Closer R q
+    close {q} {w = w} x F h ne = go (last-emit (proj₁ lst) (λ m → proj₂ (proj₂ (proj₂ lst) m)) x refl)
       where
-        si : instant (oq s) ≡ instant q
-        si = trans (U-inst s) same
-        run : Running (oq s)
-        run {c} y h = ne y (trans (sym (dq-inst c)) (btw q (dq c) (oq s) (≼-≺-≺ {q} {c} {dq c} (vis-end x tt y) (c-dq c)) h (sym si)))
+        lst = listing {w} F
+
+        before : ∀ {z} → instant z ≡ instant q → z ≺ w
+        before {z} e = instant-≺ z w (subst (_≺ⁱ instant w) (sym e) h)
+
+        go : (Σ Pos λ s → Σ (IE A) λ i → X s (out i) × instant s ≡ instant q × (∀ {k j} → k ∈ proj₁ lst → X k (out j) → instant k ≡ instant q → ¬ s ≺ k) × q ≼ s) → Closer R q
+        go (s , _ , y , same , top , _) = oq s , over , over-read y nc (few-down {v = oq s} {w} (≺→≼ {oq s} {w} (before {oq s} si)) F) run , c-over , si
+          where
+            si : instant (oq s) ≡ instant q
+            si = trans (U-inst s) same
+
+            -- What lies between the emit and its instant's end is of it.
+            within : ∀ {k} → tq s ≺ k → k ≺ oq s → instant k ≡ instant q
+            within {k} l l′ = trans (btw (tq s) k (oq s) l l′ (trans (inst-⊕ s [ sub g ]) (sym (U-inst s)))) (trans (inst-⊕ s [ sub g ]) same)
+
+            run : Running (oq s)
+            run {c} z h′ = ne z (trans (sym (dq-inst c)) (within {dq c} (≺-trans {tq s} {c} {dq c} (told-under z) (c-dq c)) h′))
+              where
+                told-under : ∀ {c} → X c end → tq s ≺ c
+                told-under {c} z = under-≺ {X = X} (InvAt.flat I) {s} {c} [ sub g ] y z (val-end y z)
+
+            nc : ¬ Superseded O (tq s) (oq s)
+            nc (_ , _ , o , l , l′) with o-out o
+            ... | c-emit {k} z = top (proj₁ (proj₂ lst) z (before {k} ki)) z ki (told-back y z l)
+              where
+                ki : instant k ≡ instant q
+                ki = trans (sym (inst-⊕ k [ sub g ])) (within {tq k} l l′)
+            ... | c-done {c} z = ne z (trans (sym (trans (cong instant (dp-under c)) (inst-⊕ c _))) (within {dp c} l l′))
 
     -- So is one left behind by a row with few before it, and no end.
     far : ∀ {q a k} → X q (out (value a)) → Few X k → (∀ {c} → X c end → k ≼ c) → instant q ≺ⁱ instant k → Closer R q
-    far {q} {k = k} x F pr h = close x
-      (λ z e → few-down {v = z} {k} (≺→≼ {z} {k} (instant-≺ z k (subst (_≺ⁱ instant k) (sym e) h))) F)
-      (λ {c} y e → pr y (instant-≺ c k (subst (_≺ⁱ instant k) (sym e) h)))
+    far {q} {k = k} x F pr h = close x F h λ {c} y e → pr y (instant-≺ c k (subst (_≺ⁱ instant k) (sym e) h))
 
-    -- A row read is of the frame, or in the instant of one shown.
-    source : ∀ {k e} → RRow k e → instant k ≡ frame ⊎ Σ Pos λ q → Σ (Ev (IE A)) λ e′ → X q e′ × Visible e′ × instant q ≡ instant k
-    source (r-val {q} x)     = inj₂ (q , _ , x , tt , sym (trans (cong instant (rq-under q)) (inst-⊕ q _)))
-    source (r-beg {q} x by)  = inj₂ (q , _ , x , tt , sym (proj₂ by))
-    source (r-over {q} x)    = inj₂ (q , _ , x , tt , sym (U-inst q))
-    source r-frm             = inj₁ refl
-    source (r-done {c} x)    = inj₂ (c , _ , x , tt , sym (done-inst c (ix 0)))
-    source (r-end {c} x)     = inj₂ (c , _ , x , tt , sym (done-inst c last))
+    -- A row read is in the instant of one shown.
+    source : ∀ {k e} → RRow k e → Σ Pos λ q → Σ (Ev (IE A)) λ e′ → X q e′ × Visible e′ × instant q ≡ instant k
+    source (r-emit {q} x)   = q , _ , x , tt , sym (trans (cong instant (rq-under q)) (inst-⊕ q _))
+    source (r-over {q} x _) = q , _ , x , tt , sym (U-inst q)
+    source (r-done {c} x)   = c , _ , x , tt , sym (done-inst c (ix 0))
+    source (r-end {c} x)    = c , _ , x , tt , sym (done-inst c last)
 
     closer′ : ∀ {q a k e} → X q (out (value a)) → R k e → Visible e → instant q ≺ⁱ instant k → Closer R q
     closer′ {q} {k = k} x y v h with source (r-row y v)
-    ... | inj₁ f = ⊥-elim (frame-least (subst (instant q ≺ⁱ_) f h))
-    ... | inj₂ (q′ , _ , x′ , v′ , same) = far {k = q′} x (few-at x′ v′) (vis-end x′ v′) (subst (instant q ≺ⁱ_) (sym same) h)
+    ... | q′ , _ , x′ , v′ , same = far {k = q′} x (few-at x′ v′) (vis-end x′ v′) (subst (instant q ≺ⁱ_) (sym same) h)
 
     told-done : ∀ {q c} → X c end → instant c ≡ instant q → Closer R q
     told-done {c = c} y e = dq c ⊕ [ ix 0 ] , done , done-read y , c-done , trans (done-inst c (ix 0)) e
@@ -221,10 +272,10 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
         lst = listing {beyond q} (all (beyond q))
 
         go : (Σ Pos λ c → X c end) ⊎ (∀ {c} → c ∈ proj₁ lst → ¬ X c end) → Closer R q
-        go (inj₂ n) = close x (λ z _ → all z) λ {c} y e → n (proj₁ (proj₂ lst) y (instant-≺ c (beyond q) (subst (_≺ⁱ instant (beyond q)) (sym e) (beyond-past q)))) y
+        go (inj₂ n) = close x (all (beyond q)) (beyond-past q) λ {c} y e → n (proj₁ (proj₂ lst) y (instant-≺ c (beyond q) (subst (_≺ⁱ instant (beyond q)) (sym e) (beyond-past q)))) y
         go (inj₁ (c , y)) with instant c ≟ⁱ instant q
         ... | yes e = told-done {q} y e
-        ... | no ne = close x (λ z _ → all z) λ {c′} y′ e → ne (trans (cong instant (one-end y y′)) e)
+        ... | no ne = close x (all (beyond q)) (beyond-past q) λ {c′} y′ e → ne (trans (cong instant (one-end y y′)) e)
 
     -- An instant before a value read is one before the value.
     back : ∀ {q i} → Before R (rq q) i → Before X q i
@@ -247,7 +298,7 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     ; rq-inst   = λ q → trans (cong instant (rq-under q)) (inst-⊕ q _)
     ; rq-mono   = λ {q} {_} {q′} x x′ h → ≺-trans {rq q} {q′} {rq q′} (subst (_≺ q′) (sym (rq-under q)) (under-≺ {X = X} (InvAt.flat I) {q} {q′} _ x x′ h))
                                                   (subst (q′ ≺_) (sym (rq-under q′)) (≺-ext q′ _))
-    ; val-in    = val-in
+    ; val-in    = emit-read
     ; val-out   = λ y → out-val (r-row y tt)
     ; after     = λ y → after-row (r-row y tt)
     ; closer    = closer′
@@ -260,7 +311,7 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
     }
     where
       out-val : ∀ {k a} → RRow k (out (emit (value a))) → Σ Pos λ q → X q (out (value a)) × k ≡ rq q
-      out-val (r-val {q} x) = q , x , refl
+      out-val (r-emit {q} x) = q , x , refl
 
       out-end : ∀ {y} → RRow y end → Σ Pos λ c → X c end
       out-end (r-end {c} x) = c , x

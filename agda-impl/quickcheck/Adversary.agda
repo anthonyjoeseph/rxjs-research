@@ -25,7 +25,7 @@ private
   two-then-one : Script natᵗ
   two-then-one = script ((1 , 10 ∷ 11 ∷ []) ∷ (1 , 12 ∷ []) ∷ []) true false
 
-  src : ∀ {Γ Δᵍ Δ Θ} → Code Γ Δᵍ Δ Θ natᵗ
+  src : ∀ {B Γ Δᵍ Δ Θ} → Code B Γ Δᵍ Δ Θ natᵗ
   src = cold two-then-one
 
 cases : List (String × Prog natᵗ)
