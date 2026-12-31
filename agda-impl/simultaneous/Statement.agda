@@ -43,6 +43,7 @@ module simultaneous.Statement where
 
 open import Data.Bool using (Bool)
 open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) renaming (trans to ≡-trans)
@@ -65,7 +66,7 @@ open Elaborate {C = Timeline} ending using (elaborate)
 
 -- A program's run, elaborated, subscribed at the root.
 run : ∀ {A} → SObs [] A → EmissionSet (InstEmit A)
-run o = enter (⟦ elaborate (timed o) ⟧ []) root
+run o = enter (⟦ elaborate (timed o) ⟧ []ᴬ) root
 
 record Spec : Set₁ where
   field

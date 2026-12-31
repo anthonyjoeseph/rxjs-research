@@ -313,9 +313,9 @@ module Layered {A : Set} (read : Obs Timeline [] (Read A)) where
 -- The elaborated run, batched
 
 -- Read where a batcher reads it, nobody else to answer.
-begun-core : ∀ {B A} (o : ObsOf B Fixed [] A) {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ elaborate (timed o) ⟧ []) core)
+begun-core : ∀ {B A} (o : ObsOf B Fixed [] A) {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ elaborate (timed o) ⟧ []ᴬ) core)
 begun-core o {u} lt .Ans.answers {y} x v a k = at-stage (T.down x v) λ m ag →
-    elab-at m o (λ i → i) [] (λ ()) (tt , λ ()) (λ ()) .At.reads lt .Ans.answers (proj₁ (upto ag (≼-refl {y})) x) v a λ
+    elab-at m o (λ i → i) []ᴬ (λ ()) {C = λ _ → ⊥} (tt , λ ()) (record { runs = λ () }) .At.reads lt .Ans.answers (proj₁ (upto ag (≼-refl {y})) x) v a λ
       { (excused ()) ; (answer r) → k (answer (found (proj₂ (upto ag (≺→≼ {r .Found.at} {y} (sooner r a))) (r .Found.row)) (r .Found.is) (r .Found.from) (r .Found.to))) }
   where module T = Toward (elaborate (timed o)) core ok-core
 
