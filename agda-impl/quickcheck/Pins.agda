@@ -25,9 +25,9 @@ open import Tree using (Obs; cold; map; flatMap; of; mergeᶠ; connect; connecte
 open import denotation.Events using (Timeline; fixed; From∞; done; at; emit; close; ending)
 open import denotation.Position using (Pos; root)
 open import denotation.EmissionSet using (Ev)
-open import simultaneous.SObs using (module Elaborate)
-open import srxjs.InstEmit using (IE)
-open import simultaneous.Relations using (vals)
+open import sobs.implementation.SObs using (module Elaborate)
+open import sobs.implementation.InstEmit using (IE)
+open import sobs.proof.Relations using (vals)
 open import quickcheck.Tabled using (Listed; rows; short; listT; sort; proper)
 
 open Elaborate {C = Timeline} ending using (elaborate; batchˢ)
