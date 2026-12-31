@@ -25,7 +25,7 @@ open import Data.List.Relation.Unary.AllPairs using (AllPairs)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (Any)
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; _≟_)
+open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤)
@@ -38,8 +38,6 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 open import denotation.Read using (Meets; After)
 open import library.Readings using (instantOf)
 open import library.Instants using (_≺ⁱ_)
-
-open Grouping _≟_ using (batchSimultaneousᴰ)
 
 ------------------------------------------------------------------------
 -- Stamps
