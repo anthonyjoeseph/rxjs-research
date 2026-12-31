@@ -40,7 +40,7 @@ open import library.Horizon using (Tag; module Cuts; module TakeB; module TakeBd
 open import library.HorizonCorr using (module Inter; module Sub; Own; OwnPut; PW)
 
 open Elaborate {C = Timeline} ending using (IE; passes)
-open import library.TakeRows using (failed?; moved-cong)
+open import library.TakeRows using (Took; failed?; moved; moved-cong; moved-new; moved-old; tr-take←; tr-take→)
 
 ------------------------------------------------------------------------
 -- The record
