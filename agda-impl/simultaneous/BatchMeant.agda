@@ -18,7 +18,7 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; ObsOf; LaterOf; mergeᶠ; switchᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
@@ -127,10 +127,20 @@ module _ {A : Set} where
       λ _ _ → ≐-refl
 
   -- WHAT A BATCH MEANS IS WHAT THE BATCHER RUNS, over a run alike.
-  batch-meant : ∀ {H} (d d′ : Den (IE A)) p → InvD H d → Ok H p
-              → (∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter d (p ⊕ [ ix 1 ]))) → Shows (enter d (p ⊕ [ ix 1 ]))
-              → enter d (p ⊕ [ ix 1 ]) ≐ enter d′ (p ⊕ [ ix 1 ]) → enter (batcherᴰ d) p ≐ enter (batchᴰ d′) p
-  batch-meant d d′ p Id ok begun sh a = ≐-trans (≐-cut (batcherᴰ d) p) λ Q → trunc-to (≐-trans (rows (R.to-batch , R.from-batch))
-      (batchT-alike a (batcher-alike d d′ p a)) Q)
-    where module R = Rows d p Id ok begun sh
+  opaque
+    unfolding batchᴰ
 
+    batch-meant : ∀ {H} (d d′ : Den (IE A)) p → InvD H d → Ok H p
+                → (∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter d (p ⊕ [ ix 1 ]))) → Shows (enter d (p ⊕ [ ix 1 ]))
+                → enter d (p ⊕ [ ix 1 ]) ≐ enter d′ (p ⊕ [ ix 1 ]) → enter (batcherᴰ d) p ≐ enter (batchᴰ d′) p
+    batch-meant d d′ p Id ok begun sh a = ≐-trans (≐-cut (batcherᴰ d) p) λ Q → trunc-to (≐-trans (rows (R.to-batch , R.from-batch))
+        (batchT-alike a (batcher-alike d d′ p a)) Q)
+      where module R = Rows d p Id ok begun sh
+
+  -- So an elaborated batch runs what a batch means.  The tree comes with an
+  -- equation, so a goal is matched as a tree and never as what it means.
+  batch-agree : ∀ n {Δ} (s : Obs Timeline Δ (IE A)) {E} → E ≡ batchˢ s → ∀ (ρ : DenEnv Δ) (d′ : Den (IE A)) p → GoodEnv ρ → Ok (Hots ρ) p
+              → (∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (approx n s ρ) (p ⊕ [ ix 1 ])))
+              → enter (approx n s ρ) (p ⊕ [ ix 1 ]) ≐ enter d′ (p ⊕ [ ix 1 ]) → enter (approx n E ρ) p ≐ enter (batchᴰ d′) p
+  batch-agree n s refl ρ d′ p g ok begun a = ≐-trans (batcher-runs n s ρ p)
+    (batch-meant (approx n s ρ) d′ p (inv-approx n s ρ g) ok begun (k-shows λ m → sk-approx m n s ρ g (p ⊕ [ ix 1 ]) (ok-step p ok)) a)

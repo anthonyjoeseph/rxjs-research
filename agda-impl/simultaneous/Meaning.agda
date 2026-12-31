@@ -49,13 +49,21 @@ pairᴰ d d′ false = d′
 mergedᴰ : ∀ {A} → Den A → Den A → Den A
 mergedᴰ d d′ = Op.flatMap (mergeᶠ nothing) (pairᴰ d d′) (Op.of both)
 
--- A run shared by a body, starting once the body has subscribed.
-sharedᴰ : ∀ {A B} → Den A → (Den A → Den B) → Den B
-sharedᴰ d F = Op.connect (Op.empty {A = ⊤}) λ h → Op.connect (Op.flatMap (mergeᶠ (just 1)) (pairᴰ (eachᴰ (λ _ → []) h) d) (Op.of both)) F
+-- One pair of lanes run in turn and shared by a second, starting once the
+-- second has subscribed.  Opaque, so that comparing two meanings never opens
+-- the layers.
+opaque
+  sharedᴰ : ∀ {A B : Set} → (Den ⊤ → Bool → Den A) → (Den A → Bool → Den B) → Den B
+  sharedᴰ K M = Op.connect (Op.empty {A = ⊤}) λ h → Op.connect (Op.flatMap (mergeᶠ (just 1)) (K h) (Op.of both)) λ h → Op.flatMap (mergeᶠ nothing) (M h) (Op.of both)
+
+-- The outer, shared: its begins, and the plain flatMap over its values.
+flatMapᴰ : ∀ {A B : Set} → FlatOp → Den (IE A) → (A → Den (IE B)) → Den (IE B)
+flatMapᴰ op d f = sharedᴰ (λ h → pairᴰ (eachᴰ (λ _ → []) h) d) λ h → pairᴰ (eachᴰ beginsOf h) (Op.flatMap op f (eachᴰ valuesOf h))
 
 -- A batch of the run of `d`: its unseen work is the batcher's.
-batchᴰ : ∀ {A : Set} → Den (IE A) → Den (IE (List A))
-batchᴰ d = coldAt λ p → BatchT (enter d (p ⊕ [ ix 1 ])) (enter (batcherᴰ d) p) p
+opaque
+  batchᴰ : ∀ {A : Set} → Den (IE A) → Den (IE (List A))
+  batchᴰ d = coldAt λ p → BatchT (enter d (p ⊕ [ ix 1 ])) (enter (batcherᴰ d) p) p
 
 means : ∀ {B Γ A} → ℕ → ObsOf B Fixed Γ A → DenEnv (L.map IE Γ) → Den (IE A)
 means n       (cold (fixedˢ m))      ρ = Op.map value (Op.cold (fixed m))
@@ -64,7 +72,7 @@ means n       (of xs)                ρ = Op.of (L.map value xs)
 means n       (map f s)              ρ = Op.map (mapIE f) (means n s ρ)
 means n       (scan f z s)           ρ = Op.map proj₂ (Op.scan (scanIE f) (z , begin) (means n s ρ))
 means n       (takeWhile i p s)      ρ = Op.takeWhile i (passes p) (means n s ρ)
-means n       (flatMap op f s)       ρ = sharedᴰ (means n s ρ) λ h → mergedᴰ (eachᴰ beginsOf h) (Op.flatMap op (λ a → means n (f a) ρ) (eachᴰ valuesOf h))
+means n       (flatMap op f s)       ρ = flatMapᴰ op (means n s ρ) (λ a → means n (f a) ρ)
 means n       (connect s b)          ρ = Op.connect (means n s ρ) λ h → means n b (h ∷ ρ)
 means n       (connected i)          ρ = mergedᴰ (Op.of (begin ∷ [])) (lookup ρ (∈-map⁺ IE i))
 means zero    (defer l)              ρ = Op.⊥
