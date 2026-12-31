@@ -50,7 +50,7 @@ data FlatOp : Set where
 --
 -- `batch-simultaneous` gathers the values of one instant into one list.  It
 -- is srxjs's own: rxjs has no such operator, so what rxjs runs (`Obs`) holds
--- none, and an author's program (`simultaneous.SObs`) is elaborated into a
+-- none, and an author's program (`sobs.implementation.SObs`) is elaborated into a
 -- tree without it.  `B` is where it may stand: a node carries a proof of it.
 mutual
   data ObsOf (B : Set) (C : Set → Set₁) : List Set → Set → Set₁ where
