@@ -17,10 +17,10 @@ open import adequacy.Adequacy using (adequacy)
 -- through adequacy, run the same.
 open import denotation.Laws using (compositional; map-fusion)
 
--- THE SIMULTANEOUS SPEC: an author's program, elaborated with
--- `batchSimultaneous` on top, batches the way the stamps batch — each
--- batch stamped with the instant it leaves in is the spec's grouping of
--- the plain run's values stamped the same way.
+-- THE SIMULTANEOUS SPEC: every program an author writes, batches at any
+-- depth, runs what it means; a batch is the grouping by instant of what
+-- it batches; and where nothing inside batches, that is plain rxjs's own
+-- run.
 open import simultaneous.Statement using (spec)
 
 -- THE INSTANT IS THE TIMESTAMP: the subscribe frame is one instant, and
