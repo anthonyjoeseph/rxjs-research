@@ -30,7 +30,7 @@ open import simultaneous.Relations using (events; batched; Met; ranked; Rank; Be
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchFrom)
 open import simultaneous.SObs using (Unbatched)
-open import simultaneous.Statement using (spec)
+open import simultaneous.Statement using (module Spec; spec)
 
 -- The last of a list, if any, is `Q`.
 EndsIn : ∀ {A : Set} → (A → Set) → List A → Set
@@ -114,7 +114,7 @@ module _ {A : Set} (Q : A → Set) where
 
   batches-last : (s : Unbatched [] A) → (∀ {q v} → events s q (out v) → Left [_] (events s) q → Q v)
                → ∀ {rs} → Met (ranked (batched s)) rs → Good (stampedᴮ rs)
-  batches-last s last-good {rs} m = go (proj₁ (spec s) m)
+  batches-last s last-good {rs} m = go (proj₁ (spec .Spec.over-plain s) m)
     where
       go : (Σ _ λ rs′ → Σ Bool λ ov → Met (ranked (events s)) rs′ × Settles [_] (events s) rs′ ov × Prefix _≡_ (stampedᴮ rs) (grouped ov (stampedᴰ rs′))) → Good (stampedᴮ rs)
       go (_ , ov , m′ , st , p) = within p (grouped-last last-good ov m′ st)
