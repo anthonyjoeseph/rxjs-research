@@ -12,7 +12,7 @@ open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 
-open import Tree using (Later; defer)
+open import Tree using (Later; LaterOf; defer)
 open import denotation.Position using (Pos; ix; _⊕_; root; tick)
 open import denotation.EmissionSet using (EmissionSet; Reach; DeferT; guard; body; enter; ⟦_⟧)
 open import denotation.Laws using (defer-lim)
@@ -20,7 +20,7 @@ open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (ok-step)
 open import denotation.Read using (Visible)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; Fixed; plain; plainˡ)
+open import simultaneous.SObs using (Unbatched; Fixed; plain; timedˡ)
 open import composite.Flatten using (live-at)
 open import composite.Reading using (at-root; module Elsewhere; module Total; carries)
 open import composite.Runs using (_≈_; Live)
@@ -29,8 +29,8 @@ open import composite.Transfer using (module Shift)
 
 module _ {A} (l : Later Fixed [] A) where
   private
-    s : SObs [] A
-    s = Later.force l
+    s : Unbatched [] A
+    s = LaterOf.force l
 
     seat : Pos
     seat = root ⊕ [ ix 1 ]
@@ -46,10 +46,10 @@ module _ {A} (l : Later Fixed [] A) where
 
     -- The rows of a `defer`: the guard, and the body's.
     seated : ∀ {q e} → events (defer l) q e → DeferT (⟦ plain s ⟧ []) root q e
-    seated x = proj₁ (proj₁ (defer-lim (plainˡ l) [] (λ ()) root at-root) x)
+    seated x = proj₁ (proj₁ (defer-lim (timedˡ l) [] (λ ()) root at-root) x)
 
     reached : ∀ {q e} → X q e → events (defer l) q e
-    reached {q} {e} x = proj₂ (defer-lim (plainˡ l) [] (λ ()) root at-root) (body x , past (entered-reach (⟦ plain s ⟧ []) seat x))
+    reached {q} {e} x = proj₂ (defer-lim (timedˡ l) [] (λ ()) root at-root) (body x , past (entered-reach (⟦ plain s ⟧ []) seat x))
       where
         past : Reach X q e → Reach (DeferT (⟦ plain s ⟧ []) root) q e
         past (ks , h) = (root ⊕ [ ix 0 ]) ∷ ks , λ { guard _ _ → here refl ; (body y) lt d → there (h y lt d) }

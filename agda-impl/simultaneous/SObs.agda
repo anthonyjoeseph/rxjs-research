@@ -1,30 +1,34 @@
 {-# OPTIONS --safe --guardedness #-}
 
 -- THE AUTHOR'S PROGRAM AND ITS ELABORATION.  An `SObs` is what a user
--- writes against srxjs: the same primitives as plain rxjs, so the same
--- tree, its leaves fixed timelines, and its plain reading (`plain`) is
--- the tree itself.  `batchSimultaneous` stands only on top, applied to
--- the elaboration, so it is not a former.
+-- writes against srxjs: the primitives of plain rxjs, its leaves fixed
+-- timelines, and `batch-simultaneous`, which may stand anywhere.  Where it
+-- stands nowhere (`Unbatched`) the program has a plain reading (`plain`),
+-- the tree itself.
 --
 -- `elaborate` is srxjs written in rxjs, one former at a time: each
 -- primitive rebuilt over InstEmits, as `primitive-operators` builds it.
 -- It is generic in the leaves, so every runtime runs the same elaboration.
 --
--- AN INSTANT IS OPENED WHERE IT STARTS.  Every instant after the
--- subscribe burst is one async step of one cold, which sends `begin`
--- ahead of the step itself.
+-- AN INSTANT'S END IS HEARD, NOT COUNTED.  A batch subscribes the leaf
+-- `ending`, which emits once the instant it is subscribed in is over.  So
+-- nothing needs to survive the paths a cascade takes: a cut, a switch or a
+-- queue loses only what plain rxjs would have lost.
 --
--- AN INSTANT'S END IS HEARD, NOT COUNTED.  The batcher, meeting a
--- `begin`, subscribes the leaf `ending`, which emits once the instant it
--- is subscribed in is over.  So nothing needs to survive the paths a
--- cascade takes: a cut, a switch or a queue loses only what plain rxjs
--- would have lost.
+-- ONE LIST PER INSTANT, batches of batches included.  A batch asks for the
+-- instant's end again at every emit it hears, forgetting what it asked
+-- before, and tells whoever batches its own output to do the same by a
+-- `begin`, sent once it has asked.  Those who ask are answered in turn, so
+-- a batch is answered after every batch it reads.
+--
+-- A READER SAYS `begin` AS IT JOINS: what it reads may hold a batch not
+-- yet released, whose own `begin`s went by before it came.
 --
 -- A FLATMAP SENDS ITS OUTER'S BEGINS AROUND ITSELF.  Its outer is shared,
 -- its begins read beside the real flatMap, so a switch, an exhaust or a
 -- queue never holds one back.
 --
--- NO ELABORATED CHILD IS A CONNECT'S SOURCE ITSELF (`shareˢ`): rxjs runs a source's
+-- A FLATMAP'S OUTER IS NOT A CONNECT'S SOURCE ITSELF (`shareˢ`): rxjs runs a source's
 -- subscribe burst to its end whatever unsubscribed below, so a child the
 -- plain run cuts mid-burst would run on elaborated, and a loop there
 -- would hang the run past every later instant.  The child is a lane of
@@ -32,18 +36,19 @@
 -- subscribe, so a cut reaches it as it reaches the plain child.
 module simultaneous.SObs where
 
-open import Data.Bool using (Bool; true; false; if_then_else_; _∨_)
+open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.List using (List; []; _∷_; _∷ʳ_)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
+open import Data.Empty using (⊥)
 open import Data.Product using (_×_; _,_; proj₂)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (refl)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; merge)
+open import Tree using (Obs; ObsOf; Later; LaterOf; FlatOp; mergeᶠ; switchᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; batch-simultaneous; merge)
 open import denotation.Events using (Timeline; From; fixed)
 open import simultaneous.InstEmit using (InstEmit; begin; value; valuesOf)
 
@@ -52,36 +57,33 @@ data Fixed (A : Set) : Set₁ where
   fixedˢ : From A 0 → Fixed A
 
 SObs : List Set → Set → Set₁
-SObs = Obs Fixed
+SObs = ObsOf ⊤ Fixed
 
--- The program as plain rxjs runs it.
+-- A program batching nothing.
+Unbatched : List Set → Set → Set₁
+Unbatched = ObsOf ⊥ Fixed
+
+-- The program's leaves read as timelines, its batches kept.
 mutual
-  plain : ∀ {Γ A} → SObs Γ A → Obs Timeline Γ A
-  plain (cold (fixedˢ m))  = cold (fixed m)
-  plain empty              = empty
-  plain (of xs)            = of xs
-  plain (map f s)          = map f (plain s)
-  plain (scan f z s)       = scan f z (plain s)
-  plain (takeWhile i p s)  = takeWhile i p (plain s)
-  plain (flatMap op f s)   = flatMap op (λ a → plain (f a)) (plain s)
-  plain (connect s b)      = connect (plain s) (plain b)
-  plain (connected i)      = connected i
-  plain (defer l)          = defer (plainˡ l)
+  timed : ∀ {B Γ A} → ObsOf B Fixed Γ A → ObsOf B Timeline Γ A
+  timed (cold (fixedˢ m))  = cold (fixed m)
+  timed empty              = empty
+  timed (of xs)            = of xs
+  timed (map f s)          = map f (timed s)
+  timed (scan f z s)       = scan f z (timed s)
+  timed (takeWhile i p s)  = takeWhile i p (timed s)
+  timed (flatMap op f s)   = flatMap op (λ a → timed (f a)) (timed s)
+  timed (connect s b)      = connect (timed s) (timed b)
+  timed (connected i)      = connected i
+  timed (defer l)          = defer (timedˡ l)
+  timed (batch-simultaneous {allowed = b} s) = batch-simultaneous {allowed = b} (timed s)
 
-  plainˡ : ∀ {Γ A} → Later Fixed Γ A → Later Timeline Γ A
-  plainˡ l .Later.force = plain (Later.force l)
+  timedˡ : ∀ {B Γ A} → LaterOf B Fixed Γ A → LaterOf B Timeline Γ A
+  timedˡ l .LaterOf.force = timed (LaterOf.force l)
 
--- A cold's emits as its elaboration reads them: a value, its completion,
--- or the end of its subscribe burst.
-data Tag (A : Set) : Set where
-  val   : A → Tag A
-  cdone : Tag A
-  tick  : Tag A
-
-private
-  isTick : ∀ {A} → Tag A → Bool
-  isTick tick = true
-  isTick _    = false
+-- A program batching nothing, as plain rxjs runs it.
+plain : ∀ {Γ A} → Unbatched Γ A → Obs Timeline Γ A
+plain = timed
 
 -- A renaming under one more binder.
 ext : ∀ {X : Set} {Γ Δ : List Set} → (∀ {Y} → Y ∈ Γ → Y ∈ Δ) → ∀ {Y} → Y ∈ X ∷ Γ → Y ∈ X ∷ Δ
@@ -109,6 +111,7 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
 
   each : ∀ {Γ X Y} → (X → List Y) → E Γ X → E Γ Y
   each f s = flatMap (mergeᶠ nothing) (λ x → of (f x)) s
+  {-# INLINE each #-}
 
   -- A child shared by a body: the second lane of a concat whose first
   -- holds until the trigger ends, past the body's subscribe.  Within the
@@ -128,19 +131,10 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   ------------------------------------------------------------------------
   -- The leaves and the one-to-one formers
 
-  phase : ∀ {A} → Bool × Tag A → Tag A → Bool × Tag A
-  phase (late , _) t = (late ∨ isTick t) , t
-
-  -- An async step sends `begin` first; a value and a completion are each
-  -- an instant of their own, even a completion straight after a value.
-  render : ∀ {A} → Bool × Tag A → List (IE A)
-  render (false , val a) = value a ∷ []
-  render (true  , val a) = begin ∷ value a ∷ []
-  render (true  , cdone) = begin ∷ []
-  render _               = []
-
+  -- A value of an async step needs no word ahead of it: a batch asks at
+  -- every value.
   coldˢ : ∀ {Γ A} → C A → E Γ (IE A)
-  coldˢ c = each render (scan phase (false , tick) (merge (concatˢ (map val (cold c)) (of (cdone ∷ []))) (of (tick ∷ []))))
+  coldˢ c = map value (cold c)
   {-# INLINE coldˢ #-}
 
   ofˢ : ∀ {Γ A} → List A → E Γ (IE A)
@@ -191,6 +185,61 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   values : ∀ {Δ A} → E (IE A ∷ Δ) A
   values = each valuesOf (connected (here refl))
 
+  -- A reader of a shared run.
+  joined : ∀ {Γ A} → IE A ∈ Γ → E Γ (IE A)
+  joined i = merge (of (begin ∷ [])) (connected i)
+
+  ------------------------------------------------------------------------
+  -- A batch
+
+  -- What its scan reads: an emit, an instant's end, or the run's.
+  data Read (A : Set) : Set where
+    emit : IE A → Read A
+    over : Read A
+    done : Read A
+
+  -- The instant's end is asked for before the emit is passed on.
+  heed : ∀ {Γ A} → Read A → E Γ (Read A)
+  heed (emit e) = merge (cold (ending over)) (of (emit e ∷ []))
+  heed r        = of (r ∷ [])
+
+  going : ∀ {A} → Read A → Bool
+  going done = false
+  going _    = true
+
+  -- The run, then its end.  The run is a connect's source, so its end is
+  -- queued before it starts, and heard even where the burst it ends in
+  -- loops for ever.  A batch shows no value while its run bursts, so
+  -- nothing cuts the run there, and it may be the source itself.
+  told : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
+  told s = connect s (concatˢ (map emit (connected (here refl))) (of (done ∷ [])))
+  {-# INLINE told #-}
+
+  -- Each emit forgets what the last asked.  The run's end ends the
+  -- reading: its last instant may never end, where a source it left loops
+  -- for ever.
+  reads : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
+  reads s = takeWhile true going (flatMap switchᶠ heed (told s))
+  {-# INLINE reads #-}
+
+  release : ∀ {A} → List A → List (IE (List A))
+  release []       = []
+  release (v ∷ vs) = value (v ∷ vs) ∷ []
+
+  -- The values held, and what the last step released.
+  Batching : Set → Set
+  Batching A = List A × List (IE (List A))
+
+  bstep : ∀ {A} → Batching A → Read A → Batching A
+  bstep (vs , _) (emit (value a)) = vs ∷ʳ a , begin ∷ []
+  bstep (vs , _) (emit begin)     = vs , begin ∷ []
+  bstep (vs , _) over             = [] , release vs
+  bstep (vs , _) done             = [] , release vs
+
+  batchˢ : ∀ {Γ A} → E Γ (IE A) → E Γ (IE (List A))
+  batchˢ s = each proj₂ (scan bstep ([] , []) (reads s))
+  {-# INLINE batchˢ #-}
+
   ------------------------------------------------------------------------
   -- The elaboration
 
@@ -213,7 +262,7 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
   --   postulate, or a definition without `INLINE`, in place of any
   --   constructor fails termination at every clause, `connect`'s included.
   mutual
-    elab : ∀ {Γ Δ A} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Obs C Γ A → E Δ (IE A)
+    elab : ∀ {B Γ Δ A} → (∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ) → ObsOf B C Γ A → E Δ (IE A)
     elab ρ (cold c)          = coldˢ c
     elab ρ empty             = empty
     elab ρ (of xs)           = ofˢ xs
@@ -222,72 +271,22 @@ module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where
     elab ρ (takeWhile i p s) = takeWhileˢ i p (elab ρ s)
     elab ρ (flatMap op f s)  = flatMapˢ (λ c → srcLane ρ s c) (λ c → outLane ρ op f c)
     elab ρ (connect s b)     = connect (elab ρ s) (elab (ext ρ) b)
-    elab ρ (connected i)     = connected (ρ (∈-map⁺ IE i))
+    elab ρ (connected i)     = joined (ρ (∈-map⁺ IE i))
     elab ρ (defer l)         = defer (elabˡ ρ l)
+    elab ρ (batch-simultaneous s) = batchˢ (elab ρ s)
 
     -- A flatMap's outer, shared.
-    srcLane : ∀ {Γ Δ A} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Obs C Γ A → Bool → E (⊤ ∷ Δ) (IE A)
+    srcLane : ∀ {B Γ Δ A} → (∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ) → ObsOf B C Γ A → Bool → E (⊤ ∷ Δ) (IE A)
     srcLane ρ s true  = blockˢ
     srcLane ρ s false = elab (λ i → there (ρ i)) s
 
     -- What reads it: its begins, then the real flatMap.
-    outLane : ∀ {Γ Δ A B} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → FlatOp → (A → Obs C Γ B) → Bool → E (IE A ∷ ⊤ ∷ Δ) (IE B)
+    outLane : ∀ {B Γ Δ A X} → (∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ) → FlatOp → (A → ObsOf B C Γ X) → Bool → E (IE A ∷ ⊤ ∷ Δ) (IE X)
     outLane ρ op f true  = begins
     outLane ρ op f false = flatMap op (λ a → elab (λ i → there (there (ρ i))) (f a)) values
 
-    elabˡ : ∀ {Γ Δ A} → (∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) → Later C Γ A → Later C Δ (IE A)
-    elabˡ ρ l .Later.force = elab ρ (Later.force l)
+    elabˡ : ∀ {B Γ Δ A} → (∀ {Y} → Y ∈ L.map IE Γ → Y ∈ Δ) → LaterOf B C Γ A → Later C Δ (IE A)
+    elabˡ ρ l .LaterOf.force = elab ρ (LaterOf.force l)
 
-  elaborate : ∀ {Γ A} → Obs C Γ A → E (L.map IE Γ) (IE A)
+  elaborate : ∀ {B Γ A} → ObsOf B C Γ A → E (L.map IE Γ) (IE A)
   elaborate = elab (λ i → i)
-
-  ------------------------------------------------------------------------
-  -- The batcher
-
-  -- What its scan reads: an emit, an instant's end, or the run's.
-  data Read (A : Set) : Set where
-    emit : IE A → Read A
-    over : Read A
-    done : Read A
-
-  -- A begin's end is heard before the begin is passed on.
-  heed : ∀ {Γ A} → Read A → E Γ (Read A)
-  heed (emit begin) = merge (cold (ending over)) (of (emit begin ∷ []))
-  heed r            = of (r ∷ [])
-
-  -- The run, then its end; and, once its subscribe returns, the end of its
-  -- subscribe burst.  The run is a connect's source, so its end is queued
-  -- before it starts, and heard even where the burst it ends in loops for
-  -- ever.  Nothing above cuts the run before its end is told, so it may be
-  -- the source itself.
-  told : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
-  told s = merge (connect s (concatˢ (map emit (connected (here refl))) (of (done ∷ [])))) (of (over ∷ []))
-
-  going : ∀ {A} → Read A → Bool
-  going done = false
-  going _    = true
-
-  -- The run's end ends the reading: its last instant may never end, where a
-  -- source it left loops for ever.
-  reads : ∀ {Γ A} → E Γ (IE A) → E Γ (Read A)
-  reads s = takeWhile true going (flatMap (mergeᶠ nothing) heed (told s))
-
-  release : ∀ {A} → List A → List (IE (List A))
-  release []       = []
-  release (v ∷ vs) = value (v ∷ vs) ∷ []
-
-  -- The values held, and what the last step released.
-  Batching : Set → Set
-  Batching A = List A × List (IE (List A))
-
-  bstep : ∀ {A} → Batching A → Read A → Batching A
-  bstep (vs , _) (emit (value a)) = vs ∷ʳ a , []
-  bstep (vs , _) (emit begin)     = vs , begin ∷ []
-  bstep (vs , _) over             = [] , release vs
-  bstep (vs , _) done             = [] , release vs
-
-  -- The subscribe burst is one batch, released as the run's subscribe
-  -- returns or as the run ends; after it, an instant's batch is released
-  -- as the instant ends.
-  batchSimultaneous : ∀ {Γ A} → E Γ (IE A) → E Γ (IE (List A))
-  batchSimultaneous s = each proj₂ (scan bstep ([] , []) (reads s))

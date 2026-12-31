@@ -21,7 +21,7 @@ open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs)
+open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; Instant; _∙_; _⊕_; frame; cascade; inside; ix; sub; instant; path)
 open import denotation.Events using (Timeline; ending; <ᵖ-split)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; _≺_; _≼_; pin; out)
@@ -33,6 +33,7 @@ import denotation.Laws.Connect as Cn
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using (_∷_)
 import quickcheck.Tabled.Exact as Ex
+open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Listing using (listC; listC-ok; UncutEnv)
 open import simultaneous.PastRows using (Low; listed-placed; after; pins)
@@ -56,8 +57,15 @@ wk ρι j = there (ρι j)
 Tab : ∀ {Γ A} → ℕ → Obs Timeline Γ A → (ℕ → All Tb.Listed Γ) → Pos → ℕ → Maybe (Tb.Listed A)
 Tab n o ρ p N = listC (3 + N) n o (ρ N) p
 
+TabE : ∀ {Δ A} → ℕ → Obs Timeline Δ (IE A) → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Maybe (Tb.Listed (IE A))
+TabE n e ρ* p N = listC (3 + N) n e (ρ* N) p
+
+-- A hot's reader's program.
+hotᴱ : ∀ {Γ Δ X} → Ren Γ Δ → X ∈ Γ → Obs Timeline Δ (IE X)
+hotᴱ ρι i = connected (ρι (∈-map⁺ IE i))
+
 Tab* : ∀ {Γ Δ A} → ℕ → Ren Γ Δ → Obs Timeline Γ A → (ℕ → All Tb.Listed Δ) → Pos → ℕ → Maybe (Tb.Listed (IE A))
-Tab* n ρι o ρ* p N = listC (3 + N) n (elab ρι o) (ρ* N) p
+Tab* n ρι o = TabE n (elab ρι o)
 
 -- A table listed under an uncut environment is there.
 got-ok : ∀ {Γ X} N n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} → UncutEnv ρL → ∀ q → Got (listC N n o ρL q)

@@ -34,7 +34,7 @@ open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; last; root; _<ᵖ_; _⊕_) renaming (sub to subᴾ)
 
 -- Two connects in scope, the same one or not.
@@ -550,7 +550,7 @@ begin c (connected x)     p with closedUp c x
 ... | true  = ok ⟨ c , ofS 0 p [] , absorbed , p ⟩
 ... | false = ok ⟨ c , joinS p true x [] , absorbed , p ⟩
 -- a defer's body one level down
-begin c (defer l)         p = ok ⟨ c , pend (Later.force l) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
+begin c (defer l)         p = ok ⟨ c , pend (LaterOf.force l) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
 
 -- A lane begun under `ix 1`, unless the flatMap's own observer is closed.
 start : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Conf R

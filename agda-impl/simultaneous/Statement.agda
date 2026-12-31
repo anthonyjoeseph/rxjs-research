@@ -42,7 +42,7 @@ open import Data.Product using (_×_; Σ; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; subst; sym) renaming (trans to ≡-trans)
 
 open import denotation.EmissionSet using (EmissionSet)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import simultaneous.Relations using (events; batched; Met; ranked; Closes; Settles; Ends; joined; values; stampedᴰ; stampedᴮ; grouped;
   Groups; Batches; Erases; EndsWith)
 open import simultaneous.Batches using (batches; batcher-ends)
@@ -52,7 +52,7 @@ open import simultaneous.Erasure using (erases)
 -- The statement
 
 Spec : Set₁
-Spec = ∀ {A} (o : SObs [] A) → Groups (batched o) (events o)
+Spec = ∀ {A} (o : Unbatched [] A) → Groups (batched o) (events o)
 
 -- A batched prefix is within the grouping of an elaborated prefix, which
 -- erases, stamp for stamp, to a plain one; and back.  At the end, the

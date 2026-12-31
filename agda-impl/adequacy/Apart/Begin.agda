@@ -18,7 +18,7 @@ open import Data.Nat.Properties using (m<m+n)
 open import Data.Product using (Σ; _,_)
 open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
-open import Tree using (cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; Later)
+open import Tree using (cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer; LaterOf)
 open import denotation.Position using (Label; ix; last; tick; root; nested; fired; _▸_; _⊕_)
 open import denotation.Events using (Timeline; fixed; seat; tape; done; quiet; at)
 import denotation.Events as Events
@@ -81,5 +81,5 @@ module _ {R : Set} where
   ... | true  = grow c {t = pend (connected x) p} {t′ = ofS 0 p []} p [] [ cn (p ⊕ [ last ]) ] [] [] ↭-refl ↭-refl (sub-child last ∷ []) ([] ∷ []) h
   ... | false = grow c {t = pend (connected x) p} {t′ = joinS p true x []} p [] [ bk p ] [] [] ↭-refl ↭-refl (sub-bk ∷ []) ([] ∷ []) h
   begin-ap c (defer l) p h =
-    grow c {t = pend (defer l) p} {t′ = pend (Later.force l) (p ⊕ [ ix 1 ])} p [ cl (p ⊕ [ ix 1 ]) ] [] [] [] ↭-refl ↭-refl
+    grow c {t = pend (defer l) p} {t′ = pend (LaterOf.force l) (p ⊕ [ ix 1 ])} p [ cl (p ⊕ [ ix 1 ]) ] [] [] [] ↭-refl ↭-refl
       (sub-down (ix 1) ∷ []) ([] ∷ []) h

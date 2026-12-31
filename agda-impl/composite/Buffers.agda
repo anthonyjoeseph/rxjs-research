@@ -36,7 +36,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (seen-at; run-past-end; prefix-end; prefix-values; laneRows)
 open import simultaneous.Prefixes using (prefix-trans; prefix-ext; prefix-++; prefix-self)
 open import simultaneous.Relations using (events; Met; outs; outs-++; values; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Beside using (left-read)
 open import composite.Chain using (module Chain; in-outs; ends-snoc; later; at; Over)
 open import composite.Layout using (Rows; from; onto; begins; map-laid; mapRows; takeRows; takeWhile-laid)
@@ -116,7 +116,7 @@ module _ {A B : Set} (f : A → B) where
   mapRows-begun ((q , skip) ∷ rx)  p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
   mapRows-begun ((q , pin _) ∷ rx) p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
 
-  map-read : ∀ (s : SObs [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
+  map-read : ∀ (s : Unbatched [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
   map-read s m = laid (from (map-laid f s) m)
     where
       laid : ∀ {rs} → (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (mapRows f rx)) → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
@@ -128,7 +128,7 @@ module _ {A B : Set} (f : A → B) where
 ------------------------------------------------------------------------
 -- One program after another
 
-module _ {A : Set} (s t : SObs [] A) where
+module _ {A : Set} (s t : Unbatched [] A) where
 
   -- What a run of `concatᵒ s t` is made of.
   data Joined (rs : Rows A) : Set where
@@ -136,7 +136,7 @@ module _ {A : Set} (s t : SObs [] A) where
     both  : ∀ {vs d r₂} → Over s vs d → Met (events t) r₂ → timed rs ≡ vs ++ later d (timed r₂) → (Ends rs → Ends r₂) → Joined rs
 
   private
-    f : Bool → SObs [] A
+    f : Bool → Unbatched [] A
     f b = if b then s else t
 
     open Chain f (of (true ∷ false ∷ []))
@@ -195,7 +195,7 @@ module _ {S A B : Set} (f : S → A → S × List B) where
   machine-ends st      ((q , skip) ∷ rx)  e = there (machine-ends st rx e)
   machine-ends st      ((q , pin _) ∷ rx) e = there (machine-ends st rx e)
 
-  machine-read : ∀ z (s : SObs [] A) {rs} → Met (events (machine f z s)) rs
+  machine-read : ∀ z (s : Unbatched [] A) {rs} → Met (events (machine f z s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (stepped f z (values rx)) × (Ends rs → Ends rx × values rs ≡ stepped f z (values rx))
   machine-read z s {rs} m = laid (from (machine-laid f z s) m)
     where
@@ -210,7 +210,7 @@ module _ {S A B : Set} (f : S → A → S × List B) where
 ------------------------------------------------------------------------
 -- The values, then the completion
 
-module _ {A B : Set} (f : A → B) (w : B) (s : SObs [] A) where
+module _ {A B : Set} (f : A → B) (w : B) (s : Unbatched [] A) where
   -- What was told: some of the values, or all of them and the word.
   data Told (vs : List B) (done : Set) : Set where
     some : ∀ {rx} → Met (events s) rx → ¬ done → vs ≡ L.map f (values rx) → Told vs done
@@ -298,7 +298,7 @@ concat-pre : ∀ {A : Set} {xs ys : List (List A)} → Prefix _≡_ xs ys → Pr
 concat-pre []         = []
 concat-pre {xs = x ∷ _} (refl ∷ p) = prefix-++ x (concat-pre p)
 
-bufferCount-joins : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs
+bufferCount-joins : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (bufferCount n s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′)
               × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
 bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
@@ -319,10 +319,10 @@ bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m
             every : concat (stepped (filled n) [] (values rx)) ≡ values ry
             every = trans (cong (λ w → concat (stepped (filled n) [] w)) eq) (held-all n [] (values ry))
 
-live-map : ∀ {A B} (f : A → B) (s : SObs [] A) → Live s → Live (map f s)
+live-map : ∀ {A B} (f : A → B) (s : Unbatched [] A) → Live s → Live (map f s)
 live-map f s lv T = let (ks , h) = lv T in ks , λ { (map-out x , _) → h x ; (map-skip x , _) → h x ; (map-pin x , _) → h x ; (map-end x , _) → h x }
 
-map-finishes : ∀ {A B} (f : A → B) (s : SObs [] A) {vs} → Finishes s vs → Finishes (map f s) (L.map f vs)
+map-finishes : ∀ {A B} (f : A → B) (s : Unbatched [] A) {vs} → Finishes s vs → Finishes (map f s) (L.map f vs)
 map-finishes f s (rs , m , e , refl) = _ , onto (map-laid f s) m , ended rs e , mapRows-values f m
   where
     ended : ∀ rx → Ends rx → Ends (mapRows f rx)
@@ -331,13 +331,13 @@ map-finishes f s (rs , m , e , refl) = _ , onto (map-laid f s) m , ended rs e , 
     ended ((_ , skip) ∷ rx)  (there e) = ended rx e
     ended ((_ , pin _) ∷ rx) (there e) = ended rx e
 
-concat-finishes : ∀ {A} (s t : SObs [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
+concat-finishes : ∀ {A} (s t : Unbatched [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
 concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
   where
-    f : Bool → SObs [] _
+    f : Bool → Unbatched [] _
     f b = if b then s else t
 
-    two : SObs [] Bool
+    two : Unbatched [] Bool
     two = of (true ∷ false ∷ [])
 
     open Chain f two using ([]; _∷_)
@@ -352,7 +352,7 @@ concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
         same : L.map proj₂ (later 0 xs ++ later (d ⊔ 0) ys ++ []) ≡ L.map proj₂ xs ++ L.map proj₂ ys
         same = trans (map-++ proj₂ (later 0 xs) _) (cong₂ _++_ (sym (map-∘ xs)) (trans (cong (L.map proj₂) (++-identityʳ _)) (sym (map-∘ ys))))
 
-machine-finishes : ∀ {S A B} (f : S → A → S × List B) z (s : SObs [] A) {vs} → Finishes s vs → Finishes (machine f z s) (stepped f z vs)
+machine-finishes : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched [] A) {vs} → Finishes s vs → Finishes (machine f z s) (stepped f z vs)
 machine-finishes f z s (rs , m , e , refl) = _ , onto (machine-laid f z s) m , ended (z , []) rs e , machine-values f z [] m
   where
     past : ∀ {B : Set} q i (ys : List B) {rs} → Ends rs → Ends (laneRows q i ys ++ rs)
@@ -365,10 +365,10 @@ machine-finishes f z s (rs , m , e , refl) = _ , onto (machine-laid f z s) m , e
     ended st      ((q , skip) ∷ rx)  (there e)  = ended st rx e
     ended st      ((q , pin _) ∷ rx) (there e)  = ended st rx e
 
-bufferCount-finishes : ∀ {A} n (s : SObs [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
+bufferCount-finishes : ∀ {A} n (s : Unbatched [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
 bufferCount-finishes n s {vs} lv fin = _ , machine-finishes (filled n) [] (notices s) (concat-finishes (map just s) (of [ nothing ]) (live-map just s lv) (live-of _) (map-finishes just s fin) (_ , of-run _ , there (here refl) , refl)) , held-all n [] vs
 
-bufferCount-sizes : ∀ {A} n (s : SObs [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
+bufferCount-sizes : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
 bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
   where
     fed : (Σ _ λ rx → Met (events (notices s)) rx × Prefix _≡_ (values rs) (stepped (filled n) [] (values rx)) × _) → Sized (suc n) (values rs)
@@ -408,7 +408,7 @@ module _ {A : Set} (p : A → Bool) where
   takeRows-ends ((q , skip) ∷ rx)  i = Sum.map₁ there (takeRows-ends rx i)
   takeRows-ends ((q , pin _) ∷ rx) i = Sum.map₁ there (takeRows-ends rx i)
 
-  through-read : ∀ (s : SObs [] A) {rs} → Met (events (takeWhile true p s)) rs
+  through-read : ∀ (s : Unbatched [] A) {rs} → Met (events (takeWhile true p s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (through p (values rx)) × (Ends rs → Halted rx × values rs ≡ through p (values rx))
   through-read s {rs} m = laid (from (takeWhile-laid true p s) m)
     where
@@ -427,7 +427,7 @@ filter-map {p = p} ((_ , x) ∷ xs) with p x
 ... | false = filter-map xs
 
 -- A value shown is in a run.
-shown-in : ∀ {A} (t : SObs [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
+shown-in : ∀ {A} (t : Unbatched [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
 shown-in t {q} {a} x = let (rx , m) = reach (plain t) (simulated (plain t)) [] (seen-at (plain t) x tt) tt tt in
   rx ++ [ (q , out a) ] , m , ∈-map⁺ proj₂ (in-outs (∈-++⁺ʳ rx (here refl)))
 
@@ -473,9 +473,9 @@ module _ {A : Set} where
   unstopped (stop ∷ ts)   []       ()
   unstopped (stop ∷ ts)   (_ ∷ _)  ()
 
-  module _ {X : Set} (c : SObs [] X) (s : SObs [] A) where
+  module _ {X : Set} (c : Unbatched [] X) (s : Unbatched [] A) where
     -- The source's words, and the notifier's.
-    lhs rhs : SObs [] (Token A)
+    lhs rhs : Unbatched [] (Token A)
     lhs = concatᵒ (map item s) (of [ stop ])
     rhs = map (λ _ → cut) c
 

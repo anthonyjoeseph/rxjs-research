@@ -16,13 +16,13 @@ open import Data.Product using (_,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (refl; sym)
 
-open import Tree using (Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.EmissionSet using (Den; DenEnv; approx; enter; from; ⟦_⟧)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺)
 open import denotation.Position using (Pos; tick; fired; _▸_; _⊕_)
 open import denotation.Simultaneity using (effect-tick)
 open import simultaneous.Keeps using (Own; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
-open import simultaneous.SObs using (SObs; plain; fixedˢ)
+open import simultaneous.SObs using (Unbatched; plain; fixedˢ)
 
 module _ (p₀ : Pos) where
   private
@@ -50,7 +50,7 @@ module _ (p₀ : Pos) where
     cons kh k (here refl) = kh
     cons kh k (there j)   = k j
 
-    approx-keep : ∀ n {Γ A} (o : SObs Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (approx n (plain o) ρ)
+    approx-keep : ∀ n {Γ A} (o : Unbatched Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (approx n (plain o) ρ)
     approx-keep n (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) m
     approx-keep n empty             ρ k = empty-keep D
     approx-keep n (of xs)           ρ k = of-keep D xs
@@ -61,9 +61,9 @@ module _ (p₀ : Pos) where
     approx-keep n (connect s b)     ρ k = connect-keep D {F = λ h → approx n (plain b) (h ∷ ρ)} (approx-keep n s ρ k) (λ {h} kh → approx-keep n b (h ∷ ρ) (cons kh k))
     approx-keep n (connected i)     ρ k = k i
     approx-keep zero    (defer l)   ρ k = spin-keep D
-    approx-keep (suc n) (defer l)   ρ k = defer-keep D (approx-keep n (Later.force l) ρ k)
+    approx-keep (suc n) (defer l)   ρ k = defer-keep D (approx-keep n (LaterOf.force l) ρ k)
 
-    plain-keep : ∀ {Γ A} (o : SObs Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (⟦ plain o ⟧ ρ)
+    plain-keep : ∀ {Γ A} (o : Unbatched Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (⟦ plain o ⟧ ρ)
     plain-keep (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) m
     plain-keep empty             ρ k = empty-keep D
     plain-keep (of xs)           ρ k = of-keep D xs
@@ -75,8 +75,8 @@ module _ (p₀ : Pos) where
     plain-keep (connected i)     ρ k = k i
     plain-keep (defer l)         ρ k .Keep.keeps p qp (from N f , _) = approx-keep N (defer l) ρ k .Keep.keeps p qp (f N ≤-refl)
 
-  under : ∀ {A} (s : SObs [] A) → ∀ {y e} → enter (⟦ plain s ⟧ []) p₀ y e → p₀ ⊑ y ⊎ tick p₀ < tick y
+  under : ∀ {A} (s : Unbatched [] A) → ∀ {y e} → enter (⟦ plain s ⟧ []) p₀ y e → p₀ ⊑ y ⊎ tick p₀ < tick y
   under s x = plain-keep s [] (λ ()) .Keep.keeps p₀ (inj₁ (⊑-refl p₀)) x
 
-here-or-later : ∀ {A} (s : SObs [] A) {p y e} → enter (⟦ plain s ⟧ []) p y e → p ⊑ y ⊎ tick p < tick y
+here-or-later : ∀ {A} (s : Unbatched [] A) {p y e} → enter (⟦ plain s ⟧ []) p y e → p ⊑ y ⊎ tick p < tick y
 here-or-later s {p} = under p s

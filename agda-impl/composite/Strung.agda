@@ -34,7 +34,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (seen-at; run-row; snoc-view)
 open import simultaneous.Relations using (events; Met; outs; outs-++; values; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Buffers using (instantly; of-values)
 open import composite.Chain using (Firsts; []; _▹_; firsts; later; at; Over; over-fun; moved-tick; end-last; ends-snoc; module Chain)
 open import composite.Merged using (reached; few-visible)
@@ -51,11 +51,11 @@ open import composite.Turns using (upto)
 
 -- These values' programs run to their ends in turn from tick `u`, the
 -- last over by `w`, none hiding anything at tick `K`.
-data Kept {A B : Set} (f : A → SObs [] B) (K : ℕ) : ℕ → List A → List (ℕ × B) → ℕ → Set where
+data Kept {A B : Set} (f : A → Unbatched [] B) (K : ℕ) : ℕ → List A → List (ℕ × B) → ℕ → Set where
   []  : ∀ {u} → Kept f K u [] [] u
   _∷_ : ∀ {u a as vs d bs w} → Over (f a) vs d × Clear (f a) (u + d) K → Kept f K (u + d) as bs w → Kept f K u (a ∷ as) (later u vs ++ bs) w
 
-module _ {A B : Set} {f : A → SObs [] B} where
+module _ {A B : Set} {f : A → Unbatched [] B} where
 
   kept-snoc : ∀ {K u as bs w a vs d} → Kept f K u as bs w → Over (f a) vs d → Clear (f a) (w + d) K → Kept f K u (as ∷ʳ a) (bs ++ later w vs) (w + d)
   kept-snoc {u = u} {vs = vs} [] ov cl = subst (λ z → Kept f _ _ _ z _) (++-identityʳ (later u vs)) ((ov , cl) ∷ [])
@@ -71,7 +71,7 @@ nonempty : ∀ {X : Set} (ys : List X) {y} → ys ++ [ y ] ≡ [] → ⊥
 nonempty []      ()
 nonempty (_ ∷ _) ()
 
-module Strung {A B : Set} (f : A → SObs [] B) (xs : List A) where
+module Strung {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
   open Chain f (of xs)
   open Lanes f xs
   open Bounded 1 F o using (Sub; JoinT; Done; Starts; Sched)

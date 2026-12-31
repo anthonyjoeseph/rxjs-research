@@ -29,7 +29,7 @@ open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 open import Data.Bool using (Bool; true; false; not) renaming (T to Tr)
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; hot; DenEnv; Few; _≺_; enter; approx; ⟦_⟧)
@@ -74,9 +74,9 @@ truth n       (connect s b)     ρ g =
     (λ m q okq → sk-approx m n s ρ g q okq) (λ m {t} L q okq → sk-approx m n b (hot t ∷ ρ) (good-cons L g) q okq)
     (truth n s ρ g) (λ {t} L → truth n b (hot t ∷ ρ) (good-cons L g))
 truth n       (connected i)     ρ g p ok = placed-refl
-truth zero    (defer l)         ρ g = spin-truth (inv-approx zero (Later.force l) ρ g)
+truth zero    (defer l)         ρ g = spin-truth (inv-approx zero (LaterOf.force l) ρ g)
 truth (suc n) (defer l)         ρ g =
-  defer-truth (inv-approx n (Later.force l) ρ g) (inv-approx (suc n) (Later.force l) ρ g) (truth n (Later.force l) ρ g)
+  defer-truth (inv-approx n (LaterOf.force l) ρ g) (inv-approx (suc n) (LaterOf.force l) ρ g) (truth n (LaterOf.force l) ρ g)
 
 ------------------------------------------------------------------------
 -- The meaning

@@ -44,6 +44,6 @@ record ConnCx (Γ : List Set) (A B : Set) : Set₂ where
   field
     {Sp} : ℕ → Set
     Rs   : Src Sp
-    Ob   : Out n b ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
+    Ob   : Out n b (elab (ext ρι) b) ρ′ uρ′ (ext ρι) ρ*′ uρ*′ (Ψ′ Rs) Sp D′ D*′ (p ⊕ [ ix 0 ]) (p* ⊕ [ ix 0 ])
     al   : Aligned (maps env) ρ Sp p p*
     lk   : LinkedOn (maps env) ρ Sp p p*

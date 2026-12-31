@@ -47,7 +47,7 @@ open import simultaneous.Reaching using (reach-row; visible-unpinned)
 open import simultaneous.Readings using (core)
 open import simultaneous.Relations using (Met; ranked; Rank; values; vals; joined; stampedᴮ; Ends; Batches; EndsWith; elaborated; batched)
 open import simultaneous.RootDeep using (ok-core)
-open import simultaneous.SObs using (SObs; plain; module Elaborate)
+open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import simultaneous.Spread using (few-down)
 open import simultaneous.TakeCut using (inst-⊕)
 open import simultaneous.Unshut using (early-core)
@@ -311,7 +311,7 @@ module Layered {A : Set} (read : Obs Timeline [] (Read A)) where
 ------------------------------------------------------------------------
 -- The elaborated run, batched
 
-module _ {A : Set} (o : SObs [] A) where
+module _ {A : Set} (o : Unbatched [] A) where
   private
     opaque
       inv : InvAt (Hots []ᴬ) core (elaborated o)

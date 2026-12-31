@@ -24,7 +24,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; Emi
 open import denotation.Read using (Run; Visible; _∷_; [])
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; few-ind)
-open import simultaneous.SObs using (SObs; plain; module Elaborate)
+open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import simultaneous.Relations using (Met; elaborated)
 open import simultaneous.Listing using (Listing)
 open import simultaneous.CutLimit using (listed)
@@ -88,7 +88,7 @@ module Reaching {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e �
 -- An elaborated program's visible row is met at the end of a run.
 -- Opaque: a `with` on it would otherwise run the induction.
 opaque
-  reach-row : ∀ {A} (o : SObs [] A) {k e} → elaborated o k e → Visible e → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , e) ])
+  reach-row : ∀ {A} (o : Unbatched [] A) {k e} → elaborated o k e → Visible e → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , e) ])
   reach-row o x v = RX.reach x (proj₂ (proj₁ (seen x v))) v
     where
       invᵉ : InvAt (Hots []ᴬ) core (elaborated o)

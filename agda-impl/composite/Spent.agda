@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-refl; ⊑-trans; ⊑
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; ine-pin)
 open import composite.Ticks using (tick-≺)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import simultaneous.TablePos using (under-past)
 open import composite.Chain using (module Chain)
 open import composite.Flatten using (live-at)
@@ -51,14 +51,14 @@ open import composite.Shifted using (Moved; elsewhere; turned; under; module Ima
 open import composite.Transfer using (EvR; forth)
 
 -- Finitely many rows in all.
-Spent : ∀ {A} → SObs [] A → Set
+Spent : ∀ {A} → Unbatched [] A → Set
 Spent s = Σ (List Pos) λ ks → ∀ {k e} → events s k e → k ∈ ks
 
 -- A program completed at tick `T` hides nothing at tick `K`.
-Clear : ∀ {A} → SObs [] A → ℕ → ℕ → Set
+Clear : ∀ {A} → Unbatched [] A → ℕ → ℕ → Set
 Clear s T K = Spent s ⊎ (0 < T × K ≡ T)
 
-module Lanes {A B : Set} (f : A → SObs [] B) (xs : List A) where
+module Lanes {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
   open Chain f (of xs)
   open Bounded 1 F o using (Kth; Starts; room; freed; queued; Sched; Sub; Lane; JoinT; Done)
   open Values o using (Nth)

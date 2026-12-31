@@ -41,7 +41,7 @@ open import Function using (_∘_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; FlatOp; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected;
+open import Tree using (Obs; Later; LaterOf; FlatOp; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected;
   defer)
 open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline)
@@ -87,7 +87,7 @@ record Compositional : Set₁ where
                → ⟦ connect s b ⟧ ρ ≅ Op.connect (⟦ s ⟧ ρ) (λ h → ⟦ b ⟧ (h ∷ ρ))
     connectedᶜ : ∀ {Γ A} (i : A ∈ Γ) (ρ : DenEnv Γ) → ⟦ connected i ⟧ ρ ≅ lookup ρ i
     deferᶜ     : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
-               → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ Later.force l ⟧ ρ))
+               → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ LaterOf.force l ⟧ ρ))
 
 ------------------------------------------------------------------------
 -- Causality
@@ -377,7 +377,7 @@ inv-approx n       (flatMap op f s)  ρ g = flatMap-inv op (inv-approx n s ρ g)
 inv-approx n       (connect s b)     ρ g = connect-inv {s = approx n s ρ} {F = λ h → approx n b (h ∷ ρ)} (inv-approx n s ρ g) λ {t} L → inv-approx n b (hot t ∷ ρ) (good-cons L g)
 inv-approx n       (connected i)     ρ g = proj₁ (g i)
 inv-approx zero    (defer l)         ρ g = spin-inv
-inv-approx (suc n) (defer l)         ρ g = defer-inv (inv-approx n (Later.force l) ρ g)
+inv-approx (suc n) (defer l)         ρ g = defer-inv (inv-approx n (LaterOf.force l) ρ g)
 
 inv-⟦⟧ : ∀ {Γ A} (o : Obs Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ → InvD (Hots ρ) (⟦ o ⟧ ρ)
 inv-⟦⟧ (cold c)          ρ g = cold-inv c
@@ -403,7 +403,7 @@ causal-approx n       (flatMap op f s)  e = flatMap-causal op (causal-approx n s
 causal-approx n       (connect s b)     {ρ} {ρ′} e = connect-causal {s = approx n s ρ} {approx n s ρ′} {λ h → approx n b (h ∷ ρ)} {λ h → approx n b (h ∷ ρ′)} (causal-approx n s e) λ a → causal-approx n b (ag-cons (hot-causal a) e)
 causal-approx n       (connected i)     e = e i
 causal-approx zero    (defer l)         e = ~-refl Op.⊥
-causal-approx (suc n) (defer l)         e = defer-causal (causal-approx n (Later.force l) e)
+causal-approx (suc n) (defer l)         e = defer-causal (causal-approx n (LaterOf.force l) e)
 
 causal-⟦⟧ : ∀ {Γ A q} (o : Obs Timeline Γ A) {ρ ρ′ : DenEnv Γ} → EnvAg q ρ ρ′ → ⟦ o ⟧ ρ ~⟨ q ⟩ ⟦ o ⟧ ρ′
 causal-⟦⟧ (cold c)          e = ~-refl (Op.cold c)
@@ -457,9 +457,9 @@ settle n       (connect s b)     ρ g =
     (causal-at n b ρ) (causal-at (suc n) b ρ)
     (settle n s ρ g) λ {t} L → settle n b (hot t ∷ ρ) (good-cons L g)
 settle n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
-settle zero    (defer l)         ρ g = unfold₀ (aft (approx zero (Later.force l) ρ) (inv-approx zero (Later.force l) ρ g))
+settle zero    (defer l)         ρ g = unfold₀ (aft (approx zero (LaterOf.force l) ρ) (inv-approx zero (LaterOf.force l) ρ g))
 settle (suc n) (defer l)         ρ g =
-  contract ok-step (aft (approx n (Later.force l) ρ) (inv-approx n (Later.force l) ρ g)) (aft (approx (suc n) (Later.force l) ρ) (inv-approx (suc n) (Later.force l) ρ g)) (settle n (Later.force l) ρ g)
+  contract ok-step (aft (approx n (LaterOf.force l) ρ) (inv-approx n (LaterOf.force l) ρ g)) (aft (approx (suc n) (LaterOf.force l) ρ) (inv-approx (suc n) (LaterOf.force l) ρ g)) (settle n (LaterOf.force l) ρ g)
 
 -- THE MEANING IS WITHIN EVERY INDEX of its approximant: the limit of a
 -- chain settling as above.
@@ -485,14 +485,14 @@ from k (defer l)         ρ g =
 -- THE UNFOLDING: a `defer` agrees at every bound with its body unfolded
 -- once, through the approximant one past the bound.
 defer-lim : ∀ {Γ A} (l : Later Timeline Γ A) (ρ : DenEnv Γ) → GoodEnv ρ
-          → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ Later.force l ⟧ ρ))
+          → Same (Ok (Hots ρ)) (⟦ defer l ⟧ ρ) (Op.defer (⟦ LaterOf.force l ⟧ ρ))
 defer-lim l ρ g = agree-all {R = Ok (Hots ρ)} {⟦ defer l ⟧ ρ} {Op.defer b} λ k →
   ≈ᶜ-mono {R = Ok (Hots ρ)} {k} {suc k} {⟦ defer l ⟧ ρ} {Op.defer b} (n≤1+n k)
-    (≈ᶜ-trans {R = Ok (Hots ρ)} {suc k} {⟦ defer l ⟧ ρ} {Op.defer (approx k (Later.force l) ρ)} {Op.defer b}
+    (≈ᶜ-trans {R = Ok (Hots ρ)} {suc k} {⟦ defer l ⟧ ρ} {Op.defer (approx k (LaterOf.force l) ρ)} {Op.defer b}
       (from (suc k) (defer l) ρ g)
-      (contract {R = Ok (Hots ρ)} {k} {approx k (Later.force l) ρ} {b} ok-step (aft (approx k (Later.force l) ρ) (inv-approx k (Later.force l) ρ g)) (aft b (inv-⟦⟧ (Later.force l) ρ g))
-        (≈ᶜ-sym {R = Ok (Hots ρ)} {k} {b} {approx k (Later.force l) ρ} (from k (Later.force l) ρ g))))
-  where b = ⟦ Later.force l ⟧ ρ
+      (contract {R = Ok (Hots ρ)} {k} {approx k (LaterOf.force l) ρ} {b} ok-step (aft (approx k (LaterOf.force l) ρ) (inv-approx k (LaterOf.force l) ρ g)) (aft b (inv-⟦⟧ (LaterOf.force l) ρ g))
+        (≈ᶜ-sym {R = Ok (Hots ρ)} {k} {b} {approx k (LaterOf.force l) ρ} (from k (LaterOf.force l) ρ g))))
+  where b = ⟦ LaterOf.force l ⟧ ρ
 
 -- THE MEANING IS COMPOSITIONAL.
 compositional : Compositional

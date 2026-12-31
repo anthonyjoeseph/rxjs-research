@@ -27,7 +27,7 @@ open import denotation.Read using (Visible)
 open import composite.Ticks using (tick-≺)
 open import simultaneous.Layers using (inv-at)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Sides using (module Sides)
 open import composite.Living using (live-of; live-merged; few-by-tick)
 open import composite.Merged using (module Merged; Covers; reached; val-end)
@@ -55,7 +55,7 @@ later k l with ≼-or-≻ k l
 ------------------------------------------------------------------------
 -- The two slots
 
-module Slots {A : Set} (s t : SObs [] A) where
+module Slots {A : Set} (s t : Unbatched [] A) where
   open Merged {A = Bool} (λ b → if b then s else t) (of (true ∷ false ∷ [])) at-root using (finished)
   open Sides {ρ = []} (λ ()) s t at-root public
 
@@ -90,7 +90,7 @@ module Slots {A : Set} (s t : SObs [] A) where
 ------------------------------------------------------------------------
 -- Swapped
 
-module Comm {A : Set} (s t : SObs [] A) (ls : Live s) (lt : Live t)
+module Comm {A : Set} (s t : Unbatched [] A) (ls : Live s) (lt : Live t)
             (apart : ∀ {q r a b} → events s q (out a) → events t r (out b) → tick q ≢ tick r) where
   private
     module E = Slots s t
@@ -219,6 +219,6 @@ module Comm {A : Set} (s t : SObs [] A) (ls : Live s) (lt : Live t)
   comm : merge s t ≈ merge t s
   comm = carries (merge s t) (merge t s) on-time T.there-on , carries (merge t s) (merge s t) (λ m → sym (on-time m)) T.back-on
 
-merge-comm : ∀ {A} (s t : SObs [] A) → Live s → Live t
+merge-comm : ∀ {A} (s t : Unbatched [] A) → Live s → Live t
   → (∀ {q r a b} → events s q (out a) → events t r (out b) → tick q ≢ tick r) → merge s t ≈ merge t s
 merge-comm s t ls lt apart = Comm.comm s t ls lt apart

@@ -30,7 +30,7 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary using (yes; no)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Events; Timeline; tape; seat; start; <ᵖ-part; ix-<)
 open import denotation.EmissionSet
@@ -223,7 +223,7 @@ opaque
   capprox N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
   capprox N n       (connected i)     ρ = lookup ρ i
   capprox N zero    (defer l)         ρ = spinN N
-  capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+  capprox N (suc n) (defer l)         ρ = Op.defer (capprox N n (LaterOf.force l) ρ)
 
 -- One former of the cut program, over its parts' denotations.
 Step : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → DenEnv Γ → Den A
@@ -237,7 +237,7 @@ Step N n       (flatMap op f s)  ρ = Op.flatMap op (λ a → capprox N n (f a) 
 Step N n       (connect s b)     ρ = Op.connect (capprox N n s ρ) λ h → capprox N n b (h ∷ ρ)
 Step N n       (connected i)     ρ = lookup ρ i
 Step N zero    (defer l)         ρ = spinN N
-Step N (suc n) (defer l)         ρ = Op.defer (capprox N n (Later.force l) ρ)
+Step N (suc n) (defer l)         ρ = Op.defer (capprox N n (LaterOf.force l) ρ)
 
 opaque
   unfolding capprox
@@ -282,7 +282,7 @@ opaque
     connect-inv {s = capprox N n s ρ} {F = λ h → capprox N n b (h ∷ ρ)} (inv-capprox N n s ρ g) λ {t} L → inv-capprox N n b (hot t ∷ ρ) (good-cons L g)
   inv-capprox N n       (connected i)     ρ g = proj₁ (g i)
   inv-capprox N zero    (defer l)         ρ g = spinN-inv N
-  inv-capprox N (suc n) (defer l)         ρ g = defer-inv (inv-capprox N n (Later.force l) ρ g)
+  inv-capprox N (suc n) (defer l)         ρ g = defer-inv (inv-capprox N n (LaterOf.force l) ρ g)
 
 opaque
   unfolding capprox
@@ -299,7 +299,7 @@ opaque
       (causal-capprox N n s e) λ a → causal-capprox N n b (ag-cons (hot-causal a) e)
   causal-capprox N n       (connected i)     e = e i
   causal-capprox N zero    (defer l)         e = ~-refl (spinN N)
-  causal-capprox N (suc n) (defer l)         e = defer-causal (causal-capprox N n (Later.force l) e)
+  causal-capprox N (suc n) (defer l)         e = defer-causal (causal-capprox N n (LaterOf.force l) e)
 
 private
   causal-cat : ∀ {Γ A B} N n (b : Obs Timeline (A ∷ Γ) B) (ρ : DenEnv Γ) → Causal (λ h → capprox N n b (h ∷ ρ))
@@ -330,6 +330,6 @@ opaque
   cut-ne mN n       (connected i)     ρ g = ≈ᶜ-refl (lookup ρ i)
   cut-ne mN zero    (defer l)         ρ g = spinN-ne mN
   cut-ne {m = m} {N} mN (suc n) (defer l) ρ g =
-    ≈ᶜ-mono {R = Ok (Hots ρ)} {m} {suc m} {Op.defer (capprox N n (Later.force l) ρ)} {Op.defer (approx n (Later.force l) ρ)} (n≤1+n m)
-      (contract ok-step (aft (capprox N n (Later.force l) ρ) (inv-capprox N n (Later.force l) ρ g))
-        (aft (approx n (Later.force l) ρ) (inv-approx n (Later.force l) ρ g)) (cut-ne mN n (Later.force l) ρ g))
+    ≈ᶜ-mono {R = Ok (Hots ρ)} {m} {suc m} {Op.defer (capprox N n (LaterOf.force l) ρ)} {Op.defer (approx n (LaterOf.force l) ρ)} (n≤1+n m)
+      (contract ok-step (aft (capprox N n (LaterOf.force l) ρ) (inv-capprox N n (LaterOf.force l) ρ g))
+        (aft (approx n (LaterOf.force l) ρ) (inv-approx n (LaterOf.force l) ρ g)) (cut-ne mN n (LaterOf.force l) ρ g))

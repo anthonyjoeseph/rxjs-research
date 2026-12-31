@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (_×_; Σ)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (out; end)
 open import simultaneous.Layers using (at)
@@ -63,7 +63,7 @@ mutual
 
   record Alike∞ (Leaf : Leaves) {Γ Δ} (G : Handles Γ Δ) {A B} (R : Rel A B) (l : Later Timeline Γ A) (m : Later Timeline Δ B) : Set₁ where
     coinductive
-    field force : Alike Leaf G R (Later.force l) (Later.force m)
+    field force : Alike Leaf G R (LaterOf.force l) (LaterOf.force m)
 
 -- Closed programs showing related values at the same positions, and
 -- completing at the same one.

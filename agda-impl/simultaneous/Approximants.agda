@@ -44,7 +44,7 @@ open import denotation.Laws.Truth using (Opens; Finite)
 open import denotation.Laws.Truthful using (reached; never-lies; finite-true)
 open import simultaneous.InstEmit using (value; begin; valuesOf)
 open import simultaneous.Readings using (core)
-open import simultaneous.SObs using (SObs; plain; module Elaborate)
+open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import simultaneous.Relations using (Rank; Over; Left; events; elaborated)
 open import simultaneous.Reaching using (visible-unpinned)
@@ -270,12 +270,12 @@ single-values begin  = inj₁ refl
 --   all: under `connect (of [1]) (λ _ → ones)` a pin lies past endlessly
 --   many carriers, so no reader reaches it to put it anywhere; only rows
 --   a reader reaches are placed, each in the instant of a carrier.
-erasingₙ : ∀ n {A} (o : SObs [] A)
+erasingₙ : ∀ n {A} (o : Unbatched [] A)
          → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elaborate (plain o)) []) core) root root
 erasingₙ n o = erasingᵀ n o
 
 private
-  module Erₙ (n : ℕ) {A : Set} (o : SObs [] A) =
+  module Erₙ (n : ℕ) {A : Set} (o : Unbatched [] A) =
     Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (elaborate (plain o)) []) core}
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (plain o) [] (λ ()) root ok₀) {y} {e} {e′})
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (elaborate (plain o)) [] (λ ()) core okᶜ) {y} {e} {e′})
@@ -290,17 +290,17 @@ private
 -- The erasure in the meaning
 
 -- The elaborated program's values, and the plain program's.
-VX : ∀ {A} → SObs [] A → EmissionSet A
+VX : ∀ {A} → Unbatched [] A → EmissionSet A
 VX o = V valuesOf (elaborated o)
 
-VE : ∀ {A} → SObs [] A → EmissionSet A
+VE : ∀ {A} → Unbatched [] A → EmissionSet A
 VE o = V [_] (events o)
 
 -- THE I-TH VALUE IS THE I-TH: before each side's end, the elaborated
 -- program's i-th value is its plain program's, at the same rank, its
 -- instant over exactly when the other's is; and each side reaches an end
 -- exactly when the other does.
-module _ {A : Set} (o : SObs [] A) where
+module _ {A : Set} (o : Unbatched [] A) where
   private
     module TE = Toward (plain o) root ok-root
     module TX = Toward (elaborate (plain o)) core ok-core

@@ -267,7 +267,7 @@ module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A
   -- way: at `Full`'s own telescope the hidden-argument parameters come
   -- wrapped, and the two trees' hangs would be compared by unfolding both.
   flatmap-out : ∀ op {Sp} (Os : Src Sp) (Ls : Lanes) (Lc : LanesCoh Ls) (al : Aligned (maps env) ρ Sp p p*) (lk : LinkedOn (maps env) ρ Sp p p*)
-              → Out n (flatMap op f s) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
+              → Out n (flatMap op f s) (elab ρι (flatMap op f s)) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) p p*
   flatmap-out op Os Ls Lc al lk = out (ShareRest.R′ op Os Ls Lc al lk) (ShareRest.share-order op Os Ls Lc al lk) (λ h → h)
 
 flat-rel : ∀ {Γ A B} n (op : FlatOp) (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)

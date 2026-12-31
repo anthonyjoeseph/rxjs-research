@@ -67,10 +67,10 @@ module ReaderStable {Γ A} n (s : Obs Timeline Γ A)
   rd-bd = bd n′ (connected (here refl)) ρ′ uρ′ (dbd D′) q
 
   rd-bd* : ℕ → Pos → Tag → Set
-  rd-bd* = bd n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ (dbd D*′) q*
+  rd-bd* = bd n′ (hotᴱ (ext ρι) (here refl)) ρ*′ uρ*′ (dbd D*′) q*
 
   rd-bounded* : Admits D*′ q* → Cuts.Bounded (λ N → TR (Q N)) rd-bd*
-  rd-bounded* ad* = tree-bounded n′ (elab (ext ρι) (connected (here refl))) ρ*′ uρ*′ D*′ q* ad*
+  rd-bounded* ad* = tree-bounded n′ (hotᴱ (ext ρι) (here refl)) ρ*′ uρ*′ D*′ q* ad*
 
   Clearᵣ Clear₀ : ℕ → Pos → Set
   Clearᵣ = Cuts.Clear (λ N → TR (Q N)) rd-bd*

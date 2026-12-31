@@ -5,16 +5,9 @@
 -- ordinary `Obs` tree at this element type, and the operators are blind
 -- to it.
 --
--- `begin` opens an instant and comes ahead of everything the instant
--- shows; whatever leaves after it, until the next `begin`, is of that
--- instant.  What leaves before any `begin` is of the subscribe burst.
---
--- A BEGIN CARRIES NOTHING HERE.  In srxjs it carries the instant's `over`,
--- which fires as the instant ends.  An observable is no `Set`, so a value
--- cannot hold one; but a begin is always read inside the instant it opens,
--- so its `over` is the leaf that emits as the instant it is subscribed in
--- ends, and `simultaneous.SObs` subscribes that leaf where srxjs
--- subscribes the `over`.
+-- `begin` says that more may still come in this instant: a batch below
+-- holds values, or a reader has just joined a shared run.  Only a batch
+-- heeds it; to every other operator it is nothing.
 module simultaneous.InstEmit where
 
 open import Data.List using (List; []; _∷_)

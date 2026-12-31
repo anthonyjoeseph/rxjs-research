@@ -27,7 +27,7 @@ open import Data.String using (String; intersperse) renaming (_++_ to _⊕_)
 open import Relation.Binary.PropositionalEquality using (refl)
 
 import Tree as T
-open import Tree using (Obs; Later; renameLater)
+open import Tree using (Obs; Later; LaterOf; renameLater)
 open import denotation.Events using (From; Frame; From∞; done; quiet; at; emit; close; Timeline; fixed)
 open import quickcheck.Ty using (Ty; boolᵗ; listᵗ; ⟦_⟧ᵀ; showᵀ)
 open import quickcheck.Tm using (Vals; Tm; ⟦_⟧ᵗ; position; showTm)
@@ -106,18 +106,18 @@ mutual
   toObs leaf n (connect s b)     g d θ = T.connect (toObs leaf n s g d θ) (toObs leaf n b (weaken g) (weaken d) θ)
   toObs leaf n (connected i)     g d θ = T.connected (mem i)
   toObs leaf n (μ c)             g d θ = toObs leaf n c (knot leaf n c g d θ ∷ g) d θ
-  toObs leaf n (var i)           g d θ = Later.force (lookup d i)
+  toObs leaf n (var i)           g d θ = LaterOf.force (lookup d i)
   toObs leaf n (defer c)         g d θ = T.defer (later leaf n c g d θ)
 
   -- the recursive program, unfolded only when forced
   knot : ∀ {C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code Γ (t ∷ Δᵍ) Δ Θ t
        → Rec C Γ Δᵍ → Rec C Γ Δ → Vals Θ → Later C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
-  knot leaf zero    c g d θ .Later.force = T.cold (leaf (script [] false false))
-  knot leaf (suc n) c g d θ .Later.force = toObs leaf n c (knot leaf n c g d θ ∷ g) d θ
+  knot leaf zero    c g d θ .LaterOf.force = T.cold (leaf (script [] false false))
+  knot leaf (suc n) c g d θ .LaterOf.force = toObs leaf n c (knot leaf n c g d θ ∷ g) d θ
 
   later : ∀ {C Γ Δᵍ Δ Θ t} → Leaf C → ℕ → Code Γ [] (Δᵍ ++ Δ) Θ t
         → Rec C Γ Δᵍ → Rec C Γ Δ → Vals Θ → Later C ⟦ Γ ⟧ᴳ ⟦ t ⟧ᵀ
-  later leaf n c g d θ .Later.force = toObs leaf n c [] (++⁺ g d) θ
+  later leaf n c g d θ .LaterOf.force = toObs leaf n c [] (++⁺ g d) θ
 
   -- a recursion variable bound outside a `connect` is used inside it
   weaken : ∀ {C Γ Δ s} → Rec C Γ Δ → Rec C (s ∷ Γ) Δ

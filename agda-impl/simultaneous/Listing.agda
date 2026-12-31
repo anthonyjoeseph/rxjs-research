@@ -23,7 +23,7 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; Later; LaterOf; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 import denotation.Events as Ev
 open import denotation.Events using (Events; Timeline; start; seat; tape; ofᴱ)
 open import denotation.Position using (Pos; _<ᵖ_; ix; last; _⊕_)
@@ -136,7 +136,7 @@ opaque
     just (connRows p σ β)
   listC N zero    (defer l)         ρ p = just (spinRows N p ⊣ false)
   listC N (suc n) (defer l)         ρ p =
-    bind (listC N n (Later.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
+    bind (listC N n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
   listC N n       (connected i)     ρ p = just (rejoin p (lookup ρ i))
 
 -- One former of the listing, over its parts' listings.
@@ -161,7 +161,7 @@ LStep N n       (connect s b)     ρ p =
   just (connRows p σ β)
 LStep N zero    (defer l)         ρ p = just (spinRows N p ⊣ false)
 LStep N (suc n) (defer l)         ρ p =
-  bind (listC N n (Later.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
+  bind (listC N n (LaterOf.force l) ρ (p ⊕ [ ix 1 ])) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
 LStep N n       (connected i)     ρ p = just (rejoin p (lookup ρ i))
 
 -- What each leaf and each operator over one input lists, as an equation: a
@@ -305,8 +305,8 @@ opaque
         σx = listC-exact N n s ρ (p ⊕ [ ix 1 ]) eσ
     raw-exact N n (connected i) () ρ p e
     raw-exact N zero    (defer l) _ ρ p refl = λ _ → spin-exact N p
-    raw-exact N (suc n) (defer l) _ {ρL} ρ p e with bind⁻ {m = listC N n (Later.force l) ρL (p ⊕ [ ix 1 ])} e
-    ... | (b , eb , refl) = defer-exact (listC-exact N n (Later.force l) ρ (p ⊕ [ ix 1 ]) eb)
+    raw-exact N (suc n) (defer l) _ {ρL} ρ p e with bind⁻ {m = listC N n (LaterOf.force l) ρL (p ⊕ [ ix 1 ])} e
+    ... | (b , eb , refl) = defer-exact (listC-exact N n (LaterOf.force l) ρ (p ⊕ [ ix 1 ]) eb)
 
     -- WHAT `listC` LISTS UNCUT IS EXACTLY THE CUT PROGRAM'S ROWS.
     listC-exact : ∀ {Γ A} N n (o : Obs Timeline Γ A) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD
@@ -427,7 +427,7 @@ opaque
     bind-gets (listC-ok N n s u (p ⊕ [ ix 1 ])) λ σ uσ → bind-gets (listC-ok N n b (uσ , u) (p ⊕ [ ix 0 ])) λ β uβ → _ , refl , or-false uσ uβ
   listC-ok N n       (connected i)     u p = _ , refl , uncut-lookup u i
   listC-ok N zero    (defer l)         u p = _ , refl , refl
-  listC-ok N (suc n) (defer l)         u p = bind-gets (listC-ok N n (Later.force l) u (p ⊕ [ ix 1 ])) λ b ub → _ , refl , ub
+  listC-ok N (suc n) (defer l)         u p = bind-gets (listC-ok N n (LaterOf.force l) u (p ⊕ [ ix 1 ])) λ b ub → _ , refl , ub
 
 ------------------------------------------------------------------------
 -- A reading's rows, listed

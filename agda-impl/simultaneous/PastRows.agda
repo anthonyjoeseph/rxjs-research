@@ -26,7 +26,7 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; _∙_; ix; inside; _⊕_)
 open import denotation.Events using (Timeline; tape; seat; ofᴱ; inside-++; inside-self)
 open import denotation.EmissionSet using (out; pin; EmissionSet; Den; hot; DenEnv; enter; Rejoin; shown; heard; ended; late; InE;
@@ -194,7 +194,7 @@ mutual
   step-placed K zero    (defer l)   E p = placed (λ { ((spin i , _) , _) → up {p} {p} _ (≼-refl {p}) }) (λ { ((() , _) , _) })
   step-placed K (suc n) (defer l)   E p = placed-sub (≼-refl {p}) (inj₁ refl) proj₁ (placed
     (λ { guard → up {p} {p} _ (≼-refl {p}) ; (body x) → after B x }) (λ { (body x) → pins B x }))
-    where B = placed-sub (up {p} {p} _ (≼-refl {p})) (inj₂ (step-low p _)) (λ x → x) (cut-placed K n (Later.force l) E (p ⊕ [ ix 1 ]))
+    where B = placed-sub (up {p} {p} _ (≼-refl {p})) (inj₂ (step-low p _)) (λ x → x) (cut-placed K n (LaterOf.force l) E (p ⊕ [ ix 1 ]))
 
   lane-placed : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) (s : Obs Timeline Γ X) {ρ : DenEnv Γ} → EnvPlaced ρ → ∀ p {q a}
               → enter (capprox K n s ρ) p q (out a) → PastRows p (At (λ a → enter (capprox K n (f a) ρ)) q a)

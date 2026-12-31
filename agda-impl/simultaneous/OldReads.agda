@@ -62,7 +62,7 @@ module OldReads {Γ A} n (s : Obs Timeline Γ A)
   {X} (j : X ∈ Γ) n′ q q* (ad : Admits (lw env) q) (ad′ : Admits (ConnEnv.D′ n s ρ uρ ρι ρ* uρ* env p p* a a*) q) {Sp}
   (al : Aligned (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
   (lk : LinkedOn (ConnEnv.Ψ′ n s ρ uρ ρι ρ* uρ* env p p* a a* Rs) (ConnEnv.ρ′ n s ρ uρ ρι ρ* uρ* env p p* a a*) Sp q q*)
-  (O : Out n′ (connected j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
+  (O : Out n′ (connected j) (hotᴱ ρι j) ρ uρ ρι ρ* uρ* (maps env) Sp (lw env) (lw* env) q q*) (N : ℕ) ⦃ okN : OkAt Sp N ⦄ where
 
   open ConnEnv n s ρ uρ ρι ρ* uρ* env p p* a a*
   open ConnFair n s ρ uρ ρι ρ* uρ* env p p* a a* Rs lk₀ using (LiveS; ψσ)

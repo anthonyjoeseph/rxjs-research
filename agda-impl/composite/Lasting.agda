@@ -29,7 +29,7 @@ open import simultaneous.Ranks using (instant-rank; carry-before)
 open import simultaneous.Relations using (events; batched; Met; ranked; Rank; Before; stampedᴮ; stampedᴰ; grouped; Left; Settles)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchFrom)
-open import simultaneous.SObs using (SObs)
+open import simultaneous.SObs using (Unbatched)
 open import simultaneous.Statement using (spec)
 
 -- The last of a list, if any, is `Q`.
@@ -112,7 +112,7 @@ module _ {A : Set} (Q : A → Set) where
     grouped-last ov {(_ , skip) ∷ _}  ((_ , () , _) ∷ _) _
     grouped-last ov {(_ , pin _) ∷ _} ((_ , () , _) ∷ _) _
 
-  batches-last : (s : SObs [] A) → (∀ {q v} → events s q (out v) → Left [_] (events s) q → Q v)
+  batches-last : (s : Unbatched [] A) → (∀ {q v} → events s q (out v) → Left [_] (events s) q → Q v)
                → ∀ {rs} → Met (ranked (batched s)) rs → Good (stampedᴮ rs)
   batches-last s last-good {rs} m = go (proj₁ (spec s) m)
     where

@@ -25,7 +25,7 @@ open import Relation.Binary.Definitions using (tri<; tri≈; tri>)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans)
 open import Relation.Nullary using (¬_; yes; no)
 
-open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_; _≟ᵖ_)
 open import denotation.Events using (Timeline; start; seat; tape)
 open import denotation.EmissionSet using (out; EmissionSet; enter; At; Superseded; InE; module ExhaustOn; module Bounded;
@@ -435,8 +435,8 @@ mutual
   tree-off′ zero (defer l) ρ uρ D p a {N} so (refl , refl) x lt with sp→ (as-spin {N = N} l p x)
   ... | i , _ , refl , refl = not-up {H = λ _ → ⊥} (proj₁ (proj₁ a)) here (⊏-snoc p lt)
   tree-off′ (suc n) (defer l) ρ uρ D p a {N} so bd x lt with defer-tr→ n l uρ p x
-  ... | inj₂ x₀ = tree-off n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) (scope-in D a so (inW (step here plain-ix))) bd x₀ (proj₁ lt)
-  ... | inj₁ (refl , refl) with tree-placed n (Later.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
+  ... | inj₂ x₀ = tree-off n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) (scope-in D a so (inW (step here plain-ix))) bd x₀ (proj₁ lt)
+  ... | inj₁ (refl , refl) with tree-placed n (LaterOf.force l) ρ uρ D (p ⊕ [ ix 1 ]) (admits-step D a) bd
   ...   | inj₂ env = off-p so env (⊏-snoc p lt)
   ...   | inj₁ own = not-up {H = Hots (den D N)} (proj₁ (proj₁ a)) (inW (Placing.Own.world own)) (⊏-snoc p lt)
 

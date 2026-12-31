@@ -34,7 +34,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import simultaneous.Layers using (inv-at; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
 open import simultaneous.Relations using (events; Met; values; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Heard using (module Each; one-val)
 open import composite.Merged using (module Joined; whole; reached; few-part; few-visible) renaming (val-end to before-end)
 open import composite.Operators using (Pane; item; shut; open′; opens; unshut; inPane; spread; filter)
@@ -47,20 +47,20 @@ open import composite.Shifted using (Moved; delayed; under)
 open import composite.Strewn using (Strewn; strewn-merge; strewn-on; strewnˡ; strewnʳ; deeper; longer)
 open import composite.Transfer using (module Shift)
 
-module _ {A : Set} (s : SObs [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
+module _ {A : Set} (s : Unbatched [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
 
   -- A window, the openings, and every window merged.
-  pane : SObs (Pane A ∷ []) A
+  pane : Unbatched (Pane A ∷ []) A
   pane = spread inPane (takeWhile false unshut (connected (here refl)))
 
-  openings : SObs (Pane A ∷ []) (Pane A)
+  openings : Unbatched (Pane A ∷ []) (Pane A)
   openings = filter opens (connected (here refl))
 
-  windows : SObs (Pane A ∷ []) A
+  windows : Unbatched (Pane A ∷ []) A
   windows = flatMap (mergeᶠ nothing) (λ _ → pane) openings
 
   -- The items alone.
-  items : SObs [] A
+  items : Unbatched [] A
   items = spread inPane s
 
   private

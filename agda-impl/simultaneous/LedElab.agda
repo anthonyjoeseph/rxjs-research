@@ -28,7 +28,7 @@ open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂)
 open import Relation.Nullary using (¬_)
 
-open import Tree using (Obs; Later; FlatOp; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import Data.List.Relation.Unary.All using (_∷_; lookup)
 open import denotation.Position using (Pos; Instant; instant; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
@@ -361,5 +361,5 @@ elab-led n {Γ} (connect {A = X} s b) r ρ g {ι} le p ok np = connect-led ds F 
     env (there j) q nq = le j q (not-down nq np)
 elab-led n (connected i) r ρ g le p ok np = le i p np
 elab-led zero (defer l) r ρ g le p ok np (spin _ , _) () lt
-elab-led (suc n) (defer l) r ρ g {ι} le p ok np = defer-led (approx n (elab r (Later.force l)) ρ) p (elab-led n (Later.force l) r ρ g le (p ⊕ [ ix 1 ]) (ok-step p ok)
+elab-led (suc n) (defer l) r ρ g {ι} le p ok np = defer-led (approx n (elab r (LaterOf.force l)) ρ) p (elab-led n (LaterOf.force l) r ρ g le (p ⊕ [ ix 1 ]) (ok-step p ok)
   (λ lt → np (subst (_≺ⁱ ι) (inst-⊕ p [ ix 1 ]) lt)))

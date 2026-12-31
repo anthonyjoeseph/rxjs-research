@@ -125,7 +125,7 @@ module ElabRead {Γ A} n (s : Obs Timeline Γ A)
     ... | late {w} m _  = w , hot→ m
 
     one-q : ∀ {c c′} → TR (Q N) c end → TR (Q N) c′ end → c ≡ c′
-    one-q = end-uniq (tab-at n′ (elab (ext ρι) (connected (here refl))) uρ*′ D*′ ad* N)
+    one-q = end-uniq (tab-at n′ (hotᴱ (ext ρι) (here refl)) uρ*′ D*′ ad* N)
 
     -- EVERY READER ROW IS IN THE SUBSCRIPTION'S INSTANT, or a hot row's.
     q-inst : ∀ {m e} → TR (Q N) m e → instantOf m ≡ instantOf q* ⊎ Heard (ext ρι) ρ*′ N m

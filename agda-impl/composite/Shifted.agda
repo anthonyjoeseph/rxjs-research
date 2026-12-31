@@ -29,11 +29,11 @@ open import denotation.Laws.Worlds using (Plain; plain-ix; plain-last; ⊕-assoc
 open import composite.Transfer using (Shift; Rows; fixedᴿ)
 open import composite.Alike using (Alike; Alike∞; Handle; Handles; Rel; []; _∷_; coldᵃ; connectedᵃ; connectᵃ; deferᵃ; emptyᵃ; flatMapᵃ; here; mapᵃ; ofᵃ; scanᵃ; takeWhileᵃ; there)
 open import composite.Alone using (alikeᴿ)
-open import Tree using (Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Later; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline; From; fixed)
 open import denotation.EmissionSet using (enter; ⟦_⟧)
 open import denotation.Laws.Worlds using (Ok)
-open import simultaneous.SObs using (SObs; Fixed; fixedˢ; plain; plainˡ)
+open import simultaneous.SObs using (Unbatched; Fixed; fixedˢ; plain; timedˡ)
 
 module _ (b b′ : Pos) where
 
@@ -283,7 +283,7 @@ handle (here refl) = Handle.here
 handle (there i)   = Handle.there (handle i)
 
 mutual
-  itself-alike : ∀ {Γ A} (s : SObs Γ A) → Alike Same (handles Γ) _≡_ (plain s) (plain s)
+  itself-alike : ∀ {Γ A} (s : Unbatched Γ A) → Alike Same (handles Γ) _≡_ (plain s) (plain s)
   itself-alike (cold (fixedˢ m))  = coldᵃ (same-leaf m)
   itself-alike empty              = emptyᵃ
   itself-alike (of xs)            = ofᵃ (≡⇒Pointwise-≡ refl)
@@ -295,10 +295,10 @@ mutual
   itself-alike (connected i)      = connectedᵃ (handle i)
   itself-alike (defer l)          = deferᵃ (itself-alikeˡ l)
 
-  itself-alikeˡ : ∀ {Γ A} (l : Later Fixed Γ A) → Alike∞ Same (handles Γ) _≡_ (plainˡ l) (plainˡ l)
-  itself-alikeˡ l .Alike∞.force = itself-alike (Later.force l)
+  itself-alikeˡ : ∀ {Γ A} (l : Later Fixed Γ A) → Alike∞ Same (handles Γ) _≡_ (timedˡ l) (timedˡ l)
+  itself-alikeˡ l .Alike∞.force = itself-alike (LaterOf.force l)
 
 -- A CLOSED PROGRAM SHOWS THE SAME ROWS WHEREVER IT IS SUBSCRIBED.
-elsewhere : ∀ {A} (s : SObs [] A) {p p′} → Ok (λ _ → ⊥) p → Ok (λ _ → ⊥) p′
+elsewhere : ∀ {A} (s : Unbatched [] A) {p p′} → Ok (λ _ → ⊥) p → Ok (λ _ → ⊥) p′
           → Rows (under p p′) _≡_ (enter (⟦ plain s ⟧ []) p) (enter (⟦ plain s ⟧ []) p′)
 elsewhere s {p} {p′} o o′ = alikeᴿ (under p p′) (λ { (same-leaf m) → fixedᴿ (under p p′) (λ _ → refl) m }) (itself-alike s) o o′ at-start

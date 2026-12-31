@@ -23,7 +23,7 @@ open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
 open import denotation.Laws.Worlds.Leaves using (of-idx)
 open import simultaneous.Relations using (events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.First using (first-only)
 open import composite.Merged using (module Joined; few-visible; reached; val-end)
 open import composite.Noticed using (module Notices; few-map)
@@ -44,9 +44,9 @@ of-under {s = s} {i} {xs} x = go (of-idx s i xs x)
     go (inj₁ (_ , _ , refl)) = ⊑-snoc⁺ s
     go (inj₂ refl)           = ⊑-snoc⁺ s
 
-module _ {A : Set} (d : ℕ) (s : SObs [] A) where
+module _ {A : Set} (d : ℕ) (s : Unbatched [] A) where
   private
-    each : SObs (Maybe A ∷ []) A
+    each : Unbatched (Maybe A ∷ []) A
     each = mergeMap (settling (wait d)) (connected (here refl))
 
     module T = Shared (notices s) each

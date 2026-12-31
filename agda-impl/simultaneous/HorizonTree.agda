@@ -26,7 +26,7 @@ open import Data.Sum using (_⊎_)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; start; seat; tape)
 open import denotation.EmissionSet using (EmissionSet; Ev; InE; At; Superseded; module ExhaustOn; module Bounded)
@@ -126,4 +126,4 @@ bd n       (connect s b)     ρ uρ β p =
     (bd n b (bodyρ n s uρ p) (bodyU n s uρ p) (bd n s ρ uρ β (p ⊕ [ ix 1 ]) ∷ᵇ β) (p ⊕ [ ix 0 ]))
 bd n       (connected i)     ρ uρ β p = β i
 bd {A = A} zero (defer l)      ρ uρ β p = SpinB.Bd {A} p
-bd (suc n) (defer l)         ρ uρ β p = bd n (Later.force l) ρ uρ β (p ⊕ [ ix 1 ])
+bd (suc n) (defer l)         ρ uρ β p = bd n (LaterOf.force l) ρ uρ β (p ⊕ [ ix 1 ])

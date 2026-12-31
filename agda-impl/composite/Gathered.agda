@@ -37,7 +37,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺→≼; ≼-refl; ≼-
 open import denotation.Read using ([])
 open import simultaneous.Layers using (inv-at; run-row; seen-at)
 open import simultaneous.Relations using (events; Met; outs; values; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import composite.Chain using (Rising; rising; out-in; ends-snoc)
@@ -52,7 +52,7 @@ open import composite.Transfer using (module Shift)
 open import composite.Turns using (all-met)
 
 -- Completes, with these values in some order, and never hangs.
-Shows : ∀ {A} → SObs [] A → List A → Set
+Shows : ∀ {A} → Unbatched [] A → List A → Set
 Shows s bs = Live s × Σ _ λ us → Finishes s us × us ↭ bs
 
 rising-unique : ∀ {X : Set} {xs : List (Pos × X)} → Rising xs → Unique xs
@@ -81,7 +81,7 @@ module _ {A : Set} {M : Pos → Pos → Set} where
   same-ends (keep _ refl r) (there i) = there (same-ends r i)
   same-ends (drop () _) _
 
-module _ {A B} (f : A → SObs [] B) (h : A → List B) (s : SObs [] A) {as} (lvs : Live s) (fin : Finishes s as) (ls : All (λ a → Shows (f a) (h a)) as) where
+module _ {A B} (f : A → Unbatched [] B) (h : A → List B) (s : Unbatched [] A) {as} (lvs : Live s) (fin : Finishes s as) (ls : All (λ a → Shows (f a) (h a)) as) where
   private
     open Merged f s at-root
     open Join at-root F (λ a → inv-⟦⟧ (plain (f a)) [] (λ ())) io using (one-lane)

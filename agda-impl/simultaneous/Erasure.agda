@@ -40,7 +40,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After; cursor)
 open import denotation.Laws.Modulus using (≼-split; ≼-antisym; ≼-refl; ≺→≼; ≼-trans; ≼-≺-≺)
 open import denotation.Laws.Nth using (module Nths)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (SObs; plain; module Elaborate)
+open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
 open import simultaneous.Relations using (Met; ranked; Rank; values; outs; vals; stampedᴮ; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends; Erases;
   elaborated; events)
 open import simultaneous.Ranks using (unrank; ranks-x; ranks-e; instant-rank)
@@ -217,11 +217,11 @@ outs-picks ((q , end) ∷ rs)   = outs-picks rs
 outs-picks ((q , pin _) ∷ rs) = outs-picks rs
 
 -- The last values of two runs, of one index.
-data LastRel {A : Set} (o : SObs [] A) : Maybe Pos → Maybe Pos → Set where
+data LastRel {A : Set} (o : Unbatched [] A) : Maybe Pos → Maybe Pos → Set where
   none : LastRel o nothing nothing
   both : ∀ {j k k′ a b} → Nth (VX o) j k a → Live (elaborated o) k → Nth (VE o) j k′ b → Live (events o) k′ → LastRel o (just k) (just k′)
 
-module Erasing {A : Set} (o : SObs [] A) where
+module Erasing {A : Set} (o : Unbatched [] A) where
   private
     X = elaborated o
     E = events o
@@ -452,6 +452,6 @@ module Erasing {A : Set} (o : SObs [] A) where
 
 -- THE ERASURE: the elaborated run, marks dropped, is the plain run stamp
 -- for stamp, value by value.
-erases : ∀ {A} (o : SObs [] A) → Erases (elaborated o) (events o)
+erases : ∀ {A} (o : Unbatched [] A) → Erases (elaborated o) (events o)
 erases o = (λ {rx} {ov} → dir₁ {rx} {ov}) , (λ {rs′} {ov} → dir₂ {rs′} {ov}) , (λ {rx} → dir₃ {rx}) , (λ {rs′} → dir₄ {rs′})
   where open Erasing o

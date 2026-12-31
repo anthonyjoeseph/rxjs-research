@@ -16,11 +16,11 @@ open import denotation.EmissionSet using (out; at-out; on-out; DenEnv; EmissionS
   module Scan)
 open import denotation.Laws.Modulus using (≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Merged using (reached; few-visible)
 open import composite.Operators using (take; counting)
 
-module _ {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (s : SObs Γ A) {p : Pos} where
+module _ {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (s : Unbatched Γ A) {p : Pos} where
   private
     O : EmissionSet A
     O = enter (⟦ plain s ⟧ ρ) p

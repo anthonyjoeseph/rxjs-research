@@ -22,7 +22,7 @@ open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (end; enter; ⟦_⟧)
 open import simultaneous.Readings using (instantOf)
 open import simultaneous.Relations using (events; Met; values; Ends)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Operators using (filter; Report; opened; closed; said)
 
 ------------------------------------------------------------------------
@@ -70,17 +70,17 @@ started (_ ∷ rs)        = started rs
 -- Programs
 
 -- Completes within the call that subscribes it.
-SyncAt : ∀ {A} → SObs [] A → Pos → Set
+SyncAt : ∀ {A} → Unbatched [] A → Pos → Set
 SyncAt s p = Σ Pos λ c → enter (⟦ plain s ⟧ []ᴬ) p c end × instantOf c ≡ instantOf p
 
-Sync : ∀ {A} → SObs [] A → Set
+Sync : ∀ {A} → Unbatched [] A → Set
 Sync s = ∀ p → SyncAt s p
 
 -- The same values in the same order, whenever they are shown.
-SameValues : ∀ {A} → SObs [] A → SObs [] A → Set
+SameValues : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
 SameValues s t = within s t × within t s
   where
-    within : ∀ {A} → SObs [] A → SObs [] A → Set
+    within : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
     within s t = ∀ {rs} → Met (events s) rs → Σ _ λ rs′ → Met (events t) rs′ × values rs ≡ values rs′ × (Ends rs → Ends rs′)
 
 -- One-source operators in a row, each beside its list function.
@@ -91,7 +91,7 @@ data Pipeline : Set → Set → Set₁ where
   scanᵖ      : ∀ {A B C} → (B → A → B) → B → Pipeline B C → Pipeline A C
   takeWhileᵖ : ∀ {A B} → (A → Bool) → Pipeline A B → Pipeline A B
 
-piped : ∀ {A B} → Pipeline A B → SObs [] A → SObs [] B
+piped : ∀ {A B} → Pipeline A B → Unbatched [] A → Unbatched [] B
 piped done             s = s
 piped (mapᵖ f p)       s = piped p (map f s)
 piped (filterᵖ q p)    s = piped p (filter q s)

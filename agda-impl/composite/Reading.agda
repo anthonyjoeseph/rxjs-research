@@ -25,7 +25,7 @@ open import denotation.Laws.Modulus using (≼-split; entered-few)
 open import denotation.Laws.Worlds using (InvAt; Ok) renaming (_⊑_ to _⊑ᵖ_)
 open import simultaneous.Layers using (after-≺; pinby-vis)
 open import simultaneous.Relations using (Met; events)
-open import simultaneous.SObs using (SObs; plain)
+open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Runs using (heard; _⊑_)
 open import composite.Transfer using (forth; back; EvR; out; end; flip; _⁻)
 open import composite.Shifted using (Moved; under; elsewhere)
@@ -58,13 +58,13 @@ readable {p = p} d I = record { one = InvAt.func I ; seen = go }
     go {e = pin _} _ ()
 
 -- A closed program, wherever it is subscribed.
-closed-at : ∀ {A} (s : SObs [] A) {p} → Ok (λ _ → ⊥) p → Readable (enter (⟦ plain s ⟧ []) p)
+closed-at : ∀ {A} (s : Unbatched [] A) {p} → Ok (λ _ → ⊥) p → Readable (enter (⟦ plain s ⟧ []) p)
 closed-at s {p} o = readable (⟦ plain s ⟧ []) (inv-⟦⟧ (plain s) [] (λ ()) p o)
 
 at-root : Ok (λ _ → ⊥) root
 at-root = tt , λ ()
 
-closed : ∀ {A} (s : SObs [] A) → Readable (events s)
+closed : ∀ {A} (s : Unbatched [] A) → Readable (events s)
 closed s = closed-at s at-root
 
 ------------------------------------------------------------------------
@@ -149,14 +149,14 @@ module Total {A} {M : Pos → Pos → Set} {X Y : EmissionSet A}
     ; ord = λ a b → proj₂ (ord a b) , proj₁ (ord a b) }
 
 -- A PROGRAM MATCHED INTO ANOTHER, row for row and on time, runs as it does.
-carries : ∀ {A} (s t : SObs [] A) {M : Pos → Pos → Set} → (∀ {k k′} → M k k′ → tick k ≡ tick k′)
+carries : ∀ {A} (s t : Unbatched [] A) {M : Pos → Pos → Set} → (∀ {k k′} → M k k′ → tick k ≡ tick k′)
         → Match just M (events s) (events t) → s ⊑ t
 carries s t on-time m run = let (rs′ , run′ , r) = read-off (closed s) (closed t) m run in rs′ , run′ , same-heard on-time r
 
 ------------------------------------------------------------------------
 -- A program subscribed elsewhere
 
-module Elsewhere {A} (s : SObs [] A) {p p′} (o : Ok (λ _ → ⊥) p) (o′ : Ok (λ _ → ⊥) p′) where
+module Elsewhere {A} (s : Unbatched [] A) {p p′} (o : Ok (λ _ → ⊥) p) (o′ : Ok (λ _ → ⊥) p′) where
   private r = elsewhere s o o′
 
   to-there : ∀ {q e} → enter (⟦ plain s ⟧ []) p q e → Visible e → Σ Pos λ q′ → Moved p p′ q q′ × enter (⟦ plain s ⟧ []) p′ q′ e

@@ -19,7 +19,7 @@ open import Data.Product using (proj₁)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (Obs; Later; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; frame; cascade; ix; sub; last; shut; instant; fired; _▸_; _∙_; _⊕_; isLt; cmpPath)
 open import denotation.Simultaneity using (reflⁱ)
 open import denotation.Events using (Timeline; ending)
@@ -31,7 +31,7 @@ open import simultaneous.Approximants using (module Toward)
 open import simultaneous.Keeps using (Own; own-ix; own-last; own-sub; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
 open import simultaneous.Readings using (core)
 open import simultaneous.Relations using (elaborated)
-open import simultaneous.SObs using (SObs; plain; ext; fixedˢ; module Elaborate)
+open import simultaneous.SObs using (Unbatched; plain; ext; fixedˢ; module Elaborate)
 open import simultaneous.RootDeep using (ok-core)
 
 open Elaborate {C = Timeline} ending using (IE; elab; elaborate)
@@ -113,7 +113,7 @@ private
     connᵏ {s = s} {b} ks kb = kt (connect-keep D {s = approx n s ρ} {λ h → approx n b (h ∷ ρ)} (ks .it) (λ k → kb k .it))
 
 -- Every approximant of an elaborated author's program keeps early.
-elab-early : ∀ n {Γ Δ A} (o : SObs Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → KEnv {Γ} ρ r → KT n ρ (elab r (plain o))
+elab-early : ∀ n {Γ Δ A} (o : Unbatched Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → KEnv {Γ} ρ r → KT n ρ (elab r (plain o))
 elab-early n (cold (fixedˢ m)) r ρ k =
   flatᵏ (λ _ → ofᵏ)
     (scanᵏ (flatᵏ (λ { true → flatᵏ (λ { true → mapᵏ (kt (cold-keep D (λ {_} {t} {e} {l} _ _ → early-timer {t} {e} {l}) m)) ; false → ofᵏ }) ofᵏ
@@ -134,10 +134,10 @@ elab-early n (connect s b)     r ρ k =
   connᵏ (elab-early n s r ρ k) λ {h} kh → elab-early n b (ext r) (h ∷ ρ) λ { (here refl) → kh ; (there j) → k j }
 elab-early n (connected i)     r ρ k = varᵏ (k i)
 elab-early zero    (defer l)   r ρ k = kt (spin-keep D)
-elab-early (suc n) (defer l)   r ρ k = kt (defer-keep D (elab-early n (Later.force l) r ρ k .it))
+elab-early (suc n) (defer l)   r ρ k = kt (defer-keep D (elab-early n (LaterOf.force l) r ρ k .it))
 
 -- What an elaborated program shows, read at the batcher's core, is early.
 opaque
-  early-core : ∀ {A} (o : SObs [] A) {y e} → elaborated o y e → Visible e → Early y
+  early-core : ∀ {A} (o : Unbatched [] A) {y e} → elaborated o y e → Visible e → Early y
   early-core o {y} x v = at-stage (T.down x v) λ m ag → elab-early m o (λ i → i) [] (λ ()) .KT.it .Keep.keeps core tt (proj₁ (upto ag (≼-refl {y})) x)
     where module T = Toward (elaborate (plain o)) core ok-core
