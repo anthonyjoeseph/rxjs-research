@@ -87,15 +87,15 @@ private
     shown (just l) = ",\"table\":" +++ showTrace t (traceT l) +++ ",\"batches\":" +++ showTrace t (batchesT l)
     shown nothing  = ",\"table\":null,\"batches\":null"
 
+  -- The seed's program with batches inside, and its trace.
+  inside : ℕ → String
+  inside s = ",\"nested\":{\"prog\":" +++ showCode natᵗ (nested s) +++ ",\"trace\":" +++ showTrace natᵗ (nestedTrace 3 (nested s)) +++ "}"
+
   prog : ℕ → IO ⊤
   prog s = putStrLn ("{\"seed\":" +++ showℕ s +++ ",\"prog\":" +++ showCode natᵗ (program s)
                      +++ ",\"denote\":" +++ showTrace natᵗ (denoteTrace 3 (program s))
                      +++ ",\"pure\":" +++ showTrace natᵗ (pureTrace 3 500 (program s))
                      +++ tabled natᵗ (program s) +++ inside s +++ "}")
-
-  -- The seed's program with batches inside, and its trace.
-  inside : ℕ → String
-  inside s = ",\"nested\":{\"prog\":" +++ showCode natᵗ (nested s) +++ ",\"trace\":" +++ showTrace natᵗ (nestedTrace 3 (nested s)) +++ "}"
 
   io : ℕ → IO ⊤
   io s = oracle ioOp 3 500 (program s)
