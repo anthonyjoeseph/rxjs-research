@@ -23,7 +23,7 @@ open import denotation.Position using (Pos; frame; ix; last; instant; _⊕_)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; Few; Truncate; enter; _≺_; _≼_; module Joining; module Joiner; module TakeWhile)
 open import denotation.Events using (<ᵖ-between)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-irrefl; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺; entered-few)
+open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺; entered-few)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; world-after)
 open import simultaneous.TakeCut using (inst-⊕)
 
@@ -109,6 +109,17 @@ under-≺ {X = X} fl {g} {q} {e} {e′} zs x x′ gq with ≼-or-≻ q (g ⊕ zs
 ...   | inj₁ lt with <ᵖ-between g q zs (Equivalence.to T-≡ gq) (Equivalence.to T-≡ lt)
 ...     | [] , eq       = ⊥-elim (≺-irrefl {g} (subst (g ≺_) (trans eq (⊕-identityʳ g)) gq))
 ...     | (l ∷ ws) , eq = ⊥-elim (fl x (subst (λ z → X z e′) eq x′))
+
+-- Few rows at one of a flat reading, few at all under it.
+few-beneath : ∀ {A} {X : EmissionSet A} → (∀ {y e l ys e′} → X y e → X (y ⊕ (l ∷ ys)) e′ → ⊥) → ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
+few-beneath {X = X} fl {q} {e} zs x (ks , h) = q ∷ ks , go
+  where
+    go : ∀ {k e′} → X k e′ → k ≺ (q ⊕ zs) → k ∈ q ∷ ks
+    go {k} y lt with ≼-or-≻ q k
+    ... | inj₂ kq = there (h y kq)
+    ... | inj₁ le with ≼-split {q} {k} le
+    ...   | inj₂ refl = here refl
+    ...   | inj₁ qk   = ⊥-elim (≺-absurd {q ⊕ zs} {k} (under-≺ {X = X} fl {q} {k} zs x y qk) lt)
 
 -- Few rows come before one shown.
 few-of : ∀ {A} (d : Den A) p {q e} → enter d p q e → Visible e → Few (enter d p) q

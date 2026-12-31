@@ -31,7 +31,7 @@ open import simultaneous.DenRows using (bounded-out; conn-out; module Cat)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.Relations using (core)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; by-trans; past-sub; under-≺; few-of; Spread; few-spread; Sp; sp-of; reached)
+open import simultaneous.Spread using (By; by-ext; by-trans; past-sub; under-≺; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; concatˢ)
 
@@ -61,14 +61,7 @@ module Tell {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) co
 
   -- Few rows at one shown, few at all under it.
   few-under : ∀ {q e} zs → X q e → Few X q → Few X (q ⊕ zs)
-  few-under {q} {e} zs x (ks , h) = q ∷ ks , go
-    where
-      go : ∀ {k e′} → X k e′ → k ≺ (q ⊕ zs) → k ∈ q ∷ ks
-      go {k} y lt with ≼-or-≻ q k
-      ... | inj₂ kq = there (h y kq)
-      ... | inj₁ le with ≼-split {q} {k} le
-      ...   | inj₂ refl = here refl
-      ...   | inj₁ qk   = ⊥-elim (≺-absurd {q ⊕ zs} {k} (under-≺ {X = X} (InvAt.flat I) {q} {k} zs x y qk) lt)
+  few-under {q} zs = few-beneath {X = X} (InvAt.flat I) {q} zs
 
   few-vis : ∀ {q e} zs → X q e → Visible e → Few X (q ⊕ zs)
   few-vis zs x v = few-under zs x (few-of d core x v)
