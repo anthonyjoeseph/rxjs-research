@@ -59,7 +59,7 @@ first-child {s} {k} le lt with ≼-split {s} {k} le
     never : ∀ l ws → ¬ (s ⊕ (l ∷ ws)) ≺ (s ⊕ [ ix 0 ])
     never (ix zero)    []       = ≺-irrefl {s ⊕ [ ix 0 ]}
     never (ix zero)    (w ∷ ws) = past (subst ((s ⊕ [ ix 0 ]) ≺_) (⊕-assoc s [ ix 0 ] (w ∷ ws)) (≺-ext (s ⊕ [ ix 0 ]) (ws)))
-    never (ix (suc j)) ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {ix (suc j)} [] ws (ix-< (s≤s z≤n))))
+    never (ix (suc j)) ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {ix (suc j)} [] ws (ix-< {0} {suc j} (s≤s z≤n))))
     never (sub q)      ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {sub q} [] ws refl))
     never last         ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {last} [] ws refl))
     never (shut n q)   ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {shut n q} [] ws refl))
@@ -124,7 +124,7 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
 
   private
     -- An emit read adds its values.
-    adds : ∀ vs xs e → (vs ++ valuesOf e , begin ∷ []) ≡ bstep (vs , xs) (emit e)
+    adds : ∀ (vs : List A) (xs : List (IE (List A))) (e : IE A) → (vs ++ valuesOf e , begin ∷ []) ≡ bstep (vs , xs) (emit e)
     adds vs xs begin     = cong (_, begin ∷ []) (++-identityʳ vs)
     adds vs xs (value a) = refl
 
@@ -178,7 +178,7 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
           between {k} l le e with ≼-split {q′} {k} le
           ... | inj₂ refl = ne e
           ... | inj₁ l′   = ne (btw q q′ k qq l′ (sym e))
-          hears = uncut x (λ z l → between l (nq z l)) λ {c} z → between {c} (val-end x z) λ l → ≺-absurd {c} {q′} l (val-end y z)
+          hears = uncut x (λ {k} z l → between {k} l (nq z l)) λ {c} z → between {c} (val-end x z) λ l → ≺-absurd {c} {q′} l (val-end y z)
 
       go : Dec (instant q′ ≡ instant q) → Folds (rq q′) (bstep (vs , begin ∷ []) (emit e))
       go (yes same) = subst (Folds (rq q′)) (adds vs _ e) (at-emit (more h y qq nq same))
@@ -271,7 +271,7 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
       ... | inj₁ l    = ne (btw q q′ k qq l (sym e))
 
       la : Last X q
-      la y l = apart-from (nq y l)
+      la {k} y l = apart-from {k} (nq y l)
 
       go : Goes X q
       go {c} z = apart-from {c} (≺→≼ {q′} {c} (val-end x′ z))

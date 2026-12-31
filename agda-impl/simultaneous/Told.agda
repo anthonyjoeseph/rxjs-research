@@ -42,6 +42,10 @@ open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; co
 both : List Bool
 both = true ∷ false ∷ []
 
+-- What the batcher's connect reads: the run's emits, then `done`.
+body : ∀ {A : Set} → Obs Timeline (IE A ∷ []) (Read A)
+body = concatˢ (map emit (connected (here refl))) (of (done ∷ []))
+
 module Tell {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt H (p ⊕ [ ix 1 ]) (enter d (p ⊕ [ ix 1 ]))) where
   open Place p public
 
@@ -123,9 +127,6 @@ module Tell {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt H 
 
   ----------------------------------------------------------------------
   -- The connect's body: the run's emits, then `done`
-
-  body : Obs Timeline (IE A ∷ []) (Read A)
-  body = concatˢ (map emit (connected (here refl))) (of (done ∷ []))
 
   sC : Bool → Obs Timeline (IE A ∷ []) (Read A)
   sC c = if c then map emit (connected (here refl)) else of (done ∷ [])
