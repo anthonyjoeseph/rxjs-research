@@ -129,12 +129,29 @@ through a former.
 A reader's step translates its subscription, so the steps and the
 translation are one mutual family; the proof is by the same recursion.
 
-**What it could save.** Order reasoning in the erasure
-(`simultaneous.TableErasure`'s cone, 42,885 lines): 2,962 lines name
-the pair vocabulary, and 21 files, 6,921 lines, are mostly that. That
-is the ceiling. The rest is that an image exists under a finite cut:
-late rows and their placements, pins, boundaries. Steps say where an
-image would lie, never that a row is there.
+**What it would save: next to nothing, so it is not wired in.** Counted
+by what is proven rather than by what is mentioned, the proofs whose
+conclusion is an order fact are about 2,100 lines of the 46,700 in
+`library/` and `srxjs/`. Files that name the pair vocabulary are far
+longer, but most of their lines prove that rows exist, not that they are
+in order.
+
+Those proofs are also already compositional. A former hands on its
+child's fact in two to six lines (`srxjs.ConnRows`'s `c-twin`,
+`srxjs.TakeRest`'s `own-seat′`), and only a leaf and a reader argue it
+from the ground (`srxjs.MadeOrd`, `srxjs.HotReads`). One theorem over
+all formers would ask each for a proof of the same length, that its rows
+are translated, in place of the ones it removes.
+
+A local form needs no table of node kinds: a row's pair grows out of its
+subscription's, under it, under a live hot row's lane read from it, or in
+a timer made there. From that `twin` follows once for all formers. What a
+stream sees from under its own rows (`fair-below`) does not: it needs to
+know that nothing else lies under a reader's subscription.
+
+What is left of the cost is that an image exists under a finite cut: late
+rows and their placements, pins, boundaries. Steps say where an image
+would lie, never that a row is there.
 
 **Not tried.**
 
