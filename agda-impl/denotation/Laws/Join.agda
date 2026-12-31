@@ -395,39 +395,39 @@ flatMap-causal {A} {q = q} exhaustᶠ {f} {f′} as af = ~-cold λ p → agree (
 ------------------------------------------------------------------------
 -- The order modulus
 
+-- Every bounded lane subscribes where the invariant holds: at a value, or past an earlier lane's end.
+module BOk {A B H} (m : ℕ) {g : A → Den B} {d : Den A} (Id : InvD H d) (Ig : ∀ a → InvD H (g a)) (p : Pos) (ok : Ok H p) where
+  open ES.Values (enter d p) using (Nth)
+  open ES.Bounded m g (enter d p) using (Kth; Starts; room; freed; queued; Ends; Sched; Sub)
+  open Nths (enter d p) using (nth-val)
+
+  val-ok : ∀ {q a} → enter d p q (out a) → Ok H (q ⊕ [ ix 1 ])
+  val-ok {q} x = ok-step q (ok-in ok (InvAt.world (Id p ok) x) (InvAt.real (Id p ok) x))
+
+  starts-ok : ∀ i {q a s₀} → Nth i q a → Starts i q (Sched i) s₀ → Ok H s₀
+  kth-ok    : ∀ {P} i k → Kth P (Sched i) k → Σ Pos λ c → P c × Ok H c
+  end-ok    : ∀ i {c} → Ends i (Sched i) c → Ok H c
+
+  starts-ok i N (room _)    = val-ok (nth-val N)
+  starts-ok i N (freed _ _) = val-ok (nth-val N)
+  starts-ok i N (queued {c} _ _ one _ _) with kth-ok i 0 one
+  ... | _ , refl , k₀ = ok-step c k₀
+
+  kth-ok zero    k       ()
+  kth-ok (suc i) zero    (inj₁ (c , y , pc))       = c , pc , end-ok i y
+  kth-ok (suc i) zero    (inj₂ r)                  = kth-ok i zero r
+  kth-ok (suc i) (suc k) (inj₁ ((c , y , pc) , _)) = c , pc , end-ok i y
+  kth-ok (suc i) (suc k) (inj₂ r)                  = kth-ok i (suc k) r
+
+  end-ok i (q , a , s₀ , N , St , (y , _)) = ok-in k₀ (InvAt.world I y) (InvAt.real I y)
+    where
+      k₀ = starts-ok i N St
+      I  = Ig a s₀ k₀
+
+  sub-ok : ∀ {i q s₀ a} → Sub i q s₀ a → Ok H s₀
+  sub-ok {i} (N , St) = starts-ok i N St
+
 private
-  -- Every bounded lane subscribes where the invariant holds: at a value, or past an earlier lane's end.
-  module BOk {A B H} (m : ℕ) {g : A → Den B} {d : Den A} (Id : InvD H d) (Ig : ∀ a → InvD H (g a)) (p : Pos) (ok : Ok H p) where
-    open ES.Values (enter d p) using (Nth)
-    open ES.Bounded m g (enter d p) using (Kth; Starts; room; freed; queued; Ends; Sched; Sub)
-    open Nths (enter d p) using (nth-val)
-
-    val-ok : ∀ {q a} → enter d p q (out a) → Ok H (q ⊕ [ ix 1 ])
-    val-ok {q} x = ok-step q (ok-in ok (InvAt.world (Id p ok) x) (InvAt.real (Id p ok) x))
-
-    starts-ok : ∀ i {q a s₀} → Nth i q a → Starts i q (Sched i) s₀ → Ok H s₀
-    kth-ok    : ∀ {P} i k → Kth P (Sched i) k → Σ Pos λ c → P c × Ok H c
-    end-ok    : ∀ i {c} → Ends i (Sched i) c → Ok H c
-
-    starts-ok i N (room _)    = val-ok (nth-val N)
-    starts-ok i N (freed _ _) = val-ok (nth-val N)
-    starts-ok i N (queued {c} _ _ one _ _) with kth-ok i 0 one
-    ... | _ , refl , k₀ = ok-step c k₀
-
-    kth-ok zero    k       ()
-    kth-ok (suc i) zero    (inj₁ (c , y , pc))       = c , pc , end-ok i y
-    kth-ok (suc i) zero    (inj₂ r)                  = kth-ok i zero r
-    kth-ok (suc i) (suc k) (inj₁ ((c , y , pc) , _)) = c , pc , end-ok i y
-    kth-ok (suc i) (suc k) (inj₂ r)                  = kth-ok i (suc k) r
-
-    end-ok i (q , a , s₀ , N , St , (y , _)) = ok-in k₀ (InvAt.world I y) (InvAt.real I y)
-      where
-        k₀ = starts-ok i N St
-        I  = Ig a s₀ k₀
-
-    sub-ok : ∀ {i q s₀ a} → Sub i q s₀ a → Ok H s₀
-    sub-ok {i} (N , St) = starts-ok i N St
-
   -- Within `n`, from each side's few-bounded cuts and pins.
   both : ∀ {B n} {t t′ : EmissionSet B}
        → (∀ {Q} → Cnt n t Q → AgreeTo Q t t′) → (∀ {Q} → Cnt n t′ Q → AgreeTo Q t′ t)

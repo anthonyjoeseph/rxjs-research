@@ -31,7 +31,7 @@ open import Tree using (Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; sca
 open import denotation.Position using (Pos; ix; sub; last; shut; shutAt; instant; _∙_; _⊕_)
 open import denotation.Simultaneity using (reflⁱ)
 open import denotation.Events using (Timeline; ending; <ᵖ-part; <ᵖ-between)
-open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; coldAt; enter; approx; _≺_; _≼_; at-out; module Op)
+open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; coldAt; Proper; enter; approx; _≺_; _≼_; at-out; module Op)
 open import denotation.Laws using (inv-approx; good-cons)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
@@ -41,7 +41,7 @@ open import denotation.Laws.Worlds using (Ok; step; here; plain-ix; ⊑-inside; 
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; empty-inv)
 open import simultaneous.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
   module BoundAt; flat-at; Leads; each-at; found; leads)
-open import simultaneous.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; conn-at; batch-at; is-begin; begin-read)
+open import simultaneous.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; src-at; conn-at; batch-at; is-begin; begin-read)
 open import simultaneous.Spread using (before-source)
 open import simultaneous.InstEmit using (begin; value; valuesOf)
 open import simultaneous.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
@@ -75,6 +75,24 @@ module Share {H : Pos → Set} {X Y : Set} (K : Den ⊤ → Bool → Den X) (B :
   Child : EmissionSet ⊤ → EmissionSet X → Set
   Child t = Src (H ∪ʰ t) (kids (hot t)) (p₁ ⊕ [ ix 1 ]) (Or (Or C p) p₁) Pₖ
 
+  shared : Den ⊤ → Den Y
+  shared h = Op.connect (kids h) (λ h′ → B h′ h)
+
+  shared-inv : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (shared (hot t))
+  shared-inv {t} L = connect-inv {s = kids (hot t)} {F = λ h → B h (hot t)} (flatMap-inv (mergeᶠ (just 1)) {K (hot t)} {Op.of both} (of-inv both) (IK L)) (IB L)
+
+  trigger-at : At {A = ⊤} Op.empty C (λ _ → ⊥) (p ⊕ [ ix 1 ])
+  trigger-at = vac-at λ {u} _ → inj₂ (empty-keep (λ {q} {l} → before-down u {q} {l}))
+
+  -- The trigger, and the child, as the body reads them.
+  trigger : Trigger (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ])))
+  trigger = src-at {s = Op.empty} {F = shared} empty-inv (λ {t} → shared-inv {t}) ok trigger-at
+
+  child : ∀ {t} → Trigger t → Ok (H ∪ʰ t) p₁ → (∀ c {q} → Ok (H ∪ʰ t) q → At (K (hot t) c) (Or C p) Pₖ q)
+        → Child t (Proper (enter (kids (hot t)) (p₁ ⊕ [ ix 1 ])))
+  child {t} src ok₁ gk = src-at {s = kids (hot t)} {F = λ h → B h (hot t)} (flatMap-inv (mergeᶠ (just 1)) {K (hot t)} {Op.of both} (of-inv both) (IK (Src.law src))) (IB (Src.law src)) ok₁
+    (BoundAt.bound-at (ok-step p₁ ok₁) 1 {f = K (hot t)} (of-inv both) (IK (Src.law src)) (of-at both) λ {_} {_} {_} {c} _ → gk c)
+
   module _ (gk : ∀ {t} → Trigger t → ∀ c {q} → Ok (H ∪ʰ t) q → At (K (hot t) c) (Or C p) Pₖ q)
            (gb : ∀ {t t′} → Trigger t → Child t t′ → Ok ((H ∪ʰ t) ∪ʰ t′) (p₁ ⊕ [ ix 0 ]) → At (B (hot t′) (hot t)) (Or (Or C p) p₁) P (p₁ ⊕ [ ix 0 ])) where
     module _ {t : EmissionSet ⊤} (src : Trigger t) (ok₁ : Ok (H ∪ʰ t) p₁) where
@@ -87,10 +105,8 @@ module Share {H : Pos → Set} {X Y : Set} (K : Den ⊤ → Bool → Den X) (B :
       inner : At (Op.connect (kids (hot t)) (λ h → B h (hot t))) (Or C p) P p₁
       inner = conn-at {s = kids (hot t)} {F = λ h → B h (hot t)} kids-inv (IB (Src.law src)) ok₁ kids-at (gb src)
 
-    share-at : At (Op.connect Op.empty (λ h → Op.connect (kids h) (λ h′ → B h′ h))) C P p
-    share-at = conn-at {s = Op.empty} {F = λ h → Op.connect (kids h) (λ h′ → B h′ h)} empty-inv
-      (λ {t} L → connect-inv {s = kids (hot t)} {F = λ h → B h (hot t)} (flatMap-inv (mergeᶠ (just 1)) {K (hot t)} {Op.of both} (of-inv both) (IK L)) (IB L)) ok
-      (vac-at λ {u} _ → inj₂ (empty-keep (λ {q} {l} → before-down u {q} {l}))) inner
+    share-at : At (Op.connect Op.empty shared) C P p
+    share-at = conn-at {s = Op.empty} {F = shared} empty-inv (λ {t} → shared-inv {t}) ok trigger-at inner
 
 -- The trigger's lane shows no value.
 block-at : ∀ {n Δ X} {ρ : DenEnv Δ} (g : GoodEnv ρ) {t : EmissionSet ⊤} {r C P} → Src (Hots ρ) Op.empty r C (λ _ → ⊥) t → ∀ {q} → Ok (Hots (hot t ∷ ρ)) q

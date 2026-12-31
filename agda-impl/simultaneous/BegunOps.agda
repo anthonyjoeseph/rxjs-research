@@ -136,32 +136,34 @@ record Src {A : Set} (H : Pos → Set) (s : Den A) (r : Pos) (C : Pos → Set) (
     few     : ∀ {k e} → t k e → Visible e → Few t k
     says    : ∀ {u} → Ans C P u t
 
+-- A connect's source, as its body reads it.
+src-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
+       → ∀ {C} {Pₛ : A → Set} → At s C Pₛ (p ⊕ [ ix 1 ]) → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ (Proper (enter s (p ⊕ [ ix 1 ])))
+src-at {p = p} {s} {F} Is IF ok {C} {Pₛ} g = record
+  { law    = lawful {s = s} {F} Is IF p ok
+  ; of-s   = proj₁
+  ; past-r = λ x → past-sub Iσ (proj₁ x)
+  ; few    = λ x v → let (ks , h) = few-of s r₀ (proj₁ x) v in ks , λ y → h (proj₁ y)
+  ; says   = λ {w} → ans λ {y} x v a k → by (≼-or-≻ (shutAt w) p) {y} x v a k }
+  where
+    r₀ = p ⊕ [ ix 1 ]
+    Iσ = Is r₀ (ok-step p ok)
+
+    by : ∀ {w} → (shutAt w ≼ p) ⊎ (p ≺ shutAt w) → ∀ {y e} → Proper (enter s r₀) y e → Visible e → Asked w y → ¬ ¬ Got (Or C p) Pₛ w (Proper (enter s r₀))
+    by     (inj₁ h) x v a k = k (excused (inj₂ h))
+    by {w} (inj₂ l) {y} x v a k = g .reads (ahead {p} {w} [] own-ix l) .answers (proj₁ x) v a λ
+      { (excused c) → k (excused (inj₁ c))
+      ; (answer r)  → k (answer (found (r .row , λ {c} e → ≺→≼ {r .at} {c} (≺-≼-≺ {r .at} {y} {c} (sooner r a) (proj₂ x e))) (r .is) (r .from) (r .to))) }
+
 conn-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
         → ∀ {C} {Pₛ : A → Set} {P : B → Set} → At s C Pₛ (p ⊕ [ ix 1 ])
         → (∀ {t} → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ t → Ok (H ∪ʰ t) (p ⊕ [ ix 0 ]) → At (F (hot t)) (Or C p) P (p ⊕ [ ix 0 ]))
         → At (Op.connect s F) C P p
 conn-at {p = p} {s} {F} Is IF ok {C} {Pₛ} {P} g body .reads {u} lt = cut λ
-  { (Connecting.body x , _) v a k → body src (ok₀ {s = s} {F} Is IF p ok) .reads (ahead {p} {u} [] own-ix lt) .answers x v a λ
+  { (Connecting.body x , _) v a k → body (src-at {s = s} {F} Is IF ok g) (ok₀ {s = s} {F} Is IF p ok) .reads (ahead {p} {u} [] own-ix lt) .answers x v a λ
     { (excused (inj₁ c)) → k (excused c)
     ; (excused (inj₂ h)) → h lt
     ; (answer r)         → k (answer (found (Connecting.body (r .row)) (r .is) (r .from) (r .to))) } }
-  where
-    r₀ = p ⊕ [ ix 1 ]
-    Iσ = Is r₀ (ok-step p ok)
-
-    src : Src _ s r₀ (Or C p) Pₛ (Proper (enter s r₀))
-    src = record
-      { law    = lawful {s = s} {F} Is IF p ok
-      ; of-s   = proj₁
-      ; past-r = λ x → past-sub Iσ (proj₁ x)
-      ; few    = λ x v → let (ks , h) = few-of s r₀ (proj₁ x) v in ks , λ y → h (proj₁ y)
-      ; says   = λ {w} → ans λ {y} x v a k → by (≼-or-≻ (shutAt w) p) {y} x v a k }
-      where
-        by : ∀ {w} → (shutAt w ≼ p) ⊎ (p ≺ shutAt w) → ∀ {y e} → Proper (enter s r₀) y e → Visible e → Asked w y → ¬ ¬ Got (Or C p) Pₛ w (Proper (enter s r₀))
-        by     (inj₁ h) x v a k = k (excused (inj₂ h))
-        by {w} (inj₂ l) {y} x v a k = g .reads (ahead {p} {w} [] own-ix l) .answers (proj₁ x) v a λ
-          { (excused c) → k (excused (inj₁ c))
-          ; (answer r)  → k (answer (found (r .row , λ {c} e → ≺→≼ {r .at} {c} (≺-≼-≺ {r .at} {y} {c} (sooner r a) (proj₂ x e))) (r .is) (r .from) (r .to))) }
 
 ------------------------------------------------------------------------
 -- A batch
