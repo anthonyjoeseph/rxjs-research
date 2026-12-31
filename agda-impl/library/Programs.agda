@@ -7,7 +7,7 @@
 module library.Programs where
 
 open import Data.Empty using (⊥)
-open import Data.List using (List)
+open import Data.List using (List; [])
 open import Data.List.Relation.Unary.All using ([])
 
 open import Tree using (Obs; ObsOf; LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect;
