@@ -29,15 +29,15 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-refl; ≼-split; ≺-≼-≺; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (InvAt; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end)
-open import simultaneous.ConcatTwo using (module Two)
-open import simultaneous.DenRows using (bounded-out; conn-out; module Cat)
+open import library.ConcatTwo using (module Two)
+open import library.DenRows using (bounded-out; conn-out; module Cat)
 open import simultaneous.Layers using (pinby-vis)
 open import simultaneous.Place using (module Place)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Spread using (before-source; By; by-ext; by-trans; past-sub; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
+open import library.Readings using (inst-⊕)
+open import library.Spread using (before-source; By; by-ext; by-trans; past-sub; few-of; few-beneath; Spread; few-spread; Sp; sp-of; reached)
 
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; told; concatˢ)
+open Elaborate {C = Timeline} ending using (IE; Read; emit; done; concatˢ)
 
 both : List Bool
 both = true ∷ false ∷ []

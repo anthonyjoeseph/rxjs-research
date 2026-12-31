@@ -38,7 +38,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import simultaneous.Layers using (inv-at; at-func; seen-at; vis-end-at; run-past-end; run-row; run-det; after-≺; snoc-view;
   scanRows; module ScanLayer; eachRows; module EachLayer; to≺; run-after; before-last; last-in;
   prefix-split)
-open import simultaneous.Prefixes using (prefix-refl; prefix-trans)
+open import library.Prefixes using (prefix-refl; prefix-trans)
 open import simultaneous.Relations using (Met; events)
 open import simultaneous.SObs using (Unbatched; plain)
 open import composite.Operators using (spread)

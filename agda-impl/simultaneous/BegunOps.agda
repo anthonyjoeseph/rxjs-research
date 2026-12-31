@@ -39,12 +39,12 @@ open import simultaneous.Asking using (Asked; ahead; passed-after)
 open import simultaneous.Begun using (Found; Got; Ans; At; sooner; cut; later; before-down; vac-at; widen; map-at; scan-at;
   take-at; hot-at; kid-ok; joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans;
   at-p; found; leads)
-open import simultaneous.ConcatTwo using (module Two; starts₀)
+open import library.ConcatTwo using (module Two; starts₀)
 open import simultaneous.Heeded using (by-shut)
 open import simultaneous.Place using (up-lane; low-lane)
-open import simultaneous.Keeps using (own-ix; own-last; own-sub; of-keep)
+open import library.Keeps using (own-ix; own-last; own-sub; of-keep)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (before-source; By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
+open import library.Spread using (before-source; By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
   join-spread)
 
 private module Elab = Elaborate {C = Timeline} ending

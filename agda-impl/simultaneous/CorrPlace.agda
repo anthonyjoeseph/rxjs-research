@@ -27,8 +27,9 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; Emi
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; ≺→≼; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.TableKit using (TR; M)
+open import library.Readings using (instantOf)
+open import library.TableKit using (TR)
+open import simultaneous.Matched using (M)
 
 open Elaborate {C = Timeline} ending using (IE)
 

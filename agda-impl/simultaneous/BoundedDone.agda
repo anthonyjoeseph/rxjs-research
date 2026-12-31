@@ -26,9 +26,9 @@ open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (afterL)
 open import quickcheck.Tabled.Exact.Bounded using (LevelsFine)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.ListTR using (laneD; bounded-entries)
-open import simultaneous.TableKit using (TR)
+open import library.Listing using (listC; UncutEnv)
+open import library.ListTR using (laneD; bounded-entries)
+open import library.TableKit using (TR)
 open import simultaneous.CorrPlace using (endedP?)
 open import simultaneous.MergeCorr using (ended?)
 

@@ -19,12 +19,12 @@ open import denotation.Position using (Pos; Label; ix)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; Unpinned; out; skip; end; pin; module Joining)
 import quickcheck.Tabled as Tb
-open import simultaneous.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
-open import simultaneous.HorizonTree using (Cut)
-open import simultaneous.Listing using (listC; UncutEnv)
+open import library.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
+open import library.HorizonTree using (Cut)
+open import library.Listing using (listC; UncutEnv)
 open import simultaneous.OuterStep using (row?)
-open import simultaneous.TableDen using (Admits; DenOf; tab-func)
-open import simultaneous.TablePos using (_⊕ˡ_)
+open import library.TableDen using (Admits; DenOf; tab-func)
+open import library.TablePos using (_⊕ˡ_)
 
 module _ {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) {ρ : ℕ → All Tb.Listed Γ}
   (uρ : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) (p : Pos) where

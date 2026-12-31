@@ -27,13 +27,13 @@ open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-
 open import denotation.Laws.Worlds using (InvAt)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Listing using (listC; UncutEnv)
-open import simultaneous.TableKit using (TR)
-open import simultaneous.TableDen using (DenOf; Admits; tab-at)
-open import simultaneous.TableRows using (unpin)
-open import simultaneous.ListTR using (laneD; ent; merge-tr)
+open import library.Listing using (listC; UncutEnv)
+open import library.TableKit using (TR)
+open import library.TableDen using (DenOf; Admits; tab-at)
+open import library.TableRows using (unpin)
+open import library.ListTR using (laneD; ent; merge-tr)
 open import simultaneous.MergeEach using (below-before)
-open import simultaneous.OfRows using (OfRow; oi; oe; of-rows)
+open import library.OfRows using (OfRow; oi; oe; of-rows)
 
 open Elaborate {C = Timeline} ending using (each)
 

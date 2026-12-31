@@ -24,9 +24,9 @@ open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (⊕-assoc)
 open import simultaneous.Place using (up-lane; low-lane)
-open import simultaneous.Instants using (btw)
-open import simultaneous.Keeps using (Own; own-ix; own-last; own-sub)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Instants using (btw)
+open import library.Keeps using (Own; own-ix; own-last; own-sub)
+open import library.Readings using (inst-⊕)
 
 ahead : ∀ {p u l} zs → Own l → p ≺ shutAt u → (p ⊕ (l ∷ zs)) ≺ shutAt u
 ahead {i ∙ []} {j ∙ q} zs o h with cmpInstant i j

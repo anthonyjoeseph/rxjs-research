@@ -46,8 +46,7 @@ open import simultaneous.InstEmit using (begin; valuesOf)
 open import simultaneous.Meaning using (eachᴰ; mergedᴰ; pairᴰ; sharedᴰ; means; meaning)
 open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
 
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; going; heed; bstep; both; beginsOf; mapIE; scanIE; passes;
-  batchˢ; flatMapˢ; elab; elaborate; srcLane; outLane)
+open Elaborate {C = Timeline} ending using (IE; both; beginsOf; mapIE; scanIE; passes; elab; elaborate; srcLane; outLane)
 
 open At
 open Told

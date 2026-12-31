@@ -34,16 +34,19 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; ≼-≺-≺; 
 open import denotation.Laws.Worlds using (_⊑_; ⊕-injˡ; ⊑-≼; ⊑-snoc⁺)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Listing using (UncutEnv)
-open import simultaneous.TableCorr using (OkAt; okAt; Rel; nl-ev; rel-pull; φ≡)
-open import simultaneous.TableKit using (TR)
-open import simultaneous.TablePos using (Ren; Tab; _⊕ˡ_; ⊑-⊕ˡ)
-open import simultaneous.TableDen using (Admits; Aligned; dbd)
-open import simultaneous.TableFair using (LinkedOn)
+open import library.Listing using (UncutEnv)
+open import simultaneous.TableCorr using (nl-ev)
+open import library.OkAt using (OkAt; okAt)
+open import simultaneous.RelRecord using (Rel; rel-pull; φ≡)
+open import library.TableKit using (TR)
+open import library.TablePos using (Tab; _⊕ˡ_; ⊑-⊕ˡ)
+open import simultaneous.ElabTab using (Ren)
+open import library.TableDen using (Admits; Aligned; dbd)
+open import library.TableFair using (LinkedOn)
 open import simultaneous.TableEnv using (EnvR; maps; lw; lw*; Out)
-open import simultaneous.Horizon using (free; held)
-open import simultaneous.HorizonTree using (bd)
-open import simultaneous.HorizonJoin using (module JoinBd)
+open import library.Horizon using (free; held)
+open import library.HorizonTree using (bd)
+open import library.HorizonJoin using (module JoinBd)
 open import simultaneous.JoinGen using (module JoinGen)
 open import simultaneous.ConcatJoin using (module ConcatJoin)
 open import simultaneous.ConcatOrd using (module ConcatOrd)
@@ -52,8 +55,8 @@ open import simultaneous.MergeCorr using (module MergeCorr)
 open import simultaneous.ConcatSeat using (module ConcatSeat)
 open import simultaneous.ConcatRecs using (module ConcatRecs)
 open import simultaneous.ConcatSched using (module ConcatSched; endat)
-import simultaneous.CcTree as CC
-import simultaneous.SchedMap as SM
+import library.CcTree as CC
+import library.SchedMap as SM
 
 open Elaborate {C = Timeline} ending using (elab)
 

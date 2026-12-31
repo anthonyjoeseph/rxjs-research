@@ -14,7 +14,7 @@ import re
 import sys
 
 # Each guarded evaluator, and the module declaring it.
-GUARDED = {'listC': 'simultaneous.Listing', 'capprox': 'denotation.Laws.Cut'}
+GUARDED = {'listC': 'library.Listing', 'capprox': 'denotation.Laws.Cut'}
 TRANSPARENT = ['⟦', 'approx', 'ev']
 # Where every evaluator stops: a `defer` is a limit, or waits on its depth.
 STUCK = {'defer'}

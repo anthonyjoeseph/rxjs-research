@@ -21,7 +21,7 @@ open import denotation.EmissionSet using (Ev; end; InE)
 open import denotation.Laws.ColdInv using (depth)
 open import denotation.Laws.Worlds using (∙-inj)
 open import denotation.Simultaneity using (effect-tick)
-open import simultaneous.ColdWalk using (Step; now; late; stop; module Walk)
+open import library.ColdWalk using (Step; now; late; stop; module Walk)
 open import simultaneous.MadeOrd using (module Made)
 
 -- A step is not the close.

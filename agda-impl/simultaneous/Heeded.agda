@@ -28,11 +28,11 @@ open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ; shut-after)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.DenRows using (merge-out; joiner-out)
+open import library.DenRows using (merge-out; joiner-out)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; by-trans; under-≺; few-down; Sp; sp-of; sp-cut; sp-trans; reached; join-spread;
+open import library.Spread using (By; by-ext; by-trans; under-≺; few-down; Sp; sp-of; sp-cut; sp-trans; reached; join-spread;
   take-spread)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Readings using (inst-⊕)
 open import simultaneous.Place using (up-lane; low-lane)
 open import simultaneous.Told using (both; module Tell)
 

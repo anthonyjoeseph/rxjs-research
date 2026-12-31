@@ -44,7 +44,7 @@ open import IO.Primitive.Finite using (putStrLn)
 open import System.Environment.Primitive using (getArgs)
 
 open import denotation.Position using (_≟ⁱ_; root)
-open import simultaneous.Readings using (instantOf)
+open import library.Readings using (instantOf)
 open import simultaneous.Relations using (outs)
 import simultaneous.Spec as Grouping
 open import quickcheck.Ty using (natᵗ; listᵗ; ⟦_⟧ᵀ)
@@ -53,7 +53,8 @@ open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; depth; showT
 open import quickcheck.Oracle using (denoteTrace; pureTrace; batchedIO; nestedTrace; nestedIO; oracle; ioOp)
 open import quickcheck.Quickcheck using (prop; program; nested)
 open import quickcheck.Adversary using (cases)
-open import quickcheck.Tabled using (Listed; rows; listT; sort; proper; traceT; tableJSON; tableTrace)
+open import quickcheck.Tabled using (Listed; rows; listT; sort; proper)
+open import quickcheck.Tabled.Json using (traceT; tableJSON; tableTrace)
 
 open import IO.Primitive.Handle using (hSetBuffering; stdout; noBuffering)
 

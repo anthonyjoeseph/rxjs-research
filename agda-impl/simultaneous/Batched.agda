@@ -39,7 +39,7 @@ open import simultaneous.Heeded using (fB; fH; module Reading)
 open import simultaneous.Layers using (module EachLayer; module ScanLayer)
 open import simultaneous.Place using (module Place)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Spread using (By; by-ext; few-beneath; few-of; few-spread; join-spread; reached)
+open import library.Spread using (By; by-ext; few-beneath; few-of; few-spread; join-spread; reached)
 open import simultaneous.Told using (both; body)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; going; Batching; bstep)

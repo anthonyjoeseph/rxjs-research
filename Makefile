@@ -662,7 +662,7 @@ postulates:
 # THE LEDGER UNDER ONE NAME: every postulate a definition reaches, each with
 # one chain of names down to it.  `postulates` is the whole ledger; this is
 # what one proof still owes.  Over-approximates, never under.  docs/cone.md
-#   make cone NAME=tree-bounded      make cone NAME=bounded FILE=simultaneous/Horizon.agda
+#   make cone NAME=tree-bounded      make cone NAME=bounded FILE=library/Horizon.agda
 cone:
 	@scripts/cone.py "$(NAME)" --paths $(if $(FILE),--file $(FILE))
 

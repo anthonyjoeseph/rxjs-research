@@ -2,7 +2,7 @@
 
 -- RESEARCH SCRATCH: CLEAR TOGETHER, WITH NO PARTNERS.  Today a plain
 -- program's boundaries are matched to its elaboration's one by one
--- (`simultaneous.HorizonCorr.Inter.BCorr`).  This asks whether the
+-- (`library.HorizonCorr.Inter.BCorr`).  This asks whether the
 -- weaker fact a consumer reads off that matching, a row and its image
 -- clear together (`_⇔_` of the two `Clr`), passes through a former by
 -- itself.
@@ -33,7 +33,7 @@ open import denotation.Position using (Pos; ix; inside; _⊕_)
 open import denotation.EmissionSet using (Ev; EmissionSet; Unpinned; _≺_; _≼_; module Connecting)
 open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≼-or-≻; ≼-≺-≺; ≺-≼-≺; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_)
-open import simultaneous.Horizon using (Tag; free; held; module TakeClear; module ConnBd; past-child; not-T)
+open import library.Horizon using (Tag; free; held; module TakeClear; module ConnBd; past-child; not-T)
 
 infix 1 _⇔_
 _⇔_ : Set → Set → Set

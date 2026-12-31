@@ -39,25 +39,25 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl)
 open import denotation.Laws.Truth using (instant-⊑)
 import quickcheck.Tabled as Tb
-open import simultaneous.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.ColdWalk using (tick-at)
-open import simultaneous.CutAlike using (env-cut)
-open import simultaneous.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
+open import library.Instants using (_≺ⁱ_; lt→≺ⁱ; ≺ⁱ→lt; irrⁱ; transⁱ; triⁱ; ≺-instant; instant-≺; past-tick)
+open import library.HorizonCorr using (module Inter; Own; OwnPut)
+open import library.ColdWalk using (tick-at)
+open import library.CutAlike using (env-cut)
+open import library.PosDown using (Aside; tw-as; down; before-lane; tw-ah; two-off)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.TableCorr using (Rel; OkAt; nl-ev)
-open import simultaneous.TableDen using (Maps; Aligned)
+open import library.Horizon using (Tag)
+open import simultaneous.TableCorr using (nl-ev)
+open import library.OkAt using (OkAt)
+open import simultaneous.RelRecord using (Rel)
+open import library.TableDen using (Maps; Aligned)
 open import simultaneous.TableEnv using (Rest; shown-un)
-open import simultaneous.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt;
-  ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes;
-  cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; Parts; there′;
-  back; BdFair; bdFair; watch; wcut)
-open import simultaneous.TableKit using (Rows; TR)
-open import simultaneous.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
+open import library.TableFair using (Hid; puts; Live; Fair; fair; fair-ord; fair-link; fair-read; fair-root; fair-to; fair-ext; fair-rt; ord-meet; mkClears; mkLanes; clear; Sees; Cue; Seated; seated; clears; free; roots; hots; lanes; cued; seat-dn; seat-at; seat-lanes; lane-back; lane-same; LinkedOn; seat-of; there′; back; BdFair; bdFair; watch; wcut)
+open import simultaneous.RelParts using (Parts)
+open import library.TableKit using (Rows; TR)
+open import library.TablePos using (Mode; asRow; asRead; asPut; asRoot; Order; Twin; Behind; Linked; framed; cascaded; Lvl; Placed;
   Alike; alike; alike-l; alike-r*; _⊕ˡ_; inst-ˡ; shownᵇ; linked-l; linked-l*; linked-r*;
   ord-down; ord-ext; apart-ext; ⊕ˡ-++; twin-sym; ψ)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Readings using (inst-⊕)
 
 open Elaborate {C = Timeline} ending using (IE)
 

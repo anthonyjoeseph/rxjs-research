@@ -24,13 +24,13 @@ equality).
 ### Dropping the tables
 
 Measured. Almost every module already reads a table through the
-denotation's own operators: `simultaneous.ListTR` says each former's
+denotation's own operators: `library.ListTR` says each former's
 listing holds the operator's rows over its parts' (`MapT`, `ScanT`,
 `JoinT`), and the proofs start from there. So the listing is no third
 copy of the operators for them. What reasoned about raw lists was two
 modules, 903 lines, proving where a listed row and a listed pin lie.
 
-**Landed**: `simultaneous/PastRows.agda` proves both on the denotation,
+**Landed**: `library/PastRows.agda` proves both on the denotation,
 in one induction of about 200 lines, and reads them back through
 `listC-exact`. Any listed environment has a denotation, each hot the
 emission set of its rows, so nothing is lost in scope.
@@ -41,7 +41,7 @@ not. That is needed wherever a proof branches on a row.
 
 ## 2. `Rel`'s fields
 
-**Landed**, in `simultaneous/TableCorr.agda`: `Rel` has 10 fields, from
+**Landed**, in `simultaneous/RelRecord.agda`: `Rel` has 10 fields, from
 27.
 
 - A `Side` holds one table's own facts: at most one event a position,
@@ -67,7 +67,7 @@ boundaries but no program to name.
 ## 3. A cut with one frontier
 
 **One program: already so.** A cut's boundaries carry a tag
-(`simultaneous.Horizon.Tag`): `free`, or `held q` for a hang inside the
+(`library.Horizon.Tag`): `free`, or `held q` for a hang inside the
 subscribe burst of the connect at `q`. That is a main frontier and one
 frontier per connect's burst. An ordinary row is settled before every
 boundary; a pin of `q`, once `q` is, before those `q` holds
@@ -82,7 +82,7 @@ former with no matching.
 
 - **A take: yes.** A take drops a boundary only where it drops every row
   past it, so nothing compares a failing value with a boundary across
-  the two sides. Against `simultaneous/TakePair.agda`.
+  the two sides. Against `library/TakePair.agda`.
 - **A connect: not alone.** A body's row must lie before the source's
   boundaries on both sides alike, and a source's row before the body's.
   Neither child's fact says so: each speaks of its own rows. The same
@@ -95,3 +95,57 @@ it composes: of two parts' minima the lesser on each side are between
 the same rows, whichever pair they come from (`least`). What a minimum cannot
 carry is what today's pairs carry beside their order (`BCorrX`: each
 hot in scope cut alike at the pair).
+
+## 4. The position map as a formula
+
+Today each former builds its own map from a plain row to its elaborated
+row, cut by cut (`Rel.φ`), and proves pair by pair that the map keeps
+order against whatever stands outside the former (`library.TablePos`'s
+`Twin`, `library.TableFair`'s `Fair`).
+
+**A formula of the position alone: no.** Three things stand in the way,
+each read off the definitions.
+
+- The same label is rewritten differently by what stands above it. A
+  late reader ends at its subscription's `last`; so does an `of`. The
+  elaborated reader is a `merge`, so its end is two labels deeper.
+- A flatMap's lane is the program its value picks. What lies under a
+  lane's subscription cannot be translated without the value there.
+- A bounded merge subscribes a queued lane where an earlier lane ended,
+  so where a lane lies is read off the run too.
+
+So the map has to be directed by the program, and at a lane by the run.
+
+**As steps, with order kept once: yes, on the slice.**
+`scratch/Steps.agda`, checked, for a connect, a leaf and the readers of
+a shared source. A former says how each label it owns is rewritten
+after a path (`Step`); a path is translated one step at a time (`Tr`).
+One theorem keeps order for every pair of translated paths (`tr-lt`),
+and paths apart stay apart (`tr-apart`). It asks two facts of the plain
+program alone: one kind of node at a path, and no reader subscribed
+under another. It asks nothing of the elaboration and carries no pair
+through a former.
+
+A reader's step translates its subscription, so the steps and the
+translation are one mutual family; the proof is by the same recursion.
+
+**What it could save.** Order reasoning in the erasure
+(`simultaneous.TableErasure`'s cone, 42,885 lines): 2,962 lines name
+the pair vocabulary, and 21 files, 6,921 lines, are mostly that. That
+is the ceiling. The rest is that an image exists under a finite cut:
+late rows and their placements, pins, boundaries. Steps say where an
+image would lie, never that a row is there.
+
+**Not tried.**
+
+- A timer's instant holds the position that made it. It would be
+  translated as a reader's subscription is.
+- A lane's steps, read off a table at its value.
+- A row with no image (`Late`) and its placement (`Put`): today's
+  `Ahead` and `Behind` keep less than order for these, and they would
+  stay outside the translation.
+
+**For the relation's shape.** A former's lemma over any two programs
+would say: its rows are translated by its steps, given its parts' are.
+The fields that speak of order (`mono`, `inst`, `home`, `place`) and
+the pairs threaded beside the record would follow from `tr-lt`.

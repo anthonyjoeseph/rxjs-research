@@ -27,15 +27,15 @@ open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; few-ind)
 open import simultaneous.SObs using (Fixed; timed; module Elaborate)
 open import simultaneous.Relations using (core; Met; elaborated)
-open import simultaneous.Listing using (Listing)
-open import simultaneous.CutLimit using (listed)
+open import library.Listing using (Listing)
+open import library.CutLimit using (listed)
 open import denotation.Laws.Worlds using (InvAt; Hots)
 open import simultaneous.Layers using (run-++; cursor-snoc)
-open import simultaneous.Attribution using (Live)
-open import simultaneous.EnterFew using (enter-few)
+open import library.Attribution using (Live)
+open import library.EnterFew using (enter-few)
 open import simultaneous.Reach using (module Reached)
 
-open Elaborate {C = Timeline} ending using (IE; elaborate)
+open Elaborate {C = Timeline} ending using (elaborate)
 
 visible-unpinned : ∀ {A} {e : Ev A} → Visible e → Unpinned e
 visible-unpinned {e = out _} _ = tt

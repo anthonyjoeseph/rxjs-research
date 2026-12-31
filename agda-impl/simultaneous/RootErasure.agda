@@ -4,7 +4,7 @@
 -- attributes the plain one (`erasing`), read off finite tables: a row
 -- with finitely many rows before it is a row of a cut program deep
 -- enough (`denotation.Laws.Cut.cut-ne`), the cut program's rows are its
--- table's (`simultaneous.Listing.listC-exact`), and the two programs'
+-- table's (`library.Listing.listC-exact`), and the two programs'
 -- tables at one cut correspond along a map of positions
 -- (`simultaneous.TableCorr.Corr`).
 --
@@ -57,25 +57,27 @@ open import denotation.Laws.Limit using (at-stage)
 open import denotation.Laws.Modulus using (≺→≼; ≼-split; ≼-or-≻; ≺-absurd)
 open import denotation.Laws.Worlds using (module InvAt)
 open import denotation.Laws using (inv-approx)
-import quickcheck.Tabled as Tb
 open import quickcheck.Tabled.Exact using ([])
 open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
+open import library.Readings using (instantOf)
+open import library.Instants using (_≺ⁱ_; triⁱ; frame-least; ≺-instant; instant-≺)
 open import simultaneous.Relations using (core; Spent)
-open import simultaneous.Attribution using (Live; Every; One; Reads; Shown)
+open import library.Attribution using (Live; Every; One; Reads; Shown)
 open import simultaneous.Attributed using (Attribution; Into; Told; Apart)
-open import simultaneous.TableCorr using (Corr; Rel; module Rel; in-keys; rel-put-pull)
-open import simultaneous.TableKit using (M)
-open import simultaneous.HorizonCorr using (module Inter)
+open import simultaneous.TableCorr using (Corr)
+open import library.OkAt using () renaming (every to everyᶜ)
+open import library.TableKit using (in-keys)
+open import simultaneous.RelRecord using (Rel; module Rel; rel-put-pull)
+open import simultaneous.Matched using (M)
+open import library.HorizonCorr using (module Inter)
 open import simultaneous.RootDeep using (ok-root; ok-core)
 open import simultaneous.RootLead using (module Lead)
 open import simultaneous.RootSame using (module Same)
 open import simultaneous.Settled using (module Run; module Reaches; reaches)
 open import simultaneous.TableTop using (Top; module Top)
 
-open Elaborate {C = Timeline} ending using (IE; elab; elaborate)
+open Elaborate {C = Timeline} ending using (IE)
 
 -- Lists kept for each cut up to one.
 module _ (f : ℕ → List Pos) where

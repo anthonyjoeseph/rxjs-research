@@ -6,11 +6,11 @@ bodies, each with one chain of names from the root down to it.
 
 ```
 make cone NAME=tree-bounded
-    cc-bd  simultaneous/HorizonTree.agda:81    via cc-bd ← join-bd ← bd ← tree-bounded
+    cc-bd  library/HorizonTree.agda:81    via cc-bd ← join-bd ← bd ← tree-bounded
     ...
     -- 14 postulate(s) under tree-bounded
 
-make cone NAME=bounded FILE=simultaneous/Horizon.agda
+make cone NAME=bounded FILE=library/Horizon.agda
     a name defined in several files: pick one
 ```
 

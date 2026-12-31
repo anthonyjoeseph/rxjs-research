@@ -28,19 +28,20 @@ open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-�
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-identityʳ; here; inW; step; plain-ix; nest⁼)
 import quickcheck.Tabled as Tb
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.HorizonCorr using (module Inter; Own; OwnPut)
-open import simultaneous.Horizon using (Tag)
-open import simultaneous.TableCorr using (Side; Rel; module Rel; OkAt)
-open import simultaneous.TableKit using (TR)
-open import simultaneous.TableDen using (Maps; AlignedAt)
+open import library.Readings using (instantOf)
+open import library.HorizonCorr using (module Inter; Own; OwnPut)
+open import library.Horizon using (Tag)
+open import library.OkAt using (OkAt)
+open import simultaneous.RelRecord using (Side; Rel; module Rel)
+open import library.TableKit using (TR)
+open import library.TableDen using (Maps; AlignedAt)
 open import simultaneous.TableDefer using (Deferred; Guard; CutAlike; defer-tab; tr-g→; tr-g←; module DeferTab)
-open import simultaneous.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot;
+open import library.TablePos using (Linked; linked-l; linked-r; Lvl; Order; alike; cut; cut-put; ord-down; shownᵇ; asRow; asRoot;
   _⊕ˡ_)
-open import simultaneous.PosDown using (down; before-lane; Aside; bh-btw)
-open import simultaneous.SibFair using (sib-fair)
-open import simultaneous.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair-ext; Good; good; there′; back; beyond; abroad; Seated;
-  seat-dn; watch; seat-of; Parts; BdFair; bdFair; EnvCut; Hung; LinkedOn)
+open import library.PosDown using (down; before-lane; Aside; bh-btw)
+open import library.SibFair using (sib-fair)
+open import library.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair-ext; Good; good; there′; back; beyond; abroad; Seated; seat-dn; watch; seat-of; BdFair; bdFair; EnvCut; Hung; LinkedOn)
+open import simultaneous.RelParts using (Parts)
 open import simultaneous.TableEnv using (Rest; module RestAt; PutPast; World)
 
 open Elaborate {C = Timeline} ending using (IE)

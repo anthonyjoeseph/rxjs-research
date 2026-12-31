@@ -35,7 +35,7 @@ open import denotation.EmissionSet using (EmissionSet; Den; _≺_; out; skip; en
 open import denotation.Laws.Modulus using (≺-trans; ≼-≺-≺; ≼-or-≻; ≼-split)
 open import quickcheck.Tabled using (Row; Listed; mapM; values; rows; module BoundedL; module Order)
 open import quickcheck.Tabled.Exact.Base using (bind⁻)
-open import simultaneous.TableKit using (TR)
+open import library.TableKit using (TR)
 open import simultaneous.TableFlat using (module TabRows)
 open TabRows using (endIn; endsAt)
 

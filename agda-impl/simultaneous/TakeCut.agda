@@ -26,25 +26,22 @@ open import Function using (_⇔_; mk⇔; Equivalence)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
-open import denotation.Position using (Pos; ix; last; _∙_; _⊕_)
+open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Laws.Worlds using (_⊑_; inside-⊑)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; module TakeWhile)
 open import denotation.Laws.Modulus using (T-not; ≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺→≼; ≼-trans; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-ext)
 open import simultaneous.InstEmit using (valuesOf; value; begin)
 open import simultaneous.SObs using (module Elaborate)
-open import simultaneous.Readings using (instantOf)
+open import library.Readings using (instantOf; inst-⊕)
 open import denotation.Simultaneity using (between)
-open import simultaneous.Attribution using (One; Shown; Live)
+open import library.Attribution using (One; Shown; Live)
 open import simultaneous.TableCorr using (Corr; Muted; muted-out)
-open import simultaneous.TableKit using (M; m-back; m-val; m-ee)
-open import simultaneous.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
-open import simultaneous.Horizon using (sub-between)
+open import simultaneous.Matched using (M; m-back; m-val; m-ee)
+open import library.TakeKit using (Run; Lab; lab; snoc-≺; apart; module Take)
+open import library.Horizon using (sub-between)
 
 open Elaborate {C = Timeline} ending using (IE; passes)
-
-inst-⊕ : ∀ x ys → instantOf (x ⊕ ys) ≡ instantOf x
-inst-⊕ (_ ∙ _) _ = refl
 
 -- ONE CUT'S TAKES, apart from how their runs correspond.
 module TakeCut₀ {A : Set} (incl : Bool) (keep : A → Bool) {s : Pos} {Late : Pos → Set}

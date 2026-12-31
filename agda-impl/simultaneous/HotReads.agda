@@ -27,22 +27,19 @@ open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-irrefl; ≺-
 open import denotation.Laws.Worlds using (_⊑_; ⊑-inside; ⊑-snoc; ⊑-snoc⁺; inside-⊑; ⊑-refl; ⊑-≼; ⊕-cancelˡ)
 open import denotation.Position using (Pos; Label; ix; sub; last; shut; cascade; inside; _⊕_)
 import quickcheck.Tabled as Tb
-open import simultaneous.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself; laned; within)
+open import library.HotOff using (Lone; OffHot; ReadAt; Shown; gone; itself; laned; within)
 open import simultaneous.MadeOrd using (tw→)
-open import simultaneous.PosDown using (Aside; as-ah; as-ext; as-sym; bh-btw; lane-dn; past-dn; tw-as; two-off)
-open import simultaneous.Readings using (instantOf)
-open import simultaneous.HorizonCorr using (Own)
-open import simultaneous.TableDen using (Maps)
+open import library.PosDown using (Aside; as-ah; as-ext; as-sym; bh-btw; lane-dn; past-dn; tw-as; two-off)
+open import library.Readings using (instantOf)
+open import library.HorizonCorr using (Own)
+open import library.TableDen using (Maps)
 open import simultaneous.TableEnv using (EnvFrom; EnvTo; from-put; to-put)
-open import simultaneous.TableKit using (Rows)
-open import simultaneous.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; PartsOf; Prior; Reads; Seated;
-  abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over;
-  fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hangs;
-  hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes;
-  puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under; watch; wcut)
-open import simultaneous.TablePos using (Linked; Order; Twin; _⊕ˡ_; ⊑-⊕ˡ; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
+open import library.TableKit using (Rows)
+open import library.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; Prior; Reads; Seated; abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over; fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hangs; hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes; puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under; watch; wcut)
+open import library.TableFair using (PartsOf)
+open import library.TablePos using (Linked; Order; Twin; _⊕ˡ_; ⊑-⊕ˡ; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
   linked-l*; linked-r*; ord-down; twin-ext; twin-sym; ψ; ⊕ˡ-⊕; ⊕ˡ-++)
-open import simultaneous.TakeCut using (inst-⊕)
+open import library.Readings using (inst-⊕)
 
 ------------------------------------------------------------------------
 -- Two lanes under one row

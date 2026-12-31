@@ -6,7 +6,7 @@
 -- between a batched run and a plain one that the spec asserts.
 --
 -- THE STAMP IS THE INSTANT'S RANK.  An instant is a frame or a cascade,
--- read off a position (`simultaneous.Readings`), but the plain program
+-- read off a position (`library.Readings`), but the plain program
 -- and its elaboration are different trees, so a position in one names no
 -- position in the other, and the batcher's rows need not share positions
 -- with the elaboration's.  What the three runs share is the sequence of
@@ -45,8 +45,8 @@ open import simultaneous.InstEmit using (valuesOf)
 open import simultaneous.SObs using (Fixed; Unbatched; timed; plain; module Elaborate)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
-open import simultaneous.Readings using (instantOf; closed)
-open import simultaneous.Instants using (_≺ⁱ_)
+open import library.Readings using (instantOf; closed)
+open import library.Instants using (_≺ⁱ_)
 
 open Elaborate {C = Timeline} ending using (E; IE; elaborate; batchˢ)
 
