@@ -18,13 +18,14 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (Dec; yes; no)
 
+open import Tree using (ObsOf)
 open import denotation.Position using (Pos; _<ᵖ_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; Few; _≺_; _≼_; ⟦_⟧)
 open import denotation.Read using (Run; Visible; _∷_; [])
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≺-trans; few-ind)
-open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
+open import simultaneous.SObs using (Fixed; timed; module Elaborate)
 open import simultaneous.Relations using (core; Met; elaborated)
 open import simultaneous.Listing using (Listing)
 open import simultaneous.CutLimit using (listed)
@@ -87,11 +88,11 @@ module Reaching {X : Set} {t : EmissionSet X} (func : ∀ {y e e′} → t y e �
 -- An elaborated program's visible row is met at the end of a run.
 -- Opaque: a `with` on it would otherwise run the induction.
 opaque
-  reach-row : ∀ {A} (o : Unbatched [] A) {k e} → elaborated o k e → Visible e → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , e) ])
+  reach-row : ∀ {B A} (o : ObsOf B Fixed [] A) {k e} → elaborated o k e → Visible e → Σ _ λ rs → Met (elaborated o) (rs ++ [ (k , e) ])
   reach-row o x v = RX.reach x (proj₂ (proj₁ (seen x v))) v
     where
       invᵉ : InvAt (Hots []ᴬ) core (elaborated o)
-      invᵉ = inv-⟦⟧ (elaborate (plain o)) []ᴬ (λ ()) core (tt , λ ())
-      open Reached (⟦ elaborate (plain o) ⟧ []ᴬ) core invᵉ using (seen)
-      module RX = Reaching (InvAt.func invᵉ) (λ {q} {e} r v → enter-few (⟦ elaborate (plain o) ⟧ []ᴬ) core {q} {e} r (visible-unpinned v))
-        (λ {q} → listed (elaborate (plain o)) core (tt , λ ()) {q})
+      invᵉ = inv-⟦⟧ (elaborate (timed o)) []ᴬ (λ ()) core (tt , λ ())
+      open Reached (⟦ elaborate (timed o) ⟧ []ᴬ) core invᵉ using (seen)
+      module RX = Reaching (InvAt.func invᵉ) (λ {q} {e} r v → enter-few (⟦ elaborate (timed o) ⟧ []ᴬ) core {q} {e} r (visible-unpinned v))
+        (λ {q} → listed (elaborate (timed o)) core (tt , λ ()) {q})

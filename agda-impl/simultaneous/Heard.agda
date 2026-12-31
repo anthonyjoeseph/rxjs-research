@@ -3,7 +3,8 @@
 -- WHAT THE BATCHER'S READING IS WORTH, in one record (`Hears`): each value
 -- of the run it batches read once, in order, in its instant; the instant
 -- told over after its last value, once the run leaves it; and the run's
--- end told after every value.
+-- end told after every value.  A value past the end asked for by an emit
+-- has a `begin` before it, asking again, so that end is never told.
 module simultaneous.Heard where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -24,14 +25,14 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; sub; shut; round; isLt; lexi; _∙_;
+open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; sub; shutAt; isLt; lexi; _∙_;
   _⊕_; _≟ⁱ_)
 open import denotation.Simultaneity using (ℕ-lt)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; _≼_; Superseded)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺)
-open import denotation.Laws.Worlds using (InvAt; Hots)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Worlds using (InvAt; Hots; shut-after)
 open import simultaneous.Heeded using (up-lane; module Reading)
 open import simultaneous.Told using (module Tell)
 open import simultaneous.InstEmit using (value)
@@ -43,7 +44,9 @@ open import simultaneous.Relations using (core; Rank; Before; Exits)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Spread using (under-≺; few-of; few-down; module Sp)
 open import simultaneous.TakeCut using (inst-⊕)
-open import simultaneous.Unshut using (Early; early-shut)
+open import simultaneous.Asking using (Asked; asked; ahead; ask-down)
+open import simultaneous.Begun using (Ans; excused; answer; Found; module Found)
+open import simultaneous.BegunOps using (IsBegin)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; reads)
 
@@ -98,7 +101,7 @@ beyond-past c = ≺-instant c (beyond c) (past c) (other c)
 -- The reading's worth
 
 module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core))
-  (early : ∀ {q e} → enter (⟦ e₀ ⟧ []ᴬ) core q e → Visible e → Early q)
+  (begun : ∀ {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ e₀ ⟧ []ᴬ) core))
   (listing : Listing (enter (⟦ e₀ ⟧ []ᴬ) core)) where
   open Tell e₀ I
   open Reading e₀ I
@@ -136,8 +139,26 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
         (≺-trans {c} {dq c} {dq c ⊕ [ ix 0 ]} (c-dq c) (≺-ext (dq c) []))
 
     after-row : ∀ {z r q a} → RRow z (out r) → Closing r → X q (out (value a)) → instant z ≡ instant q → rq q ≺ z
-    after-row {q = q} (r-over {s} _ _) c-over x same =
-      subst₂ _≺_ (sym (rq-under q)) (cong (λ i → i ∙ (shut (round (U s)) (U s) ∷ ix 0 ∷ [])) (sym same)) (early-shut {q} (sub g) (ix 1 ∷ ix 1 ∷ ix 1 ∷ ix 0 ∷ []) own-sub (early x tt))
+    after-row {q = q} (r-over {s} y nc) c-over x same with ≼-or-≻ (oq s) (rq q)
+    ... | inj₂ h  = h
+    ... | inj₁ le = ⊥-elim (begun u-past .Ans.answers x tt (ask-down {U s} q _ own-sub (subst (Asked (U s)) (rq-under q) waited)) λ
+        { (excused ())
+        ; (answer r) → again r })
+      where
+        s-U : tq s ≺ U s
+        s-U = ≺-trans {tq s} {tq s ⊕ [ ix 1 ]} {U s} (≺-ext (tq s) []) (≺-trans {tq s ⊕ [ ix 1 ]} {(tq s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]} {U s} (≺-ext (tq s ⊕ [ ix 1 ]) []) (≺-ext ((tq s ⊕ [ ix 1 ]) ⊕ [ ix 0 ]) []))
+
+        u-past : core ≺ shutAt (U s)
+        u-past = ≺-trans {core} {U s} {shutAt (U s)} (≺-trans {core} {tq s} {U s} (≺-trans {core} {s} {tq s} (past y) (≺-ext s [])) s-U) (shut-after (U s))
+
+        waited : Asked (U s) (rq q)
+        waited = asked (trans same (sym (trans (cong instant (rq-under q)) (inst-⊕ q _)))) (≺→≼ {shutAt (U s)} {rq q} (≺-≼-≺ {shutAt (U s)} {oq s} {rq q} (≺-ext (shutAt (U s)) {ix 0} []) le))
+
+        -- A `begin` told in between would have had the batch ask again.
+        again : Found IsBegin (U s) X → ⊥
+        again r = nc (tq k , _ , emit-in (r .Found.row) , ≺-trans {tq s} {U s} {tq k} s-U (≺-trans {U s} {k} {tq k} (r .Found.from) (≺-ext k [])) ,
+                      ≺-trans {tq k} {shutAt (U s)} {oq s} (ahead {k} {U s} [] own-sub (r .Found.to)) (≺-ext (shutAt (U s)) {ix 0} []))
+          where k = r .Found.at
     after-row (r-done y) c-done x _ = to-done x y
 
     -- The last emit of an instant among the rows listed.
@@ -151,12 +172,12 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
 
         rest : ∀ {s₀ i₀} → X s₀ (out i₀) → instant s₀ ≡ ι → s ≼ s₀ → (∀ {j} → X k (out j) → instant k ≡ ι → k ≼ s₀) → Best
         rest {s₀} x₀ e₀ le top with last-emit ks (λ m → h (there m)) x₀ e₀
-        ... | s′ , i′ , x′ , e′ , f , le′ = s′ , i′ , x′ , e′ , (λ { (here refl) y ek lt → top y ek (≼-≺-≺ {s₀} {s′} {k} le′ lt) ; (there m) → f m }) , ≼-trans {s} {s₀} {s′} le le′
+        ... | s′ , i′ , x′ , e′ , f , le′ = s′ , i′ , x′ , e′ , (λ { (here refl) y ek h′ → top y ek (≼-≺-≺ {s₀} {s′} {k} le′ h′) ; (there m) → f m }) , ≼-trans {s} {s₀} {s′} le le′
 
         go : Σ (Ev (IE A)) (X k) → Dec (instant k ≡ ι) → k ≼ s ⊎ s ≺ k → Best
         go _           _       (inj₁ le) = rest x e (≼-refl {s}) λ _ _ → le
         go _           (no ne) (inj₂ _)  = rest x e (≼-refl {s}) λ _ ek → ⊥-elim (ne ek)
-        go (out j , y) (yes p) (inj₂ lt) = rest y p (≺→≼ {s} {k} lt) λ _ _ → ≼-refl {k}
+        go (out j , y) (yes p) (inj₂ h′) = rest y p (≺→≼ {s} {k} h′) λ _ _ → ≼-refl {k}
         go (skip , y)  (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
         go (pin _ , y) (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
         go (end , y)   (yes p) (inj₂ _)  = rest x e (≼-refl {s}) λ z _ → ⊥-elim (unlike (InvAt.func I z y) λ ())
@@ -172,7 +193,7 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
         before {z} e = instant-≺ z w (subst (_≺ⁱ instant w) (sym e) h)
 
         go : (Σ Pos λ s → Σ (IE A) λ i → X s (out i) × instant s ≡ instant q × (∀ {k j} → k ∈ proj₁ lst → X k (out j) → instant k ≡ instant q → ¬ s ≺ k) × q ≼ s) → Closer R q
-        go (s , _ , y , same , top , _) = oq s , over , over-read y nc (few-down {v = oq s} {w} (≺→≼ {oq s} {w} (before si)) F) run , c-over , si
+        go (s , _ , y , same , top , _) = oq s , over , over-read y nc (few-down {v = oq s} {w} (≺→≼ {oq s} {w} (before {oq s} si)) F) run , c-over , si
           where
             si : instant (oq s) ≡ instant q
             si = trans (U-inst s) same
@@ -182,14 +203,14 @@ module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
             within {k} l l′ = trans (btw (tq s) k (oq s) l l′ (trans (inst-⊕ s [ sub g ]) (sym (U-inst s)))) (trans (inst-⊕ s [ sub g ]) same)
 
             run : Running (oq s)
-            run {c} z lt = ne z (trans (sym (dq-inst c)) (within {dq c} (≺-trans {tq s} {c} {dq c} (told-under z) (c-dq c)) lt))
+            run {c} z h′ = ne z (trans (sym (dq-inst c)) (within {dq c} (≺-trans {tq s} {c} {dq c} (told-under z) (c-dq c)) h′))
               where
                 told-under : ∀ {c} → X c end → tq s ≺ c
                 told-under {c} z = under-≺ {X = X} (InvAt.flat I) {s} {c} [ sub g ] y z (val-end y z)
 
             nc : ¬ Superseded O (tq s) (oq s)
             nc (_ , _ , o , l , l′) with o-out o
-            ... | c-emit {k} z = top (proj₁ (proj₂ lst) z (before ki)) z ki (told-back y z l)
+            ... | c-emit {k} z = top (proj₁ (proj₂ lst) z (before {k} ki)) z ki (told-back y z l)
               where
                 ki : instant k ≡ instant q
                 ki = trans (sym (inst-⊕ k [ sub g ])) (within {tq k} l l′)

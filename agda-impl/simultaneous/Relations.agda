@@ -36,12 +36,13 @@ open import Function using (_⇔_)
 open import Data.List.Properties using (map-++)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong) renaming (trans to ≡-trans)
 
+open import Tree using (ObsOf)
 open import denotation.Position using (Pos; Instant; root; frame; ix; _∙_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Proper; Seen; _≺_; enter; ⟦_⟧)
 open import denotation.Read using (Meets; After)
 open import simultaneous.InstEmit using (valuesOf)
-open import simultaneous.SObs using (Unbatched; plain; module Elaborate)
+open import simultaneous.SObs using (Fixed; Unbatched; timed; plain; module Elaborate)
 import simultaneous.Spec as Grouping
 open Grouping _≟_ using (batchSimultaneousᴰ)
 open import simultaneous.Readings using (instantOf; closed)
@@ -55,8 +56,8 @@ core : Pos
 core = frame ∙ (ix 1 ∷ [])
 
 -- The program the author's stands for: elaborated, batched on top.
-batchedObs : ∀ {A} → Unbatched [] A → E [] (IE (List A))
-batchedObs o = batchˢ (elaborate (plain o))
+batchedObs : ∀ {B A} → ObsOf B Fixed [] A → E [] (IE (List A))
+batchedObs o = batchˢ (elaborate (timed o))
 
 -- A program's emission set, its elaborated program's, and the batcher's on
 -- top: the first and last subscribed at the root, the elaborated one where
@@ -64,10 +65,10 @@ batchedObs o = batchˢ (elaborate (plain o))
 events : ∀ {A} → Unbatched [] A → EmissionSet A
 events o = enter (⟦ plain o ⟧ []) root
 
-elaborated : ∀ {A} → Unbatched [] A → EmissionSet (IE A)
-elaborated o = enter (⟦ elaborate (plain o) ⟧ []) core
+elaborated : ∀ {B A} → ObsOf B Fixed [] A → EmissionSet (IE A)
+elaborated o = enter (⟦ elaborate (timed o) ⟧ []) core
 
-batched : ∀ {A} → Unbatched [] A → EmissionSet (IE (List A))
+batched : ∀ {B A} → ObsOf B Fixed [] A → EmissionSet (IE (List A))
 batched o = enter (⟦ batchedObs o ⟧ []) root
 
 ------------------------------------------------------------------------
