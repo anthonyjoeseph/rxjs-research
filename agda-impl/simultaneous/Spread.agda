@@ -19,13 +19,17 @@ open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
-open import denotation.Position using (Pos; frame; ix; last; instant; _⊕_)
+open import denotation.Position using (Pos; Instant; ix; last; instant; _⊕_)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; end; Few; Truncate; enter; _≺_; _≼_; module Joining; module Joiner; module TakeWhile)
-open import denotation.Events using (<ᵖ-between)
+open import denotation.Events using (<ᵖ-between; <ᵖ-part)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺; entered-few)
 open import denotation.Laws.Worlds using (InvAt; ⊕-identityʳ; world-after)
 open import simultaneous.TakeCut using (inst-⊕)
+
+-- What a connect's body subscribes in place precedes its source's rows.
+before-source : ∀ p zs → (p ⊕ (ix 0 ∷ zs)) ≺ (p ⊕ [ ix 1 ])
+before-source p zs = Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} zs [] refl)
 
 -- At or after `q`, in its instant.
 By : Pos → Pos → Set
@@ -59,28 +63,28 @@ few-down : ∀ {A} {t : EmissionSet A} {v w} → v ≼ w → Few t w → Few t v
 few-down {v = v} {w} le (ks , h) = ks , λ {k} x lt → h x (≺-≼-≺ {k} {v} {w} lt le)
 
 -- What a spread is used for, composable.
-record Sp {A B : Set} (t : EmissionSet A) (u : EmissionSet B) : Set where
+record Sp {A B : Set} (i : Instant) (t : EmissionSet A) (u : EmissionSet B) : Set where
   field
     few  : ∀ {w} → Few t w → Few u w
-    home : ∀ {k e} → u k e → instant k ≡ frame ⊎ Σ Pos λ q → Σ (Ev A) λ e′ → t q e′ × instant q ≡ instant k
+    home : ∀ {k e} → u k e → instant k ≡ i ⊎ Σ Pos λ q → Σ (Ev A) λ e′ → t q e′ × instant q ≡ instant k
 
-sp-of : ∀ {A B} {t : EmissionSet A} {u : EmissionSet B} {base at} → Spread t u base at → (∀ {k} → k ∈ base → instant k ≡ frame) → Sp t u
+sp-of : ∀ {A B i} {t : EmissionSet A} {u : EmissionSet B} {base at} → Spread t u base at → (∀ {k} → k ∈ base → instant k ≡ i) → Sp i t u
 sp-of {t = t} {u} sp fr = record { few = few-spread sp ; home = λ x → go (sp x) }
   where
-    go : ∀ {k} → k ∈ _ ⊎ _ → instant k ≡ frame ⊎ _
+    go : ∀ {k} → k ∈ _ ⊎ _ → instant k ≡ _ ⊎ _
     go (inj₁ m)                         = inj₁ (fr m)
     go (inj₂ (q , e , x , _ , _ , same)) = inj₂ (q , e , x , sym same)
 
-sp-trans : ∀ {A B C} {t : EmissionSet A} {u : EmissionSet B} {v : EmissionSet C} → Sp t u → Sp u v → Sp t v
-sp-trans {t = t} {u} {v} a b = record { few = λ F → Sp.few b (Sp.few a F) ; home = λ {k} x → go {k} (Sp.home b x) }
+sp-trans : ∀ {A B C i} {t : EmissionSet A} {u : EmissionSet B} {v : EmissionSet C} → Sp i t u → Sp i u v → Sp i t v
+sp-trans {i = i} {t = t} {u} {v} a b = record { few = λ F → Sp.few b (Sp.few a F) ; home = λ {k} x → go {k} (Sp.home b x) }
   where
-    go : ∀ {k} → instant k ≡ frame ⊎ (Σ Pos λ q → Σ _ λ e′ → u q e′ × instant q ≡ instant k) → instant k ≡ frame ⊎ _
+    go : ∀ {k} → instant k ≡ i ⊎ (Σ Pos λ q → Σ _ λ e′ → u q e′ × instant q ≡ instant k) → instant k ≡ i ⊎ _
     go (inj₁ f) = inj₁ f
     go (inj₂ (q , _ , x , same)) with Sp.home a x
     ... | inj₁ f                  = inj₁ (trans (sym same) f)
     ... | inj₂ (p , e , y , same′) = inj₂ (p , e , y , trans same′ same)
 
-sp-cut : ∀ {A B} {t : EmissionSet A} {u : EmissionSet B} → Sp t u → Sp t (Truncate u)
+sp-cut : ∀ {A B i} {t : EmissionSet A} {u : EmissionSet B} → Sp i t u → Sp i t (Truncate u)
 sp-cut a = record { few = λ F → let (ks , h) = Sp.few a F in ks , λ x → h (proj₁ x) ; home = λ x → Sp.home a (proj₁ x) }
 
 -- A row with few before it is reached.
@@ -130,14 +134,14 @@ few-of d p {e = end}   x v = entered-few d p tt x
 -- A joiner whose lanes have one shape
 
 module _ {A B : Set} (f : A → Den B) (o : EmissionSet A) (Runs : Pos → Set) (Cut : Pos → Pos → Set) (shape : Pos → List Pos)
-         (in-shape : ∀ a s {k e} → enter (f a) s k e → k ∈ shape s × By s k) where
+         (in-shape : ∀ {q a} → o q (out a) → ∀ s {k e} → enter (f a) s k e → k ∈ shape s × By s k) where
 
   join-at : Pos → List Pos
   join-at q = q ∷ (q ⊕ [ ix 0 ]) ∷ shape (q ⊕ [ ix 1 ])
 
   private
     in-lane : ∀ {q a k e} → o q (out a) → enter (f a) (q ⊕ [ ix 1 ]) k e → k ∈ [] ⊎ Σ Pos λ q → Σ (Ev A) λ e′ → o q e′ × k ∈ join-at q × By q k
-    in-lane {q} {a} {k} x y with in-shape a (q ⊕ [ ix 1 ]) y
+    in-lane {q} {a} {k} x y with in-shape x (q ⊕ [ ix 1 ]) y
     ... | m , by = inj₂ (q , _ , x , there (there m) , by-trans {q} {q ⊕ [ ix 1 ]} {k} (by-ext q [ ix 1 ]) by)
 
   join-spread : Spread o (Joiner.JoinT f o Runs Cut) [] join-at

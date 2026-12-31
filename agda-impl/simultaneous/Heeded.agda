@@ -26,18 +26,17 @@ open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; skip; end; 
   enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Merge; module Switch; module TakeWhile; Superseded)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
-open import denotation.Laws.Worlds using (InvAt; Hots; ⊕-assoc; ⊕-identityʳ; shut-after)
+open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ; shut-after)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import simultaneous.Layers using (at)
 open import simultaneous.DenRows using (merge-out; joiner-out)
-open import simultaneous.Relations using (core)
 open import simultaneous.SObs using (module Elaborate)
 open import simultaneous.Spread using (By; by-ext; by-trans; under-≺; few-down; Sp; sp-of; sp-cut; sp-trans; reached; join-spread;
   take-spread)
 open import simultaneous.TakeCut using (inst-⊕)
+open import simultaneous.Place using (up-lane; low-lane)
 open import simultaneous.Told using (both; module Tell)
 
-open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; heed; going; reads; told)
+open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; heed; going)
 
 -- The end of the instant `e` is in, told to a leaf subscribed there.
 by-shut : ∀ e zs → By e (shutAt e ⊕ zs)
@@ -47,10 +46,6 @@ shut-past : ∀ p → p ≺ (shutAt p ⊕ [ ix 0 ])
 shut-past p = ≺-trans {p} {shutAt p} {shutAt p ⊕ [ ix 0 ]} (shut-after p) (≺-ext (shutAt p) {ix 0} [])
 
 -- Where a lane subscribed at `s` has rows, whatever it reads.
-up-lane low-lane : Pos → Pos
-up-lane s  = (s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
-low-lane s = (s ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
-
 shape : Pos → List Pos
 shape s = (s ⊕ [ ix 0 ]) ∷ (s ⊕ [ ix 1 ]) ∷ (s ⊕ [ last ]) ∷ ((s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ∷ ((s ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
         ∷ (shutAt (up-lane s) ⊕ [ ix 0 ]) ∷ (shutAt (up-lane s) ⊕ [ ix 1 ]) ∷ (shutAt (up-lane s) ⊕ [ last ])
@@ -161,8 +156,8 @@ module _ {A : Set} where
 ------------------------------------------------------------------------
 -- The reading
 
-module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core)) where
-  open Tell e₀ I
+module Reading {A : Set} (d : Den (IE A)) (p : Pos) {H₀ : Pos → Set} (I : InvAt H₀ (p ⊕ [ ix 1 ]) (enter d (p ⊕ [ ix 1 ]))) where
+  open Tell d p I
 
   module MH = Switch fH O
 
@@ -172,19 +167,12 @@ module Reading {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ)
   module TR = TakeWhile true going H
 
   R : EmissionSet (Read A)
-  R = at (reads e₀)
+  R = Truncate TR.TakeT
 
-  -- Where a row of the run is read; where the end of its instant is, as
-  -- it asked for it; and where the run's end is.
-  rq oq dq : Pos → Pos
-  rq q = low-lane (tq q ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
-  oq q = shutAt (up-lane (tq q ⊕ [ ix 1 ])) ⊕ [ ix 0 ]
-  dq c = (dp c ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
+  h-sp : Sp (instant p) X MH.JoinT
+  h-sp = sp-trans (sp-cut o-sp) (sp-of (join-spread fH O (λ _ → ⊤) (Superseded O) shape (λ {_} {r} _ → in-shape r)) λ ())
 
-  h-sp : Sp X MH.JoinT
-  h-sp = sp-trans (sp-cut o-sp) (sp-of (join-spread fH O (λ _ → ⊤) (Superseded O) shape in-shape) λ ())
-
-  r-sp : Sp X TR.TakeT
+  r-sp : Sp (instant p) X TR.TakeT
   r-sp = sp-trans (sp-cut h-sp) (sp-of take-spread λ ())
 
   -- What is heeded.

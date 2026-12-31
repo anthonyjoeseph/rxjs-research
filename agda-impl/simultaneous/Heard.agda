@@ -33,7 +33,8 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-trans; ≼-split; ≼-or-≻; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (InvAt; Hots; shut-after)
-open import simultaneous.Heeded using (up-lane; module Reading)
+open import simultaneous.Heeded using (module Reading)
+open import simultaneous.Place using (up-lane)
 open import simultaneous.Told using (module Tell)
 open import simultaneous.InstEmit using (value)
 open import simultaneous.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
@@ -103,12 +104,12 @@ beyond-past c = ≺-instant c (beyond c) (past c) (other c)
 module Hearing {A : Set} (e₀ : Obs Timeline [] (IE A)) (I : InvAt (Hots []ᴬ) core (enter (⟦ e₀ ⟧ []ᴬ) core))
   (begun : ∀ {u} → core ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (⟦ e₀ ⟧ []ᴬ) core))
   (listing : Listing (enter (⟦ e₀ ⟧ []ᴬ) core)) where
-  open Tell e₀ I
-  open Reading e₀ I
+  open Tell (⟦ e₀ ⟧ []ᴬ) root I
+  open Reading (⟦ e₀ ⟧ []ᴬ) root I
 
   private
     few-at : ∀ {q e} → X q e → Visible e → Few X q
-    few-at = few-of d core
+    few-at = few-of (⟦ e₀ ⟧ []ᴬ) core
 
     dq-inst : ∀ c → instant (dq c) ≡ instant c
     dq-inst c = trans (cong instant (dq-under c)) (inst-⊕ c _)
