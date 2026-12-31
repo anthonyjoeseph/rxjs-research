@@ -21,9 +21,9 @@ open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_,_; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤)
-open import Relation.Binary.PropositionalEquality using (refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import Tree using (merge; FlatOp; Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+open import Tree using (merge; Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
 open import denotation.Position using (Pos; ix; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending)
@@ -40,10 +40,10 @@ open import denotation.Laws.Worlds using (Ok; InvD; GoodEnv; Hots; Lawful; ok-st
 open import denotation.Laws.Worlds.Leaves using (of-inv; empty-inv)
 open import simultaneous.Answered using (elab-at; Told; told-by; block-at; module Share) renaming (more to told-more)
 open import simultaneous.BatchMeant using (batch-agree)
-open import simultaneous.Begun using (Ans; At; widen)
+open import simultaneous.Begun using (At; widen)
 open import simultaneous.BegunOps using (IsBegin; Or; Src; src-at)
 open import simultaneous.InstEmit using (begin; valuesOf)
-open import simultaneous.Meaning using (eachᴰ; mergedᴰ; pairᴰ; batchᴰ; sharedᴰ; means; meaning)
+open import simultaneous.Meaning using (eachᴰ; mergedᴰ; pairᴰ; sharedᴰ; means; meaning)
 open import simultaneous.SObs using (Fixed; fixedˢ; timed; ext; module Elaborate)
 
 open Elaborate {C = Timeline} ending using (IE; Read; emit; over; done; going; heed; bstep; both; beginsOf; mapIE; scanIE; passes;
@@ -80,69 +80,64 @@ connect-agree : ∀ n {Δ} {X Y : Set} (s : Obs Timeline Δ X) (b : Obs Timeline
               → enter (approx n (connect s b) ρ) p ≐ enter (Op.connect d F) p
 connect-agree n s b ρ d F p = conn-alike p (approx n s ρ) d (λ h → approx n b (h ∷ ρ)) F
 
--- Two lanes merged on each side.
-lanes-agree : ∀ n {Δ} {X : Set} (op : FlatOp) (k : Bool → Obs Timeline Δ X) (σ : DenEnv Δ) (K : Bool → Den X) q
-            → (∀ c {z} → Subscribed op (λ c → approx n (k c) σ) (enter (Op.of both) q) c z → enter (approx n (k c) σ) z ≐ enter (K c) z)
-            → enter (approx n (flatMap op k (of both)) σ) q ≐ enter (Op.flatMap op K (Op.of both)) q
-lanes-agree n op k σ K q a = flat-alike op (λ c → approx n (k c) σ) K (Op.of both) (Op.of both) ≐-refl a
-
--- One pair of lanes shared by a second.
-shared-agree : ∀ n {Δ} {X Y : Set} (k : Bool → Obs Timeline Δ X) (m : Bool → Obs Timeline (X ∷ Δ) Y) (σ : DenEnv Δ) (K : Bool → Den X) (M : Den X → Bool → Den Y) q →
-               let t  = Proper (enter (approx n (flatMap (mergeᶠ (just 1)) k (of both)) σ) (q ⊕ [ ix 1 ]))
+-- One pair of lanes shared by a second.  A tree comes with an equation here
+-- and below, so a goal is matched as a tree and never as what it means.
+shared-agree : ∀ n {Δ} {X Y : Set} (k : Bool → Obs Timeline Δ X) (m : Bool → Obs Timeline (X ∷ Δ) Y) {E₁ E₂} → E₁ ≡ flatMap (mergeᶠ (just 1)) k (of both) → E₂ ≡ flatMap (mergeᶠ nothing) m (of both) →
+               ∀ (σ : DenEnv Δ) (K : Bool → Den X) (M : Den X → Bool → Den Y) q →
+               let t  = Proper (enter (approx n E₁ σ) (q ⊕ [ ix 1 ]))
                    t′ = Proper (enter (Op.flatMap (mergeᶠ (just 1)) K (Op.of both)) (q ⊕ [ ix 1 ]))
                in (∀ c {z} → Subscribed (mergeᶠ (just 1)) (λ c → approx n (k c) σ) (enter (Op.of both) (q ⊕ [ ix 1 ])) c z → enter (approx n (k c) σ) z ≐ enter (K c) z)
                 → (t ≐ t′ → ∀ c {z} → Subscribed (mergeᶠ nothing) (λ c → approx n (m c) (hot t ∷ σ)) (enter (Op.of both) (q ⊕ [ ix 0 ])) c z
                      → enter (approx n (m c) (hot t ∷ σ)) z ≐ enter (M (hot t′) c) z)
-                → enter (approx n (connect (flatMap (mergeᶠ (just 1)) k (of both)) (flatMap (mergeᶠ nothing) m (of both))) σ) q
-                  ≐ enter (Op.connect (Op.flatMap (mergeᶠ (just 1)) K (Op.of both)) (λ h → Op.flatMap (mergeᶠ nothing) (M h) (Op.of both))) q
-shared-agree n k m σ K M q a b = connect-agree n (flatMap (mergeᶠ (just 1)) k (of both)) (flatMap (mergeᶠ nothing) m (of both)) σ
+                → enter (approx n (connect E₁ E₂) σ) q ≐ enter (Op.connect (Op.flatMap (mergeᶠ (just 1)) K (Op.of both)) (λ h → Op.flatMap (mergeᶠ nothing) (M h) (Op.of both))) q
+shared-agree n k m refl refl σ K M q a b = connect-agree n (flatMap (mergeᶠ (just 1)) k (of both)) (flatMap (mergeᶠ nothing) m (of both)) σ
   (Op.flatMap (mergeᶠ (just 1)) K (Op.of both)) (λ h → Op.flatMap (mergeᶠ nothing) (M h) (Op.of both)) q
-  (lanes-agree n (mergeᶠ (just 1)) k σ K (q ⊕ [ ix 1 ]) a)
-  λ e → lanes-agree n (mergeᶠ nothing) m (_ ∷ σ) (M _) (q ⊕ [ ix 0 ]) (b e)
+  (flat-alike (mergeᶠ (just 1)) (λ c → approx n (k c) σ) K (Op.of both) (Op.of both) ≐-refl a)
+  λ e → flat-alike (mergeᶠ nothing) (λ c → approx n (m c) (_ ∷ σ)) (M _) (Op.of both) (Op.of both) ≐-refl (b e)
 
 -- An elaborated flatMap's own operators against its meaning's, given its
--- outer's two lanes and its body's two.  Said of any trees and any lanes, so
--- a goal is never unfolded to meet it.
+-- outer's two lanes and its body's two.
 opaque
   unfolding sharedᴰ
 
-  flat-agree : ∀ n {Δ} {X Y : Set} (k : Bool → Obs Timeline (⊤ ∷ Δ) X) (m : Bool → Obs Timeline (X ∷ ⊤ ∷ Δ) Y) (ρ : DenEnv Δ)
-                 (K : Den ⊤ → Bool → Den X) (M : Den X → Bool → Den Y) (p : Pos) →
+  flat-agree : ∀ n {Δ} {X Y : Set} (k : Bool → Obs Timeline (⊤ ∷ Δ) X) (m : Bool → Obs Timeline (X ∷ ⊤ ∷ Δ) Y)
+                 {E₁ E₂ E} → E₁ ≡ flatMap (mergeᶠ (just 1)) k (of both) → E₂ ≡ flatMap (mergeᶠ nothing) m (of both) → E ≡ connect empty (connect E₁ E₂) →
+               ∀ (ρ : DenEnv Δ) (K : Den ⊤ → Bool → Den X) (M : Den X → Bool → Den Y) (p : Pos) →
                let h  = hot (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ])))
-                   t  = Proper (enter (approx n (flatMap (mergeᶠ (just 1)) k (of both)) (h ∷ ρ)) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
+                   t  = Proper (enter (approx n E₁ (h ∷ ρ)) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                    t′ = Proper (enter (Op.flatMap (mergeᶠ (just 1)) (K h) (Op.of both)) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]))
                in (∀ c {z} → Subscribed (mergeᶠ (just 1)) (λ c → approx n (k c) (h ∷ ρ)) (enter (Op.of both) ((p ⊕ [ ix 0 ]) ⊕ [ ix 1 ])) c z
                      → enter (approx n (k c) (h ∷ ρ)) z ≐ enter (K h c) z)
                 → (t ≐ t′ → ∀ c {z} → Subscribed (mergeᶠ nothing) (λ c → approx n (m c) (hot t ∷ h ∷ ρ)) (enter (Op.of both) ((p ⊕ [ ix 0 ]) ⊕ [ ix 0 ])) c z
                      → enter (approx n (m c) (hot t ∷ h ∷ ρ)) z ≐ enter (M (hot t′) c) z)
-                → enter (approx n (connect empty (connect (flatMap (mergeᶠ (just 1)) k (of both)) (flatMap (mergeᶠ nothing) m (of both)))) ρ) p
-                  ≐ enter (sharedᴰ K M) p
-  flat-agree n k m ρ K M p a b = connect-agree n empty (connect (flatMap (mergeᶠ (just 1)) k (of both)) (flatMap (mergeᶠ nothing) m (of both))) ρ Op.empty
+                → enter (approx n E ρ) p ≐ enter (sharedᴰ K M) p
+  flat-agree n k m {E₁} {E₂} e₁ e₂ refl ρ K M p a b = connect-agree n empty (connect E₁ E₂) ρ Op.empty
     (λ h → Op.connect (Op.flatMap (mergeᶠ (just 1)) (K h) (Op.of both)) (λ h → Op.flatMap (mergeᶠ nothing) (M h) (Op.of both))) p ≐-refl
-    λ _ → shared-agree n k m (hot (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ]))) ∷ ρ) (K (hot (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ]))))) M (p ⊕ [ ix 0 ]) a b
+    λ _ → shared-agree n k m {E₁} {E₂} e₁ e₂ (hot (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ]))) ∷ ρ) (K (hot (Proper (enter (Op.empty {A = ⊤}) (p ⊕ [ ix 1 ]))))) M (p ⊕ [ ix 0 ]) a b
 
--- An elaborated batch's, given its run's.  Named before it is matched, so
--- the goal is met as a tree and never as what the tree means.
-batch-met : ∀ n {B Γ Δ A} b (s : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (d : Den (IE A)) p → GoodEnv ρ → Ok (Hots ρ) p
-          → (∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (approx n (elab r (timed s)) ρ) (p ⊕ [ ix 1 ])))
-          → enter (approx n (elab r (timed s)) ρ) (p ⊕ [ ix 1 ]) ≐ enter d (p ⊕ [ ix 1 ])
-          → enter (approx n (elab r (timed (batch-simultaneous {allowed = b} s))) ρ) p ≐ enter (batchᴰ d) p
-batch-met n b s r ρ d p g ok begun a =
-  let met = batch-agree n (elab r (timed s)) {elab r (timed (batch-simultaneous {allowed = b} s))} refl ρ d p g ok begun a in met
-
+-- By the program: each former's tree and meaning come with equations, so a
+-- batch's are met as they are spelled and never unfolded.
 agree : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
       → (∀ {X} (j : X ∈ L.map IE Γ) q → enter (lookup ρ (r j)) q ≐ enter (lookup ρ′ j) q)
       → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C → Past C p
       → enter (approx n (elab r (timed o)) ρ) p ≐ enter (means n o ρ′) p
-agree n (cold (fixedˢ m)) r ρ ρ′ g e ok k h = ≐-refl
-agree n empty             r ρ ρ′ g e ok k h = ≐-refl
-agree n (of xs)           r ρ ρ′ g e ok k h = ≐-refl
-agree n (map f s)         r ρ ρ′ g e {C} ok k h = map-alike (mapIE f) (approx n (elab r (timed s)) ρ) (means n s ρ′) (agree n s r ρ ρ′ g e {C} ok k h)
-agree n (scan f z s)      r ρ ρ′ g e {C} ok k h = map-alike proj₂ (Op.scan (scanIE f) (z , _) (approx n (elab r (timed s)) ρ)) (Op.scan (scanIE f) (z , _) (means n s ρ′))
+
+program : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
+        → (∀ {X} (j : X ∈ L.map IE Γ) q → enter (lookup ρ (r j)) q ≐ enter (lookup ρ′ j) q)
+        → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C → Past C p
+        → ∀ {E D} → E ≡ elab r (timed o) → D ≡ means n o ρ′ → enter (approx n E ρ) p ≐ enter D p
+
+agree n o r ρ ρ′ g e {C} ok k h = program n o r ρ ρ′ g e {C} ok k h refl refl
+
+program n (cold (fixedˢ m)) r ρ ρ′ g e ok k h refl refl = ≐-refl
+program n empty             r ρ ρ′ g e ok k h refl refl = ≐-refl
+program n (of xs)           r ρ ρ′ g e ok k h refl refl = ≐-refl
+program n (map f s)         r ρ ρ′ g e {C} ok k h refl refl = map-alike (mapIE f) (approx n (elab r (timed s)) ρ) (means n s ρ′) (agree n s r ρ ρ′ g e {C} ok k h)
+program n (scan f z s)      r ρ ρ′ g e {C} ok k h refl refl = map-alike proj₂ (Op.scan (scanIE f) (z , _) (approx n (elab r (timed s)) ρ)) (Op.scan (scanIE f) (z , _) (means n s ρ′))
   (scan-alike (scanIE f) (z , _) (approx n (elab r (timed s)) ρ) (means n s ρ′) (agree n s r ρ ρ′ g e {C} ok k h))
-agree n (takeWhile i t s) r ρ ρ′ g e {C} ok k h = take-alike i (passes t) (approx n (elab r (timed s)) ρ) (means n s ρ′) (agree n s r ρ ρ′ g e {C} ok k h)
-agree n (flatMap op f s) r ρ ρ′ g e {C} {p} ok k h =
-  flat-agree n (λ c → srcLane r (timed s) c) (λ c → outLane r op (λ a → timed (f a)) c) ρ (λ h → pairᴰ (eachᴰ (λ _ → []) h) (means n s ρ′)) (λ h → pairᴰ (eachᴰ beginsOf h) (Op.flatMap op (λ a → means n (f a) ρ′) (eachᴰ valuesOf h))) p
+program n (takeWhile i t s) r ρ ρ′ g e {C} ok k h refl refl = take-alike i (passes t) (approx n (elab r (timed s)) ρ) (means n s ρ′) (agree n s r ρ ρ′ g e {C} ok k h)
+program n (flatMap op f s) r ρ ρ′ g e {C} {p} ok k h refl refl =
+  flat-agree n (λ c → srcLane r (timed s) c) (λ c → outLane r op (λ a → timed (f a)) c) refl refl refl ρ (λ h → pairᴰ (eachᴰ (λ _ → []) h) (means n s ρ′)) (λ h → pairᴰ (eachᴰ beginsOf h) (Op.flatMap op (λ a → means n (f a) ρ′) (eachᴰ valuesOf h))) p
     (λ c {z} sb → let (okz , past) = subscribed (mergeᶠ (just 1)) {f = src n} {s = Op.of both} (of-inv both) src-inv (ok-step SH.p₁ ok₁) c sb in
       lane c okz (past-on {C} {p} {z} (≺-trans {p} {SH.p₁ ⊕ [ ix 1 ]} {z} (≺-trans {p} {SH.p₁} {SH.p₁ ⊕ [ ix 1 ]} (≺-ext p []) (≺-ext SH.p₁ [])) past) h))
     λ a c {z} sb → let (okz , past) = subscribed (mergeᶠ nothing) {f = out n} {s = Op.of both} (of-inv both) out-inv ok₂ c sb in
@@ -217,7 +212,7 @@ agree n (flatMap op f s) r ρ ρ′ g e {C} {p} ok k h =
       (flat-alike (mergeᶠ nothing) (λ x → Op.of (valuesOf x)) (λ x → Op.of (valuesOf x)) (hot t₂) (hot t₂′) (hot-alike a z) λ _ _ → ≐-refl)
       λ x {y} sb → let (oky , zy) = subscribed op {f = inner} {s = eachᴰ valuesOf (hot t₂)} values-inv (λ x → inv-approx n (elab r₂ (timed (f x))) (hot t₂ ∷ hot t ∷ ρ) g₂) okz x sb in
         agree n (f x) r₂ (hot t₂ ∷ hot t ∷ ρ) ρ′ g₂ e {C} oky (told-by (k .runs)) (past-on {C} {p} {y} (≺-trans {p} {z} {y} pz zy) h)
-agree n (connect s b)     r ρ ρ′ g e {C} {p} ok k h =
+program n (connect s b)     r ρ ρ′ g e {C} {p} ok k h refl refl =
   connect-agree n (elab r (timed s)) (elab (ext r) (timed b)) ρ (means n s ρ′) (λ h → means n b (h ∷ ρ′)) p (agree n s r ρ ρ′ g e {C} (ok-step p ok) k (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h)) λ a →
     agree n b (ext r) (hot _ ∷ ρ) (hot _ ∷ ρ′) (good-cons (Src.law src) g) (λ { (here refl) q → hot-alike a q ; (there j) q → e j q }) {Or C p} (ok₀ {s = S} {F} Is IF p ok)
       (told-by λ { (here refl) → _ , refl , Src.says src ; (there j) → told-more inj₁ k .runs j }) (past-or {C} {p} {p ⊕ [ ix 0 ]} (≺-ext p []) h)
@@ -236,16 +231,15 @@ agree n (connect s b)     r ρ ρ′ g e {C} {p} ok k h =
 
     src : Src (Hots ρ) S (p ⊕ [ ix 1 ]) (Or C p) IsBegin (Proper (enter S (p ⊕ [ ix 1 ])))
     src = src-at {s = S} {F} Is IF ok (elab-at n s r ρ g (ok-step p ok) k)
-agree n (connected i)     r ρ ρ′ g e {p = p} ok k h =
+program n (connected i)     r ρ ρ′ g e {p = p} ok k h refl refl =
   merge-agree n (of (begin ∷ [])) (connected (r (∈-map⁺ IE i))) ρ (Op.of (begin ∷ [])) (lookup ρ′ (∈-map⁺ IE i)) p (λ _ → ≐-refl) (e (∈-map⁺ IE i))
-agree zero    (defer l)   r ρ ρ′ g e ok k h = ≐-refl
-agree (suc n) (defer l)   r ρ ρ′ g e {C} {p} ok k h = defer-alike (approx n (elab r (timed (LaterOf.force l))) ρ) (means n (LaterOf.force l) ρ′)
+program zero    (defer l)   r ρ ρ′ g e ok k h refl refl = ≐-refl
+program (suc n) (defer l)   r ρ ρ′ g e {C} {p} ok k h refl refl = defer-alike (approx n (elab r (timed (LaterOf.force l))) ρ) (means n (LaterOf.force l) ρ′)
   (agree n (LaterOf.force l) r ρ ρ′ g e {C} (ok-step p ok) k (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h))
-agree n (batch-simultaneous {allowed = b} s) r ρ ρ′ g e {C} {p} ok k h =
-  let met = batch-met n b s r ρ (means n s ρ′) p g ok
-            (λ {u} lt → widen (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h {u} lt) (elab-at n s r ρ g (ok-step p ok) k .reads lt))
-            (agree n s r ρ ρ′ g e {C} (ok-step p ok) k (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h))
-  in met
+program n (batch-simultaneous s) r ρ ρ′ g e {C} {p} ok k h eE eD =
+  batch-agree n (elab r (timed s)) eE ρ (means n s ρ′) eD p g ok
+    (λ {u} lt → widen (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h {u} lt) (elab-at n s r ρ g (ok-step p ok) k .reads lt))
+    (agree n s r ρ ρ′ g e {C} (ok-step p ok) k (past-on {C} {p} {p ⊕ [ ix 1 ]} (≺-ext p []) h))
 
 -- THE ELABORATION RUNS WHAT THE PROGRAM MEANS: in the limit, at every
 -- index.

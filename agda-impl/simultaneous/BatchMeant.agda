@@ -125,10 +125,11 @@ module _ {A : Set} where
         (batchT-alike a (batcher-alike d d′ p a)) Q)
       where module R = Rows d p Id ok begun sh
 
-  -- So an elaborated batch runs what a batch means.  The tree comes with an
-  -- equation, so a goal is matched as a tree and never as what it means.
-  batch-agree : ∀ n {Δ} (s : Obs Timeline Δ (IE A)) {E} → E ≡ batchˢ s → ∀ (ρ : DenEnv Δ) (d′ : Den (IE A)) p → GoodEnv ρ → Ok (Hots ρ) p
+  -- So an elaborated batch runs what a batch means.  Tree and
+  -- meaning come with equations, so a goal is matched as they are spelled
+  -- and never unfolded.
+  batch-agree : ∀ n {Δ} (s : Obs Timeline Δ (IE A)) {E} → E ≡ batchˢ s → ∀ (ρ : DenEnv Δ) (d′ : Den (IE A)) {D} → D ≡ batchᴰ d′ → ∀ p → GoodEnv ρ → Ok (Hots ρ) p
               → (∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter (approx n s ρ) (p ⊕ [ ix 1 ])))
-              → enter (approx n s ρ) (p ⊕ [ ix 1 ]) ≐ enter d′ (p ⊕ [ ix 1 ]) → enter (approx n E ρ) p ≐ enter (batchᴰ d′) p
-  batch-agree n s refl ρ d′ p g ok begun a = ≐-trans (batcher-runs n s ρ p)
+              → enter (approx n s ρ) (p ⊕ [ ix 1 ]) ≐ enter d′ (p ⊕ [ ix 1 ]) → enter (approx n E ρ) p ≐ enter D p
+  batch-agree n s refl ρ d′ refl p g ok begun a = ≐-trans (batcher-runs n s ρ p)
     (batch-meant (approx n s ρ) d′ p (inv-approx n s ρ g) ok begun (k-shows λ m → sk-approx m n s ρ g (p ⊕ [ ix 1 ]) (ok-step p ok)) a)

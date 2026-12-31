@@ -16,7 +16,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (zero; suc; s≤s; z≤n)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
@@ -25,7 +25,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import denotation.Position using (Pos; instant; ix; last; sub; shut; shutAt; _⊕_; _≟ⁱ_)
 open import denotation.Events using (Timeline; ending; ix-<; <ᵖ-part; <ᵖ-between)
-open import denotation.EmissionSet using (Den; out; end; Few; enter; _≺_; _≼_; Superseded; module Scan; module Values;
+open import denotation.EmissionSet using (Den; Ev; out; end; Few; enter; _≺_; _≼_; Superseded; module Scan; module Values;
   module TakeWhile)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd)
@@ -104,15 +104,24 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
       later : ∀ {c} → X c end → oq q ≺ c
       later y = oq-row {q} (val-end x y) (ne y)
 
+      told-in : ∀ {k} → k ≺ shutAt (U q) → tq k ≺ oq q
+      told-in {k} l = ≺-trans {tq k} {shutAt (U q)} {oq q} (ahead {k} {U q} [] own-sub l) (shut-oq q)
+
+      val-in : ∀ {k} → k ≺ shutAt (U q) → (tq k ⊕ [ ix 0 ]) ≺ oq q
+      val-in {k} l = ≺-trans {tq k ⊕ [ ix 0 ]} {shutAt (U q)} {oq q}
+        (subst (_≺ shutAt (U q)) (sym (⊕-assoc k [ sub g ] [ ix 0 ])) (ahead {k} {U q} [ ix 0 ] own-sub l)) (shut-oq q)
+
       near : ∀ {k e} → X k e → Few X k → k ≺ oq q → k ∈ ks
-      near {k} y F lt with ≼-or-≻ (shutAt (U q)) k
-      ... | inj₁ le = here (first-child {shutAt (U q)} {k} le lt)
-      ... | inj₂ ks< with own-row y F (λ {c} z → ≺-trans {k} {oq q} {c} lt (later z))
-      ...   | _ , _ , z , as-told = there (∈-++⁺ˡ (subst (_∈ L.map up rs) (up-⊕ k (sub g))
-                                      (∈-map⁺ up (h (proj₁ z) (≺-trans {tq k} {shutAt (U q)} {oq q} (ahead {k} {U q} [] own-sub ks<) (shut-oq q)) tt))))
-      ...   | _ , _ , z , as-val  = there (∈-++⁺ʳ (L.map up rs) (subst (_∈ L.map (λ z → up (up z)) rs) (trans (cong up (up-⊕ (tq k) (ix 0))) (up-⊕ k (sub g)))
-                                      (∈-map⁺ (λ z → up (up z)) (h (proj₁ z) (≺-trans {tq k ⊕ [ ix 0 ]} {shutAt (U q)} {oq q}
-                                        (subst (_≺ shutAt (U q)) (sym (⊕-assoc k [ sub g ] [ ix 0 ])) (ahead {k} {U q} [ ix 0 ] own-sub ks<)) (shut-oq q)) tt))))
+      near {k} y F lt = side (≼-or-≻ (shutAt (U q)) k)
+        where
+          listed : (Σ Pos λ y → Σ (Ev (Read A)) λ e → R y e × ReadAt k y) → k ≺ shutAt (U q) → k ∈ ks
+          listed (_ , _ , z , as-told) l = there (∈-++⁺ˡ (subst (_∈ L.map up rs) (up-⊕ k (sub g)) (∈-map⁺ up (h (proj₁ z) (told-in {k} l) tt))))
+          listed (_ , _ , z , as-val)  l = there (∈-++⁺ʳ (L.map up rs) (subst (_∈ L.map (λ z → up (up z)) rs) (trans (cong up (up-⊕ (tq k) (ix 0))) (up-⊕ k (sub g)))
+            (∈-map⁺ (λ z → up (up z)) (h (proj₁ z) (val-in {k} l) tt))))
+
+          side : shutAt (U q) ≼ k ⊎ k ≺ shutAt (U q) → k ∈ ks
+          side (inj₁ le) = here (first-child {shutAt (U q)} {k} le lt)
+          side (inj₂ l)  = listed (own-row y F (λ {c} z → ≺-trans {k} {oq q} {c} lt (later z))) l
 
   ----------------------------------------------------------------------
   -- The fold, met by the meaning
@@ -150,8 +159,7 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
     past-done : ∀ {c k r} {B : Set} → X c end → RRow k (out r) → R k (out r) → (dq c ⊕ [ ix 0 ]) ≺ k → B
     past-done {c} z (r-emit {q} y)   _ lt = ⊥-elim (≺-absurd {dq c ⊕ [ ix 0 ]} {rq q} lt (to-done y z))
     past-done {c} z (r-over {q} _ _) r lt = ⊥-elim (read-live r z (≺-trans {dq c} {dq c ⊕ [ ix 0 ]} {oq q} (≺-ext (dq c) []) lt))
-    past-done {c} z (r-done y)       _ lt with one-end z y
-    ... | refl = ⊥-elim (≺-irrefl {dq c ⊕ [ ix 0 ]} lt)
+    past-done {c} z (r-done {c′} y)  _ lt = ⊥-elim (≺-irrefl {dq c ⊕ [ ix 0 ]} (subst (λ c′ → (dq c ⊕ [ ix 0 ]) ≺ (dq c′ ⊕ [ ix 0 ])) (sym (one-end z y)) lt))
 
   folds : ∀ {k st} → Acc k st → Folds k st
   step  : ∀ {k st k′ r} → Folds k st → RRow k′ (out r) → R k′ (out r) → k ≺ k′ → After₁ k k′ → Folds k′ (bstep st r)
@@ -176,9 +184,11 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
       told ne = nx (over-read x (proj₁ hears) (few-down {v = oq q} {q′} (≺→≼ {oq q} {q′} (oq-row {q} {q′} qq ne)) (few-row y)) (proj₂ hears)) (rq-oq q) (oq-rq {q} {q′} qq ne)
         where
           between : ∀ {k} → q ≺ k → ¬ k ≺ q′ → instant k ≢ instant q
-          between {k} l le e with ≼-split {q′} {k} le
-          ... | inj₂ refl = ne e
-          ... | inj₁ l′   = ne (btw q q′ k qq l′ (sym e))
+          between {k} l le e = at (≼-split {q′} {k} le)
+            where
+              at : q′ ≺ k ⊎ q′ ≡ k → ⊥
+              at (inj₂ refl) = ne e
+              at (inj₁ l′)   = ne (btw q q′ k qq l′ (sym e))
           hears = uncut x (λ {k} z l → between {k} l (nq z l)) λ {c} z → between {c} (val-end x z) λ l → ≺-absurd {c} {q′} l (val-end y z)
 
       go : Dec (instant q′ ≡ instant q) → Folds (rq q′) (bstep (vs , begin ∷ []) (emit e))
@@ -218,17 +228,21 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
       nq : Next q q′
       nq {k} z l = rq-≼-back y z (nx (emit-read z) (oq-rq {q} {k} l (la z l)))
   -- An end, right after one: none.
-  step (at-over {q} h la go F) (r-over {s} y nc) _ lt nx with ≼-split {q} {s} (asked-since (proj₂ (val h)) y nc (≺-trans {rq q} {oq q} {oq s} (rq-oq q) lt))
-  ... | inj₂ refl = ⊥-elim (≺-irrefl {oq q} lt)
-  ... | inj₁ l    = ⊥-elim (nx (emit-read y) (oq-rq {q} {s} l (la y l)) (rq-oq s))
+  step (at-over {q} h la go F) (r-over {s} y nc) _ lt nx = ⊥-elim (at (≼-split {q} {s} (asked-since (proj₂ (val h)) y nc (≺-trans {rq q} {oq q} {oq s} (rq-oq q) lt))))
+    where
+      at : q ≺ s ⊎ q ≡ s → ⊥
+      at (inj₂ refl) = ≺-irrefl {oq q} lt
+      at (inj₁ l)    = nx (emit-read y) (oq-rq {q} {s} l (la y l)) (rq-oq s)
   step (at-over {q} h la go F) (r-done {c} y) _ lt nx = at-bare y bare
     where
       x = proj₂ (val h)
       bare : ∀ {k e} → X k (out e) → instant c ≢ instant k
-      bare {k} z e with cmp q k
-      ... | inj₁ l           = nx (emit-read z) (oq-rq {q} {k} l (la z l)) (to-done z y)
-      ... | inj₂ (inj₁ refl) = go y e
-      ... | inj₂ (inj₂ l)    = go y (trans e (sym (btw k q c l (val-end x y) (sym e))))
+      bare {k} z e = at (cmp q k)
+        where
+          at : q ≺ k ⊎ q ≡ k ⊎ k ≺ q → ⊥
+          at (inj₁ l)           = nx (emit-read z) (oq-rq {q} {k} l (la z l)) (to-done z y)
+          at (inj₂ (inj₁ refl)) = go y e
+          at (inj₂ (inj₂ l))    = go y (trans e (sym (btw k q c l (val-end x y) (sym e))))
   -- Nothing, after the run's end.
   step (at-done _ _ z _) y r lt _ = past-done z y r lt
   step (at-bare z _)     y r lt _ = past-done z y r lt
@@ -258,18 +272,22 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
 
       least : ∀ {k b} → RRow k (out b) → rq q ≺ k → rq q′ ≼ k
       least (r-emit y) l = rq-≼ x′ y (nq y (rq-back x y l))
-      least (r-over {s} y nc) l h with ≼-split {q} {s} (asked-since x y nc l)
-      ... | inj₁ qs   = rq-≼ x′ y (nq y qs) (≺-trans {rq s} {oq s} {rq q′} (rq-oq s) h)
-      ... | inj₂ refl = over-last y nc x′ same qq
+      least (r-over {s} y nc) l h = at (≼-split {q} {s} (asked-since x y nc l))
+        where
+          at : q ≺ s ⊎ q ≡ s → ⊥
+          at (inj₁ qs)   = rq-≼ x′ y (nq y qs) (≺-trans {rq s} {oq s} {rq q′} (rq-oq s) h)
+          at (inj₂ refl) = over-last y nc x′ same qq
       least (r-done {c} y) _ h = ≺-absurd {rq q′} {dq c ⊕ [ ix 0 ]} (to-done x′ y) h
   held-acc (fresh {q} {vs} {q′} {e} h x′ qq nq ne) = acc-as (sym (adds [] _ e)) (acc (over-acc h la go F) (emit-read x′) (oq-rq {q} {q′} qq ne) λ r → least (r-row r tt))
     where
       x = proj₂ (val h)
 
       apart-from : ∀ {k} → q′ ≼ k → instant k ≢ instant q
-      apart-from {k} le e with ≼-split {q′} {k} le
-      ... | inj₂ refl = ne e
-      ... | inj₁ l    = ne (btw q q′ k qq l (sym e))
+      apart-from {k} le e = at (≼-split {q′} {k} le)
+        where
+          at : q′ ≺ k ⊎ q′ ≡ k → ⊥
+          at (inj₂ refl) = ne e
+          at (inj₁ l)    = ne (btw q q′ k qq l (sym e))
 
       la : Last X q
       la {k} y l = apart-from {k} (nq y l)
@@ -282,9 +300,11 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
 
       least : ∀ {k b} → RRow k (out b) → oq q ≺ k → rq q′ ≼ k
       least (r-emit {s} y) l = rq-≼ x′ y (nq y (rq-back x y (≺-trans {rq q} {oq q} {rq s} (rq-oq q) l)))
-      least (r-over {s} y nc) l h with ≼-split {q} {s} (asked-since x y nc (≺-trans {rq q} {oq q} {oq s} (rq-oq q) l))
-      ... | inj₁ qs   = rq-≼ x′ y (nq y qs) (≺-trans {rq s} {oq s} {rq q′} (rq-oq s) h)
-      ... | inj₂ refl = ≺-irrefl {oq q} l
+      least (r-over {s} y nc) l h = at (≼-split {q} {s} (asked-since x y nc (≺-trans {rq q} {oq q} {oq s} (rq-oq q) l)))
+        where
+          at : q ≺ s ⊎ q ≡ s → ⊥
+          at (inj₁ qs)   = rq-≼ x′ y (nq y qs) (≺-trans {rq s} {oq s} {rq q′} (rq-oq s) h)
+          at (inj₂ refl) = ≺-irrefl {oq q} l
       least (r-done {c} y) _ h = ≺-absurd {rq q′} {dq c ⊕ [ ix 0 ]} (to-done x′ y) h
 
   over-acc {q} h la go F = acc (held-acc h) (over-read x (proj₁ hears) F (proj₂ hears)) (rq-oq q) λ r → least (r-row r tt)
@@ -295,9 +315,11 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
       least : ∀ {k b} → RRow k (out b) → rq q ≺ k → oq q ≼ k
       least (r-emit {s} y) l lt = ≺-absurd {oq q} {rq s} (oq-rq {q} {s} qs (la y qs)) lt
         where qs = rq-back x y l
-      least (r-over {s} y nc) l lt with ≼-split {q} {s} (asked-since x y nc l)
-      ... | inj₁ qs   = ≺-absurd {oq q} {oq s} (≺-trans {oq q} {rq s} {oq s} (oq-rq {q} {s} qs (la y qs)) (rq-oq s)) lt
-      ... | inj₂ refl = ≺-irrefl {oq q} lt
+      least (r-over {s} y nc) l lt = at (≼-split {q} {s} (asked-since x y nc l))
+        where
+          at : q ≺ s ⊎ q ≡ s → ⊥
+          at (inj₁ qs)   = ≺-absurd {oq q} {oq s} (≺-trans {oq q} {rq s} {oq s} (oq-rq {q} {s} qs (la y qs)) (rq-oq s)) lt
+          at (inj₂ refl) = ≺-irrefl {oq q} lt
       least (r-done {c} y) _ lt = ≺-absurd {oq q} {dq c ⊕ [ ix 0 ]}
         (≺-trans {oq q} {c} {dq c ⊕ [ ix 0 ]} (oq-row {q} {c} (val-end x y) (go y)) (≺-trans {c} {dq c} {dq c ⊕ [ ix 0 ]} (c-dq c) (≺-ext (dq c) []))) lt
 
@@ -313,8 +335,10 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
 
       least : ∀ {k b} → R k (out b) → RRow k (out b) → rq q ≺ k → (dq c ⊕ [ ix 0 ]) ≼ k
       least _ (r-emit y) l _ = none y (rq-back x y l)
-      least r (r-over {s} y nc) l _ with ≼-split {q} {s} (asked-since x y nc l)
-      ... | inj₁ qs   = none y qs
-      ... | inj₂ refl = read-live r z (end-in-time y nc z same)
+      least r (r-over {s} y nc) l _ = at r (≼-split {q} {s} (asked-since x y nc l))
+        where
+          at : R (oq s) (out over) → q ≺ s ⊎ q ≡ s → ⊥
+          at _ (inj₁ qs)   = none y qs
+          at r (inj₂ refl) = read-live r z (end-in-time y nc z same)
       least _ (r-done y) _ with one-end z y
       ... | refl = ≼-refl {dq c ⊕ [ ix 0 ]}
