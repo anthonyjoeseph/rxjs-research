@@ -3,7 +3,7 @@
 -- VALUES CHOSEN FROM A PROGRAM'S: a set of rows whose values are each a
 -- value the program shows, at the same tick and in the same order, shows
 -- in every run a sublist of what some run of the program shows.
-module composite.proof.throttle.Selected where
+module library.Selected where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])

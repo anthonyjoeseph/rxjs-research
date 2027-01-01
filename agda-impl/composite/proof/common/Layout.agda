@@ -43,12 +43,7 @@ open import library.Stamps using (Met)
 open import library.Programs using (events; Unbatched; plain)
 open import composite.implementation.Operators using (spread)
 open import library.Runs using (heard; _⊑_; _≈_)
-
-------------------------------------------------------------------------
--- Layouts
-
-Rows : Set → Set
-Rows A = List (Pos × Ev A)
+open import library.LayoutRows using (Rows)
 
 -- A run of the source laid out is a run of the program, and every run of
 -- the program begins one.

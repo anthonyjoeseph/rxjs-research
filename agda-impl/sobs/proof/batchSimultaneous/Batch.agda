@@ -22,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
 open import denotation.Position using (Pos; instant; ix; last; _⊕_)
 open import denotation.EmissionSet using (EmissionSet; out; end; Silent; Few; _≺_; _≼_; module Values)
 open import sobs.implementation.InstEmit using (InstEmit; begin; value; valuesOf)
-open import sobs.proof.batchSimultaneous.Place using (module Place)
+open import library.Place using (module Place)
 
 module _ {A : Set} (X : EmissionSet (InstEmit A)) where
   open Values X using (Next)

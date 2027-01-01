@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds using (Ok; InvD; GoodEnv; Hots; Shows; ok-ste
 open import sobs.proof.batchSimultaneous.Answered using (elab-at; Told; told-by; block-at; module Share) renaming (more to told-more)
 open import sobs.proof.batchSimultaneous.Batch using (Held; first; more; fresh; BatchT; marks; leaves; closes; ends; quiet)
 open import sobs.proof.batchSimultaneous.Batched using (toldᴰ; readsᴰ; foldᴰ; batcherᴰ; module Rows)
-open import sobs.proof.batchSimultaneous.Begun using (Ans)
+open import library.Begun using (Ans)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
 open import sobs.proof.batchSimultaneous.Heeded using (fH)
 open import sobs.proof.Meaning using (batchᴰ)

@@ -12,7 +12,7 @@
 --
 -- The boundaries are the program's tree's, and nothing is asked of the
 -- program but that it is closed.
-module sobs.proof.assembly.Settled where
+module library.Settled where
 
 open import Data.Empty using (⊥)
 open import Data.List using (List; [])
@@ -46,7 +46,7 @@ open import library.CutLimit using (cut-exact; cuts-reach)
 open import library.Horizon using (Tag; module Cuts)
 open import library.HorizonTree using (Cut; bd)
 open import library.Listing using (Listing; listed-ag; listed-exact; listC; listC-ok)
-open import sobs.proof.assembly.RootDeep using (few-clear)
+open import library.FewClear using (few-clear)
 open import library.TableKit using (keys; in-keys; Rows; ag-≃)
 open import library.TableDen using (Admits; none; dbd)
 open import library.TreeBounded using (tree-bounded)

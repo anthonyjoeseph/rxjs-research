@@ -4,7 +4,7 @@
 -- row of its source each belongs to.  Every place is under that row, in
 -- its instant, but one: `oq`, where the end of the row's instant is told,
 -- past everything of the instant that asked no later.
-module sobs.proof.batchSimultaneous.Place where
+module library.Place where
 
 open import Data.List using ([_])
 

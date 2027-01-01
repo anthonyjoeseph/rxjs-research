@@ -11,8 +11,7 @@ module sobs.proof.defer.TableDefer where
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; _∷_; [_])
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -26,65 +25,17 @@ open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; _≺_; _
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd; ≺→≼; ≺-≼-≺; ≼-trans; ≺-ext; ticks)
 open import denotation.Laws.Worlds using (⊕-assoc)
 import quickcheck.Tabled as Tb
-open import quickcheck.Tabled using (rows; short; bind; _⊣_)
 open import sobs.implementation.InstEmit using (valuesOf; IE)
 open import library.Readings using (instantOf; inst-⊕)
 open import library.Attribution using (One; Shown; Live)
 open import sobs.proof.common.TableCorr using (Muted; Corr)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Side; Rel; module Rel; Stable; PinPull; rel-pull; rel-put-pull; Same; same; φ≡; nl→; lt→; put→)
-open import library.TableKit using (TR; Got)
+open import library.TableKit using (TR)
 open import sobs.proof.common.Matched using (M; m-ss)
 open import library.Horizon using (Tag; module Cuts)
 open import library.HorizonCorr using (module Inter; Own; OwnPut; pw-sub)
-
-------------------------------------------------------------------------
--- A table with a skip at `q` before its rows
-
-Guarded : ∀ {X : Set} → Pos → Maybe (Tb.Listed X) → Maybe (Tb.Listed X)
-Guarded q m = bind m λ b → just (((q , skip) ∷ rows b) ⊣ short b)
-
-tr-g→ : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) {k e} → TR (Guarded q m) k e → (k ≡ q × e ≡ skip) ⊎ TR m k e
-tr-g→ q nothing (_ , () , _)
-tr-g→ q (just L) (_ , refl , here refl) = inj₁ (refl , refl)
-tr-g→ q (just L) (_ , refl , there r)   = inj₂ (L , refl , r)
-
-tr-g← : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) {k e} → TR m k e → TR (Guarded q m) k e
-tr-g← q _ (L , refl , r) = _ , refl , there r
-
-tr-g0 : ∀ {X : Set} q (m : Maybe (Tb.Listed X)) → Got m → TR (Guarded q m) q skip
-tr-g0 q _ (L , refl) = _ , refl , here refl
-
--- Every row of `m` past `q`.
-Past : ∀ {X : Set} → Pos → Maybe (Tb.Listed X) → Set
-Past {X} q m = ∀ {y} {e : Ev X} → TR m y e → q ≺ y
-
-module _ {X : Set} (q : Pos) where
-  -- A guarded row past the guard is the child's.
-  strip : ∀ (n : Maybe (Tb.Listed X)) {y e} → q ≺ y → TR (Guarded q n) y e → TR n y e
-  strip n lt x with tr-g→ q n x
-  ... | inj₁ (refl , _) = ⊥-elim (≺-irrefl {q} lt)
-  ... | inj₂ x₀         = x₀
-
-------------------------------------------------------------------------
--- The record, guarded
-
--- A guard's map over its child's: the guard on its image, any other row
--- along the child's.
-guardφ : Pos → Pos → (Pos → Pos) → Pos → Pos
-guardφ g g* ψ k with k ≟ᵖ g
-... | yes _ = g*
-... | no _  = ψ k
-
--- Children mapping alike, guarded alike.
-guardφ-cong : ∀ g g* {ψ ψ′ : Pos → Pos} → (∀ k → ψ k ≡ ψ′ k) → ∀ k → guardφ g g* ψ k ≡ guardφ g g* ψ′ k
-guardφ-cong g g* e k with k ≟ᵖ g
-... | yes _ = refl
-... | no _  = e k
-
--- A pair cut alike by a row and its image.
-CutAlike : Pos → Pos → Pos → Pos → Set
-CutAlike k k* z z* = (k ≺ z → k* ≺ z*) × (k* ≺ z* → k ≺ z)
+open import library.Guarded using (Guarded; tr-g→; tr-g←; tr-g0; Past; guardφ; guardφ-cong; CutAlike; Deferred)
 
 -- WHAT A CHILD OWES ITS GUARD: each corresponding pair of its boundaries
 -- cuts the guards alike.  An
@@ -376,10 +327,6 @@ module DeferTab {A : Set} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : �
       after-φ′ {N} {k} x un nl with tr-g→ g (P N) x
       ... | inj₁ (refl , _) = subst (p* ≼_) (sym (φ-g {N})) (≺→≼ {p*} {g*} (≺-ext p* []))
       ... | inj₂ x₀ = subst (p* ≼_) (sym (φ-c {N} {k} (ab N x₀))) (≼-trans {p*} {o*} {R.φ N k} p*≼o* (R.after-φ x₀ un (nl-c x₀ nl)))
-
--- A defer's cuts: its marker, then its child's rows.
-Deferred : ∀ {X : Set} → Pos → (ℕ → Maybe (Tb.Listed X)) → ℕ → Maybe (Tb.Listed X)
-Deferred p P N = bind (P N) λ b → just (((p ⊕ [ ix 0 ] , skip) ∷ rows b) ⊣ short b)
 
 defer-tab : ∀ {A} p p* {P Q H H* Sp} (R : Rel {A} Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) → Guard p p* R
           → Side (Deferred p P) H p → Side (Deferred p* Q) H* p* → Rel Sp (Deferred p P) (Deferred p* Q) H H* p p*

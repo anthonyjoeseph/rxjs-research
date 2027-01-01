@@ -5,7 +5,7 @@
 -- among them is met first, or none is.  Which of those rows is visible is
 -- not decidable, so the run is not constructed; a conclusion that is
 -- decidable, as everything read off a run's count is, may still use it.
-module sobs.proof.assembly.Reach where
+module library.Reach where
 
 open import Data.List using ([]; _∷_; _++_; [_])
 open import Data.Maybe using (nothing)

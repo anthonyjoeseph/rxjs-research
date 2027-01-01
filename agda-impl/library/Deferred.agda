@@ -2,7 +2,7 @@
 
 -- A DEFER UNFOLDED.  The program under a `defer` shows its rows one step
 -- further down, and the guard shows nothing: the two run as one.
-module composite.proof.common.Deferred where
+module library.Deferred where
 
 open import Data.List using ([]; [_]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
@@ -20,7 +20,7 @@ open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (ok-step)
 open import denotation.Read using (Visible)
 open import library.Programs using (events; Unbatched; Fixed; plain; timedˡ)
-open import composite.proof.flatMap.Flatten using (live-at)
+open import library.SyncRows using (live-at)
 open import library.Reading using (at-root; module Elsewhere; module Total; carries)
 open import library.Runs using (_≈_; Live)
 open import library.Shifted using (Moved; delayed; under)

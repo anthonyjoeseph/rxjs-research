@@ -44,7 +44,7 @@ open import library.Stamps using (Rank; Before; Exits)
 open import sobs.implementation.Operators using (core; module Operators)
 open import library.Spread using (under-≺; few-of; few-down; module Sp)
 open import library.Readings using (inst-⊕)
-open import sobs.proof.batchSimultaneous.Begun using (Ans)
+open import library.Begun using (Ans)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
 
 open Operators {C = Timeline} ending using (Read; emit; over; done)

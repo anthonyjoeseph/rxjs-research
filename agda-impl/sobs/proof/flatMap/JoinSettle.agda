@@ -14,24 +14,20 @@ module sobs.proof.flatMap.JoinSettle where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe; just)
 open import Data.Nat using (ℕ; _≤_; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
 open import Function using (_⇔_; Equivalence)
-open import Relation.Nullary using (¬_; Dec; yes; no)
-open import Relation.Nullary.Decidable.Core using (T?)
+open import Relation.Nullary using (¬_; Dec)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_; _<ᵖ_)
+open import denotation.Position using (Pos; ix; sub; last; inside; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (pin; skip; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
+open import denotation.EmissionSet using (pin; Unpinned; _≼_; _≺_; Ev; out; end; Superseded; EmissionSet)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; module InvAt; world-after⁼; inside-⊑; Real; real-init)
 open import denotation.Laws.Modulus using (≼-trans; ≺-trans; ≼-≺-≺; ≺-≼-≺; ≼-or-≻; ≼-split; ≼-refl; ≺→≼; ≺-irrefl; AgreeTo; upto)
 open import library.PosDown using (as-ah)
@@ -61,35 +57,9 @@ open import sobs.proof.flatMap.JoinGenCut using (module JoinGenCut)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
 open import sobs.proof.flatMap.JoinMerge using (module JoinMerge)
+open import library.FirstIn using (first-after)
 
 open JoinBd using (outerB; laneB; laneH)
-
-------------------------------------------------------------------------
--- The first value past a position, among a list's, at or before one given.
-module _ {X : Set} (q : Pos) where
-
-  FirstIn : List (Tb.Row X) → List (Tb.Row X) → Pos → Set
-  FirstIn all rs c = Σ Pos λ q₁ → Σ X λ a₁ → (q₁ , out a₁) ∈ all × q ≺ q₁ × q₁ ≼ c × (∀ {q₂ a₂} → (q₂ , out a₂) ∈ rs → q ≺ q₂ → q₂ ≺ q₁ → ⊥)
-
-  first-in : ∀ {all : List (Tb.Row X)} rs → (∀ {r} → r ∈ rs → r ∈ all) → ∀ {c b} → (c , out b) ∈ all → q ≺ c → FirstIn all rs c
-  first-in [] _ {c} m lt = c , _ , m , lt , ≼-refl {c} , λ ()
-  first-in {all} ((y , e) ∷ rs) sb {c} m lt = pick e (sb (here refl)) (first-in rs (λ x → sb (there x)) m lt)
-    where
-      pick : ∀ e′ → (y , e′) ∈ all → FirstIn all rs c → FirstIn all ((y , e′) ∷ rs) c
-      pick (out d) my r₀@(q₁ , a₁ , m₁ , l₁ , le , mn) with T? (q <ᵖ y) | T? (y <ᵖ q₁)
-      ... | yes qy | yes yq = y , d , my , qy , ≼-trans {y} {q₁} {c} (≺→≼ {y} {q₁} yq) le
-                            , λ { (here refl) _ yy → ≺-irrefl {y} yy ; {q₂} (there x) h h′ → mn x h (≺-trans {q₂} {y} {q₁} h′ yq) }
-      ... | no nq  | _      = q₁ , a₁ , m₁ , l₁ , le , λ { (here refl) h _ → nq h ; (there x) → mn x }
-      ... | yes _  | no ny  = q₁ , a₁ , m₁ , l₁ , le , λ { (here refl) _ h → ny h ; (there x) → mn x }
-      pick end     _ (q₁ , a₁ , m₁ , l₁ , le , mn) = q₁ , a₁ , m₁ , l₁ , le , λ { (here ()) ; (there x) → mn x }
-      pick skip    _ (q₁ , a₁ , m₁ , l₁ , le , mn) = q₁ , a₁ , m₁ , l₁ , le , λ { (here ()) ; (there x) → mn x }
-      pick (pin _) _ (q₁ , a₁ , m₁ , l₁ , le , mn) = q₁ , a₁ , m₁ , l₁ , le , λ { (here ()) ; (there x) → mn x }
-
-  first-after : ∀ (m : Maybe (Tb.Listed X)) {q′ a′} → TR m q′ (out a′) → q ≺ q′
-              → Σ Pos λ q₁ → Σ X λ a₁ → TR m q₁ (out a₁) × q ≺ q₁ × q₁ ≼ q′ × (∀ {q₂ a₂} → TR m q₂ (out a₂) → q ≺ q₂ → q₂ ≺ q₁ → ⊥)
-  first-after (just L) (_ , refl , m) lt =
-    let (q₁ , a₁ , m₁ , l₁ , le , mn) = first-in (Tb.rows L) (λ x → x) m lt
-    in q₁ , a₁ , (L , refl , m₁) , l₁ , le , λ { (_ , refl , x) → mn x }
 
 module JoinSettle {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

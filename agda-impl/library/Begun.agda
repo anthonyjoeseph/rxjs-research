@@ -12,7 +12,7 @@
 -- reading cannot answer itself is excused (`C`): another lane or a
 -- connect's subscription does.  Whether a joiner or a scan has a row is
 -- not decided, so answers are read classically.
-module sobs.proof.batchSimultaneous.Begun where
+module library.Begun where
 
 open import Data.Bool using (Bool; T)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -40,7 +40,7 @@ open import denotation.Laws.Worlds using (Ok; InvAt; InvD; ok-in; plain-ix; step
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Visible)
 open import adequacy.SubOne using (acc-at)
-open import sobs.proof.batchSimultaneous.Asking using (Asked; asked; ahead; ask-down; ask-mid)
+open import library.Asking using (Asked; asked; ahead; ask-down; ask-mid)
 open import library.Keeps using (Own; own-ix; own-last; own-sub; Keep)
 open import library.Spread using (few-of; few-down; reached; past-sub)
 open import library.Readings using (inst-⊕)

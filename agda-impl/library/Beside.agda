@@ -3,7 +3,7 @@
 -- ONE LANE OF A MERGE.  Where a value says which program it is from, a
 -- run of the merge read past the other's values is a run of the one, on
 -- time; and where the merge has ended, so has the run read.
-module composite.proof.common.Beside where
+module library.Beside where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -25,7 +25,7 @@ open import library.Layers using (inv-at)
 open import library.Stamps using (Met; Ends)
 open import library.Programs using (events; Unbatched; plain)
 open import library.Merged using (val-end; reached; few-visible)
-open import composite.proof.merge.Pair using (module Slots)
+open import library.MergeSlots using (module Slots)
 open import library.Reading using (closed; read-off; Match; Read; []; keep; drop; at-root; module Elsewhere)
 open import library.Runs using (timed)
 open import library.Shifted using (Moved; delayed; under)

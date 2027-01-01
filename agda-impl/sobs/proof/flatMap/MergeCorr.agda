@@ -56,7 +56,7 @@ open import sobs.proof.flatMap.TableFlat using (corr-end; unpin-pin; unpin-pin�
 open import denotation.Up using (up; up-⊕)
 open import sobs.proof.flatMap.MergeEach using (module MergeEach)
 open import sobs.proof.flatMap.LaneCorr using (module LaneCorr)
-open import sobs.proof.common.CorrPlace using (endedP?)
+open import library.LeastRow using (endedP?)
 
 -- An equivalence of equations, its sides rewritten.
 ⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)

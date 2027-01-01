@@ -16,15 +16,14 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans; subst)
 open import Relation.Nullary using (¬_; yes; no)
 
 open import Tree using (Obs)
 open import denotation.EmissionSet using (end; out; pin; skip; Unpinned; _≺_)
 open import denotation.Events using (Timeline)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-trans; ≺-≼-≺)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊑-snoc⁺; ⊕-injʳ)
+open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺)
+open import denotation.Laws.Worlds using (_⊑_; ⊕-injʳ)
 open import denotation.Position using (Pos; Label; sub; last; cascade; _⊕_; _≟ᵖ_)
 open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
@@ -51,43 +50,13 @@ open import library.TableFair using (PartsOf)
 open import sobs.proof.flatMap.TableFlat using (module TabRows)
 open import sobs.proof.connect.TableHot using (module ConnEnv)
 open import library.TableKit using (Rows; TR)
-open import library.TablePos using (Linked; Lvl; Order; Placed; Twin; _⊕ˡ_; ⊑-⊕ˡ; ⊑-cmp; alike; alike-l; alike-r*; asRoot; asRow; cut; cut-put; inst-ˡ; lt-up; other; shownᵇ; twin-ext; π; ≺-ˡ)
+open import library.TablePos using (Linked; Lvl; Order; Placed; Twin; _⊕ˡ_; alike; alike-l; alike-r*; asRoot; asRow; cut;
+  cut-put; shownᵇ; twin-ext; π)
 open import sobs.proof.common.ElabTab using (Ren)
 open import library.TableRows using (RjRow)
+open import library.LevelsDown using (twin-lvl; under-lvl; pl-down; as-past)
 
 open TabRows using (endAt; endAt-E; endAt-I; endsOf; ends-tr; outAt)
-
--- Ordered, timed and apart as another pair: cut alike with it.
-twin-lvl : ∀ {u u* y y*} → Twin u u* y y* → Lvl u u* y y*
-twin-lvl (o , i , a , _ , c , d) =
-  Equivalence.to o , Equivalence.from o , mk⇔ (λ e → sym (Equivalence.to i (sym e))) (λ e → sym (Equivalence.from i (sym e))) , a , c , (λ u → ⊥-elim (d u))
-
--- One label under a pair, against the pair.
-under-lvl : ∀ y y* {v v*} ws → Lvl (y ⊕ [ sub v ]) (y* ⊕ˡ (sub v* ∷ ws)) y y*
-under-lvl y y* {v} {v*} ws =
-    (λ lt → ⊥-elim (lt-up {y ⊕ [ sub v ]} {y} lt (⊑-snoc⁺ y)))
-  , (λ lt → ⊥-elim (lt-up {y* ⊕ˡ (sub v* ∷ ws)} {y*} lt (⊑-⊕ˡ y* (sub v* ∷ ws))))
-  , mk⇔ (λ _ → sym (inst-ˡ y* (sub v* ∷ ws))) (λ _ → sym (inst-ˡ y (sub v ∷ [])))
-  , lt-up {y} {y ⊕ [ sub v ]} (≺-ext y [])
-  , lt-up {y*} {y* ⊕ˡ (sub v* ∷ ws)} (≺-ˡ y* (sub v*) ws)
-  , (λ _ → ⊑-snoc⁺ y)
-
--- Placed before a pair, and so before its descendants.
-pl-down : ∀ {u u* y l} → u ≺ y → ¬ u ⊑ y → u* ≺ l → ¬ u* ⊑ l → ∀ ys ls → Placed u u* (y ⊕ˡ ys) (l ⊕ˡ ls)
-pl-down {u} {u*} {y} {l} lt n lt* n* ys ls =
-    (λ _ → ≺-≼-≺ {u*} {l} {l ⊕ˡ ls} lt* (⊑-≼ (⊑-⊕ˡ l ls)))
-  , off lt n ys , off lt* n* ls
-  , (λ _ → ≺-≼-≺ {u} {y} {y ⊕ˡ ys} lt (⊑-≼ (⊑-⊕ˡ y ys)))
-  where
-    off : ∀ {a b} → a ≺ b → ¬ a ⊑ b → ∀ zs → ¬ a ⊑ (b ⊕ˡ zs)
-    off {a} {b} h ne zs le with ⊑-cmp {a} {b} {b ⊕ˡ zs} le (⊑-⊕ˡ b zs)
-    ... | inj₁ ab = ne ab
-    ... | inj₂ ba = lt-up {a} {b} h ba
-
--- A pair ahead of nothing and under nothing lies past what it is not
--- before.
-as-past : ∀ {u u* y y*} → Aside u u* y y* → y ≺ u → y* ≺ u*
-as-past {u} {u*} {y} {y*} (o , _ , _ , c , _) lt = other {u*} {y*} c (λ h → ≺-absurd {y} {u} lt (Equivalence.from o h))
 
 module ReaderSeat {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

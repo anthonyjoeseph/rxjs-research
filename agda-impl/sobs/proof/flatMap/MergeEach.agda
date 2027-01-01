@@ -16,7 +16,7 @@
 -- asks the row live.
 module sobs.proof.flatMap.MergeEach where
 
-open import Data.Bool using (true; false; _∧_; if_then_else_)
+open import Data.Bool using (true; false; _∧_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -34,16 +34,15 @@ open import Tree using (Obs; of; connected)
 open import denotation.Position using (Pos; Instant; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; Work; Ev; out; skip; end; pin; _≼_; _≺_; EmissionSet; enter; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; InvAt; Hots; world-after; ⊑-trans; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (InvAt; Hots; world-after)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≺-ext; ≺→≼; ≼-trans; ≼-split; ≼-or-≻; ≺-≼-≺)
-open import denotation.Laws.Count using (child)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Cut using (capprox)
 open import library.HorizonJoin using (module MergeJ)
 open import library.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
-open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; cm⁺; when⁺; fromT; any⁻; ≟-true; ends⁺)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; any⁻; ≟-true; ends⁺)
 open import library.Listing using (listC; listC-ok; listC-exact; UncutEnv; of-is; connected-is)
 open import library.ListTR using (tr-at; at-tr)
 open import sobs.proof.common.TableCorr using (Corr)
@@ -58,11 +57,12 @@ open import sobs.proof.common.ElabTab using (Ren; FlatE)
 open import library.TableDen using (HotsLive; Admits; den; den-ex; tab-at; tab-func; admits-step)
 open import sobs.proof.common.TableEnv using (maps; EnvR; lw; lw*; Out)
 open import library.HorizonTree using (Cut)
-open import library.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; unpin; part-≺)
+open import library.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; part-≺)
 open import library.Readings using (instantOf; inst-⊕)
 open import sobs.proof.flatMap.TableFlat using (module TabRows)
 open import sobs.proof.flatMap.share.ShareSched using (tr-in; module Share)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
+open import library.Rejoined using (rejoin-skip; rejoin-end; unpin-end; skip≢end; unpin-out; below-before)
 
 open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
 
@@ -87,45 +87,6 @@ out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y
 ... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
   where tf : true ≡ false → ⊥
         tf ()
-
--- A rejoined row: a row past the subscription one `sub` down, a pin as a
--- skip.
-rejoin-skip : ∀ {X : Set} q (L : Tb.Listed X) {k e} → (k , e) ∈ rows L → q ≺ k → (∀ {a} → ¬ e ≡ out a) → ¬ e ≡ end
-            → (k ⊕ [ sub q ] , skip) ∈ rows (rejoin q L)
-rejoin-skip q L {e = skip}  m qk _  _  = cm⁺ m (when⁺ (fromT qk))
-rejoin-skip q L {e = pin _} m qk _  _  = cm⁺ m (when⁺ (fromT qk))
-rejoin-skip q L {e = out _} m qk no _  = ⊥-elim (no refl)
-rejoin-skip q L {e = end}   m qk _  ne = ⊥-elim (ne refl)
-
-rejoin-end : ∀ {X : Set} q (L : Tb.Listed X) {k} → (k , end) ∈ rows L → q ≺ k → (k ⊕ [ sub q ] , end) ∈ rows (rejoin q L)
-rejoin-end q L {k} m qk =
-  cm⁺ m (subst (λ b → (k ⊕ [ sub q ] , end) ∈ (if b then [ k ⊕ [ sub q ] , end ] else [ q ⊕ [ last ] , end ])) (sym (fromT qk)) (here refl))
-
--- A rejoined end is a hot end, a rejoined value a hot value.
-unpin-end : ∀ {X : Set} {e₀ : Ev X} → end ≡ unpin e₀ → e₀ ≡ end
-unpin-end {e₀ = end}   refl = refl
-unpin-end {e₀ = out _} ()
-unpin-end {e₀ = skip}  ()
-unpin-end {e₀ = pin _} ()
-
-skip≢end : ∀ {X W : Set} → _≡_ {A = Ev X} skip end → W
-skip≢end ()
-
--- A rejoined end, the hot's rows all past the reader, is the hot's end
--- one `sub` down.
-rejoined-end : ∀ {X : Set} q (L : Tb.Listed X) {c} → (∀ {k e} → (k , e) ∈ rows L → q ≺ k) → (c , end) ∈ rows (rejoin q L)
-             → Σ Pos λ es → (es , end) ∈ rows L × c ≡ es ⊕ [ sub q ]
-rejoined-end q L sp r = back (rejoin-inv q L r)
-  where
-    back : ∀ {c} → RjRow q L c end → Σ Pos λ es → (es , end) ∈ rows L × c ≡ es ⊕ [ sub q ]
-    back (inj₁ (h , _ , mh , _ , eq , ee)) = h , subst (λ e → (h , e) ∈ rows L) (unpin-end ee) mh , eq
-    back (inj₂ (_ , mh , nlt , _ , _))     = ⊥-elim (nlt (sp mh))
-
-unpin-out : ∀ {X : Set} {e₀ : Ev X} {x} → out x ≡ unpin e₀ → e₀ ≡ out x
-unpin-out {e₀ = out _} refl = refl
-unpin-out {e₀ = end}   ()
-unpin-out {e₀ = skip}  ()
-unpin-out {e₀ = pin _} ()
 
 -- An `of` of one emit's values: its end at the subscription's last, its
 -- value, if any, at the first child.
@@ -163,23 +124,6 @@ m-out {e = end}   _  mt with proj₁ mt tt
 ... | ()
 m-out {e = skip}  sh mt = ⊥-elim (proj₂ mt (λ ()) sh)
 m-out {e = pin _} sh mt = ⊥-elim (proj₂ mt (λ ()) sh)
-
--- Of two rows of a flat table, the first before: the first is no prefix
--- of the second, so what lies two labels under it lies before the
--- second.
-below-before : ∀ {C : Set} {H s} {X : EmissionSet C} → InvAt H s X → ∀ {q c e e′} → X q e → X c e′ → q ≺ c → ∀ l l′
-             → ((q ⊕ [ l ]) ⊕ [ l′ ]) ≺ c
-below-before {X = X} I {q} {c} {e′ = e′} x x′ qc l l′ = go (child {q} {c} l qc)
-  where
-    no-pre : q ⊑ c → ⊥
-    no-pre ([] , eq)     = ≺-irrefl {c} (subst (_≺ c) (trans (sym (⊕-identityʳ q)) (sym eq)) qc)
-    no-pre (m ∷ ms , eq) = InvAt.flat I x (subst (λ z → X z e′) eq x′)
-
-    go : q ⊑ c ⊎ (q ⊕ [ l ]) ≺ c → ((q ⊕ [ l ]) ⊕ [ l′ ]) ≺ c
-    go (inj₁ le) = ⊥-elim (no-pre le)
-    go (inj₂ lt) with child {q ⊕ [ l ]} {c} l′ lt
-    ... | inj₂ lt′ = lt′
-    ... | inj₁ le  = ⊥-elim (no-pre (⊑-trans {q} {q ⊕ [ l ]} {c} ([ l ] , refl) le))
 
 module MergeEach {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

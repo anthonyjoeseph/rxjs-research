@@ -5,7 +5,7 @@
 -- before `shutAt u` is before it too (`ahead`), so work at or past it
 -- comes from work at or past it (`ask-down`); and who asks later is told
 -- later (`shut-mono`).
-module sobs.proof.batchSimultaneous.Asking where
+module library.Asking where
 
 open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -23,7 +23,7 @@ open import denotation.Simultaneity using (reflⁱ; isLt-lt)
 open import denotation.EmissionSet using (_≺_; _≼_)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺-≼-≺; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (⊕-assoc)
-open import sobs.proof.batchSimultaneous.Place using (up-lane; low-lane)
+open import library.Place using (up-lane; low-lane)
 open import library.Instants using (btw)
 open import library.Keeps using (Own; own-ix; own-last; own-sub)
 open import library.Readings using (inst-⊕)

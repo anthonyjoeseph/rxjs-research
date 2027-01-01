@@ -6,11 +6,11 @@
 -- what is met.  Nothing is asked of the programs, which may hang.
 module composite.proof.repeat.Strung where
 
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; ∷ʳ-injective)
+open import Data.List.Properties using (++-assoc; map-++; ∷ʳ-injective)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ; _<_; _≤_; _+_; _⊔_; z≤n)
@@ -35,41 +35,23 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (seen-at; run-row; snoc-view)
 open import library.Stamps using (Met; outs; outs-++; values; Ends)
 open import library.Programs using (events; Unbatched; plain)
-open import composite.proof.buffer.Buffers using (instantly; of-values)
-open import composite.proof.common.Chain using (Firsts; []; _▹_; firsts; later; at; Over; over-fun; moved-tick; end-last; ends-snoc; module Chain)
+open import library.Stepped using (instantly)
+open import composite.proof.buffer.Buffers using (of-values)
+open import library.SameList using (Firsts; []; _▹_; firsts; later; at; Over; over-fun; moved-tick; end-last; ends-snoc)
+open import composite.proof.common.Chain using (module Chain)
 open import library.Merged using (reached; few-visible)
 open import composite.proof.common.Now using (now-of; now-over)
 open import composite.proof.common.Onto using (parts-end; seat-for; last-first; unsnoc; same-run; onto-whole)
 open import composite.implementation.Operators using (concatMap)
-open import composite.proof.merge.Pair using (tick-≼)
+open import library.MergeSlots using (tick-≼)
 open import library.Reading using (at-root; module Elsewhere)
 open import library.Runs using (timed)
 open import library.Shifted using (Moved; turned; module Image)
-open import composite.proof.repeat.Spent using (Clear; module Lanes)
-open import composite.proof.oneSource.Through using (of-run; of-ends)
+open import library.ClearOf using (Clear)
+open import composite.proof.repeat.Spent using (module Lanes)
+open import library.PrefixRows using (of-run; of-ends)
 open import composite.proof.flatMap.Turns using (upto)
-
--- These values' programs run to their ends in turn from tick `u`, the
--- last over by `w`, none hiding anything at tick `K`.
-data Kept {A B : Set} (f : A → Unbatched [] B) (K : ℕ) : ℕ → List A → List (ℕ × B) → ℕ → Set where
-  []  : ∀ {u} → Kept f K u [] [] u
-  _∷_ : ∀ {u a as vs d bs w} → Over (f a) vs d × Clear (f a) (u + d) K → Kept f K (u + d) as bs w → Kept f K u (a ∷ as) (later u vs ++ bs) w
-
-module _ {A B : Set} {f : A → Unbatched [] B} where
-
-  kept-snoc : ∀ {K u as bs w a vs d} → Kept f K u as bs w → Over (f a) vs d → Clear (f a) (w + d) K → Kept f K u (as ∷ʳ a) (bs ++ later w vs) (w + d)
-  kept-snoc {u = u} {vs = vs} [] ov cl = subst (λ z → Kept f _ _ _ z _) (++-identityʳ (later u vs)) ((ov , cl) ∷ [])
-  kept-snoc (_∷_ {u} {vs = vs} {bs = bs} p ps) ov cl = subst (λ z → Kept f _ _ _ z _) (sym (++-assoc (later u vs) bs _)) (p ∷ kept-snoc ps ov cl)
-
-  -- The last of them.
-  kept-last : ∀ {K u} as {a bs w} → Kept f K u (as ∷ʳ a) bs w
-            → Σ _ λ bs₀ → Σ ℕ λ w₀ → Σ _ λ vs → Σ ℕ λ d → Kept f K u as bs₀ w₀ × Over (f a) vs d × Clear (f a) (w₀ + d) K × w ≡ w₀ + d
-  kept-last []       ((ov , cl) ∷ []) = _ , _ , _ , _ , [] , ov , cl , refl
-  kept-last (_ ∷ as) (p ∷ ps)         = let (_ , w₀ , vs , d , qs , ov , cl , eq) = kept-last as ps in _ , w₀ , vs , d , p ∷ qs , ov , cl , eq
-
-nonempty : ∀ {X : Set} (ys : List X) {y} → ys ++ [ y ] ≡ [] → ⊥
-nonempty []      ()
-nonempty (_ ∷ _) ()
+open import library.KeptLists using (Kept; []; _∷_; kept-snoc; kept-last; nonempty)
 
 module Strung {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
   open Chain f (of xs)

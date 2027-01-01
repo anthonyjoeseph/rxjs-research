@@ -6,55 +6,42 @@
 module composite.proof.flatMap.Flatten where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _+_; z≤n)
-open import Data.Nat.Properties using (≤-trans; <-irrefl; m≤n+m; n≤0⇒n≡0; ≤-reflexive)
+open import Data.Nat using (zero; suc; _≤_; z≤n)
+open import Data.Nat.Properties using (n≤0⇒n≡0)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (id)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; flatMap; of; map)
-open import denotation.Position using (Pos; frame; cascade; _∙_; ix; last; _⊕_; root; tick)
-open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; Den; at-out; on-out; at-end; _≺_; _≼_; Few; Truncate;
-  Ended; LaneOf; enter; ⟦_⟧; MapT; map-out; map-skip; map-pin; map-end; module Joining;
-  module Merge)
+open import denotation.Position using (Pos; ix; last; _⊕_; root; tick)
+open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet; Den; at-out; on-out; at-end; _≺_; _≼_; Few; Ended; LaneOf;
+  enter; ⟦_⟧; MapT; map-out; map-skip; map-pin; map-end; module Joining; module Merge)
 open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺→≼; ≼-refl; ≼-or-≻; ≺-absurd; ≺-≼-≺; ≼-≺-≺; entered-few; entered-reach)
 open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join; here; inW; ⊕-assoc; world-after) renaming (_⊑_ to _⊑ᵖ_; ⊑-refl to ⊑ᵖ-refl; ⊑-trans to ⊑ᵖ-trans; ⊑-snoc⁺ to ⊑ᵖ-snoc)
-open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
+open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Visible)
 open import library.Ticks using (tick-≺)
-open import library.Layers using (module EachLayer; inv-at)
-open import library.Readings using (instantOf)
 open import library.Programs using (events; Unbatched; plain)
-open import composite.proof.flatMap.Disjoint using (module Lanes)
+open import library.Disjoint using (module Lanes)
 open import library.Merged using (module Merged)
 open import composite.implementation.Operators using (mergeMap; concatMap)
 open import library.Reading using (module Total; carries; module Elsewhere; at-root)
-open import library.Runs using (_⊑_; _≈_; Live)
-open import composite.proof.Shapes using (Sync; SyncAt)
-open import library.Shifted using (Moved; module Image; elsewhere; delayed; under)
+open import library.Runs using (_≈_; Live)
+open import library.SyncShapes using (Sync; SyncAt)
+open import library.Shifted using (Moved; delayed; under)
 open import composite.proof.oneSource.Through using (mergeMap-of)
-open import library.Under using (here-or-later)
-open import library.Transfer using (back; module Shift; EvR; flip; _⁻)
+open import library.Transfer using (module Shift)
 open import denotation.Laws.BoundedInv using (end-uniq)
 open import adequacy.SubOne using (map-reach)
-
-------------------------------------------------------------------------
--- The same rows at the same positions
-
-same-rows : ∀ {A} (s t : Unbatched [] A) → (∀ {q e} → events s q e → events t q e) → (∀ {q e} → events t q e → events s q e) → s ≈ t
-same-rows s t to fro = carries s t (cong tick) T.there-on , carries t s (λ m → sym (cong tick m)) T.back-on
-  where module T = Total {M = _≡_} (λ x _ → _ , refl , to x) (λ y _ → _ , refl , fro y) (λ { refl refl → id , id })
-
-truncated : ∀ {A} {t u : EmissionSet A} → (∀ {q e} → t q e → u q e) → (∀ {q e} → u q e → t q e) → ∀ {q e} → Truncate t q e → Truncate u q e
-truncated to fro (x , ks , h) = to x , ks , λ y → h (fro y)
+open import library.SyncRows using (same-rows; truncated; sync-apart; of-sync; ≈-trans; live-at)
 
 -- Where lanes never meet, any flattening is the merge.
 as-merge : ∀ {A B} op (f : A → Unbatched [] B) (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → Lanes.Apart f s → flatMap op f s ≈ mergeMap f s
@@ -66,31 +53,6 @@ as-merge switchᶠ                 f s _ ap = same-rows (flatMap switchᶠ f s) 
   where module B = Lanes.Same.Sw f s ap
 as-merge exhaustᶠ                f s _ ap = same-rows (flatMap exhaustᶠ f s) (mergeMap f s) (truncated B.to-merge B.from-merge) (truncated B.from-merge B.to-merge)
   where module B = Lanes.Same.Ex f s ap
-
-------------------------------------------------------------------------
--- Lanes over in the call that subscribes them
-
-tick-of : ∀ {p q} → instantOf p ≡ instantOf q → tick p ≡ tick q
-tick-of {frame ∙ _}         {frame ∙ _}         refl = refl
-tick-of {cascade _ _ _ ∙ _} {cascade _ _ _ ∙ _} refl = refl
-
-sync-apart : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
-sync-apart f s sy {q} {a} x with sy x
-... | c , y , same = inj₁ (c , (y , after) , before)
-  where
-    open Merged f s at-root using (lane-inv)
-
-    lies : (q ⊕ [ ix 1 ]) ⊑ᵖ c
-    lies with here-or-later (f a) y
-    ... | inj₁ u  = u
-    ... | inj₂ lt = ⊥-elim (<-irrefl (sym (tick-of {c} {q ⊕ [ ix 1 ]} same)) lt)
-
-    after : (q ⊕ [ ix 1 ]) ≺ c
-    after = world-after (InvAt.world (lane-inv x a) y) (InvAt.real (lane-inv x a) y)
-
-    before : ∀ {q′ e} → events s q′ e → q ≺ q′ → c ≺ q′
-    before {q′} x′ lt = subst (_≺ q′) (sym (trans (proj₂ lies) (⊕-assoc q [ ix 1 ] (proj₁ lies))))
-      (EachLayer.past-under {Y = ⊥} (λ _ → []) (⟦ plain s ⟧ []) root (inv-at (plain s)) x x′ lt (ix 1 ∷ proj₁ lies))
 
 concatMap-sync : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
 concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s λ {q} {a} _ → sy a (q ⊕ [ ix 1 ]))
@@ -105,18 +67,6 @@ module Synced {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) (sy : 
   one-by-one : ∀ {q e} → events (mergeMap f s) q e → events (concatMap f s) q e
   one-by-one = truncated B.from-merge B.to-merge
 
-of-sync : ∀ {A} (xs : List A) → Sync (of xs)
-of-sync xs p = p ⊕ [ last ] , (of-end-row p 0 xs , of-reach p 0 xs {e = end}) , below p
-  where
-    below : ∀ p → instantOf (p ⊕ [ last ]) ≡ instantOf p
-    below (_ ∙ _) = refl
-
-⊑-trans : ∀ {A} (s t u : Unbatched [] A) → s ⊑ t → t ⊑ u → s ⊑ u
-⊑-trans s t u f g m = let (_ , m′ , e) = f m ; (rs , m″ , e′) = g m′ in rs , m″ , trans e e′
-
-≈-trans : ∀ {A} (s t u : Unbatched [] A) → s ≈ t → t ≈ u → s ≈ u
-≈-trans s t u (a , b) (c , d) = ⊑-trans s t u a c , ⊑-trans u t s d b
-
 flatMap-of-right : ∀ {A} op (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 flatMap-of-right op s n =
   ≈-trans (flatMap op (λ a → of [ a ]) s) (mergeMap (λ a → of [ a ]) s) s (as-merge op (λ a → of [ a ]) s n (sync-apart (λ a → of [ a ]) s λ {q} {a} _ → of-sync [ a ] (q ⊕ [ ix 1 ])))
@@ -130,18 +80,6 @@ flatMap-of-right op s n =
         as {e = skip}  x = map-skip x
         as {e = pin _} x = map-pin x
         as {e = end}   x = map-end x
-
-------------------------------------------------------------------------
--- What a live program shows by a tick, wherever it is subscribed
-
-live-at : ∀ {A} (s : Unbatched [] A) → Live s → ∀ {p} → Ok (λ _ → ⊥) p → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → enter (⟦ plain s ⟧ []) p k e → tick k ≤ T → k ∈ ks
-live-at s lv {p} o T = L.map (Image.image root p) (proj₁ (lv T)) , λ x le → go (back (elsewhere s at-root o) x) le
-  where
-    go : ∀ {k e} → Σ Pos (λ q → Σ _ λ e′ → Moved root p q k × EvR (flip (under root p)) (_≡_ ⁻) e e′ × events s q e′) → tick k ≤ T → k ∈ L.map (Image.image root p) (proj₁ (lv T))
-    go {k} (q , e′ , m , _ , x) le = Shift.img-in (under root p) m (proj₂ (lv T) x (early (delayed m)))
-      where
-        early : (Σ ℕ λ u → tick q ≡ u × tick k ≡ tick p + u) → tick q ≤ T
-        early (u , a , b) = ≤-trans (≤-reflexive a) (≤-trans (≤-trans (m≤n+m u (tick p)) (≤-reflexive (sym b))) le)
 
 ------------------------------------------------------------------------
 -- One lane

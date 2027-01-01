@@ -26,30 +26,31 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; mergeᶠ; switchᶠ; cold; of; map; connected)
 open import denotation.Position using (Pos; ix; sub; last; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
-open import denotation.EmissionSet using (out; EmissionSet; Few; Den; DenEnv; hot; Proper; Rejoin; shown; heard; ended; late; enter;
-  approx; _≺_; _≼_; at-out; on-out; at-skip; on-skip; at-end; Superseded; module Op;
-  module Joining; module Connecting; module Bounded)
+open import denotation.EmissionSet using (out; EmissionSet; Few; Den; DenEnv; hot; Rejoin; shown; heard; ended; late; enter; approx;
+  _≺_; at-out; on-out; at-skip; on-skip; at-end; Superseded; module Op; module Joining;
+  module Connecting; module Bounded)
 open import denotation.Laws using (inv-approx; good-cons)
-open import denotation.Laws.Connect using (lawful; ok₀)
-open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-≼-≺; ≺-ext; ≼-or-≻; ≺-absurd)
-open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; Hots; GoodEnv; _∪ʰ_; ok-step; ⊕-assoc)
+open import denotation.Laws.Connect using (ok₀)
+open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-ext; ≺-absurd)
+open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; Hots; GoodEnv; _∪ʰ_; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; of-rows; of-in)
 open import denotation.Read using (Visible)
-open import sobs.proof.batchSimultaneous.Asking using (Asked; ahead; passed-after)
-open import sobs.proof.batchSimultaneous.Begun using (Found; Got; Ans; At; sooner; cut; later; before-down; vac-at; widen; map-at; scan-at;
-  take-at; hot-at; kid-ok; joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans;
-  at-p; found; leads)
+open import library.Asking using (Asked; ahead; passed-after)
+open import library.Begun using (Found; Ans; At; cut; later; before-down; vac-at; map-at; scan-at; take-at; hot-at; kid-ok;
+  joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans; at-p; found;
+  leads)
 open import library.ConcatTwo using (module Two; starts₀)
 open import sobs.proof.batchSimultaneous.Heeded using (by-shut)
-open import sobs.proof.batchSimultaneous.Place using (up-lane; low-lane)
+open import library.Place using (up-lane; low-lane)
 open import library.Keeps using (own-ix; own-last; own-sub; of-keep)
 open import sobs.implementation.Operators using (module Operators)
-open import library.Spread using (before-source; By; by-ext; Spread; few-spread; few-of; few-down; few-beneath; under-≺; past-sub; reached;
-  join-spread)
+open import library.Spread using (before-source; By; by-ext; Spread; few-spread; few-down; few-beneath; under-≺; past-sub;
+  reached; join-spread)
 
 private module Elab = Operators {C = Timeline} ending
 open Elab using (Read; emit; over; done; heed; going; told; Batching; bstep; batchˢ; both; beginsOf; begins)
 open import sobs.implementation.InstEmit using (begin; value; IE)
+open import library.SrcAt using (IsEmit; is-emit; Or; Src; module Src; src-at)
 
 open Found
 open Ans
@@ -57,12 +58,6 @@ open At
 
 data IsBegin {A : Set} : IE A → Set where
   is-begin : IsBegin begin
-
-data IsEmit {A : Set} : Read A → Set where
-  is-emit : ∀ {e} → IsEmit (emit e)
-
-widen-at : ∀ {A : Set} {d : Den A} {C C′ : Pos → Set} {P : A → Set} {p} → (∀ {u} → C u → C′ u) → At d C P p → At d C′ P p
-widen-at w g .reads lt = widen w (g .reads lt)
 
 of-at : ∀ {A : Set} (xs : List A) {C P p} → At (Op.of xs) C P p
 of-at xs = vac-at λ {u} _ → inj₂ (of-keep (λ {q} {l} → before-down u {q} {l}) xs)
@@ -119,41 +114,6 @@ module Pair {B : Set} {H p} (ok : Ok H p) (d : Bool → Den B) (Id : ∀ b → I
 
         put₂ : Found P u (enter (d false) s₂) → Found P u _
         put₂ r = found (Joining.lane o₂ tt (r .row , past-sub (Id false s₂ ok₂) (r .row)) (λ ()) tt) (r .is) (r .from) (r .to)
-
-------------------------------------------------------------------------
--- A connect
-
--- Excused too: whoever is told by the connect's subscription.
-Or : (Pos → Set) → Pos → Pos → Set
-Or C p u = C u ⊎ shutAt u ≼ p
-
--- What a connect's body may know of its source's rows `t`, read at `r`.
-record Src {A : Set} (H : Pos → Set) (s : Den A) (r : Pos) (C : Pos → Set) (P : A → Set) (t : EmissionSet A) : Set where
-  field
-    law     : Lawful t
-    of-s    : ∀ {k e} → t k e → enter s r k e
-    past-r  : ∀ {k e} → t k e → r ≺ k
-    few     : ∀ {k e} → t k e → Visible e → Few t k
-    says    : ∀ {u} → Ans C P u t
-
--- A connect's source, as its body reads it.
-src-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
-       → ∀ {C} {Pₛ : A → Set} → At s C Pₛ (p ⊕ [ ix 1 ]) → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ (Proper (enter s (p ⊕ [ ix 1 ])))
-src-at {p = p} {s} {F} Is IF ok {C} {Pₛ} g = record
-  { law    = lawful {s = s} {F} Is IF p ok
-  ; of-s   = proj₁
-  ; past-r = λ x → past-sub Iσ (proj₁ x)
-  ; few    = λ x v → let (ks , h) = few-of s r₀ (proj₁ x) v in ks , λ y → h (proj₁ y)
-  ; says   = λ {w} → ans λ {y} x v a k → by (≼-or-≻ (shutAt w) p) {y} x v a k }
-  where
-    r₀ = p ⊕ [ ix 1 ]
-    Iσ = Is r₀ (ok-step p ok)
-
-    by : ∀ {w} → (shutAt w ≼ p) ⊎ (p ≺ shutAt w) → ∀ {y e} → Proper (enter s r₀) y e → Visible e → Asked w y → ¬ ¬ Got (Or C p) Pₛ w (Proper (enter s r₀))
-    by     (inj₁ h) x v a k = k (excused (inj₂ h))
-    by {w} (inj₂ l) {y} x v a k = g .reads (ahead {p} {w} [] own-ix l) .answers (proj₁ x) v a λ
-      { (excused c) → k (excused (inj₁ c))
-      ; (answer r)  → k (answer (found (r .row , λ {c} e → ≺→≼ {r .at} {c} (≺-≼-≺ {r .at} {y} {c} (sooner r a) (proj₂ x e))) (r .is) (r .from) (r .to))) }
 
 conn-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
         → ∀ {C} {Pₛ : A → Set} {P : B → Set} → At s C Pₛ (p ⊕ [ ix 1 ])

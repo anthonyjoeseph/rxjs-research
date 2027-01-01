@@ -39,9 +39,10 @@ open import denotation.Laws.FlatInv using (flatMap-inv)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-or-≻)
 open import denotation.Laws.Worlds using (Ok; step; here; plain-ix; ⊑-inside; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; empty-inv)
-open import sobs.proof.batchSimultaneous.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
+open import library.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
   module BoundAt; flat-at; Leads; each-at; found; leads)
-open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin; widen-at; of-at; module Pair; Or; Src; src-at; conn-at; batch-at; is-begin; begin-read)
+open import library.SrcAt using (widen-at; Or; Src; src-at)
+open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin; of-at; module Pair; conn-at; batch-at; is-begin; begin-read)
 open import library.Spread using (before-source)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
 open import library.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)

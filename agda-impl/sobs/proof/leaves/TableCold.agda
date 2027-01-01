@@ -14,12 +14,11 @@ module sobs.proof.leaves.TableCold where
 open import Data.Bool using (false)
 open import Data.Empty using (⊥; ⊥-elim)
 import Data.List as L
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.List using (List; []; _∷_; [_]; length; drop)
+open import Data.List using (List; []; [_]; length; drop)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe; just)
-open import Data.Nat using (ℕ; zero; suc; _+_; _∸_; _≤_; _<_; s≤s; z≤n)
+open import Data.Nat using (ℕ; _+_; _∸_; _≤_; _<_)
 open import Data.Nat.Properties using (<-irrefl; <⇒≤; <-≤-connex; m≤n⇒m<n∨m≡n; m∸n+n≡m)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -30,20 +29,21 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; last; _∙_; _⊕_; frame; cascade; instant; path; tick)
 import denotation.Events as Es
-open import denotation.Events using (Events; From; fixed; start)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; InE; at-out; at-skip; at-end; on-out; on-skip; _≺_; _≼_)
+open import denotation.Events using (From; fixed; start)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; InE; _≺_; _≼_)
 open import denotation.Laws.ColdInv using (depth)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl)
+open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (Row; _⊣_; mapRows)
 open import sobs.implementation.InstEmit using (valuesOf; value; IE)
 open import library.Readings using (instantOf; inst-⊕)
 open import library.Attribution using (One; Shown; Live)
 open import library.Listing using (walkN; walkN-exact)
-open import sobs.proof.leaves.ColdLeaf using (module Steps)
-open import library.ColdWalk using (det; asc; ends; past-start; tick-at)
+open import library.ColdLeaf using (module Steps)
+open import library.ColdWalk using (det; asc; ends; tick-at)
 import library.ColdWalk as S
-open import sobs.proof.leaves.MadeOrd using (module Made; leaf-rest)
+open import library.MadeBy using (module Made)
+open import sobs.proof.leaves.MadeOrd using (leaf-rest)
 open import library.Horizon using (Tag; free; module Cuts)
 open import sobs.proof.common.TableCorr using (Corr)
 open import library.OkAt using (OkAt)
@@ -52,52 +52,13 @@ open import library.TableKit using (TR; ev)
 open import sobs.proof.common.Matched using (M; m-val; m-ee)
 open import library.MapRows using (tr-map→; tr-map←)
 open import library.HorizonCorr using (module Inter; Own; OwnPut; Btw; PW)
-open import library.TablePos using (Linked; framed; cascaded; inst-ˡ)
+open import library.TablePos using (inst-ˡ)
 open import sobs.proof.common.TableEnv using (Rest)
 open import library.TableFair using (LinkedOn)
 open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import library.TableDen using (Maps; Aligned)
 open import library.HorizonTree using (cold-bd)
-
-------------------------------------------------------------------------
--- Positions, and the rows at a depth
-
--- What is left past a path's own length, and what was before it.
-drop-len : ∀ {X : Set} (xs : List X) {ys} → drop (length xs) (xs L.++ ys) ≡ ys
-drop-len []       = refl
-drop-len (_ ∷ xs) = drop-len xs
-
--- The row at each depth down to another's.
-at-depth : ∀ {A} {ev : Events A} {k e} (x : InE ev k e) {d} → d ≤ depth x → Σ Pos λ z → Σ (Ev A) λ f → Σ (InE ev z f) λ y → depth y ≡ d
-at-depth at-out      z≤n     = _ , _ , at-out , refl
-at-depth at-skip     z≤n     = _ , _ , at-skip , refl
-at-depth at-end      z≤n     = _ , _ , at-end , refl
-at-depth (on-out x)  z≤n     = _ , _ , at-out , refl
-at-depth (on-skip x) z≤n     = _ , _ , at-skip , refl
-at-depth (on-out x)  (s≤s h) = let (z , f , y , d) = at-depth x h in z , f , on-out y , cong suc d
-at-depth (on-skip x) (s≤s h) = let (z , f , y , d) = at-depth x h in z , f , on-skip y , cong suc d
-
--- Linked positions stand at one tick.
-link-tick : ∀ {y y*} → Linked y y* → tick y* ≡ tick y
-link-tick {frame ∙ _} {frame ∙ _} (framed refl refl) = refl
-link-tick {y} {y*} (cascaded i i* _ _ _ _ _)         = trans (tick-at y* i*) (sym (tick-at y i))
-
--- A walk lists nothing at its subscription or before, and no pin.
-walk-past : ∀ {A} K s (m : From A 0) {k e} → (k , e) ∈ walkN K (start s m) → s ≺ k
-walk-past K s m x = past-start s m (proj₁ (sound (walkN-exact K (start s m)) x))
-
-walk-nopin : ∀ {A} K (ev : Events A) {k r} → (k , pin r) ∈ walkN K ev → ⊥
-walk-nopin zero    _                 ()
-walk-nopin (suc K) (Es.out _ _ r)    (here ())
-walk-nopin (suc K) (Es.out _ _ r)    (there x) = walk-nopin K (Es.Events∞.force r) x
-walk-nopin (suc K) (Es.skip _ r)     (here ())
-walk-nopin (suc K) (Es.skip _ r)     (there x) = walk-nopin K (Es.Events∞.force r) x
-walk-nopin (suc K) (Es.end _)        (here ())
-walk-nopin (suc K) (Es.end _)        (there ())
-walk-nopin (suc K) Es.hush           ()
-
-≺-≢ : ∀ {x y} → x ≺ y → x ≡ y → ⊥
-≺-≢ {x} lt refl = ≺-irrefl {x} lt
+open import library.WalkRows using (drop-len; at-depth; walk-past; walk-nopin; ≺-≢; linked-ticks)
 
 ------------------------------------------------------------------------
 -- The record
@@ -333,10 +294,6 @@ module ColdTab {A : Set} (m : From A 0) (p p* : Pos) where
 cold-tab : ∀ {A} (m : From A 0) p p* (let module C = ColdTab m p p*)
          → ∀ {Sp} → (∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p) → Side C.P (cold-bd (fixed m) p) p → Side C.Q C.cold-bd* p* → Rel Sp C.P C.Q (cold-bd (fixed m) p) C.cold-bd* p p*
 cold-tab m p p* = ColdTab.rel′ m p p*
-
--- A linked pair's ticks, at every cut.
-linked-ticks : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {Sp p p*} → LinkedOn Ψ ρ Sp p p* → ∀ N ⦃ _ : OkAt Sp N ⦄ → tick p* ≡ tick p
-linked-ticks lk N = link-tick (proj₁ (lk N))
 
 -- THE COLD'S ORDER FACTS: its rows lie at its subscription's instant or
 -- at steps of timers it created there, each imaged at the alike step of

@@ -4,7 +4,7 @@
 -- before the next value arrives, no policy has anything to decide:
 -- nothing waits, nothing is cut and nothing is dropped, so every
 -- flattening shows the rows a `mergeMap` does, each at its position.
-module composite.proof.flatMap.Disjoint where
+module library.Disjoint where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥; ⊥-elim)

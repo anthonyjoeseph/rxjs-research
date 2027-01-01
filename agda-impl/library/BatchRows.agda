@@ -3,7 +3,7 @@
 -- THE BATCHER'S ROWS, UNDER WHAT IT READS: an `each` over a `scan`, every
 -- row of it hangs under a row read, and every row read with few before it
 -- has one of its own.
-module sobs.proof.batchSimultaneous.BatchRows where
+module library.BatchRows where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])

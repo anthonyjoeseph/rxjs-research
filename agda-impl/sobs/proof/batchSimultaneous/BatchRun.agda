@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; 
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≼-refl; ≼-split; ≺-absurd; ≼-≺-≺)
 open import sobs.proof.batchSimultaneous.BatchList using (shed; taken; rank; rank-++; Good; Is; grouped-run; all-out; but-last; every; none; ascending)
-open import sobs.proof.batchSimultaneous.BatchRows using (ends-row)
+open import library.BatchRows using (ends-row)
 open import sobs.proof.batchSimultaneous.Heard using (Closing; c-over; c-done; module Hears; Hears)
 open import sobs.implementation.InstEmit using (value; begin; valuesOf; IE)
 open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)

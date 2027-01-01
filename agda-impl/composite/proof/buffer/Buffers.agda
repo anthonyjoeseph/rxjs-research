@@ -37,27 +37,20 @@ open import library.Layers using (seen-at; run-past-end; prefix-end; prefix-valu
 open import library.Prefixes using (prefix-trans; prefix-ext; prefix-++; prefix-self)
 open import library.Stamps using (Met; outs; outs-++; values; Ends)
 open import library.Programs using (events; Unbatched; plain)
-open import composite.proof.common.Beside using (left-read)
-open import composite.proof.common.Chain using (module Chain; in-outs; ends-snoc; later; at; Over)
-open import composite.proof.common.Layout using (Rows; from; onto; begins; map-laid; mapRows; takeRows; takeWhile-laid)
-open import composite.proof.common.Living using (live-of)
+open import library.Beside using (left-read)
+open import library.SameList using (in-outs; ends-snoc; later; at; Over)
+open import composite.proof.common.Chain using (module Chain)
+open import library.LayoutRows using (Rows)
+open import composite.proof.common.Layout using (from; onto; begins; map-laid; mapRows; takeRows; takeWhile-laid)
+open import library.Living using (live-of)
 open import composite.proof.common.Onto using (chain-over)
 open import composite.implementation.Operators using (concatᵒ; notices; machine; bufferCount; filled; buffer; tokens; Token; item; cut; stop; going; held)
 open import composite.proof.flatMap.Turns using (values-timed; finished; over-finishes)
 open import library.Runs using (Finishes; Live; timed)
 open import composite.proof.Shapes using (Sized)
-open import composite.proof.oneSource.Through using (ofRows; of-run; of-most; machineRows; machine-laid; lane-values)
-
-------------------------------------------------------------------------
--- The values of the simplest programs
-
--- All of them at once.
-instantly : ∀ {A : Set} → List A → List (ℕ × A)
-instantly = L.map (0 ,_)
-
-ofRows-timed : ∀ {A : Set} i (xs : List A) → timed (ofRows i xs) ≡ instantly xs
-ofRows-timed i []       = refl
-ofRows-timed i (x ∷ xs) = cong ((0 , x) ∷_) (ofRows-timed (suc i) xs)
+open import library.PrefixRows using (ofRows; of-run; of-most; machineRows; lane-values)
+open import composite.proof.oneSource.Through using (machine-laid)
+open import library.Stepped using (instantly; ofRows-timed; stepped; lane-ends; through; stepped-pre)
 
 timed-++ : ∀ {A : Set} (rs ss : Rows A) → timed (rs ++ ss) ≡ timed rs ++ timed ss
 timed-++ rs ss = trans (cong at (outs-++ rs ss)) (map-++ _ (outs rs) (outs ss))
@@ -165,18 +158,6 @@ module _ {A : Set} (s t : Unbatched [] A) where
       made (within {as = as} {t₀} {a} n mx vals ps mr eq)  = let (ws , all , _) = of-timed _ mx in part as a n (trans all (cong (_++ ws) vals)) ps mr eq
       made (whole refl (rx , c , mx , refl , _) ps e _)    =
         let (_ , _ , all) = of-timed _ mx ; (_ , _ , _ , p , m₂ , e₂ , eq) = two (all (ends-snoc rx)) ps in both p m₂ (trans e eq) (λ _ → e₂)
-
-------------------------------------------------------------------------
--- What a machine shows
-
-stepped : ∀ {S A B : Set} → (S → A → S × List B) → S → List A → List B
-stepped f z []       = []
-stepped f z (a ∷ as) = proj₂ (f z a) ++ stepped f (proj₁ (f z a)) as
-
-lane-ends : ∀ {B : Set} q i (ys : List B) {rs} → Ends (laneRows q i ys ++ rs) → Ends rs
-lane-ends q i []       e         = e
-lane-ends q i (y ∷ ys) (here ())
-lane-ends q i (y ∷ ys) (there e) = lane-ends q (suc i) ys e
 
 module _ {S A B : Set} (f : S → A → S × List B) where
 
@@ -378,14 +359,6 @@ bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
         by (some {ry} _ _ eq) = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (trans (++-identityʳ _) (sym eq)) (sized n [] (values ry) (inj₁ refl) z≤n))
         by (all {ry} _ _ eq)  = sized-pre n p (subst (λ w → Sized (suc n) (stepped (filled n) [] w)) (sym eq) (sized n [] (values ry) (inj₂ refl) z≤n))
 
-------------------------------------------------------------------------
--- `takeWhile` with its failing value
-
--- Up to the first value that fails, and it.
-through : ∀ {X : Set} → (X → Bool) → List X → List X
-through p []       = []
-through p (x ∷ xs) = if p x then x ∷ through p xs else [ x ]
-
 module _ {A : Set} (p : A → Bool) where
   takeRows-values : ∀ {t : EmissionSet A} {c rx} → Run t c rx → values (takeRows true p rx) ≡ through p (values rx)
   takeRows-values []                        = refl
@@ -430,10 +403,6 @@ filter-map {p = p} ((_ , x) ∷ xs) with p x
 shown-in : ∀ {A} (t : Unbatched [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
 shown-in t {q} {a} x = let (rx , m) = reach (plain t) (simulated (plain t)) [] (seen-at (plain t) x tt) tt tt in
   rx ++ [ (q , out a) ] , m , ∈-map⁺ proj₂ (in-outs (∈-++⁺ʳ rx (here refl)))
-
-stepped-pre : ∀ {S A B : Set} (f : S → A → S × List B) z {xs ys} → Prefix _≡_ xs ys → Prefix _≡_ (stepped f z xs) (stepped f z ys)
-stepped-pre f z []                          = []
-stepped-pre f z (_∷_ {a = a} refl p) = prefix-++ (proj₂ (f z a)) (stepped-pre f (proj₁ (f z a)) p)
 
 ------------------------------------------------------------------------
 -- What is held between the words

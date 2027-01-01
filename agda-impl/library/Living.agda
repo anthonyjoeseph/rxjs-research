@@ -2,7 +2,7 @@
 
 -- WHAT NEVER HANGS: `of`, and a `mergeMap` whose source's values are
 -- listed and whose lanes never hang.  Up to any tick, finitely many rows.
-module composite.proof.common.Living where
+module library.Living where
 
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _++_; [_])
@@ -23,7 +23,7 @@ open import denotation.Laws.Worlds.Leaves using (of-rows; of-in)
 open import denotation.Laws.Worlds using (InvAt; Ok)
 open import library.Ticks using (tick-≺)
 open import library.Programs using (Unbatched)
-open import composite.proof.flatMap.Flatten using (live-at)
+open import library.SyncRows using (live-at)
 open import library.Merged using (module Merged; Value; Covers)
 open import library.Runs using (Live)
 

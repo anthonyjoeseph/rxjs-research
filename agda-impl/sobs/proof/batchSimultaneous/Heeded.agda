@@ -34,7 +34,7 @@ open import sobs.implementation.InstEmit using (IE)
 open import library.Spread using (By; by-ext; by-trans; under-≺; few-down; Sp; sp-of; sp-cut; sp-trans; reached; join-spread;
   take-spread)
 open import library.Readings using (inst-⊕)
-open import sobs.proof.batchSimultaneous.Place using (up-lane; low-lane)
+open import library.Place using (up-lane; low-lane)
 open import sobs.proof.batchSimultaneous.Told using (both; module Tell)
 
 open Operators {C = Timeline} ending using (Read; emit; over; done; heed; going)

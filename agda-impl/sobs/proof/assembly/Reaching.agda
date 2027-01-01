@@ -36,7 +36,7 @@ open import denotation.Laws.Worlds using (InvAt; Hots)
 open import library.Layers using (run-++; cursor-snoc)
 open import library.Attribution using (Live)
 open import library.EnterFew using (enter-few)
-open import sobs.proof.assembly.Reach using (module Reached)
+open import library.Reach using (module Reached)
 
 open Elaborate {C = Timeline} ending using (elaborate)
 

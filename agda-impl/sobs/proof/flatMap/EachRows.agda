@@ -32,7 +32,7 @@ open import library.TableKit using (TR)
 open import library.TableDen using (DenOf; Admits; tab-at)
 open import library.TableRows using (unpin)
 open import library.ListTR using (laneD; ent; merge-tr)
-open import sobs.proof.flatMap.MergeEach using (below-before)
+open import library.Rejoined using (below-before)
 open import library.OfRows using (OfRow; oi; oe; of-rows)
 
 open Operators {C = Timeline} ending using (each)

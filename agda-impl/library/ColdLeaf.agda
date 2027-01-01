@@ -4,7 +4,7 @@
 -- at `p*`, where the elaboration subscribes it, step together, at one
 -- depth, their timers created alike (`Mk`).  So a step and its partner are
 -- a leaf's row (`Rw`).
-module sobs.proof.leaves.ColdLeaf where
+module library.ColdLeaf where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using ([]; [_])
@@ -22,7 +22,7 @@ open import denotation.Laws.ColdInv using (depth)
 open import denotation.Laws.Worlds using (∙-inj)
 open import denotation.Simultaneity using (effect-tick)
 open import library.ColdWalk using (Step; now; late; stop; module Walk)
-open import sobs.proof.leaves.MadeOrd using (module Made)
+open import library.MadeBy using (module Made)
 
 -- A step is not the close.
 step-off : ∀ x {i} → ¬ x ⊕ [ ix i ] ≡ x ⊕ [ last ]

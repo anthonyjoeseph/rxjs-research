@@ -25,7 +25,8 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import denotation.Simultaneity using (effect-tick)
 import quickcheck.Tabled as Tb
 open import library.HorizonCorr using (module Inter; Own; OwnPut)
-open import sobs.proof.leaves.MadeOrd using (module Made; leaf-rest)
+open import library.MadeBy using (module Made)
+open import sobs.proof.leaves.MadeOrd using (leaf-rest)
 open import sobs.implementation.InstEmit using (IE)
 open import library.Horizon using (Tag)
 open import library.OkAt using (OkAt)
@@ -35,7 +36,8 @@ open import sobs.proof.common.TableEnv using (Rest)
 open import library.TableFair using (LinkedOn)
 open import library.TableKit using (TR)
 open import library.SpinKit using (lastL; lastL-⊕)
-open import sobs.proof.leaves.TableOf using (Step; at-ix; at-last; W; step; of-tab)
+open import library.OfSteps using (Step; at-ix; at-last; W; step)
+open import sobs.proof.leaves.TableOf using (of-tab)
 
 module _ (p p* : Pos) where
   open Made p p* []
