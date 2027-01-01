@@ -19,7 +19,9 @@ must_fail undeclared UNDECLARED
 must_fail claim CLAIM
 must_fail pragma PRAGMA
 must_fail none "no modules"
-out=$("$T" --src "$S/ok" 2>&1) || { echo "SELFTEST FAIL: ok was rejected: $out"; fail=1; }
+for t in ok owing; do
+  out=$("$T" --src "$S/$t" 2>&1) || { echo "SELFTEST FAIL: $t was rejected: $out"; fail=1; }
+done
 
 [ $fail -eq 0 ] || exit 1
-echo "unsafe-selftest: PASS (a proof module undeclared, a claim doing IO, an unsafe pragma and an empty tree fire; the clean tree, its test runner undeclared, does not)"
+echo "unsafe-selftest: PASS (a proof module undeclared, a claim doing IO, an unsafe pragma and an empty tree fire; the clean tree, its test runner undeclared, and a module over a postulate do not)"
