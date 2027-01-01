@@ -19,14 +19,10 @@ open import library.Asking using (Asked; ahead)
 open import library.Begun using (Found; Got; Ans; At; sooner; widen; excused; answer; ans; found)
 open import library.Keeps using (own-ix)
 open import library.Spread using (few-of; past-sub)
-open Elab using (Read; emit; over; done; heed; going; told; Batching; bstep; batchˢ; both; beginsOf; begins)
 
 open Found
 open Ans
 open At
-
-data IsEmit {A : Set} : Read A → Set where
-  is-emit : ∀ {e} → IsEmit (emit e)
 
 widen-at : ∀ {A : Set} {d : Den A} {C C′ : Pos → Set} {P : A → Set} {p} → (∀ {u} → C u → C′ u) → At d C P p → At d C′ P p
 widen-at w g .reads lt = widen w (g .reads lt)

@@ -50,7 +50,7 @@ open import library.Spread using (before-source; By; by-ext; Spread; few-spread;
 private module Elab = Operators {C = Timeline} ending
 open Elab using (Read; emit; over; done; heed; going; told; Batching; bstep; batchˢ; both; beginsOf; begins)
 open import sobs.implementation.InstEmit using (begin; value; IE)
-open import library.SrcAt using (IsEmit; is-emit; Or; Src; module Src; src-at)
+open import library.SrcAt using (Or; Src; module Src; src-at)
 
 open Found
 open Ans
@@ -58,6 +58,9 @@ open At
 
 data IsBegin {A : Set} : IE A → Set where
   is-begin : IsBegin begin
+
+data IsEmit {A : Set} : Read A → Set where
+  is-emit : ∀ {e} → IsEmit (emit e)
 
 of-at : ∀ {A : Set} (xs : List A) {C P p} → At (Op.of xs) C P p
 of-at xs = vac-at λ {u} _ → inj₂ (of-keep (λ {q} {l} → before-down u {q} {l}) xs)
