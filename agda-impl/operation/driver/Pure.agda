@@ -30,7 +30,7 @@ import operation.Observable as O
 open import denotation.Events using (Timeline; fixed; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
   renaming (ending to endingᵀ)
 open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_; instant; _≟ⁱ_)
-open import operation.Key using (Key; after; never) renaming (at to atᴷ)
+open import operation.Key using (Key; after; never; _<ᴷ_) renaming (at to atᴷ)
 
 ------------------------------------------------------------------------
 -- Observing a run
@@ -192,31 +192,30 @@ module World (R : Set) where
   tied : ∀ {X : Set} → ((X → Mᴾ ⊤) → X → Mᴾ ⊤) → X → Mᴾ ⊤
   tied f x = act λ s → on (spin (Sim.fuel s) f x) s
 
-  -- A key in a position's instant.
-  within : Pos → Maybe Key → Bool
-  within p (just (atᴷ q)) = does (instant q ≟ⁱ instant p)
-  within p _              = false
+  ------------------------------------------------------------------------
+  -- What is pushed next
 
-  -- A live leaf whose next step is in the instant of its subscription
-  -- at `p`: still in its first frame.
-  sync : Pos → Poke R → Bool
-  sync p gone                = false
-  sync p (leaf b l cl dv st) = b ∧ within p (due l)
+  -- The tape whose next step is keyed least, by its leaf's path, once
+  -- the machine has nothing of its own keyed earlier left to run.
+  queue : Conf R → Maybe (List ℕ × Key)
+  queue ⟨ c , s , m , p ⟩ with Machine.search top (plug c s)
+  ... | just (found (_ , _ , c′ , _) leafM k) = just (dirs c′ , k)
+  ... | _                                     = nothing
 
-  -- A timeline's first frame pushed, a step at a time, the machine run
-  -- on after each (`pulse`).  The value an instant's end owes is no part
-  -- of a first frame: the clock pushes it.
-  bursts : ∀ {A} → Timeline A → Bool
-  bursts (fixed _)   = true
-  bursts (endingᵀ _) = false
+  -- Each tape's step pushed as it comes due, while `ok` of its key.
+  pushes : (Key → Bool) → (List ℕ → Mᴾ ⊤) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
+  pushes ok push self tt = reads λ k → turn (queue k)
+    where
+      turn : Maybe (List ℕ × Key) → Mᴾ ⊤
+      turn nothing        = still tt
+      turn (just (π , d)) = if ok d then (push π then λ _ → self tt) else still tt
 
-  burst : Pos → List ℕ → (List ℕ → Mᴾ ⊤) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
-  burst p π pulse self tt = reads λ k → if sync p (poke π k) then (pulse π then λ _ → self tt) else still tt
-
+  -- A timeline's first frame is pushed from inside its subscription: what
+  -- is keyed under where it was made.  Its later frames, and a value told
+  -- as the instant ends, are the clock's to push.
   begins : ∀ {A} → Timeline A → Pos → (Tape A → Conf R) → (List ℕ → Mᴾ ⊤) → (List ℕ → Mᴾ Bool) → Mᴾ ⊤
   begins x p k pulse ask =
-    set (tick p) k′ then λ _ → if bursts x then tied (burst p (spot k′) pulse) tt else still tt
-    where k′ = k (opening (seat x p) (tape x))
+    set (tick p) (k (opening (seat x p) (tape x))) then λ _ → tied (pushes (_<ᴷ after p) pulse) tt
 
   takes : Poke R → Mᴾ Bool
   takes pk with deliver pk
@@ -249,20 +248,9 @@ module World (R : Set) where
   ------------------------------------------------------------------------
   -- The world's clock
 
-  -- The tape whose next step is keyed least, by its leaf's path, once
-  -- the machine has nothing of its own left to run.
-  queue : Conf R → Maybe (List ℕ × Key)
-  queue ⟨ c , s , m , p ⟩ with Machine.search top (plug c s)
-  ... | just (found (_ , _ , c′ , _) leafM k) = just (dirs c′ , k)
-  ... | _                                     = nothing
-
-  -- Each tape's turn pushed as it comes due, while the clock allows.
-  events : (Key → Bool) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
-  events ok self tt = reads λ k → turn (queue k)
-    where
-      turn : Maybe (List ℕ × Key) → Mᴾ ⊤
-      turn nothing        = still tt
-      turn (just (π , d)) = if ok d then (Loop.drive (Loop.pulse π) then λ _ → self tt) else still tt
+  -- Each tape's step once nothing else runs, while the clock allows.
+  events : (Key → Bool) → ⊤ → Mᴾ ⊤
+  events ok = tied (pushes ok λ π → Loop.drive (Loop.pulse π))
 
   -- Nothing run yet, with fuel.
   blank : ℕ → Sim
@@ -271,7 +259,7 @@ module World (R : Set) where
   -- The world after a program's run: subscribed, then every event the
   -- clock allows.
   ended : (Key → Bool) → ℕ → PureObs [] R → Sim
-  ended ok n o = proj₂ (on (Loop.subscribe o then λ _ → tied (events ok) tt) (blank n))
+  ended ok n o = proj₂ (on (Loop.subscribe o then λ _ → events ok tt) (blank n))
 
   ------------------------------------------------------------------------
   -- The run, read up to a horizon

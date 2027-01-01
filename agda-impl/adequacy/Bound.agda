@@ -35,13 +35,14 @@ open import denotation.EmissionSet using (EmissionSet; out; end; skip; pin; _≺
   LaneOf; module Joining; module Scan; module TakeWhile; module Connecting; module Merge; module Bounded; module Switch; module Exhaust; module Joiner)
 open import denotation.Laws.Modulus using (≼-false; ≼-trans; ≺-≼-≺; ≼-≺-≺; ≺→≼; ≺-ext; ≺-trans; ≼-antisym; ≼-refl; ≼-or-≻)
 open import denotation.Laws.Worlds using (notT; inside-⊑; ⊑-inside; Ok; Hots; InvAt; InvD; W⁼; GoodEnv; world-after; ok-step; ⊕-assoc)
+open import denotation.Laws.Under using (under-c₀)
 open import denotation.Laws.JoinInv using (module JoinerI; module Join; module SwitchI; switch-cut-up)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws using (inv-⟦⟧; good-cons)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.ColdInv using (slot; slot-last; burst-lb)
 import denotation.Laws.Connect as LC
-open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; clash; <ᴷ-trans; ≮ᴷ-trans; <ᴷ-asym; after-lt; attach-next; past-attach; at-after)
+open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; clash; <ᴷ-trans; ≮ᴷ-trans; <ᴷ-asym; after-lt; attach-next; past-attach)
 open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 open Machine using (St; Scope; unbound; binds; CS; cs; own; bodyM; cpAt; coldS; ofS; takeS; flatS; connS; joinS)
 open import adequacy.Rows using (full; pendRows; Frozen; Inbox; this; that; tapeE)
@@ -124,11 +125,7 @@ thru-under : ∀ {p q r} → p ≼ q ⊎ T (inside q p) → r ≼ p → r ≼ q 
 thru-under {p} {q} {r} (inj₁ pq) rp = inj₁ (≼-trans {r} {p} {q} rp pq)
 thru-under {p} {q} {r} (inj₂ i)  rp with ≼-or-≻ r q
 ... | inj₁ rq = inj₁ rq
-... | inj₂ qr with inside q r in e | inside-⊑ q p i
-...   | true  | _        = inj₂ tt
-...   | false | zs , refl = ⊥-elim (rp (Equivalence.from T-≡ (trans (sym (at-<ᴷ (q ⊕ zs) r))
-          (<ᴷ-trans (at (q ⊕ zs)) (after q) (at r) (at-after q zs)
-            (after-lt q r (Equivalence.to T-≡ qr) (λ z eq → subst T e (⊑-inside {q} {r} (z , eq))))))))
+... | inj₂ qr = inj₂ (⊑-inside (under-c₀ q p r (inside-⊑ q p i) qr rp))
 
 lo-p : ∀ {Γ A} {s : St Γ A} {p} → Lo s (at p) → LoP s p
 lo-p {p = p} lo {at y}    ki      = ≮-≼ y p (lo ki)

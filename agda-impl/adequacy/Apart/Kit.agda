@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import operation.driver.Pure using (module Machine)
 open import adequacy.KeyOrder using (module Driver)
 open Machine using (Ctx; St; Mode; Conf; ⟨_,_,_,_⟩; plug; subscribing; absorbed; rising; Stepped)
-open import operation.Key using (at; after; _<ᴷ_; <ᴷ-irrefl; clash; <ᴷ-asym; after-in)
+open import operation.Key using (at; after; _<ᴷ_; <ᴷ-irrefl; clash; <ᴷ-asym; after-in; NoShut)
 open import adequacy.Apart.Cone using (Cone; Kid; pre; cone-trans; cone-up; cone-apart; cone-after)
 open import adequacy.Apart.Region using (Rg; cn; tl; pt; cl; In; Out; Sep; NoCl; Sub; Fut; Keyed; sub-in; self; f-cn; f-tl; far-of)
 open import adequacy.Apart.Items using (items; plug-items; lhs; rhs; hole; thin; no-cl; ap-++⁻)
@@ -112,11 +112,11 @@ cl-pt : ∀ {q} → Sep (cl q) (pt q)
 cl-pt {q} = (<ᴷ-irrefl (after q) , λ _ → refl) , (<ᴷ-irrefl (after q) , λ _ → refl)
 
 -- The run a level down, the after above it owed.
-cl-up : ∀ {p l} → Sep (cl (p ⊕ [ l ])) (pt p)
-cl-up {p} {l} = out , out
+cl-up : ∀ {p l} → {_ : NoShut [ l ]} → Sep (cl (p ⊕ [ l ])) (pt p)
+cl-up {p} {l} {ns} = out , out
   where
     out : Out (cl (p ⊕ [ l ])) p
-    out = <ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l []) , λ c → ⊥-elim (cone-up l [] c)
+    out = <ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l [] {ns}) , λ c → ⊥-elim (cone-up l [] c)
 
 -- A child's subtree owed, the after above it owed.
 cn-up : ∀ {p l} → Sep (cn (p ⊕ [ l ])) (pt p)

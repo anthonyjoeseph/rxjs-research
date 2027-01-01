@@ -37,7 +37,7 @@ open import denotation.Events using (<ᵖ-▸; <ᵖ-trans; <ᵖ-asym; ix-<)
 open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to overT)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; Att; attAt; attached; Owe; free; cpAt; cutAt; overAt; Ev; plug; own; unsub; cut; killAll; unsubIf; off; offL; offIf; ended)
-open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; ≮ᴷ-trans; <ᴷ-asym; at-after)
+open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; ≮ᴷ-trans; <ᴷ-asym; at-after; NoShut)
 open import adequacy.Least using (KeyIn; k-own; k-kid; k-map; k-scan; k-cut; k-ln; k-take; k-outer; k-lane; k-src; k-body; Lo)
 open import adequacy.Stamped using (StOK; LOK; QOK)
 open import adequacy.Floor.Keys using (OwnOf; ob; os; oo; own-cls; own-bld)
@@ -389,8 +389,8 @@ tl-keyed {u} {i} h k y (inj₁ (j , le , c)) = past-of {u ▸ ix i} h (≼-trans
 tl-keyed {u} {i} h k y (inj₂ c) = past-of {u ▸ ix i} h (≼-trans (inj₁ (<ᵖ-▸ u {ix i} {last} refl)) (cone-ge c)) k
 
 -- A take's teardown after the end it owes.
-pt-under : ∀ p y h → at (p ⊕ y) <ᴷ h ≡ false → Keyed h (pt p)
-pt-under p y h k = ≮ᴷ-trans (after p) (at (p ⊕ y)) h (<ᴷ-asym (at (p ⊕ y)) (after p) (at-after p y)) k
+pt-under : ∀ p l h → {_ : NoShut [ l ]} → at (p ⊕ [ l ]) <ᴷ h ≡ false → Keyed h (pt p)
+pt-under p l h {ns} k = ≮ᴷ-trans (after p) (at (p ⊕ [ l ])) h (<ᴷ-asym (at (p ⊕ [ l ])) (after p) (at-after p [ l ] {ns})) k
 
 private
   ib-keyed : ∀ {A h} q (e : Ev A) ib → QOK ((q , e) ∷ ib) → at q <ᴷ h ≡ false → All (Keyed h) (ibI ((q , e) ∷ ib))
@@ -426,7 +426,7 @@ mutual
   keyed (lnS b s)                   hs lo = keyed s hs (λ h → lo (k-kid (k-ln h)))
   keyed (takeS i q free s)          hs lo = keyed s hs (λ h → lo (k-kid (k-take h)))
   keyed {h = h} (takeS i q (cpAt p) s)      hs lo =
-    cn-keyed h (lo (k-own (here refl))) ∷ pt-under p [ last ] h (lo (k-own (here refl))) ∷ keyed s hs (λ h → lo (k-kid (k-take h)))
+    cn-keyed h (lo (k-own (here refl))) ∷ pt-under p last h (lo (k-own (here refl))) ∷ keyed s hs (λ h → lo (k-kid (k-take h)))
   keyed (takeS i q (cutAt p) s)     hs lo = lo (k-own (here refl)) ∷ keyed s hs (λ h → lo (k-kid (k-take h)))
   keyed (takeS i q (overAt p) s)    hs lo = keyed s hs (λ h → lo (k-kid (k-take h)))
   keyed (flatS op f ω d n q o ls)     (ho , hl) lo = all-++ (keyed o ho (λ h → lo (k-kid (k-outer h)))) (keyedL ls hl (λ m h → lo (k-kid (k-lane m h))))
