@@ -12,8 +12,9 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
+open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Nat using (zero; suc; _+_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -24,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (Obs)
 open import denotation.Events using (Timeline)
 open import denotation.Position using (Pos; _<ᵖ_)
-open import operation.Key using (Key; at; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-irrefl; <ᴷ-asym; at-<ᴷ)
+open import operation.Key using (Key; at; never; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-irrefl; <ᴷ-asym; at-<ᴷ)
 import operation.Observable as O
 open import operation.driver.Pure using (Tape; due; peek; module Machine)
 open Machine using (St; Ctx; CS; cs; attAt; attached; free; cpAt; cutAt; overAt; Ev; Found; found; Mark; leafM; Cand; Out; alive; plug; dirs; downs; pickL;
@@ -36,7 +37,7 @@ open import adequacy.Least using (KeyIn; k-own; Lo; Below; keyOf; Keeps; first-l
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; Owned; o-none; o-just; seek-owned; found-least)
 open import adequacy.Floor.Keys using (plug-in; own-cls; ob; os; oo)
 open import adequacy.Stamped using (StOK; LOK; QOK)
-open import adequacy.Pushed.Owed using (Owed; OwedL; attO; oweO; csO; ibO)
+open import adequacy.Pushed.Owed using (Owed; OwedL; attO; oweO; csO; ibO; both; anything)
 
 -- What a runtime says of its leaves.
 Due Peek : Set₁
@@ -156,19 +157,23 @@ module Bound (d : Due) (pk : Peek) where
 ------------------------------------------------------------------------
 -- Two searches racing the same marks up to a key
 
-module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (κ₀ : Key) where
+module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set) (κ₀ : Key) where
   private
     module E = O.Engine Timeline Tape d pk
     module F = O.Engine Timeline Tape d′ pk′
 
-  -- Nothing, or keyed past `κ₀`, by the mark's own key.
+  -- Raced by the mark's own key, and that one `M` holds of.
+  Good : ∀ {R} → Found R → Key → Set
+  Good f h = Found.key f ≡ h × M h
+
+  -- Nothing, or keyed past `κ₀`.
   High : ∀ {R A} → Maybe (Cand R A) → Set
   High nothing            = ⊤
-  High (just (f , h , _)) = κ₀ <ᴷ h ≡ true × Found.key f ≡ h
+  High (just (f , h , _)) = κ₀ <ᴷ h ≡ true × Good f h
 
   -- One mark, keyed no later than `κ₀`; or none of either's is.
   data Same {R A : Set} : Maybe (Cand R A) → Maybe (Cand R A) → Set₁ where
-    low  : ∀ {f h o o′} → κ₀ <ᴷ h ≡ false → Found.key f ≡ h → Same (just (f , h , o)) (just (f , h , o′))
+    low  : ∀ {f h o o′} → κ₀ <ᴷ h ≡ false → Good f h → Same (just (f , h , o)) (just (f , h , o′))
     high : ∀ {x y} → High x → High y → Same x y
 
   private
@@ -208,7 +213,7 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (κ₀ : Key) whe
     hi-t : ∀ {R A B} {t : Key → Out A → Key × Out B} → Keeps t → ∀ (f : Found R) h o → Hi (just (f , h , o)) → Hi (just (f , t h o))
     hi-t kp f h o hx rewrite kp h o = hx
 
-    lo-t : ∀ {R A B} {t u : Key → Out A → Key × Out B} → Keeps t → Keeps u → ∀ (f : Found R) h o o′ → κ₀ <ᴷ h ≡ false → Found.key f ≡ h
+    lo-t : ∀ {R A B} {t u : Key → Out A → Key × Out B} → Keeps t → Keeps u → ∀ (f : Found R) h o o′ → κ₀ <ᴷ h ≡ false → Good f h
          → Same (just (f , t h o)) (just (f , u h o′))
     lo-t {t = t} {u} kp kp′ f h o o′ lo k with t h o | kp h o | u h o′ | kp′ h o′
     ... | _ , _ | refl | _ , _ | refl = low lo k
@@ -278,23 +283,20 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (κ₀ : Key) whe
 
   -- Every tape past `κ₀`, to both.
   Far : ∀ {A} → Tape A → Set
-  Far l = (∀ {κ} → d l ≡ just κ → κ₀ <ᴷ κ ≡ true) × (∀ {κ} → d′ l ≡ just κ → κ₀ <ᴷ κ ≡ true)
+  Far l = (∀ {κ} → d l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ) × (∀ {κ} → d′ l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ)
 
   private
-    All⊤ : Key → Set
-    All⊤ _ = ⊤
-
-    marks : ∀ {R Γ A} (c : Ctx R Γ A) s ms → Same (E.ownBest c s ms) (F.ownBest c s ms)
-    marks c s []             = high tt tt
-    marks c s ((m , κ) ∷ ms) = first-same one (marks c s ms)
+    marks : ∀ {R Γ A} (c : Ctx R Γ A) s ms → All (λ mk → M (proj₂ mk)) ms → Same (E.ownBest c s ms) (F.ownBest c s ms)
+    marks c s []             _         = high tt tt
+    marks c s ((m , κ) ∷ ms) (h ∷ᴬ hs) = first-same one (marks c s ms hs)
       where
         one : Same (just (found (_ , _ , c , s) m κ , κ , E.outOf c s m)) (just (found (_ , _ , c , s) m κ , κ , F.outOf c s m))
         one with κ₀ <ᴷ κ in e
-        ... | true  = high (e , refl) (e , refl)
-        ... | false = low e refl
+        ... | true  = high (e , refl , h) (e , refl , h)
+        ... | false = low e (refl , h)
 
   mutual
-    seek-same : ∀ {R Γ A} (c : Ctx R Γ A) s → Owed All⊤ Far s → Same (E.seek c s) (F.seek c s)
+    seek-same : ∀ {R Γ A} (c : Ctx R Γ A) s → Owed M Far s → Same (E.seek c s) (F.seek c s)
     seek-same c (pend o q)              h = high tt tt
     seek-same {Γ = Γ} c (coldS b l)     (h , h′) =
       first-same {x = E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))} {F.ownBest c (coldS b l) (F.own (coldS {Γ = Γ} b l))}
@@ -302,40 +304,40 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (κ₀ : Key) whe
       where
         leaf-e : ∀ {ms} → Leaf.Owns d pk {Γ} b l ms → High (E.ownBest c (coldS b l) ms)
         leaf-e Leaf.none     = tt
-        leaf-e (Leaf.some e) = h e , refl
+        leaf-e (Leaf.some e) = proj₁ (h e) , refl , proj₂ (h e)
         leaf-f : ∀ {ms} → Leaf.Owns d′ pk′ {Γ} b l ms → High (F.ownBest c (coldS b l) ms)
         leaf-f Leaf.none     = tt
-        leaf-f (Leaf.some e) = h′ e , refl
-    seek-same c s@(ofS i p [])            h = first-same (marks c s (E.own s)) (high tt tt)
-    seek-same c s@(ofS i p (_ ∷ _))       h = first-same (marks c s (E.own s)) (high tt tt)
+        leaf-f (Leaf.some e) = proj₁ (h′ e) , refl , proj₂ (h′ e)
+    seek-same c s@(ofS i p [])            h = first-same (marks c s (E.own s) (h ∷ᴬ []ᴬ)) (high tt tt)
+    seek-same c s@(ofS i p (_ ∷ _))       h = first-same (marks c s (E.own s) (h ∷ᴬ []ᴬ)) (high tt tt)
     seek-same c doneS                   h = high tt tt
     seek-same c (mapS f s)              h = first-same (high tt tt) (retag-same (mapKp f) (seek-same (inMap f c) s h))
     seek-same c (scanS f z s)           h = first-same (high tt tt) (retag-same (scanKp f z) (seek-same (inScan f z c) s h))
     seek-same c t@(cutS l attached s)   (_ , h) = first-same (high tt tt) (retag-same (cutKp l) (seek-same (inCut l attached c) s h))
-    seek-same c t@(cutS l (attAt p) s)  (_ , h) = first-same (marks c t (E.own t)) (retag-same (cutKp l) (seek-same (inCut l (attAt p) c) s h))
+    seek-same c t@(cutS l (attAt p) s)  (hw , h) = first-same (marks c t (E.own t) (hw ∷ᴬ []ᴬ)) (retag-same (cutKp l) (seek-same (inCut l (attAt p) c) s h))
     seek-same c (lnS b s)               h = first-same (high tt tt) (seek-same (inLn b c) s h)
     seek-same c t@(takeS i q w@free s)       (_ , h) = first-same (high tt tt) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
-    seek-same c t@(takeS i q w@(cpAt _) s)   (_ , h) = first-same (marks c t (E.own t)) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
-    seek-same c t@(takeS i q w@(cutAt _) s)  (_ , h) = first-same (marks c t (E.own t)) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
+    seek-same c t@(takeS i q w@(cpAt _) s)   (hw , h) = first-same (marks c t (E.own t) (hw ∷ᴬ []ᴬ)) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
+    seek-same c t@(takeS i q w@(cutAt _) s)  (hw , h) = first-same (marks c t (E.own t) (hw ∷ᴬ []ᴬ)) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
     seek-same c t@(takeS i q w@(overAt _) s) (_ , h) = first-same (high tt tt) (retag-same (takeKp i q w) (seek-same (inTake i q w c) s h))
     seek-same c (flatS op f ω δ n q o ls) (ho , hl) =
       first-same (high tt tt) (race-same δ n q (seek-same (inOuter op f ω δ n q ls c) o ho) (lanes-same c op f ω δ n q o [] ls hl))
-    seek-same c t@(connS k o b) (_ , ho , hb) =
-      first-same (conn k) (source-same (seek-same (inSrc k b c) o ho) (seek-same (inBody k o c) b hb))
+    seek-same c t@(connS k o b) (hk , ho , hb) =
+      first-same (conn k hk) (source-same (seek-same (inSrc k b c) o ho) (seek-same (inBody k o c) b hb))
       where
-        conn : ∀ k → Same (E.ownBest c (connS k o b) (E.own (connS k o b))) (F.ownBest c (connS k o b) (F.own (connS k o b)))
-        conn k@(cs _ _ _ nothing  nothing  nothing  _ _ _ _) = high tt tt
-        conn k@(cs _ _ _ nothing  nothing  (just _) _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ nothing  (just _) nothing  _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ nothing  (just _) (just _) _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ (just _) nothing  nothing  _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ (just _) nothing  (just _) _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ (just _) (just _) nothing  _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
-        conn k@(cs _ _ _ (just _) (just _) (just _) _ _ _ _) = marks c (connS k o b) (E.own (connS k o b))
+        conn : ∀ k → csO M Far k → Same (E.ownBest c (connS k o b) (E.own (connS k o b))) (F.ownBest c (connS k o b) (F.own (connS k o b)))
+        conn k@(cs _ _ _ nothing  nothing  nothing  _ _ _ _) _ = high tt tt
+        conn k@(cs _ _ _ nothing  nothing  (just _) _ _ _ _) (_ , _ , h₃) = marks c (connS k o b) (E.own (connS k o b)) (h₃ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ nothing  (just _) nothing  _ _ _ _) (_ , h₂ , _) = marks c (connS k o b) (E.own (connS k o b)) (h₂ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ nothing  (just _) (just _) _ _ _ _) (_ , h₂ , h₃) = marks c (connS k o b) (E.own (connS k o b)) (h₂ ∷ᴬ h₃ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ (just _) nothing  nothing  _ _ _ _) (h₁ , _ , _) = marks c (connS k o b) (E.own (connS k o b)) (h₁ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ (just _) nothing  (just _) _ _ _ _) (h₁ , _ , h₃) = marks c (connS k o b) (E.own (connS k o b)) (h₁ ∷ᴬ h₃ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ (just _) (just _) nothing  _ _ _ _) (h₁ , h₂ , _) = marks c (connS k o b) (E.own (connS k o b)) (h₁ ∷ᴬ h₂ ∷ᴬ []ᴬ)
+        conn k@(cs _ _ _ (just _) (just _) (just _) _ _ _ _) (h₁ , h₂ , h₃) = marks c (connS k o b) (E.own (connS k o b)) (h₁ ∷ᴬ h₂ ∷ᴬ h₃ ∷ᴬ []ᴬ)
     seek-same c (joinS j g x [])              h = high tt tt
-    seek-same c t@(joinS j g x ((_ , _) ∷ _)) h = first-same (marks c t (E.own t)) (high tt tt)
+    seek-same c t@(joinS j g x ((_ , _) ∷ _)) (h , _) = first-same (marks c t (E.own t) (h ∷ᴬ []ᴬ)) (high tt tt)
 
-    lanes-same : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → Obs Timeline Γ B) ω δ n q (o : St Γ A) pre ls → OwedL All⊤ Far ls
+    lanes-same : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → Obs Timeline Γ B) ω δ n q (o : St Γ A) pre ls → OwedL M Far ls
                → Same (E.lanes c op f ω δ n q o pre ls) (F.lanes c op f ω δ n q o pre ls)
     lanes-same c op f ω δ n q o pre []         _        = high tt tt
     lanes-same c op f ω δ n q o pre (s ∷ post) (h , hl) =
@@ -380,7 +382,7 @@ downs-dirs c s = trans (cong (λ π → downs π top (plug c s)) (sym (++-identi
 
 -- What is asked of every mark and tape, asked of a mark a node owns.
 own-owed : ∀ {M : Key → Set} {T : ∀ {A} → Tape A → Set} {Γ A} {s : St Γ A} {m κ} → Marked s m → (m , κ) ∈ Machine.own s → Owed M T s
-         → M κ ⊎ (Σ Set λ B → Σ (Tape B) λ l → T l × due l ≡ just κ)
+         → M κ ⊎ (m ≡ leafM × (Σ Set λ B → Σ (Tape B) λ l → T l × due l ≡ just κ))
 own-owed (ofK i p [])           (here refl) h       = inj₁ h
 own-owed (ofK i p (_ ∷ _))      (here refl) h       = inj₁ h
 own-owed (attK l p s)           (here refl) (h , _) = inj₁ h
@@ -392,7 +394,7 @@ own-owed (conK k o b _ _) mi ((h₁ , h₂ , h₃) , _) with own-cls k {o} {b} m
 ... | os e rewrite e = inj₁ h₂
 ... | oo e rewrite e = inj₁ h₃
 own-owed (leafK b l) mi h with due l in e
-own-owed (leafK b l) (here refl) h | just _ = inj₂ (_ , l , h , e)
+own-owed (leafK b l) (here refl) h | just _ = inj₂ (refl , _ , l , h , e)
 
 -- No key owed earlier than a bound: of every mark and every tape.
 Since : Key → Key → Set
@@ -408,3 +410,46 @@ lo-owed t {h} ok lo = Bound.seek-owed due peek (Since h) (Sinceᵀ h) (λ l f �
     bound b with Machine.seek top t | seek-owned top t
     bound {κ} b | just (found (_ , _ , c , s) m κ′ , _ , _) | o-just mk mi pe refl =
       ≮ᴷ-trans κ κ′ h b (lo (subst (λ z → KeyIn z κ′) pe (plug-in c (k-own mi))))
+
+------------------------------------------------------------------------
+-- The loop's search, no tape keyed
+
+-- No tape is the machine's to play.
+none : Due
+none _ = nothing
+
+mute : Peek
+mute _ = nothing
+
+module P = O.Engine Timeline Tape none mute
+
+-- Past a bound: no earlier than the key, or, under none, never.
+Past : Maybe Key → Key → Set
+Past = Below
+
+-- The marks owed are no earlier than the next the loop would run.
+next-owed : ∀ {R} (t : St [] R) → StOK t → Owed (Past (mapᴹ Found.key (P.search top t))) (λ _ → ⊤) t
+next-owed t ok = Bound.seek-owed none mute (Past (mapᴹ Found.key (P.search top t))) (λ _ → ⊤) (λ _ _ → tt) top t ok
+  (raced (Agree.seek-same none mute none mute (λ _ → ⊤) never top t (anything (λ _ → (λ ()) , λ ()) t)))
+  where
+    -- raced by its own key
+    raced : ∀ {x} → Agree.Same none mute none mute (λ _ → ⊤) never x x → ∀ {κ} → Below (keyOf x) κ → Past (mapᴹ Found.key (mapᴹ proj₁ x)) κ
+    raced {just _} (Agree.low _ (e , _))      {κ} b = subst (λ z → κ <ᴷ z ≡ false) (sym e) b
+    raced {just _} (Agree.high (_ , e , _) _) {κ} b = subst (λ z → κ <ᴷ z ≡ false) (sym e) b
+
+-- The mark the loop finds is one the tree owes.
+found-in : ∀ {R} (t : St [] R) {M fo} → Owed M (λ _ → ⊤) t → P.search top t ≡ just fo → M (Found.key fo)
+found-in t {M} h = go (Agree.seek-same none mute none mute M never top t (both (λ m _ → m) (λ _ _ → (λ ()) , λ ()) t h h))
+  where
+    go : ∀ {x fo} → Agree.Same none mute none mute M never x x → mapᴹ proj₁ x ≡ just fo → M (Found.key fo)
+    go {just _} (Agree.low _ (e , m))      refl = subst M (sym e) m
+    go {just _} (Agree.high (_ , e , m) _) refl = subst M (sym e) m
+
+-- WITH EVERY TAPE'S KEY PAST THE MARK THE LOOP FINDS, BOTH FIND IT.
+agree : ∀ {R} (t : St [] R) {fo} → Owed (λ _ → ⊤) (λ l → ∀ {κ} → due l ≡ just κ → Found.key fo <ᴷ κ ≡ true) t
+      → P.search top t ≡ just fo → Machine.search top t ≡ just fo
+agree t {fo} h = go (Agree.seek-same none mute due peek (λ _ → ⊤) (Found.key fo) top t (both (λ _ _ → tt) (λ f _ → (λ ()) , λ {κ} d → f {κ} d , tt) t h h))
+  where
+    go : ∀ {x y} → Agree.Same none mute due peek (λ _ → ⊤) (Found.key fo) x y → mapᴹ proj₁ x ≡ just fo → mapᴹ proj₁ y ≡ just fo
+    go (Agree.low _ _) refl = refl
+    go {just _} (Agree.high (lt , e , _) _) refl = ⊥-elim (clash lt (subst (λ z → Found.key fo <ᴷ z ≡ false) e (<ᴷ-irrefl (Found.key fo))))

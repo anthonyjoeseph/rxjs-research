@@ -7,7 +7,7 @@
 -- It makes no tape but by starting a cold, and shows one row at most.
 module adequacy.Pushed.Keeps where
 
-open import Data.Empty using (⊥)
+open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_; _∨_)
 open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; null)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -29,7 +29,7 @@ open import operation.driver.Pure using (PureObs; Tape; module Machine)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody;
                     St; flatS; connS; CS; cs; attAt; free; cpAt; cutAt; overAt; Ev; nx; cp; Mode; subscribing; absorbed; rising;
                     Conf; ⟨_,_,_,_⟩; Shown; plug; own; unsubIf; cut; killAll; closed; closedUp; alive; ended; start; dequeue; admit; rise; run; begin;
-                    Stepped; moved; starting; turn; quiet)
+                    leafM; Stepped; moved; starting; turn; quiet)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK)
 open import adequacy.Apart.Items using (items; csI; lhs; plug-items)
 open import adequacy.Floor.Keys using (own-cls; ob)
@@ -40,6 +40,11 @@ open import adequacy.Pushed.Owed using (Owed; OwedL; OwedC; OwedK; csO; owed-ʳ+
 At : ∀ {A} → Pos → Mode A → Pos → Set
 At e absorbed p = ⊤
 At e _        p = Under e p
+
+-- A program that is no cold.
+Warm : ∀ {Γ A} → PureObs Γ A → Set
+Warm (cold _) = ⊥
+Warm _        = ⊤
 
 -- One row at most.
 One : ∀ {R} → Shown R → Set
@@ -52,12 +57,12 @@ at-if true  hx hy = hx
 at-if false hx hy = hy
 
 module _ (M : Key → Set) (T : ∀ {A} → Tape A → Set) (e : Pos) (new : ∀ κ → Fresh e κ → M κ) where
-  -- What a step hands on.
+  -- What a step hands on, where the runtime has no part in it.
   Kept : ∀ {R} → Stepped R → Set₁
   Kept (moved k r _)    = Lift (lsuc lzero) (OwedK M T k × At e (Conf.mode k) (Conf.pos k) × One r)
-  Kept (starting _ _ _) = Lift (lsuc lzero) ⊤
-  Kept (turn _)         = Lift (lsuc lzero) ⊤
-  Kept quiet            = Lift (lsuc lzero) ⊤
+  Kept (starting _ _ _) = Lift (lsuc lzero) ⊥
+  Kept (turn _)         = Lift (lsuc lzero) ⊥
+  Kept quiet            = Lift (lsuc lzero) ⊥
 
   private
     KeptK : ∀ {R} → Conf R → Set
@@ -70,20 +75,20 @@ module _ (M : Key → Set) (T : ∀ {A} → Tape A → Set) (e : Pos) (new : ∀
     aft : ∀ {r} → Under e r → M (after r)
     aft {r} u = new (after r) u
 
-  begin-keeps : ∀ {R Γ A} (c : Ctx R Γ A) (o : PureObs Γ A) p → Under e p → OwedC M T c → Kept (begin c o p)
-  begin-keeps c (cold x)          p u hc = lift tt
-  begin-keeps c empty             p u hc = lift ((hc , mk last u) , tt , tt)
-  begin-keeps c (of [])           p u hc = lift ((hc , mk last u) , tt , tt)
-  begin-keeps c (of (_ ∷ _))      p u hc = lift ((hc , mk (ix 0) u) , tt , tt)
-  begin-keeps c (map f s)         p u hc = lift ((hc , tt) , u , tt)
-  begin-keeps c (scan f z s)      p u hc = lift ((hc , tt) , u , tt)
-  begin-keeps c (takeWhile i q s) p u hc = lift (((aft u , tt , hc) , tt) , u , tt)
-  begin-keeps c (flatMap op f s)  p u hc = lift (((aft u , tt , hc) , tt) , u , tt)
-  begin-keeps c (connect s b)     p u hc = lift ((((mk (ix 1) u , tt , tt) , tt , hc) , tt) , down (ix 0) u , tt)
-  begin-keeps c (connected x)     p u hc with closedUp c x
+  begin-keeps : ∀ {R Γ A} (c : Ctx R Γ A) (o : PureObs Γ A) p → Warm o → Under e p → OwedC M T c → Kept (begin c o p)
+  begin-keeps c (cold x)          p () u hc
+  begin-keeps c empty             p _ u hc = lift ((hc , mk last u) , tt , tt)
+  begin-keeps c (of [])           p _ u hc = lift ((hc , mk last u) , tt , tt)
+  begin-keeps c (of (_ ∷ _))      p _ u hc = lift ((hc , mk (ix 0) u) , tt , tt)
+  begin-keeps c (map f s)         p _ u hc = lift ((hc , tt) , u , tt)
+  begin-keeps c (scan f z s)      p _ u hc = lift ((hc , tt) , u , tt)
+  begin-keeps c (takeWhile i q s) p _ u hc = lift (((aft u , tt , hc) , tt) , u , tt)
+  begin-keeps c (flatMap op f s)  p _ u hc = lift (((aft u , tt , hc) , tt) , u , tt)
+  begin-keeps c (connect s b)     p _ u hc = lift ((((mk (ix 1) u , tt , tt) , tt , hc) , tt) , down (ix 0) u , tt)
+  begin-keeps c (connected x)     p _ u hc with closedUp c x
   ... | true  = lift ((hc , mk last u) , tt , tt)
   ... | false = lift ((hc , tt) , tt , tt)
-  begin-keeps c (defer l)         p u hc = lift ((hc , tt) , down (ix 1) u , tt)
+  begin-keeps c (defer l)         p _ u hc = lift ((hc , tt) , down (ix 1) u , tt)
 
   start-keeps : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → Under e p
               → OwedC M T c → Owed M T o → OwedL M T ls → KeptK (start c op f ω d n q o ls a p)
@@ -151,32 +156,32 @@ module _ (M : Key → Set) (T : ∀ {A} → Tape A → Set) (e : Pos) (new : ∀
   rise-keeps (inBody (cs cl false sa ba as ow ca ea sr sc) o c) s cp p u hj (hk , ho , hc) hs = lift ((hc , hk , ho , hs) , tt , tt)
 
   -- A mark fresh under `e` run.
-  run-keeps : ∀ {R Γ A} (c : Ctx R Γ A) {s : St Γ A} {m κ} → Marked s m → (m , κ) ∈ own s → Fresh e κ → ∀ r
+  run-keeps : ∀ {R Γ A} (c : Ctx R Γ A) {s : St Γ A} {m κ} → Marked s m → (m , κ) ∈ own s → (m ≡ leafM → ⊥) → Fresh e κ → ∀ r
             → OwedC M T c → Owed M T s → Kept (run c s m r)
-  run-keeps c (ofK i p [])       (here refl) fr r hc hs with closed c
+  run-keeps c (ofK i p [])       (here refl) nl fr r hc hs with closed c
   ... | true  = lift ((hc , tt) , tt , tt)
   ... | false = lift ((hc , tt) , fresh-pos fr , tt)
-  run-keeps c (ofK i p (x ∷ xs)) (here refl) fr r hc hs with closed c | xs
+  run-keeps c (ofK i p (x ∷ xs)) (here refl) nl fr r hc hs with closed c | xs
   ... | true  | _     = lift ((hc , tt) , tt , tt)
   ... | false | []    = lift ((hc , mk last (fresh-root p (ix i) fr)) , fresh-pos fr , tt)
   ... | false | _ ∷ _ = lift ((hc , mk (ix _) (fresh-root p (ix i) fr)) , fresh-pos fr , tt)
-  run-keeps c (attK l p s) (here refl) fr r hc (_ , hs) with unsubIf (not l) s | owed-unsubIf M T (not l) s hs
+  run-keeps c (attK l p s) (here refl) nl fr r hc (_ , hs) with unsubIf (not l) s | owed-unsubIf M T (not l) s hs
   ... | s′ , t | h = lift ((hc , tt , h) , tt , tt)
-  run-keeps c (conK k@(cs cl sl sa (just p) as ow ca ea sr sc) o b _ (inj₁ refl)) mi fr r hc ((_ , _ , hw) , ho , hb) with own-cls k {o} {b} mi
+  run-keeps c (conK k@(cs cl sl sa (just p) as ow ca ea sr sc) o b _ (inj₁ refl)) mi nl fr r hc ((_ , _ , hw) , ho , hb) with own-cls k {o} {b} mi
   ... | ob refl = lift ((((tt , aft (fresh-pos fr) , hw) , hb , hc) , ho) , fresh-pos fr , tt)
-  run-keeps c (conK (cs cl sl sa nothing as ow ca ea sr sc) o b _ (inj₁ refl)) mi fr r hc hs = lift ((hc , hs) , tt , tt)
-  run-keeps c (conK (cs cl sl sa ba (just p) ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) mi fr r hc ((h₁ , _ , h₃) , ho , hb)
+  run-keeps c (conK (cs cl sl sa nothing as ow ca ea sr sc) o b _ (inj₁ refl)) mi nl fr r hc hs = lift ((hc , hs) , tt , tt)
+  run-keeps c (conK (cs cl sl sa ba (just p) ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) mi nl fr r hc ((h₁ , _ , h₃) , ho , hb)
     with unsubIf (not sl ∨ closed c) o | owed-unsubIf M T (not sl ∨ closed c) o ho
   ... | o′ , t | h = lift ((hc , (h₁ , tt , h₃) , h , hb) , tt , tt)
-  run-keeps c (conK (cs cl sl sa ba nothing ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) mi fr r hc hs = lift ((hc , hs) , tt , tt)
-  run-keeps c (conK (cs cl sl sa ba as (just p) ca ea sr sc) o b _ (inj₂ (inj₂ refl))) mi fr r hc ((h₁ , h₂ , _) , ho , hb)
+  run-keeps c (conK (cs cl sl sa ba nothing ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) mi nl fr r hc hs = lift ((hc , hs) , tt , tt)
+  run-keeps c (conK (cs cl sl sa ba as (just p) ca ea sr sc) o b _ (inj₂ (inj₂ refl))) mi nl fr r hc ((h₁ , h₂ , _) , ho , hb)
     with unsubIf sa o | owed-unsubIf M T sa o ho
   ... | o′ , t | h = lift ((hc , (h₁ , h₂ , tt) , h , hb) , tt , tt)
-  run-keeps c (conK (cs cl sl sa ba as nothing ca ea sr sc) o b _ (inj₂ (inj₂ refl))) mi fr r hc hs = lift ((hc , hs) , tt , tt)
-  run-keeps c (joinK j g x q (nx a) ib) (here refl) fr r hc (_ , hb) = lift ((hc , hb) , at-if (g ∧ not (closed c)) (fresh-pos fr) tt , tt)
-  run-keeps c (joinK j g x q cp ib)     (here refl) fr r hc (_ , hb) = lift ((hc , hb) , at-if (g ∧ not (closed c)) (fresh-pos fr) tt , tt)
-  run-keeps c (leafK b l) mi fr r hc hl = lift tt
-  run-keeps c (stopK i q p s) (here refl) fr r hc (_ , hs) =
+  run-keeps c (conK (cs cl sl sa ba as nothing ca ea sr sc) o b _ (inj₂ (inj₂ refl))) mi nl fr r hc hs = lift ((hc , hs) , tt , tt)
+  run-keeps c (joinK j g x q (nx a) ib) (here refl) nl fr r hc (_ , hb) = lift ((hc , hb) , at-if (g ∧ not (closed c)) (fresh-pos fr) tt , tt)
+  run-keeps c (joinK j g x q cp ib)     (here refl) nl fr r hc (_ , hb) = lift ((hc , hb) , at-if (g ∧ not (closed c)) (fresh-pos fr) tt , tt)
+  run-keeps c (leafK b l) mi nl fr r hc hl = ⊥-elim (nl refl)
+  run-keeps c (stopK i q p s) (here refl) nl fr r hc (_ , hs) =
     lift ((hc , aft (fresh-root p last fr) , hs) , at-if (not (closed c)) (fresh-pos fr) tt , tt)
-  run-keeps c (cutK i q p s) (here refl) fr r hc (_ , hs) with cut s | owed-cut M T s hs
+  run-keeps c (cutK i q p s) (here refl) nl fr r hc (_ , hs) with cut s | owed-cut M T s hs
   ... | s′ , t | h = lift ((hc , tt , h) , tt , tt)

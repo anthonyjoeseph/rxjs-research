@@ -331,3 +331,41 @@ module _ {M M′ M″ : Key → Set} {T T′ T″ : ∀ {A} → Tape A → Set}
     bothL : ∀ {Γ A} (ls : List (St Γ A)) → OwedL M T ls → OwedL M′ T′ ls → OwedL M″ T″ ls
     bothL []       _        _          = tt
     bothL (s ∷ ls) (h , hs) (h′ , hs′) = both s h h′ , bothL ls hs hs′
+
+-- Nothing asked.
+module _ {T : ∀ {A} → Tape A → Set} (t : ∀ {A} (l : Tape A) → T l) where
+  private
+    M = λ (_ : Key) → ⊤
+
+    any-ib : ∀ {A} (ib : List (Pos × Ev A)) → ibO M T ib
+    any-ib []       = tt
+    any-ib (_ ∷ ib) = tt , any-ib ib
+
+    any-may : ∀ f mp → mayO M T f mp
+    any-may f (just _) = tt
+    any-may f nothing  = tt
+
+  mutual
+    anything : ∀ {Γ A} (s : St Γ A) → Owed M T s
+    anything (pend o q)              = tt
+    anything (coldS b l)             = t l
+    anything (ofS i p [])            = tt
+    anything (ofS i p (_ ∷ _))       = tt
+    anything doneS                   = tt
+    anything (mapS f s)              = anything s
+    anything (scanS f z s)           = anything s
+    anything (cutS l attached s)     = tt , anything s
+    anything (cutS l (attAt p) s)    = tt , anything s
+    anything (lnS b s)               = anything s
+    anything (takeS i q free s)       = tt , anything s
+    anything (takeS i q (cpAt _) s)   = tt , anything s
+    anything (takeS i q (cutAt _) s)  = tt , anything s
+    anything (takeS i q (overAt _) s) = tt , anything s
+    anything (flatS op f ω d n q o ls) = anything o , anythingL ls
+    anything (connS k o b)           =
+      (any-may (bodyK M T) (CS.bodyAt k) , any-may after (CS.attSrc k) , any-may after (CS.owedAt k)) , anything o , anything b
+    anything (joinS j g x ib)        = any-ib ib
+
+    anythingL : ∀ {Γ A} (ls : List (St Γ A)) → OwedL M T ls
+    anythingL []       = tt
+    anythingL (s ∷ ls) = anything s , anythingL ls
