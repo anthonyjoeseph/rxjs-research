@@ -1,32 +1,36 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE PURE DRIVER of `operation.Observable`: colds are timelines, and the
--- run is a value.  A started cold keeps the frame it plays — the cascade
--- it sits in, its next index — or the completion it owes; that is its
--- mark's key.  A frame's later frames are the same leaf, rekeyed under
--- the timer cascade `denotation.EmissionSet` places them in.  So the
--- driver keeps no timers, no turns, no depths: the run's time is the tick
--- of the position it is at.
+-- THE PURE DRIVER of `operation.Observable`: colds are timelines, the
+-- world is a value, and every value a timeline makes is PUSHED into the
+-- machine, as a live cold's is.
 --
--- Its monad is state over `Sim`: the configuration, the clock, the rows
--- shown, and the fuel `fix` spends.  `step` is `operation.Observable`'s
--- own `Run.taken`, run on a blank `Sim` and read back (`seen`).
+-- A started cold keeps its tape: the frame it plays — the cascade it sits
+-- in, its next index — or the completion it owes.  The machine never asks
+-- a tape when it is due.  A timeline's first frame is pushed from inside
+-- its subscription, a value at a time, the machine run on between them;
+-- every later one by the world's clock (`events`), once the machine has
+-- nothing left to run: the tape whose next step is keyed least.
+--
+-- Its monad is state over `Sim`: the configuration, the latest time
+-- seen, the rows shown, and the fuel every turn of a loop spends.
 module operation.driver.Pure where
 
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≡ᵇ_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Level using () renaming (suc to lsuc; zero to lzero)
+open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
 import operation.Observable as O
-open import denotation.Events using (Timeline; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
-open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_)
-open import operation.Key using (Key) renaming (at to atᴷ)
+open import denotation.Events using (Timeline; fixed; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
+  renaming (ending to endingᵀ)
+open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_; instant; _≟ⁱ_)
+open import operation.Key using (Key; after; never) renaming (at to atᴷ)
 
 ------------------------------------------------------------------------
 -- Observing a run
@@ -76,6 +80,8 @@ data Tape (A : Set) : Set₁ where
   ending : Pos → Tape A
   over   : Tape A
 
+-- Where a tape's next step sits: the world's clock reads it, the machine
+-- does not.
 due : ∀ {A} → Tape A → Maybe Key
 due (play τ u i t fr) = just (atᴷ (u ▸ ix i))
 due (ending e)        = just (atᴷ e)
@@ -106,18 +112,29 @@ opening p m             = rest (tick p) (p ⊕ [ last ]) m
 PureObs : List Set → Set → Set₁
 PureObs = Obs Timeline
 
+-- The machine with every tape keyed: the order the world's clock goes
+-- by, and the one a proof steps in (`adequacy.KeyOrder`).  The loop runs
+-- the same states with no tape keyed (`World.world`).
 module Machine = O.Engine Timeline Tape due peek
-open Machine using (Conf; Stepped; Shown; Poke; gone; leaf; nx; cp; turn; load; top; doneS; absorbed; ⟨_,_,_,_⟩)
-  renaming (step to stepᴹ)
+open Machine using (Conf; Shown; Poke; gone; leaf; nx; cp; load; top; doneS; absorbed; ⟨_,_,_,_⟩; plug; dirs; spot; poke; found; leafM)
 
-module Driver (R : Set) where
-  open Pure R using (End; finished; cutOff; frames) renaming (dry to dryᴱ)
+module World (R : Set) where
+  open Pure R using (End; finished; dry; cutOff; frames)
 
-  data Step : Set₁ where
-    silent   : Time → Conf R → Step
-    value    : Time → Pos → R → Conf R → Step
-    complete : Pos → Step
-    drained  : Step
+  -- A tape's turn: a leaf gone has none; a completion owed is delivered;
+  -- a leaf torn down or closed is over; else its frame's next value is
+  -- delivered, a stall skipped, a close rekeying it to its next frame.
+  -- With it, the time it is at.
+  deliver : Poke R → Maybe (Time × Conf R)
+  deliver gone = nothing
+  deliver (leaf true (ending e) cl dv st) = just (tick e , dv cp over false e)
+  deliver (leaf false l cl dv st) = just (0 , st over)
+  deliver (leaf true l true dv st) = just (0 , st over)
+  deliver (leaf true (play τ u i t (emit a k)) false dv st) =
+    just (tickᴿ u , dv (nx a) (play τ u (suc i) t k) true (u ▸ ix i))
+  deliver (leaf true (play τ u i t (stall k)) false dv st) = just (tickᴿ u , st (play τ u (suc i) t (Frame∞.force k)))
+  deliver (leaf true (play τ u i t (close k)) false dv st) = just (tickᴿ u , st (rest τ (u ▸ last) (From∞.force k)))
+  deliver (leaf true over false dv st) = just (0 , st over)
 
   ------------------------------------------------------------------------
   -- The world, as a value
@@ -140,112 +157,153 @@ module Driver (R : Set) where
 
   open Mᴾ using (on)
 
-  -- The configuration replaced, at a time.
-  set : Time → Conf R → Mᴾ Bool
-  set t k = act λ s → true , sim k t (Sim.rows s) (Sim.fuel s)
+  later : Time → Time → Time
+  later c t = if c <ᵇ t then t else c
 
   still : ∀ {X : Set} → X → Mᴾ X
   still x = act λ s → x , s
 
-  -- A leaf's turn: a leaf gone or torn down stops; a completion owed is
-  -- delivered; a closed leaf stops; else its frame's next value delivered,
-  -- a stall skipped, a close rekeying it to its next frame.
-  plays : Poke R → Mᴾ Bool
-  plays gone = still false
-  plays (leaf true (ending e) cl dv st) = set (tick e) (dv cp over false e)
-  plays (leaf false l cl dv st) = set 0 (st over)
-  plays (leaf true l true dv st) = set 0 (st over)
-  plays (leaf true (play τ u i t (emit a k)) false dv st) =
-    set (tickᴿ u) (dv (nx a) (play τ u (suc i) t k) true (u ▸ ix i))
-  plays (leaf true (play τ u i t (stall k)) false dv st) = set (tickᴿ u) (st (play τ u (suc i) t (Frame∞.force k)))
-  plays (leaf true (play τ u i t (close k)) false dv st) = set (tickᴿ u) (st (rest τ (u ▸ last) (From∞.force k)))
-  plays (leaf true over false dv st) = set 0 (st over)
+  infixl 1 _then_
+  _then_ : ∀ {X Y : Set} → Mᴾ X → (X → Mᴾ Y) → Mᴾ Y
+  m then f = act λ s → on (f (proj₁ (on m s))) (proj₂ (on m s))
 
-  -- The time a step showing rows is at: its first row's.
-  stamp : Shown R → Time → Time
-  stamp []            t = t
-  stamp ((p , _) ∷ _) t = tick p
+  reads : ∀ {X : Set} → (Conf R → Mᴾ X) → Mᴾ X
+  reads f = act λ s → on (f (Sim.conf s)) s
 
-  -- The loop tied with fuel: a call past it does nothing.
+  -- The configuration replaced, at a time.
+  set : Time → Conf R → Mᴾ ⊤
+  set t k = act λ s → tt , sim k (later (Sim.clock s) t) (Sim.rows s) (Sim.fuel s)
+
+  latest : Shown R → Time → Time
+  latest []            t = t
+  latest ((p , _) ∷ r) t = latest r (later t (tick p))
+
+  -- A loop tied with fuel, a unit spent at each turn: a turn past it
+  -- does nothing.
+  private
+    paid : ∀ {X : Set} → (X → Mᴾ ⊤) → X → ℕ → Sim → ⊤ × Sim
+    paid g x zero    s = tt , s
+    paid g x (suc m) s = on (g x) (sim (Sim.conf s) (Sim.clock s) (Sim.rows s) m)
+
   spin : ∀ {X : Set} → ℕ → ((X → Mᴾ ⊤) → X → Mᴾ ⊤) → X → Mᴾ ⊤
   spin zero    f x = still tt
-  spin (suc n) f x = f (spin n f) x
+  spin (suc n) f x = act λ s → paid (f (spin n f)) x (Sim.fuel s) s
 
-  -- A timeline is never pushed (`takes`) and never stopped (`tears`): it
-  -- is played where it is due.
+  tied : ∀ {X : Set} → ((X → Mᴾ ⊤) → X → Mᴾ ⊤) → X → Mᴾ ⊤
+  tied f x = act λ s → on (spin (Sim.fuel s) f x) s
+
+  -- A key in a position's instant.
+  within : Pos → Maybe Key → Bool
+  within p (just (atᴷ q)) = does (instant q ≟ⁱ instant p)
+  within p _              = false
+
+  -- A live leaf whose next step is in the instant of its subscription
+  -- at `p`: still in its first frame.
+  sync : Pos → Poke R → Bool
+  sync p gone                = false
+  sync p (leaf b l cl dv st) = b ∧ within p (due l)
+
+  -- A timeline's first frame pushed, a step at a time, the machine run
+  -- on after each (`pulse`).  The value an instant's end owes is no part
+  -- of a first frame: the clock pushes it.
+  bursts : ∀ {A} → Timeline A → Bool
+  bursts (fixed _)   = true
+  bursts (endingᵀ _) = false
+
+  burst : Pos → List ℕ → (List ℕ → Mᴾ ⊤) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
+  burst p π pulse self tt = reads λ k → if sync p (poke π k) then (pulse π then λ _ → self tt) else still tt
+
+  begins : ∀ {A} → Timeline A → Pos → (Tape A → Conf R) → (List ℕ → Mᴾ ⊤) → (List ℕ → Mᴾ Bool) → Mᴾ ⊤
+  begins x p k pulse ask =
+    set (tick p) k′ then λ _ → if bursts x then tied (burst p (spot k′) pulse) tt else still tt
+    where k′ = k (opening (seat x p) (tape x))
+
+  takes : Poke R → Mᴾ Bool
+  takes pk with deliver pk
+  ... | nothing      = still false
+  ... | just (t , k) = set t k then λ _ → still true
+
+  -- No tape is the machine's to play (`plays`), and none is stopped
+  -- (`tears`): a tape torn down is passed over when its turn comes.
   world : O.Driver R (lsuc lzero)
   world = record
     { Cold   = Timeline
     ; Leaf   = Tape
-    ; due    = due
-    ; peek   = peek
+    ; due    = λ _ → nothing
+    ; peek   = λ _ → nothing
     ; M      = Mᴾ
     ; pure   = still
-    ; _>>=_  = λ m f → act λ s → on (f (proj₁ (on m s))) (proj₂ (on m s))
-    ; fix    = λ f x → act λ s → on (spin (Sim.fuel s) f x) s
-    ; get    = λ f → act λ s → on (f (Sim.conf s)) s
-    ; put    = λ k → act λ s → tt , sim k (tick (Conf.pos k)) (Sim.rows s) (Sim.fuel s)
-    ; tells  = λ r → act λ s → tt , sim (Sim.conf s) (stamp r (Sim.clock s)) (Sim.rows s ++ r) (Sim.fuel s)
+    ; _>>=_  = _then_
+    ; fix    = tied
+    ; get    = reads
+    ; put    = λ k → set (tick (Conf.pos k)) k
+    ; tells  = λ r → act λ s → tt , sim (Sim.conf s) (latest r (Sim.clock s)) (Sim.rows s ++ r) (Sim.fuel s)
     ; tears  = λ _ → still tt
-    ; begins = λ x p k _ _ → act λ s → tt , sim (k (opening (seat x p) (tape x))) (tick p) (Sim.rows s) (Sim.fuel s)
-    ; plays  = plays
-    ; takes  = λ _ → still false
+    ; begins = begins
+    ; plays  = λ _ → still false
+    ; takes  = takes
     }
 
   module Loop = O.Run world
+
+  ------------------------------------------------------------------------
+  -- The world's clock
+
+  -- The tape whose next step is keyed least, by its leaf's path, once
+  -- the machine has nothing of its own left to run.
+  queue : Conf R → Maybe (List ℕ × Key)
+  queue ⟨ c , s , m , p ⟩ with Machine.search top (plug c s)
+  ... | just (found (_ , _ , c′ , _) leafM k) = just (dirs c′ , k)
+  ... | _                                     = nothing
+
+  -- Each tape's turn pushed as it comes due, while the clock allows.
+  events : (Key → Bool) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
+  events ok self tt = reads λ k → turn (queue k)
+    where
+      turn : Maybe (List ℕ × Key) → Mᴾ ⊤
+      turn nothing        = still tt
+      turn (just (π , d)) = if ok d then (Loop.drive (Loop.pulse π) then λ _ → self tt) else still tt
 
   -- Nothing run yet, with fuel.
   blank : ℕ → Sim
   blank n = sim ⟨ top , doneS , absorbed , root ⟩ 0 [] n
 
-  -- A step's outcome, read off the world after it.
-  outcome : Shown R → Time → Conf R → Step
-  outcome []               t k = silent t k
-  outcome ((p , nx a) ∷ _) t k = value t p a k
-  outcome ((p , cp) ∷ _)   t k = complete p
-
-  seen : Bool × Sim → Step
-  seen (false , _) = drained
-  seen (true , s)  = outcome (Sim.rows s) (Sim.clock s) (Sim.conf s)
-
-  took : Stepped R → Step
-  took x = seen (on (Loop.taken (λ _ → still tt) x) (blank 0))
-
-  played : Poke R → Step
-  played pk = took (turn pk)
-
-  step : Conf R → Step
-  step c = took (stepᴹ c)
+  -- The world after a program's run: subscribed, then every event the
+  -- clock allows.
+  ended : (Key → Bool) → ℕ → PureObs [] R → Sim
+  ended ok n o = proj₂ (on (Loop.subscribe o then λ _ → tied (events ok) tt) (blank n))
 
   ------------------------------------------------------------------------
-  -- The run, read a step at a time up to a horizon
+  -- The run, read up to a horizon
 
-  record Read : Set where
-    constructor read
-    field
-      marks   : List Pos
-      log     : List (Time × R)
-      endedAs : End
+  tickᴷ : Key → Time
+  tickᴷ (atᴷ p)   = tick p
+  tickᴷ (after p) = tick p
+  tickᴷ never     = 0
 
-  noted : Pos → Time × R → Read → Read
-  noted p x r = read (p ∷ Read.marks r) (x ∷ Read.log r) (Read.endedAs r)
+  -- The values shown, each at its tick, up to the root's completion.
+  log : Shown R → List (Time × R)
+  log []                = []
+  log ((p , nx a) ∷ rs) = (tick p , a) ∷ log rs
+  log ((p , cp) ∷ rs)   = []
 
-  later : Time → Time → Time
-  later c t = if c <ᵇ t then t else c
+  over? : Shown R → Bool
+  over? []                = false
+  over? ((p , nx a) ∷ rs) = over? rs
+  over? ((p , cp) ∷ rs)   = true
 
-  -- `c` the last time seen; a step past the horizon cuts the run there.
-  reading : Time → ℕ → Time → Conf R → Read
-  reading h zero    c k = read [] [] (cutOff c)
-  reading h (suc n) c k with step k
-  ... | silent t k′    = if h <ᵇ t then read [] [] (cutOff c) else reading h n (later c t) k′
-  ... | value t p a k′ = if h <ᵇ t then read [] [] (cutOff c) else noted p (t , a) (reading h n t k′)
-  ... | complete p     = read [ p ] [] finished
-  ... | drained        = read [] [] dryᴱ
+  -- How it ended: completed; nothing left to come; or cut, by the fuel or
+  -- the horizon, at the latest time seen.
+  endOf : Sim → End
+  endOf s with over? (Sim.rows s) | Sim.fuel s | queue (Sim.conf s)
+  ... | true  | _     | _       = finished
+  ... | false | suc _ | nothing = dry
+  ... | false | _     | _       = cutOff (Sim.clock s)
 
   prefix : ℕ → Time → PureObs [] R → ML R
-  prefix n h o = frames (Read.log r) (Read.endedAs r)
-    where r = reading h n 0 (load o)
+  prefix n h o = frames (log (Sim.rows s)) (endOf s)
+    where s = ended (λ d → not (h <ᵇ tickᴷ d)) n o
 
--- THE PURE SEMANTICS: a program's first n steps up to tick h.
+-- THE PURE SEMANTICS: a program's run up to tick h, with fuel n.
 run : ∀ {R} → ℕ → Time → PureObs [] R → ML R
-run {R} = Driver.prefix R
+run {R} = World.prefix R

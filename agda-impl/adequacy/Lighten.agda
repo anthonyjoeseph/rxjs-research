@@ -26,7 +26,8 @@ open import denotation.Position using (Pos; root; ix; last; _≟ᵖ_; _⊕_; _�
 open import denotation.Events using (<ᵖ-part; emit; stall; close; From∞; Frame)
 open import denotation.EmissionSet using (enter; ⟦_⟧; _≼_)
 open import denotation.Read using () renaming (cursor to cursorᴿ)
-open import operation.driver.Pure using (PureObs; module Machine; module Driver; opening; due; Tape; rest; play; ending) renaming (over to overT)
+open import operation.driver.Pure using (PureObs; module Machine; opening; due; Tape; rest; play; ending) renaming (over to overT)
+open import adequacy.KeyOrder using (module Driver)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; Mode; Conf; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising; nx; cp; closedUp; closed; alive; dirs; unsub; cut; killAll; ended; settle;
                     attAt; attached; free; cpAt; cutAt; overAt; search; found; own; run; unsubIf; off; offL; offIf; ofM; attM; cpM; cutM; bodyM; srcAttM; owedM; joinM; leafM)

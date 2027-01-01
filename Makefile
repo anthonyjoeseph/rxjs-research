@@ -1,4 +1,4 @@
-.PHONY: all help agda gate gate-cheap bug-cache oracle oracle-build composites bg bg-check bg-wait \
+.PHONY: all lines help agda gate gate-cheap bug-cache oracle oracle-build composites bg bg-check bg-wait \
         wiring wiring-gate wiring-selftest unsafe-check unsafe-selftest dup-check dup-selftest \
         imports-check imports-fix imports-selftest comments-check comments-selftest \
         roadmap-check roadmap-selftest time-check time-lets time-selftest \
@@ -62,6 +62,7 @@ help:
 	@echo "  composites    srxjs's composite operators against rxjs's own"
 	@echo "  postulates    every postulate in $(SRC) by name — the work ledger"
 	@echo "  cone          the postulates one definition rests on:  make cone NAME=tree-bounded"
+	@echo "  lines         the lines only one module brings in:  make lines M=adequacy.Driven"
 	@echo "  find          search the declared TYPE of every statement:  make find Q='⊑ lub'"
 	@echo "  find-prose    search comment blocks and docs for a finding:  make find-prose Q='dead route'"
 	@echo "  wiring        the wiring report (wiring-gate: the same, exiting 1)"
@@ -665,6 +666,12 @@ postulates:
 #   make cone NAME=tree-bounded      make cone NAME=bounded FILE=library/Horizon.agda
 cone:
 	@scripts/cone.py "$(NAME)" --paths $(if $(FILE),--file $(FILE))
+
+# WHAT A MODULE BRINGS IN: every module Main reaches only through it, and
+# their lines.  docs/lines.md
+#   make lines M=adequacy.Driven
+lines:
+	@scripts/lines.py "$(M)"
 
 # THE LEDGER'S SHAPE, PUSHED TO A PHONE.  A gate is the one moment the tree is
 # known-good and a commit is next, so the gate targets call this on the way out

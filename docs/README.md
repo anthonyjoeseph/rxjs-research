@@ -22,7 +22,7 @@ The cheap block's checks run side by side, and all of them run past a red one.
 | --- | --- | --- |
 | `wiring-selftest` | [wiring.md](wiring.md) | ship a wiring checker that has stopped firing |
 | `wiring-gate` | [wiring.md](wiring.md) | leave a definition, postulate or module with no route to Main |
-| `unsafe-check` | [unsafe-check.md](unsafe-check.md) | drop `--safe` from a proof module, or hide an unsafe pragma in one that does IO |
+| `unsafe-check` | [unsafe-check.md](unsafe-check.md) | drop `--safe` from a module that owes no postulate, or use an unsafe pragma |
 | `unsafe-selftest` | [unsafe-check.md](unsafe-check.md) | ship a `--safe` checker that has stopped firing |
 | `dup-selftest` | [find.md](find.md) | ship a duplicate checker that has stopped firing |
 | `dup-check` | [find.md](find.md) | prove the same fact twice under two names |
@@ -55,6 +55,7 @@ Beside the gate, in its own CI job: `bug-cache` — [bug-cache.md](bug-cache.md)
 | [bg.md](bg.md) | `make bg` / `bg-check` / `bg-wait` — detaching a build that outlives a tool call |
 | [find.md](find.md) | `make find` and `make dup-check` — search by the shape of the STATEMENT |
 | [cone.md](cone.md) | `make cone` — the postulates one definition rests on, with the chain to each |
+| [lines.md](lines.md) | `make lines` — the lines one module, and what only it uses, brings in |
 | [find-prose.md](find-prose.md) | `make find-prose` — search FINDINGS: dead routes, rulings, traps |
 | [imports-check.md](imports-check.md) | `make imports-check` / `imports-fix` — dead imports, blanket imports, the claim root, the orphan guard |
 | [split.md](split.md) | `make split` — cut a long module into parts and retarget its consumers |
