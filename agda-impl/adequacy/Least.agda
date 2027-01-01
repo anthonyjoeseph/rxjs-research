@@ -15,7 +15,7 @@ open import Data.Product using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import operation.Key using (Key; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-trans; <ᴷ-irrefl)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; Mark; own; ownBest; seek; kids; lanes; first; retag; raceT; sourceT; Cand; Out;
                     mapT; scanT; cutT; takeT; outerT; laneT; alive; plug; still; shows; nx; cp; free; cpAt; cutAt; overAt;
                     coldS; ofS; doneS; pend; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;

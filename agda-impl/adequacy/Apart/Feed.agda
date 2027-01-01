@@ -24,7 +24,7 @@ open import Data.Product using (_,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Position using (Pos; last; _<ᵖ_; _⊕_; nested) renaming (sub to subᴾ)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (Ctx; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS; CS; Ev; nx; cp; plug; feed; feedL; inbox; queued; same?)
 open import adequacy.Apart.Cone using (cone-apart)
 open import adequacy.Apart.Region using (Rg; cn; bk; cl; Sep; Sub)

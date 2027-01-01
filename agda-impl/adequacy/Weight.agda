@@ -32,7 +32,7 @@ open import denotation.Position using (Pos; ix; last; _≟ᵖ_; _⊕_)
 open import denotation.Prefixes using (prefixes)
 open import denotation.Events using (Timeline)
 open import operation.Key using (Key; at; after; never; _<ᴷ_)
-open import operation.PureObservable using (module Machine; due)
+open import operation.driver.Pure using (module Machine; due)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS; pend; CS;
                     Conf; ⟨_,_,_,_⟩; plug; dirs; subscribing; absorbed; rising;
                     attAt; attached; free; cpAt; cutAt; overAt)

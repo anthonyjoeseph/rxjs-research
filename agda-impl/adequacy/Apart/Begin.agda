@@ -23,7 +23,7 @@ open import denotation.Position using (Label; ix; last; tick; root; nested; fire
 open import denotation.Events using (Timeline; fixed; seat; tape; done; quiet; at)
 import denotation.Events as Events
 open import denotation.Simultaneity using (effect-tick)
-open import operation.PureObservable using (PureObs; module Machine; play; ending; over)
+open import operation.driver.Pure using (PureObs; module Machine; play; ending; over)
 open Machine using (Ctx; inBody; St; pend; coldS; ofS; mapS; scanS; cutS; takeS; flatS; connS; joinS; cs; attAt; free;
                     closedUp; scopeOf; subscribing; absorbed; begin)
 open import adequacy.Apart.Cone using (Cone; tag; ends; cone-trans; cone-up) renaming (pre to under)

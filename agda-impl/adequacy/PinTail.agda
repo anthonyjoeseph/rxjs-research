@@ -33,7 +33,7 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≼-antisym)
 open import denotation.Laws.Worlds.Leaves using (ine-pin)
 open import denotation.Laws.JoinInv using (module Join)
 open import denotation.Laws.BoundedInv using (module BoundedI)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Scope; unbound; binds; CS; takeS)
 open import adequacy.Rows using (full; Frozen)
 open import adequacy.Cursor using (takes; Cur; Behind; Flags; ConnE; bef; aft; Owes; Beneath; Pts; _∪ᵖ_; Burst; Held; held-dn; TailP;

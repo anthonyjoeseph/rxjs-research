@@ -1,22 +1,31 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE PURE RUNTIME OVER `operation.AbstractObservable`.  A cold leaf keeps
--- the frame it plays — the cascade it sits in, its next index — or the
--- completion it owes; that is its mark's key.  A frame's later frames
--- are the same leaf, rekeyed under the timer cascade
--- `denotation.EmissionSet` places them in.  So the driver keeps nothing: no clock, no timers, no turns, no
--- depths.  The run's time is the tick of the position it is at.
-module operation.PureObservable where
+-- THE PURE DRIVER of `operation.Observable`: colds are timelines, and the
+-- run is a value.  A started cold keeps the frame it plays — the cascade
+-- it sits in, its next index — or the completion it owes; that is its
+-- mark's key.  A frame's later frames are the same leaf, rekeyed under
+-- the timer cascade `denotation.EmissionSet` places them in.  So the
+-- driver keeps no timers, no turns, no depths: the run's time is the tick
+-- of the position it is at.
+--
+-- Its monad is state over `Sim`: the configuration, the clock, the rows
+-- shown, and the fuel `fix` spends.  `step` is `operation.Observable`'s
+-- own `Run.taken`, run on a blank `Sim` and read back (`seen`).
+module operation.driver.Pure where
+
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≡ᵇ_)
-open import Data.Product using (_×_; _,_)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Unit using (⊤; tt)
+open import Level using () renaming (suc to lsuc; zero to lzero)
 
 open import Tree using (Obs)
+import operation.Observable as O
 open import denotation.Events using (Timeline; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
-open import denotation.Position using (Time; Pos; ix; last; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_)
+open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_)
 open import operation.Key using (Key) renaming (at to atᴷ)
 
 ------------------------------------------------------------------------
@@ -97,9 +106,8 @@ opening p m             = rest (tick p) (p ⊕ [ last ]) m
 PureObs : List Set → Set → Set₁
 PureObs = Obs Timeline
 
-import operation.AbstractObservable
-module Machine = operation.AbstractObservable Timeline Tape due peek
-open Machine using (Conf; Stepped; moved; starting; turn; quiet; load; Poke; gone; leaf; nx; cp)
+module Machine = O.Engine Timeline Tape due peek
+open Machine using (Conf; Stepped; Shown; Poke; gone; leaf; nx; cp; turn; load; top; doneS; absorbed; ⟨_,_,_,_⟩)
   renaming (step to stepᴹ)
 
 module Driver (R : Set) where
@@ -111,61 +119,106 @@ module Driver (R : Set) where
     complete : Pos → Step
     drained  : Step
 
+  ------------------------------------------------------------------------
+  -- The world, as a value
+
+  record Sim : Set₁ where
+    constructor sim
+    field
+      conf  : Conf R
+      clock : Time
+      rows  : Shown R
+      fuel  : ℕ
+
+  -- An action on the world.  A record, so that two copies of this module
+  -- compare their monads by name.
+  record Mᴾ (X : Set) : Set₁ where
+    no-eta-equality
+    pattern
+    constructor act
+    field on : Sim → X × Sim
+
+  open Mᴾ using (on)
+
+  -- The configuration replaced, at a time.
+  set : Time → Conf R → Mᴾ Bool
+  set t k = act λ s → true , sim k t (Sim.rows s) (Sim.fuel s)
+
+  still : ∀ {X : Set} → X → Mᴾ X
+  still x = act λ s → x , s
+
   -- A leaf's turn: a leaf gone or torn down stops; a completion owed is
   -- delivered; a closed leaf stops; else its frame's next value delivered,
   -- a stall skipped, a close rekeying it to its next frame.
-  played : Poke R → Step
-  played gone = drained
-  played (leaf true (ending e) cl dv st) = silent (tick e) (dv cp over false e)
-  played (leaf false l cl dv st) = silent 0 (st over)
-  played (leaf true l true dv st) = silent 0 (st over)
-  played (leaf true (play τ u i t (emit a k)) false dv st) =
-    silent (tickᴿ u) (dv (nx a) (play τ u (suc i) t k) true (u ▸ ix i))
-  played (leaf true (play τ u i t (stall k)) false dv st) = silent (tickᴿ u) (st (play τ u (suc i) t (Frame∞.force k)))
-  played (leaf true (play τ u i t (close k)) false dv st) = silent (tickᴿ u) (st (rest τ (u ▸ last) (From∞.force k)))
-  played (leaf true over false dv st) = silent 0 (st over)
+  plays : Poke R → Mᴾ Bool
+  plays gone = still false
+  plays (leaf true (ending e) cl dv st) = set (tick e) (dv cp over false e)
+  plays (leaf false l cl dv st) = set 0 (st over)
+  plays (leaf true l true dv st) = set 0 (st over)
+  plays (leaf true (play τ u i t (emit a k)) false dv st) =
+    set (tickᴿ u) (dv (nx a) (play τ u (suc i) t k) true (u ▸ ix i))
+  plays (leaf true (play τ u i t (stall k)) false dv st) = set (tickᴿ u) (st (play τ u (suc i) t (Frame∞.force k)))
+  plays (leaf true (play τ u i t (close k)) false dv st) = set (tickᴿ u) (st (rest τ (u ▸ last) (From∞.force k)))
+  plays (leaf true over false dv st) = set 0 (st over)
+
+  -- The time a step showing rows is at: its first row's.
+  stamp : Shown R → Time → Time
+  stamp []            t = t
+  stamp ((p , _) ∷ _) t = tick p
+
+  -- The loop tied with fuel: a call past it does nothing.
+  spin : ∀ {X : Set} → ℕ → ((X → Mᴾ ⊤) → X → Mᴾ ⊤) → X → Mᴾ ⊤
+  spin zero    f x = still tt
+  spin (suc n) f x = f (spin n f) x
+
+  -- A timeline is never pushed (`takes`) and never stopped (`tears`): it
+  -- is played where it is due.
+  world : O.Driver R (lsuc lzero)
+  world = record
+    { Cold   = Timeline
+    ; Leaf   = Tape
+    ; due    = due
+    ; peek   = peek
+    ; M      = Mᴾ
+    ; pure   = still
+    ; _>>=_  = λ m f → act λ s → on (f (proj₁ (on m s))) (proj₂ (on m s))
+    ; fix    = λ f x → act λ s → on (spin (Sim.fuel s) f x) s
+    ; get    = λ f → act λ s → on (f (Sim.conf s)) s
+    ; put    = λ k → act λ s → tt , sim k (tick (Conf.pos k)) (Sim.rows s) (Sim.fuel s)
+    ; tells  = λ r → act λ s → tt , sim (Sim.conf s) (stamp r (Sim.clock s)) (Sim.rows s ++ r) (Sim.fuel s)
+    ; tears  = λ _ → still tt
+    ; begins = λ x p k _ _ → act λ s → tt , sim (k (opening (seat x p) (tape x))) (tick p) (Sim.rows s) (Sim.fuel s)
+    ; plays  = plays
+    ; takes  = λ _ → still false
+    }
+
+  module Loop = O.Run world
+
+  -- Nothing run yet, with fuel.
+  blank : ℕ → Sim
+  blank n = sim ⟨ top , doneS , absorbed , root ⟩ 0 [] n
+
+  -- A step's outcome, read off the world after it.
+  outcome : Shown R → Time → Conf R → Step
+  outcome []               t k = silent t k
+  outcome ((p , nx a) ∷ _) t k = value t p a k
+  outcome ((p , cp) ∷ _)   t k = complete p
+
+  seen : Bool × Sim → Step
+  seen (false , _) = drained
+  seen (true , s)  = outcome (Sim.rows s) (Sim.clock s) (Sim.conf s)
 
   took : Stepped R → Step
-  took (moved c ((p , nx a) ∷ _) _) = value (tick p) p a c
-  took (moved c ((p , cp) ∷ _) _)   = complete p
-  took (moved c [] _)               = silent (tick (Conf.pos c)) c
-  took (starting x p k)             = silent (tick p) (k (opening (seat x p) (tape x)))
-  took (turn pk)                    = played pk
-  took quiet                        = drained
+  took x = seen (on (Loop.taken (λ _ → still tt) x) (blank 0))
+
+  played : Poke R → Step
+  played pk = took (turn pk)
 
   step : Conf R → Step
   step c = took (stepᴹ c)
 
   ------------------------------------------------------------------------
-  -- The run
-
-  mutual
-    -- Each step's clock on its silent steps, so a reader cut there knows
-    -- the time.
-    data Trace : Set where
-      tau  : Time → Trace∞ → Trace
-      out  : Time → Pos → R → Trace∞ → Trace
-      end  : Pos → Trace
-      idle : Trace
-
-    record Trace∞ : Set where
-      coinductive
-      field force : Trace
-
-  open Trace∞
-
-  mutual
-    trace : Conf R → Trace
-    trace m = shown (step m)
-
-    shown : Step → Trace
-    shown (silent t m)    = tau t λ where .force → trace m
-    shown (value t p a m) = out t p a λ where .force → trace m
-    shown (complete p)    = end p
-    shown drained         = idle
-
-  ------------------------------------------------------------------------
-  -- The run, read as `operation.PureObservable` reads its own
+  -- The run, read a step at a time up to a horizon
 
   record Read : Set where
     constructor read

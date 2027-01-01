@@ -29,7 +29,7 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-ext; ≺-absurd; ≼-o
 open import Data.Bool.Properties using (T-≡)
 open import Function.Bundles using (Equivalence)
 open import Data.Unit using (tt)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (Scope; CS)
 open import adequacy.Rows using (Frozen; full)
 open import adequacy.Cursor using (origin; bef; aft; Thru; Owes; Dom; Up; UpA; upa; Lifts; Onward; Bursts; _≈_; voc; NoFail; NoKill; Unkilled; Pol; Runs;

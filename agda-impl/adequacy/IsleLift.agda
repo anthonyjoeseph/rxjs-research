@@ -35,7 +35,7 @@ open import denotation.EmissionSet using (EmissionSet; pin; Reach; Few; _≺_; _
 open import denotation.Laws.Modulus using (≼-false; ≼-or-≻; ≼-refl; ≺-ext; ≺-trans; ≼-antisym)
 open import denotation.Laws.Worlds using (first-child; notT; ⊑-inside; ⊕-assoc; ⊕-identityʳ)
 open import operation.Key using (at)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; CS; plug; connS; mapS; scanS; cutS; lnS; takeS; flatS; binds; scopeOf;
                     inOuter; inLanes; inSrc; inBody; inTake)
 open import adequacy.Rows using (Frozen; full; module _≃_)

@@ -33,7 +33,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; Den; ⟦_⟧; enter; 
   module Switch; module Exhaust)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≺-≼-≺)
 open import denotation.Laws.Worlds using (Hots; ⊕-assoc; ⊕-identityʳ)
-open import operation.PureObservable using (PureObs; module Machine; play)
+open import operation.driver.Pure using (PureObs; module Machine; play)
 open Machine using (Ctx; St; Scope; CS; ⟨_,_,_,_⟩; plug; load; search; found; leafM; absorbed; rising; nx; closed; scopeOf;
                     top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody;
                     mapS; scanS; cutS; lnS; takeS; flatS; connS; coldS; free; cpAt; cutAt; overAt)

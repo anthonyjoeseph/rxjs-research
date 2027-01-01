@@ -23,7 +23,7 @@ open import denotation.Laws.Worlds using (InvAt; pinby-silent)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Read using (Meets; Run; Visible; loud; cursor; []; _∷_)
 import denotation.Read as Read
-open import operation.PureObservable using (PureObs; module Machine; module Driver)
+open import operation.driver.Pure using (PureObs; module Machine; module Driver)
 open Machine using (Conf; load)
 open import adequacy.Rows using (Steps; conv; Vis; Past; Lowest; Shows*; Shows*-≃; Beyond; into; back; narrow; past-≃; _≃_; ≃-sym; ≃-trans;
   []; _∷_) renaming (tau to τˢ; val to valˢ; fin to finˢ)

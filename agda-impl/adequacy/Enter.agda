@@ -50,7 +50,7 @@ open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Nth using (module Nths)
 import denotation.Laws.Connect as LC
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (Scope; binds; CS; cs)
 open import adequacy.Rows using (full; pendRows)
 open import adequacy.Cursor using (slots-0; Rgn; Sound; Excl; Within; Parts; JRo; JRl; LaneRg; Start; polF; Adm; Owes; Joined; joined; JInv;

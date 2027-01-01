@@ -26,7 +26,7 @@ open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; s
 open import denotation.Position using (Pos)
 open import denotation.Events using (emit; stall; close)
 open import denotation.EmissionSet using (_≼_)
-open import operation.PureObservable using (PureObs; module Machine; module Driver; play; ending) renaming (over to overT)
+open import operation.driver.Pure using (PureObs; module Machine; module Driver; play; ending) renaming (over to overT)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; attAt; attached; free; cpAt; cutAt; overAt; Ev; nx; cp; Conf; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising;
                     unsub; cut; killAll; unsubIf; off; offL; offIf; feed; feedL; same?; rise; run; begin; start; dequeue; admit; ended; shutAt; closed; closedUp; alive;

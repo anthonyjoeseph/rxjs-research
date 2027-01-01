@@ -37,7 +37,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Worlds using (InvAt; ok-step; ok-in; world-after; ⊑-inside; ⊕-assoc; ⊕-identityʳ)
   renaming (⊑-refl to ⊑ʷ-refl)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (Ctx; Scope; lnS; cutS; cut; killAll; attached; ⟨_,_,_,_⟩; scopeOf; closed; rise; moved; start; subscribing; rising; absorbed; flatS; nx; attAt; pend;
                     inOuter; inLanes; inLn; inCut)
 open import adequacy.Rows using (full; pendRows; Moves; _⇄_; _≃_)

@@ -13,7 +13,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (ix; last; _⊕_)
 open import denotation.Read using (Visible)
 open import denotation.EmissionSet using (EmissionSet; out; end; _≺_; _≼_; MapT; map-out; map-end; module Scan; module TakeWhile)
-open import operation.PureObservable using (module Machine; Tape; play; ending) renaming (over to tapeOver)
+open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 open Machine using (St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
                     Att; attached; attAt; subscribing; absorbed; rising; mapEv; nx; cp;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;

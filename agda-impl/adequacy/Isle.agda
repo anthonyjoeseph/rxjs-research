@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 
 open import denotation.Position using (Pos; ix; _⊕_)
 open import operation.Key using (Key; at; after; _<ᴷ_; clash; ≮ᴷ-trans)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; CS; Cand; Out; search; Found; found; plug; seek; kids; lanes; own; ownBest; first; retag; raceT; sourceT; cutT; alive;
                     unsub; cut; killAll; unsubIf; off; offL; offIf; feed; feedL; ended; same?; Ev; attached; attAt;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;

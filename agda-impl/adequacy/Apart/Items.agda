@@ -34,7 +34,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong;
 
 open import denotation.Position using (Pos; ix; last; _<ᵖ_; _⊕_; nested; _▸_)
 open import denotation.Events using (<ᵖ-▸; <ᵖ-trans; <ᵖ-asym; ix-<)
-open import operation.PureObservable using (module Machine; Tape; play; ending) renaming (over to overT)
+open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to overT)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; Att; attAt; attached; Owe; free; cpAt; cutAt; overAt; Ev; plug; own; unsub; cut; killAll; unsubIf; off; offL; offIf; ended)
 open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; ≮ᴷ-trans; <ᴷ-asym; at-after)

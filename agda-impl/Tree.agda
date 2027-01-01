@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- THE PROGRAM TREE.  Shared by both semantics: `operation.AbstractObservable`
+-- THE PROGRAM TREE.  Shared by both semantics: `operation.Observable`
 -- compiles it, `denotation.EmissionSet` gives it a meaning.  Neither half of this
 -- module knows how a program runs.
 module Tree where

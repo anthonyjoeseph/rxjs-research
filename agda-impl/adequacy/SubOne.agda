@@ -34,7 +34,7 @@ open import denotation.Laws.Worlds using (W; W⁼; Plain; inW; nest-in; nest⁼;
 open import denotation.EmissionSet using (DeferT) renaming (guard to dg; body to db)
 open import Tree using (Later; LaterOf; defer)
 open import adequacy.Cursor using (Excl)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open import adequacy.Rows using (full; pendRows; _⇄_)
 open import adequacy.Cursor using (_≈_; Within; Sound; Owes; Rgn; Adm)
 open import adequacy.Enter using (Anchor; excl-anchor; within-sound; excl-root)

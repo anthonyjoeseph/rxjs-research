@@ -17,7 +17,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Tree using (Obs)
 open import denotation.Events using (Timeline)
 open import operation.Key using (Key; _<ᴷ_)
-open import operation.PureObservable using (module Machine; Tape; due)
+open import operation.driver.Pure using (module Machine; Tape; due)
 open Machine using (St; Ctx; plug; search; found; Mark; ofM; attM; bodyM; srcAttM; owedM; joinM; leafM; cpM; cutM; attAt; attached; free; cpAt; cutAt; overAt;
                     seek; kids; lanes; own; ownBest; first; retag; raceT; sourceT; Cand; Out; alive; CS; cutT;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;

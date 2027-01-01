@@ -42,7 +42,7 @@ open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.ColdInv using (slot; slot-last; burst-lb)
 import denotation.Laws.Connect as LC
 open import operation.Key using (Key; at; after; never; _<ᴷ_; at-<ᴷ; clash; <ᴷ-trans; ≮ᴷ-trans; <ᴷ-asym; after-lt; attach-next; past-attach; at-after)
-open import operation.PureObservable using (module Machine; Tape; play; ending) renaming (over to tapeOver)
+open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 open Machine using (St; Scope; unbound; binds; CS; cs; own; bodyM; cpAt; coldS; ofS; takeS; flatS; connS; joinS)
 open import adequacy.Rows using (full; pendRows; Frozen; Inbox; this; that; tapeE)
 open import adequacy.Rows using (_≃_; ≼-≢)

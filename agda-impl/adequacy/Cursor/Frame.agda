@@ -16,7 +16,7 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; ⟦_⟧; MapT; module Scan; module TakeWhile; module Connecting)
-open import operation.PureObservable using (module Machine; Tape; play; ending) renaming (over to tapeOver)
+open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 
 open Machine using (St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
                     Att; attached; attAt; subscribing; absorbed; rising; mapEv; nx; cp;
