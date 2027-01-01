@@ -19,18 +19,18 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_,_; proj₂)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Sum using (inj₁)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (merge; Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import denotation.Position using (Pos; ix; shutAt; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Den; DenEnv; hot; Proper; enter; approx; ⟦_⟧; _≺_; module Op)
 open import denotation.Laws using (inv-approx; good-cons; settle) renaming (from to within)
 open import denotation.Laws.Alike using (_≐_; rows; ≐-refl; ≐-trans; map-alike; scan-alike; take-alike; defer-alike; hot-alike;
-  conn-alike; lim-alike; flat-alike; Subscribed; subscribed)
+  lim-alike; flat-alike; Subscribed; subscribed)
 open import denotation.Laws.Connect using (ok₀)
 open import denotation.Laws.Count using (agree-all; limit; ≈ᶜ-trans)
 open import denotation.Laws.FlatInv using (flatMap-inv)
@@ -48,39 +48,18 @@ open import sobs.proof.Meaning using (eachᴰ; mergedᴰ; pairᴰ; sharedᴰ; me
 open import library.Programs using (Fixed; fixedˢ; timed)
 open import sobs.implementation.SObs using (module Elaborate)
 open import sobs.implementation.Operators using (ext)
+open import library.ShutRows using (Past; past-on; past-or; connect-agree)
 
 open Elaborate {C = Timeline} ending using (both; beginsOf; mapIE; scanIE; passes; elab; elaborate; srcLane; outLane)
 
 open At
 open Told
 
-------------------------------------------------------------------------
--- Every program
-
--- Nothing excused is asked past `p`.
-Past : (Pos → Set) → Pos → Set
-Past C p = ∀ {u} → p ≺ shutAt u → C u → ⊥
-
-past-on : ∀ {C p z} → p ≺ z → Past C p → Past C z
-past-on {p = p} {z} pz h {u} zu = h {u} (≺-trans {p} {z} {shutAt u} pz zu)
-
-past-or : ∀ {C p z} → p ≺ z → Past C p → Past (Or C p) z
-past-or {p = p} {z} pz h {u} zu (inj₁ c) = h {u} (≺-trans {p} {z} {shutAt u} pz zu) c
-past-or {p = p} {z} pz h {u} zu (inj₂ l) = l (≺-trans {p} {z} {shutAt u} pz zu)
-
 -- Two runs merged.
 merge-agree : ∀ n {Δ} {X : Set} (s t : Obs Timeline Δ X) (ρ : DenEnv Δ) (d d′ : Den X) p
             → (∀ q → enter (approx n s ρ) q ≐ enter d q) → (∀ q → enter (approx n t ρ) q ≐ enter d′ q) → enter (approx n (merge s t) ρ) p ≐ enter (mergedᴰ d d′) p
 merge-agree n s t ρ d d′ p a b = flat-alike (mergeᶠ nothing) (λ c → approx n (if c then s else t) ρ) (pairᴰ d d′) (Op.of both) (Op.of both) ≐-refl
   λ { true {q} _ → a q ; false {q} _ → b q }
-
--- A connect's, given its source's and its body's.
-connect-agree : ∀ n {Δ} {X Y : Set} (s : Obs Timeline Δ X) (b : Obs Timeline (X ∷ Δ) Y) (ρ : DenEnv Δ) (d : Den X) (F : Den X → Den Y) p
-              → enter (approx n s ρ) (p ⊕ [ ix 1 ]) ≐ enter d (p ⊕ [ ix 1 ])
-              → (Proper (enter (approx n s ρ) (p ⊕ [ ix 1 ])) ≐ Proper (enter d (p ⊕ [ ix 1 ]))
-                 → enter (approx n b (hot (Proper (enter (approx n s ρ) (p ⊕ [ ix 1 ]))) ∷ ρ)) (p ⊕ [ ix 0 ]) ≐ enter (F (hot (Proper (enter d (p ⊕ [ ix 1 ]))))) (p ⊕ [ ix 0 ]))
-              → enter (approx n (connect s b) ρ) p ≐ enter (Op.connect d F) p
-connect-agree n s b ρ d F p = conn-alike p (approx n s ρ) d (λ h → approx n b (h ∷ ρ)) F
 
 -- One pair of lanes shared by a second.  A tree comes with an equation here
 -- and below, so a goal is matched as a tree and never as what it means.

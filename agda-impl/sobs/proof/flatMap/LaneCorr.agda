@@ -30,7 +30,7 @@ open import library.TableDen using (HotsLive; Admits)
 open import library.TableFair using (Fair)
 open import sobs.proof.common.TableEnv using (EnvR; Heard; lw; lw*; Out; RestAt; maps)
 open import sobs.proof.flatMap.TableFlat using (module Flat)
-open import sobs.proof.flatMap.MergeHeld using (false-if)
+open import library.TabRows using (false-if)
 
 module LaneCorr {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

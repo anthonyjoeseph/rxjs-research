@@ -7,57 +7,19 @@ module sobs.proof.common.TableCorr where
 
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
-open import Data.Empty using (⊥)
 open import Function using (_⇔_)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
+open import denotation.EmissionSet using (Ev; out; skip; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.InstEmit using (valuesOf; IE)
 open import library.Readings using (instantOf)
 open import library.Attribution using (One; Shown; Live)
 
 open import sobs.proof.common.Matched using (M)
-
--- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
--- unpinned plain row on its image, a late skip put late instead, as
--- every pin is (`put`, homed in the subscription's instant or a carried
--- row's before it), past the run's end too, where a joiner still live
--- shows its lane's pins; each shown elaborated row back on a plain one; each
--- live elaborated row in the subscription's instant or a carried row's,
--- the image at or before it unless the row leads its instant (an async
--- step's `begin` comes before the step's value), or heard from a hot; the images keeping the
--- order and the instants of the rows they image.
---
--- A pin is put on an elaborated pin whose connect has no image of a value
--- past the plain connect before it, and a pin or a skip no later than the
--- image of any row after it: what a takeWhile keeps of one, it keeps of
--- the other.
---
--- A LATE row (`Late`) has no image to speak of, only a late placement: a
--- skip a hot's pin or late row became for its reader, whose image the
--- source never placed.  The order facts are over the rest.
---
--- A skip is put on a row showing nothing, a skip or a pin (`put-mute`).
---
--- A HEARD row (`Hd`) is the elaborated side's alone: a flatMap's scan
--- watches every hot in scope, so it shows a skip in an instant a hot emits
--- in though nothing of the plain run is in that instant.  A row is placed
--- or heard; which rows are heard is the subterm's own (`Rel.Hd`), and
--- `sobs.proof.common.TableEnv.Out` ties each to a hot's row.
--- A row that shows nothing and ends nothing.
-Muted : ∀ {X : Set} → Ev X → Set
-Muted e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
-
-muted-out : ∀ {X : Set} {e : Ev X} {x} → Muted e → e ≡ out x → ⊥
-muted-out (inj₁ refl) ()
-muted-out (inj₂ (_ , refl)) ()
-
-muted-end : ∀ {X : Set} {e : Ev X} → Muted e → e ≡ end → ⊥
-muted-end (inj₁ refl) ()
-muted-end (inj₂ (_ , refl)) ()
+open import library.ReadRows using (Muted)
 
 record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late Hd : Pos → Set) (L : EmissionSet A) (L* : EmissionSet (IE A)) : Set where
   Imaged : Pos → Ev A → Set

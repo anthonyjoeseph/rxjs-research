@@ -3,7 +3,7 @@
 -- A FLATMAP SHOWS EVERY SOURCE ROW'S INSTANT (`src-seen`): a value's
 -- mark one label down, a skip where it is, the source's end as an end or
 -- a pass.
-module sobs.proof.flatMap.SrcSteps where
+module library.SrcSteps where
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_)
@@ -22,7 +22,7 @@ import quickcheck.Tabled as Tb
 open import library.CutParts using (merge-tr←; cc-tr←; sw-tr←; ex-tr←)
 open import library.HorizonTree using (Cut)
 open import library.Listing using (listC; UncutEnv)
-open import sobs.proof.flatMap.OuterStep using (row?)
+open import library.TabRows using (row?)
 open import library.TableDen using (Admits; DenOf; tab-func)
 open import library.TablePos using (_⊕ˡ_)
 

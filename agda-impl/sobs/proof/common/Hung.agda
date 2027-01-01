@@ -16,39 +16,28 @@ open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using ([_,_]′)
 open import Function using (mk⇔)
-open import Relation.Binary.PropositionalEquality using (refl; subst)
+open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; ix)
 open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; Hots; W⁼)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; Hots; W⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺)
 import quickcheck.Tabled as Tb
-open import library.Horizon using (Tag; module Cuts)
-open import library.HorizonConn using (Mark)
-open import library.PosDown using (bh-btw; ext⇔)
+open import library.Horizon using (Tag)
+open import library.PosDown using (ext⇔)
 open import sobs.implementation.InstEmit using (IE)
 open import sobs.proof.flatMap.SrcSeen using (SrcShown)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
-open import library.TableDen using (Admits; DenOf; dbd; den; drow; dsettles; reader-lead; w-mono⁼)
-open import sobs.proof.common.TableEnv using (EnvR; RestAt; World; cut-from; cut-to; hang-mark; hot-at; lw; maps)
-open import library.TableFair using (Hung; Meet; Seated; fair-ord; watch; wcut)
+open import library.TableDen using (Admits; den; drow; w-mono⁼)
+open import library.HotWorld using (World; cut-from; cut-to; hot-at)
+open import sobs.proof.common.TableEnv using (EnvR; RestAt; hang-mark; lw; maps)
+open import library.TableFair using (Hung; Seated; fair-ord; watch; wcut)
 open import library.TableKit using (TR)
-open import library.TablePos using (asPut; asRoot; asRow; hang; Order; _⊕ˡ_; ord-down; ⊑-⊕ˡ)
+open import library.TablePos using (asPut; asRoot; asRow; hang; _⊕ˡ_; ord-down; ⊑-⊕ˡ)
 open import sobs.proof.common.ElabTab using (Ren)
-
--- A creator ordered against a pair, seen from the pair.
-bh-meet : ∀ {z z* u u*} → Order asRoot z z* u u* → Meet asRow u u* z z*
-bh-meet {z} {z*} {u} {u*} o@(_ , _ , b , d) = let (f , g) = bh-btw {z} {z*} {u} {u*} o in mk⇔ f g , b , d
-
--- No mark of a hot's lies under a position another subscription reaches.
-mark-lead : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z
-          → ∀ {w} → W⁼ (Hots (den D N)) q w → ¬ w ⊑ z
-mark-lead D a i {N} {z} (b , g , bd , at) v le = reader-lead D a i bd {N} v (⊑-trans le zb)
-  where
-    zb : z ⊑ b
-    zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Settles.held-under (dsettles D i) bd }) ]′ at
+open import library.HotHangs using (bh-meet; mark-lead)
 
 module _ {Γ Δ} {ρ : ℕ → All Tb.Listed Γ} {ρι : Ren Γ Δ} {ρ* : ℕ → All Tb.Listed Δ} (env : EnvR ρ ρι ρ*) where
 

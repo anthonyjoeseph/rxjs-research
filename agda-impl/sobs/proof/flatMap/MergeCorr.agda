@@ -52,18 +52,12 @@ open import library.TableDen using (Admits; Aligned; tab-at; tab-func)
 open import library.TableFair using (LinkedOn; lv-of; Fair)
 open import sobs.proof.common.TableEnv using (EnvR; Heard; lw; lw*; maps; Out)
 open import library.HorizonTree using (Cut)
-open import sobs.proof.flatMap.TableFlat using (corr-end; unpin-pin; unpin-pin←; lastWith)
+open import library.TabRows using (unpin-pin; unpin-pin←; lastWith)
+open import sobs.proof.flatMap.TableFlat using (corr-end)
 open import denotation.Up using (up; up-⊕)
 open import sobs.proof.flatMap.MergeEach using (module MergeEach)
 open import sobs.proof.flatMap.LaneCorr using (module LaneCorr)
 open import library.LeastRow using (endedP?)
-
--- An equivalence of equations, its sides rewritten.
-⇔-subst : ∀ {X : Set} {a a′ b b′ c c′ d d′ : X} → a ≡ a′ → b ≡ b′ → c ≡ c′ → d ≡ d′ → (a ≡ b ⇔ c ≡ d) → (a′ ≡ b′ ⇔ c′ ≡ d′)
-⇔-subst refl refl refl refl h = h
-
-skip-out : ∀ {X : Set} {a : X} → _≡_ {A = Ev X} skip (out a) → ⊥
-skip-out ()
 
 -- A skip shows nothing, so is carried by no end.
 skip-not-end : ∀ {X} {e′ : Ev (IE X)} → Matches {X} skip e′ → ¬ e′ ≡ end
@@ -85,9 +79,6 @@ work← {e = end}   w mt = subst Work (proj₁ mt tt) w
 work← {e = out _} _ _  = tt
 work← {e = skip}  _ _  = tt
 work← {e = pin _} _ _  = tt
-
-pin-skip : ∀ {X : Set} {r} → _≡_ {A = Ev X} (pin r) skip → ⊥
-pin-skip ()
 
 -- A decision's two arms, the decision first: its arms checked against a
 -- variable, never abstracted out of a context.

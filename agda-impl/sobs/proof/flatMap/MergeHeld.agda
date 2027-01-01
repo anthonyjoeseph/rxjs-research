@@ -8,7 +8,7 @@
 -- row; two lanes share no row, their worlds apart.
 module sobs.proof.flatMap.MergeHeld where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_])
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
@@ -20,15 +20,15 @@ import Data.Maybe as M
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Empty using (⊥)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_; does; yes; no)
 open import Relation.Nullary.Decidable using (dec-true)
 
 open import Tree using (Obs; FlatOp; mergeᶠ)
-open import denotation.Position using (Pos; Label; _∙_; _≟ᵖ_; ix; last; sub; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; last; sub; _⊕_)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (Ev; Unpinned; out; skip; end; pin; _≺_; EmissionSet)
+open import denotation.EmissionSet using (Unpinned; out; skip; end; pin; _≺_; EmissionSet)
 open import denotation.Laws.Worlds.Leaves using (out-inj)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Worlds using (InvAt; inW; _⊑_; ⊑-refl; plain-ix; ⊕-injˡ; ⊕-injʳ; w-up; flat-under)
@@ -44,79 +44,8 @@ open import sobs.proof.common.ElabTab using (Ren; FlatE)
 open import library.TableDen using (Admits; tab-at; tab-func; admits-at; admits-row; HotsLive)
 open import sobs.proof.common.TableEnv using (EnvR; maps; lw; lw*)
 open import library.OkAt using (OkAt; okAt)
-open import sobs.proof.flatMap.TableFlat using (module Flat; module TabRows; lastWith)
-
--- The last pick satisfies its test, is there when a member does, is
--- absent when none does; read through a map, and alike for tests alike
--- on the members.
-lastWith-h : ∀ {ℓ} {X : Set ℓ} h (xs : List X) {x} → lastWith h xs ≡ just x → h x ≡ true
-lastWith-h h (x ∷ xs) e with lastWith h xs in eq
-lastWith-h h (x ∷ xs) refl | just x′ = lastWith-h h xs eq
-... | nothing with h x in hx
-lastWith-h h (x ∷ xs) refl | nothing | true = hx
-
-lastWith-some : ∀ {ℓ} {X : Set ℓ} h (xs : List X) {x} → x ∈ xs → h x ≡ true → Σ X λ x′ → lastWith h xs ≡ just x′
-lastWith-some h (y ∷ xs) m hx with lastWith h xs in eq
-... | just x′ = x′ , refl
-lastWith-some h (y ∷ xs) (here refl) hx | nothing rewrite hx = _ , refl
-lastWith-some h (y ∷ xs) (there m) hx | nothing = ⊥-elim (nj (trans (sym eq) (proj₂ (lastWith-some h xs m hx))))
-  where
-    nj : ∀ {ℓ} {X : Set ℓ} {x : X} → nothing ≡ just x → ⊥
-    nj ()
-
-lastWith-none : ∀ {ℓ} {X : Set ℓ} h (xs : List X) → (∀ {x} → x ∈ xs → h x ≡ false) → lastWith h xs ≡ nothing
-lastWith-none h []       _  = refl
-lastWith-none h (x ∷ xs) hf rewrite lastWith-none h xs (λ m → hf (there m)) | hf (here refl) = refl
-
-lastWith-map : ∀ {a b} {X : Set a} {Y : Set b} (h : Y → Bool) (g : X → Y) xs
-             → lastWith h (L.map g xs) ≡ M.map g (lastWith (λ x → h (g x)) xs)
-lastWith-map h g []       = refl
-lastWith-map h g (x ∷ xs) with lastWith h (L.map g xs) | lastWith (λ x → h (g x)) xs | lastWith-map h g xs
-... | just _  | just _  | e  = e
-... | just _  | nothing | ()
-... | nothing | just _  | ()
-... | nothing | nothing | _ with h (g x)
-...   | true  = refl
-...   | false = refl
-
-lastWith-cong : ∀ {ℓ} {X : Set ℓ} (h h′ : X → Bool) (xs : List X) → (∀ {x} → x ∈ xs → h x ≡ h′ x) → lastWith h xs ≡ lastWith h′ xs
-lastWith-cong h h′ []       _  = refl
-lastWith-cong h h′ (x ∷ xs) hh with lastWith h xs | lastWith h′ xs | lastWith-cong h h′ xs (λ m → hh (there m))
-... | just _  | _ | refl = refl
-... | nothing | _ | refl rewrite hh (here refl) = refl
-
--- A conditional on a known test.
-if-t : ∀ {ℓ} {X : Set ℓ} {b} {x y : X} → b ≡ true → (if b then x else y) ≡ x
-if-t refl = refl
-
-if-f : ∀ {ℓ} {X : Set ℓ} {b} {x y : X} → b ≡ false → (if b then x else y) ≡ y
-if-f refl = refl
-
-false-if : ∀ {b} → (b ≡ true → ⊥) → b ≡ false
-false-if {false} _ = refl
-false-if {true}  h = ⊥-elim (h refl)
-
--- A table holds a row at a position exactly when it lists one there.
-rowAt-I : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y e} → TR m y e → TabRows.rowAt m y ≡ true
-rowAt-I nothing   (_ , () , _)
-rowAt-I (just Lx) {y} (_ , refl , r) = any⁺ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} r (dec-true (y ≟ᵖ y) refl)
-
-rowAt-E : ∀ {X : Set} (m : Maybe (Tb.Listed X)) {y} → TabRows.rowAt m y ≡ true → Σ (Ev X) (TR m y)
-rowAt-E nothing ()
-rowAt-E (just Lx) {y} h with any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y)} {rows Lx} h
-... | (k , e) , m , hk with ≟-true {k} {y} hk
-...   | refl = e , Lx , refl , m
-
--- A position lies under its parent.
-up-⊑ : ∀ k → up k ⊑ k
-up-⊑ (i ∙ ys) = go ys
-  where
-    cons : Label → Pos → Pos
-    cons y (j ∙ ps) = j ∙ (y ∷ ps)
-    go : ∀ ys → up (i ∙ ys) ⊑ (i ∙ ys)
-    go []           = ⊑-refl (i ∙ [])
-    go (y ∷ [])     = [ y ] , refl
-    go (y ∷ z ∷ zs) = proj₁ (go (z ∷ zs)) , cong (cons y) (proj₂ (go (z ∷ zs)))
+open import sobs.proof.flatMap.TableFlat using (module Flat)
+open import library.TabRows using (lastWith-h; lastWith-some; lastWith-none; lastWith-map; lastWith-cong; if-t; if-f; false-if; rowAt-I; rowAt-E; up-⊑)
 
 module MergeHeld {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

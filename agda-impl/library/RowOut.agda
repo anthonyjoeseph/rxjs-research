@@ -4,7 +4,7 @@
 -- ROW (`row-out`): the term's own boundaries lie under none of its rows'
 -- children, and its scope's lead nothing such a child reads.  Nor does a
 -- pin's connect past a row lead anything there (`pin-out`).
-module sobs.proof.common.RowOut where
+module library.RowOut where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥)
@@ -29,7 +29,7 @@ open import library.HorizonTree using (bd)
 open import library.Listing using (UncutEnv)
 open import library.Placed using (module Placing)
 open import library.TableDen using (DenOf; Admits; admits-row; dbd; den; drow; tab-at; w-mono; w-mono⁼)
-open import sobs.proof.common.TableEnv using (World; hot-at)
+open import library.HotWorld using (World; hot-at)
 open import library.TableKit using (TR)
 open import library.TablePos using (Tab)
 open import library.TreeBounded using (env-lead; tree-bounded; tree-placed)

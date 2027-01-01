@@ -36,7 +36,7 @@ open import sobs.proof.connect.ConnOld using (module ConnOld)
 open import library.HorizonCorr using (Own)
 open import library.HotOff using (Lone; OffHot)
 open import library.LaneSub using (InLane; fair-clears)
-open import sobs.proof.connect.HotReads using (module Reader; module Reading)
+open import library.HotReads using (module Reader; module Reading)
 open import library.HotRows using (cd-tr; reader-under)
 open import library.Listing using (UncutEnv)
 open import library.PosDown using (Aside; as-ah; as-ext; as-sym; lane-dn; lane-or-over)
@@ -44,21 +44,17 @@ open import library.PosPinch using (in-ix; pinch; pinch-put; pl-ahead; up-as; up
 open import library.Readings using (instantOf)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (module Rel)
-open import library.TableDen using (Admits; Aligned; Maps; drow; row-free; admits-step; tab-at; w-mono)
+open import library.TableDen using (Admits; Aligned; drow; row-free; admits-step; tab-at; w-mono)
 open import sobs.proof.common.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*)
 open import sobs.implementation.InstEmit using (IE)
-open import library.TableFair using (Abroad; Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Seated; back; beyond; clear; clears; cued; fair-ord; fair-wk; good; hangs; held; lv-of; makers; mkAbroad; mkClears; mkFresh; over; puts; readers; seat-of; there′)
+open import library.TableFair using (Clears; Fair; Fresh; Good; Hid; LinkedOn; Live; Seated; back; beyond; clear; clears; cued;
+  fair-ord; fair-wk; good; held; lv-of; mkClears; mkFresh; over; puts; seat-of; there′)
 open import sobs.proof.common.RelParts using (Parts)
 open import sobs.proof.connect.TableHot using (module ConnEnv)
 open import library.TableKit using (Rows; TR)
 open import library.TablePos using (Linked; Order; Tab; _⊕ˡ_; asPut; asRoot; asRow; cut-put; lane-snoc; twin-ext; ψ; ⊕ˡ-⊕)
 open import sobs.proof.common.ElabTab using (Ren; hotᴱ)
-
--- What is abroad with a hot fewer.
-abroad-wk : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {N w w*}
-          → Abroad Ψ (λ N′ → t N′ ∷ ρ N′) N w w* → Abroad (λ i → Ψ (there i)) ρ N w w*
-abroad-wk A = mkAbroad (λ i h → fair-wk (hangs A (there i) h)) (λ i c e e* → fair-wk (makers A (there i) c e e*))
-  (λ i c j {h} {x} {ys} {x*} {ys*} l e e* → fair-wk (readers A (there i) c (there j) {h} {x} {ys} {x*} {ys*} l e e*))
+open import library.FairRows using (abroad-wk)
 
 module OldReads {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -5,7 +5,7 @@
 -- pair, a held one too, is a hang of the hot's, so what sees the hot's
 -- hangs, the reader's subscription and whatever subscribes under its
 -- rows, sees the pair.
-module sobs.proof.connect.HotHangs where
+module library.HotHangs where
 
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
@@ -22,12 +22,31 @@ open import library.Horizon using (Tag)
 open import library.HorizonConn using (Mark)
 open import library.HorizonCorr using (module Inter; Own; OwnPut; PA; PB)
 open import library.HorizonTree using (bd)
-open import sobs.proof.common.Hung using (mark-lead)
+open import Data.Sum using ([_,_]′)
+open import Function using (mk⇔)
+open import Relation.Binary.PropositionalEquality using (refl; subst)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; Hots; W⁼)
+open import library.Horizon using (module Cuts)
+open import library.TableDen using (den; dsettles; reader-lead)
+open import library.TableFair using (Meet)
+open import library.TablePos using (asRow)
 open import library.PosDown using (bh-btw)
 open import library.TableDen using (Admits; DenOf; Maps; dbd; drow; w-mono⁼)
-open import sobs.proof.common.TableEnv using (HangFrom; HangTo; World; both-held; elab-free; hot-at; plain-free)
+open import library.HotWorld using (HangFrom; HangTo; World; both-held; elab-free; hot-at; plain-free)
 open import library.TableFair using (BdFair; EnvCut; Fair; Seated; bdFair; beyond; hangs; watch; wcut)
 open import library.TablePos using (Order; _⊕ˡ_; asRoot; hang)
+
+-- A creator ordered against a pair, seen from the pair.
+bh-meet : ∀ {z z* u u*} → Order asRoot z z* u u* → Meet asRow u u* z z*
+bh-meet {z} {z*} {u} {u*} o@(_ , _ , b , d) = let (f , g) = bh-btw {z} {z*} {u} {u*} o in mk⇔ f g , b , d
+
+-- No mark of a hot's lies under a position another subscription reaches.
+mark-lead : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z
+          → ∀ {w} → W⁼ (Hots (den D N)) q w → ¬ w ⊑ z
+mark-lead D a i {N} {z} (b , g , bd , at) v le = reader-lead D a i bd {N} v (⊑-trans le zb)
+  where
+    zb : z ⊑ b
+    zb = [ (λ eq → subst (z ⊑_) eq (⊑-refl z)) , (λ { refl → Cuts.Settles.held-under (dsettles D i) bd }) ]′ at
 
 -- No subscription reaches a mark of a hot's.
 mark-far : ∀ {Γ} {ρ : ℕ → All Tb.Listed Γ} (D : DenOf ρ) {q} → Admits D q → ∀ {X : Set} (i : X ∈ Γ) {N z} → Mark (dbd D i N) z → ¬ World ρ N q z

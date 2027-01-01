@@ -16,22 +16,20 @@
 -- asks the row live.
 module sobs.proof.flatMap.MergeEach where
 
-open import Data.Bool using (true; false; _∧_)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
-open import Relation.Nullary using (¬_; does)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of; connected)
-open import denotation.Position using (Pos; Instant; _≟ᵖ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; Instant; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; Work; Ev; out; skip; end; pin; _≼_; _≺_; EmissionSet; enter; module Joining)
 open import denotation.Laws.Worlds using (InvAt; Hots; world-after)
@@ -42,7 +40,7 @@ open import library.HorizonJoin using (module MergeJ)
 open import library.CutParts using (merge-tr→; merge-tr←)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (rows; rejoin)
-open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; any⁻; ≟-true; ends⁺)
+open import quickcheck.Tabled.Exact.Base using (Exact; sound; complete; ends⁺)
 open import library.Listing using (listC; listC-ok; listC-exact; UncutEnv; of-is; connected-is)
 open import library.ListTR using (tr-at; at-tr)
 open import sobs.proof.common.TableCorr using (Corr)
@@ -59,34 +57,15 @@ open import sobs.proof.common.TableEnv using (maps; EnvR; lw; lw*; Out)
 open import library.HorizonTree using (Cut)
 open import library.TableRows using (RjRow; rejoin-inv; rejoin-in; proper-in; proper⊆; properAt-le; part-≺)
 open import library.Readings using (instantOf; inst-⊕)
-open import sobs.proof.flatMap.TableFlat using (module TabRows)
-open import sobs.proof.flatMap.share.ShareSched using (tr-in; module Share)
-open import sobs.proof.flatMap.MergeHeld using (module MergeHeld; if-t; if-f; false-if)
+open import library.TabRows using (module TabRows)
+open import library.RawRows using (tr-in)
+open import sobs.proof.flatMap.share.ShareSched using (module Share)
+open import library.TabRows using (if-t; if-f)
+open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)
 open import library.Rejoined using (rejoin-skip; rejoin-end; unpin-end; skip≢end; unpin-out; below-before)
+open import library.TabRows using (outAt-f)
 
 open TabRows using (∧-l; ∧-r; outᵇ-t; outAt-t; outAt-E)
-
--- A table tests no value where it lists none.
-outAt-f : ∀ {X : Set} {m : Maybe (Tb.Listed X)} {y e} → (∀ {e′} → TR m y e′ → e′ ≡ e) → (∀ {a} → ¬ e ≡ out a)
-        → TabRows.outAt m y ≡ false
-outAt-f {m = nothing} _ _ = refl
-outAt-f {m = just Lx} {y} fn ne = false-if λ h →
-  let ((k , e′) , rm , hr) = any⁻ {p = λ r′ → does (proj₁ r′ ≟ᵖ y) ∧ TabRows.outᵇ (proj₂ r′)} {rows Lx} h
-      (a , ea) = outᵇ-t (∧-r {does (k ≟ᵖ y)} hr)
-  in ne (trans (sym (fn (Lx , refl , subst (λ z → (z , e′) ∈ rows Lx) (≟-true (∧-l hr)) rm))) ea)
-
--- Two tables alike at a row test a value there alike.
-out-agree : ∀ {X : Set} (m m′ : Maybe (Tb.Listed X)) {y} → (∀ {e} → TR m y e → TR m′ y e) → (∀ {e} → TR m′ y e → TR m y e)
-          → TabRows.outAt m y ≡ TabRows.outAt m′ y
-out-agree m m′ {y} to from with TabRows.outAt m y in eq | TabRows.outAt m′ y in eq′
-... | true  | true  = refl
-... | false | false = refl
-... | true  | false = ⊥-elim (tf (trans (sym (outAt-t {m = m′} (to (proj₂ (outAt-E m eq))))) eq′))
-  where tf : true ≡ false → ⊥
-        tf ()
-... | false | true  = ⊥-elim (tf (trans (sym (outAt-t {m = m} (from (proj₂ (outAt-E m′ eq′))))) eq))
-  where tf : true ≡ false → ⊥
-        tf ()
 
 -- An `of` of one emit's values: its end at the subscription's last, its
 -- value, if any, at the first child.

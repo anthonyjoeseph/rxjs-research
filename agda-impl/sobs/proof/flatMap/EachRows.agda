@@ -12,17 +12,17 @@ open import Data.Fin using (Fin; toℕ)
 open import Data.List using (List; []; [_]; length; lookup)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (_,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+open import Relation.Binary.PropositionalEquality using (refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; of)
-open import denotation.Position using (Pos; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; ix; last; _⊕_)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; Rejoin; shown; heard; ended; late; _≺_; module Merge)
+open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; _≺_; module Merge)
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-irrefl; ≺-≼-≺; ≺-ext; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (InvAt)
 import quickcheck.Tabled as Tb
@@ -30,29 +30,11 @@ open import sobs.implementation.Operators using (module Operators)
 open import library.Listing using (listC; UncutEnv)
 open import library.TableKit using (TR)
 open import library.TableDen using (DenOf; Admits; tab-at)
-open import library.TableRows using (unpin)
 open import library.ListTR using (laneD; ent; merge-tr)
 open import library.Rejoined using (below-before)
 open import library.OfRows using (OfRow; oi; oe; of-rows)
 
 open Operators {C = Timeline} ending using (each)
-
--- A row of `H`, read by a reader at `s`: one `sub` down, a pin a skip.
-Rd : ∀ {X : Set} → EmissionSet X → Pos → EmissionSet X
-Rd {X} H s k e = Σ Pos λ l → Σ (Ev X) λ e₀ → H l e₀ × k ≡ l ⊕ [ sub s ] × e ≡ unpin e₀
-
-rj-to : ∀ {X : Set} {H : EmissionSet X} {s} → (∀ {k e} → H k e → s ≺ k) → ∀ {k e} → Rejoin s H k e → Rd H s k e
-rj-to         sp (shown {e = out _} h _ _) = _ , _ , h , refl , refl
-rj-to         sp (shown {e = skip} h _ _)  = _ , _ , h , refl , refl
-rj-to         sp (heard h _)    = _ , _ , h , refl , refl
-rj-to         sp (ended h _)    = _ , _ , h , refl , refl
-rj-to {s = s} sp (late {c} h le) = ⊥-elim (≺-irrefl {s} (≺-≼-≺ {s} {c} {s} (sp h) le))
-
-rj-fr : ∀ {X : Set} {H : EmissionSet X} {s} → (∀ {k e} → H k e → s ≺ k) → ∀ {l} e₀ → H l e₀ → Rejoin s H (l ⊕ [ sub s ]) (unpin e₀)
-rj-fr sp (out _) h = shown h tt (sp h)
-rj-fr sp skip    h = shown h tt (sp h)
-rj-fr sp (pin _) h = heard h (sp h)
-rj-fr sp end     h = ended h (sp h)
 
 ------------------------------------------------------------------------
 -- What each value sends, in turn

@@ -7,7 +7,7 @@ module sobs.proof.batchSimultaneous.Heeded where
 
 open import Data.Bool using (Bool; true; false; T; not; if_then_else_)
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
@@ -20,13 +20,13 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; cold; of)
-open import denotation.Position using (Pos; instant; ix; last; sub; shutAt; _∙_; _⊕_)
+open import denotation.Position using (Pos; instant; ix; last; sub; shutAt; _⊕_)
 open import denotation.Events using (Timeline; ending; tape; start; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Den; Ev; out; skip; end; pin; Few; Truncate; Reach; InE; at-out; on-out; on-skip; at-skip; at-end;
   enter; ⟦_⟧; _≺_; _≼_; module Op; module Joining; module Merge; module Switch; module TakeWhile; Superseded)
 open import denotation.Read using (Visible)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split)
-open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ; shut-after)
+open import denotation.Laws.Worlds using (InvAt; ⊕-assoc; ⊕-identityʳ)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import library.DenRows using (merge-out; joiner-out)
 open import sobs.implementation.Operators using (module Operators)
@@ -36,21 +36,9 @@ open import library.Spread using (By; by-ext; by-trans; under-≺; few-down; Sp;
 open import library.Readings using (inst-⊕)
 open import library.Place using (up-lane; low-lane)
 open import sobs.proof.batchSimultaneous.Told using (both; module Tell)
+open import library.ShutRows using (by-shut; shut-past; shape)
 
 open Operators {C = Timeline} ending using (Read; emit; over; done; heed; going)
-
--- The end of the instant `e` is in, told to a leaf subscribed there.
-by-shut : ∀ e zs → By e (shutAt e ⊕ zs)
-by-shut (i ∙ p) zs = by-trans {i ∙ p} {shutAt (i ∙ p)} {shutAt (i ∙ p) ⊕ zs} (≺→≼ {i ∙ p} {shutAt (i ∙ p)} (shut-after (i ∙ p)) , refl) (by-ext (shutAt (i ∙ p)) zs)
-
-shut-past : ∀ p → p ≺ (shutAt p ⊕ [ ix 0 ])
-shut-past p = ≺-trans {p} {shutAt p} {shutAt p ⊕ [ ix 0 ]} (shut-after p) (≺-ext (shutAt p) {ix 0} [])
-
--- Where a lane subscribed at `s` has rows, whatever it reads.
-shape : Pos → List Pos
-shape s = (s ⊕ [ ix 0 ]) ∷ (s ⊕ [ ix 1 ]) ∷ (s ⊕ [ last ]) ∷ ((s ⊕ [ ix 0 ]) ⊕ [ ix 0 ]) ∷ ((s ⊕ [ ix 1 ]) ⊕ [ ix 0 ])
-        ∷ (shutAt (up-lane s) ⊕ [ ix 0 ]) ∷ (shutAt (up-lane s) ⊕ [ ix 1 ]) ∷ (shutAt (up-lane s) ⊕ [ last ])
-        ∷ (low-lane s ⊕ [ ix 0 ]) ∷ (low-lane s ⊕ [ last ]) ∷ []
 
 module _ {A : Set} where
   -- Each row told, heeded.

@@ -33,7 +33,7 @@ open import library.TablePos using (⊑-⊕ˡ; Lvl; Alike; alike)
 open import sobs.proof.common.ElabTab using (Ren; hotᴱ)
 open import sobs.proof.connect.TableHot using (module ConnEnv)
 open import sobs.proof.connect.ConnHangs using (new-hangs→; new-hangs←)
-import sobs.proof.connect.HotHangs as HotHangs
+import library.HotHangs as HotHangs
 open import sobs.proof.connect.ReaderCorr using (module ReaderCorr)
 open import sobs.proof.connect.ReaderStable using (module ReaderStable)
 open import sobs.proof.connect.ReaderSeat using (module ReaderSeat)
@@ -41,9 +41,10 @@ open import sobs.proof.connect.HotReader using (module ReaderTab)
 open import sobs.proof.common.TableSide using (tab-side)
 open import library.TableDen using (Aligned; AlignedAt; Admits)
 open import library.TableFair using (seat-of; lv-of; watch; wcut; EnvCut; LinkedOn; BdFair)
-open import sobs.proof.common.TableEnv using (cut-to; cut-from; Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
+open import library.HotWorld using (cut-to; cut-from)
+open import sobs.proof.common.TableEnv using (Heard; relMap; Rest; Out; out; EnvR; maps; lw; lw*; HotOffR)
 open import sobs.implementation.InstEmit using (IE)
-open import sobs.proof.flatMap.TableFlat using (if-≡; module TabRows)
+open import library.TabRows using (if-≡; module TabRows)
 
 open TabRows using (endAt)
 

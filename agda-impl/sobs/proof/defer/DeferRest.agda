@@ -42,7 +42,8 @@ open import library.PosDown using (down; before-lane; Aside; bh-btw)
 open import library.SibFair using (sib-fair)
 open import library.TableFair using (Fair; fair-ord; fair-to; fair-dn; fair-ext; Good; good; there′; back; beyond; abroad; Seated; seat-dn; watch; seat-of; BdFair; bdFair; EnvCut; Hung; LinkedOn)
 open import sobs.proof.common.RelParts using (Parts)
-open import sobs.proof.common.TableEnv using (Rest; module RestAt; PutPast; World)
+open import library.HotWorld using (World)
+open import sobs.proof.common.TableEnv using (Rest; module RestAt; PutPast)
 
 module Siblings {Γ A} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} (p p* : Pos) {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {Sp}
   (R : Rel Sp P Q H H* (p ⊕ [ ix 1 ]) (p* ⊕ [ ix 1 ])) (Rs : Rest Ψ ρ R) (lk : LinkedOn Ψ ρ Sp p p*) where

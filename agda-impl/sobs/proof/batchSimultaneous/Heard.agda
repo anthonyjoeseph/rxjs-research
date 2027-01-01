@@ -13,10 +13,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (T)
 open import Data.Bool.Properties using (T-≡)
-open import Data.Nat using (ℕ; suc)
-open import Data.Nat.Properties using (<-irrefl; n<1+n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -25,9 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Instant; lt; frame; cascade; root; instant; ix; last; shutAt; isLt; lexi; _∙_; _⊕_;
-  _≟ⁱ_)
-open import denotation.Simultaneity using (ℕ-lt)
+open import denotation.Position using (Pos; frame; root; instant; ix; last; shutAt; _⊕_; _≟ⁱ_)
 open import denotation.Events using (Timeline; ending; <ᵖ-part)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Few; enter; ⟦_⟧; _≺_; _≼_)
 open import denotation.Read using (Visible)
@@ -39,13 +34,14 @@ open import sobs.proof.batchSimultaneous.Told using (module Tell)
 open import sobs.implementation.InstEmit using (value; IE)
 open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import library.Listing using (Listing)
-open import sobs.proof.assembly.Ranks using (carry-before; before-rank)
+open import library.InstantRanks using (carry-before; before-rank)
 open import library.Stamps using (Rank; Before; Exits)
 open import sobs.implementation.Operators using (core; module Operators)
 open import library.Spread using (under-≺; few-of; few-down; module Sp)
 open import library.Readings using (inst-⊕)
 open import library.Begun using (Ans)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
+open import library.ShutRows using (beyond; beyond-past)
 
 open Operators {C = Timeline} ending using (Read; emit; over; done)
 
@@ -71,30 +67,6 @@ record Hears {A : Set} (X : EmissionSet (IE A)) (R : EmissionSet (Read A)) : Set
     at-end    : ∀ {c} → X c end → Σ Pos λ z → Σ Pos λ y → R z (out done) × R y end × z ≺ y × (∀ {q a} → X q (out (value a)) → rq q ≺ z)
     end-out   : ∀ {y} → R y end → Σ Pos λ c → X c end
     rank-same : ∀ {q a n m} → X q (out (value a)) → Rank X q n → Rank R (rq q) m → n ≡ m
-
-------------------------------------------------------------------------
--- A position past every instant met
-
-timeOf : Instant → ℕ
-timeOf frame           = 0
-timeOf (cascade t _ _) = t
-
--- Past `c`, in a later instant.
-beyond : Pos → Pos
-beyond (i ∙ _) = cascade (suc (timeOf i)) root last ∙ []
-
-beyond-past : ∀ c → instant c ≺ⁱ instant (beyond c)
-beyond-past c = ≺-instant c (beyond c) (past c) (other c)
-  where
-    bump : ∀ {c r s} → c ≡ lt → T (isLt (lexi (lexi c r) s))
-    bump refl = tt
-
-    past : ∀ c → c ≺ beyond c
-    past (frame ∙ _)         = tt
-    past (cascade t e l ∙ p) = bump (ℕ-lt (n<1+n t))
-
-    other : ∀ c → instant c ≢ instant (beyond c)
-    other (cascade t e l ∙ _) eq = <-irrefl (cong timeOf eq) (n<1+n t)
 
 ------------------------------------------------------------------------
 -- The reading's worth

@@ -16,18 +16,15 @@ open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Function using (mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
-open import denotation.Position using (Pos; Label; _⊕_; sub; cascade)
+open import denotation.Position using (Pos; Label; _⊕_; cascade)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; pin; Unpinned; _≺_)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
@@ -35,63 +32,28 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.Operators using (module Operators)
 open import sobs.implementation.InstEmit using (IE)
-open import library.Readings using (instantOf; inst-⊕)
+open import library.Readings using (instantOf)
 open import library.Horizon using (Tag; past-child)
 open import library.HorizonCorr using (module Inter; module SubX; Own; OwnPut)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Side; Rel; module Rel)
 open import library.TableKit using (TR)
 open import library.TableDen using (Maps; AlignedAt; alignedAt-⊕)
-open import library.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; Twin; ord-down; ⊑ˡ-up; lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ;
-  shownᵇ; asRow; asPut; asRead; asRoot; ns-ix; NoSub; lane-up; ψ)
-open import library.PosDown using (down; pl-sub*; past-dn; Aside; as-ext; before-lane; walk₂; lane-dn; two-off)
-open import library.TakeKit using (Lab; lab; snoc-≺)
-open import library.TableFair using (Fair; fair; clears; Seated; seat-lanes; seat-at; roots; BdFair; bdFair; EnvCut; Live; Prior; fair-ext)
+open import library.TablePos using (Linked; linked-l*; linked-r*; Lvl; Order; Placed; alike; cut; cut-put; ord-down; ⊑ˡ-up;
+  lt-up; apart-ext; _⊕ˡ_; ⊕ˡ-++; inst-ˡ; shownᵇ; asRow; asPut; asRoot)
+open import library.PosDown using (down; pl-sub*; past-dn; Aside; as-ext; before-lane; walk₂; two-off)
+open import library.TakeKit using (Lab; lab)
+open import library.TableFair using (Fair; Seated; BdFair; bdFair; EnvCut; Prior; fair-ext)
 open import sobs.proof.common.RelParts using (Parts)
-open import sobs.proof.common.TableEnv using (Rest; module RestAt; PutPast; EnvTo; EnvFrom; World; flat-ap; img-row; shown-un)
-open import sobs.proof.flatMap.TableFlat using (≼-ˡ)
+open import library.HotWorld using (EnvTo; EnvFrom; World)
+open import sobs.proof.common.TableEnv using (Rest; module RestAt; PutPast; flat-ap; img-row; shown-un)
+open import library.TabRows using (≼-ˡ)
 open import sobs.proof.takeWhile.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
 open import denotation.Laws.Worlds using (notT)
 open import denotation.Position using (_≟ᵖ_)
+open import library.FairRows using (lab-sub; sibling)
 
 open Operators {C = Timeline} ending using (passes)
-
--- A failing value's labels name no lane.
-lab-ns : ∀ {l} → Lab l → NoSub [ l ]
-lab-ns (inj₁ refl) = ns-ix
-lab-ns (inj₂ refl) (here ())
-lab-ns (inj₂ refl) (there ())
-
-lab-sub : ∀ {l v} → Lab l → ¬ l ≡ sub v
-lab-sub (inj₁ refl) ()
-lab-sub (inj₂ refl) ()
-
--- TWO ROWS UNDER ONE VALUE, one seen from whatever subscribes under the
--- other: ordered by their labels on both sides, in one instant, under the
--- same lanes and creators, which each sees as the other does.
-module _ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N : ℕ} where
-
-  sib-twin : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Twin (o ⊕ [ l ]) (o* ⊕ [ l ]) (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
-  sib-twin {o} {o*} {l} {l′} a b ne =
-      mk⇔ (snoc-≺ {o} {o*} a b) (snoc-≺ {o*} {o} a b)
-    , mk⇔ (λ _ → trans (inst-⊕ o* _) (sym (inst-⊕ o* _))) (λ _ → trans (inst-⊕ o _) (sym (inst-⊕ o _)))
-    , two-off o ne , two-off o (λ e → ne (sym e)) , two-off o* ne , two-off o* (λ e → ne (sym e))
-
-  sibling : ∀ {o o* l l′} → Lab l → Lab l′ → ¬ l ≡ l′ → Linked o o* → (∀ m ms m* ms* → Seated Ψ ρ N (o ⊕ˡ (m ∷ ms)) (o* ⊕ˡ (m* ∷ ms*)))
-          → ∀ zs zs* → Fair Ψ ρ N ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRow (o ⊕ [ l′ ]) (o* ⊕ [ l′ ])
-  sibling {o} {o*} {l} {l′} a b ne lk st zs zs* =
-    fair (ord-down {asRow} {o ⊕ [ l′ ]} {o* ⊕ [ l′ ]} {o ⊕ [ l ]} {o* ⊕ [ l ]} zs zs* (sib-twin {o} {o*} b a (λ e → ne (sym e))))
-      (linked-l* (linked-r* lk [ l′ ]) [ l′ ]) (clears s′) (seat-lanes s′) rf
-      (λ {_} {_} {r} {r*} e e* → roots s (trans (inst-ˡ o (l ∷ zs)) (trans (sym (inst-⊕ o _)) e)) (trans (inst-ˡ o* (l ∷ zs*)) (trans (sym (inst-⊕ o* _)) e*)))
-    where
-      s  = st l zs l zs*
-      s′ = st l′ [] l′ []
-
-      rf : ∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → o ⊕ [ l′ ] ≡ h ⊕ˡ (sub x ∷ ys) → o* ⊕ [ l′ ] ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*)
-         → Fair Ψ ρ N ((o ⊕ [ l ]) ⊕ˡ zs) ((o* ⊕ [ l ]) ⊕ˡ zs*) asRead x x*
-      rf i {h} {x} {ys} {x*} {ys*} lv e e* with lane-up o [ l′ ] {h} {x} {ys} (lab-ns b) e | lane-up o* [ l′ ] {ψ (Ψ i N) h} {x*} {ys*} (lab-ns b) e*
-      ... | ws , w | ws* , w* = seat-at s i {h} {x} {ws ++ (l ∷ zs)} {x*} {ws* ++ (l ∷ zs*)} lv
-                                  (lane-dn {o} {h} {x} {ws} (l ∷ zs) w) (lane-dn {o*} {ψ (Ψ i N) h} {x*} {ws*} (l ∷ zs*) w*)
 
 module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {P : ℕ → Maybe (Tb.Listed A)} {Q : ℕ → Maybe (Tb.Listed (IE A))} {H H* : ℕ → Pos → Tag → Set} {p p* Sp}
   (R : Rel Sp P Q H H* p p*) (S : Side (Taken i q P) (TakenBd i q P H) p) (S* : Side (Taken i (passes q) Q) (TakenBd i (passes q) Q H*) p*) (Rs : Rest Ψ ρ R) where

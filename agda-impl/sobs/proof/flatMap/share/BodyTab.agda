@@ -14,7 +14,7 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (nothing; just)
 open import Data.Nat using (ℕ; _+_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂) renaming (map₁ to ⊎-map₁)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
@@ -24,12 +24,12 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import denotation.Position using (Pos; ix)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; Unpinned; out; pin; _≼_)
+open import denotation.EmissionSet using (Unpinned; pin; _≼_)
 open import denotation.Laws.Modulus using (≼-refl; ≼-trans; upto)
 import quickcheck.Tabled as Tb
 open import library.Attribution using (Live; One; Shown)
 open import sobs.proof.flatMap.share.BodyRows using (module BodyRows)
-open import library.Horizon using (Tag; free; held; module Cuts)
+open import library.Horizon using (Tag; module Cuts)
 open import library.HorizonCorr using (module Inter; module Wrap; module SubX; Own; OwnPut; pw-sub)
 open import library.HorizonTree using (bd)
 open import library.HorizonJoin using (module JoinBd)
@@ -48,26 +48,14 @@ open import library.TableDen using (Admits; Aligned; dbd)
 open import sobs.proof.common.TableEnv using (Heard; heard-in; EnvR; maps; lw; lw*; Out; RestAt)
 open import library.TableFair using (LinkedOn)
 open import sobs.proof.common.RelParts using (Parts)
-open import sobs.proof.flatMap.TableFlat using (module Flat; ≼-ˡ)
+open import library.TabRows using (≼-ˡ)
+open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import library.TableKit using (TR)
 open import sobs.proof.flatMap.TableLayers using (module Layers; tbd)
 open import library.TablePos using (Alike; alike; cut-put; inst-ˡ)
 open import sobs.proof.common.ElabTab using (Ren; FlatE)
 open import sobs.proof.common.TableSide using (tab-side)
-
-------------------------------------------------------------------------
--- A join's hangs, its outer's or a value's lane's
-
-j-view : ∀ {A : Set} {o : EmissionSet A} {Runs Cut′ Bdo BdL b g} → JoinBd.JBd o Runs Cut′ Bdo BdL b g
-       → Bdo b g ⊎ Σ Pos λ q → Σ A λ a → o q (out a) × Runs q × BdL q a b g
-j-view (JoinBd.outerB x)      = inj₁ x
-j-view (JoinBd.laneB x r y _) = inj₂ (_ , _ , x , r , y)
-j-view (JoinBd.laneH x r y _) = inj₂ (_ , _ , x , r , y)
-
-j-mk : ∀ {A : Set} {o : EmissionSet A} {Runs : Pos → Set} {Cut′ : Pos → Pos → Set} {Bdo BdL q a b g} → o q (out a) → Runs q → BdL q a b g → (∀ z → ¬ Cut′ q z)
-     → JoinBd.JBd o Runs Cut′ Bdo BdL b g
-j-mk {g = free}   x r y nc = JoinBd.laneB x r y (nc _)
-j-mk {g = held _} x r y nc = JoinBd.laneH x r y (nc _)
+open import library.JoinReads using (j-view; j-mk)
 
 module BodyTab {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

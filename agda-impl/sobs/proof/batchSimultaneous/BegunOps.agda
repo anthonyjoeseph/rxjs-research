@@ -40,7 +40,7 @@ open import library.Begun using (Found; Ans; At; cut; later; before-down; vac-at
   joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans; at-p; found;
   leads)
 open import library.ConcatTwo using (module Two; starts₀)
-open import sobs.proof.batchSimultaneous.Heeded using (by-shut)
+open import library.ShutRows using (by-shut)
 open import library.Place using (up-lane; low-lane)
 open import library.Keeps using (own-ix; own-last; own-sub; of-keep)
 open import sobs.implementation.Operators using (module Operators)

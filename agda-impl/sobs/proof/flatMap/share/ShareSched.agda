@@ -21,24 +21,21 @@ open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; empty; of; flatMap)
 open import denotation.Position using (Pos; ix; sub; last; _⊕_)
-open import denotation.Events using (Timeline; ending; ofᴱ)
-open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; Rejoin; ended; at-out;
-  at-end; on-out; _≺_; _≼_; Work; module Op; module Bounded; module Values; module Joining)
+open import denotation.Events using (Timeline; ending)
+open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; Den; DenEnv; enter; Proper; ended; at-out; at-end;
+  on-out; _≺_; _≼_; Work; module Op; module Bounded; module Values; module Joining)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≼-refl; ≺→≼; ≺-ext; ≺-≼-≺)
 open import denotation.Laws.Worlds using (InvAt)
-open import denotation.Laws.Cut using (capprox; Step; capprox-is; listed-cut; inv-capprox; ix-asc)
-open import denotation.Laws.Reads using (Reads; row-is; capprox-reads)
+open import denotation.Laws.Cut using (capprox; capprox-is; listed-cut; inv-capprox; ix-asc)
+open import denotation.Laws.Reads using (row-is)
 open import denotation.Laws.Worlds.Leaves using (of-inv)
 open import denotation.Laws.BoundedInv using (module BoundedI; end-uniq)
 open import denotation.Laws.Nth using (module Nths)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
-open import quickcheck.Tabled.Exact using (EnvRel; rejoin-exact; proper-exact)
-open import quickcheck.Tabled.Exact.Base using (sound; complete)
 open import sobs.implementation.Operators using (module Operators)
-open import library.Listing using (listC; listC-is; listC-ok; listC-exact; raw-exact; of-exact; in-raw; Raw; Own; UncutEnv)
-open import library.TableKit using (TR)
+open import library.Listing using (listC-ok; UncutEnv)
 open import denotation.Up using (up; up-⊕)
 open import library.Readings using (instantOf; inst-⊕)
 open import library.TablePos using (_⊕ˡ_; inst-ˡ)
@@ -46,54 +43,14 @@ open import library.TableDen using (DenOf; den; den-ex; den-ok; den-cons; Admits
 open import library.TreeBounded using (listHot; admits-body)
 open import library.TableRows using (part-≺)
 open import library.DenRows using (hot-out; each-one)
+open import library.RawRows using (raw-in; of-ent; empty-out; pairs-is; hot-in)
 
 open Operators {C = Timeline} ending using (blockˢ)
-
-------------------------------------------------------------------------
--- Rows read off listings
-
--- An operator's row before truncation is a row, the program read as `d`.
-raw-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) → Own o → {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} {d : Den X} → capprox K n o ρD ≡ d → EnvRel ρL ρD → UncutEnv ρL
-       → ∀ p {q e} → Raw d p q e → enter (capprox K n o ρD) p q e
-raw-in K n o ow {ρD = ρD} eq ex u p {q} {e} x with listC-ok K n o u p
-... | l , el , ul = row-is (sym (capprox-is K n o ρD))
-  (in-raw (Step K n o ρD) p (raw-exact K n o ow ex p (trans (sym (listC-is K n o _ p)) el)) ul (subst (λ w → Raw w p q e) (trans (sym eq) (capprox-is K n o ρD)) x))
-
--- An `of`'s rows.
-of-ent : ∀ {X : Set} (xs : List X) p {q e} → ES.InE (ofᴱ p 0 xs) q e → enter (Op.of xs) p q e
-of-ent xs p = in-raw (Op.of xs) p (λ _ → of-exact p xs) refl
 
 -- The blocker lists nothing, over its trigger; an `empty` lists its end
 -- only; a pair's flatMap reads its lanes at its values.
 block-is : ∀ {Γ X} K n (ρ : DenEnv (⊤ ∷ Γ)) → capprox K n (blockˢ {X = X}) ρ ≡ Op.flatMap (mergeᶠ nothing) (λ _ → Op.of []) (lookup ρ (here refl))
 block-is K n ρ = listed-cut K n (mergeᶠ nothing) (λ _ → []) (here refl) ρ
-
-empty-out : ∀ {X : Set} p {k y} → enter (Op.empty {A = X}) p k (out y) → ⊥
-empty-out p (() , _)
-
-pairs-is : ∀ {Γ X Y} K n (f : X → Obs Timeline Γ Y) xs (ρ : DenEnv Γ)
-         → capprox K n (flatMap (mergeᶠ (just 1)) f (of xs)) ρ ≡ Op.flatMap (mergeᶠ (just 1)) (λ a → capprox K n (f a) ρ) (Op.of xs)
-pairs-is K n = Reads.pair-is (capprox-reads K n) (mergeᶠ (just 1))
-
--- A connect's hot, read before truncation.
-hot-in : ∀ {Γ X} n (o : Obs Timeline Γ X) {ρ : ℕ → All Tb.Listed Γ} (u : ∀ N → UncutEnv (ρ N)) (D : DenOf ρ) c N p {q e}
-       → Rejoin p (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ]))) q e
-       → enter (ES.hot (Proper (enter (capprox (3 + N) n o (den D N)) (c ⊕ [ ix 1 ])))) p q e
-hot-in n o u D c N p x with listC-ok (3 + N) n o (u N) (c ⊕ [ ix 1 ])
-... | l , eq , ul = in-raw (ES.hot _) p (rejoin-exact (proper-exact (listC-exact (3 + N) n o (den-ex D N) (c ⊕ [ ix 1 ]) eq)) p) ul x
-
--- A listed row is a row.
-tr-in : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-      → ∀ p {k e} → TR (listC K n o ρL p) k e → enter (capprox K n o ρD) p k e
-tr-in K n o ex u p (l , eq , r) with listC-ok K n o u p
-... | l′ , eq′ , ul with trans (sym eq) eq′
-...   | refl = sound (listC-exact K n o ex p eq ul) r
-
--- A row is listed.
-tr-out : ∀ {Γ X} K n (o : Obs Timeline Γ X) {ρL : All Tb.Listed Γ} {ρD : DenEnv Γ} → EnvRel ρL ρD → UncutEnv ρL
-       → ∀ p {k e} → enter (capprox K n o ρD) p k e → TR (listC K n o ρL p) k e
-tr-out K n o ex u p x with listC-ok K n o u p
-... | l , eq , ul = l , eq , complete (listC-exact K n o ex p eq ul) x
 
 ------------------------------------------------------------------------
 -- A share at `c`: an `empty` trigger, read by a concat whose first lane,

@@ -8,17 +8,15 @@
 -- lanes' coherence.
 module sobs.proof.flatMap.TableCoh where
 
-open import Level using (Level)
 open import Data.Bool using (Bool; true; false; T; if_then_else_)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 import Data.List as L
 open import Data.List.Relation.Binary.Pointwise using (Pointwise; []; _∷_) renaming (++⁺ to pw-++)
-open import Data.Maybe using (Maybe; just; nothing; maybe; is-just)
+open import Data.Maybe using (Maybe; just; nothing; is-just)
 import Data.Maybe.Relation.Binary.Pointwise as MP
 open import Data.Nat using (ℕ)
-open import Data.Product using (Σ; _,_; proj₁; proj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (does; ¬_)
@@ -37,41 +35,15 @@ open import sobs.proof.common.ElabTab using (Ren; FlatE)
 open import library.TableDen using (Aligned; Admits; HotD; den-cons)
 open import library.TableFair using (LinkedOn; lv-of)
 open import sobs.proof.common.TableEnv using (EnvR; maps; lw; lw*; Out)
-open import sobs.proof.flatMap.TableFlat using (module Flat; module Vals; module TabRows; if-≡; lastWith)
+open import library.TabRows using (module Vals; module TabRows; if-≡; lastWith)
+open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import sobs.proof.flatMap.TableJoin using (module Joiners)
 open import sobs.proof.flatMap.concat.ConcatSeat using (module ConcatSeat)
+open import library.TabRows using (maybe-pw; maybe-same; endsAt-≡; pick-x)
 
 open MP using (just; nothing)
 
 open TabRows using (endAt; rowAt; endsAt)
-
-----------------------------------------------------------------------
--- Lists related element by element
-
-module _ {a b r : Level} {X : Set a} {Y : Set b} {R : X → Y → Set r} where
-  maybe-pw : ∀ {w q : Level} {W W′ : Set w} {Q : W → W′ → Set q} {m m′} {g : W → List X} {g′ : W′ → List Y}
-           → MP.Pointwise Q m m′ → (∀ {v v′} → Q v v′ → Pointwise R (g v) (g′ v′)) → Pointwise R (maybe g [] m) (maybe g′ [] m′)
-  maybe-pw (just q) k = k q
-  maybe-pw nothing  _ = []
-
-  maybe-same : ∀ {w : Level} {W : Set w} {g : W → List X} {g′ : W → List Y} m → (∀ v → Pointwise R (g v) (g′ v))
-             → Pointwise R (maybe g [] m) (maybe g′ [] m)
-  maybe-same (just v) k = k v
-  maybe-same nothing  _ = []
-
--- One table's ends, read twice.
-endsAt-≡ : ∀ {X : Set} {m m′ : Maybe (Tb.Listed X)} → m ≡ m′ → ∀ c → MP.Pointwise (λ _ _ → ⊤) (endsAt m c) (endsAt m′ c)
-endsAt-≡ {m = m} refl c with endsAt m c
-... | just _  = just tt
-... | nothing = nothing
-
--- Two picks of a subscription off alike tables at alike rows, falling
--- back alike, pick alike, however each admits it.
-pick-x : ∀ {X : Set} {Ad Ad′ : Pos → Set} {m m′ : Maybe (Tb.Listed X)} {l l′} → m ≡ m′ → l ≡ l′
-       → ∀ {b b′ g g′} {ad : ∀ {k e} → TR m k e → Ad (k ⊕ [ ix 1 ])} {ad′ : ∀ {k e} → TR m′ k e → Ad′ (k ⊕ [ ix 1 ])} {d : Σ Pos Ad} {d′ : Σ Pos Ad′}
-       → b ≡ b′ → proj₁ d ≡ proj₁ d′ → proj₁ (TabRows.pickAt m l b g ad d) ≡ proj₁ (TabRows.pickAt m′ l′ b′ g′ ad′ d′)
-pick-x refl refl {true}  refl _ = refl
-pick-x refl refl {false} refl e = e
 
 ----------------------------------------------------------------------
 -- Two environments

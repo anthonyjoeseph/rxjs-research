@@ -25,7 +25,7 @@ open import denotation.Read using (Run; []; _∷_)
 open import denotation.Simultaneity using (between)
 open import library.Readings using (instantOf; closed)
 open import library.Layers using (run-past-end; from≺)
-open import sobs.proof.assembly.Ranks using (instant-rank; carry-before)
+open import library.InstantRanks using (instant-rank; carry-before)
 open import library.Stamps using (Met; ranked; Rank; Before; stampedᴰ; Left; Settles)
 open import sobs.proof.Relations using (batched; stampedᴮ; grouped)
 import sobs.proof.Spec as Grouping

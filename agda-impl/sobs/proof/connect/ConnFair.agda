@@ -39,29 +39,20 @@ open import sobs.proof.common.RelRecord using (module Rel)
 open import library.TableKit using (Rows; TR)
 open import library.PosDown using (Aside; lane-dn; lane-or-over; before-lane; bh-btw)
 open import library.Readings using (instantOf)
-open import library.TablePos using (ψ; hang; Tab; after-ok; Linked; inst-ˡ; ⊕ˡ-⊕; Mode; asRow; asRead; asPut; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ; lane-inj; ord-down; linked-l; linked-r)
+open import library.TablePos using (ψ; hang; Tab; after-ok; Linked; inst-ˡ; ⊕ˡ-⊕; Mode; asRow; asRead; asRoot; Order; _⊕ˡ_; ⊑-⊕ˡ;
+  lane-inj; ord-down; linked-l; linked-r)
 open import sobs.proof.common.ElabTab using (Ren; TabE)
-open import library.TableDen using (Admits; HotsLive; Maps; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
+open import library.TableDen using (Admits; HotsLive; row-free; admits-at; admits-step; tab-at; w-mono⁼; drow)
 open import library.TableFair using (LinkedOn; Live; Fair; fair; mkClears; mkLanes; clear; under; fair-dn; fair-to; fair-ord; fair-ext; fair-read; fair-root; Seated; seated; clears; in-lane; roots; fair-link; Cue; Reads; hots; lanes; over; cued; held; seat-of; seat-dn; Good; good; there′; back; beyond; watch; wcut; Watches; EnvCut; Hid; Prior; puts; Abroad; mkAbroad; abroad; hangs; makers; readers)
-open import sobs.proof.common.TableEnv using (Rest; RestAt; Out; own-lane; EnvR; maps; lw; lw*; World; cut-to; cut-from; hot-at)
+open import library.HotWorld using (World; cut-to; cut-from; hot-at)
+open import sobs.proof.common.TableEnv using (Rest; RestAt; Out; own-lane; EnvR; maps; lw; lw*)
 open import sobs.implementation.InstEmit using (IE)
 open import sobs.proof.common.Hung using (hang-lead)
-open import sobs.proof.common.RowOut using (row-gap)
+open import library.RowOut using (row-gap)
 open import library.HorizonCorr using (Own; Btw)
 open import sobs.proof.connect.TableHot using (SeenBelow; SrcHang; module ConnEnv)
 open import library.SibFair using (sib-fair; sib-apart)
-
--- An order holds the second pair over the first in no case.
-ord-over : ∀ b {u u* y y*} → Order b u u* y y* → ¬ y ⊑ u
-ord-over asRow  (_ , _ , _ , over , _) = over
-ord-over asRead (_ , _ , _ , over , _) = over
-ord-over asPut  (_ , _ , _ , over)     = over
-ord-over asRoot (_ , _ , over , _)     = over
-
--- A shown or put row is one of its hot's.
-cue-row : ∀ {Γ X} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N} {i : X ∈ Γ} {h m} → Cue Ψ ρ N i h m → Σ _ (Rows (lookup (ρ N) i) h)
-cue-row (inj₁ ((e , r , _) , _)) = e , r
-cue-row (inj₂ (r , _))           = r
+open import library.FairRows using (ord-over; cue-row)
 
 -- THE CONNECT'S PAIRS, from its source's record and its link.
 module ConnFair {Γ A} n (s : Obs Timeline Γ A)

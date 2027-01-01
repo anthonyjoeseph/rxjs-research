@@ -12,7 +12,6 @@ open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 import Data.List as L
-open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Relation.Unary.All using ([]; _∷_; lookup)
@@ -22,22 +21,19 @@ open import Data.Nat using (zero; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Data.Bool.Properties using (T-≡)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import denotation.Position using (Pos; ix; sub; last; shut; shutAt; instant; _∙_; _⊕_)
-open import denotation.Simultaneity using (reflⁱ)
-open import denotation.Events using (Timeline; ending; <ᵖ-part; <ᵖ-between)
-open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; coldAt; Proper; enter; approx; _≺_; _≼_; at-out; module Op)
+open import denotation.Position using (Pos; ix; shutAt; _⊕_)
+open import denotation.Events using (Timeline; ending)
+open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; Proper; enter; approx; _≺_; at-out; module Op)
 open import denotation.Laws using (inv-approx; good-cons)
 open import denotation.Laws.Connect using (connect-inv)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.FlatInv using (flatMap-inv)
-open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-≼-≺; ≼-≺-≺; ≺-ext; ≼-or-≻)
-open import denotation.Laws.Worlds using (Ok; step; here; plain-ix; ⊑-inside; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
+open import denotation.Laws.Modulus using (≺-trans; ≺-≼-≺; ≺-ext; ≼-or-≻)
+open import denotation.Laws.Worlds using (Ok; here; Hots; GoodEnv; Lawful; InvD; _∪ʰ_; ok-step; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; empty-inv)
 open import library.Begun using (Found; Ans; At; before-down; vac-at; widen; map-at; scan-at; take-at; defer-at; hot-at;
   module BoundAt; flat-at; Leads; each-at; found; leads)
@@ -49,6 +45,7 @@ open import library.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
 open import library.Programs using (Fixed; fixedˢ; timed)
 open import sobs.implementation.SObs using (module Elaborate)
 open import sobs.implementation.Operators using (ext)
+open import library.ShutRows using (hot-in; none-between; timer-before)
 
 open Elaborate {C = Timeline} ending using (both; beginsOf; begins; values; blockˢ; joined; elab; srcLane; outLane)
 
@@ -160,40 +157,6 @@ module Outer {A B : Set} {H : Pos → Set} {t : EmissionSet (IE A)} {s : Den (IE
         flat : At (Op.flatMap op f valuesᵈ) Around IsBegin PR.s₂
         flat = flat-at PR.ok₂ op {f = f} {d = valuesᵈ} (flatMap-inv (mergeᶠ nothing) {λ a → Op.of (valuesOf a)} {hot t} (lawful-hot (Src.law src)) (λ a → of-inv (valuesOf a))) If values-at (λ a ok′ → gf inj₁ ok′)
 
-------------------------------------------------------------------------
--- A reader of a shared run
-
-hot-in : ∀ {Γ X} (ρ : DenEnv Γ) (i : X ∈ Γ) {t k e} → lookup ρ i ≡ hot t → t k e → Hots ρ k
-hot-in (hot t ∷ ρ)    (here refl) refl x = inj₁ (_ , x)
-hot-in (coldAt _ ∷ ρ) (here refl) ()   x
-hot-in (hot _ ∷ ρ)    (there i)   e    x = inj₂ (hot-in ρ i e x)
-hot-in (coldAt _ ∷ ρ) (there i)   e    x = hot-in ρ i e x
-
--- No hot row falls between a subscription and its second child's.
-none-between : ∀ {H p k} → Ok H p → H k → p ≺ k → k ≼ ((p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]) → ⊥
-none-between {H} {p} {k} (_ , dj) hk pk le = by (<ᵖ-between p k (ix 1 ∷ ix 1 ∷ ix 0 ∷ []) (Equivalence.to T-≡ pk) (Equivalence.to T-≡ below))
-  where
-    s = (p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
-
-    far : ∀ zs → s ⊕ zs ≡ p ⊕ (ix 1 ∷ ix 1 ∷ zs)
-    far zs = trans (⊕-assoc (p ⊕ [ ix 1 ]) [ ix 1 ] zs) (⊕-assoc p [ ix 1 ] (ix 1 ∷ zs))
-
-    below : k ≺ (p ⊕ (ix 1 ∷ ix 1 ∷ ix 0 ∷ []))
-    below = subst (k ≺_) (far [ ix 0 ]) (≼-≺-≺ {k} {s} {s ⊕ [ ix 0 ]} le (≺-ext s []))
-
-    past : ∀ l zs → k ≡ p ⊕ (l ∷ zs) → (p ⊕ (ix 1 ∷ ix 1 ∷ [])) ≺ (p ⊕ (l ∷ zs)) → ⊥
-    past l zs refl h = le (subst (_≺ k) (sym (⊕-assoc p [ ix 1 ] [ ix 1 ])) h)
-
-    by : Σ _ (λ zs → k ≡ p ⊕ zs) → ⊥
-    by ([] , refl)          = ≺-irrefl {p} (subst (p ≺_) (⊕-[] p) pk)
-      where
-        ⊕-[] : ∀ p → p ⊕ [] ≡ p
-        ⊕-[] (i ∙ x) rewrite ++-identityʳ x = refl
-    by (ix j ∷ zs , e)      = dj hk (step here (plain-ix {j})) (⊑-inside (zs , trans e (sym (⊕-assoc p [ ix j ] zs))))
-    by (sub a ∷ zs , e)     = past (sub a) zs e (Equivalence.from T-≡ (<ᵖ-part p {ix 1} {sub a} [ ix 1 ] zs refl))
-    by (last ∷ zs , e)      = past last zs e (Equivalence.from T-≡ (<ᵖ-part p {ix 1} {last} [ ix 1 ] zs refl))
-    by (shut r a ∷ zs , e)  = past (shut r a) zs e (Equivalence.from T-≡ (<ᵖ-part p {ix 1} {shut r a} [ ix 1 ] zs refl))
-
 joined-at : ∀ {n Δ A} {ρ : DenEnv Δ} (g : GoodEnv ρ) (i : IE A ∈ Δ) {t C p} → lookup ρ i ≡ hot t → (∀ {u} → Ans C IsBegin u t) → Ok (Hots ρ) p → At (approx n (joined i) ρ) C IsBegin p
 joined-at {n} {Δ} {A} {ρ} g i {t} {C} {p} e says ok = PR.pair-at (of-at (begin ∷ []))
     (subst (λ d → At d C⁺ IsBegin PR.s₂) (sym e) (hot-at (λ _ → says) inj₁ split))
@@ -235,10 +198,6 @@ open Told
 more : ∀ {Γ Δ} {ρ : DenEnv Δ} {r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ} {C C′ : Pos → Set} → (∀ {u} → C u → C′ u) → Told {Γ} ρ r C → Told {Γ} ρ r C′
 more w k .runs j with k .runs j
 ... | t , e , says = t , e , widen w says
-
--- A timer's burst is before its instant's end.
-timer-before : ∀ {u i} → instant u ≡ i → (i ∙ []) ≺ shutAt u
-timer-before {u} refl rewrite reflⁱ (instant u) = tt
 
 elab-at : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → GoodEnv ρ → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C
         → At (approx n (elab r (timed o)) ρ) C IsBegin p

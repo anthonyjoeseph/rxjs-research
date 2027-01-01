@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (Obs; connected)
-open import denotation.Position using (Pos; Label; sub; cascade; inside; _⊕_)
+open import denotation.Position using (Pos; Label; sub; inside; _⊕_)
 open import denotation.EmissionSet using (Unpinned)
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≼-or-≻)
@@ -35,38 +35,22 @@ open import sobs.proof.connect.ConnFair using (module ConnFair)
 open import library.HotRows using (cd-tr; reader-under)
 open import library.Listing using (UncutEnv)
 open import library.PosPinch using (Inner; Kids; pinch; pinch-lane; lane-kids; apart-kids; pl-ahead; ahead-pl; pl-past)
-open import library.Readings using (instantOf; inst-⊕)
+open import library.Readings using (inst-⊕)
 open import sobs.proof.common.TableCorr using (nl-ev)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (module Rel)
-open import library.TableDen using (Admits; Aligned; drow; row-free; admits-step; tab-at; w-mono; Maps)
+open import library.TableDen using (Admits; Aligned; drow; row-free; admits-step; tab-at; w-mono)
 open import sobs.proof.common.TableEnv using (RestAt; Out; EnvR; maps; lw; lw*; shown-un)
 open import sobs.implementation.InstEmit using (IE)
-open import library.TableFair using (LinkedOn; Live; Fair; fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under; seat-of; lv-of; seat-wk)
+open import library.TableFair using (LinkedOn; Live; Fair; fair-wk; Cue; Seated; in-lane; hots; lanes; over; held; mkLanes; under;
+  seat-of; lv-of)
 open import library.HotOff using (Lone; OffHot; ReadAt; gone; itself; laned; lies; within)
 open import sobs.proof.connect.TableHot using (module ConnEnv)
 open import library.TableKit using (Rows; TR)
-open import library.TablePos using (Mode; asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; ψ; π; Tab; shownᵇ; _⊕ˡ_; ⊕ˡ-⊕; ⊑-⊕ˡ; lane-snoc)
+open import library.TablePos using (asRow; asRead; asPut; Order; Placed; Alike; alike; cut; cut-put; ψ; π; Tab; shownᵇ; _⊕ˡ_;
+  ⊕ˡ-⊕; ⊑-⊕ˡ)
 open import sobs.proof.common.ElabTab using (Ren; hotᴱ)
-
--- A pair seen from another subscription, given what is seen there of
--- whatever its lanes read and whatever made it.
-recast : ∀ {Γ} {Ψ : Maps Γ} {ρ : ℕ → All Tb.Listed Γ} {N p p* q q* b u u*} → Fair Ψ ρ N p p* b u u* → Order b u u* q q*
-       → (∀ {X} (i : X ∈ Γ) {h x ys x* ys*} → Live Ψ ρ N i h → u ≡ h ⊕ˡ (sub x ∷ ys) → u* ≡ ψ (Ψ i N) h ⊕ˡ (sub x* ∷ ys*) → Fair Ψ ρ N q q* asRead x x*)
-       → (∀ {t l r r*} → instantOf u ≡ cascade t r l → instantOf u* ≡ cascade t r* l → Fair Ψ ρ N q q* Mode.asRoot r r*)
-       → Fair Ψ ρ N q q* b u u*
-recast (fair _ td cl la _ _) o rf ra = fair o td cl la (λ i {h} {x} {ys} {x*} {ys*} → rf i {h} {x} {ys} {x*} {ys*}) ra
-
--- An inner child lies in the lanes its parent does.
-kid-lane : ∀ {l} → Inner l → ∀ y {h v ys} → y ⊕ [ l ] ≡ h ⊕ˡ (sub v ∷ ys) → Σ (List Label) λ ys′ → y ≡ h ⊕ˡ (sub v ∷ ys′)
-kid-lane {l} pl y {h} {v} {ys} e with lane-snoc y l {h} {v} {ys} e
-kid-lane {l} pl y e | inj₂ r = r
-kid-lane {l} () y e | inj₁ (_ , refl)
-
--- A subscription live in a scope is live in the scope's tail.
-lk-tail : ∀ {Γ X} {Ψ : Maps (X ∷ Γ)} {t : ℕ → Tb.Listed X} {ρ : ℕ → All Tb.Listed Γ} {Sp q q*}
-        → LinkedOn Ψ (λ N → t N ∷ ρ N) Sp q q* → LinkedOn (λ i → Ψ (there i)) ρ Sp q q*
-lk-tail {t = t} {ρ} lk N = proj₁ (lk N) , (λ i → proj₁ (proj₂ (lk N)) (there i)) , seat-wk {t = t} {ρ = ρ} (proj₂ (proj₂ (lk N)))
+open import library.FairRows using (recast; kid-lane)
 
 module ConnOld {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

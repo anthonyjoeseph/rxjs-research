@@ -4,7 +4,7 @@
 -- one label under its hot row on both sides (`ReadAt`), so ordered,
 -- linked and among the lanes as the hot row and the subscription are.
 -- Everything here is read off the subscription's own seat.
-module sobs.proof.connect.HotReads where
+module library.HotReads where
 
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
@@ -29,7 +29,7 @@ open import library.PosDown using (Aside; as-ah; as-ext; as-sym; bh-btw; lane-dn
 open import library.Readings using (instantOf; inst-⊕)
 open import library.HorizonCorr using (Own)
 open import library.TableDen using (Maps)
-open import sobs.proof.common.TableEnv using (EnvFrom; EnvTo; from-put; to-put)
+open import library.HotWorld using (EnvFrom; EnvTo; from-put; to-put)
 open import library.TableKit using (Rows)
 open import library.TableFair using (Abroad; Clears; Cue; Fair; Fresh; Good; Hid; Lanes; Live; Prior; Reads; Seated; abroad-dn; back; beyond; cued; clear; clears; clears-ext; clears-lead; held; leads; over; fair; fair-dn; fair-lanes; fair-ord; fair-rd; fair-read; fair-root; fair-to; free; hangs; hots; in-lane; lane-back; lane-same; lanes; lanes-ext; makers; mkAbroad; mkClears; mkLanes; puts; readers; roots; seat-as; seat-dn; seat-lanes; seated; there′; under; watch; wcut; PartsOf)
 open import library.TablePos using (Linked; Order; Twin; _⊕ˡ_; ⊑-⊕ˡ; asPut; asRead; asRoot; asRow; inst-ˡ; lane-inj; lane-snoc;
