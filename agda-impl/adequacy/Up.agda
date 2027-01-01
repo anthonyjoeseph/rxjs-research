@@ -31,7 +31,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; ⟦_⟧; Ma
   Reach; Truncate)
 open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-irrefl; ≺-ext; ≼-antisym)
 open import denotation.Laws.Worlds using (notT; Hots)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; binds; CS; scopeOf; connS; rising; nx; cp; inBody; inSrc; feed; feedL; rise; moved; shutAt; absorbed; same?; joinS; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS) renaming (Ev to Evᴹ)
 open import adequacy.Rows using (_≃_; _⇄_; ≃-sym; ≃-trans; ≃-refl; ≼-≢; full; Frozen; pendRows; Moves; silent; toEv)
 open _≃_

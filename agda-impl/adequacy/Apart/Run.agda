@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 open import denotation.Position using (ix; last; tick; _⊕_; nested; fired; _▸_; tickᴿ)
 open import denotation.Events using (emit; stall; close; From∞; Frame∞; done; quiet; at)
 open import denotation.Simultaneity using (step-tick)
-open import operation.PureObservable using (module Machine; play; ending; over)
+open import operation.driver.Pure using (module Machine; play; ending; over)
 open Machine using (Ctx; St; Mode; ofS; doneS; cutS; takeS; joinS; connS; coldS; cs; attAt; attached; cpAt; cutAt; overAt;
                     nx; cp; rising; absorbed; closed; unsubIf; cut; own; run; ofM; attM; bodyM; srcAttM; owedM; cpM; cutM; joinM; leafM)
 open import operation.Key using () renaming (at to atᴷ)

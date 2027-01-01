@@ -12,7 +12,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import denotation.Position using (root)
 open import denotation.EmissionSet using (EmissionSet; enter; ⟦_⟧; out; end)
-open import operation.PureObservable using (PureObs; module Machine; module Driver)
+open import operation.driver.Pure using (PureObs; module Machine; module Driver)
 open Machine using (Ctx; Conf; ⟨_,_,_,_⟩; rising; closed; load) renaming (Shown to Shownᴹ; step to stepᴹ)
 open import adequacy.Rows using (Vis; Past; Lowest; _≃_; _⇄_; silent; shown)
 open import adequacy.Cursor using (Cur; ≈-refl; origin)

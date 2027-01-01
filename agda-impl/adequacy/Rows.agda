@@ -27,7 +27,7 @@ open import denotation.Read using (Visible)
 import denotation.Read as Read
 open import denotation.Laws.Modulus using (≺-trans; ≼-or-≻; ≼-antisym)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; end; _≺_; _≼_; enter; ⟦_⟧; hot; Proper; DenEnv)
-open import operation.PureObservable using (module Machine; module Driver; Tape; play; ending; over)
+open import operation.driver.Pure using (module Machine; module Driver; Tape; play; ending; over)
 open Machine using (St; Ctx; CS; Scope; unbound; binds; Owe; free; cpAt; cutAt; overAt; takeS; connS; joinS; coldS; scanS; Conf; ⟨_,_,_,_⟩; Mode; subscribing; absorbed; rising; load; moved; quiet; pend; ofS; mapS; cutS; lnS; flatS; alive; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; nx; cp) renaming (Ev to Evᴹ; Shown to Shownᴹ; step to stepᴹ)
 
 ------------------------------------------------------------------------

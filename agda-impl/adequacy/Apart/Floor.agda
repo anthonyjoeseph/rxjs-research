@@ -16,7 +16,7 @@ open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
-open import operation.PureObservable using (PureObs; module Machine; module Driver)
+open import operation.driver.Pure using (PureObs; module Machine; module Driver)
 open Machine using (Ctx; St; Mode; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising; search; top; found; ofS; cutS; takeS; joinS; connS; coldS)
 open import operation.Key using (at; after; never; _<ᴷ_)
 open import adequacy.Least using (Lo)

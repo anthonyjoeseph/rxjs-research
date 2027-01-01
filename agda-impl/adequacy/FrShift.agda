@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (EmissionSet; ⟦_⟧; _≺_)
 open import operation.Key using (at)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; Scope; scopeOf; plug; binds; CS; connS; flatS; takeS)
 open import adequacy.Rows using (full; Frozen; _≃_; _⇄_; ≃-refl)
 open _≃_

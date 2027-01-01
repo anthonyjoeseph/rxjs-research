@@ -27,7 +27,7 @@ open import denotation.EmissionSet using (EmissionSet; pin; end; _≺_; Reach; m
 open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-trans)
 open import denotation.Laws.Worlds using (notT; ok-step; Hots)
 open import operation.Key using (at; after; at-after-≮)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; Conf; Scope; ⟨_,_,_,_⟩; subscribing; absorbed; moved; plug; run; own; CS; cs; bodyM; srcAttM; owedM;
                     pend; connS; inSrc; scopeOf; binds; closed; unsubIf)
 open import adequacy.Rows using (Frozen; full; ≃-refl; Vis; _≃_; _⇄_; silent; Moves)

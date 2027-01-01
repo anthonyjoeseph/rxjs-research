@@ -32,7 +32,7 @@ open import denotation.Position using (Pos; ix; last; tick; _<ᵖ_; _⊕_; _∙_
 open import denotation.Simultaneity using (earlier-tick; step-tick)
 open import denotation.Events using (<ᵖ-below; <ᵖ-ix; <ᵖ-▸; <ᵖ-asym; From; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; seat; tape)
 import denotation.Events as Events
-open import operation.PureObservable using (PureObs; module Machine; module Driver; opening; due; Tape; rest; play; ending) renaming (over to overT)
+open import operation.driver.Pure using (PureObs; module Machine; module Driver; opening; due; Tape; rest; play; ending) renaming (over to overT)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; Mode; Att; attAt; attached; Owe; free; cpAt; cutAt; overAt; Ev; nx; cp; Conf; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising;
                     unsub; cut; killAll; unsubIf; off; offL; offIf; feed; feedL; queued; inbox; same?; rise; run; begin; start; dequeue; admit; ended; shutAt; closed; closedUp; alive; settle;

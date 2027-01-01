@@ -115,6 +115,6 @@ of the count, and a branch hidden inside a block is exactly how eight well-forme
 postulates once went uncounted while the index claimed the campaign reduced to two.
 
 **The FFI zones are not on the ledger (Anthony).** A postulate in `CLI/` or in
-`operation/Observable.agda` bound by a `COMPILE GHC` pragma has a body — the
+`operation/driver/IO.agda` bound by a `COMPILE GHC` pragma has a body — the
 Haskell one the binary runs — and no proof may depend on the harness. A binding
 outside those zones earns nothing, since a proof could cite it.

@@ -23,7 +23,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ)
 open import Data.Maybe using (nothing)
 open import denotation.Position using (ix; last; _⊕_)
-open import operation.PureObservable using (PureObs; module Machine)
+open import operation.driver.Pure using (PureObs; module Machine)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; scanS; lnS; cutS; takeS; flatS; connS;
                     CS; cs; Ev; nx; cp; attAt; free; cpAt; cutAt; overAt; closed; alive; killAll; ended; shutAt; settle; absorbed; rising;
                     start; dequeue; admit; rise)

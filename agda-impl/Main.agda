@@ -99,7 +99,7 @@ module Pinned where
   open import denotation.Simultaneity using (Simultaneous)
   open import denotation.Flat using (Ok; Flat; flat; _<ᶠ_; insideᶠ)
   open import operation.Key using (flex; fkey; keyAt; _<ᴷ_)
-  open import operation.PureObservable using (PureObs)
+  open import operation.driver.Pure using (PureObs)
   open import adequacy.Adequacy using (Sound; Complete)
   open import sobs.proof.Statement using (Spec)
   open import quickcheck.Tabled using (listT)

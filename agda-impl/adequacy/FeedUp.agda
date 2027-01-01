@@ -37,7 +37,7 @@ open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.HotInv using (lawful-hot)
 open import denotation.Laws.JoinInv using (end≢out)
 import denotation.Laws.Connect as LC
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 open Machine using (St; Ctx; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; scopeOf; connS; rising; nx; cp; inSrc; feed; rise; moved; shutAt; absorbed; same?; joinS; feedL;
   inbox; queued) renaming (Ev to Evᴹ)
 open import adequacy.Rows using (_≃_; _⇄_; ≼-≢; full; Frozen; pendRows; Inbox; this; that; Moves; silent; toEv; ≃-refl; ≃-trans; ≃-sym)

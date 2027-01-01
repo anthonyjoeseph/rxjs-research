@@ -283,7 +283,7 @@ class Def:
 # binary runs -- and no proof may depend on the harness, so it leaves the
 # ledger.  The zones are `CLI/` and the IO runtime, which no proof imports.
 # Outside them a binding earns nothing: a proof could cite it.
-FFI_ZONES = ("CLI/", "operation/Observable.agda")
+FFI_ZONES = ("CLI/", "operation/driver/IO.agda")
 COMPILE_RE = re.compile(r"\{-#\s*COMPILE\s+GHC\s+(\S+)\s*=")
 
 

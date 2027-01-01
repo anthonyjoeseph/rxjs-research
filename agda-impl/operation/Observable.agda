@@ -1,279 +1,778 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
--- THE IO RUNTIME.  `operation.AbstractObservable`'s machine, driven by
--- the world: user-written colds that may perform IO feed it their
--- emissions, and what it shows and tears down is done for real.  Every
--- transition is the one the pure runtime (`operation.PureObservable`)
--- takes; only the driver is unproven, and it is checked against the
--- TypeScript by the oracle.
+-- THE RUNTIME, one for every driver.  Three parts:
 --
--- Nothing is coerced.  The driver keeps no typed state of its own: a
--- cold's emissions wait in its own leaf's inbox, and the cold names its
--- leaf by path, so each is read at the leaf's type.
+-- `Engine`: the machine.  A typed zipper over the program's state tree,
+-- every continuation kept on the node that owns it, as a MARK keyed by
+-- when it runs (`operation.Key`).  It does nothing itself: a step names
+-- what it needs of the world (`Stepped`).
 --
--- The runtime keeps no clock and no timers.  What happens later is a
--- cold's own business — its own thread, its own delays — and it reaches
--- the machine only through what it is handed: `produce`, `complete`,
--- `closed`.
+-- `Driver`: the world.  What a cold leaf is, what the run keeps of a
+-- started one, and every effect the run has, in the driver's own monad:
+-- the pure one (`operation.driver.Pure`) plays timelines and keeps the
+-- run as a value; the live one (`operation.driver.IO`) runs user-written
+-- colds for real.
 --
--- DELIVERY IS ATOMIC PER SUBSCRIPTION.  A cold may `produce` from any
--- thread, and any interleaving of emissions is legal; a state no
--- interleaving produces is not.  So every entry into the engine — the
--- subscribe burst, a `produce`, a `complete` — runs whole under
--- one lock per `subscribe`, re-entrant on its own thread, since a
--- cascade emits again synchronously.  A thread arriving mid-cascade
--- blocks in `produce`, first come first served, and delivers after: as
--- a JavaScript `next` returns only once delivered, nothing is dropped.
--- The subscribing thread holds the lock through its burst, so a forked
--- thread's emissions always land after it.  Code that blocks INSIDE a
--- cascade waiting on another producer thread — a `subscription` awaiting
--- its own fork, a subscriber awaiting a producer — deadlocks.  An
--- emission made while the machine is mid-step, from a teardown, waits in
--- its inbox for the cold's next.
---
--- The driver's recursion — running the machine until it is calm — is
--- closed with `fixIO`, exported for colds that loop.  Every fixpoint it
--- takes is an IO action: one may run forever, but none is a value of any
--- other type, so nothing proves anything with it.
---
--- Before a delivery the driver runs the machine while the least mark is
--- earlier than the least mark before the delivery.
---
--- The driver MAKES the positions IO does not have.  A cold delivering
--- during its own `subscription`, begun at `u`, delivers its i-th at
--- `u ⊕ [ix i]`, as a pure cold's subscribe burst does.  Any other
--- delivery comes when the machine has nothing owed, so it is a cascade
--- of its own, minted as the pure runtime's are, with the count of
--- arrivals for its tick: the one thing IO does not know is the clock.  A cold is never due:
--- what it makes is pushed, never scheduled.  An instant's end is due as
--- the pure runtime's is, past everything the instant still owes.
+-- `Run`: the loop, written once over any driver.  So what is proven of
+-- the pure driver's run is proven of the very loop the live one runs;
+-- what is left to trust is the live driver's fields.
 module operation.Observable where
 
-open import Agda.Builtin.IO using (IO)
-open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
-open import Data.List using (List; _∷_; []; _++_; [_])
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc)
-open import Data.Product using (_×_; _,_)
+open import Level using (Level; _⊔_) renaming (suc to lsuc; zero to lzero)
+open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Unit using (⊤; tt)
-open import IO.Primitive.Core using (pure; _>>=_)
+open import operation.Key using (Key; at; after; _<ᴷ_)
+open import Data.List using (List; []; _∷_; _++_; _ʳ++_; [_]; length; null; reverse)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.Nat using (ℕ; zero; suc; pred; _≡ᵇ_; _<ᵇ_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
-open import denotation.Position using (Pos; ix; last; shutAt; fired; _▸_; _⊕_)
-open import operation.Key using (Key; _<ᴷ_) renaming (at to atᴷ)
-open import Tree using (Obs)
-
-------------------------------------------------------------------------
--- Haskell's refs
-
-postulate
-  IORef      : Set → Set
-  newIORef   : ∀ {A} → A → IO (IORef A)
-  readIORef  : ∀ {A} → IORef A → IO A
-  writeIORef : ∀ {A} → IORef A → A → IO ⊤
-
--- A lock, re-entrant on the thread holding it, released on any exit.
-postulate
-  Lock     : Set
-  newLock  : IO Lock
-  withLock : ∀ {a} {A : Set a} → Lock → IO A → IO A
-
--- Haskell's `fix` is untyped at the FFI, so it is bound at a simple
--- type — and is unsound at most of them.  Its scope is this module, whose
--- one export, `fixIO`, takes fixpoints of IO actions only.
-private
-  module FixIO where
-    private
-      postulate
-        fixᴴ : ∀ {a} {A : Set a} → (A → A) → A
-    {-# COMPILE GHC fixᴴ = \ _ _ -> Data.Function.fix #-}
-
-    fixIO : ∀ {a b} {X : Set a} {Y : X → Set b} → ((∀ x → IO (Y x)) → ∀ x → IO (Y x)) → ∀ x → IO (Y x)
-    fixIO = fixᴴ
-
-open FixIO public using (fixIO)
-
-{-# FOREIGN GHC import qualified Data.IORef #-}
-{-# FOREIGN GHC import qualified Data.Function #-}
-{-# COMPILE GHC IORef = type Data.IORef.IORef #-}
-{-# COMPILE GHC newIORef = \ _ -> Data.IORef.newIORef #-}
-{-# COMPILE GHC readIORef = \ _ -> Data.IORef.readIORef #-}
-{-# COMPILE GHC writeIORef = \ _ -> Data.IORef.writeIORef #-}
-{-# FOREIGN GHC
-import qualified Control.Concurrent
-import qualified Control.Concurrent.MVar
-import qualified Control.Exception
-
-data RxLock = RxLock (Control.Concurrent.MVar.MVar ()) (Data.IORef.IORef (Maybe Control.Concurrent.ThreadId))
-
-rxLockNew :: IO RxLock
-rxLockNew = do
-  m <- Control.Concurrent.MVar.newMVar ()
-  o <- Data.IORef.newIORef Nothing
-  return (RxLock m o)
-
-rxLockWith :: RxLock -> IO a -> IO a
-rxLockWith (RxLock m o) act = do
-  me  <- Control.Concurrent.myThreadId
-  cur <- Data.IORef.readIORef o
-  if cur == Just me then act else
-    Control.Exception.mask (\restore -> do
-      Control.Concurrent.MVar.takeMVar m
-      Data.IORef.writeIORef o (Just me)
-      restore act `Control.Exception.finally`
-        (Data.IORef.writeIORef o Nothing >> Control.Concurrent.MVar.putMVar m ()))
-#-}
-{-# COMPILE GHC Lock = type RxLock #-}
-{-# COMPILE GHC newLock = rxLockNew #-}
-{-# COMPILE GHC withLock = \ _ _ -> rxLockWith #-}
-
--- A wake-up: raised any number of times, it is taken once.
-postulate
-  Signal    : Set
-  newSignal : IO Signal
-  raise     : Signal → IO ⊤
-  await     : Signal → IO ⊤
-
-{-# COMPILE GHC Signal = type Control.Concurrent.MVar.MVar () #-}
-{-# COMPILE GHC newSignal = Control.Concurrent.MVar.newEmptyMVar #-}
-{-# COMPILE GHC raise = \ s -> () <$ Control.Concurrent.MVar.tryPutMVar s () #-}
-{-# COMPILE GHC await = Control.Concurrent.MVar.takeMVar #-}
-
--- A thread of its own, for a cold whose emissions come later.
-postulate
-  forkIO : IO ⊤ → IO ⊤
-
-{-# COMPILE GHC forkIO = \ a -> () <$ Control.Concurrent.forkIO a #-}
-
-private
-  infixl 1 _>>_
-  _>>_ : ∀ {A : Set} → IO ⊤ → IO A → IO A
-  m >> n = m >>= λ _ → n
-
-  unless : IORef Bool → IO ⊤ → IO ⊤
-  unless r m = readIORef r >>= λ b → if b then pure tt else m
-
-fixIO′ : ∀ {a b} {X : Set a} {Y : Set b} → ((X → IO Y) → X → IO Y) → X → IO Y
-fixIO′ {Y = Y} = fixIO {Y = λ _ → Y}
+open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import denotation.Position using (Pos; ix; last; root; _<ᵖ_; _⊕_) renaming (sub to subᴾ)
 
 ------------------------------------------------------------------------
--- Colds
+-- THE ENGINE.  Once what runs now is absorbed, the least-keyed mark in
+-- the tree runs next.
+--
+-- Positions are execution order (`denotation.Events`), so
+-- the order is read off the tree, and nothing in the state names
+-- anything else in it: no job stack, no joiner paths, no feed stack, no
+-- timers, no depths.
+--
+-- A connect's feed is pushed into each joiner's own inbox when its source
+-- rises; each joiner then runs its inbox at its own positions.  A cold
+-- leaf's runtime state says when it is next due (`due`), so a runtime's
+-- frames and timers are marks too, and what it shows then (`peek`: a
+-- value, its end, or nothing).
+--
+-- ONE EVENT PER SEARCH.  No event is shown except by a mark keyed where
+-- it sits: a subscribe shows nothing, and an end it owes (empty's, a
+-- joiner's whose subject is over) is an of with nothing left, owed at
+-- its `last`.  The least mark runs first: each candidate is keyed by
+-- where its event sits as its parent sees it.
+module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
 
--- A cold, as the user writes it.  `subscription` runs when the cold is
--- subscribed; every `produce` it makes before returning is the
--- synchronous burst.  A `produce` from a thread it started is an async
--- emission.  `teardown` runs once, on completion or unsubscribe; after
--- it, `produce` and `complete` are ignored.
-record Started (Internal : Set) : Set where
+  -- Two connects in scope, the same one or not.
+  same? : ∀ {Γ : List Set} {A B : Set} → A ∈ Γ → B ∈ Γ → Maybe (A ≡ B)
+  same? (here refl) (here refl) = just refl
+  same? (there i)   (there j)   = same? i j
+  same? _           _           = nothing
+
+  data Ev (A : Set) : Set where
+    nx : A → Ev A
+    cp : Ev A
+
+  mapEv : ∀ {A B} → (A → B) → Ev A → Ev B
+  mapEv f (nx a) = nx (f a)
+  mapEv f cp     = cp
+
+  ------------------------------------------------------------------------
+  -- States
+
+  -- A kill switch's attach: done, or owed to the subscription made at `p`.
+  data Att : Set where
+    attached : Att
+    attAt    : Pos → Att
+
+  -- A takeWhile running, its completion owed after the failing value at
+  -- `p`, its source's cut owed, or over, its source cut.
+  data Owe : Set where
+    free   : Owe
+    cpAt   : Pos → Owe
+    cutAt  : Pos → Owe
+    overAt : Pos → Owe
+
+  -- The binders in scope, each as its connect was given: its source, with
+  -- the binders in scope there, and where the connect was subscribed.
+  data Scope : List Set → Set₁ where
+    unbound : Scope []
+    binds   : ∀ {Γ X} → Obs C Γ X → Pos → Scope Γ → Scope (X ∷ Γ)
+
+  -- A connect's subject and its source's switch, and what it owes: the
+  -- source's subscription (the body subscribed at `p`), the source's
+  -- attach (subscribed at `p`), the source's teardown (the body completed
+  -- at `p`); where the connect is subscribed, and where its source ended,
+  -- once closed; and the source as it was given, with the binders in scope
+  -- where it was given, which the run never reads (the binder's frozen
+  -- entry, for a reader of the rows).
+  record CS (Γ : List Set) (X : Set) : Set₁ where
+    constructor cs
+    field
+      closed  : Bool
+      srcLive : Bool
+      srcAtt  : Bool
+      bodyAt  : Maybe Pos
+      attSrc  : Maybe Pos
+      owedAt  : Maybe Pos
+      connAt  : Pos
+      endAt   : Pos
+      src     : Obs C Γ X
+      scope   : Scope Γ
+
+  data St (Γ : List Set) : Set → Set₁ where
+    -- a subscription owed, and where it will be made
+    pend  : ∀ {A} → Obs C Γ A → Pos → St Γ A
+    -- a started cold: live, and what the runtime keeps of it
+    coldS : ∀ {A} → Bool → L A → St Γ A
+    -- the next value's index, where the of was subscribed, the values left
+    ofS   : ∀ {A} → ℕ → Pos → List A → St Γ A
+    doneS : ∀ {A} → St Γ A
+    mapS  : ∀ {A B} → (A → B) → St Γ A → St Γ B
+    scanS : ∀ {A B} → (B → A → B) → B → St Γ A → St Γ B
+    -- a kill switch: live, its attach
+    cutS  : ∀ {A} → Bool → Att → St Γ A → St Γ A
+    -- a lane, still in its flatMap's list
+    lnS   : ∀ {A} → Bool → St Γ A → St Γ A
+    -- the child is its source's switch
+    takeS : ∀ {A} → Bool → (A → Bool) → Owe → St Γ A → St Γ A
+    -- the outer's program and where it subscribed, a ghost no step reads;
+    -- outer done, lanes running, the values waiting for a slot, the
+    -- outer's switch, every lane begun (oldest first)
+    flatS : ∀ {A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → St Γ B
+    connS : ∀ {X B} → CS Γ X → St Γ X → St (X ∷ Γ) B → St Γ B
+    -- joined at `p`, live, its binder, and what it has been fed and not
+    -- yet shown, each at the position it is shown at, in order
+    joinS : ∀ {A} → Pos → Bool → A ∈ Γ → List (Pos × Ev A) → St Γ A
+
+  -- Whether a node is a lane still in its flatMap's list.
+  alive : ∀ {Γ A} → St Γ A → Bool
+  alive (lnS b s) = b
+  alive s         = true
+
+  ------------------------------------------------------------------------
+  -- Contexts: one hole, at scope Γ and type A, in a root at [] and R.  A
+  -- lane's context keeps the lanes before it nearest first, so a walk
+  -- along a flatMap's list moves each lane across in one step.
+
+  data Ctx (R : Set) : List Set → Set → Set₁ where
+    top     : Ctx R [] R
+    inMap   : ∀ {Γ A B} → (A → B) → Ctx R Γ B → Ctx R Γ A
+    inScan  : ∀ {Γ A B} → (B → A → B) → B → Ctx R Γ B → Ctx R Γ A
+    inCut   : ∀ {Γ A} → Bool → Att → Ctx R Γ A → Ctx R Γ A
+    inLn    : ∀ {Γ A} → Bool → Ctx R Γ A → Ctx R Γ A
+    inTake  : ∀ {Γ A} → Bool → (A → Bool) → Owe → Ctx R Γ A → Ctx R Γ A
+    inOuter : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → List (St Γ B) → Ctx R Γ B → Ctx R Γ A
+    inLanes : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Ctx R Γ B → Ctx R Γ B
+    inSrc   : ∀ {Γ X B} → CS Γ X → St (X ∷ Γ) B → Ctx R Γ B → Ctx R Γ X
+    inBody  : ∀ {Γ X B} → CS Γ X → St Γ X → Ctx R Γ B → Ctx R (X ∷ Γ) B
+
+  -- The binders in scope at the hole, as their connects were given.
+  scopeOf : ∀ {R Γ A} → Ctx R Γ A → Scope Γ
+  scopeOf top                               = unbound
+  scopeOf (inMap f c)                       = scopeOf c
+  scopeOf (inScan f z c)                    = scopeOf c
+  scopeOf (inCut l a c)                     = scopeOf c
+  scopeOf (inLn b c)                        = scopeOf c
+  scopeOf (inTake i p w c)                  = scopeOf c
+  scopeOf (inOuter op f ω d n q ls c)         = scopeOf c
+  scopeOf (inLanes op f ω d n q o pre post c) = scopeOf c
+  scopeOf (inSrc k b c)                     = scopeOf c
+  scopeOf (inBody k o c)                    = binds (CS.src k) (CS.connAt k) (CS.scope k)
+
+  plug : ∀ {R Γ A} → Ctx R Γ A → St Γ A → St [] R
+  plug top                               s = s
+  plug (inMap f c)                       s = plug c (mapS f s)
+  plug (inScan f z c)                    s = plug c (scanS f z s)
+  plug (inCut l a c)                     s = plug c (cutS l a s)
+  plug (inLn b c)                        s = plug c (lnS b s)
+  plug (inTake i p w c)                  s = plug c (takeS i p w s)
+  plug (inOuter op f ω d n q ls c)         s = plug c (flatS op f ω d n q s ls)
+  plug (inLanes op f ω d n q o pre post c) s = plug c (flatS op f ω d n q o (pre ʳ++ s ∷ post))
+  plug (inSrc k b c)                     s = plug c (connS k s b)
+  plug (inBody k o c)                    s = plug c (connS k o s)
+
+  -- The child index of the hole in its parent.
+  dir : ∀ {R Γ A} → Ctx R Γ A → ℕ
+  dir (inLanes op f ω d n q o pre post c) = suc (length pre)
+  dir (inBody k o c)                    = 1
+  dir _                                 = 0
+
+  dirs : ∀ {R Γ A} → Ctx R Γ A → List ℕ
+  dirs top                                  = []
+  dirs c@(inMap f c′)                       = dirs c′ ++ [ dir c ]
+  dirs c@(inScan f z c′)                    = dirs c′ ++ [ dir c ]
+  dirs c@(inCut l a c′)                     = dirs c′ ++ [ dir c ]
+  dirs c@(inLn b c′)                        = dirs c′ ++ [ dir c ]
+  dirs c@(inTake i p w c′)                  = dirs c′ ++ [ dir c ]
+  dirs c@(inOuter op f ω d n q ls c′)         = dirs c′ ++ [ dir c ]
+  dirs c@(inLanes op f ω d n q o pre post c′) = dirs c′ ++ [ dir c ]
+  dirs c@(inSrc k b c′)                     = dirs c′ ++ [ dir c ]
+  dirs c@(inBody k o c′)                    = dirs c′ ++ [ dir c ]
+
+  -- What the hole's observer answers when polled: rxjs's `closed`.  A
+  -- switch off answers true, as does a takeWhile past its failing value,
+  -- which unsubscribes its source before that value's call returns; a
+  -- connect's source asks its subject, and answers true too once the
+  -- connect is torn down after the source's subscribe returned, by its own
+  -- observer or by its body's completion, which also closes the body.
+  -- Torn down before, the source runs on: rxjs's `connect` calls
+  -- `source.subscribe(subject)` whatever its subscriber did, and nothing
+  -- can unsubscribe a subscription not yet returned.
+  closed : ∀ {R Γ A} → Ctx R Γ A → Bool
+  closed top                               = false
+  closed (inMap f c)                       = closed c
+  closed (inScan f z c)                    = closed c
+  closed (inCut l a c)                     = not l ∨ closed c
+  closed (inLn b c)                        = closed c
+  closed (inTake i p free c)               = closed c
+  closed (inTake i p _ c)                  = true
+  closed (inOuter op f ω d n q ls c)         = closed c
+  closed (inLanes op f ω d n q o pre post c) = closed c
+  closed (inSrc k b c)                     = CS.closed k ∨ (CS.srcAtt k ∧ (not (CS.srcLive k) ∨ closed c))
+  closed (inBody k o c)                    = not (CS.srcLive k) ∨ closed c
+
+  -- Whether a joiner's binder, up its own context, has completed.
+  closedUp : ∀ {R Γ A X} → Ctx R Γ A → X ∈ Γ → Bool
+  closedUp top                               ()
+  closedUp (inMap f c)                       x = closedUp c x
+  closedUp (inScan f z c)                    x = closedUp c x
+  closedUp (inCut l a c)                     x = closedUp c x
+  closedUp (inLn b c)                        x = closedUp c x
+  closedUp (inTake i p w c)                  x = closedUp c x
+  closedUp (inOuter op f ω d n q ls c)         x = closedUp c x
+  closedUp (inLanes op f ω d n q o pre post c) x = closedUp c x
+  closedUp (inSrc k b c)                     x = closedUp c x
+  closedUp (inBody k o c)            (here refl) = CS.closed k
+  closedUp (inBody k o c)            (there x)   = closedUp c x
+
+  ------------------------------------------------------------------------
+  -- Unsubscribing, node by node, as each operator's subscription reads.  A
+  -- switch cut before its subscription is attached defers the unsubscribe
+  -- to the attach, as `Kit.attach` does.  Every started cold it reaches is
+  -- handed back, to be stopped.
+
+  Torn : Set₁
+  Torn = List (Σ Set L)
+
+  private
+    wrap : ∀ {X Y : Set₁} → (X → Y) → X × Torn → Y × Torn
+    wrap f (x , t) = f x , t
+
+    both : ∀ {X Y Z : Set₁} → (X → Y → Z) → X × Torn → Y × Torn → Z × Torn
+    both f (x , t) (y , u) = f x y , t ++ u
+
+  mutual
+    unsub : ∀ {Γ A} → St Γ A → St Γ A × Torn
+    unsub (coldS true l)          = coldS false l , [ (_ , l) ]
+    unsub (mapS f s)              = wrap (mapS f) (unsub s)
+    unsub (scanS f z s)           = wrap (scanS f z) (unsub s)
+    unsub (takeS i p w s)         = wrap (takeS i p w) (cut s)
+    unsub (flatS op f ω d n q o ls) = both (flatS op f ω d 0 q) (cut o) (killAll ls)
+    unsub (connS k o b)           = both (connS k) (unsubIf (CS.srcAtt k) o) (unsub b)
+    unsub (joinS j g x ib)        = joinS j false x [] , []
+    unsub s                       = s , []
+
+    cut : ∀ {Γ A} → St Γ A → St Γ A × Torn
+    cut (cutS l attached s)  = wrap (cutS false attached) (unsub s)
+    cut (cutS l (attAt p) s) = cutS false (attAt p) (off s) , []
+    cut s                    = s , []
+
+    -- A cut waiting on its attach: every subject's subscriber under it
+    -- leaves its subject at once, as an rxjs subscriber added to its
+    -- destination closes with it; the rest waits for the attach.
+    off : ∀ {Γ A} → St Γ A → St Γ A
+    off (mapS f s)                = mapS f (off s)
+    off (scanS f z s)             = scanS f z (off s)
+    off (cutS l a s)              = cutS l a (off s)
+    off (lnS b s)                 = lnS b (off s)
+    off (takeS i p w s)           = takeS i p w (off s)
+    off (flatS op f ω d n q o ls) = flatS op f ω d n q (off o) (offL ls)
+    off (connS k o b)             = connS k (offIf (CS.srcAtt k) o) (off b)
+    off (joinS j g x ib)          = joinS j false x []
+    off s                         = s
+
+    offL : ∀ {Γ A} → List (St Γ A) → List (St Γ A)
+    offL []       = []
+    offL (s ∷ ls) = off s ∷ offL ls
+
+    offIf : ∀ {Γ A} → Bool → St Γ A → St Γ A
+    offIf true  s = off s
+    offIf false s = s
+
+    killAll : ∀ {Γ B} → List (St Γ B) → List (St Γ B) × Torn
+    killAll []                = [] , []
+    killAll (lnS true s ∷ ls) = both (λ s′ ls′ → lnS false s′ ∷ ls′) (cut s) (killAll ls)
+    killAll (l ∷ ls)          = wrap (l ∷_) (killAll ls)
+
+    unsubIf : ∀ {Γ A} → Bool → St Γ A → St Γ A × Torn
+    unsubIf true  s = unsub s
+    unsubIf false s = s , []
+
+  ------------------------------------------------------------------------
+  -- A connect's feed, pushed into each of its live joiners
+
+  -- An inbox kept in position order: an entry goes behind every one
+  -- before it.
+  inbox : ∀ {A} → Pos × Ev A → List (Pos × Ev A) → List (Pos × Ev A)
+  inbox v              []              = [ v ]
+  inbox (q , e) ((r , e′) ∷ ib) = if r <ᵖ q then (r , e′) ∷ inbox (q , e) ib else (q , e) ∷ (r , e′) ∷ ib
+
+  -- A step at `p` queued for a joiner joined at `j`: under where it
+  -- joined if it joined before; else a value is not its, and an end is at
+  -- once.
+  queued : ∀ {A} → Pos → Pos → Ev A → List (Pos × Ev A) → List (Pos × Ev A)
+  queued j p (nx a) ib = if j <ᵖ p then inbox (p ⊕ [ subᴾ j ] , nx a) ib else ib
+  queued j p cp     ib = inbox ((if j <ᵖ p then p ⊕ [ subᴾ j ] else j ⊕ [ last ]) , cp) ib
+
+  -- Binder `i`'s step at `p`, fed to every joiner of it still live.
+  mutual
+    feed : ∀ {Γ X A} → X ∈ Γ → Pos → Ev X → St Γ A → St Γ A
+    feed i p e (joinS j true x ib) with same? i x
+    ... | just refl = joinS j true x (queued j p e ib)
+    ... | nothing   = joinS j true x ib
+    feed i p e (mapS f s)              = mapS f (feed i p e s)
+    feed i p e (scanS f z s)           = scanS f z (feed i p e s)
+    feed i p e (cutS l a s)            = cutS l a (feed i p e s)
+    feed i p e (lnS b s)               = lnS b (feed i p e s)
+    feed i p e (takeS v q w s)         = takeS v q w (feed i p e s)
+    feed i p e (flatS op f ω d n q o ls) = flatS op f ω d n q (feed i p e o) (feedL i p e ls)
+    feed i p e (connS k o b)           = connS k (feed i p e o) (feed (there i) p e b)
+    feed i p e s                       = s
+
+    feedL : ∀ {Γ X A} → X ∈ Γ → Pos → Ev X → List (St Γ A) → List (St Γ A)
+    feedL i p e []       = []
+    feedL i p e (s ∷ ls) = feed i p e s ∷ feedL i p e ls
+
+  ------------------------------------------------------------------------
+  -- Moving the focus
+
+  Focus : Set → Set₁
+  Focus R = Σ (List Set) λ Γ → Σ Set λ A → Ctx R Γ A × St Γ A
+
+  pickL : ∀ {Γ B} → ℕ → List (St Γ B) → List (St Γ B) → Maybe (List (St Γ B) × St Γ B × List (St Γ B))
+  pickL i       pre []         = nothing
+  pickL zero    pre (s ∷ post) = just (pre , s , post)
+  pickL (suc i) pre (s ∷ post) = pickL i (s ∷ pre) post
+
+  down : ∀ {R Γ A} → ℕ → Ctx R Γ A → St Γ A → Maybe (Focus R)
+  down zero          c (mapS f s)              = just (_ , _ , inMap f c , s)
+  down zero          c (scanS f z s)           = just (_ , _ , inScan f z c , s)
+  down zero          c (cutS l a s)            = just (_ , _ , inCut l a c , s)
+  down zero          c (lnS b s)               = just (_ , _ , inLn b c , s)
+  down zero          c (takeS i p w s)         = just (_ , _ , inTake i p w c , s)
+  down zero          c (flatS op f ω d n q o ls) = just (_ , _ , inOuter op f ω d n q ls c , o)
+  down zero          c (connS k o b)           = just (_ , _ , inSrc k b c , o)
+  down (suc zero)    c (connS k o b)           = just (_ , _ , inBody k o c , b)
+  down (suc i)       c (flatS op f ω d n q o ls) with pickL i [] ls
+  ... | just (pre , s , post) = just (_ , _ , inLanes op f ω d n q o pre post c , s)
+  ... | nothing               = nothing
+  down _             c _                       = nothing
+
+  downs : ∀ {R Γ A} → List ℕ → Ctx R Γ A → St Γ A → Maybe (Focus R)
+  downs []      c s = just (_ , _ , c , s)
+  downs (i ∷ p) c s with down i c s
+  ... | just (_ , _ , c′ , s′) = downs p c′ s′
+  ... | nothing                = nothing
+
+  ------------------------------------------------------------------------
+  -- The marks, and the least of them
+
+  data Mark : Set where
+    ofM attM bodyM srcAttM owedM cpM cutM joinM leafM : Mark
+
+  -- What a node itself owes, each keyed.
+  own : ∀ {Γ A} → St Γ A → List (Mark × Key)
+  own (coldS b l) with due l
+  ... | just k  = [ (leafM , k) ]
+  ... | nothing = []
+  own (ofS i p [])               = [ (ofM , at (p ⊕ [ last ])) ]
+  own (ofS i p (_ ∷ _))          = [ (ofM , at (p ⊕ [ ix i ])) ]
+  own (cutS l (attAt p) s)       = [ (attM , after p) ]
+  own (takeS i q (cpAt p) s)     = [ (cpM , at (p ⊕ [ last ])) ]
+  own (takeS i q (cutAt p) s)    = [ (cutM , after p) ]
+  own (connS k o b)              = body (CS.bodyAt k) ++ src (CS.attSrc k) ++ owed (CS.owedAt k)
+    where
+      body src owed : Maybe Pos → List (Mark × Key)
+      body (just p) = [ (bodyM , at (p ⊕ [ ix 1 ])) ]
+      body nothing  = []
+      src (just p)  = [ (srcAttM , after p) ]
+      src nothing   = []
+      owed (just p) = [ (owedM , after p) ]
+      owed nothing  = []
+  own (joinS j g x ((q , _) ∷ _)) = [ (joinM , at q) ]
+  own _                           = []
+
+  record Found (R : Set) : Set₁ where
+    constructor found
+    field
+      focus : Focus R
+      mark  : Mark
+      key   : Key
+
+  -- What a mark run shows its parent: an event, or nothing.
+  data Out (A : Set) : Set where
+    still : Out A
+    shows : Ev A → Out A
+
+  -- A mark, with where its event sits as the node above sees it.
+  Cand : Set → Set → Set₁
+  Cand R A = Found R × Key × Out A
+
+  -- The earlier; the first on a tie.
+  first : ∀ {R A} → Maybe (Cand R A) → Maybe (Cand R A) → Maybe (Cand R A)
+  first nothing             y                     = y
+  first (just x)            nothing               = just x
+  first (just (f , h , o))  (just (g , h′ , o′))  = if h′ <ᴷ h then just (g , h′ , o′) else just (f , h , o)
+
+  retag : ∀ {R A B} → (Key → Out A → Key × Out B) → Maybe (Cand R A) → Maybe (Cand R B)
+  retag t nothing            = nothing
+  retag t (just (f , h , o)) = just (f , t h o)
+
+  -- What a node's own mark shows.
+  outOf : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Out A
+  outOf c (ofS i p xs) ofM with closed c | xs
+  ... | true  | _     = still
+  ... | false | []    = shows cp
+  ... | false | x ∷ _ = shows (nx x)
+  outOf c (takeS i q (cpAt p) s) cpM = if not (closed c) then shows cp else still
+  outOf c (joinS j g x ((q , e) ∷ ib)) joinM = if g ∧ not (closed c) then shows e else still
+  outOf c (coldS b l) leafM with peek l
+  ... | just nothing  = if b ∧ not (closed c) then shows cp else still
+  ... | just (just a) = if b ∧ not (closed c) then shows (nx a) else still
+  ... | nothing       = still
+  outOf c s m = still
+
+  ownBest : ∀ {R Γ A} → Ctx R Γ A → St Γ A → List (Mark × Key) → Maybe (Cand R A)
+  ownBest c s []             = nothing
+  ownBest c s ((m , k) ∷ ms) = first (just (found (_ , _ , c , s) m k , k , outOf c s m)) (ownBest c s ms)
+
+  -- Each node's rise, as its parent reads it.
+  mapT : ∀ {A B} → (A → B) → Key → Out A → Key × Out B
+  mapT f h still     = h , still
+  mapT f h (shows e) = h , shows (mapEv f e)
+
+  scanT : ∀ {A B} → (B → A → B) → B → Key → Out A → Key × Out B
+  scanT f z h (shows (nx a)) = h , shows (nx (f z a))
+  scanT f z h (shows cp)     = h , shows cp
+  scanT f z h still          = h , still
+
+  cutT : ∀ {A} → Bool → Key → Out A → Key × Out A
+  cutT l h o = h , (if l then o else still)
+
+  -- A failing value: inclusive, shown; else dropped, the end owed.
+  takeT : ∀ {A} → Bool → (A → Bool) → Owe → Key → Out A → Key × Out A
+  takeT i q free h (shows (nx a)) = h , (if q a ∨ i then shows (nx a) else still)
+  takeT i q free h o              = h , o
+  takeT i q w    h o              = h , still
+
+  -- The outer's value shows nothing; its end ends the flatMap only with
+  -- nothing running or waiting.
+  outerT : ∀ {A B : Set} → ℕ → List A → Key → Out A → Key × Out B
+  outerT n q h (shows cp) = h , (if (n ≡ᵇ 0) ∧ null q then shows cp else still)
+  outerT n q h (shows (nx a)) = h , still
+  outerT n q h still          = h , still
+
+  -- A lane's end: nothing when a value waits, else the flatMap's end once
+  -- nothing else runs.
+  laneT : ∀ {A B : Set} → Bool → ℕ → List A → Key → Out B → Key × Out B
+  laneT d n []      h (shows cp) = h , (if d ∧ (pred n ≡ᵇ 0) then shows cp else still)
+  laneT d n (_ ∷ _) h (shows cp) = h , still
+  laneT d n q       h o          = h , o
+
+  -- The outer only strictly before the earliest lane, each by its own
+  -- head; the winner's event then read as the flatMap's.
+  raceT : ∀ {R A B} → Bool → ℕ → List A → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
+  raceT d n q nothing            nothing              = nothing
+  raceT d n q nothing            (just (g , k , o′))  = just (g , laneT d n q k o′)
+  raceT d n q (just (f , h , o)) nothing              = just (f , outerT n q h o)
+  raceT d n q (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , outerT n q h o) else just (g , laneT d n q k o′)
+
+  -- The source only strictly before the body, showing nothing; every key
+  -- raced as its own mark has it, so the least found is the least owned.
+  sourceT : ∀ {R A B} → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
+  sourceT nothing            b                    = b
+  sourceT (just (f , h , o)) nothing              = just (f , h , still)
+  sourceT (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , h , still) else just (g , k , o′)
+
+  -- The mark the stepper races first under the hole, a node's own before
+  -- its children on a tie.
+  mutual
+    seek : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
+    seek c s = first (ownBest c s (own s)) (kids c s)
+
+    kids : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
+    kids c (mapS f s)              = retag (mapT f) (seek (inMap f c) s)
+    kids c (scanS f z s)           = retag (scanT f z) (seek (inScan f z c) s)
+    kids c (cutS l a s)            = retag (cutT l) (seek (inCut l a c) s)
+    kids c (lnS b s)               = seek (inLn b c) s
+    kids c (takeS i q w s)         = retag (takeT i q w) (seek (inTake i q w c) s)
+    kids c (flatS op f ω d n q o ls) = raceT d n q (seek (inOuter op f ω d n q ls c) o) (lanes c op f ω d n q o [] ls)
+    kids c (connS k o b)           = sourceT (seek (inSrc k b c) o) (seek (inBody k o c) b)
+    kids c _                       = nothing
+
+    lanes : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Maybe (Cand R B)
+    lanes c op f ω d n q o pre []         = nothing
+    lanes c op f ω d n q o pre (s ∷ post) =
+      first (retag (cutT (alive s)) (seek (inLanes op f ω d n q o pre post c) s)) (lanes c op f ω d n q o (s ∷ pre) post)
+
+  search : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Found R)
+  search c s = mapᴹ proj₁ (seek c s)
+
+  ------------------------------------------------------------------------
+  -- The machine
+
+  data Mode (A : Set) : Set where
+    subscribing absorbed : Mode A
+    rising : Ev A → Mode A
+
+  record Conf (R : Set) : Set₁ where
+    constructor ⟨_,_,_,_⟩
+    field
+      {Γ}  : List Set
+      {A}  : Set
+      ctx  : Ctx R Γ A
+      foc  : St Γ A
+      mode : Mode A
+      pos  : Pos
+
+  -- What the root is shown, and where.
+  Shown : Set → Set
+  Shown R = List (Pos × Ev R)
+
+  -- A started cold, its turn come: whether it is live; its state; whether
+  -- its observer is closed; a delivery into it at a position, with its
+  -- state after; its state replaced, nothing delivered.
+  data Poke (R : Set) : Set₁ where
+    gone : Poke R
+    leaf : ∀ {A} → Bool → L A → Bool → (Ev A → L A → Bool → Pos → Conf R) → (L A → Conf R) → Poke R
+
+  -- A step taken, what it showed and the colds it tore down; a cold
+  -- subscribed, the run stopped until the runtime hands back its state; a
+  -- started cold's mark the least, for the runtime to play; nothing owed.
+  data Stepped (R : Set) : Set₁ where
+    moved    : Conf R → Shown R → Torn → Stepped R
+    starting : ∀ {A} → C A → Pos → (L A → Conf R) → Stepped R
+    turn     : Poke R → Stepped R
+    quiet    : Stepped R
+
+  private
+    ok : ∀ {R} → Conf R → Stepped R
+    ok k = moved k [] []
+
+  begin : ∀ {R Γ A} → Ctx R Γ A → Obs C Γ A → Pos → Stepped R
+  begin c (cold x)          p = starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩
+  begin c empty             p = ok ⟨ c , ofS 0 p [] , absorbed , p ⟩
+  begin c (of xs)           p = ok ⟨ c , ofS 0 p xs , absorbed , p ⟩
+  begin c (map f s)         p = ok ⟨ inMap f c , pend s p , subscribing , p ⟩
+  begin c (scan f z s)      p = ok ⟨ inScan f z c , pend s p , subscribing , p ⟩
+  begin c (takeWhile i q s) p = ok ⟨ inCut true (attAt p) (inTake i q free c) , pend s p , subscribing , p ⟩
+  begin c (flatMap op f s)  p = ok ⟨ inCut true (attAt p) (inOuter op f (s , p) false 0 [] [] c) , pend s p , subscribing , p ⟩
+  -- the body under `ix 0`; its source, once the body's subscription
+  -- exists, under `ix 1`
+  begin c (connect s b)     p = ok ⟨ inBody (cs false true false (just p) nothing nothing p root s (scopeOf c)) (pend s (p ⊕ [ ix 1 ])) c , pend b (p ⊕ [ ix 0 ]) , subscribing , p ⊕ [ ix 0 ] ⟩
+  -- a joiner keeps where it joined; a completed subject owes it its end under `last`
+  begin c (connected x)     p with closedUp c x
+  ... | true  = ok ⟨ c , ofS 0 p [] , absorbed , p ⟩
+  ... | false = ok ⟨ c , joinS p true x [] , absorbed , p ⟩
+  -- a defer's body one level down
+  begin c (defer l)         p = ok ⟨ c , pend (LaterOf.force l) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
+
+  -- A lane begun under `ix 1`, unless the flatMap's own observer is closed.
+  start : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Conf R
+  start c op f ω d n q o ls a p with closed c
+  ... | true  = ⟨ c , flatS op f ω d n q o ls , absorbed , p ⟩
+  ... | false = ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f ω d (suc n) q o (reverse ls) [] c)) , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
+
+  -- The outer done, no lane running and, `e`, none waiting: complete.
+  settle : ∀ {B} → Bool → ℕ → Bool → Mode B
+  settle d n e = if d ∧ (n ≡ᵇ 0) ∧ e then rising cp else absorbed
+
+  -- A slot freed: the next waiting value's lane begun, else settle.
+  dequeue : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → Pos → Conf R
+  dequeue c op f ω d n []      o ls p = ⟨ c , flatS op f ω d n [] o ls , settle d n true , p ⟩
+  dequeue c op f ω d n (a ∷ q) o ls p = start c op f ω d n q o ls a p
+
+  admit : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Stepped R
+  admit c (mergeᶠ nothing)  f ω d n q o ls a p = ok (start c (mergeᶠ nothing) f ω d n q o ls a p)
+  admit c (mergeᶠ (just m)) f ω d n q o ls a p =
+    ok (if n <ᵇ m then start c (mergeᶠ (just m)) f ω d n q o ls a p
+        else ⟨ c , flatS (mergeᶠ (just m)) f ω d n (q ++ [ a ]) o ls , absorbed , p ⟩)
+  admit c switchᶠ           f ω d n q o ls a p with killAll ls
+  ... | ls′ , t = moved (start c switchᶠ f ω d 0 q o ls′ a p) [] t
+  admit c exhaustᶠ          f ω d n q o ls a p with n ≡ᵇ 0
+  ... | true  = ok (start c exhaustᶠ f ω d n q o ls a p)
+  ... | false = ok ⟨ c , flatS exhaustᶠ f ω d n q o ls , absorbed , p ⟩
+
+  ended : ∀ {Γ B} → St Γ B → St Γ B
+  ended (lnS b (cutS l a s)) = lnS false (cutS false a s)
+  ended s                    = s
+
+  -- A source's end closes its connect where it fell, while the connect
+  -- runs; a torn-down connect, its body over, keeps its flags.
+  shutAt : ∀ {Γ X} → Pos → CS Γ X → CS Γ X
+  shutAt p k = if CS.srcLive k then record k { closed = true ; endAt = p } else k
+
+  -- A rise moves no position, except an inclusive takeWhile's failing
+  -- value, under `ix 0`; a non-inclusive one's end is owed under `last`.  A connect's source feeds every
+  -- live joiner of its subject at once, each to show it at its own turn.
+  rise : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Ev A → Pos → Stepped R
+  rise top s e p = moved ⟨ top , s , absorbed , p ⟩ [ (p , e) ] []
+  rise (inMap f c) s e p = ok ⟨ c , mapS f s , rising (mapEv f e) , p ⟩
+  rise (inScan f z c) s (nx a) p = ok ⟨ c , scanS f (f z a) s , rising (nx (f z a)) , p ⟩
+  rise (inScan f z c) s cp     p = ok ⟨ c , scanS f z s , rising cp , p ⟩
+  rise (inCut l a c) s e p = ok ⟨ c , cutS l a s , (if l then rising e else absorbed) , p ⟩
+  rise (inLn b c) s e p = ok ⟨ c , lnS b s , rising e , p ⟩
+  rise (inTake i q free c) s (nx a) p with q a | i
+  ... | true  | _     = ok ⟨ c , takeS i q free s , rising (nx a) , p ⟩
+  ... | false | true  = ok ⟨ c , takeS i q (cpAt p) s , rising (nx a) , p ⊕ [ ix 0 ] ⟩
+  ... | false | false = ok ⟨ c , takeS i q (cpAt p) s , absorbed , p ⟩
+  rise (inTake i q free c) s cp p = ok ⟨ c , takeS i q free s , rising cp , p ⟩
+  -- a takeWhile already over absorbs whatever still reaches it, as a
+  -- switch off does
+  rise (inTake i q (cpAt r) c)  s e p = ok ⟨ c , takeS i q (cpAt r) s , absorbed , p ⟩
+  rise (inTake i q (cutAt r) c) s e p = ok ⟨ c , takeS i q (cutAt r) s , absorbed , p ⟩
+  rise (inTake i q (overAt r) c) s e p = ok ⟨ c , takeS i q (overAt r) s , absorbed , p ⟩
+  rise (inOuter op f ω d n q ls c) o (nx a) p = admit c op f ω d n q o ls a p
+  -- A done outer's end is absorbed, as a stopped subscriber ignores it.
+  rise (inOuter op f ω d n q ls c) o cp     p = ok ⟨ c , flatS op f ω true n q o ls , (if d then absorbed else settle true n (null q)) , p ⟩
+  -- a lane out of its flatMap's list is over, and absorbs what still reaches it
+  rise (inLanes op f ω d n q o pre post c) s (nx b) p =
+    ok (if alive s then ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , rising (nx b) , p ⟩ else ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , absorbed , p ⟩)
+  rise (inLanes op f ω d n q o pre post c) s cp     p =
+    ok (if alive s then dequeue c op f ω d (pred n) q o (pre ʳ++ ended s ∷ post) p else ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , absorbed , p ⟩)
+  rise (inSrc k b c) s (nx a) p = ok ⟨ c , connS k s (feed (here refl) p (nx a) b) , absorbed , p ⟩
+  rise (inSrc k b c) s cp     p = ok ⟨ c , connS (shutAt p k) s (feed (here refl) p cp b) , absorbed , p ⟩
+  -- a body after its source's teardown has completed, and is stopped
+  rise (inBody k o c) s (nx b) p =
+    ok (if CS.srcLive k then ⟨ c , connS k o s , rising (nx b) , p ⟩ else ⟨ c , connS k o s , absorbed , p ⟩)
+  rise (inBody k o c) s cp     p =
+    ok (if CS.srcLive k then ⟨ c , connS (record k { owedAt = just p }) o s , rising cp , p ⟩ else ⟨ c , connS k o s , absorbed , p ⟩)
+
+  -- A mark run: the node's continuation, resumed where it was left.
+  run : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Pos → Stepped R
+  -- the i-th value under `ix i`, the completion under `last`, of where the of was subscribed
+  run c (ofS i p xs) ofM _ with closed c | xs
+  ... | true  | _       = ok ⟨ c , doneS , absorbed , p ⟩
+  ... | false | []      = ok ⟨ c , doneS , rising cp , p ⊕ [ last ] ⟩
+  ... | false | x ∷ xs′ = ok ⟨ c , ofS (suc i) p xs′ , rising (nx x) , p ⊕ [ ix i ] ⟩
+  run c (cutS l (attAt p) s) attM _ with unsubIf (not l) s
+  ... | s′ , t = moved ⟨ c , cutS l attached s′ , absorbed , p ⟩ [] t
+  run c (takeS i q (cpAt p) s) cpM _ = ok ⟨ c , takeS i q (cutAt p) s , (if not (closed c) then rising cp else absorbed) , p ⊕ [ last ] ⟩
+  run c (takeS i q (cutAt p) s) cutM _ with cut s
+  ... | s′ , t = moved ⟨ c , takeS i q (overAt p) s′ , absorbed , p ⟩ [] t
+  run c (connS k o b) bodyM r with CS.bodyAt k
+  ... | just p  = ok ⟨ inSrc (record k { bodyAt = nothing ; attSrc = just (p ⊕ [ ix 1 ]) }) b c , o , subscribing , p ⊕ [ ix 1 ] ⟩
+  ... | nothing = ok ⟨ c , connS k o b , absorbed , r ⟩
+  run c (connS k o b) srcAttM r with CS.attSrc k | unsubIf (not (CS.srcLive k) ∨ closed c) o
+  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcAtt = true ; attSrc = nothing }) o′ b , absorbed , p ⟩ [] t
+  ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
+  run c (connS k o b) owedM r with CS.owedAt k | unsubIf (CS.srcAtt k) o
+  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcLive = false ; owedAt = nothing }) o′ b , absorbed , p ⟩ [] t
+  ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
+  -- a joiner's completion leaves it off, as an unsubscribe does
+  run c (joinS j g x ((q , nx a) ∷ ib)) joinM _ = ok ⟨ c , joinS j g x ib , (if g ∧ not (closed c) then rising (nx a) else absorbed) , q ⟩
+  run c (joinS j g x ((q , cp) ∷ ib))   joinM _ = ok ⟨ c , joinS j false x ib , (if g ∧ not (closed c) then rising cp else absorbed) , q ⟩
+  run c (coldS b l) leafM r =
+    turn (leaf b l (closed c) (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not (closed c) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩))
+  run c s m r = ok ⟨ c , s , absorbed , r ⟩
+
+  -- By the mode first, so a fact about a step splits on the mode alone.
+  stepAt : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mode A → Pos → Stepped R
+  stepAt c s (rising e)   p = rise c s e p
+  stepAt c (pend o q) subscribing _ = begin c o q
+  stepAt c s subscribing p = ok ⟨ c , s , subscribing , p ⟩
+  -- the least mark run
+  stepAt c s absorbed p with search top (plug c s)
+  ... | just (found (_ , _ , c′ , s′) m k) = run c′ s′ m p
+  ... | nothing                            = quiet
+
+  step : ∀ {R} → Conf R → Stepped R
+  step ⟨ c , s , m , p ⟩ = stepAt c s m p
+
+  -- The root subscribed.
+  load : ∀ {R} → Obs C [] R → Conf R
+  load o = ⟨ top , pend o root , subscribing , root ⟩
+
+  ------------------------------------------------------------------------
+  -- What a runtime reads and does
+
+  -- Where the focus is, from the root.
+  spot : ∀ {R} → Conf R → List ℕ
+  spot k = dirs (Conf.ctx k)
+
+  -- Everything running now absorbed.
+  calm : ∀ {R} → Conf R → Bool
+  calm k with Conf.mode k
+  ... | absorbed = true
+  ... | _        = false
+
+  -- When the next mark is due, if any is.
+  next : ∀ {R} → Conf R → Maybe Key
+  next ⟨ c , s , m , p ⟩ with search top (plug c s)
+  ... | just f  = just (Found.key f)
+  ... | nothing = nothing
+
+  -- A started cold, found by its path.
+  poke : ∀ {R} → List ℕ → Conf R → Poke R
+  poke π ⟨ c , s , m , p ⟩ with downs π top (plug c s)
+  ... | just (_ , _ , c′ , coldS b l) =
+    leaf b l (closed c′) (λ e l′ b′ p′ → ⟨ c′ , coldS b′ l′ , (if not (closed c′) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c′ , coldS b l′ , absorbed , p ⟩)
+  ... | _ = gone
+
+------------------------------------------------------------------------
+-- THE DRIVER: the world a run of root type `R` happens in.
+--
+-- The run's configuration is the driver's to keep (`get`, `put`): a cold
+-- may emit from inside its own subscription, so the loop is re-entered
+-- while it runs and must find the configuration where the driver has it.
+--
+-- `fix` closes the loop.  A synchronous infinite loop is a legal program,
+-- so the loop is no structural recursion: the live driver ties it with
+-- Haskell's fixpoint, the pure one with fuel.
+--
+-- `begins` is handed the loop's two entries for the cold it starts, by the
+-- path of its leaf: a delivery made (`pulse`), and whether its observer
+-- is closed.  `takes` takes the oldest delivery a cold made into the
+-- configuration, and says whether there was one.  `plays` is a started
+-- cold's own mark come due, and says whether the run goes on.
+record Driver (R : Set) (ℓ : Level) : Set (lsuc (lsuc lzero) ⊔ lsuc ℓ) where
+  infixl 1 _>>=_
   field
-    subscription : IO Internal
-    teardown     : Internal → IO ⊤
+    Cold Leaf : Set → Set₁
+    due       : ∀ {A} → Leaf A → Maybe Key
+    peek      : ∀ {A} → Leaf A → Maybe (Maybe A)
 
--- What a cold is handed: rxjs's subscriber.  `closed` is
--- `subscriber.closed`, for a producer that would otherwise loop forever.
-record Emit (A : Set) : Set where
+  open Engine Cold Leaf due peek using (Conf; Shown; Torn; Poke)
+
   field
-    produce  : A → IO ⊤
-    complete : IO ⊤
-    closed   : IO Bool
+    M     : Set → Set ℓ
+    pure  : ∀ {X} → X → M X
+    _>>=_ : ∀ {X Y} → M X → (X → M Y) → M Y
+    fix   : ∀ {X : Set} → ((X → M ⊤) → X → M ⊤) → X → M ⊤
+    get   : ∀ {X} → (Conf R → M X) → M X
+    put   : Conf R → M ⊤
+    tells : Shown R → M ⊤
+    tears : Torn → M ⊤
+    begins : ∀ {A} → Cold A → Pos → (Leaf A → Conf R) → (List ℕ → M ⊤) → (List ℕ → M Bool) → M ⊤
+    plays : Poke R → M Bool
+    takes : Poke R → M Bool
 
--- `create` takes an `Emit`, not its fields curried: with `Internal`
--- erased MAlonzo compiles this record to a `newtype`, and GHC rejects a
--- newtype whose field mentions `IO` bare — its kind-polymorphic
--- arguments become existentials.
-record IOCold (A : Set) : Set₁ where
-  field
-    Internal : Set
-    create   : Emit A → Started Internal
+------------------------------------------------------------------------
+-- THE RUN: the loop, over any driver.
+--
+-- Before a delivery is taken in, the machine runs while its least mark is
+-- earlier than the least mark before the delivery (`below`).
+module Run {R : Set} {ℓ : Level} (D : Driver R ℓ) where
+  open Driver D
+  open Engine Cold Leaf due peek public
 
--- A started cold, as the IO driver tracks it: whether it is spent, and
--- its teardown once known — not before its `subscription` has returned.
-record Slot : Set where
-  field
-    spent    : IORef Bool
-    tearDown : IORef (Maybe (IO ⊤))
+  private
+    infixl 1 _>>_
+    _>>_ : ∀ {X} → M ⊤ → M X → M X
+    m >> n = m >>= λ _ → n
 
--- A leaf: a cold, or a value told as the instant its subscription is in
--- ends, and then a completion.
-data Source (A : Set) : Set₁ where
-  cold   : IOCold A → Source A
-  ending : A → Source A
+  -- Whether the least mark still runs under a bound: under none, while
+  -- any is owed; else while it is earlier than the bound.
+  below : Maybe Key → Maybe Key → Bool
+  below _        nothing  = false
+  below nothing  (just _) = true
+  below (just b) (just k) = k <ᴷ b
 
-Observable : Set → Set₁
-Observable = Obs Source []
-
--- The machine's configuration lives in `Set₁`, so its ref is one level up.
-postulate
-  IORef₁      : Set₁ → Set
-  newIORef₁   : ∀ {A} → A → IO (IORef₁ A)
-  readIORef₁  : ∀ {A} → IORef₁ A → IO A
-  writeIORef₁ : ∀ {A} → IORef₁ A → A → IO ⊤
-
-{-# COMPILE GHC IORef₁ = type Data.IORef.IORef #-}
-{-# COMPILE GHC newIORef₁ = \ _ -> Data.IORef.newIORef #-}
-{-# COMPILE GHC readIORef₁ = \ _ -> Data.IORef.readIORef #-}
-{-# COMPILE GHC writeIORef₁ = \ _ -> Data.IORef.writeIORef #-}
-
--- What the driver keeps at a started cold: what it has made and the
--- machine not yet taken in, oldest first — a value, or `nothing` for its
--- completion — its slot, and, while its `subscription` runs, where it
--- was begun and its next value's index.
-record Made (A : Set) : Set₁ where
-  field
-    inbox : IORef (List (Maybe A))
-    slot  : Slot
-    burst : IORef (Maybe (Pos × ℕ))
-    base  : Pos                        -- where it was subscribed: its cascades' creator
-
--- What the machine keeps of a leaf: a started cold; or the value, or the
--- completion after it, an instant's end owes, at its position; or nothing.
-data Leaf (A : Set) : Set₁ where
-  made : Made A → Leaf A
-  owed : A → Pos → Leaf A
-  done : Pos → Leaf A
-  over : Leaf A
-
--- A cold is never due: what it makes is pushed.  An instant's end is due
--- where the pure runtime has it.
-due : ∀ {A} → Leaf A → Maybe Key
-due (made _)   = nothing
-due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))
-due (done e)   = just (atᴷ (e ⊕ [ last ]))
-due over       = nothing
-
-shows : ∀ {A} → Leaf A → Maybe (Maybe A)
-shows (made _)   = nothing
-shows (owed a _) = just (just a)
-shows (done _)   = just nothing
-shows over       = nothing
-
-import operation.AbstractObservable
-module Machine = operation.AbstractObservable Source Leaf due shows
-open Machine using (Conf; Stepped; moved; starting; turn; quiet; Shown; Torn; Ev; nx; cp; load; Poke; gone; leaf; poke; spot; calm; next)
-  renaming (step to stepᴹ)
-
-record Loop (R : Set) : Set where
-  field
-    lock  : Lock
-    conf  : IORef₁ (Conf R)
-    roots : IORef ℕ
-
-private
-  atomically : ∀ {R a} {X : Set a} → Loop R → IO X → IO X
-  atomically lp = withLock (Loop.lock lp)
-
-  runTeardown : Slot → IO ⊤
-  runTeardown sl = readIORef (Slot.tearDown sl) >>= λ where
-    nothing  → pure tt
-    (just t) → writeIORef (Slot.tearDown sl) nothing >> t
-
--- Whether the least mark still runs under a bound: under none, while any
--- is owed; else while it is earlier than the bound.
-below : Maybe Key → Maybe Key → Bool
-below _        nothing  = false
-below nothing  (just _) = true
-below (just b) (just k) = k <ᴷ b
-
-module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
+  -- The loop's entries: the machine run under a bound, or a delivery a
+  -- cold made, its leaf named by path.
   data Call : Set where
     settling : Maybe Key → Call
     pulse    : List ℕ → Call
@@ -282,97 +781,27 @@ module Drive {R : Set} (lp : Loop R) (c : IO ⊤) where
   asked gone              = true
   asked (leaf b _ cl _ _) = not b ∨ cl
 
-  ask : List ℕ → IO Bool
-  ask π = readIORef₁ (Loop.conf lp) >>= λ k → pure (asked (poke π k))
+  ask : List ℕ → M Bool
+  ask π = get λ k → pure (asked (poke π k))
 
-  shown : Shown R → IO ⊤
-  shown []               = pure tt
-  shown ((_ , nx a) ∷ s) = shown s
-  shown ((_ , cp) ∷ s)   = c >> shown s
+  -- One step of the machine, what it needs of the world done; whether the
+  -- run goes on.
+  taken : (Call → M ⊤) → Stepped R → M Bool
+  taken self (moved k s t)    = put k >> tells s >> tears t >> pure true
+  taken self (starting x u k) = begins x u k (λ π → self (pulse π)) ask >> pure true
+  taken self (turn pk)        = plays pk
+  taken self quiet            = pure false
 
-  tear : Torn → IO ⊤
-  tear []             = pure tt
-  tear ((_ , made l) ∷ ls) = writeIORef (Slot.spent (Made.slot l)) true >> runTeardown (Made.slot l) >> tear ls
-  tear (_ ∷ ls)            = tear ls
+  call : (Call → M ⊤) → Call → M ⊤
+  call self (settling b) = get λ k →
+    if calm k ∧ not (below b (next k)) then pure tt
+    else taken self (step k) >>= λ go → if go then self (settling b) else pure tt
+  call self (pulse π)    = get λ k →
+    if calm k then (takes (poke π k) >>= λ d → if d then self (settling (next k)) else pure tt) else pure tt
 
-  push : ∀ {A} → Made A → Maybe A → IO ⊤
-  push l e = readIORef (Made.inbox l) >>= λ es → writeIORef (Made.inbox l) (es ++ e ∷ [])
+  drive : Call → M ⊤
+  drive = fix call
 
-  -- Where a delivery goes: in its cold's subscribe burst, or the first
-  -- step of the cascade of the n-th arrival, created where the cold's
-  -- burst ended: each async delivery an instant of its own.
-  placed : ∀ {A} → Made A → IO Pos
-  placed l = readIORef (Made.burst l) >>= λ where
-    (just (u , i)) → writeIORef (Made.burst l) (just (u , suc i)) >> pure (u ⊕ [ ix i ])
-    nothing        → readIORef (Loop.roots lp) >>= λ n → writeIORef (Loop.roots lp) (suc n) >> pure (fired (suc n) (Made.base l ⊕ [ last ]) ▸ ix 0)
-
-  delivered : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → Leaf A → Maybe A → Pos → Conf R
-  delivered dv l (just a) p = dv (nx a) l true p
-  delivered dv l nothing  p = dv cp l false p
-
-  -- An instant's end told: its value, then its completion.
-  told : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → (Leaf A → Conf R) → Bool → Leaf A → Maybe (Conf R)
-  told dv st live (made _)   = nothing
-  told dv st true (owed a e) = just (dv (nx a) (done e) true (e ⊕ [ ix 0 ]))
-  told dv st true (done e)   = just (dv cp over false (e ⊕ [ last ]))
-  told dv st _    _          = just (st over)
-
-  module Body (self : Call → IO ⊤) where
-    settle : Maybe Key → IO ⊤
-    settle b = self (settling b)
-
-    started : ∀ {A} → IOCold A → Pos → (Leaf A → Conf R) → Maybe Key → IO ⊤
-    started x u k b =
-      newIORef [] >>= λ ib → newIORef false >>= λ sp → newIORef nothing >>= λ td → newIORef (just (u , 0)) >>= λ bs →
-      let sl = record { spent = sp ; tearDown = td }
-          l  = record { inbox = ib ; slot = sl ; burst = bs ; base = u }
-          k′ = k (made l)
-          π  = spot k′
-          st = IOCold.create x (record
-            { produce  = λ a → atomically lp (unless sp (push l (just a) >> self (pulse π)))
-            ; complete = atomically lp (unless sp (push l nothing >> self (pulse π) >> runTeardown sl))
-            ; closed   = atomically lp (readIORef sp >>= λ d → if d then pure true else ask π) })
-      in writeIORef₁ (Loop.conf lp) k′ >>
-         Started.subscription st >>= λ i →
-         writeIORef bs nothing >>
-         writeIORef td (just (Started.teardown st i)) >>
-         readIORef sp >>= λ d → (if d then runTeardown sl else pure tt) >>
-         settle b
-
-    taken : Stepped R → Maybe Key → IO ⊤
-    taken (moved k s t)    b = writeIORef₁ (Loop.conf lp) k >> shown s >> tear t >> settle b
-    taken (starting (cold x) u k)   b = started x u k b
-    taken (starting (ending a) u k) b = writeIORef₁ (Loop.conf lp) (k (owed a (shutAt u))) >> settle b
-    taken (turn gone)      b = pure tt
-    taken (turn (leaf v l cl dv st)) b with told dv st (v ∧ not cl) l
-    ... | just k  = writeIORef₁ (Loop.conf lp) k >> settle b
-    ... | nothing = pure tt
-    taken quiet            b = pure tt
-
-    -- The oldest thing a cold made, delivered if the cold is still live;
-    -- the machine then run while what it owes is earlier than what it
-    -- owed before.
-    pulsed : Maybe Key → Poke R → IO ⊤
-    pulsed b gone                = pure tt
-    pulsed b (leaf v (made l) cl dv st) = readIORef (Made.inbox l) >>= λ where
-      []       → pure tt
-      (e ∷ es) → writeIORef (Made.inbox l) es >>
-                 (if v then placed l >>= (λ p → writeIORef₁ (Loop.conf lp) (delivered dv (made l) e p) >> settle b) else pure tt)
-
-    pulsed b _                   = pure tt
-
-    call : Call → IO ⊤
-    call (settling b) = readIORef₁ (Loop.conf lp) >>= λ k →
-      if calm k ∧ not (below b (next k)) then pure tt else taken (stepᴹ k) b
-    call (pulse π)    = readIORef₁ (Loop.conf lp) >>= λ k → if calm k then pulsed (next k) (poke π k) else pure tt
-
-  drive : Call → IO ⊤
-  drive = fixIO′ Body.call
-
--- THE ENTRY POINT, as `operation.Observable.subscribe`.
-subscribe : ∀ {A} → Observable A → IO ⊤
-subscribe o =
-  newLock >>= λ lk → newSignal >>= λ wk → newIORef false >>= λ fin → newIORef₁ (load o) >>= λ k → newIORef 0 >>= λ rs →
-  let lp = record { lock = lk ; conf = k ; roots = rs } in
-  withLock lk (Drive.drive lp (writeIORef fin true >> raise wk) (Drive.settling nothing)) >>
-  readIORef fin >>= λ d → if d then pure tt else await wk
+  -- The root subscribed, and run until nothing is owed.
+  subscribe : Obs Cold [] R → M ⊤
+  subscribe o = put (load o) >> drive (settling nothing)

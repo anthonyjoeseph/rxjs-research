@@ -21,7 +21,7 @@ open import IO.Primitive.Core using (pure; _>>=_)
 
 open import denotation.Events using (From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; ending)
 open import denotation.Position using (Time)
-open import operation.Observable using (IORef; newIORef; readIORef; writeIORef; Source; cold; Emit; fixIO′)
+open import operation.driver.IO using (IORef; newIORef; readIORef; writeIORef; Source; cold; Emit; fixIO′)
 
 private
   infixl 1 _>>_

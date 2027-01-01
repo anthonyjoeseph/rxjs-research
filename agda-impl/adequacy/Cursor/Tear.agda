@@ -18,7 +18,7 @@ open import denotation.EmissionSet using (EmissionSet; out)
 open import adequacy.Cursor.Show using (up-id; up-≈; up-map; up-scan; up-take; up-adv; up-∘; up-pre; nofail-up; unkilled-no;
   thru-sub0; upa-adv; upa-of; up-ward; owes-onward; flat-up-outer; flat-up-lane; conn-up-body;
   conn-up-src; conn-bursts; src-att)
-open import operation.PureObservable using (module Machine)
+open import operation.driver.Pure using (module Machine)
 
 open Machine using (St; Ctx; Scope; binds; CS; subscribing; absorbed;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
