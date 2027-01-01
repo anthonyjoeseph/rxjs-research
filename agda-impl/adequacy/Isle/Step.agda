@@ -21,7 +21,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (emit; stall; close)
-open import operation.driver.Pure using (PureObs; module Machine; module Driver; play; ending) renaming (over to overT)
+open import operation.driver.Pure using (PureObs; module Machine; play; ending) renaming (over to overT)
+open import adequacy.KeyOrder using (module Driver)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     CS; cs; attAt; free; cpAt; cutAt; overAt; Ev; nx; cp; Conf; ⟨_,_,_,_⟩; plug; load; subscribing; absorbed; rising;
                     cut; killAll; unsubIf; ended; closed; closedUp; alive; own; rise; run; begin; start; dequeue; admit;

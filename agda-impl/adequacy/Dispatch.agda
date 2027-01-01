@@ -29,7 +29,8 @@ open import denotation.EmissionSet using (EmissionSet; out; skip; module TakeWhi
 open import denotation.Laws.Modulus using (≺-ext; ≺→≼; ≺-trans; ≺-irrefl; ≺-≼-≺; ≼-antisym; ≼-trans; ≼-refl; entered-reach; ticks)
 open import denotation.Laws.Worlds using (first-child; notT; Ok; Hots; ok-step)
 open import operation.Key using (at; after; at-after)
-open import operation.driver.Pure using (PureObs; module Machine; module Driver; Tape; play; ending; over; opening)
+open import operation.driver.Pure using (PureObs; module Machine; Tape; play; ending; over; opening)
+open import adequacy.KeyOrder using (module Driver)
 open Machine using (St; Ctx; Conf; Scope; binds; scopeOf; ⟨_,_,_,_⟩; subscribing; absorbed; rising; load; moved; plug; search; found; Mark; ofM; attM;
                     rise; run; alive; nx; cp; attAt; attached; Torn; Stepped; quiet; admit; closed; killAll; unsubIf; unsub; free; cpAt; cutAt; overAt;
                     cut; cpM; cutM; CS; cs; closedUp; unbound; seek; kids; lanes; own; ownBest; first; retag; raceT; sourceT; Cand; Out; bodyM; srcAttM; owedM; joinM; leafM; leaf; starting; turn;

@@ -34,26 +34,11 @@ open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; c
 open import denotation.Position using (Pos; ix; last; root; _<ᵖ_; _⊕_) renaming (sub to subᴾ)
 
 ------------------------------------------------------------------------
--- THE ENGINE.  Once what runs now is absorbed, the least-keyed mark in
--- the tree runs next.
---
--- Positions are execution order (`denotation.Events`), so
--- the order is read off the tree, and nothing in the state names
--- anything else in it: no job stack, no joiner paths, no feed stack, no
--- timers, no depths.
---
--- A connect's feed is pushed into each joiner's own inbox when its source
--- rises; each joiner then runs its inbox at its own positions.  A cold
--- leaf's runtime state says when it is next due (`due`), so a runtime's
--- frames and timers are marks too, and what it shows then (`peek`: a
--- value, its end, or nothing).
---
--- ONE EVENT PER SEARCH.  No event is shown except by a mark keyed where
--- it sits: a subscribe shows nothing, and an end it owes (empty's, a
--- joiner's whose subject is over) is an of with nothing left, owed at
--- its `last`.  The least mark runs first: each candidate is keyed by
--- where its event sits as its parent sees it.
-module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
+-- THE MACHINE'S STATE, and every step but the choice of the next mark:
+-- nothing here reads when a leaf is due, so every driver's machine and
+-- every reading of it share these types.
+module Shape (C L : Set → Set₁) where
+
 
   -- Two connects in scope, the same one or not.
   same? : ∀ {Γ : List Set} {A B : Set} → A ∈ Γ → B ∈ Γ → Maybe (A ≡ B)
@@ -373,28 +358,6 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   data Mark : Set where
     ofM attM bodyM srcAttM owedM cpM cutM joinM leafM : Mark
 
-  -- What a node itself owes, each keyed.
-  own : ∀ {Γ A} → St Γ A → List (Mark × Key)
-  own (coldS b l) with due l
-  ... | just k  = [ (leafM , k) ]
-  ... | nothing = []
-  own (ofS i p [])               = [ (ofM , at (p ⊕ [ last ])) ]
-  own (ofS i p (_ ∷ _))          = [ (ofM , at (p ⊕ [ ix i ])) ]
-  own (cutS l (attAt p) s)       = [ (attM , after p) ]
-  own (takeS i q (cpAt p) s)     = [ (cpM , at (p ⊕ [ last ])) ]
-  own (takeS i q (cutAt p) s)    = [ (cutM , after p) ]
-  own (connS k o b)              = body (CS.bodyAt k) ++ src (CS.attSrc k) ++ owed (CS.owedAt k)
-    where
-      body src owed : Maybe Pos → List (Mark × Key)
-      body (just p) = [ (bodyM , at (p ⊕ [ ix 1 ])) ]
-      body nothing  = []
-      src (just p)  = [ (srcAttM , after p) ]
-      src nothing   = []
-      owed (just p) = [ (owedM , after p) ]
-      owed nothing  = []
-  own (joinS j g x ((q , _) ∷ _)) = [ (joinM , at q) ]
-  own _                           = []
-
   record Found (R : Set) : Set₁ where
     constructor found
     field
@@ -406,110 +369,6 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   data Out (A : Set) : Set where
     still : Out A
     shows : Ev A → Out A
-
-  -- A mark, with where its event sits as the node above sees it.
-  Cand : Set → Set → Set₁
-  Cand R A = Found R × Key × Out A
-
-  -- The earlier; the first on a tie.
-  first : ∀ {R A} → Maybe (Cand R A) → Maybe (Cand R A) → Maybe (Cand R A)
-  first nothing             y                     = y
-  first (just x)            nothing               = just x
-  first (just (f , h , o))  (just (g , h′ , o′))  = if h′ <ᴷ h then just (g , h′ , o′) else just (f , h , o)
-
-  retag : ∀ {R A B} → (Key → Out A → Key × Out B) → Maybe (Cand R A) → Maybe (Cand R B)
-  retag t nothing            = nothing
-  retag t (just (f , h , o)) = just (f , t h o)
-
-  -- What a node's own mark shows.
-  outOf : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Out A
-  outOf c (ofS i p xs) ofM with closed c | xs
-  ... | true  | _     = still
-  ... | false | []    = shows cp
-  ... | false | x ∷ _ = shows (nx x)
-  outOf c (takeS i q (cpAt p) s) cpM = if not (closed c) then shows cp else still
-  outOf c (joinS j g x ((q , e) ∷ ib)) joinM = if g ∧ not (closed c) then shows e else still
-  outOf c (coldS b l) leafM with peek l
-  ... | just nothing  = if b ∧ not (closed c) then shows cp else still
-  ... | just (just a) = if b ∧ not (closed c) then shows (nx a) else still
-  ... | nothing       = still
-  outOf c s m = still
-
-  ownBest : ∀ {R Γ A} → Ctx R Γ A → St Γ A → List (Mark × Key) → Maybe (Cand R A)
-  ownBest c s []             = nothing
-  ownBest c s ((m , k) ∷ ms) = first (just (found (_ , _ , c , s) m k , k , outOf c s m)) (ownBest c s ms)
-
-  -- Each node's rise, as its parent reads it.
-  mapT : ∀ {A B} → (A → B) → Key → Out A → Key × Out B
-  mapT f h still     = h , still
-  mapT f h (shows e) = h , shows (mapEv f e)
-
-  scanT : ∀ {A B} → (B → A → B) → B → Key → Out A → Key × Out B
-  scanT f z h (shows (nx a)) = h , shows (nx (f z a))
-  scanT f z h (shows cp)     = h , shows cp
-  scanT f z h still          = h , still
-
-  cutT : ∀ {A} → Bool → Key → Out A → Key × Out A
-  cutT l h o = h , (if l then o else still)
-
-  -- A failing value: inclusive, shown; else dropped, the end owed.
-  takeT : ∀ {A} → Bool → (A → Bool) → Owe → Key → Out A → Key × Out A
-  takeT i q free h (shows (nx a)) = h , (if q a ∨ i then shows (nx a) else still)
-  takeT i q free h o              = h , o
-  takeT i q w    h o              = h , still
-
-  -- The outer's value shows nothing; its end ends the flatMap only with
-  -- nothing running or waiting.
-  outerT : ∀ {A B : Set} → ℕ → List A → Key → Out A → Key × Out B
-  outerT n q h (shows cp) = h , (if (n ≡ᵇ 0) ∧ null q then shows cp else still)
-  outerT n q h (shows (nx a)) = h , still
-  outerT n q h still          = h , still
-
-  -- A lane's end: nothing when a value waits, else the flatMap's end once
-  -- nothing else runs.
-  laneT : ∀ {A B : Set} → Bool → ℕ → List A → Key → Out B → Key × Out B
-  laneT d n []      h (shows cp) = h , (if d ∧ (pred n ≡ᵇ 0) then shows cp else still)
-  laneT d n (_ ∷ _) h (shows cp) = h , still
-  laneT d n q       h o          = h , o
-
-  -- The outer only strictly before the earliest lane, each by its own
-  -- head; the winner's event then read as the flatMap's.
-  raceT : ∀ {R A B} → Bool → ℕ → List A → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
-  raceT d n q nothing            nothing              = nothing
-  raceT d n q nothing            (just (g , k , o′))  = just (g , laneT d n q k o′)
-  raceT d n q (just (f , h , o)) nothing              = just (f , outerT n q h o)
-  raceT d n q (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , outerT n q h o) else just (g , laneT d n q k o′)
-
-  -- The source only strictly before the body, showing nothing; every key
-  -- raced as its own mark has it, so the least found is the least owned.
-  sourceT : ∀ {R A B} → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
-  sourceT nothing            b                    = b
-  sourceT (just (f , h , o)) nothing              = just (f , h , still)
-  sourceT (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , h , still) else just (g , k , o′)
-
-  -- The mark the stepper races first under the hole, a node's own before
-  -- its children on a tie.
-  mutual
-    seek : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
-    seek c s = first (ownBest c s (own s)) (kids c s)
-
-    kids : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
-    kids c (mapS f s)              = retag (mapT f) (seek (inMap f c) s)
-    kids c (scanS f z s)           = retag (scanT f z) (seek (inScan f z c) s)
-    kids c (cutS l a s)            = retag (cutT l) (seek (inCut l a c) s)
-    kids c (lnS b s)               = seek (inLn b c) s
-    kids c (takeS i q w s)         = retag (takeT i q w) (seek (inTake i q w c) s)
-    kids c (flatS op f ω d n q o ls) = raceT d n q (seek (inOuter op f ω d n q ls c) o) (lanes c op f ω d n q o [] ls)
-    kids c (connS k o b)           = sourceT (seek (inSrc k b c) o) (seek (inBody k o c) b)
-    kids c _                       = nothing
-
-    lanes : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Maybe (Cand R B)
-    lanes c op f ω d n q o pre []         = nothing
-    lanes c op f ω d n q o pre (s ∷ post) =
-      first (retag (cutT (alive s)) (seek (inLanes op f ω d n q o pre post c) s)) (lanes c op f ω d n q o (s ∷ pre) post)
-
-  search : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Found R)
-  search c s = mapᴹ proj₁ (seek c s)
 
   ------------------------------------------------------------------------
   -- The machine
@@ -669,19 +528,6 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
     turn (leaf b l (closed c) (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not (closed c) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩))
   run c s m r = ok ⟨ c , s , absorbed , r ⟩
 
-  -- By the mode first, so a fact about a step splits on the mode alone.
-  stepAt : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mode A → Pos → Stepped R
-  stepAt c s (rising e)   p = rise c s e p
-  stepAt c (pend o q) subscribing _ = begin c o q
-  stepAt c s subscribing p = ok ⟨ c , s , subscribing , p ⟩
-  -- the least mark run
-  stepAt c s absorbed p with search top (plug c s)
-  ... | just (found (_ , _ , c′ , s′) m k) = run c′ s′ m p
-  ... | nothing                            = quiet
-
-  step : ∀ {R} → Conf R → Stepped R
-  step ⟨ c , s , m , p ⟩ = stepAt c s m p
-
   -- The root subscribed.
   load : ∀ {R} → Obs C [] R → Conf R
   load o = ⟨ top , pend o root , subscribing , root ⟩
@@ -699,18 +545,181 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   ... | absorbed = true
   ... | _        = false
 
-  -- When the next mark is due, if any is.
-  next : ∀ {R} → Conf R → Maybe Key
-  next ⟨ c , s , m , p ⟩ with search top (plug c s)
-  ... | just f  = just (Found.key f)
-  ... | nothing = nothing
-
   -- A started cold, found by its path.
   poke : ∀ {R} → List ℕ → Conf R → Poke R
   poke π ⟨ c , s , m , p ⟩ with downs π top (plug c s)
   ... | just (_ , _ , c′ , coldS b l) =
     leaf b l (closed c′) (λ e l′ b′ p′ → ⟨ c′ , coldS b′ l′ , (if not (closed c′) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c′ , coldS b l′ , absorbed , p ⟩)
   ... | _ = gone
+
+------------------------------------------------------------------------
+-- THE ENGINE.  Once what runs now is absorbed, the least-keyed mark in
+-- the tree runs next.
+--
+-- Positions are execution order (`denotation.Events`), so
+-- the order is read off the tree, and nothing in the state names
+-- anything else in it: no job stack, no joiner paths, no feed stack, no
+-- timers, no depths.
+--
+-- A connect's feed is pushed into each joiner's own inbox when its source
+-- rises; each joiner then runs its inbox at its own positions.  A cold
+-- leaf's runtime state says when it is next due (`due`), so a runtime's
+-- frames and timers are marks too, and what it shows then (`peek`: a
+-- value, its end, or nothing).
+--
+-- ONE EVENT PER SEARCH.  No event is shown except by a mark keyed where
+-- it sits: a subscribe shows nothing, and an end it owes (empty's, a
+-- joiner's whose subject is over) is an of with nothing left, owed at
+-- its `last`.  The least mark runs first: each candidate is keyed by
+-- where its event sits as its parent sees it.
+module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
+  open Shape C L public
+
+  -- What a node itself owes, each keyed.
+  own : ∀ {Γ A} → St Γ A → List (Mark × Key)
+  own (coldS b l) with due l
+  ... | just k  = [ (leafM , k) ]
+  ... | nothing = []
+  own (ofS i p [])               = [ (ofM , at (p ⊕ [ last ])) ]
+  own (ofS i p (_ ∷ _))          = [ (ofM , at (p ⊕ [ ix i ])) ]
+  own (cutS l (attAt p) s)       = [ (attM , after p) ]
+  own (takeS i q (cpAt p) s)     = [ (cpM , at (p ⊕ [ last ])) ]
+  own (takeS i q (cutAt p) s)    = [ (cutM , after p) ]
+  own (connS k o b)              = body (CS.bodyAt k) ++ src (CS.attSrc k) ++ owed (CS.owedAt k)
+    where
+      body src owed : Maybe Pos → List (Mark × Key)
+      body (just p) = [ (bodyM , at (p ⊕ [ ix 1 ])) ]
+      body nothing  = []
+      src (just p)  = [ (srcAttM , after p) ]
+      src nothing   = []
+      owed (just p) = [ (owedM , after p) ]
+      owed nothing  = []
+  own (joinS j g x ((q , _) ∷ _)) = [ (joinM , at q) ]
+  own _                           = []
+
+  -- A mark, with where its event sits as the node above sees it.
+  Cand : Set → Set → Set₁
+  Cand R A = Found R × Key × Out A
+
+  -- The earlier; the first on a tie.
+  first : ∀ {R A} → Maybe (Cand R A) → Maybe (Cand R A) → Maybe (Cand R A)
+  first nothing             y                     = y
+  first (just x)            nothing               = just x
+  first (just (f , h , o))  (just (g , h′ , o′))  = if h′ <ᴷ h then just (g , h′ , o′) else just (f , h , o)
+
+  retag : ∀ {R A B} → (Key → Out A → Key × Out B) → Maybe (Cand R A) → Maybe (Cand R B)
+  retag t nothing            = nothing
+  retag t (just (f , h , o)) = just (f , t h o)
+
+  -- What a node's own mark shows.
+  outOf : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Out A
+  outOf c (ofS i p xs) ofM with closed c | xs
+  ... | true  | _     = still
+  ... | false | []    = shows cp
+  ... | false | x ∷ _ = shows (nx x)
+  outOf c (takeS i q (cpAt p) s) cpM = if not (closed c) then shows cp else still
+  outOf c (joinS j g x ((q , e) ∷ ib)) joinM = if g ∧ not (closed c) then shows e else still
+  outOf c (coldS b l) leafM with peek l
+  ... | just nothing  = if b ∧ not (closed c) then shows cp else still
+  ... | just (just a) = if b ∧ not (closed c) then shows (nx a) else still
+  ... | nothing       = still
+  outOf c s m = still
+
+  ownBest : ∀ {R Γ A} → Ctx R Γ A → St Γ A → List (Mark × Key) → Maybe (Cand R A)
+  ownBest c s []             = nothing
+  ownBest c s ((m , k) ∷ ms) = first (just (found (_ , _ , c , s) m k , k , outOf c s m)) (ownBest c s ms)
+
+  -- Each node's rise, as its parent reads it.
+  mapT : ∀ {A B} → (A → B) → Key → Out A → Key × Out B
+  mapT f h still     = h , still
+  mapT f h (shows e) = h , shows (mapEv f e)
+
+  scanT : ∀ {A B} → (B → A → B) → B → Key → Out A → Key × Out B
+  scanT f z h (shows (nx a)) = h , shows (nx (f z a))
+  scanT f z h (shows cp)     = h , shows cp
+  scanT f z h still          = h , still
+
+  cutT : ∀ {A} → Bool → Key → Out A → Key × Out A
+  cutT l h o = h , (if l then o else still)
+
+  -- A failing value: inclusive, shown; else dropped, the end owed.
+  takeT : ∀ {A} → Bool → (A → Bool) → Owe → Key → Out A → Key × Out A
+  takeT i q free h (shows (nx a)) = h , (if q a ∨ i then shows (nx a) else still)
+  takeT i q free h o              = h , o
+  takeT i q w    h o              = h , still
+
+  -- The outer's value shows nothing; its end ends the flatMap only with
+  -- nothing running or waiting.
+  outerT : ∀ {A B : Set} → ℕ → List A → Key → Out A → Key × Out B
+  outerT n q h (shows cp) = h , (if (n ≡ᵇ 0) ∧ null q then shows cp else still)
+  outerT n q h (shows (nx a)) = h , still
+  outerT n q h still          = h , still
+
+  -- A lane's end: nothing when a value waits, else the flatMap's end once
+  -- nothing else runs.
+  laneT : ∀ {A B : Set} → Bool → ℕ → List A → Key → Out B → Key × Out B
+  laneT d n []      h (shows cp) = h , (if d ∧ (pred n ≡ᵇ 0) then shows cp else still)
+  laneT d n (_ ∷ _) h (shows cp) = h , still
+  laneT d n q       h o          = h , o
+
+  -- The outer only strictly before the earliest lane, each by its own
+  -- head; the winner's event then read as the flatMap's.
+  raceT : ∀ {R A B} → Bool → ℕ → List A → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
+  raceT d n q nothing            nothing              = nothing
+  raceT d n q nothing            (just (g , k , o′))  = just (g , laneT d n q k o′)
+  raceT d n q (just (f , h , o)) nothing              = just (f , outerT n q h o)
+  raceT d n q (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , outerT n q h o) else just (g , laneT d n q k o′)
+
+  -- The source only strictly before the body, showing nothing; every key
+  -- raced as its own mark has it, so the least found is the least owned.
+  sourceT : ∀ {R A B} → Maybe (Cand R A) → Maybe (Cand R B) → Maybe (Cand R B)
+  sourceT nothing            b                    = b
+  sourceT (just (f , h , o)) nothing              = just (f , h , still)
+  sourceT (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , h , still) else just (g , k , o′)
+
+  -- The mark the stepper races first under the hole, a node's own before
+  -- its children on a tie.
+  mutual
+    seek : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
+    seek c s = first (ownBest c s (own s)) (kids c s)
+
+    kids : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Cand R A)
+    kids c (mapS f s)              = retag (mapT f) (seek (inMap f c) s)
+    kids c (scanS f z s)           = retag (scanT f z) (seek (inScan f z c) s)
+    kids c (cutS l a s)            = retag (cutT l) (seek (inCut l a c) s)
+    kids c (lnS b s)               = seek (inLn b c) s
+    kids c (takeS i q w s)         = retag (takeT i q w) (seek (inTake i q w c) s)
+    kids c (flatS op f ω d n q o ls) = raceT d n q (seek (inOuter op f ω d n q ls c) o) (lanes c op f ω d n q o [] ls)
+    kids c (connS k o b)           = sourceT (seek (inSrc k b c) o) (seek (inBody k o c) b)
+    kids c _                       = nothing
+
+    lanes : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Maybe (Cand R B)
+    lanes c op f ω d n q o pre []         = nothing
+    lanes c op f ω d n q o pre (s ∷ post) =
+      first (retag (cutT (alive s)) (seek (inLanes op f ω d n q o pre post c) s)) (lanes c op f ω d n q o (s ∷ pre) post)
+
+  search : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Maybe (Found R)
+  search c s = mapᴹ proj₁ (seek c s)
+
+  -- By the mode first, so a fact about a step splits on the mode alone.
+  stepAt : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mode A → Pos → Stepped R
+  stepAt c s (rising e)   p = rise c s e p
+  stepAt c (pend o q) subscribing _ = begin c o q
+  stepAt c s subscribing p = moved ⟨ c , s , subscribing , p ⟩ [] []
+  -- the least mark run
+  stepAt c s absorbed p with search top (plug c s)
+  ... | just (found (_ , _ , c′ , s′) m k) = run c′ s′ m p
+  ... | nothing                            = quiet
+
+  step : ∀ {R} → Conf R → Stepped R
+  step ⟨ c , s , m , p ⟩ = stepAt c s m p
+
+  -- When the next mark is due, if any is.
+  next : ∀ {R} → Conf R → Maybe Key
+  next ⟨ c , s , m , p ⟩ with search top (plug c s)
+  ... | just f  = just (Found.key f)
+  ... | nothing = nothing
+
 
 ------------------------------------------------------------------------
 -- THE DRIVER: the world a run of root type `R` happens in.
