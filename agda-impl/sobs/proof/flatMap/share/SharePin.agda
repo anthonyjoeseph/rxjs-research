@@ -5,24 +5,22 @@
 -- of the lanes' flatMap's, the lanes seeing it there (`SrcSeen`).
 module sobs.proof.flatMap.share.SharePin where
 
-open import Data.Bool using (true; false)
-open import Data.Empty using (⊥)
+open import Data.Bool using (false)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Nat using (ℕ; zero; suc)
+open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos; _<ˡ_; ix; sub; last; shut; _⊕_)
+open import denotation.Position using (Pos; ix; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; _≺_; _≼_)
-open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-ext; ≺-irrefl; ≺-absurd)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-≼; ⊕-assoc; ⊕-identityʳ)
+open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
 import quickcheck.Tabled as Tb
-open import library.Horizon using (sub-between)
 open import library.Listing using (UncutEnv)
 open import sobs.proof.flatMap.SrcSeen using (SrcSeen)
 open import library.OkAt using (OkAt)
@@ -33,25 +31,9 @@ open import library.TableFair using (LinkedOn; Fair; fair-ord)
 open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import library.TableKit using (TR)
 open import sobs.proof.flatMap.TableLayers using (module Layers)
-open import library.TablePos using (Ahead; Tab; asPut; _⊕ˡ_; ⊕-ˡ)
+open import library.TablePos using (Ahead; Tab; asPut; _⊕ˡ_)
 open import sobs.proof.common.ElabTab using (Ren; TabE; FlatE)
-open import library.TableRows using (part-≺)
-
--- NOTHING LIES BETWEEN A POSITION AND ITS FIRST CHILD.
-first-kid : ∀ {z x} → z ≺ (x ⊕ [ ix 0 ]) → z ≼ x
-first-kid {z} {x} lt h = go (sub-between {x} {x ⊕ [ ix 0 ]} {z} ([ ix 0 ] , refl) (≺→≼ {x} {z} h) (≺→≼ {z} {x ⊕ [ ix 0 ]} lt))
-  where
-    past : ∀ {a} w → ix 0 <ˡ a ≡ true → z ≡ x ⊕ (a ∷ w) → ⊥
-    past {a} w a< eq = ≺-absurd {z} {x ⊕ [ ix 0 ]} lt
-      (subst ((x ⊕ [ ix 0 ]) ≺_) (trans (sym (⊕-ˡ x (a ∷ w))) (sym eq)) (part-≺ x {ix 0} {a} [] w a<))
-
-    go : x ⊑ z → ⊥
-    go ([] , eq)               = ≺-irrefl {x} (subst (x ≺_) (trans eq (⊕-identityʳ x)) h)
-    go (ix zero ∷ w , eq)      = ⊑-≼ {x ⊕ [ ix 0 ]} {z} (w , trans eq (sym (⊕-assoc x [ ix 0 ] w))) lt
-    go (ix (suc m) ∷ w , eq)   = past w refl eq
-    go (sub q ∷ w , eq)        = past w refl eq
-    go (last ∷ w , eq)         = past w refl eq
-    go (shut _ _ ∷ w , eq)     = past w refl eq
+open import library.BelowMark using (to-mark)
 
 module SharePin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -100,7 +82,7 @@ module SharePin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
 
     src-before : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e k r l′} → Pc N y e → Unpinned e → ¬ Rel.Late R N y → Ps N k (pin r) → Rel.Put RO N k l′ → k ≺ y
                → (l′ ⊕ [ ix 0 ]) ≼ Rel.φ R N y
-    src-before N {y} {l′ = l′} x un nl xs pu lt = first-kid {l′ ⊕ [ ix 0 ]} {Rel.φ R N y} (proj₁ (ahead N x un nl xs pu lt))
+    src-before N {y} {l′ = l′} x un nl xs pu lt = to-mark {l′ ⊕ [ ix 0 ]} {Rel.φ R N y} (proj₁ (ahead N x un nl xs pu lt))
 
     src-apart : ∀ N ⦃ _ : OkAt Sp N ⦄ {y e k r l′} → Pc N y e → Unpinned e → ¬ Rel.Late R N y → Ps N k (pin r) → Rel.Put RO N k l′ → k ≺ y
               → ¬ (l′ ⊕ [ ix 0 ]) ⊑ Rel.φ R N y

@@ -10,11 +10,9 @@ open import Data.Bool using (false)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; _∷ʳ_; concat)
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (++-identityʳ; ++-assoc)
-open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup)
-open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.All using (All; []; _∷_)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≟_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
@@ -22,10 +20,7 @@ open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong)
 open import Relation.Nullary using (yes; no)
 
-open import denotation.Position using (Pos)
 open import denotation.Events using (Timeline; ending)
-open import denotation.EmissionSet using (_≺_)
-open import denotation.Laws.Modulus using (≺-irrefl; ≺-absurd)
 open import sobs.implementation.InstEmit using (value; begin)
 open import library.Readings using (closed; closed-snoc)
 open import sobs.implementation.Operators using (module Operators)
@@ -166,24 +161,3 @@ mutual
     every-shut : ∀ {A : Set} (vs : List A) n W → concat (L.map proj₂ (batch n vs ++ shed [] W)) ++ held [] W ≡ vs ++ L.map proj₂ (taken W)
     every-shut []       n W = every [] W
     every-shut (v ∷ vs) n W = trans (++-assoc (v ∷ vs) (concat (L.map proj₂ (shed [] W))) (held [] W)) (cong ((v ∷ vs) ++_) (every [] W))
-
-------------------------------------------------------------------------
--- Lists in order
-
-private
-  behind : ∀ {T : Set} {x : Pos × T} {us vs} → All (λ v → proj₁ x ≺ proj₁ v) us → ∀ {t} → t ∈ x ∷ vs → t ∈ us → t ∈ vs
-  behind a (there i) _ = i
-  behind {x = x} a (here refl) i = ⊥-elim (≺-irrefl {proj₁ x} (lookup a i))
-
--- Two lists in order holding the same are one.
-ascending : ∀ {T : Set} {xs ys : List (Pos × T)} → AllPairs (λ x y → proj₁ x ≺ proj₁ y) xs → AllPairs (λ x y → proj₁ x ≺ proj₁ y) ys
-          → (∀ {t} → t ∈ xs → t ∈ ys) → (∀ {t} → t ∈ ys → t ∈ xs) → xs ≡ ys
-ascending []         []         _ _ = refl
-ascending []         (_ ∷ _)    _ g with g (here refl)
-... | ()
-ascending (_ ∷ _)    []         f _ with f (here refl)
-... | ()
-ascending {xs = x ∷ xs} {y ∷ ys} (ax ∷ sx) (ay ∷ sy) f g with f (here refl) | g (here refl)
-... | there m   | there m′  = ⊥-elim (≺-absurd {proj₁ x} {proj₁ y} (lookup ax m′) (lookup ay m))
-... | here refl | _         = cong (x ∷_) (ascending sx sy (λ i → behind ax (f (there i)) i) (λ i → behind ay (g (there i)) i))
-... | there _   | here refl = cong (x ∷_) (ascending sx sy (λ i → behind ax (f (there i)) i) (λ i → behind ay (g (there i)) i))

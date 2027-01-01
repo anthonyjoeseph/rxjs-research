@@ -33,3 +33,9 @@ sw-inst-in {m} {v} {l} ml mv vl with ≼-split {m} {v} mv | instantOf v ≟ⁱ i
 -- A row past a connect and before a row inside it: of the row's instant.
 left-inst : ∀ {r v k} → T (inside r k) → r ≼ v → v ≺ k → instantOf v ≡ instantOf k
 left-inst {r} {v} {k} ins rv vk = trans (sw-inst-in {r} {v} {k} (sym (inside-inst r k ins)) rv vk) (sym (inside-inst r k ins))
+
+-- The same, the row between allowed to be the later one.
+btw≼ : ∀ a x b → a ≺ x → x ≼ b → instantOf a ≡ instantOf b → instantOf x ≡ instantOf a
+btw≼ a x b ax xb ab with instantOf x ≟ⁱ instantOf a
+... | yes e = e
+... | no ne = ⊥-elim (xb (instant-≺ b x (subst (_≺ⁱ instantOf x) ab (≺-instant a x ax (λ e → ne (sym e))))))

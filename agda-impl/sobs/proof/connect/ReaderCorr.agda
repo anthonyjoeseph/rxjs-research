@@ -11,7 +11,6 @@
 -- (`body-first`), so it lies between the connect and the row.
 module sobs.proof.connect.ReaderCorr where
 
-open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺)
 open import Data.Bool using (true; false; if_then_else_)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (_∷_; [_])
@@ -30,7 +29,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; _�
 open import denotation.Events using (Timeline)
 open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≼-or-≻; ≼-split)
 open import denotation.Laws.Worlds using (module InvAt; world-after⁼)
-open import denotation.Position using (Pos; _≟ᵖ_; _≟ⁱ_; ix; sub; last; _⊕_)
+open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; last; _⊕_)
 open import denotation.Up using (up; up-⊕)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf)
@@ -58,14 +57,9 @@ open import sobs.proof.common.Matched using (M; ends; m-ee; m-ss)
 open import library.TablePos using (Lvl; cut; cut-put; inst-ˡ; ord-ext; ψ)
 open import sobs.proof.common.ElabTab using (Ren)
 open import library.TableRows using (RjRow; unpin)
+open import library.InsideInst using (btw≼)
 
 open TabRows using (endAt; endAt-I; endAt-E; endsOf)
-
--- A row between two of one instant is of it.
-between-inst : ∀ {y q z} → y ≺ q → q ≼ z → instantOf z ≡ instantOf y → instantOf y ≡ instantOf q
-between-inst {y} {q} {z} yq qz zy with instantOf y ≟ⁱ instantOf q
-... | yes e = e
-... | no ne = ⊥-elim (qz (instant-≺ z q (subst (_≺ⁱ instantOf q) (sym zy) (≺-instant y q yq ne))))
 
 module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))
@@ -237,7 +231,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
         ih : instantOf h ≡ instantOf (p ⊕ [ ix 0 ])
         ih = trans eq (trans (inst-⊕ p [ ix 1 ]) (sym (inst-⊕ p [ ix 0 ])))
         mid : (p ⊕ [ ix 0 ]) ≺ q ⊎ (p ⊕ [ ix 0 ]) ≡ q → instantOf q ≡ instantOf h
-        mid (inj₁ lt)   = trans (sym (between-inst {p ⊕ [ ix 0 ]} {q} {h} lt (≺→≼ {q} {h} qh) ih)) (sym ih)
+        mid (inj₁ lt)   = trans (btw≼ (p ⊕ [ ix 0 ]) q h lt (≺→≼ {q} {h} qh) (sym ih)) (sym ih)
         mid (inj₂ refl) = sym ih
     homed {h} xh qh (inj₂ (k₀ , e₀ , x₀ , un , nl , _ , lt , eq)) with ≼-or-≻ k₀ q
     ... | inj₂ q≺ = let (r , nlr , im) = own x₀ un nl q≺ in
@@ -245,7 +239,7 @@ module ReaderCorr {Γ A} n (s : Obs Timeline Γ A)
     ... | inj₁ k₀q = inj₁ (trans (inst-⊕ h [ sub q ]) (sym (mid (≼-split {k₀} {q} k₀q))))
       where
         mid : k₀ ≺ q ⊎ k₀ ≡ q → instantOf q ≡ instantOf h
-        mid (inj₁ lt₀)  = trans (sym (between-inst {k₀} {q} {h} lt₀ (≺→≼ {q} {h} qh) (sym eq))) eq
+        mid (inj₁ lt₀)  = trans (btw≼ k₀ q h lt₀ (≺→≼ {q} {h} qh) eq) eq
         mid (inj₂ refl) = eq
 
     -- A hot row placed by its source is placed for the reader.

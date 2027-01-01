@@ -12,7 +12,7 @@
 -- (`sibling`).
 module sobs.proof.takeWhile.TakeRest where
 
-open import Data.Bool using (Bool; true; false; T; not)
+open import Data.Bool using (Bool; T; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Relation.Unary.All using (All)
@@ -30,7 +30,7 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 open import denotation.Position using (Pos; Label; _⊕_; sub; cascade)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Ev; out; pin; Unpinned; _≺_)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-irrefl; ≺-absurd; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺-absurd; ≼-or-≻; ≼-split; ≼-≺-≺; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-snoc; ⊕-identityʳ)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.Operators using (module Operators)
@@ -51,21 +51,10 @@ open import sobs.proof.common.RelParts using (Parts)
 open import sobs.proof.common.TableEnv using (Rest; module RestAt; PutPast; EnvTo; EnvFrom; World; flat-ap; img-row; shown-un)
 open import sobs.proof.flatMap.TableFlat using (≼-ˡ)
 open import sobs.proof.takeWhile.TableTake using (Taken; TakenBd; take-tab; module TakeTab; module TakeRows)
+open import denotation.Laws.Worlds using (notT)
+open import denotation.Position using (_≟ᵖ_)
 
 open Operators {C = Timeline} ending using (passes)
-
--- Kept and not.
-T-no : ∀ {b} → T (not b) → ¬ T b
-T-no {true} () _
-T-no {false} _ ()
-
--- Two positions, one or apart.
-pos≟ : ∀ (x y : Pos) → Dec (x ≡ y)
-pos≟ x y with ≼-or-≻ x y
-... | inj₂ lt = no λ { refl → ≺-irrefl {x} lt }
-... | inj₁ le with ≼-split {x} {y} le
-...   | inj₁ lt = no λ { refl → ≺-irrefl {x} lt }
-...   | inj₂ eq = yes eq
 
 -- A failing value's labels name no lane.
 lab-ns : ∀ {l} → Lab l → NoSub [ l ]
@@ -214,7 +203,7 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
   apart′ N {k} {k′} x x′ un un′ nl nl′ ne = go (base N x un nl) (base N x′ un′ nl′)
     where
       go : (Σ Pos λ b → Σ (List Label) (Base N k _ b)) → (Σ Pos λ b → Σ (List Label) (Base N k′ _ b)) → ¬ φ′ N k ⊑ φ′ N k′
-      go (b , zs , B) (b′ , zs′ , B′) = by (pos≟ b b′)
+      go (b , zs , B) (b′ , zs′ , B′) = by (b ≟ᵖ b′)
         where
           V  = lv N B
           V′ = lv N B′
@@ -226,8 +215,8 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
             where
               same : ∀ {zs zs′} → Base N k _ b zs → Base N k′ _ b zs′ → ¬ φ′ N k ⊑ φ′ N k′
               same (kept _ _ _ _ _ _) (kept _ _ _ _ _ _) = ⊥-elim (ne refl)
-              same (kept _ _ _ _ nf _) (made xo nk _ _ _ _) = ⊥-elim (T-no nk (nf xo))
-              same (made xo nk _ _ _ _) (kept _ _ _ _ nf _) = ⊥-elim (T-no nk (nf xo))
+              same (kept _ _ _ _ nf _) (made xo nk _ _ _ _) = ⊥-elim (notT _ nk (nf xo))
+              same (made xo nk _ _ _ _) (kept _ _ _ _ nf _) = ⊥-elim (notT _ nk (nf xo))
               same (made _ _ _ a refl eq) (made _ _ _ a′ refl eq′) = subst₂ (λ u v → ¬ u ⊑ v) (sym eq) (sym eq′) (two-off (R.φ N b) (row-≡ a a′ ne))
 
   -- A PLACEMENT AGAINST A LATER ROW'S IMAGE: on it, or not over it.
@@ -250,12 +239,12 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
       -- a placement's row is no failing value
       nb : ∀ {e₀} → TR (P N) k e₀ → ¬ k ≡ b
       nb xk refl with K₀.O.from N (from {N} x)
-      ... | K₀.O.self x₀ ok = T-no nk (ok (one {N} x₀ xb))
+      ... | K₀.O.self x₀ ok = notT _ nk (ok (one {N} x₀ xb))
       ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat {N} xo xk
 
       -- not over the value's image: so on the row's, or not over it
       off : ¬ l ⊑ R.φ N b → ¬ l ⊑ (R.φ N b ⊕ [ l₀ ]) ⊎ l ≡ R.φ N b ⊕ [ l₀ ]
-      off na with pos≟ l (R.φ N b ⊕ [ l₀ ])
+      off na with l ≟ᵖ (R.φ N b ⊕ [ l₀ ])
       ... | yes eq = inj₂ eq
       ... | no ne  = inj₁ λ h → split (⊑-snoc (R.φ N b) h) ne
         where
@@ -271,7 +260,7 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
       on xk pu₀ with before-base {N} xk xb (nb xk) lt
       on xk (K₀.stays y _ pl yl _ ok) | kb with RA.put-apart N y pl xb tt (nl-out N xb) kb
       ... | inj₁ na   = off na
-      ... | inj₂ refl = let (_ , yb , nk*) = fails in ⊥-elim (T-no nk* (ok (R.func* {N} yl yb)))
+      ... | inj₂ refl = let (_ , yb , nk*) = fails in ⊥-elim (notT _ nk* (ok (R.func* {N} yl yb)))
       on xk (K₀.outlives y _ (f , a₁ , xf , nkf , fk) pl yl _) | kb = ⊥-elim (nFb (f , a₁ , xf , nkf , ≺-trans {f} {k} {b} fk kb))
       on xk (K₀.moves {y = y₀} y _ pl _ _ _ refl) | kb with RA.put-apart N y pl xb tt (nl-out N xb) kb
       ... | inj₁ na   = off (λ h → na (⊑ˡ-up [ lab i ] h))
@@ -339,19 +328,19 @@ module TakeRests {Γ A} (i : Bool) (q : A → Bool) {Ψ : Maps Γ} {ρ : ℕ →
     where
       rows : ∀ {k b₁ e₁ zs w w*} → Base N k e₁ b₁ zs → ¬ k ≡ y → (∀ us us* → Fair Ψ ρ N w w* asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ y
       rows (kept _ _ _ _ _ _) ne     = inj₂ ne
-      rows (made xo nk _ _ _ _) ne   = inj₂ λ { refl → T-no nk (nf xo) }
+      rows (made xo nk _ _ _ _) ne   = inj₂ λ { refl → notT _ nk (nf xo) }
   ... | b , _ , made {l = l₁} xb nk _ lb refl eq* = subst (λ v → Parts Ψ ρ R′ N (y ⊕ˡ (l ∷ ls)) (v ⊕ˡ (l* ∷ ls*)) (λ k → ¬ k ≡ y)) (sym eq*)
       (parts N rows (λ {k} x₁ pu _ → λ { refl → puts x₁ (proj₂ (put-row pu)) }) (RA.fair-below N xb tt (nl-out N xb) l₁ (l ∷ ls) l₁ (l* ∷ ls*)))
     where
       puts : ∀ {e₁ e₂} → TR (Tt.P′ N) b e₁ → TR (P N) b e₂ → ⊥
       puts x₁ y₁ with K₀.O.from N (from {N} x₁)
-      ... | K₀.O.self x₀ ok = T-no nk (ok (one {N} x₀ xb))
+      ... | K₀.O.self x₀ ok = notT _ nk (ok (one {N} x₀ xb))
       ... | K₀.O.new xo _ _ (_ , refl , _) = R.flat {N} xo y₁
 
       rows : ∀ {k b₁ e₁ zs} → Base N k e₁ b₁ zs → ¬ k ≡ y
            → (∀ us us* → Fair Ψ ρ N (y ⊕ˡ (l ∷ ls)) ((R.φ N b ⊕ [ l₁ ]) ⊕ˡ (l* ∷ ls*)) asRow (k ⊕ˡ us) (φ′ N k ⊕ˡ us*)) ⊎ ¬ b₁ ≡ b
-      rows (kept _ _ _ _ nf _) ne = inj₂ λ { refl → T-no nk (nf xb) }
-      rows {k} {b₁} (made {l = l₂} xo _ _ lb₂ refl eq₂) ne with pos≟ b₁ b
+      rows (kept _ _ _ _ nf _) ne = inj₂ λ { refl → notT _ nk (nf xb) }
+      rows {k} {b₁} (made {l = l₂} xo _ _ lb₂ refl eq₂) ne with b₁ ≟ᵖ b
       ... | no nb    = inj₂ nb
       ... | yes refl = inj₁ λ us us* → subst (λ v → Fair Ψ ρ N _ _ asRow (k ⊕ˡ us) (v ⊕ˡ us*)) (sym eq₂)
                          (fair-ext {u = b ⊕ [ l₂ ]} {R.φ N b ⊕ [ l₂ ]} us us*

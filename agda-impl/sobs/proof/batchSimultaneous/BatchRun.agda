@@ -30,7 +30,7 @@ open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; skip; end; pin; _≺_; _≼_)
 open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≼-refl; ≼-split; ≺-absurd; ≼-≺-≺)
-open import sobs.proof.batchSimultaneous.BatchList using (shed; taken; rank; rank-++; Good; Is; grouped-run; all-out; but-last; every; none; ascending)
+open import sobs.proof.batchSimultaneous.BatchList using (shed; taken; rank; rank-++; Good; Is; grouped-run; all-out; but-last; every; none)
 open import library.BatchRows using (ends-row)
 open import sobs.proof.batchSimultaneous.Heard using (Closing; c-over; c-done; module Hears; Hears)
 open import sobs.implementation.InstEmit using (value; begin; valuesOf; IE)
@@ -42,6 +42,7 @@ open import library.Readings using (closed)
 open import library.Stamps using (Met; ranked; Rank; values; values-++; carried; Closes; Settles; Settled; Over; Left; Ends; lastValue)
 open import sobs.proof.Relations using (stampedᴮ; grouped)
 open import sobs.implementation.Operators using (module Operators)
+open import library.SameList using (same-list)
 import sobs.proof.Spec as Grouping
 
 open Grouping _≟_ using (batchSimultaneousᴰ)
@@ -250,7 +251,7 @@ module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hear
         → (∀ {q a} → X q (out (value a)) → Σ _ (λ n → (rq q , out (n , emit (value a))) ∈ rr) → Σ Pos λ k → Σ _ λ e → (k , e) ∈ rx × q ≼ k)
         → stampedᴮ rx ≡ taken (values rr)
   alike {rx} {rr} mx mr far far′ =
-    trans (map-∘ {g = proj₂} {f = shift} (carried valuesOf rx)) (trans (cong (L.map proj₂) (ascending (shift-order mx) (heard-order mr) there′ back′)) (heard-taken rr))
+    trans (map-∘ {g = proj₂} {f = shift} (carried valuesOf rx)) (trans (cong (L.map proj₂) (same-list (shift-order mx) (heard-order mr) there′ back′)) (heard-taken rr))
     where
       there′ : ∀ {t} → t ∈ L.map shift (carried valuesOf rx) → t ∈ heard rr
       there′ i with ∈-map⁻ shift i
