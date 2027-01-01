@@ -229,7 +229,7 @@ data Leaf (A : Set) : Set₁ where
   over : Leaf A
 
 -- A cold is never due: what it makes is pushed.  An instant's end is due
--- where the pure runtime has it.
+-- where the pure driver's tape has it.
 due : ∀ {A} → Leaf A → Maybe Key
 due (made _)   = nothing
 due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))

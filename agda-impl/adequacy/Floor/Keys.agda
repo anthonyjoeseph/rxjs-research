@@ -18,7 +18,6 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sub
 open import denotation.Position using (Pos; _∙_; ix; last; _⊕_; _<ᵖ_) renaming (sub to subᴾ)
 open import denotation.Events using (<ᵖ-below; <ᵖ-part; <ᵖ-asym; <ᵖ-split; <ᵖ-next)
 open import operation.driver.Pure using (PureObs; module Machine; Tape; play; ending; rest; due; opening) renaming (over to overT)
-open import adequacy.KeyOrder using (module Driver)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;

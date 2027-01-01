@@ -9,7 +9,7 @@
 --
 -- `Driver`: the world.  What a cold leaf is, what the run keeps of a
 -- started one, and every effect the run has, in the driver's own monad:
--- the pure one (`operation.driver.Pure`) plays timelines and keeps the
+-- the pure one (`operation.driver.Pure`) pushes timelines and keeps the
 -- run as a value; the live one (`operation.driver.IO`) runs user-written
 -- colds for real.
 --
