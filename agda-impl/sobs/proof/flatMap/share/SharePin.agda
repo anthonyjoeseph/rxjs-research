@@ -22,7 +22,7 @@ open import denotation.Laws.Modulus using (≺-trans; ≺-ext; ≺-irrefl)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans)
 import quickcheck.Tabled as Tb
 open import library.Listing using (UncutEnv)
-open import sobs.proof.flatMap.SrcSeen using (SrcSeen)
+open import sobs.proof.common.SrcSeen using (SrcSeen)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableDen using (Admits; Aligned)

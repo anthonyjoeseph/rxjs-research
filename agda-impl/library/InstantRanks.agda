@@ -1,6 +1,18 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- INSTANTS TO RANKS: a run's rows are read by position, and a rank is how
+-- many instants came before a row's own.
+--
+-- A RANK IS READ OFF THE ROWS BEFORE IT, LISTED EXACTLY (`Listed`).  A
+-- cover (`Few`) may hold positions with no row, and a rank counts only
+-- instants some row lies in.  Listed, the instants are inserted in order,
+-- the frame first, the row's own dropped.  Every visible row of a reading
+-- has a cover, since a reading truncates at the first infinity, so a
+-- reading whose covers are listed has its ranks, both ways (`ranks`).
+--
+-- ONE INSTANT, ONE RANK, by the order alone: rows of one instant have
+-- the instants before them in common, and a row of a later instant has
+-- every one an earlier row has, and that row's own.
 module library.InstantRanks where
 
 import Data.List.Relation.Binary.Pointwise as Pointwise

@@ -11,11 +11,11 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_]; concat)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻; ∈-map⁺; ∈-map⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-map⁺; ∈-map⁻)
 open import Data.List.Properties using (++-identityʳ; ++-conicalˡ; map-∘; map-++)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; [])
 import Data.List.Relation.Unary.All as All
-open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _≟_)
@@ -35,63 +35,19 @@ open import library.BatchRows using (ends-row)
 open import sobs.proof.batchSimultaneous.Heard using (Closing; c-over; c-done; module Hears; Hears)
 open import sobs.implementation.InstEmit using (value; begin; valuesOf; IE)
 open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
-open import library.Layers using (run-after; run-row; run-has; run-past-end; before-last; snoc-view; snoc≢[])
+open import library.Layers using (run-after; run-row; run-past-end; snoc-view; snoc≢[])
 open import library.Prefixes using (prefix-≡; closed-prefix)
-open import library.InstantRanks using (unrankᴱ; unrank; ranked→; instant-rank; rank-instant; Ranks)
+open import library.InstantRanks using (instant-rank; rank-instant)
 open import library.Readings using (closed)
 open import library.Stamps using (Met; ranked; Rank; values; values-++; carried; Closes; Settles; Settled; Over; Left; Ends; lastValue)
 open import sobs.proof.Relations using (stampedᴮ; grouped)
 open import sobs.implementation.Operators using (module Operators)
 open import library.SameList using (same-list)
 import sobs.proof.Spec as Grouping
+open import library.RankRuns using (upto-last; upto-end; In-order; Runs; module Runs)
 
 open Grouping _≟_ using (batchSimultaneousᴰ)
 open Operators {C = Timeline} ending using (Read; emit; over; done)
-
-------------------------------------------------------------------------
--- Ranked rows
-
--- Rows alike but for their ranks, of one rank, are one.
-unrank-inj : ∀ {A : Set} (e e′ : Ev (ℕ × A)) → unrankᴱ e ≡ unrankᴱ e′ → (∀ {n a m b} → e ≡ out (n , a) → e′ ≡ out (m , b) → n ≡ m) → e ≡ e′
-unrank-inj (out (n , a)) (out (m , .a)) refl f = cong (λ k → out (k , a)) (f refl refl)
-unrank-inj (out _)       skip           ()   _
-unrank-inj (out _)       end            ()   _
-unrank-inj (out _)       (pin _)        ()   _
-unrank-inj skip          (out _)        ()   _
-unrank-inj skip          skip           _    _ = refl
-unrank-inj skip          end            ()   _
-unrank-inj skip          (pin _)        ()   _
-unrank-inj end           (out _)        ()   _
-unrank-inj end           skip           ()   _
-unrank-inj end           end            _    _ = refl
-unrank-inj end           (pin _)        ()   _
-unrank-inj (pin _)       (out _)        ()   _
-unrank-inj (pin _)       skip           ()   _
-unrank-inj (pin _)       end            ()   _
-unrank-inj (pin p)       (pin .p)       refl _ = refl
-
-ranked-func : ∀ {A : Set} {t : EmissionSet A} → (∀ {y e e′} → t y e → t y e′ → e ≡ e′) → ∀ {y e e′} → ranked t y e → ranked t y e′ → e ≡ e′
-ranked-func {t = t} fu {y} {e} {e′} x x′ = unrank-inj e e′ (fu (ranked→ {t = t} {y} {e} x) (ranked→ {t = t} {y} {e′} x′)) λ { refl refl → instant-rank (proj₂ x) (proj₂ x′) refl }
-
-unrank-snoc : ∀ {A : Set} (xs : List (Pos × Ev (ℕ × A))) ys {k e} → unrank xs ≡ ys ++ [ (k , e) ] → Σ _ λ zs → Σ _ λ e′ → xs ≡ zs ++ [ (k , e′) ] × unrankᴱ e′ ≡ e
-unrank-snoc []             []       ()
-unrank-snoc []             (_ ∷ _)  ()
-unrank-snoc ((q , e) ∷ []) []       refl = [] , e , refl , refl
-unrank-snoc (_ ∷ _ ∷ _)    []       ()
-unrank-snoc (x ∷ xs)       (y ∷ ys) eq with unrank-snoc xs ys (cong (L.drop 1) eq)
-... | zs , e′ , refl , e = x ∷ zs , e′ , refl , e
-
--- The last row met is past the others.
-upto-last : ∀ {A} {t : EmissionSet A} {c} xs {k e y e′} → Run t c (xs ++ [ (k , e) ]) → (y , e′) ∈ xs ++ [ (k , e) ] → y ≼ k
-upto-last xs {k} {y = y} run i with ∈-++⁻ xs i
-... | inj₁ m           = ≺→≼ {y} {k} (before-last xs run m)
-... | inj₂ (here refl) = ≼-refl {k}
-
--- The last item of a list in order is past the others.
-upto-end : ∀ {T : Set} hs {l t : Pos × T} → AllPairs (λ x y → proj₁ x ≺ proj₁ y) (hs ++ [ l ]) → t ∈ hs ++ [ l ] → proj₁ t ≼ proj₁ l
-upto-end []       {l} _       (here refl) = ≼-refl {proj₁ l}
-upto-end (h ∷ hs) {l} (a ∷ _) (here refl) = ≺→≼ {proj₁ h} {proj₁ l} (All.lookup a (∈-++⁺ʳ hs (here refl)))
-upto-end (_ ∷ hs)     (_ ∷ s) (there i)   = upto-end hs s i
 
 ------------------------------------------------------------------------
 -- The values of a run read, placed
@@ -166,12 +122,6 @@ carried-snoc rs = go rs
     go ((q , end) ∷ rs)               = go rs
     go ((q , pin _) ∷ rs)             = go rs
 
-------------------------------------------------------------------------
--- The runs in order
-
-In-order : ∀ {T : Set} → List (Pos × T) → Set
-In-order = AllPairs (λ x y → proj₁ x ≺ proj₁ y)
-
 heard-order : ∀ {A : Set} {t : EmissionSet (ℕ × Read A)} {c rr} → Run t c rr → In-order (heard rr)
 heard-order [] = []
 heard-order (_∷_ {q = k} {e = out (n , emit (value a))} {rs = rr} _ run) = All.tabulate (λ i → run-after run (heard⁻ rr i)) ∷ heard-order run
@@ -189,28 +139,6 @@ carried-order (_∷_ {e = out (n , begin)} _ run) = carried-order run
 carried-order (_∷_ {e = skip} _ run)            = carried-order run
 carried-order (_∷_ {e = end} _ run)             = carried-order run
 carried-order (_∷_ {e = pin _} _ run)           = carried-order run
-
-------------------------------------------------------------------------
--- What is asked of either run
-
-record Runs {A : Set} (t : EmissionSet A) : Set where
-  field
-    func    : ∀ {y e e′} → t y e → t y e′ → e ≡ e′
-    vis-end : ∀ {q e c} → t q e → Visible e → t c end → q ≼ c
-    rank-at : ∀ {q e} → t q e → Visible e → Σ ℕ (Rank t q)
-    reaches : ∀ {k e} → t k e → Visible e → Σ _ λ rs → Met t (rs ++ [ (k , e) ])
-    ranks   : Ranks t
-
-  -- A run up to a row, ranked.
-  reached : ∀ {k e} → t k e → Visible e → Σ _ λ rs → Σ _ λ e′ → Met (ranked t) (rs ++ [ (k , e′) ]) × unrankᴱ e′ ≡ e
-  reached x v with reaches x v
-  ... | rs , m with proj₁ ranks m
-  ...   | rs′ , m′ , eq with unrank-snoc rs′ rs eq
-  ...     | zs , e′ , refl , e = zs , e′ , m′ , e
-
-  -- A row at or before one met is met.
-  has : ∀ {rs v e k ek} → Met (ranked t) rs → ranked t v e → Visible e → v ≼ k → (k , ek) ∈ rs → (v , e) ∈ rs
-  has m x v le i = run-has (ranked-func func) m x v tt le i
 
 module _ {A : Set} {X : EmissionSet (IE A)} {R : EmissionSet (Read A)} (h : Hears X R) (RX : Runs X) (RR : Runs R) where
   open Hears h

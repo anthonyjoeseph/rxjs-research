@@ -43,7 +43,7 @@ open import library.Stamps using (Met; ranked; Rank; values; stampedᴰ; carried
 open import sobs.implementation.Operators using (core)
 open import sobs.proof.Relations using (vals; stampedᴮ; Erases; elaborated)
 open import library.InstantRanks using (unrank; ranks-e; instant-rank)
-open import sobs.proof.assembly.Ranks using (ranks-x)
+open import sobs.proof.assembly.Reaching using (ranks-x)
 open import library.EnterFew using (enter-few)
 open import library.CutLimit using (listed)
 open import denotation.Laws using (inv-⟦⟧)
@@ -52,7 +52,8 @@ open import library.Layers using (at-func; run-tail; ends-last; snoc-view)
 open import library.Project using (run-prefix)
 open import library.Attribution using (Live; Single; V; vrow)
 open import library.MetAtEnd using (module Reaching; visible-unpinned)
-open import sobs.proof.assembly.Approximants using (VE; VX; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
+open import library.TowardRows using (VE)
+open import sobs.proof.assembly.Approximants using (VX; single-values; erase-x; erase-e; erase-rank; erase-over; erase-left; erase-end)
 open import library.Enumerate using (picks; picks-++; Enum; []; _∷_; enum-snoc; module Enumerate; SEnum; carried-enum;
   carried-length; pairs; outs-picks)
 

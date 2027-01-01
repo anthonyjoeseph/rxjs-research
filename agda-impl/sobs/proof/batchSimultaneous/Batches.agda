@@ -10,14 +10,12 @@ open import Data.List using (List; []; _∷_; _++_; [_]; concat)
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ; ∈-++⁻)
-open import Data.List.Properties using (∷-injective; ∷-injectiveʳ)
 open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Bool using (false)
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Product.Properties using (,-injective)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -34,20 +32,20 @@ open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import sobs.proof.batchSimultaneous.Answered using (elab-at)
-open import sobs.proof.assembly.Approximants using (module Toward)
+open import library.TowardRows using (module Toward)
 open import sobs.proof.batchSimultaneous.BatchList using (shed)
 open import library.BatchRows using (scan-src; scan-has; scan-few; module EachRows)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
 open import library.Begun using (Ans; At; found; excused; answer; sooner; module Found)
-open import sobs.proof.batchSimultaneous.BatchRun using (Runs; unrank-inj; released; releases; ended; ends)
+open import library.RankRuns using (Runs)
+open import sobs.proof.batchSimultaneous.BatchRun using (released; releases; ended; ends)
 open import library.CutLimit using (listed)
-open import library.EnterFew using (enter-few)
 open import sobs.proof.batchSimultaneous.Heard using (Hears; module Hearing)
 open import sobs.implementation.InstEmit using (value; begin; IE)
-open import library.Layers using (at; at-func; inv-at; pinby-vis; seen-at; vis-end-at; run-row; run-past-end; snoc-view; ends-last; prefix-end; scanRows; eachRows; laneRows; module ScanLayer; module EachLayer)
-open import library.InstantRanks using (unrankᴱ; unrank; carry-before; before-rank; rank-of; Ranks; ranks)
-open import sobs.proof.assembly.Ranks using (ranks-x)
-open import library.MetAtEnd using (visible-unpinned)
+open import library.Layers using (at; at-func; inv-at; pinby-vis; run-row; run-past-end; snoc-view; ends-last; prefix-end;
+  scanRows; eachRows; module ScanLayer; module EachLayer)
+open import library.InstantRanks using (unrank; carry-before; before-rank; rank-of; ranks)
+open import sobs.proof.assembly.Reaching using (ranks-x)
 open import sobs.proof.assembly.Reaching using (reach-row)
 open import library.Stamps using (Met; ranked; Rank; values; Ends)
 open import sobs.implementation.Operators using (core)
@@ -57,15 +55,10 @@ open import sobs.proof.assembly.RootDeep using (ok-core)
 open import sobs.implementation.SObs using (module Elaborate)
 open import library.Spread using (few-of; few-down)
 open import library.Readings using (inst-⊕)
+open import library.RankRuns using (placedᴸ; unrank-++; unrank-lane; lane-from; rank-prefix; rank-eq; unrank-ends; ranked-ends;
+  ranks-at; runs-at)
 
 open Elaborate {C = Timeline} ending using (Read; Batching; emit; over; done; bstep; each; reads; elaborate)
-
-------------------------------------------------------------------------
--- What the batcher shows, over what it reads
-
-placedᴸ : ∀ {Y : Set} → Pos → ℕ → ℕ → List Y → List (Pos × Ev (ℕ × Y))
-placedᴸ q i n []       = []
-placedᴸ q i n (y ∷ ys) = ((q ⊕ [ ix 1 ]) ⊕ [ ix i ] , out (n , y)) ∷ placedᴸ q (suc i) n ys
 
 placed : ∀ {A : Set} → Batching A → List (Pos × Ev (ℕ × Read A)) → List (Pos × Ev (ℕ × IE (List A)))
 placed s []                       = []
@@ -73,14 +66,6 @@ placed s ((q , out (n , r)) ∷ rr) = placedᴸ q 0 n (proj₂ (bstep s r)) ++ p
 placed s ((q , end) ∷ rr)         = (q , end) ∷ []
 placed s ((q , skip) ∷ rr)        = placed s rr
 placed s ((q , pin _) ∷ rr)       = placed s rr
-
-unrank-++ : ∀ {A : Set} (xs ys : List (Pos × Ev (ℕ × A))) → unrank (xs ++ ys) ≡ unrank xs ++ unrank ys
-unrank-++ []             ys = refl
-unrank-++ ((q , e) ∷ xs) ys = cong ((q , unrankᴱ e) ∷_) (unrank-++ xs ys)
-
-unrank-lane : ∀ {Y : Set} q i n (ys : List Y) → unrank (placedᴸ q i n ys) ≡ laneRows q i ys
-unrank-lane q i n []       = refl
-unrank-lane q i n (y ∷ ys) = cong (_ ∷_) (unrank-lane q (suc i) n ys)
 
 -- Unranked, they are the two layers' rows.
 unrank-placed : ∀ {A : Set} (s : Batching A) rr → unrank (placed s rr) ≡ eachRows proj₂ (scanRows bstep s (unrank rr))
@@ -107,11 +92,6 @@ placed-shed {t = t} s (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-en
 placed-shed s (_∷_ {e = skip}  (_ , () , _) _)
 placed-shed s (_∷_ {e = pin _} (_ , () , _) _)
 
-private
-  lane-from : ∀ {Y : Set} q i (ys : List Y) {k n n′ y} → (k , out (n′ , y)) ∈ placedᴸ q i n ys → Σ ℕ λ i → k ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix i ] × n′ ≡ n
-  lane-from q i (_ ∷ ys) (here refl) = i , refl , refl
-  lane-from q i (_ ∷ ys) (there m)   = lane-from q (suc i) ys m
-
 -- A row placed was released by one read, in its lane.
 placed-from : ∀ {A : Set} (s : Batching A) rr {k n y} → (k , out (n , y)) ∈ placed s rr → Σ Pos λ q → Σ (Read A) λ r → Σ ℕ λ i → (q , out (n , r)) ∈ rr × k ≡ (q ⊕ [ ix 1 ]) ⊕ [ ix i ]
 placed-from s ((q , out (n , r)) ∷ rr) m with ∈-++⁻ (placedᴸ q 0 n (proj₂ (bstep s r))) m
@@ -122,27 +102,6 @@ placed-from s ((q , end) ∷ rr) (here ())
 placed-from s ((q , end) ∷ rr) (there ())
 placed-from s ((q , skip) ∷ rr)  m = let (q′ , r , i , m′ , e) = placed-from s rr m in q′ , r , i , there m′ , e
 placed-from s ((q , pin _) ∷ rr) m = let (q′ , r , i , m′ , e) = placed-from s rr m in q′ , r , i , there m′ , e
-
-------------------------------------------------------------------------
--- Runs alike but for their ranks
-
-private
-  cell : ∀ {A : Set} {q q′ : Pos} (e e′ : Ev (ℕ × A)) → (q , unrankᴱ e) ≡ (q′ , unrankᴱ e′) → (∀ {n a m b} → q ≡ q′ → e ≡ out (n , a) → e′ ≡ out (m , b) → n ≡ m) → (q , e) ≡ (q′ , e′)
-  cell e e′ eq f with ,-injective eq
-  ... | refl , eq₂ = cong (_ ,_) (unrank-inj e e′ eq₂ (f refl))
-
-rank-prefix : ∀ {A : Set} (xs ys : List (Pos × Ev (ℕ × A))) → Prefix _≡_ (unrank xs) (unrank ys)
-            → (∀ {k n m a b} → (k , out (n , a)) ∈ xs → (k , out (m , b)) ∈ ys → n ≡ m) → Prefix _≡_ xs ys
-rank-prefix []       ys       _        _ = []
-rank-prefix (_ ∷ _)  []       ()       _
-rank-prefix ((_ , e) ∷ xs) ((_ , e′) ∷ ys) (eq ∷ p) f = cell e e′ eq (λ { refl refl refl → f (here refl) (here refl) }) ∷ rank-prefix xs ys p (λ i j → f (there i) (there j))
-
-rank-eq : ∀ {A : Set} (xs ys : List (Pos × Ev (ℕ × A))) → unrank xs ≡ unrank ys
-        → (∀ {k n m a b} → (k , out (n , a)) ∈ xs → (k , out (m , b)) ∈ ys → n ≡ m) → xs ≡ ys
-rank-eq []       []       _  _ = refl
-rank-eq []       (_ ∷ _)  () _
-rank-eq (_ ∷ _)  []       () _
-rank-eq ((_ , e) ∷ xs) ((_ , e′) ∷ ys) eq f = cong₂ _∷_ (cell e e′ (proj₁ (∷-injective eq)) (λ { refl refl refl → f (here refl) (here refl) })) (rank-eq xs ys (∷-injectiveʳ eq) (λ i j → f (there i) (there j)))
 
 stamped-prefix : ∀ {A : Set} {xs ys : List (Pos × Ev (ℕ × IE A))} → Prefix _≡_ xs ys → Prefix _≡_ (stampedᴮ xs) (stampedᴮ ys)
 stamped-prefix [] = []
@@ -159,32 +118,6 @@ vals-stamped ((_ , out (_ , begin)) ∷ xs)   = vals-stamped xs
 vals-stamped ((_ , skip) ∷ xs)              = vals-stamped xs
 vals-stamped ((_ , end) ∷ xs)               = vals-stamped xs
 vals-stamped ((_ , pin _) ∷ xs)             = vals-stamped xs
-
-unrank-ends : ∀ {A : Set} (xs : List (Pos × Ev (ℕ × A))) → Ends xs → Ends (unrank xs)
-unrank-ends (_ ∷ _)  (here refl) = here refl
-unrank-ends (_ ∷ xs) (there i)   = there (unrank-ends xs i)
-
-ranked-ends : ∀ {A : Set} (xs : List (Pos × Ev (ℕ × A))) → Ends (unrank xs) → Ends xs
-ranked-ends ((_ , out _) ∷ xs) (here ())
-ranked-ends ((_ , skip) ∷ xs)  (here ())
-ranked-ends ((_ , end) ∷ xs)   (here _) = here refl
-ranked-ends ((_ , pin _) ∷ xs) (here ())
-ranked-ends (_ ∷ xs)           (there i) = there (ranked-ends xs i)
-
-------------------------------------------------------------------------
--- A closed program, read at the root
-
-ranks-at : ∀ {A} (s : Obs Timeline [] A) → Ranks (at s)
-ranks-at s = ranks (λ {q} {e} r v → enter-few (⟦ s ⟧ []ᴬ) root {q} {e} r (visible-unpinned v)) (λ {q} → listed s root (tt , λ ()) {q})
-
-runs-at : ∀ {A} (s : Obs Timeline [] A) → Runs (at s)
-runs-at s = record
-  { func    = at-func s
-  ; vis-end = vis-end-at s
-  ; rank-at = λ x v → rank-of (listed s root (tt , λ ()) (few-of (⟦ s ⟧ []ᴬ) root x v))
-  ; reaches = λ x v → reach s (simulated s) [] (seen-at s x v) v tt
-  ; ranks   = ranks-at s
-  }
 
 ------------------------------------------------------------------------
 -- The batcher's two layers, over what it reads

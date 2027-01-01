@@ -39,7 +39,7 @@ open import Relation.Nullary using (¬_)
 open import Tree using (Obs; connected)
 open import denotation.Position using (Pos; Label; ix; sub; cascade)
 open import denotation.Events using (Timeline)
-open import denotation.EmissionSet using (EmissionSet; Unpinned; _≺_; pin; out)
+open import denotation.EmissionSet using (Unpinned; _≺_; pin; out)
 import denotation.EmissionSet as ES
 open import denotation.Laws.Modulus using (≺-absurd; ≼-or-≻; ≼-split; ≺-irrefl)
 open import denotation.Laws.Worlds using (_⊑_; ⊕-identityʳ)
@@ -98,10 +98,6 @@ img-row R₁ M {e = ES.end} x _ with Corr.row→ (Rel.corr R₁ M) x tt
 ... | inj₂ (() , _)
 img-row R₁ M {e = ES.skip} x ()
 img-row R₁ M {e = pin _} x ()
-
--- A table's rows but those under a position.
-Off : ∀ {X : Set} → Pos → EmissionSet X → EmissionSet X
-Off k t y e = t y e × ¬ (k ⊑ y)
 
 -- Every row not late linked to its image; every shown row cutting every
 -- hot in scope alike with it, and the stream's own rows of every cut

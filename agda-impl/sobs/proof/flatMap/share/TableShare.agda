@@ -56,7 +56,7 @@ open import library.SrcSteps using (src-seen)
 open import sobs.proof.flatMap.share.BodyRows using (module BodyRows)
 open import sobs.proof.flatMap.share.BodyTab using (module BodyTab)
 open import sobs.proof.flatMap.share.ShareHangs using (module ShareHangs)
-open import sobs.proof.flatMap.SrcSeen using (SrcShown)
+open import sobs.proof.common.SrcSeen using (SrcShown)
 open import sobs.proof.common.Matched using (M; ends)
 open import Data.List.Relation.Unary.Any using (any?)
 

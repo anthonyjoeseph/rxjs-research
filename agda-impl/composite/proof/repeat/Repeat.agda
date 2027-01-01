@@ -12,10 +12,9 @@ open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_]; replicate; fol
 import Data.List as L
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
-open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; ∷-injective; ∷ʳ-injective)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; ∷-injective; ∷ʳ-injective)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Maybe using (nothing)
 open import Data.Nat using (ℕ; zero; suc; _<_; _+_; _<?_)
 open import Data.Nat.Properties using (+-assoc; +-identityʳ; ≤-trans; n≤0⇒n≡0; ≮⇒≥; m≤n+m)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -26,49 +25,22 @@ open import Relation.Nullary using (¬_; Dec; yes; no)
 
 open import Tree using (of; empty)
 open import denotation.Position using (Pos; tick)
-open import denotation.EmissionSet using (EmissionSet; out; end)
-open import denotation.Read using (Run; []; _∷_)
+open import denotation.EmissionSet using (out; end)
+open import denotation.Read using ([]; _∷_)
 open import library.Layers using (run-row)
 open import library.Stamps using (Met; Ends)
 open import library.Programs using (events; Unbatched)
 open import library.SameList using (Over; over-fun; later; end-last; ends-snoc)
-open import composite.proof.common.Now using (now-≈; now-of; now-empty; now-concat; module Now)
-open import composite.proof.common.Onto using (unsnoc)
+open import library.NowRuns using (now-≈; now-of; now-empty; module Now)
+open import composite.proof.common.Now using (now-concat)
 open import composite.implementation.Operators using (concatᵒ; repeat)
-open import library.Runs using (heard; timed; _⊑_; _≈_)
+open import library.Runs using (heard; timed; _≈_)
 open import library.ClearOf using (Spent; Clear)
 open import composite.proof.repeat.Spent using (module Lanes)
 open import library.KeptLists using (Kept; []; _∷_; nonempty)
 open import composite.proof.repeat.Strung using (module Strung)
-open import library.KeptRows using (saying; told-open; heard-timed; same-open; timed-snoc; same-over; later-++; later-chain;
-  kept-later; kept-earlier)
-
--- A run still open ends with the last value told.
-last-open : ∀ {A : Set} {t : EmissionSet A} {rs xs u b} → Run t nothing rs → ¬ Ends rs → timed rs ≡ xs ∷ʳ (u , b)
-          → Σ _ λ zs → Σ Pos λ k → rs ≡ zs ∷ʳ (k , out b) × tick k ≡ u
-last-open {rs = rs} {xs} m n eq = go (unsnoc _ rs (trans (told-open m n) (trans (cong saying eq) (map-++ _ xs _))))
-  where
-    go : (Σ _ λ zs → Σ _ λ z → rs ≡ zs ∷ʳ z × _ × (tick (proj₁ z) , proj₂ z) ≡ _) → Σ _ λ zs → Σ Pos λ k → rs ≡ zs ∷ʳ (k , out _) × tick k ≡ _
-    go (zs , (k , _) , eq , _ , refl) = zs , k , eq , refl
-
--- A run to one event is told by another program's run to the same.
-carry : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ r {k e} → Met (events s) (r ++ [ (k , e) ])
-      → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
-carry s t le r {k} {e} m = go (le m)
-  where
-    go : (Σ _ λ rs → Met (events t) rs × heard (r ++ [ (k , e) ]) ≡ heard rs) → Σ _ λ r′ → Σ Pos λ k′ → _
-    go (rs , m′ , eq) = split (unsnoc _ rs (trans (sym eq) (map-++ _ r [ (k , e) ]))) m′ eq
-      where
-        split : (Σ _ λ zs → Σ _ λ z → rs ≡ zs ∷ʳ z × _ × (tick (proj₁ z) , proj₂ z) ≡ (tick k , e)) → Met (events t) rs → heard (r ++ [ (k , e) ]) ≡ heard rs
-              → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
-        split (zs , (k′ , _) , refl , _ , same) m′ eq = as (cong proj₁ same) (cong proj₂ same) m′ eq
-          where
-            as : ∀ {e′} → tick k′ ≡ tick k → e′ ≡ e → Met (events t) (zs ++ [ (k′ , e′) ]) → heard (r ++ [ (k , e) ]) ≡ heard (zs ++ [ (k′ , e′) ])
-               → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
-            as at refl m′ eq = zs , k′ , m′ , at , heard-timed (zs ++ [ (k′ , e) ]) (r ++ [ (k , e) ]) (sym eq)
-
-over-⊑ : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ {vs d} → Over s vs d → Over t vs d
-over-⊑ s t le (xs , c , m , told , at) = let (ys , c′ , m′ , at′ , told′) = carry s t le xs m in ys , c′ , m′ , trans told′ told , trans at′ at
+open import library.KeptRows using (same-open; timed-snoc; same-over; later-++; later-chain; kept-later; kept-earlier)
+open import library.RunEnds using (last-open; carry; over-⊑)
 
 ------------------------------------------------------------------------
 -- Once more

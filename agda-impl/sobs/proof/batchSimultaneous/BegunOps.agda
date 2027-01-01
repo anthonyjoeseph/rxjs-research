@@ -8,49 +8,46 @@
 module sobs.proof.batchSimultaneous.BegunOps where
 
 open import Data.Bool using (Bool; true; false; T; if_then_else_)
-open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (just; nothing)
+open import Data.Maybe using (just)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; cold; of; map; connected)
 open import denotation.Position using (Pos; ix; sub; last; shutAt; _⊕_)
-open import denotation.Events using (Timeline; ending; <ᵖ-part)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; EmissionSet; Few; Den; DenEnv; hot; Rejoin; shown; heard; ended; late; enter; approx;
   _≺_; at-out; on-out; at-skip; on-skip; at-end; Superseded; module Op; module Joining;
-  module Connecting; module Bounded)
+  module Bounded)
 open import denotation.Laws using (inv-approx; good-cons)
-open import denotation.Laws.Connect using (ok₀)
 open import denotation.Laws.Modulus using (≺-trans; ≺→≼; ≺-ext; ≺-absurd)
 open import denotation.Laws.Worlds using (Ok; Lawful; InvAt; InvD; Hots; GoodEnv; _∪ʰ_; ⊕-assoc)
-open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach; of-rows; of-in)
+open import denotation.Laws.Worlds.Leaves using (of-inv; of-reach)
 open import denotation.Read using (Visible)
 open import library.Asking using (Asked; ahead; passed-after)
-open import library.Begun using (Found; Ans; At; cut; later; before-down; vac-at; map-at; scan-at; take-at; hot-at; kid-ok;
-  joiner-ans; module LaneAt; module BoundAt; Leads; each-at; excused; answer; ans; at-p; found;
-  leads)
+open import library.Begun using (Found; Ans; At; later; map-at; scan-at; take-at; hot-at; kid-ok; module LaneAt;
+  module BoundAt; Leads; each-at; excused; ans; at-p; found; leads)
 open import library.ConcatTwo using (module Two; starts₀)
 open import library.ShutRows using (by-shut)
 open import library.Place using (up-lane; low-lane)
-open import library.Keeps using (own-ix; own-last; own-sub; of-keep)
+open import library.Keeps using (own-ix; own-last; own-sub)
 open import sobs.implementation.Operators using (module Operators)
-open import library.Spread using (before-source; By; by-ext; Spread; few-spread; few-down; few-beneath; under-≺; past-sub;
-  reached; join-spread)
+open import library.Spread using (before-source; By; by-ext; Spread; few-spread; few-down; few-beneath; under-≺; reached;
+  join-spread)
 
 private module Elab = Operators {C = Timeline} ending
 open Elab using (Read; emit; over; done; heed; going; told; Batching; bstep; batchˢ; both; beginsOf; begins)
 open import sobs.implementation.InstEmit using (begin; value; IE)
-open import library.SrcAt using (Or; Src; module Src; src-at)
+open import library.SrcAt using (Or; Src; module Src)
+open import library.PairAnswers using (of-at; few-list; module Pair; conn-at)
 
 open Found
 open Ans
@@ -61,72 +58,6 @@ data IsBegin {A : Set} : IE A → Set where
 
 data IsEmit {A : Set} : Read A → Set where
   is-emit : ∀ {e} → IsEmit (emit e)
-
-of-at : ∀ {A : Set} (xs : List A) {C P p} → At (Op.of xs) C P p
-of-at xs = vac-at λ {u} _ → inj₂ (of-keep (λ {q} {l} → before-down u {q} {l}) xs)
-
-few-list : ∀ {A : Set} (xs : List A) s {w} → Few (enter (Op.of xs) s) w
-few-list xs s = of-rows s 0 xs , λ { (r , _) _ → of-in s 0 xs r }
-
-------------------------------------------------------------------------
--- Two readings merged
-
-module Pair {B : Set} {H p} (ok : Ok H p) (d : Bool → Den B) (Id : ∀ b → InvD H (d b)) where
-  outer : EmissionSet Bool
-  outer = enter (Op.of both) p
-
-  s₁ s₂ : Pos
-  s₁ = (p ⊕ [ ix 0 ]) ⊕ [ ix 1 ]
-  s₂ = (p ⊕ [ ix 1 ]) ⊕ [ ix 1 ]
-
-  o₁ : outer (p ⊕ [ ix 0 ]) (out true)
-  o₁ = at-out , of-reach p 0 both {p ⊕ [ ix 0 ]} {out true}
-
-  o₂ : outer (p ⊕ [ ix 1 ]) (out false)
-  o₂ = on-out at-out , of-reach p 0 both {p ⊕ [ ix 1 ]} {out false}
-
-  ok₁ : Ok H s₁
-  ok₁ = kid-ok ok (of-inv both p ok) o₁
-
-  ok₂ : Ok H s₂
-  ok₂ = kid-ok ok (of-inv both p ok) o₂
-
-  first : ∀ zs → (s₁ ⊕ zs) ≺ s₂
-  first zs = subst (_≺ s₂) (sym (trans (⊕-assoc (p ⊕ [ ix 0 ]) [ ix 1 ] zs) (⊕-assoc p [ ix 0 ] (ix 1 ∷ zs))))
-               (subst ((p ⊕ (ix 0 ∷ ix 1 ∷ zs)) ≺_) (sym (⊕-assoc p [ ix 1 ] [ ix 1 ])) (Equivalence.from T-≡ (<ᵖ-part p {ix 0} {ix 1} (ix 1 ∷ zs) [ ix 1 ] refl)))
-
-  module _ {C : Pos → Set} {P : B → Set} where
-    pair-at : At (d true) (λ u → C u ⊎ Found P u (enter (d false) s₂)) P s₁ → At (d false) (λ u → C u ⊎ Found P u (enter (d true) s₁)) P s₂
-            → At (Op.flatMap (mergeᶠ nothing) d (Op.of both)) C P p
-    pair-at g h .reads {u} lt = joiner-ans
-      (λ { (on-out (on-out at-end) , _) a → λ _ → Asked.past a (ahead {p} {u} [] own-last lt) })
-      (λ { (at-out , _) _ (z , _) _ v a k → g .reads lt₁ .answers z v a λ
-             { (excused (inj₁ c)) → k (excused c) ; (excused (inj₂ r)) → k (answer (put₂ r)) ; (answer r) → k (answer (put₁ r)) }
-         ; (on-out at-out , _) _ (z , _) _ v a k → h .reads lt₂ .answers z v a λ
-             { (excused (inj₁ c)) → k (excused c) ; (excused (inj₂ r)) → k (answer (put₁ r)) ; (answer r) → k (answer (put₂ r)) }
-         ; (on-out (on-out ()) , _) })
-      where
-        lt₁ : s₁ ≺ shutAt u
-        lt₁ = ahead {p ⊕ [ ix 0 ]} {u} [] own-ix (ahead {p} {u} [] own-ix lt)
-
-        lt₂ : s₂ ≺ shutAt u
-        lt₂ = ahead {p ⊕ [ ix 1 ]} {u} [] own-ix (ahead {p} {u} [] own-ix lt)
-
-        put₁ : Found P u (enter (d true) s₁) → Found P u _
-        put₁ r = found (Joining.lane o₁ tt (r .row , past-sub (Id true s₁ ok₁) (r .row)) (λ ()) tt) (r .is) (r .from) (r .to)
-
-        put₂ : Found P u (enter (d false) s₂) → Found P u _
-        put₂ r = found (Joining.lane o₂ tt (r .row , past-sub (Id false s₂ ok₂) (r .row)) (λ ()) tt) (r .is) (r .from) (r .to)
-
-conn-at : ∀ {A B : Set} {H p} {s : Den A} {F : Den A → Den B} (Is : InvD H s) (IF : ∀ {t} → Lawful t → InvD (H ∪ʰ t) (F (hot t))) (ok : Ok H p)
-        → ∀ {C} {Pₛ : A → Set} {P : B → Set} → At s C Pₛ (p ⊕ [ ix 1 ])
-        → (∀ {t} → Src H s (p ⊕ [ ix 1 ]) (Or C p) Pₛ t → Ok (H ∪ʰ t) (p ⊕ [ ix 0 ]) → At (F (hot t)) (Or C p) P (p ⊕ [ ix 0 ]))
-        → At (Op.connect s F) C P p
-conn-at {p = p} {s} {F} Is IF ok {C} {Pₛ} {P} g body .reads {u} lt = cut λ
-  { (Connecting.body x , _) v a k → body (src-at {s = s} {F} Is IF ok g) (ok₀ {s = s} {F} Is IF p ok) .reads (ahead {p} {u} [] own-ix lt) .answers x v a λ
-    { (excused (inj₁ c)) → k (excused c)
-    ; (excused (inj₂ h)) → h lt
-    ; (answer r)         → k (answer (found (Connecting.body (r .row)) (r .is) (r .from) (r .to))) } }
 
 ------------------------------------------------------------------------
 -- A batch

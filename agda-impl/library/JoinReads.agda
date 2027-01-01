@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- A JOIN AND A SHARED READ, POSITION BY POSITION: what a pair met at a
+-- guard says of the guard's parent (`guard-ord`), which reads a world holds
+-- (`sub-in`), and whose hang a join's is (`j-view`).
 module library.JoinReads where
 
 import quickcheck.Tabled as Tb

@@ -3,7 +3,7 @@
 -- A SHARED RUN'S READER AND ITS ELABORATION, RELATED (`joined-out`): the
 -- order facts of the map `JoinedCorr` gives.  Where the run is over as the
 -- reader comes, the one row is a leaf's, a step of the subscription's own
--- burst (`sobs.proof.leaves.MadeOrd`); elsewhere each fact is the raw reader's,
+-- burst (`sobs.proof.common.MadeOrd`); elsewhere each fact is the raw reader's,
 -- its elaborated subscription two labels up.
 module sobs.proof.connect.JoinedRead where
 

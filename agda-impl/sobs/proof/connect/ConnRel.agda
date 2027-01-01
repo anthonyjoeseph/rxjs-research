@@ -9,7 +9,6 @@ module sobs.proof.connect.ConnRel where
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Bool using (Bool; true; false; if_then_else_)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂; [_,_])
@@ -39,6 +38,7 @@ open import sobs.proof.connect.ConnFair using (module ConnFair)
 open import sobs.proof.connect.ConnCx using (ConnCx)
 open import sobs.proof.connect.ConnRecord using (module ConnRec)
 open import sobs.proof.connect.ConnOrder using (module ConnOrd)
+open import library.OffPairs using (put-if; late-if)
 
 -- THE CONNECT'S CHILDREN: the source's record, two labels down, and the
 -- body's, in the scope the source's hot extends; and the connect's.
@@ -84,16 +84,6 @@ module ConnRel {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B
 conn-rel : ∀ {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) {es : Elabs Γ A} {eb : Elabs (A ∷ Γ) B}
          → Full n s es → Full n b eb → Full n (connect s b) (λ ρι → connect (es ρι) (eb (ext ρι)))
 conn-rel n s b {es} {eb} Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* al lk = ConnRel.whole n s b es eb Fs Fb ρ uρ ρι ρ* uρ* env p p* a a* al lk
-
--- Rows late alike on each branch of a test are late alike under it.
-put-if : ∀ (c : Bool) {c′} {A A′ B B′ : Set} → c ≡ c′ → (c ≡ true → A → A′) → (c ≡ false → B → B′) → (if c then A else B) → (if c′ then A′ else B′)
-put-if true  refl t _ = t refl
-put-if false refl _ f = f refl
-
-late-if : ∀ (c : Bool) {c′} {A A′ B B′ : Set} → c ≡ c′ → (c ≡ true → ¬ A → ¬ A′) → (c ≡ false → ¬ B → ¬ B′)
-        → ¬ (if c then A else B) → ¬ (if c′ then A′ else B′)
-late-if true  refl t _ = t refl
-late-if false refl _ f = f refl
 
 -- A connect's two environments: its children's coherence at each.
 module ConnCoh {Γ A B} n (s : Obs Timeline Γ A) (b : Obs Timeline (A ∷ Γ) B) (es : Elabs Γ A) (eb : Elabs (A ∷ Γ) B) (Fs : Full n s es) (Fb : Full n b eb)

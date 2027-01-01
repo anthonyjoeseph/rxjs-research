@@ -6,7 +6,7 @@
 -- elaborated flatMap shows either one past the core, under the source's
 -- image or put and not the core's, so what subscribes there, and what
 -- sees it, is asked of the source's record here rather than the core's.
-module sobs.proof.flatMap.SrcSeen where
+module sobs.proof.common.SrcSeen where
 
 open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (All)

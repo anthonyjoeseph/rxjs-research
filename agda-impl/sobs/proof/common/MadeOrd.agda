@@ -10,7 +10,7 @@
 -- the leaf's, down to the subscription's own close.  The leaf's rows are
 -- seen alike from anywhere, and whatever subscribes under one is seated,
 -- a hot row's creator known to the subscription (`Seated.hots`).
-module sobs.proof.leaves.MadeOrd where
+module sobs.proof.common.MadeOrd where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥-elim)

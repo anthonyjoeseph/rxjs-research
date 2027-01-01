@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- A TABLE'S ROWS AND A MEANING'S: a program listed at a cut holds just the
+-- rows its meaning has there (`tr-in`, `tr-out`), and its own rows before
+-- truncation are rows too (`raw-in`).
 module library.RawRows where
 
 import Data.List as L

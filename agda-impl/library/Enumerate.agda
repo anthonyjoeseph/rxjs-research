@@ -1,6 +1,9 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- A STREAM'S VALUES, NUMBERED.  Each value a run meets is the next one of
+-- its stream, read through a function picking values out of events
+-- (`run-enum`), and the same for values carried with a rank
+-- (`carried-enum`).
 module library.Enumerate where
 
 import Data.List as L

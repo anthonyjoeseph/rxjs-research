@@ -4,7 +4,7 @@
 -- seated subscription and its descendants (`hung-seat`), and the rows
 -- and puts of a stream whose subscription is seated (`hung-row`,
 -- `hung-put`), no hang lying under anything a subscription reaches
--- (`mark-lead`, `hang-lead`).
+-- (`library.HotHangs`).
 module sobs.proof.common.Hung where
 
 open import Data.Empty using (⊥; ⊥-elim)
@@ -27,7 +27,7 @@ import quickcheck.Tabled as Tb
 open import library.Horizon using (Tag)
 open import library.PosDown using (ext⇔)
 open import sobs.implementation.InstEmit using (IE)
-open import sobs.proof.flatMap.SrcSeen using (SrcShown)
+open import sobs.proof.common.SrcSeen using (SrcShown)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableDen using (Admits; den; drow; w-mono⁼)

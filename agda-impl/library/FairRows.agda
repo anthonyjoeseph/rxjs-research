@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- PAIRS SEEN FROM UNDER ROWS: what one subscription sees of a pair, carried
+-- to another (`recast`), to a sibling under one value (`sibling`), and back
+-- up a walk (`as-back`, `as-over`).
 module library.FairRows where
 
 import quickcheck.Tabled as Tb

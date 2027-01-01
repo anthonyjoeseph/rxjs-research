@@ -54,7 +54,7 @@ open import library.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung;
 open import library.HotWorld using (cut-to; cut-from; World)
 open import sobs.proof.common.TableEnv using (EnvR; maps; lw; lw*; Out; RestAt)
 open import sobs.proof.common.Hung using (hung-row; hung-put; hung-shown)
-open import sobs.proof.flatMap.SrcSeen using (SrcShown; fewer)
+open import sobs.proof.common.SrcSeen using (SrcShown; fewer)
 open import sobs.proof.flatMap.MergeCorr using (module MergeCorr)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)

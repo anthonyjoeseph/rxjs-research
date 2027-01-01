@@ -73,15 +73,9 @@ open import library.RawRows using (tr-in)
 open import sobs.proof.flatMap.share.ShareSched using (module Share)
 open import library.TabRows using (lastWith; pinKeys; pk→; pk←; unpinAt; unpin-sub; unpin-keep; unpin-pin; unpin-pin←;
   module TabRows; module Vals)
+open import sobs.proof.common.TableCorr using (corr-end)
 
 open Operators {C = Timeline} ending using (each; both)
-
--- A plain end's image, an end.
-corr-end : ∀ {A s s* φ Put Late Hd L L*} → Corr {A} s s* φ Put Late Hd L L* → ∀ {k} → L k end → L* (φ k) end
-corr-end C x with Corr.row→ C x tt
-... | inj₂ (() , _)
-... | inj₁ ((_ , y , m) , _) with proj₁ m tt
-...   | refl = y
 
 -- THE ELABORATED PARTS, their subscriptions and hots: everything a
 -- flatMap's elaboration lists that no environment's record reaches.

@@ -13,11 +13,10 @@
 -- placement carried the same way.
 module sobs.proof.connect.HotReader where
 
-open import Data.List using (List; []; _∷_; [_])
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (All; _∷_)
+open import Data.List using ([]; [_])
+open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here)
-open import Data.Bool using (Bool; true; false; T; if_then_else_)
+open import Data.Bool using (false; T; if_then_else_)
 open import Data.Empty using (⊥-elim)
 open import Data.Unit using (tt)
 open import Data.Maybe using (Maybe)
@@ -54,30 +53,11 @@ open import library.TableDen using (dbd; Aligned; Admits; tab-func; tab-at; admi
 open import library.TableFair using (lv-of; LinkedOn)
 open import sobs.proof.common.TableEnv using (Out; out; EnvR; lw; lw*)
 open import library.TabRows using (module TabRows)
-open import sobs.proof.flatMap.TableFlat using (corr-end)
+open import sobs.proof.common.TableCorr using (corr-end)
 open import library.TableRows using (RjRow; rejoin-inv; unpin)
+open import library.OffPairs using (headOr; reader-cases)
 
 open TabRows using (endAt; endsOf; endAt-I; ends-tr)
-
--- The first of some positions, or a default.
-headOr : Pos → List Pos → Pos
-headOr d []      = d
-headOr d (c ∷ _) = c
-
-false≢true : ¬ (false ≡ true)
-false≢true ()
-
--- A rejoined row read through a reader's image: its end on the
--- elaborated reader's end or a default, any other row on its hot row's.
-reader-cases : ∀ {X : Set} q (L : Tb.Listed X) (G : Pos → Set) (b : Bool) d (cs : List Pos) (img : Pos → Pos) {k e}
-             → RjRow q L k e → (e ≡ end → b ≡ true) → G d → (∀ {c} → c ∈ cs → G c)
-             → (∀ {h e₀} → Rows L h e₀ → q ≺ h → k ≡ h ⊕ [ sub q ] → b ≡ false → ¬ e₀ ≡ end → G (img h))
-             → G (if b then headOr d cs else img (up k))
-reader-cases q L G true  d []       img _ _ gd gc _ = gd
-reader-cases q L G true  d (c ∷ cs) img _ _ gd gc _ = gc (here refl)
-reader-cases q L G false d cs img (inj₁ (h , e₀ , m , qh , kk , ee)) eb _ _ gi =
-  subst (λ z → G (img z)) (sym (trans (cong up kk) (up-⊕ h (sub q)))) (gi m qh kk refl (λ e0 → false≢true (eb (trans ee (cong unpin e0)))))
-reader-cases q L G false d cs img (inj₂ (_ , _ , _ , _ , ee)) eb _ _ _ = ⊥-elim (false≢true (eb ee))
 
 -- A READER OF THE CONNECT'S HOT, subscribed at `q` and `q*`: its rows
 -- and its elaborated rows, and the map between them.

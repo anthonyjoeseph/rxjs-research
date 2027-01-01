@@ -1,6 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- THE FIRST ROW OF AN INSTANT in a list of rows, or that it has none
+-- (`first?`).
 module library.FirstRow where
 
 import Data.List as L

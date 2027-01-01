@@ -1,13 +1,11 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- A LEAF OF ONE BURST: its rows are steps of its subscription's own
+-- A PROGRAM OF ONE BURST: its rows are steps of its subscription's own
 -- burst, each imaged at the same step, and its boundaries steps past
--- them.  Its timers none, every order fact is a leaf's (`leaf-rest`); an
--- `of` is one (`of-order`).
-module sobs.proof.leaves.BurstRest where
+-- them.  Its timers none, every order fact is a leaf's (`leaf-rest`).
+module sobs.proof.common.BurstRest where
 
-open import Data.List using (List; []; [_])
-open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List using ([]; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
@@ -15,7 +13,7 @@ open import Data.Nat.Properties using (<-irrefl; ≤-<-trans)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Bool.Properties using (T-≡)
 open import Function using (Equivalence)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; ix; last; _⊕_; tick)
@@ -26,7 +24,7 @@ open import denotation.Simultaneity using (effect-tick)
 import quickcheck.Tabled as Tb
 open import library.HorizonCorr using (module Inter; Own; OwnPut)
 open import library.MadeBy using (module Made)
-open import sobs.proof.leaves.MadeOrd using (leaf-rest)
+open import sobs.proof.common.MadeOrd using (leaf-rest)
 open import sobs.implementation.InstEmit using (IE)
 open import library.Horizon using (Tag)
 open import library.OkAt using (OkAt)
@@ -35,9 +33,7 @@ open import library.TableDen using (Maps; Aligned)
 open import sobs.proof.common.TableEnv using (Rest)
 open import library.TableFair using (LinkedOn)
 open import library.TableKit using (TR)
-open import library.SpinKit using (lastL; lastL-⊕)
-open import library.OfSteps using (Step; at-ix; at-last; W; step)
-open import sobs.proof.leaves.TableOf using (of-tab)
+open import library.OfSteps using (Step; at-ix; at-last)
 
 module _ (p p* : Pos) where
   open Made p p* []
@@ -65,14 +61,3 @@ module _ (p p* : Pos) where
   burst-rest Ψ ρ {P = P} R rows np bc = leaf-rest Ψ ρ [] R (λ N x _ _ → both-rw (rows N x)) np (λ N x y → closed (rows N x) (rows N y))
     (λ N → Inter.weakenX _ _ _ _ _ (λ { {z} (bz , lt) → both-rw bz , λ { {y} o@(_ , x , _) →
       mkPast (λ { refl → ≺-irrefl {y} (lt o) }) (closed bz (rows N x)) } }) (bc N))
-
--- THE `of`'S ORDER FACTS: each row a step of the subscription's burst,
--- imaged at the same step; no boundary.
-of-order : ∀ {Γ A} (xs : List A) v vals (Ψ : Maps Γ) (ρ : ℕ → All Tb.Listed Γ) p p* S S*
-         → ∀ {Sp} → Aligned Ψ ρ Sp p p* → LinkedOn Ψ ρ Sp p p* → Rest Ψ ρ (of-tab xs v vals p p* S S* {Sp})
-of-order xs v vals Ψ ρ p p* S S* = burst-rest p p* Ψ ρ (of-tab xs v vals p p* S S*)
-  (λ { _ (_ , refl , m) → rows m }) (λ _ ()) (λ _ → record { to = λ () ; from = λ () })
-  where
-    rows : ∀ {k e} → (k , e) ∈ W p 0 xs → Both p p* k (p* ⊕ [ lastL k ])
-    rows m with step p 0 xs m
-    ... | a , sa , refl = subst (λ l → Both p p* (p ⊕ [ a ]) (p* ⊕ [ l ])) (sym (lastL-⊕ p a)) (both sa)

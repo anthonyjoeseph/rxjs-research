@@ -47,7 +47,7 @@ open import sobs.proof.connect.ConnCx using (ConnCx; module ConnCx)
 open import sobs.proof.connect.ConnTable using (module Conn)
 open import library.ConnPos using (if-t→; if-t←; if-f→; if-f←; end-by)
 open import sobs.proof.connect.ConnFair using (module ConnFair)
-open import sobs.proof.connect.ConnHangs using (home-by)
+open import library.OffPairs using (home-by)
 open import sobs.proof.connect.ConnPast using (module ConnPas)
 
 module ConnStab {Γ A B} (cx : ConnCx Γ A B) where

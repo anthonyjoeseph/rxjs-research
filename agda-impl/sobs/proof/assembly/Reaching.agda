@@ -3,6 +3,8 @@
 -- A VISIBLE ROW BEFORE EVERY END IS MET AT THE END OF A RUN.  Wherever
 -- finitely many rows precede and they are listed, the last visible one
 -- before the row is reached first, by well-founded induction on `Few`.
+--
+-- And its rows have ranks, both ways (`ranks-x`).
 module sobs.proof.assembly.Reaching where
 
 open import Data.List using ([]; _++_; [_])
@@ -25,6 +27,7 @@ open import denotation.Laws.Worlds using (InvAt; Hots)
 open import library.EnterFew using (enter-few)
 open import library.Reach using (module Reached)
 open import library.MetAtEnd using (visible-unpinned; module Reaching)
+open import library.InstantRanks using (Ranks; ranks)
 
 open Elaborate {C = Timeline} ending using (elaborate)
 
@@ -39,3 +42,6 @@ opaque
       open Reached (⟦ elaborate (timed o) ⟧ []ᴬ) core invᵉ using (seen)
       module RX = Reaching (InvAt.func invᵉ) (λ {q} {e} r v → enter-few (⟦ elaborate (timed o) ⟧ []ᴬ) core {q} {e} r (visible-unpinned v))
         (λ {q} → listed (elaborate (timed o)) core (tt , λ ()) {q})
+
+ranks-x : ∀ {B A} (o : ObsOf B Fixed [] A) → Ranks (elaborated o)
+ranks-x o = ranks (λ {q} {e} r v → enter-few (⟦ elaborate (timed o) ⟧ []ᴬ) core {q} {e} r (visible-unpinned v)) (λ {q} → listed (elaborate (timed o)) core (tt , λ ()) {q})

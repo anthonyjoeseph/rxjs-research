@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- TABLES AS LISTS: whether one holds a row, an end or a value at a position
+-- (`TabRows`), the last of some positions a test picks (`lastWith`), and a
+-- table with the pins at some positions dropped (`unpinAt`).
 module library.TabRows where
 
 import Data.List as L

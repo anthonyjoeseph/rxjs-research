@@ -1,6 +1,7 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- ROWS READ AGAIN by a later subscriber (`Rd`), and what a table shows
+-- near a position: an end by it, or a row in its instant (`Near`).
 module library.ReadRows where
 
 import quickcheck.Tabled as Tb
@@ -58,32 +59,6 @@ ended? t l with endedP? t (λ _ → ⊤) (λ _ → yes tt) l
 Near : ∀ {X : Set} → Maybe (Tb.Listed X) → Pos → Set
 Near {X} t l = (Σ Pos λ c → TR t c end × c ≼ l) ⊎ Σ Pos λ l′ → Σ (Ev X) λ e′ → TR t l′ e′ × instantOf l′ ≡ instantOf l
 
--- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
--- unpinned plain row on its image, a late skip put late instead, as
--- every pin is (`put`, homed in the subscription's instant or a carried
--- row's before it), past the run's end too, where a joiner still live
--- shows its lane's pins; each shown elaborated row back on a plain one; each
--- live elaborated row in the subscription's instant or a carried row's,
--- the image at or before it unless the row leads its instant (an async
--- step's `begin` comes before the step's value), or heard from a hot; the images keeping the
--- order and the instants of the rows they image.
---
--- A pin is put on an elaborated pin whose connect has no image of a value
--- past the plain connect before it, and a pin or a skip no later than the
--- image of any row after it: what a takeWhile keeps of one, it keeps of
--- the other.
---
--- A LATE row (`Late`) has no image to speak of, only a late placement: a
--- skip a hot's pin or late row became for its reader, whose image the
--- source never placed.  The order facts are over the rest.
---
--- A skip is put on a row showing nothing, a skip or a pin (`put-mute`).
---
--- A HEARD row (`Hd`) is the elaborated side's alone: a flatMap's scan
--- watches every hot in scope, so it shows a skip in an instant a hot emits
--- in though nothing of the plain run is in that instant.  A row is placed
--- or heard; which rows are heard is the subterm's own (`Rel.Hd`), and
--- `sobs.proof.common.TableEnv.Out` ties each to a hot's row.
 -- A row that shows nothing and ends nothing.
 Muted : ∀ {X : Set} → Ev X → Set
 Muted e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r

@@ -24,7 +24,7 @@ open import library.HorizonTree using (bd)
 
 open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import sobs.proof.flatMap.TableJoin using (module Joiners)
-open import sobs.proof.flatMap.SrcSeen using (SrcSeen)
+open import sobs.proof.common.SrcSeen using (SrcSeen)
 
 -- A tree's hangs under a scope whose environment is a `DenOf`.  A table
 -- states its hangs through this, so the environment is a variable

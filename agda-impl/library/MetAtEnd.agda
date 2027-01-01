@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- A VISIBLE ROW BEFORE EVERY END IS MET AT THE END OF A RUN.  Wherever
+-- finitely many rows precede and they are listed, the last visible one
+-- before the row is reached first, by well-founded induction on `Few`.
 module library.MetAtEnd where
 
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)

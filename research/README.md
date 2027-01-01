@@ -139,7 +139,7 @@ in order.
 Those proofs are also already compositional. A former hands on its
 child's fact in two to six lines (`sobs.proof.connect.ConnRows`'s `c-twin`,
 `sobs.proof.takeWhile.TakeRest`'s `own-seat′`), and only a leaf and a reader argue it
-from the ground (`sobs.proof.leaves.MadeOrd`, `sobs.proof.connect.HotReads`). One theorem over
+from the ground (`sobs.proof.leaves.MadeOrd`, `library.HotReads`). One theorem over
 all formers would ask each for a proof of the same length, that its rows
 are translated, in place of the ones it removes.
 

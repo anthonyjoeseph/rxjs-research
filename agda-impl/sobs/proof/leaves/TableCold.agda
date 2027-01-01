@@ -43,7 +43,7 @@ open import library.ColdLeaf using (module Steps)
 open import library.ColdWalk using (det; asc; ends; tick-at)
 import library.ColdWalk as S
 open import library.MadeBy using (module Made)
-open import sobs.proof.leaves.MadeOrd using (leaf-rest)
+open import sobs.proof.common.MadeOrd using (leaf-rest)
 open import library.Horizon using (Tag; free; module Cuts)
 open import sobs.proof.common.TableCorr using (Corr)
 open import library.OkAt using (OkAt)

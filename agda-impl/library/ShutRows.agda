@@ -1,6 +1,8 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- WHAT AN END MAY BE EXCUSED FOR (`Past`), a connect's rows from its
+-- source's and its body's, and where a reader's rows stand to its
+-- subscription's.
 module library.ShutRows where
 
 import Data.List as L

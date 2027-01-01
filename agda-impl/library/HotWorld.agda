@@ -1,6 +1,9 @@
 {-# OPTIONS --safe --guardedness #-}
 
--- TODO-HEADER
+-- THE HOT ROWS IN SCOPE, AS TWO RUNS SEE THEM: which lie before a pair on
+-- each side (`EnvTo`, `EnvFrom`, the two halves of `EnvCut`), which a
+-- subscription reaches (`HotAt`, `World`), and what a held hang of the one
+-- run has on the other (`HangTo`, `HangFrom`).
 module library.HotWorld where
 
 import Data.List as L
@@ -36,7 +39,7 @@ open import library.TableFair using (EnvCut; Hid; Prior)
 ahead-back : ∀ {u u* y y*} → Ahead u u* y y* → y ≺ u → y* ≺ u* × ¬ y* ⊑ u*
 ahead-back {u} {u*} {y} {y*} (o , a , c , _) lt = other {u*} {y*} a (λ h → ≺-absurd {y} {u} lt (Equivalence.from o h)) , c
 
--- One direction of it: what lies before the one is imaged, or placed,
+-- One direction of a cut alike (`EnvCut`): what lies before the one is imaged, or placed,
 -- before the other (`EnvTo`); what is so before the other lies before the
 -- one (`EnvFrom`), or, a placement, an exempt pair `X` holds.
 EnvTo : ∀ {Γ} → Maps Γ → (ℕ → All Tb.Listed Γ) → ℕ → Pos → Pos → Set

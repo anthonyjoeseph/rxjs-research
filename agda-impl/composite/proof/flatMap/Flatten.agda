@@ -35,7 +35,7 @@ open import library.Merged using (module Merged)
 open import composite.implementation.Operators using (mergeMap; concatMap)
 open import library.Reading using (module Total; carries; module Elsewhere; at-root)
 open import library.Runs using (_≈_; Live)
-open import library.SyncShapes using (Sync; SyncAt)
+open import library.SyncShapes using (Sync)
 open import library.Shifted using (Moved; delayed; under)
 open import composite.proof.oneSource.Through using (mergeMap-of)
 open import library.Transfer using (module Shift)
@@ -56,16 +56,6 @@ as-merge exhaustᶠ                f s _ ap = same-rows (flatMap exhaustᶠ f s)
 
 concatMap-sync : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
 concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s λ {q} {a} _ → sy a (q ⊕ [ ix 1 ]))
-
--- So the lanes being over at once, one at a time is all at once, row for row.
-module Synced {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) (sy : ∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) where
-  private module B = Lanes.Same.Bd f s (sync-apart f s sy) 0
-
-  all-at-once : ∀ {q e} → events (concatMap f s) q e → events (mergeMap f s) q e
-  all-at-once = truncated B.to-merge B.from-merge
-
-  one-by-one : ∀ {q e} → events (mergeMap f s) q e → events (concatMap f s) q e
-  one-by-one = truncated B.from-merge B.to-merge
 
 flatMap-of-right : ∀ {A} op (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 flatMap-of-right op s n =
