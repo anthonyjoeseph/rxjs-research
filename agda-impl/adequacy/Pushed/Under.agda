@@ -123,7 +123,7 @@ private
 -- What is told as an instant ends is past the whole of every position the
 -- instant's subscriptions sit under.
 shut-past : ∀ {q p} ys → Under q p → at (shutAt p ⊕ ys) <ᴷ after q ≡ false
-shut-past {i ∙ []}      {p} ys (zs , _ , refl) = <ᴷ-asym (after (i ∙ [])) (at (shutAt p ⊕ ys)) (root-shut i _ _ ys)
+shut-past {i ∙ []}      {p} ys (zs , _ , refl) = <ᴷ-asym (after (i ∙ [])) (at (shutAt p ⊕ ys)) (root-shut i (round p) p ys)
 shut-past {i ∙ (a ∷ q)} {p} ys (zs , _ , refl) =
   <ᴷ-asym (after (i ∙ (a ∷ q))) (at (shutAt p ⊕ ys))
     (after-lt (i ∙ (a ∷ q)) (shutAt p ⊕ ys) (ends-up (i ∙ (a ∷ q)) zs ys) λ z e → apart {i} a {q ++ zs} (∷-injectiveˡ (cong path e)))
