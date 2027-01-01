@@ -15,11 +15,8 @@ module sobs.proof.connect.ConnCorr where
 
 open import Data.Bool using (T; not)
 open import Data.Empty using (⊥-elim)
-open import Data.List using ([]; _∷_; [_])
+open import Data.List using ([]; [_])
 import Data.List as L
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.All using (_∷_)
-open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Fin using () renaming (zero to fzero; suc to fsuc)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -30,9 +27,9 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; con
 open import Relation.Nullary using (¬_; yes; no)
 open import Relation.Nullary.Decidable.Core using (T?)
 
-open import denotation.Position using (Pos; Instant; _≟ᵖ_; _≟ⁱ_; ix; inside; _⊕_)
+open import denotation.Position using (Pos; Instant; _≟ᵖ_; ix; inside; _⊕_)
 open import denotation.EmissionSet using (Ev; out; end; skip; pin; Unpinned; _≺_; _≼_; module Connecting)
-open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-or-≻; ≼-split; ≺→≼)
+open import denotation.Laws.Modulus using (≺-absurd; ≺-ext; ≺-≼-≺; ≼-≺-≺; ≺-irrefl; ≺-trans; ≼-refl; ≼-split; ≺→≼)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; inside-⊑; InvAt)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (hotOf; ends; rows)
@@ -41,7 +38,8 @@ open import library.Attribution using (Live; Shown; One)
 open import sobs.implementation.InstEmit using (valuesOf; IE)
 open import library.Readings using (instantOf; inst-⊕)
 open import sobs.implementation.Operators using (ext)
-open import sobs.proof.common.TableCorr using (Corr; Muted; nl-ev)
+open import library.ReadRows using (Muted)
+open import sobs.proof.common.TableCorr using (Corr; nl-ev)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.Horizon using (T-not; not-T)
@@ -59,32 +57,10 @@ open import sobs.proof.connect.ConnCx using (ConnCx; module ConnCx)
 open import sobs.proof.connect.ConnTable using (module Conn)
 open import library.ConnPos using (if-t→; if-t←; end-by)
 open import sobs.proof.connect.ConnFair using (module ConnFair)
-open import sobs.proof.connect.ConnHangs using (home-by; meet-swap)
+open import library.OffPairs using (home-by; meet-swap)
 open import sobs.proof.connect.ConnPast using (module ConnPas)
 open import sobs.proof.connect.ConnStable using (module ConnStab)
-
--- THE FIRST UNPINNED ROW OF AN INSTANT, where there is one.
-First : ∀ {X : Set} → L.List (Pos × Ev X) → Instant → Set
-First {X} xs i = Σ Pos λ k₀ → Σ (Ev X) λ e₀ → (k₀ , e₀) ∈ xs × Unpinned e₀ × instantOf k₀ ≡ i
-               × (∀ {k e} → (k , e) ∈ xs → Unpinned e → instantOf k ≡ i → k₀ ≼ k)
-
-unpinned? : ∀ {X : Set} (e : Ev X) → Unpinned e ⊎ ¬ Unpinned e
-unpinned? (out _) = inj₁ tt
-unpinned? skip    = inj₁ tt
-unpinned? end     = inj₁ tt
-unpinned? (pin _) = inj₂ λ ()
-
-first? : ∀ {X : Set} (xs : L.List (Pos × Ev X)) i → First xs i ⊎ (∀ {k e} → (k , e) ∈ xs → Unpinned e → ¬ instantOf k ≡ i)
-first? [] i = inj₂ λ ()
-first? ((c , e) ∷ xs) i with first? xs i | unpinned? e | instantOf c ≟ⁱ i
-... | inj₂ n | inj₂ pd | _      = inj₂ λ { (here refl) un _ → pd un ; (there m) → n m }
-... | inj₂ n | inj₁ _  | no ne  = inj₂ λ { (here refl) _ → ne ; (there m) → n m }
-... | inj₂ n | inj₁ un | yes eq = inj₁ (c , e , here refl , un , eq , λ { (here refl) _ _ → ≼-refl {c} ; (there m) u q → ⊥-elim (n m u q) })
-... | inj₁ (k₀ , e₀ , m₀ , un₀ , eq₀ , le) | inj₂ pd | _     = inj₁ (k₀ , e₀ , there m₀ , un₀ , eq₀ , λ { (here refl) u _ → ⊥-elim (pd u) ; (there m) → le m })
-... | inj₁ (k₀ , e₀ , m₀ , un₀ , eq₀ , le) | inj₁ _  | no ne = inj₁ (k₀ , e₀ , there m₀ , un₀ , eq₀ , λ { (here refl) _ q → ⊥-elim (ne q) ; (there m) → le m })
-... | inj₁ (k₀ , e₀ , m₀ , un₀ , eq₀ , le) | inj₁ un | yes eq with ≼-or-≻ k₀ c
-...   | inj₁ kc = inj₁ (k₀ , e₀ , there m₀ , un₀ , eq₀ , λ { (here refl) _ _ → kc ; (there m) → le m })
-...   | inj₂ ck = inj₁ (c , e , here refl , un , eq , λ { (here refl) _ _ → ≼-refl {c} ; {k} (there m) u q → ≺→≼ {c} {k} (≺-≼-≺ {c} {k₀} {k} ck (le m u q)) })
+open import library.FirstRow using (unpinned?; first?)
 
 module ConnCor {Γ A B} (cx : ConnCx Γ A B) where
 

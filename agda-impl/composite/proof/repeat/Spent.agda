@@ -38,24 +38,17 @@ open import library.Ticks using (tick-≺)
 open import library.Programs using (events; Unbatched; plain)
 open import library.TablePos using (under-past)
 open import composite.proof.common.Chain using (module Chain)
-open import composite.proof.flatMap.Flatten using (live-at)
+open import library.SyncRows using (live-at)
 open import library.Under using (here-or-later)
 open import library.Merged using (few-part; few-visible; val-end)
-open import composite.proof.common.Now using (now-of; module Now)
+open import library.NowRuns using (now-of; module Now)
 open import composite.proof.common.Onto using (lane-row)
 open import composite.implementation.Operators using (concatMap)
-open import composite.proof.merge.Pair using (tick-≼; ≺-tick)
+open import library.MergeSlots using (tick-≼; ≺-tick)
 open import library.Reading using (⊑-tick; at-root)
 open import library.Shifted using (Moved; elsewhere; turned; under; module Image)
 open import library.Transfer using (EvR; forth)
-
--- Finitely many rows in all.
-Spent : ∀ {A} → Unbatched [] A → Set
-Spent s = Σ (List Pos) λ ks → ∀ {k e} → events s k e → k ∈ ks
-
--- A program completed at tick `T` hides nothing at tick `K`.
-Clear : ∀ {A} → Unbatched [] A → ℕ → ℕ → Set
-Clear s T K = Spent s ⊎ (0 < T × K ≡ T)
+open import library.ClearOf using (Spent; Clear)
 
 module Lanes {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
   open Chain f (of xs)

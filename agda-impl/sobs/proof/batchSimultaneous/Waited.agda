@@ -11,7 +11,7 @@ module sobs.proof.batchSimultaneous.Waited where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; [_])
 open import Data.Product using (_×_; _,_)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; subst₂)
 open import Relation.Nullary using (¬_)
@@ -19,28 +19,21 @@ open import Relation.Nullary using (¬_)
 open import denotation.Position using (Pos; instant; ix; sub; shutAt; _⊕_)
 open import denotation.EmissionSet using (Den; out; end; enter; _≺_; _≼_; Superseded)
 open import denotation.Read using (Visible)
-open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd)
+open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≼-or-≻; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Worlds using (InvAt; shut-after)
-open import sobs.proof.batchSimultaneous.Asking using (asked; ahead)
+open import library.Asking using (asked; ahead)
 open import sobs.proof.batchSimultaneous.Batch using (Last; Goes)
-open import sobs.proof.batchSimultaneous.Begun using (Ans; Found; excused; answer; module Found)
+open import library.Begun using (Ans; Found; excused; answer; module Found)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
 open import sobs.proof.batchSimultaneous.Heeded using (module Reading)
 open import sobs.implementation.InstEmit using (InstEmit)
 open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
 open import library.Keeps using (own-sub)
-open import sobs.proof.batchSimultaneous.Place using (up-lane)
+open import library.Place using (up-lane)
 open import library.Spread using (under-≺)
 open import library.Readings using (inst-⊕)
 open import sobs.proof.batchSimultaneous.Told using (module Tell)
-
--- Before, at, or after.
-cmp : ∀ a b → a ≺ b ⊎ a ≡ b ⊎ b ≺ a
-cmp a b with ≼-or-≻ a b
-... | inj₂ h = inj₂ (inj₂ h)
-... | inj₁ le with ≼-split {a} {b} le
-...   | inj₁ h = inj₁ h
-...   | inj₂ e = inj₂ (inj₁ e)
+open import library.BelowMark using (cmp)
 
 module Waiting {A : Set} (d : Den (InstEmit A)) (p : Pos) {H : Pos → Set} (I : InvAt H (p ⊕ [ ix 1 ]) (enter d (p ⊕ [ ix 1 ])))
   (begun : ∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter d (p ⊕ [ ix 1 ]))) where

@@ -10,7 +10,6 @@ module sobs.proof.flatMap.JoinGenCut where
 open import Data.Bool using (T)
 open import Data.List using ([_])
 open import Data.List.Relation.Unary.All using (All)
-open import Data.Maybe using (Maybe)
 import Data.Maybe as M
 open import Data.Nat using (ℕ; _≤_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -22,7 +21,8 @@ open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; inside; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; end)
-open import sobs.proof.flatMap.TableFlat using (end-agree; module Flat)
+open import library.TabRows using (end-agree)
+open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≼-refl; AgreeTo; upto)
 open import library.Horizon using (module Cuts)
 import quickcheck.Tabled as Tb
@@ -37,13 +37,7 @@ open import library.TableFair using (LinkedOn)
 open import sobs.proof.common.TableEnv using (EnvR; maps; lw; lw*; Out)
 open import sobs.proof.flatMap.MergeCorr using (module MergeCorr)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
-
--- A row listed as a pin is no end, where a position lists one event.
-no-end : ∀ {B X : Set} {k r₁ : Pos} {t : Maybe (Tb.Listed B)} → (∀ {e e′} → TR t k e → TR t k e′ → e ≡ e′) → TR t k (pin r₁) → TR t k end → X
-no-end {B} {X} {r₁ = r₁} fn x z = pin≢end (fn x z)
-  where
-    pin≢end : _≡_ {A = Ev B} (pin r₁) end → X
-    pin≢end ()
+open import library.JoinReads using (no-end)
 
 module JoinGenCut {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

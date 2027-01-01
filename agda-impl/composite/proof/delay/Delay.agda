@@ -40,13 +40,13 @@ open import library.Ticks using (tick-≺)
 open import library.Layers using (inv-at; seen-at; run-row)
 open import library.Stamps using (Met; Ends; values)
 open import library.Programs using (events; Unbatched; Fixed; fixedˢ; plain)
-open import composite.proof.common.Chain using (ends-snoc; Over; over-fun)
-open import composite.proof.common.Living using (live-merged; few-by-tick)
+open import library.SameList using (ends-snoc; Over; over-fun)
+open import library.Living using (live-merged; few-by-tick)
 open import library.Merged using (module Merged; val-end; reached; few-visible; listed)
 open import composite.implementation.Operators using (delay)
 open import library.Reading using (closed; read-off; Match; Read; []; keep; drop; at-root)
 open import library.Runs using (timed; Finishes; Live; wait)
-open import composite.proof.flatMap.Turns using (finished; values-timed)
+open import library.Finishing using (finished; values-timed)
 
 ------------------------------------------------------------------------
 -- One timer

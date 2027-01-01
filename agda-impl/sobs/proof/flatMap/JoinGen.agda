@@ -46,32 +46,23 @@ open import sobs.proof.common.TableCorr using (Corr; nl-ev)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Side; Rel; off*-mark)
 open import library.TableKit using (TR)
-open import library.HorizonCorr using (ix0-first; module Inter; Own; OwnPut; _∪²_; Btw; PB; PA; module SubX)
+open import library.HorizonCorr using (module Inter; Own; OwnPut; _∪²_; Btw; PB; PA; module SubX)
 open import library.TablePos using (asRow; asRoot; asPut; _⊕ˡ_; ⊑-⊕ˡ)
 open import sobs.proof.common.ElabTab using (Ren; TabE; FlatE)
 open import library.TableDen using (Aligned; Admits; dbd; tab-at)
 open import library.TableFair using (EnvCut; Meet; LinkedOn; BdFair; Fair; Hung; Seated; seat-dn) renaming (seat-of to seated-at)
-open import sobs.proof.common.TableEnv using (cut-to; cut-from; World; EnvR; maps; lw; lw*; Out; RestAt)
+open import library.HotWorld using (cut-to; cut-from; World)
+open import sobs.proof.common.TableEnv using (EnvR; maps; lw; lw*; Out; RestAt)
 open import sobs.proof.common.Hung using (hung-row; hung-put; hung-shown)
-open import sobs.proof.flatMap.SrcSeen using (SrcShown; fewer)
+open import sobs.proof.common.SrcSeen using (SrcShown; fewer)
 open import sobs.proof.flatMap.MergeCorr using (module MergeCorr)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)
 open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import sobs.proof.flatMap.share.ShareBd using (module ShareBd)
 open import library.PosDown using (bh-btw; past-ext; ext⇔; chain)
+open import library.JoinReads using (guard-ord; meet⇔)
 open JoinBd using (outerB; laneB; laneH)
-
--- A pair two guards meet cuts their parents alike: each parent
--- lies just before its guard, which the pair lies over on neither side.
-guard-ord : ∀ {r r* z z*} → Meet asRow (r ⊕ [ ix 0 ]) (r* ⊕ [ ix 0 ]) z z* → (r ≺ z → r* ≺ z*) × (r* ≺ z* → r ≺ z)
-guard-ord {r} {r*} {z} {z*} tw =
-    (λ h → ≺-trans {r*} {r* ⊕ [ ix 0 ]} {z*} (≺-ext r* []) (Equivalence.to (proj₁ tw) (ix0-first {r} {z} h (proj₁ (proj₂ tw)))))
-  , (λ h → ≺-trans {r} {r ⊕ [ ix 0 ]} {z} (≺-ext r []) (Equivalence.from (proj₁ tw) (ix0-first {r*} {z*} h (proj₂ (proj₂ tw)))))
-
--- A meeting, read as an order both ways.
-meet⇔ : ∀ {u u* z z*} → u ≺ z ⇔ u* ≺ z* → (u ≺ z → u* ≺ z*) × (u* ≺ z* → u ≺ z)
-meet⇔ o = Equivalence.to o , Equivalence.from o
 
 module JoinGen {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

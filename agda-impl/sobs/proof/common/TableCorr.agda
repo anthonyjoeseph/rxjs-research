@@ -7,19 +7,20 @@ module sobs.proof.common.TableCorr where
 
 open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]) renaming (map₁ to ⊎-map₁)
-open import Data.Empty using (⊥)
+open import Data.Unit using (tt)
 open import Function using (_⇔_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (Ev; out; skip; end; pin; Unpinned; EmissionSet; _≺_; _≼_)
+open import denotation.EmissionSet using (end; Ev; out; skip; pin; Unpinned; EmissionSet; _≺_; _≼_)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.InstEmit using (valuesOf; IE)
 open import library.Readings using (instantOf)
 open import library.Attribution using (One; Shown; Live)
 
 open import sobs.proof.common.Matched using (M)
+open import library.ReadRows using (Muted)
 
 -- TWO RUNS CORRESPOND along `φ`, subscribed at `s` and `s*`: each
 -- unpinned plain row on its image, a late skip put late instead, as
@@ -46,19 +47,7 @@ open import sobs.proof.common.Matched using (M)
 -- watches every hot in scope, so it shows a skip in an instant a hot emits
 -- in though nothing of the plain run is in that instant.  A row is placed
 -- or heard; which rows are heard is the subterm's own (`Rel.Hd`), and
--- `sobs.proof.common.TableEnv.Out` ties each to a hot's row.
--- A row that shows nothing and ends nothing.
-Muted : ∀ {X : Set} → Ev X → Set
-Muted e = e ≡ skip ⊎ Σ Pos λ r → e ≡ pin r
-
-muted-out : ∀ {X : Set} {e : Ev X} {x} → Muted e → e ≡ out x → ⊥
-muted-out (inj₁ refl) ()
-muted-out (inj₂ (_ , refl)) ()
-
-muted-end : ∀ {X : Set} {e : Ev X} → Muted e → e ≡ end → ⊥
-muted-end (inj₁ refl) ()
-muted-end (inj₂ (_ , refl)) ()
-
+-- `sobs.proof.common.TableEnv` ties each to a hot's row.
 record Corr {A : Set} (s s* : Pos) (φ : Pos → Pos) (Put : Pos → Pos → Set) (Late Hd : Pos → Set) (L : EmissionSet A) (L* : EmissionSet (IE A)) : Set where
   Imaged : Pos → Ev A → Set
   Imaged k e = Σ (Ev (IE A)) λ e′ → L* (φ k) e′ × M e e′
@@ -144,3 +133,10 @@ corr-≃ {A} {s} {s*} {φ} {Put} {Late} {Hd} {L} {K} {L*} {K*} to from to* from*
     pinAt : ∀ {k p} → C.PinAt k p
           → (Σ Pos λ l → Σ Pos λ p′ → K* l (pin p′) × Put k l × (∀ {k₀ a} → K k₀ (out a) → φ k₀ ≺ p′ → k₀ ≺ p)) × Homed k
     pinAt ((l , p′ , y , pl , past) , h) = (l , p′ , to* y , pl , λ x lt → past (from x) lt) , homed h
+
+-- A plain end's image, an end.
+corr-end : ∀ {A s s* φ Put Late Hd L L*} → Corr {A} s s* φ Put Late Hd L L* → ∀ {k} → L k end → L* (φ k) end
+corr-end C x with Corr.row→ C x tt
+... | inj₂ (() , _)
+... | inj₁ ((_ , y , m) , _) with proj₁ m tt
+...   | refl = y

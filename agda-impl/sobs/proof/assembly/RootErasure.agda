@@ -71,10 +71,11 @@ open import library.TableKit using (in-keys)
 open import sobs.proof.common.RelRecord using (Rel; module Rel; rel-put-pull)
 open import sobs.proof.common.Matched using (M)
 open import library.HorizonCorr using (module Inter)
-open import sobs.proof.assembly.RootDeep using (ok-root; ok-core)
+open import library.FewClear using (ok-root)
+open import sobs.proof.assembly.RootDeep using (ok-core)
 open import sobs.proof.assembly.RootLead using (module Lead)
 open import sobs.proof.assembly.RootSame using (module Same)
-open import sobs.proof.assembly.Settled using (module Run; module Reaches; reaches)
+open import library.Settled using (module Run; module Reaches; reaches)
 open import sobs.proof.assembly.TableTop using (Top; module Top)
 
 -- Lists kept for each cut up to one.

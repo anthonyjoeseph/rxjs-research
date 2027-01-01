@@ -10,10 +10,10 @@ module composite.proof.common.Onto where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_])
 import Data.List as L
-open import Data.List.Properties using (++-identityʳ; map-++; ∷ʳ-injective)
+open import Data.List.Properties using (++-identityʳ; ∷ʳ-injective)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
-open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
+open import Data.List.Relation.Binary.Prefix.Heterogeneous using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; zero; suc; _<_; _≤_; _+_; _⊔_; z≤n; s≤s)
@@ -43,35 +43,19 @@ open import denotation.Read using (Visible; [])
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Ticks using (tick-≺)
-open import library.Layers using (at-func; seen-at; run-row; snoc-view)
+open import library.Layers using (seen-at; run-row; snoc-view)
 open import library.Stamps using (Met; outs)
 open import library.Programs using (events; Unbatched; plain)
-open import composite.proof.common.Chain using (Firsts; []; _▹_; firsts; ends-snoc; later; at; Over; over-fun; moved-tick; module Chain)
-open import composite.proof.flatMap.Flatten using (live-at)
-open import composite.proof.common.Layout using (through)
+open import library.SameList using (Firsts; []; _▹_; firsts; ends-snoc; later; at; Over; over-fun; moved-tick)
+open import composite.proof.common.Chain using (module Chain)
+open import library.SyncRows using (live-at)
 open import library.Merged using (reached; val-end) renaming (whole to few-all)
 open import composite.implementation.Operators using (concatMap)
 open import library.Reading using (at-root; module Elsewhere)
 open import library.Runs using (timed; Live)
 open import library.Shifted using (Moved; turned; under; elsewhere; module Image)
 open import library.Transfer using (EvR; forth)
-
-------------------------------------------------------------------------
--- Runs to one row
-
-prefix-anti : ∀ {X : Set} {xs ys : List X} → Prefix _≡_ xs ys → Prefix _≡_ ys xs → xs ≡ ys
-prefix-anti []         []         = refl
-prefix-anti (refl ∷ p) (_ ∷ q)    = cong (_ ∷_) (prefix-anti p q)
-
-same-run : ∀ {X} (s : Unbatched [] X) xs ys {r} → Met (events s) (xs ++ [ r ]) → Met (events s) (ys ++ [ r ]) → xs ++ [ r ] ≡ ys ++ [ r ]
-same-run s xs ys m m′ = prefix-anti (through (at-func (plain s)) xs m m′ (∈-++⁺ʳ ys (here refl))) (through (at-func (plain s)) ys m′ m (∈-++⁺ʳ xs (here refl)))
-
--- A list's last item, read off its image.
-unsnoc : ∀ {X Y : Set} (g : X → Y) xs {ys y} → L.map g xs ≡ ys ∷ʳ y → Σ (List X) λ zs → Σ X λ z → xs ≡ zs ∷ʳ z × L.map g zs ≡ ys × g z ≡ y
-unsnoc g xs {ys} eq with snoc-view xs
-unsnoc g _ {[]}    () | inj₁ refl
-unsnoc g _ {_ ∷ _} () | inj₁ refl
-unsnoc g _ {ys} eq | inj₂ (zs , z , refl) = let (a , b) = ∷ʳ-injective (L.map g zs) ys (trans (sym (map-++ g zs [ z ])) eq) in zs , z , refl , a , b
+open import library.RunEnds using (same-run; unsnoc)
 
 module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   open Chain f s

@@ -19,16 +19,16 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; subst₂; cong)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; Label; _≟ᵖ_; _≟ⁱ_; ix; sub; _⊕_)
+open import denotation.Position using (Pos; Label; _≟ᵖ_; ix; sub; _⊕_)
 open import library.PosDown using (as-ah)
-open import library.Instants using (_≺ⁱ_; ≺-instant; instant-≺; btw)
+open import library.Instants using (btw)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import library.Readings using (instantOf)
-open import denotation.Laws.Worlds using (first-child; _⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-trans; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-≼; ⊑-snoc⁺; ⊑-trans; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-trans; ≺-irrefl; ≺-absurd; ≼-refl; ≼-trans; ticks; ≺→≼; ≺-≼-≺; ≼-split; ≺-ext; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.InstEmit using (IE)
@@ -49,19 +49,10 @@ open import Data.List.Relation.Unary.Any using () renaming (map to any-map)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)
 open import sobs.proof.flatMap.LaneCorr using (module LaneCorr)
 open import sobs.proof.flatMap.SeatUnder using (module SeatUnder)
-open import sobs.proof.flatMap.MergeCorr using (dec; skip-out; ⇔-subst; module MergeCorr)
-
--- Between a row and one at or after it of its instant, only that instant.
-btw≼ : ∀ a x b → a ≺ x → x ≼ b → instantOf a ≡ instantOf b → instantOf x ≡ instantOf a
-btw≼ a x b ax xb ab with instantOf x ≟ⁱ instantOf a
-... | yes e = e
-... | no ne = ⊥-elim (xb (instant-≺ b x (subst (_≺ⁱ instantOf x) ab (≺-instant a x ax (λ e → ne (sym e))))))
-
--- Before a position's first child: before the position, or it.
-below-mark : ∀ {k c} → k ≺ (c ⊕ [ ix 0 ]) → k ≺ c ⊎ k ≡ c
-below-mark {k} {c} lt with ≼-or-≻ k c
-... | inj₁ le = ≼-split {k} {c} le
-... | inj₂ gt = ⊥-elim (first-child c {k} gt lt)
+open import library.ReadRows using (skip-out; ⇔-subst)
+open import sobs.proof.flatMap.MergeCorr using (dec; module MergeCorr)
+open import library.BelowMark using (below-mark)
+open import library.InsideInst using (btw≼)
 
 module MergeParts {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -3,7 +3,7 @@
 -- A SHARED RUN'S READER AND ITS ELABORATION, RELATED (`joined-out`): the
 -- order facts of the map `JoinedCorr` gives.  Where the run is over as the
 -- reader comes, the one row is a leaf's, a step of the subscription's own
--- burst (`sobs.proof.leaves.MadeOrd`); elsewhere each fact is the raw reader's,
+-- burst (`sobs.proof.common.MadeOrd`); elsewhere each fact is the raw reader's,
 -- its elaborated subscription two labels up.
 module sobs.proof.connect.JoinedRead where
 
@@ -28,22 +28,22 @@ open import denotation.Laws.Modulus using (≼-trans)
 open import denotation.Laws.Worlds using (_⊑_)
 import quickcheck.Tabled as Tb
 open import library.HorizonCorr using (module Inter; Own; OwnPut)
-open import sobs.proof.connect.HotHangs using (module Reads; mark-far)
+open import library.HotHangs using (module Reads; mark-far)
 open import sobs.proof.connect.JoinedRows using (module JoinedRows)
 open import sobs.proof.connect.JoinedCorr using (module JoinedCorr; pick)
 open import library.Listing using (UncutEnv)
-open import sobs.proof.leaves.MadeOrd using (module Made)
+open import library.MadeBy using (module Made)
 open import library.PosDown using (Aside; before-lane; lvl-sub*)
 open import sobs.implementation.Operators using (module Operators)
 open import sobs.implementation.InstEmit using (IE)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel; Same; same; φ≡; nl→; lt→; put→)
 open import library.TableDen using (Admits; Aligned; AlignedAt)
-open import sobs.proof.common.TableEnv using (EnvEq; EnvR; Out; Rest; RestAt; cut-from; cut-to; hang-mark; hangs←; hangs→; lw; lw*; maps;
-  out; shown-un)
+open import library.HotWorld using (cut-from; cut-to)
+open import sobs.proof.common.TableEnv using (EnvEq; EnvR; Out; Rest; RestAt; hang-mark; hangs←; hangs→; lw; lw*; maps; out; shown-un)
 open import library.TableFair using (BdFair; EnvCut; Fair; Good; LinkedOn; Seated; back; beyond; fair-dn; fair-ext; good; lv-of; seat-of; there′; watch; wcut; PartsOf)
 open import sobs.proof.common.RelParts using (Parts)
-open import sobs.proof.flatMap.TableFlat using (≼-ˡ)
+open import library.TabRows using (≼-ˡ)
 open import library.TableKit using (TR)
 open import library.TablePos using (Linked; Lvl; Order; alike; asRoot; asRow; cut; cut-put; shownᵇ; twin-sym; _⊕ˡ_)
 open import sobs.proof.common.ElabTab using (Ren)

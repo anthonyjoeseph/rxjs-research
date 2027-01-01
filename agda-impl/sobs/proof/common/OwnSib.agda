@@ -12,13 +12,11 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.Maybe using (Maybe)
 open import Data.Nat using (ℕ)
 open import Data.Product using (_,_)
-open import Function using (mk⇔; Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; trans; subst; sym)
 open import Relation.Nullary using (¬_)
 
 open import denotation.Position using (Pos; ix; sub; _⊕_)
-open import denotation.EmissionSet using (Unpinned; _≺_)
-open import denotation.Laws.Worlds using (⊑-≼)
+open import denotation.EmissionSet using (Unpinned)
 import quickcheck.Tabled as Tb
 open import sobs.implementation.InstEmit using (IE)
 open import library.Horizon using (Tag)
@@ -26,20 +24,11 @@ open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableKit using (TR)
 open import library.Readings using (inst-⊕)
-open import library.TablePos using (asRow; asRead; asRoot; Order; Twin; inst-ˡ; _⊕ˡ_; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
+open import library.TablePos using (asRow; asRead; Twin; inst-ˡ; _⊕ˡ_; linked-l; linked-r*; lane-up; lane-inj; ns-ix; ψ)
 open import library.TableDen using (Maps)
 open import library.TableFair using (Fair; fair; Live; clears; roots; seat-lanes)
 open import sobs.proof.common.TableEnv using (RestAt; own-lane)
 open import library.PosDown using (lane-dn)
-
--- A row whose later child is twin to a pair, before it on both sides, is
--- its creator.
-past-behind : ∀ {q q* y y*} → Twin (q ⊕ [ ix 2 ]) (q* ⊕ [ ix 2 ]) y y* → q ≺ y → q* ≺ y* → Order asRoot q q* y y*
-past-behind {q} {q*} {y} {y*} (_ , i , _) lt lt* =
-  mk⇔ (λ _ → lt*) (λ _ → lt)
-  , mk⇔ (λ e → trans (sym (inst-⊕ q* [ ix 2 ])) (Equivalence.to i (trans (inst-⊕ q [ ix 2 ]) e)))
-        (λ e → trans (sym (inst-⊕ q [ ix 2 ])) (Equivalence.from i (trans (inst-⊕ q* [ ix 2 ]) e)))
-  , (λ yq → ⊑-≼ yq lt) , (λ yq → ⊑-≼ yq lt*)
 
 -- A LIVE ROW'S CHILD, fair to another subscription under the row it is
 -- twin to: it lies in the row's lanes alone, whose readers are fair to

@@ -5,7 +5,7 @@
 -- shown was followed by nothing for the wait, or was the last.
 module composite.proof.debounce.Debounce where
 
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc; _+_; _≤_)
@@ -15,19 +15,18 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst; subst₂)
 
 open import Tree using (cold; connected; map)
-open import denotation.Position using (Pos; ix; sub; last; _⊕_; root; tick)
+open import denotation.Position using (Pos; ix; sub; _⊕_; root; tick)
 open import denotation.Events using (ofᴱ)
 open import denotation.EmissionSet using (out; end; hot; InE; at-out; on-out; map-out; _≺_; _≼_; enter; ⟦_⟧; module Joining)
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; entered-few)
 open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
-open import denotation.Laws.Worlds.Leaves using (of-idx)
 open import library.Programs using (events; Unbatched; plain)
 open import composite.proof.debounce.First using (first-only)
 open import library.Merged using (module Joined; few-visible; reached; val-end)
 open import composite.proof.common.Noticed using (module Notices; few-map)
 open import composite.implementation.Operators using (notices; mergeMap; settle; settling; first-of; debounceTime)
-open import composite.proof.merge.Pair using (tick-≼)
+open import library.MergeSlots using (tick-≼)
 open import library.Reading using (⊑-tick)
 open import library.Runs using (wait)
 open import library.Shared using (module Shared; module Ear)
@@ -35,13 +34,7 @@ open import library.Shifted using (Moved; delayed; under)
 open import library.Sides using (module Sides)
 open import composite.proof.throttle.Throttle using (fires-at)
 open import library.Transfer using (module Shift)
-
-of-under : ∀ {X : Set} {s i} {xs : List X} {k e} → InE (ofᴱ s i xs) k e → s ⊑ k
-of-under {s = s} {i} {xs} x = go (of-idx s i xs x)
-  where
-    go : ∀ {k} → (Σ _ λ j → i ≤ j × k ≡ s ⊕ [ ix j ]) ⊎ k ≡ s ⊕ [ last ] → s ⊑ k
-    go (inj₁ (_ , _ , refl)) = ⊑-snoc⁺ s
-    go (inj₂ refl)           = ⊑-snoc⁺ s
+open import library.ShortRows using (of-under)
 
 module _ {A : Set} (d : ℕ) (s : Unbatched [] A) where
   private

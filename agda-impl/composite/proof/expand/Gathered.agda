@@ -15,22 +15,21 @@ open import Data.List.Membership.Propositional.Properties.WithK using (unique∧
 open import Data.List.Properties using (map-++)
 open import Data.List.Relation.Binary.BagAndSetEquality using (∼bag⇒↭)
 open import Data.List.Relation.Binary.Permutation.Propositional using (_↭_; prep; swap; ↭-refl; ↭-trans; ↭-reflexive) renaming (refl to same; trans to then)
-open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (map⁺; ++⁺; ++⁺ˡ; shifts)
+open import Data.List.Relation.Binary.Permutation.Propositional.Properties using (map⁺; ++⁺)
 open import Data.List.Relation.Unary.All using (All; []; lookup)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 import Data.List.Relation.Unary.AllPairs as AllPairs
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 import Data.List.Relation.Unary.Unique.Propositional.Properties as Unique
-open import Data.Maybe using (just)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (mk⇔)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
+open import Relation.Binary.PropositionalEquality using (refl; sym; subst)
 
 open import denotation.Position using (Pos; ix; _⊕_; root)
-open import denotation.EmissionSet using (out; end; skip; pin; enter; module Joining; LaneOf; Ended)
+open import denotation.EmissionSet using (out; end; enter; module Joining; LaneOf; Ended)
 open import denotation.Laws using (inv-⟦⟧)
 open import denotation.Laws.JoinInv using (module Join)
 open import denotation.Laws.Modulus using (≺-irrefl; ≺→≼; ≼-refl; ≼-or-≻; ≼-trans)
@@ -40,46 +39,17 @@ open import library.Stamps using (Met; outs; values; Ends)
 open import library.Programs using (events; Unbatched; plain)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import composite.proof.common.Chain using (Rising; rising; out-in; ends-snoc)
-open import composite.proof.common.Layout using (Rows)
-open import composite.proof.common.Living using (live-merged; few-by-tick)
+open import library.SameList using (Rising; rising; out-in; ends-snoc)
+open import library.LayoutRows using (Rows)
+open import library.Living using (live-merged; few-by-tick)
 open import library.Merged using (module Merged; listed; reached)
 open import composite.implementation.Operators using (mergeMap)
-open import library.Reading using (at-root; module Elsewhere; module Total; Read; []; keep; drop; read-off; closed; closed-at)
+open import library.Reading using (at-root; module Elsewhere; module Total; []; read-off; closed; closed-at)
 open import library.Runs using (Finishes; Live)
 open import library.Shifted using (under)
 open import library.Transfer using (module Shift)
-open import composite.proof.flatMap.Turns using (all-met)
-
--- Completes, with these values in some order, and never hangs.
-Shows : ∀ {A} → Unbatched [] A → List A → Set
-Shows s bs = Live s × Σ _ λ us → Finishes s us × us ↭ bs
-
-rising-unique : ∀ {X : Set} {xs : List (Pos × X)} → Rising xs → Unique xs
-rising-unique = AllPairs.map λ { {q , _} lt refl → ≺-irrefl {q} lt }
-
-concatMap-↭ : ∀ {A B : Set} (h : A → List B) {xs ys} → xs ↭ ys → concatMap h xs ↭ concatMap h ys
-concatMap-↭ h same         = ↭-refl
-concatMap-↭ h (prep x p)   = ++⁺ˡ (h x) (concatMap-↭ h p)
-concatMap-↭ h (swap x y p) = ↭-trans (shifts (h x) (h y)) (++⁺ˡ (h y) (++⁺ˡ (h x) (concatMap-↭ h p)))
-concatMap-↭ h (then p q)   = ↭-trans (concatMap-↭ h p) (concatMap-↭ h q)
-
-------------------------------------------------------------------------
--- A completed run, met where a lane is
-
-module _ {A : Set} {M : Pos → Pos → Set} where
-  same-values : ∀ {rs rs′ : Rows A} → Read just M rs rs′ → values rs ≡ values rs′
-  same-values []                        = refl
-  same-values (keep {e = out a} _ refl r) = cong (a ∷_) (same-values r)
-  same-values (keep {e = skip} _ refl r)  = same-values r
-  same-values (keep {e = pin _} _ refl r) = same-values r
-  same-values (keep {e = end} _ refl r)   = same-values r
-  same-values (drop () _)
-
-  same-ends : ∀ {rs rs′ : Rows A} → Read just M rs rs′ → Ends rs → Ends rs′
-  same-ends (keep _ refl _) (here eq) = here eq
-  same-ends (keep _ refl r) (there i) = there (same-ends r i)
-  same-ends (drop () _) _
+open import library.Finishing using (all-met)
+open import library.BagOf using (Shows; rising-unique; same-values; same-ends)
 
 module _ {A B} (f : A → Unbatched [] B) (h : A → List B) (s : Unbatched [] A) {as} (lvs : Live s) (fin : Finishes s as) (ls : All (λ a → Shows (f a) (h a)) as) where
   private

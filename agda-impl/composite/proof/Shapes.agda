@@ -5,7 +5,7 @@
 -- functions it stands for, and a finite tree of results.
 module composite.proof.Shapes where
 
-open import Data.Bool using (Bool; false)
+open import Data.Bool using (false)
 open import Data.List using (List; []; _∷_; _++_; length; concatMap; filterᵇ; takeWhileᵇ)
 import Data.List as L
 open import Data.List.NonEmpty using (tail)
@@ -18,12 +18,10 @@ open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (map; scan; takeWhile)
-open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (end; enter; ⟦_⟧)
-open import library.Readings using (instantOf)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (events; Unbatched)
 open import composite.implementation.Operators using (filter; Report; opened; closed; said)
+open import library.SyncShapes using (Pipeline; done; mapᵖ; filterᵖ; scanᵖ; takeWhileᵖ)
 
 ------------------------------------------------------------------------
 -- Buffers
@@ -66,30 +64,12 @@ started []              = []
 started (opened a ∷ rs) = a ∷ started rs
 started (_ ∷ rs)        = started rs
 
-------------------------------------------------------------------------
--- Programs
-
--- Completes within the call that subscribes it.
-SyncAt : ∀ {A} → Unbatched [] A → Pos → Set
-SyncAt s p = Σ Pos λ c → enter (⟦ plain s ⟧ []ᴬ) p c end × instantOf c ≡ instantOf p
-
-Sync : ∀ {A} → Unbatched [] A → Set
-Sync s = ∀ p → SyncAt s p
-
 -- The same values in the same order, whenever they are shown.
 SameValues : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
 SameValues s t = within s t × within t s
   where
     within : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
     within s t = ∀ {rs} → Met (events s) rs → Σ _ λ rs′ → Met (events t) rs′ × values rs ≡ values rs′ × (Ends rs → Ends rs′)
-
--- One-source operators in a row, each beside its list function.
-data Pipeline : Set → Set → Set₁ where
-  done       : ∀ {A} → Pipeline A A
-  mapᵖ       : ∀ {A B C} → (A → B) → Pipeline B C → Pipeline A C
-  filterᵖ    : ∀ {A B} → (A → Bool) → Pipeline A B → Pipeline A B
-  scanᵖ      : ∀ {A B C} → (B → A → B) → B → Pipeline B C → Pipeline A C
-  takeWhileᵖ : ∀ {A B} → (A → Bool) → Pipeline A B → Pipeline A B
 
 piped : ∀ {A B} → Pipeline A B → Unbatched [] A → Unbatched [] B
 piped done             s = s

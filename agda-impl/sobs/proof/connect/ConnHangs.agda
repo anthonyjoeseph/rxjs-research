@@ -11,13 +11,11 @@ open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_; _,_)
-open import Function using (Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; ix; inside; _⊕_)
-open import denotation.Laws.Modulus using (≺-absurd)
 open import denotation.Events using (Timeline)
 import denotation.Laws.Worlds as W
 import quickcheck.Tabled as Tb
@@ -28,27 +26,18 @@ open import library.HorizonCorr using (module Inter; Own; OwnPut)
 open import library.HorizonTree using (bd)
 open import sobs.proof.common.Hung using (hung-seat)
 open import library.Listing using (UncutEnv)
-open import library.SibPos using (sib-in; sib-out)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableDen using (Admits; Aligned; dbd)
-open import sobs.proof.common.TableEnv using (EnvR; HangFrom; HangTo; Out; Rest; RestAt; lw; lw*; maps)
+open import library.HotWorld using (HangFrom; HangTo)
+open import sobs.proof.common.TableEnv using (EnvR; Out; Rest; RestAt; lw; lw*; maps)
 open import sobs.implementation.InstEmit using (IE)
 open import library.TableFair using (BdFair; EnvCut; LinkedOn; Meet; good; seat-of)
 open import sobs.proof.connect.TableHot using (SrcHang; module ConnEnv)
 open import library.TableKit using (TR)
 open import library.TablePos using (asRow; hang; Tab)
 open import sobs.proof.common.ElabTab using (Ren; TabE)
-
--- PARTNERS ORDERED AGAINST BOTH SIBLINGS OF A SUBSCRIPTION LIE UNDER IT
--- TOGETHER.
-home-by : ∀ c c* {b b*} → Meet asRow (c ⊕ [ ix 0 ]) (c* ⊕ [ ix 0 ]) b b* → Meet asRow (c ⊕ [ ix 2 ]) (c* ⊕ [ ix 2 ]) b b*
-        → T (inside (c ⊕ [ ix 1 ]) b) → T (inside (c* ⊕ [ ix 1 ]) b*)
-home-by c c* {b} {b*} (o₀ , _ , u₀) (o₂ , _ , u₂) ins with sib-out c b ins
-... | a₀ , b₂ = sib-in c* b* (Equivalence.to o₀ a₀) u₀ (λ lt → ≺-absurd {b} {c ⊕ [ ix 2 ]} b₂ (Equivalence.from o₂ lt)) u₂
-
-meet-swap : ∀ {u u* y y*} → Meet asRow u u* y y* → Meet asRow u* u y* y
-meet-swap (o , a , c) = mk⇔ (Equivalence.from o) (Equivalence.to o) , c , a
+open import library.OffPairs using (home-by; meet-swap)
 
 module ConnHangs {Γ A} n (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (sᵉ : Obs Timeline Δ (IE A)) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

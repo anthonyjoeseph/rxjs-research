@@ -41,7 +41,7 @@ open import sobs.proof.flatMap.JoinGenFair using (module JoinGenFair)
 open import sobs.proof.flatMap.JoinGenTwin using (module JoinGenTwin)
 open import sobs.proof.flatMap.JoinGenPast using (module JoinGenPast)
 open import sobs.proof.flatMap.JoinGenSrc using (module JoinGenSrc)
-open import sobs.proof.flatMap.SrcSeen using (SrcSeen)
+open import sobs.proof.common.SrcSeen using (SrcSeen)
 
 module JoinGenJoin {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

@@ -12,20 +12,19 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Unit using (tt)
 open import Function using (_⇔_; Equivalence; mk⇔)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst; cong)
-open import Relation.Nullary using (¬_; yes; no)
+open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
 open import denotation.Position using (Pos; _≟ᵖ_; ix; sub; _⊕_)
-open import denotation.Laws.Worlds using (module InvAt; ⊕-identityʳ; ⊑-≼; inside-⊑)
-open import denotation.Laws.Count using (⊑?)
-open import library.HorizonCorr using (ix0-first)
+open import denotation.Laws.Worlds using (module InvAt; ⊑-≼; inside-⊑)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; Work; pin; _≼_; _≺_; Ev; out; skip; end; module Joining)
 open import library.Readings using (instantOf; inst-⊕)
-open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≺-ext; ≼-trans; ≼-≺-≺; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
+open import denotation.Laws.Modulus using (≼-refl; ≺→≼; ≼-trans; ≼-≺-≺; ≺-≼-≺; ≺-irrefl; ≺-absurd; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import library.Listing using (UncutEnv)
-open import sobs.proof.common.TableCorr using (Muted; muted-end; Corr; nl-ev)
+open import library.ReadRows using (Muted; muted-end)
+open import sobs.proof.common.TableCorr using (Corr; nl-ev)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableKit using (TR)
@@ -41,17 +40,12 @@ open import sobs.proof.common.TableEnv using (EnvR; Heard; heard-in; lw; lw*; ma
 
 open import denotation.Up using (up)
 open import sobs.proof.flatMap.LaneCorr using (module LaneCorr)
-open import sobs.proof.flatMap.MergeCorr using (dec; pin-skip; work←; ⇔-subst; module MergeCorr)
+open import library.ReadRows using (pin-skip; ⇔-subst)
+open import sobs.proof.flatMap.MergeCorr using (dec; work←; module MergeCorr)
 open import sobs.proof.flatMap.MergeHeld using (module MergeHeld)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
 open import sobs.proof.common.CorrPlace using (module PlaceBy)
-
--- Past a position and not its first child: past that child.
-mark≺ : ∀ {j z} → j ≺ z → ¬ z ≡ j ⊕ [ ix 0 ] → (j ⊕ [ ix 0 ]) ≺ z
-mark≺ {j} {z} lt ne with ⊑? (j ⊕ [ ix 0 ]) z
-... | no nu              = ix0-first lt nu
-... | yes ([] , eq)      = ⊥-elim (ne (trans eq (⊕-identityʳ (j ⊕ [ ix 0 ]))))
-... | yes (l ∷ ys , eq)  = subst ((j ⊕ [ ix 0 ]) ≺_) (sym eq) (≺-ext (j ⊕ [ ix 0 ]) ys)
+open import library.BelowMark using (mark≺)
 
 -- A JOINER'S CORRESPONDENCE (`SeatOrdBy.Fields.j-corr`), ASSEMBLED, over
 -- any seating of its lanes.  One part's rows carry their

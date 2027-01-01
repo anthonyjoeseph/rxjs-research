@@ -8,109 +8,28 @@ module composite.proof.flatMap.Turns where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; _∷ʳ_; [_])
 import Data.List as L
-open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; map-∘; ∷-injective; ∷ʳ-injective)
-open import Data.List.Relation.Binary.Prefix.Heterogeneous using (Prefix; []; _∷_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Properties using (++-assoc; ++-identityʳ; map-++; map-∘; ∷ʳ-injective)
+open import Data.List.Relation.Binary.Prefix.Heterogeneous using ([]; _∷_)
 open import Data.Nat using (ℕ; _⊔_; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (tt)
-open import Data.List.Membership.Propositional using (_∈_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 open import Relation.Nullary using (¬_)
 
-open import denotation.Position using (Pos)
-open import denotation.EmissionSet using (out; skip; end; pin; EmissionSet)
-open import denotation.Laws.Modulus using (≺→≼)
-open import denotation.Laws.Worlds using (InvAt)
-open import denotation.Read using (Run; []; _∷_)
-open import library.Layers using (run-past-end; run-has; run-row; snoc-view)
-open import library.Stamps using (Met; outs; values; Ends)
+open import denotation.Read using ([]; _∷_)
+open import library.Layers using (snoc-view)
+open import library.Stamps using (Met; values; Ends)
 open import library.Programs using (events; Unbatched)
-open import composite.proof.common.Chain using (ends-snoc; in-outs; later; Over; module Chain)
-open import composite.proof.common.Layout using (Rows; begins)
+open import library.SameList using (later; Over)
+open import composite.proof.common.Chain using (module Chain)
+open import library.LayoutRows using (Rows)
 import composite.proof.common.Onto as Onto
-open import library.Merged using (val-end)
+open import library.RunEnds using (unsnoc)
 open import composite.implementation.Operators using (concatMap)
 open import library.Runs using (Finishes; Live; timed)
 open import composite.proof.Shapes using (SameValues)
-
-------------------------------------------------------------------------
--- A completed program's values
-
-values-timed : ∀ {A : Set} (rs : Rows A) → values rs ≡ L.map proj₂ (timed rs)
-values-timed rs = map-∘ (outs rs)
-
--- What completes, completes at some tick.
-finished : ∀ {A} (s : Unbatched [] A) {vs} → Finishes s vs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ vs
-finished s (rs , m , e , refl) = go rs (ends-split m e) m
-  where
-    ends-split : ∀ {t : EmissionSet _} {c rs} → Run t c rs → Ends rs → Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]
-    ends-split (_∷_ {q = q} {e = end} (((x , _) , _) , _) run) (here refl) with run-past-end x run
-    ... | refl = [] , q , refl
-    ends-split (_∷_ {q = q} {e} _ run) (there i) = let (ys , k , eq) = ends-split run i in (q , e) ∷ ys , k , cong (_ ∷_) eq
-
-    go : ∀ rs → (Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]) → Met (events s) rs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ values rs
-    go rs (ys , k , refl) m = _ , _ , (ys , k , m , refl , refl) , sym (values-timed rs)
-
-over-finishes : ∀ {A} (s : Unbatched [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
-over-finishes s (rs , c , m , refl , _) = _ , m , ends-snoc rs , values-timed (rs ++ [ (c , end) ])
-
--- A run that completes has met every value.
-all-met : ∀ {A H p} {t : EmissionSet A} → InvAt H p t → ∀ {rs} → Met t rs → Ends rs → ∀ {q a} → t q (out a) → (q , a) ∈ outs rs
-all-met I {rs} m e {q} x = go (ended rs e)
-  where
-    ended : ∀ rs → Ends rs → Σ Pos λ c → (c , end) ∈ rs
-    ended (_ ∷ _)  (here refl) = _ , here refl
-    ended (_ ∷ rs) (there i)   = let (c , j) = ended rs i in c , there j
-
-    go : (Σ Pos λ c → (c , end) ∈ rs) → _
-    go (c , i) = in-outs (run-has (InvAt.func I) m x tt tt (≺→≼ {q} {c} (val-end I x (proj₁ (run-row m i)))) i)
-
--- A run up to any of its values.
-upto : ∀ {A} (s : Unbatched [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
-upto s {rs} xs m eq = let (rs′ , p , eq′) = go rs xs eq in rs′ , begins p m , eq′
-  where
-    go : ∀ rs xs {ys} → values rs ≡ xs ++ ys → Σ _ λ rs′ → Prefix _≡_ rs′ rs × values rs′ ≡ xs
-    go rs               []       _  = [] , [] , refl
-    go ((q , out a) ∷ rs) (x ∷ xs) eq = let (rs′ , p , eq′) = go rs xs (proj₂ (∷-injective eq)) in _ ∷ rs′ , refl ∷ p , cong₂ _∷_ (proj₁ (∷-injective eq)) eq′
-    go ((q , skip) ∷ rs)  (x ∷ xs) eq = let (rs′ , p , eq′) = go rs (x ∷ xs) eq in _ ∷ rs′ , refl ∷ p , eq′
-    go ((q , pin _) ∷ rs) (x ∷ xs) eq = let (rs′ , p , eq′) = go rs (x ∷ xs) eq in _ ∷ rs′ , refl ∷ p , eq′
-    go ((q , end) ∷ rs)   (x ∷ xs) eq = let (rs′ , p , eq′) = go rs (x ∷ xs) eq in _ ∷ rs′ , refl ∷ p , eq′
-
-------------------------------------------------------------------------
--- The lanes of some values, each to its end
-
-data Lanes {A B : Set} (f : A → Unbatched [] B) : List A → List B → Set where
-  []  : Lanes f [] []
-  _∷_ : ∀ {a as vs ws} → Finishes (f a) vs → Lanes f as ws → Lanes f (a ∷ as) (vs ++ ws)
-
-module _ {A B : Set} {f : A → Unbatched [] B} where
-  lanes-++ : ∀ {as bs vs ws} → Lanes f as vs → Lanes f bs ws → Lanes f (as ++ bs) (vs ++ ws)
-  lanes-++ []       ms = ms
-  lanes-++ {ws = ws} (_∷_ {vs = vs} {us} l ls) ms = subst (Lanes f _) (sym (++-assoc vs us ws)) (l ∷ lanes-++ ls ms)
-
-  lanes-split : ∀ as {bs vs} → Lanes f (as ++ bs) vs → Σ _ λ us → Σ _ λ ws → Lanes f as us × Lanes f bs ws × vs ≡ us ++ ws
-  lanes-split []       ls       = [] , _ , [] , ls , refl
-  lanes-split (_ ∷ as) (_∷_ {vs = vs} l ls) = let (us , ws , p , q , eq) = lanes-split as ls in
-    vs ++ us , ws , l ∷ p , q , trans (cong (vs ++_) eq) (sym (++-assoc vs us ws))
-
-  one : ∀ {a vs} → Lanes f [ a ] vs → Finishes (f a) vs
-  one {a} (_∷_ {vs = vs} l []) = subst (Finishes (f a)) (sym (++-identityʳ vs)) l
-
-  -- The lane that showed the last of the values.
-  last-lane : ∀ {as us} bs {b} → Lanes f as us → us ≡ bs ∷ʳ b
-    → Σ _ λ as₁ → Σ A λ a → Σ _ λ as₂ → Σ _ λ bs₁ → Σ _ λ ws → as ≡ as₁ ++ a ∷ as₂ × Lanes f as₁ bs₁ × Finishes (f a) (ws ∷ʳ b) × bs ≡ bs₁ ++ ws
-  last-lane []      [] ()
-  last-lane (_ ∷ _) [] ()
-  last-lane bs {b} (_∷_ {a} {as} {vs} {us} l ls) eq = go (snoc-view us) ls eq
-    where
-      go : ∀ {us} → us ≡ [] ⊎ (Σ _ λ zs → Σ _ λ z → us ≡ zs ++ [ z ]) → Lanes f as us → vs ++ us ≡ bs ∷ʳ b
-         → Σ _ λ as₁ → Σ A λ a′ → Σ _ λ as₂ → Σ _ λ bs₁ → Σ _ λ ws → a ∷ as ≡ as₁ ++ a′ ∷ as₂ × Lanes f as₁ bs₁ × Finishes (f a′) (ws ∷ʳ b) × bs ≡ bs₁ ++ ws
-      go (inj₁ refl) ls eq = [] , a , as , [] , bs , refl , [] , subst (Finishes (f a)) (trans (sym (++-identityʳ vs)) eq) l , refl
-      go (inj₂ (zs , z , refl)) ls eq with ∷ʳ-injective (vs ++ zs) bs (trans (++-assoc vs zs [ z ]) eq)
-      ... | refl , refl = let (as₁ , a′ , as₂ , bs₁ , ws , e , ls₁ , l′ , e′) = last-lane zs ls refl in
-        a ∷ as₁ , a′ , as₂ , vs ++ bs₁ , ws , cong (a ∷_) e , l ∷ ls₁ , l′ , trans (cong (vs ++_) e′) (sym (++-assoc vs bs₁ ws))
+open import library.Finishing using (values-timed; finished; over-finishes; upto; Lanes; []; _∷_; lanes-++; lanes-split; one;
+  last-lane)
 
 ------------------------------------------------------------------------
 -- A `concatMap`'s runs
@@ -141,7 +60,7 @@ module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
           _ , w , p ∷ ps , trans (map-++ proj₂ (later (u ⊔ t) xs) bs) (cong₂ _++_ (bare (u ⊔ t) xs) eq)
 
     last-timed : ∀ {rx : Rows A} {as a} → values rx ≡ as ∷ʳ a → Σ _ λ ts → Σ ℕ λ t → timed rx ≡ ts ∷ʳ (t , a) × L.map proj₂ ts ≡ as
-    last-timed {rx} eq = go (Onto.unsnoc proj₂ (timed rx) (trans (sym (values-timed rx)) eq))
+    last-timed {rx} eq = go (unsnoc proj₂ (timed rx) (trans (sym (values-timed rx)) eq))
       where
         go : ∀ {as a} → (Σ _ λ ts → Σ _ λ z → timed rx ≡ ts ∷ʳ z × L.map proj₂ ts ≡ as × proj₂ z ≡ a) → Σ _ λ ts → Σ ℕ λ t → timed rx ≡ ts ∷ʳ (t , a) × L.map proj₂ ts ≡ as
         go (ts , (t , _) , eq , eq′ , refl) = ts , t , eq , eq′

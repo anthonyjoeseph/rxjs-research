@@ -11,7 +11,6 @@ open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Empty using (⊥-elim)
 open import Data.Unit using (tt)
-open import Function using (Equivalence; mk⇔)
 open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -22,7 +21,7 @@ open import Tree using (Obs; FlatOp; flatMap)
 open import denotation.Position using (cascade; Pos; Label; ix; sub; last; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Ev; Unpinned; pin; out; end; _≺_)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc; ⊕-identityʳ)
+open import denotation.Laws.Worlds using (_⊑_; ⊕-identityʳ)
 open import denotation.Laws.Modulus using (≺-≼-≺; ≺-trans; ≺-irrefl; ≺-ext)
 open import denotation.Laws.Count using (⊑?)
 import quickcheck.Tabled as Tb
@@ -31,53 +30,24 @@ open import library.Listing using (listC; UncutEnv)
 open import library.OkAt using (OkAt)
 open import sobs.proof.common.RelRecord using (Rel)
 open import library.TableKit using (TR)
-open import library.TablePos using (asRow; asPut; asRoot; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; ord-back; Ahead; Placed)
+open import library.TablePos using (asRow; asPut; asRoot; Tab; alike; cut; cut-put; Lvl; shownᵇ; _⊕ˡ_; ⊕-ˡ; ord-ext; Ahead;
+  Placed)
 open import sobs.proof.common.ElabTab using (Ren; FlatE)
 open import library.TableDen using (Admits; Aligned; AlignedAt)
 open import library.TableFair using (Prior; fair-ord; LinkedOn; Fair; Good; good; there′; back; beyond; fair-dn; fair-ext)
 open import sobs.proof.common.RelParts using (Parts)
 open import library.PosDown using (as-ext; Aside; before-lane; lvl-sub*; pl-sub*; past-dn)
 open import library.Readings using (instantOf)
-open import sobs.proof.common.TableEnv using (rel-pre; RestAt; World; EnvTo; EnvFrom; Out; out; EnvR; maps; lw; lw*; ahead-back; PutPast)
-open import sobs.proof.flatMap.TableFlat using (module Flat; ≼-ˡ)
+open import library.HotWorld using (World; EnvTo; EnvFrom; ahead-back)
+open import sobs.proof.common.TableEnv using (rel-pre; RestAt; Out; out; EnvR; maps; lw; lw*; PutPast)
+open import library.TabRows using (≼-ˡ)
+open import sobs.proof.flatMap.TableFlat using (module Flat)
 open import sobs.proof.flatMap.share.BodyRows using (module BodyRows)
 open import sobs.proof.flatMap.share.TableShare using (module Sharer)
 open import sobs.proof.flatMap.share.ShareRows using (module ShareRows)
 open import sobs.proof.flatMap.share.SharePin using (module SharePin)
 open import sobs.proof.flatMap.MergeCorr using (dec)
-
--- Two pairs aside down a walk are aside, neither over the other above it.
-as-back : ∀ {k m y y*} ys ys* → ¬ k ⊑ y → ¬ y ⊑ k → ¬ m ⊑ y* → ¬ y* ⊑ m → Aside k m (y ⊕ˡ ys) (y* ⊕ˡ ys*) → Aside k m y y*
-as-back {k} {m} {y} {y*} ys ys* a b c d (o , _) =
-  mk⇔ (λ h → ord-back [] ys* c d (Equivalence.to o (ord-ext [] ys a h))) (λ h → ord-back [] ys a b (Equivalence.from o (ord-ext [] ys* c h)))
-  , a , b , c , d
-
--- A pair ahead of everything under a row is aside from the row.
-as-over : ∀ {k m y y*} → ¬ k ⊑ y → (∀ l ls l* ls* → Ahead k m (y ⊕ˡ (l ∷ ls)) (y* ⊕ˡ (l* ∷ ls*))) → Aside k m y y*
-as-over {k} {m} {y} {y*} na F = as-back (ix 0 ∷ []) (ix 0 ∷ []) na nb c d (o , a′ , b′ , c′ , d′)
-  where
-    under : ∀ {z x} zs → z ≡ x ⊕ zs → z ≡ x ⊕ˡ zs
-    under {x = x} zs e = trans e (⊕-ˡ x zs)
-
-    F₀ = F (ix 0) [] (ix 0) []
-    o  = proj₁ F₀
-    c′ = proj₁ (proj₂ F₀)
-    d′ = proj₁ (proj₂ (proj₂ F₀))
-    b′ = proj₂ (proj₂ (proj₂ F₀))
-
-    nb : ¬ y ⊑ k
-    nb ([] , e)     = na ([] , sym (trans (⊕-identityʳ k) (trans e (⊕-identityʳ y))))
-    nb (l ∷ ls , e) = proj₂ (proj₂ (proj₂ (F l ls (ix 0) []))) (subst ((y ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y ⊕ˡ (l ∷ ls))))
-
-    c : ¬ m ⊑ y*
-    c h = c′ (⊑-trans h ([ ix 0 ] , refl))
-
-    d : ¬ y* ⊑ m
-    d ([] , e)     = c ([] , sym (trans (⊕-identityʳ m) (trans e (⊕-identityʳ y*))))
-    d (l ∷ ls , e) = proj₁ (proj₂ (proj₂ (F (ix 0) [] l ls))) (subst ((y* ⊕ˡ (l ∷ ls)) ⊑_) (sym (under (l ∷ ls) e)) (⊑-refl (y* ⊕ˡ (l ∷ ls))))
-
-    a′ : ¬ k ⊑ (y ⊕ [ ix 0 ])
-    a′ h = [ na , (λ e → b′ (subst ((y ⊕ [ ix 0 ]) ⊑_) (sym e) (⊑-refl (y ⊕ [ ix 0 ])))) ]′ (⊑-snoc y {ix 0} h)
+open import library.FairRows using (as-over)
 
 module LayerRest {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

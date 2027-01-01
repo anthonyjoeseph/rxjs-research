@@ -7,7 +7,6 @@
 -- other (`folds`, `held-acc` and its two companions).
 module sobs.proof.batchSimultaneous.Folded where
 
-open import Data.Bool.Properties using (T-≡)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_; [_])
 import Data.List as L
@@ -15,25 +14,23 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-map⁺)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Nat using (zero; suc; s≤s; z≤n)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Function using (Equivalence)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst)
 open import Relation.Nullary using (¬_; Dec; yes; no)
 
-open import denotation.Position using (Pos; instant; ix; last; sub; shut; shutAt; _⊕_; _≟ⁱ_)
-open import denotation.Events using (Timeline; ending; ix-<; <ᵖ-part; <ᵖ-between)
+open import denotation.Position using (Pos; instant; ix; sub; shutAt; _⊕_; _≟ⁱ_)
+open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (Den; Ev; out; end; Few; enter; _≺_; _≼_; Superseded; module Scan; module Values;
   module TakeWhile)
 open import denotation.Up using (up; up-⊕)
 open import denotation.Laws.Modulus using (≺-ext; ≺-trans; ≺→≼; ≼-refl; ≼-split; ≼-or-≻; ≺-irrefl; ≺-absurd)
 open import denotation.Laws.Shows using (∈-stable)
-open import denotation.Laws.Worlds using (InvAt; Shows; ⊕-assoc; ⊕-identityʳ)
-open import sobs.proof.batchSimultaneous.Asking using (ahead)
+open import denotation.Laws.Worlds using (InvAt; Shows; ⊕-assoc)
+open import library.Asking using (ahead)
 open import sobs.proof.batchSimultaneous.Batch using (Held; first; more; fresh; held-val; Last; Goes)
-open import sobs.proof.batchSimultaneous.Begun using (Ans)
+open import library.Begun using (Ans)
 open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin)
 open import sobs.proof.batchSimultaneous.Heeded using (module Reading)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
@@ -42,28 +39,10 @@ open import library.Keeps using (own-sub)
 open import sobs.implementation.Operators using (module Operators)
 open import library.Spread using (few-of; few-down)
 open import sobs.proof.batchSimultaneous.Told using (module Tell)
-open import sobs.proof.batchSimultaneous.Waited using (cmp; module Waiting)
+open import sobs.proof.batchSimultaneous.Waited using (module Waiting)
+open import library.BelowMark using (at-mark; cmp)
 
 open Operators {C = Timeline} ending using (Read; emit; over; done; Batching; bstep; release)
-
--- Nothing lies between a position and its first child.
-first-child : ∀ {s k} → s ≼ k → k ≺ (s ⊕ [ ix 0 ]) → k ≡ s
-first-child {s} {k} le lt with ≼-split {s} {k} le
-... | inj₂ e = sym e
-... | inj₁ h with <ᵖ-between s k [ ix 0 ] (Equivalence.to T-≡ h) (Equivalence.to T-≡ lt)
-...   | [] , e       = trans e (⊕-identityʳ s)
-...   | (l ∷ ws) , e = ⊥-elim (never l ws (subst (_≺ (s ⊕ [ ix 0 ])) e lt))
-  where
-    past : ∀ {l ws} → (s ⊕ [ ix 0 ]) ≺ (s ⊕ (l ∷ ws)) → ¬ (s ⊕ (l ∷ ws)) ≺ (s ⊕ [ ix 0 ])
-    past {l} {ws} = ≺-absurd {s ⊕ [ ix 0 ]} {s ⊕ (l ∷ ws)}
-
-    never : ∀ l ws → ¬ (s ⊕ (l ∷ ws)) ≺ (s ⊕ [ ix 0 ])
-    never (ix zero)    []       = ≺-irrefl {s ⊕ [ ix 0 ]}
-    never (ix zero)    (w ∷ ws) = past (subst ((s ⊕ [ ix 0 ]) ≺_) (⊕-assoc s [ ix 0 ] (w ∷ ws)) (≺-ext (s ⊕ [ ix 0 ]) (ws)))
-    never (ix (suc j)) ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {ix (suc j)} [] ws (ix-< {0} {suc j} (s≤s z≤n))))
-    never (sub q)      ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {sub q} [] ws refl))
-    never last         ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {last} [] ws refl))
-    never (shut n q)   ws       = past (Equivalence.from T-≡ (<ᵖ-part s {ix 0} {shut n q} [] ws refl))
 
 module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt H (p ⊕ [ ix 1 ]) (enter d (p ⊕ [ ix 1 ])))
   (begun : ∀ {u} → (p ⊕ [ ix 1 ]) ≺ shutAt u → Ans (λ _ → ⊥) IsBegin u (enter d (p ⊕ [ ix 1 ])))
@@ -120,7 +99,7 @@ module Folding {A : Set} (d : Den (IE A)) (p : Pos) {H : Pos → Set} (I : InvAt
             (∈-map⁺ (λ z → up (up z)) (h (proj₁ z) (val-in {k} l) tt))))
 
           side : shutAt (U q) ≼ k ⊎ k ≺ shutAt (U q) → k ∈ ks
-          side (inj₁ le) = here (first-child {shutAt (U q)} {k} le lt)
+          side (inj₁ le) = here (at-mark {k} {shutAt (U q)} le lt)
           side (inj₂ l)  = listed (own-row y F (λ {c} z → ≺-trans {k} {oq q} {c} lt (later z))) l
 
   ----------------------------------------------------------------------

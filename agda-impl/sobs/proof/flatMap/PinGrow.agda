@@ -21,7 +21,8 @@ open import sobs.implementation.InstEmit using (IE; valuesOf)
 open import library.Attribution using (Live; One; Shown)
 open import sobs.proof.common.LayerGrow using (PlacedRow)
 open import library.Readings using (instantOf)
-open import sobs.proof.common.TableCorr using (Corr; Muted)
+open import library.ReadRows using (Muted)
+open import sobs.proof.common.TableCorr using (Corr)
 open import sobs.proof.common.Matched using (M)
 
 module PinGrow {A : Set} {s s* s*′ : Pos} {φ : Pos → Pos} {Put : Pos → Pos → Set} {Late Hd : Pos → Set}

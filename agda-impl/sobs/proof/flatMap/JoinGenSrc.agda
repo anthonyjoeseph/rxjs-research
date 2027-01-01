@@ -8,7 +8,7 @@
 -- in a lane's world (`Rests.pin-off`).
 module sobs.proof.flatMap.JoinGenSrc where
 
-open import Data.Bool using (true; false; if_then_else_)
+open import Data.Bool using (false)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (All)
 open import Data.Nat using (ℕ)
@@ -21,11 +21,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (¬_)
 
 open import Tree using (Obs)
-open import denotation.Position using (Pos; ix; sub; shut; _⊕_)
+open import denotation.Position using (Pos; ix; sub; _⊕_)
 open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (Unpinned; Ev; pin; _≺_; _≼_; out; skip; end; module Joining)
-open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-injˡ; ⊕-injʳ; ⊕-identityʳ; inside-⊑; W⁼; Hots; inW; module InvAt;
-  shape; sh-root; sh-plain; sh-sub; sh-timer; sh-told; same-sub; plain-sub; step≢root; top; world-after; world-after⁼)
+open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-≼; ⊕-identityʳ; inside-⊑; W⁼; Hots; inW; module InvAt; world-after;
+  world-after⁼)
 open import denotation.Laws.Modulus using (≼-≺-≺; ≺-≼-≺; ≺-absurd; ≺-irrefl; ≺→≼; ≼-split; ≼-or-≻)
 import quickcheck.Tabled as Tb
 open import library.Horizon using (sub-between)
@@ -40,35 +40,17 @@ open import sobs.proof.common.ElabTab using (Ren; TabE; FlatE)
 open import library.PosDown using (walk₂)
 open import library.TableDen using (Admits; Aligned; admits-at; den; dlist; tab-at; w-mono⁼)
 open import library.TableFair using (LinkedOn; Fair; BdFair)
-open import sobs.proof.common.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out; World; at-hot)
+open import library.HotWorld using (World; at-hot)
+open import sobs.proof.common.TableEnv using (RestAt; EnvR; maps; lw; lw*; Out)
 open import sobs.proof.flatMap.MergeCorr using (module MergeCorr)
 open import sobs.proof.flatMap.MergeParts using (module MergeParts)
-open import sobs.proof.flatMap.TableFlat using (corr-end; module Flat)
+open import sobs.proof.flatMap.TableFlat using (module Flat)
+open import sobs.proof.common.TableCorr using (corr-end)
 open import sobs.proof.flatMap.JoinGen using (module JoinGen)
 open import sobs.proof.flatMap.JoinGenRest using (module JoinGenRest)
 open import sobs.proof.flatMap.JoinGenFair using (module JoinGenFair)
-open import sobs.proof.flatMap.SrcSeen using (EndSees; SrcShown)
-
--- A read under a source's image ends at the read where the image is no
--- value's.
-src-read : ∀ b w {m c} → w ⊕ˡ (if b then sub c ∷ ix 0 ∷ [] else sub c ∷ []) ≡ m ⊕ [ sub c ] → m ≡ w
-src-read true  w {m} {c} eq = ⊥-elim (no (⊕-injʳ (w ⊕ [ sub c ]) m eq))
-  where
-    no : ix 0 ≡ sub c → ⊥
-    no ()
-src-read false w {m} eq = sym (⊕-injˡ w m eq)
-
--- A read of `c` in a world has `c` in it.
-sub-in : ∀ {H : Pos → Set} {a m c} → W⁼ H a (m ⊕ [ sub c ]) → a ≡ m ⊕ [ sub c ] ⊎ W⁼ H a c
-sub-in {H} {a} {m} {c} v with shape v
-... | sh-root eq         = inj₁ (sym eq)
-... | sh-plain {x} _ pl eq = ⊥-elim (plain-sub pl (sym (⊕-injʳ m x eq)))
-... | sh-sub {x} u eq    = inj₂ (subst (W⁼ H a) (sym (same-sub {m} {x} eq)) u)
-... | sh-timer _ eq      = ⊥-elim (step≢root m _ eq)
-... | sh-told {e} _ eq   = ⊥-elim (no (⊕-injʳ m (top e) eq))
-  where
-    no : ∀ {n x} → sub c ≡ shut n x → ⊥
-    no ()
+open import sobs.proof.common.SrcSeen using (EndSees; SrcShown)
+open import library.JoinReads using (src-read; sub-in)
 
 module JoinGenSrc {Γ A B} n (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A)
   (ρ : ℕ → All Tb.Listed Γ) (uρ : ∀ N → UncutEnv (ρ N)) {Δ} (ρι : Ren Γ Δ) (ℓ : FlatE Δ A B) (ρ* : ℕ → All Tb.Listed Δ) (uρ* : ∀ N → UncutEnv (ρ* N))

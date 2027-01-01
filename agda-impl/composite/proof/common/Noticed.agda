@@ -29,7 +29,7 @@ open import denotation.Simultaneity using (effect-tick)
 open import library.Programs using (Unbatched; plain)
 open import library.Behind using (module Then)
 open import composite.implementation.Operators using (notices)
-open import composite.proof.merge.Pair using (tick-≼)
+open import library.MergeSlots using (tick-≼)
 open import library.Reading using (at-root; module Elsewhere)
 
 few-map : ∀ {X Y : Set} {f : X → Y} {t : EmissionSet X} {q} → Few t q → Few (MapT f t) q
