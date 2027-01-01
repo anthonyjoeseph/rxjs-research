@@ -6,7 +6,7 @@ Agda model (`agda-impl/`) + TypeScript impl (`typescript/`). **`agda/` is refere
 
 The point of this repo is to be able to write proofs about actual executable programs written with Observable.
 
-There will always be gaps, because IO is non deterministic. That's why it's important to share as much code as possible between the pure operational semantics (PureObservable) and the io operational semantics (Observable). This shared engine is called AbstractObservable.
+There will always be gaps, because IO is non deterministic. There is one `Observable`, parameterised by a driver. The engine and the run loop are written once; a driver supplies only what the world does. The pure driver is for proofs, the IO driver is for running. Keep drivers as small as possible.
 
 A denotation is much easier to write proofs with than operational semantics - it's able to look at all emissions at once, rather than one at a time, and proofs written over top of it are compositional. The MonotonicList is this clairvoyant data structure.
 
@@ -14,7 +14,7 @@ The point of "adequacy" is to link these two worlds, and give us what we want - 
 
 The Obs tree represents a minimal list of primitive operators that more complex operators can be built on top of. It's useful for proofs. It has three interpretations - denotational, pure-operational and io-operational. They all share a tree to facilitate this central idea.
 
-As we try to prove adequacy, it's important that we be able to change the implementations of MonotonicList and AbstractObservable, in order to make our job easier. But we always want to preserve four things - compositionality of the denotation, clairvoyance of MonotonicList, as much shared by PureObservable and Observable as possible, and all of these semantics must match the behavior of real rxjs exactly.
+As we try to prove adequacy, it's important that we be able to change the implementations of MonotonicList and the engine, in order to make our job easier. But we always want to preserve four things - compositionality of the denotation, clairvoyance of MonotonicList, as much shared by the pure driver and the IO driver as possible, and all of these semantics must match the behavior of real rxjs exactly.
 
 ## This file
 
