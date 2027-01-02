@@ -204,6 +204,7 @@ data Says (k : Conf R) (m : Mem) (π : List ℕ) {A} (r : Made A) (fs : List L.F
   says : ∀ hs {m₁ s′ k′ m₂ ck} → (hs ≡ [] ⊎ hs ≡ L.halts r ∷ [])
        → (∀ h rs n → L.turned (L.push π) (sim k m₁ h rs n) ≡ (L.settle (Lᴸ.next k) ∷ [] , sim k′ m₂ h rs n))
        → P.turned (P.push π) (pure (K m k)) ≡ (P.settle (Lᴸ.next k) ∷ [] , W.sim (K m₂ k′) ck [] 0)
+       → (Conf.mode k′ ≡ subscribing → ⊥) → due (Script.left (Inbox.own (read r m))) ≡ just (atᴷ (Conf.pos k′))
        → everyK k′ ≡ everyK k → Wrote r s′ m m₂ → Next (Script.left (Inbox.own (read r m))) (Script.left s′) → Script.from s′ ≡ Script.from (Inbox.own (read r m))
        → Says k m π r fs (L.push π ∷ hs ++ fs , m₁)
 
@@ -266,8 +267,11 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
           (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r cl (λ ev → λ b′ p′ → ⟨ c′ , coldS b′ (made r) , (if not cl then rising ev else absorbed) , p′ ⟩) x m₁ in
              (if proj₁ t then L.settle (Lᴸ.next k) ∷ [] else []) , sim (proj₁ (proj₂ t)) (proj₂ (proj₂ t)) h rs n) old))
           (trans (pure-as eb ec et) (conf-as (stops′ cl)))
-          (kept false cl {cp} {e}) w₂ (subst (λ t → Next t over) (sym et) ended) refl
+          (loud cl) (cong due et) (kept false cl {cp} {e}) w₂ (subst (λ t → Next t over) (sym et) ended) refl
           where
+            loud : ∀ cl → (if not cl then rising cp else absorbed) ≡ subscribing → ⊥
+            loud true  ()
+            loud false ()
             stops′ : ∀ cl → Machine.⟨ ctx m c′ , Machine.coldS false over , (if not cl then Machine.rising Machine.cp else Machine.absorbed) , e ⟩ ≡ K m₂ ⟨ c′ , coldS false (made r) , (if not cl then rising cp else absorbed) , e ⟩
             stops′ true  = read-as false Machine.absorbed
             stops′ false = read-as false (Machine.rising Machine.cp)
@@ -285,7 +289,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
         (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r false (λ ev → λ b′ p′ → ⟨ c′ , coldS b′ (made r) , rising ev , p′ ⟩) x m₁ in
            (if proj₁ t then L.settle (Lᴸ.next k) ∷ [] else []) , sim (proj₁ (proj₂ t)) (proj₂ (proj₂ t)) h rs n) old))
         (trans (pure-as eb ec et) (conf-as (read-as true (Machine.rising (Machine.nx a)))))
-        (kept true false {nx a} {u ▸ ix i}) w₂ (subst (λ t → Next t _) (sym et) said) refl
+        (λ ()) (cong due et) (kept true false {nx a} {u ▸ ix i}) w₂ (subst (λ t → Next t _) (sym et) said) refl
       where open Sent (just a) (script (Script.from o) (u ▸ ix i) (play τ u (suc i) t fr))
 
 -- An instant's end, told its next step: as the pure loop's push of it.

@@ -87,6 +87,10 @@ module _ {R : Set} (o : PureObs [] R) where
       near : k₀ ≈ k
       inv  : Inv o I fs k
 
+  -- Reached at a state is reached wherever that rests.
+  onto : ∀ {I rs fs k₀ k k′} → Reached I rs fs k₀ k → k ≈ k′ → Reached I rs fs k₀ k′
+  onto (reached pth nr i) e = reached pth (≈-trans nr e) (inv-≈ e i)
+
   begins : Reached (instant root) [] (settle nothing ∷ burst nothing ∷ []) (load o) (load o)
   begins = reached [] same (starts o)
 

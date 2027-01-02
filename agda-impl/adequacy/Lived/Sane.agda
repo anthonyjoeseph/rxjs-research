@@ -288,12 +288,17 @@ returns {I} {l} {Lv} {m} (sane ap ea (_ ∷ lv)) past = sane ap (all-map out ea)
     out (made lt (fits w (first (there i) e lc)))  = made lt (fits w (first i e lc))
     out (made lt (fits w (first (here refl) refl lc))) = ⊥-elim (unnear _ _ (local-near _ _ lc) past)
 
+-- An end told to its own.
+Ended : Place → Set
+Ended (_ , _ , made _) = ⊤
+Ended (_ , _ , told t) = t ≡ over
+
 -- Every end told, the instant is over.
-calmed : ∀ {I m ps} → Sane (within I) [] m ps → All (λ x → ∀ {A} {t : Tape A} → proj₂ x ≡ (A , told t) → t ≡ over) ps → Sane between [] m ps
+calmed : ∀ {I m ps} → Sane (within I) [] m ps → All Ended ps → Sane between [] m ps
 calmed {I} {m} (sane ap ea _) ov = sane ap (zipWith out (ov , ea)) []
   where
-    out : ∀ {y} → (∀ {A} {t : Tape A} → proj₂ y ≡ (A , told t) → t ≡ over) × Each (within I) [] m y → Each between [] m y
-    out (o , told _)                       = told (o refl)
+    out : ∀ {y} → Ended y × Each (within I) [] m y → Each between [] m y
+    out (o , told _)                       = told o
     out (o , made {r = r} lt (fits w (later a))) = made lt (fits w (alone (strayed {I} {t = Script.left (Inbox.own (read r m))} a)))
     out (o , made lt (fits w (first () _ _)))
 
