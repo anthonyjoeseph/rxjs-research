@@ -16,7 +16,7 @@ open import Data.Nat using (ℕ; zero; suc; _≤_; z≤n; s≤s)
 open import Data.Nat.Properties using (≤-refl; ≤-trans; n≤1+n)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import denotation.Events using (fixed; tape; Frame∞; From∞; emit; stall; close) renaming (ending to endingᵀ)
 open import denotation.Position using (Time; Pos; ix; last; tick; shutAt; _▸_)
@@ -277,6 +277,14 @@ private
   Looped : ℕ → Maybe Key → Bool → Mˢ ⊤
   Looped m b go = if go then spin m call (settling b) else still tt
 
+  -- A burst played, what its subscription does as it returns, and the
+  -- settling it was of.
+  closes : ∀ {n m} → Calls n → n ≤ m → ∀ {A} (r : Made A) π b fs s s′ → Sim.fuel s ≤ n → Sim.held s ≡ true
+         → As (burst r π ∷ []) (shuts r π ∷ settle b ∷ fs) s s′
+         → As (burst r π ∷ shuts r π ∷ settle b ∷ []) fs s (done (spin m call (settling b)) (done ((modify r returned then λ _ → ask π) then λ d → if d then halt r else still tt) s′))
+  closes {m = m} ih lm r π b fs s s′ le t (e , l , he) with ih (settling b) fs (shuttered r π s′) (≤-trans l le) lm (trans he t)
+  ... | e′ , l′ , he′ = subst (λ z → As (burst r π ∷ shuts r π ∷ settle b ∷ []) fs s (done (spin m call (settling b)) z)) (sym (shuts-is r π s′)) (trans e e′ , ≤-trans l′ l , trans he′ he)
+
   -- The settling's turn, whatever its step.
   settle-ok : ∀ {n m f} → Calls n → f ≤ n → n ≤ m → ∀ b fs fin st k μ rs
             → Runs f true fs (settled b fin st (sim k μ true rs f))
@@ -287,7 +295,8 @@ private
   settle-ok {m = m} {f} ih le lm b fs false (moved k′ rs′ t) k μ rs rewrite tears-is t k′ μ true (rs ++ rs′) f = ih (settling b) fs _ le lm refl
   settle-ok ih le lm b fs false (starting (endingᵀ a) p κ) k μ rs = ih (settling b) fs _ le lm refl
   settle-ok {n} {m} {f} ih le lm b fs false (starting (fixed g) p κ) k μ rs =
-    go (burst-ok f r π P (λ π′ fs′ s′ l → ih (pulse π′) fs′ s′ (≤-trans l le) lm) {f} (shuts r π ∷ settle b ∷ fs) (sim (κ (made r)) (proj₂ c) true rs f) ≤-refl ≤-refl refl)
+    closes ih lm r π b fs s₁ (done (spin f (Bursts r P π) tt) s₁) le refl
+      (burst-ok f r π P (λ π′ fs′ s′ l → ih (pulse π′) fs′ s′ (≤-trans l le) lm) {f} (shuts r π ∷ settle b ∷ fs) s₁ ≤-refl ≤-refl refl)
     where
       P : List ℕ → Mˢ ⊤
       P π′ = spin m call (pulse π′)
@@ -295,11 +304,6 @@ private
       r = proj₁ c
       π = spot (κ (made r))
       s₁ = sim (κ (made r)) (proj₂ c) true rs f
-      s₂ = done (spin f (Bursts r P π) tt) s₁
-      go : As (burst r π ∷ []) (shuts r π ∷ settle b ∷ fs) s₁ s₂
-         → Runs f true fs (settled b false (starting (fixed g) p κ) (sim k μ true rs f)) (done (taken (spin m call) (starting (fixed g) p κ) then Looped m b) (sim k μ true rs f))
-      go (e , l , he) with ih (settling b) fs (shuttered r π s₂) (≤-trans l le) lm he
-      ... | e′ , l′ , he′ rewrite shuts-is r π s₂ = trans e e′ , ≤-trans l′ l , trans he′ he
 
   -- The push's turn, whatever its leaf.
   push-ok : ∀ {n m f} → Calls n → f ≤ n → n ≤ m → ∀ b fs rest pk k μ rs
