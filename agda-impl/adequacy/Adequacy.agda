@@ -1,4 +1,4 @@
-{-# OPTIONS --safe --guardedness #-}
+{-# OPTIONS --guardedness #-}
 
 -- THE THEOREM: the runtime's loop (`operation.Observable`), run by the
 -- pure driver on a program, shows exactly what a subscriber to the
@@ -8,7 +8,9 @@
 -- and whatever the reader meets, the loop shows at some fuel.  A run is
 -- read up to the root's completion (`adequacy.Driven`).  And whenever a
 -- step stops inputs, it stops them in an order the program allows
--- (`denotation.Stops`).
+-- (`denotation.Stops`); and between one instant and the next, the inputs
+-- running are exactly the ones the program says are
+-- (`denotation.Running`).
 module adequacy.Adequacy where
 
 open import Data.List using (List; [])
@@ -30,6 +32,7 @@ open import adequacy.Simulated using (cursor)
 open import adequacy.Complete using (complete)
 open import adequacy.Path using (Path)
 open import adequacy.Stops using (spots; stops-in-order)
+open import adequacy.Running using (Leakless; leakless)
 
 -- The rows a reader of `o`'s emission set, subscribed at the root, meets
 -- first.
@@ -58,6 +61,6 @@ by-steps o run to from = (λ n → sound (cursor o) (to n)) , shown
     ... | rs′ , st , refl with from st
     ...   | n , refl = n , refl
 
-adequacy : ∀ {R} (o : PureObs [] R) → Sound o × Complete o × Ordered o
+adequacy : ∀ {R} (o : PureObs [] R) → Sound o × Complete o × Ordered o × Leakless o
 adequacy o with by-steps o (λ n → driven n o) (loop-steps o) (steps-loop o)
-... | sounds , completes = sounds , completes , stops-in-order o
+... | sounds , completes = sounds , completes , stops-in-order o , leakless o

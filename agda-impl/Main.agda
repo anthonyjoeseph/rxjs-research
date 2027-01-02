@@ -9,7 +9,8 @@ module Main where
 
 -- THE THEOREM: what the pure semantics shows is exactly what a reader of
 -- the program's emission set meets, row by row in position order; and
--- whatever inputs it stops, it stops in an order the program allows.
+-- whatever inputs it stops, it stops in an order the program allows;
+-- and between instants it runs exactly the inputs the program says.
 open import adequacy.Adequacy using (adequacy)
 
 -- THE SAME OF THE LIVE DRIVER: the driver Haskell runs, in a world whose
@@ -108,13 +109,14 @@ module Pinned where
   open import operation.Key using (flex; fkey; keyAt; _<ᴷ_)
   open import operation.driver.Pure using (PureObs)
   open import adequacy.Adequacy using (Sound; Complete; Ordered)
+  open import adequacy.Running using (Leakless)
   open import adequacy.Live using (LiveSound; LiveComplete)
   open import operation.driver.Scripted using (Memory)
   open import sobs.proof.Statement using (Spec)
   open import quickcheck.Tabled using (listT)
   open import quickcheck.Tabled.Exact.Base using (Exactly)
 
-  _ : ∀ {R} (o : PureObs [] R) → Sound o × Complete o × Ordered o
+  _ : ∀ {R} (o : PureObs [] R) → Sound o × Complete o × Ordered o × Leakless o
   _ = adequacy
 
   _ : ∀ {R} (V : Memory) (o : PureObs [] R) → LiveSound V o × LiveComplete V o

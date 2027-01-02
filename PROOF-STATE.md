@@ -14,6 +14,12 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ### Ledger
 
+#### THE INPUTS RUNNING ARE THE PROGRAM'S
+
+Whether the engine's tree, between instants, holds exactly the program's live inputs: every subscription it drops also stopped, none dropped early. Settled by tying the tree's leaves to the program (shape, lane seats, which are still read) and reading that against `Sync` at an instant's end.
+
+Members: `leakless`.
+
 ## Tier 1 — the instant is a datum
 
 **The instant is a datum:** the subscribe frame, or one async emission (`cascade t e l`), carried in the position; everything green over it.

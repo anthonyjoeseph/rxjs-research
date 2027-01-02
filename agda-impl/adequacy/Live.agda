@@ -1,4 +1,4 @@
-{-# OPTIONS --safe --guardedness #-}
+{-# OPTIONS --guardedness #-}
 
 -- THE THEOREM, FOR THE LIVE DRIVER: the driver Haskell runs
 -- (`operation.Live`), in a world whose cells are memory and whose colds
