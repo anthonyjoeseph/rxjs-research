@@ -77,9 +77,9 @@ data Settled (b : Maybe Key) (k : Conf R) (m : Mem) : Set₁ where
   stops  : (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ ([] , sim k m h rs n)) → proj₁ (P.turned (P.settle b) (pure (K m k))) ≡ [] → Settled b k m
   goes   : ∀ {k′ r c} → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ (L.settle b ∷ [] , sim k′ m h (rs ++ r) n))
          → P.turned (P.settle b) (pure (K m k)) ≡ (P.settle b ∷ [] , W.sim (K m k′) c r 0) → everyK k′ ≡ everyK k → Settled b k m
-  starts : ∀ {ν} {Γ A} {c : Ctx R Γ A} {x p q ck} → k ≡ ⟨ c , pend (cold x) p , subscribing , q ⟩
-         → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = ν} true l , absorbed , p ⟩) (sim k m h rs n))
-         → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , W.sim Machine.⟨ ctx m c , Machine.coldS {u = ν} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
+  starts : ∀ {Γ A} {c : Ctx R Γ A} {x p q ck} → k ≡ ⟨ c , pend (cold x) p , subscribing , q ⟩
+         → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = p} true l , absorbed , p ⟩) (sim k m h rs n))
+         → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , W.sim Machine.⟨ ctx m c , Machine.coldS {u = p} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
          → Settled b k m
 
 private
@@ -164,21 +164,21 @@ private
       same {_ , _ , made r′} ne = sym (cong (λ b → Script.left (Inbox.own b)) (el r′ ne))
       same {_ , _ , told _}  ne = refl
 
-  module _ {Γ A Γ′ B} {c : Ctx R Γ A} {s : St Γ A} {p} (c′ : Ctx R Γ′ B) b l (fit : plug c′ (coldS b l) ≡ plug c s) where
+  module _ {ν Γ A Γ′ B} {c : Ctx R Γ A} {s : St Γ A} {p} (c′ : Ctx R Γ′ B) b l (fit : plug c′ (coldS {u = ν} b l) ≡ plug c s) where
     k₁ : Conf R
     k₁ = ⟨ c , s , absorbed , p ⟩
 
     asked-as : Lᴸ.asked (poke (dirs c′) k₁) ≡ not b ∨ closed c′
     asked-as = cong Lᴸ.asked (poke-leaf c s {absorbed} {p} c′ b l fit)
 
-    live-push : ∀ m h rs n → L.turned (L.push (dirs c′)) (sim k₁ m h rs n) ≡ L.pushed (Lᴸ.next k₁) true (at-leaf c′ b l (closed c′) p) (sim k₁ m h rs n)
+    live-push : ∀ m h rs n → L.turned (L.push (dirs c′)) (sim k₁ m h rs n) ≡ L.pushed (Lᴸ.next k₁) true (at-leaf {ν} c′ b l (closed c′) p) (sim k₁ m h rs n)
     live-push m h rs n = cong (λ x → L.pushed (Lᴸ.next k₁) true x (sim k₁ m h rs n)) (poke-leaf c s {absorbed} {p} c′ b l fit)
 
-    pure-push : ∀ m → P.turned (P.push (dirs c′)) (pure (K m k₁)) ≡ P.pushed (Lᴸ.next k₁) true (W.deliver (T.at-leaf (ctx m c′) b (view m l) (closed c′) p)) (pure (K m k₁))
+    pure-push : ∀ m → P.turned (P.push (dirs c′)) (pure (K m k₁)) ≡ P.pushed (Lᴸ.next k₁) true (W.deliver (T.at-leaf {ν} (ctx m c′) b (view m l) (closed c′) p)) (pure (K m k₁))
     pure-push m = cong₂ (λ x y → P.pushed x true (W.deliver y) (pure (K m k₁))) (next-as m k₁)
       (trans (cong (λ π → Machine.poke π (K m k₁)) (sym (dirs-is m c′)))
-        (trans (T.poke-leaf (ctx m c) (st m s) {Machine.absorbed} {p} (ctx m c′) b (view m l) (trans (plug-is m c′ (coldS b l)) (trans (cong (st m) fit) (sym (plug-is m c s)))))
-               (cong (λ x → T.at-leaf (ctx m c′) b (view m l) x p) (closed-is m c′))))
+        (trans (T.poke-leaf (ctx m c) (st m s) {Machine.absorbed} {p} (ctx m c′) b (view m l) (trans (plug-is m c′ (coldS {u = ν} b l)) (trans (cong (st m) fit) (sym (plug-is m c s)))))
+               (cong (λ x → T.at-leaf {ν} (ctx m c′) b (view m l) x p) (closed-is m c′))))
 
 -- The pure loop's push of a cold that has nothing to say: at rest, where
 -- the live run is.
@@ -210,7 +210,7 @@ a-turn : ∀ {ν} {Γ A Γ′ B} {c : Ctx R Γ A} {s p} fs (c′ : Ctx R Γ′ B
      → All (λ y → Apart (just (at r)) (ref y)) (before c′ ++ after c′) → Inbox.waiting (read r m) ≡ [] → due (Script.left (Inbox.own (read r m))) ≡ just κ
      → let k = ⟨ c , s , absorbed , p ⟩ ; o = Inbox.own (read r m) in
        Says k m (dirs c′) r fs (L.scripted fs r (dirs c′) (Lᴸ.asked (poke (dirs c′) k)) (Script.from o) (Script.left o) m)
-a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
+a-turn {ν} {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
   subst (λ x → Says k m π r fs (L.scripted fs r π x (Script.from o) (Script.left o) m)) (sym (asked-as {c = c} {s} {p} c′ b (made r) fit)) (go b (closed c′) refl refl (Script.left o) refl du)
   where
     k : Conf R
@@ -219,25 +219,25 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
     o = Inbox.own (read r m)
     b₀ = read r m
 
-    rest-as : ∀ {ν} {x s′ m₁} → b ≡ x → Wrote r s′ m m₁ → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , Machine.absorbed , p ⟩ ≈ K m₁ k
-    rest-as {s′ = s′} {m₁} refl w = rest (trans (cong₂ (λ z t → Machine.plug z (Machine.coldS b t)) (ctx-as c′ w ne) (sym (cong Script.left (Wrote.own′ w))))
-                                   (trans (plug-is m₁ c′ (coldS b (made r))) (trans (cong (st m₁) fit) (sym (plug-is m₁ c s)))))
+    rest-as : ∀ {x s′ m₁} → b ≡ x → Wrote r s′ m m₁ → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , Machine.absorbed , p ⟩ ≈ K m₁ k
+    rest-as {s′ = s′} {m₁} refl w = rest (trans (cong₂ (λ z t → Machine.plug z (Machine.coldS {u = ν} b t)) (ctx-as c′ w ne) (sym (cong Script.left (Wrote.own′ w))))
+                                   (trans (plug-is m₁ c′ (coldS {u = ν} b (made r))) (trans (cong (st m₁) fit) (sym (plug-is m₁ c s)))))
 
-    pure-as : ∀ {x cl t} → b ≡ x → closed c′ ≡ cl → Script.left o ≡ t → P.turned (P.push π) (pure (K m k)) ≡ P.pushed (Lᴸ.next k) true (W.deliver (T.at-leaf (ctx m c′) x t cl p)) (pure (K m k))
+    pure-as : ∀ {x cl t} → b ≡ x → closed c′ ≡ cl → Script.left o ≡ t → P.turned (P.push π) (pure (K m k)) ≡ P.pushed (Lᴸ.next k) true (W.deliver (T.at-leaf {ν} (ctx m c′) x t cl p)) (pure (K m k))
     pure-as refl refl refl = pure-push {c = c} {s} {p} c′ b (made r) fit m
 
-    live-as : ∀ {x cl} → b ≡ x → closed c′ ≡ cl → ∀ m₁ h rs n → L.turned (L.push π) (sim k m₁ h rs n) ≡ L.pushed (Lᴸ.next k) true (at-leaf c′ x (made r) cl p) (sim k m₁ h rs n)
+    live-as : ∀ {x cl} → b ≡ x → closed c′ ≡ cl → ∀ m₁ h rs n → L.turned (L.push π) (sim k m₁ h rs n) ≡ L.pushed (Lᴸ.next k) true (at-leaf {ν} c′ x (made r) cl p) (sim k m₁ h rs n)
     live-as refl refl m₁ h rs n = live-push {c = c} {s} {p} c′ b (made r) fit m₁ h rs n
 
-    kept : ∀ {ν} x cl {e : Liveᴹ.Ev _} {q} → everyK ⟨ c′ , coldS {u = ν} x (made r) , (if not cl then rising e else absorbed) , q ⟩ ≡ everyK k
-    kept x cl = trans (around c′ (coldS x (made r))) (trans (sym (around c′ (coldS b (made r)))) (cong (places []) fit))
+    kept : ∀ x cl {e : Liveᴹ.Ev _} {q} → everyK ⟨ c′ , coldS {u = ν} x (made r) , (if not cl then rising e else absorbed) , q ⟩ ≡ everyK k
+    kept x cl = trans (around c′ (coldS {u = ν} x (made r))) (trans (sym (around c′ (coldS {u = ν} b (made r)))) (cong (places []) fit))
 
     -- After a push, with its conf written otherwise.
     conf-as : ∀ {ck z z′} → z ≡ z′ → _≡_ {A = List P.Frame × W.Sim} (P.settle (Lᴸ.next k) ∷ [] , W.sim z ck [] 0) (P.settle (Lᴸ.next k) ∷ [] , W.sim z′ ck [] 0)
     conf-as refl = refl
 
     -- Its script moved on, and nothing sent.
-    silent : ∀ {ν} {t} s′ → Script.left o ≡ t → Next t (Script.left s′) → Script.from s′ ≡ Script.from o
+    silent : ∀ {t} s′ → Script.left o ≡ t → Next t (Script.left s′) → Script.from s′ ≡ Script.from o
            → (∀ {ck} → P.turned (P.push π) (pure (K m k)) ≡ (P.settle (Lᴸ.next k) ∷ [] , W.sim Machine.⟨ ctx m c′ , Machine.coldS {u = ν} b (Script.left s′) , Machine.absorbed , p ⟩ ck [] 0) → Hushed k m π r s′ (L.inCell r (keeps s′) m))
     silent s′ refl on fr e = hushed w on fr e refl (rest-as refl w)
       where w = wrote-of (put-once r (keeps s′ b₀) m) (inj₁ wt)
@@ -254,16 +254,16 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
       w₂ : Wrote r s′ m m₂
       w₂ = subst (λ s → Wrote r s m m₂) (proj₂ (proj₂ (proj₂ lone))) (wrote-of (put-on (λ _ → b′) p₁) (inj₁ (proj₁ (proj₂ (proj₂ lone)))))
       -- The run after it, read.
-      read-as : ∀ {ν} x ev → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , ev , Script.put s′ ⟩ ≡ Machine.⟨ ctx m₂ c′ , Machine.coldS {u = ν} x (view m₂ (made r)) , ev , Script.put s′ ⟩
-      read-as x ev = cong₂ (λ z t → Machine.⟨ z , Machine.coldS x t , ev , Script.put s′ ⟩) (ctx-as c′ w₂ ne) (sym (cong Script.left (Wrote.own′ w₂)))
+      read-as : ∀ x ev → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , ev , Script.put s′ ⟩ ≡ Machine.⟨ ctx m₂ c′ , Machine.coldS {u = ν} x (view m₂ (made r)) , ev , Script.put s′ ⟩
+      read-as x ev = cong₂ (λ z t → Machine.⟨ z , Machine.coldS {u = ν} x t , ev , Script.put s′ ⟩) (ctx-as c′ w₂ ne) (sym (cong Script.left (Wrote.own′ w₂)))
 
     go : ∀ x cl → b ≡ x → closed c′ ≡ cl → ∀ t → Script.left o ≡ t → due t ≡ just κ → Says k m π r fs (L.scripted fs r π (not x ∨ cl) (Script.from o) t m)
     go true  cl    eb ec (ending e) et du = ends cl eb ec
       where
         open Sent nothing (script (Script.from o) e over)
         ends : ∀ cl → b ≡ true → closed c′ ≡ cl → Says k m π r fs (L.push π ∷ L.halts r ∷ fs , m₁)
-        ends cl eb ec = says (L.halts r ∷ []) {k′ = ⟨ c′ , coldS false (made r) , (if not cl then rising cp else absorbed) , e ⟩} (inj₂ refl)
-          (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r cl (λ ev → λ b′ p′ → ⟨ c′ , coldS b′ (made r) , (if not cl then rising ev else absorbed) , p′ ⟩) x m₁ in
+        ends cl eb ec = says (L.halts r ∷ []) {k′ = ⟨ c′ , coldS {u = ν} false (made r) , (if not cl then rising cp else absorbed) , e ⟩} (inj₂ refl)
+          (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r cl (λ ev → λ b′ p′ → ⟨ c′ , coldS {u = ν} b′ (made r) , (if not cl then rising ev else absorbed) , p′ ⟩) x m₁ in
              (if proj₁ t then L.settle (Lᴸ.next k) ∷ [] else []) , sim (proj₁ (proj₂ t)) (proj₂ (proj₂ t)) h rs n) old))
           (trans (pure-as eb ec et) (conf-as (stops′ cl)))
           (loud cl) (cong due et) (kept false cl {cp} {e}) w₂ (subst (λ t → Next t over) (sym et) ended) refl
@@ -271,7 +271,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
             loud : ∀ cl → (if not cl then rising cp else absorbed) ≡ subscribing → ⊥
             loud true  ()
             loud false ()
-            stops′ : ∀ {ν} cl → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} false over , (if not cl then Machine.rising Machine.cp else Machine.absorbed) , e ⟩ ≡ K m₂ ⟨ c′ , coldS {u = ν} false (made r) , (if not cl then rising cp else absorbed) , e ⟩
+            stops′ : ∀ cl → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} false over , (if not cl then Machine.rising Machine.cp else Machine.absorbed) , e ⟩ ≡ K m₂ ⟨ c′ , coldS {u = ν} false (made r) , (if not cl then rising cp else absorbed) , e ⟩
             stops′ true  = read-as false Machine.absorbed
             stops′ false = read-as false (Machine.rising Machine.cp)
     go false cl    eb ec (ending e) et du =
@@ -279,13 +279,13 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
       where
         open Sent nothing (script (Script.from o) e over)
         w = wrote-of p₁ (inj₂ refl)
-    go false cl    eb ec (play τ u i t fr) et du = hush (silent (script _ _ over) et shut refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS x over , Machine.absorbed , p ⟩) (sym eb)))))
-    go true  true  eb ec (play τ u i t fr) et du = hush (silent (script _ _ over) et shut refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS x over , Machine.absorbed , p ⟩) (sym eb)))))
-    go true  false eb ec (play τ u i t (stall fr)) et du = hush (silent (script _ _ _) et held refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS x _ , Machine.absorbed , p ⟩) (sym eb)))))
-    go true  false eb ec (play τ u i t (close fr)) et du = hush (silent (script _ _ _) et moved refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS x _ , Machine.absorbed , p ⟩) (sym eb)))))
+    go false cl    eb ec (play τ u i t fr) et du = hush (silent (script _ _ over) et shut refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x over , Machine.absorbed , p ⟩) (sym eb)))))
+    go true  true  eb ec (play τ u i t fr) et du = hush (silent (script _ _ over) et shut refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x over , Machine.absorbed , p ⟩) (sym eb)))))
+    go true  false eb ec (play τ u i t (stall fr)) et du = hush (silent (script _ _ _) et held refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x _ , Machine.absorbed , p ⟩) (sym eb)))))
+    go true  false eb ec (play τ u i t (close fr)) et du = hush (silent (script _ _ _) et moved refl (trans (pure-as eb ec et) (conf-as (cong (λ x → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x _ , Machine.absorbed , p ⟩) (sym eb)))))
     go true  false eb ec (play τ u i t (emit a fr)) et du =
-      says [] {k′ = ⟨ c′ , coldS true (made r) , rising (nx a) , u ▸ ix i ⟩} (inj₁ refl)
-        (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r false (λ ev → λ b′ p′ → ⟨ c′ , coldS b′ (made r) , rising ev , p′ ⟩) x m₁ in
+      says [] {k′ = ⟨ c′ , coldS {u = ν} true (made r) , rising (nx a) , u ▸ ix i ⟩} (inj₁ refl)
+        (λ h rs n → trans (live-as eb ec m₁ h rs n) (cong (λ x → let t = L.took k r false (λ ev → λ b′ p′ → ⟨ c′ , coldS {u = ν} b′ (made r) , rising ev , p′ ⟩) x m₁ in
            (if proj₁ t then L.settle (Lᴸ.next k) ∷ [] else []) , sim (proj₁ (proj₂ t)) (proj₂ (proj₂ t)) h rs n) old))
         (trans (pure-as eb ec et) (conf-as (read-as true (Machine.rising (Machine.nx a)))))
         (λ ()) (cong due et) (kept true false {nx a} {u ▸ ix i}) w₂ (subst (λ t → Next t _) (sym et) said) refl
@@ -307,20 +307,20 @@ record Tells (k : Conf R) (m : Mem) (π : List ℕ) {A} (t : Tape A) : Set₁ wh
 
 tells-turn : ∀ {ν} {Γ A Γ′ B} {c : Ctx R Γ A} {s p} (c′ : Ctx R Γ′ B) b (t : Tape B) m {κ} → plug c′ (coldS {u = ν} b (told t)) ≡ plug c s → due t ≡ just κ
            → Tells ⟨ c , s , absorbed , p ⟩ m (dirs c′) t
-tells-turn {c = c} {s} {p} c′ b t m fit du = by b (closed c′) t refl refl refl du
+tells-turn {ν} {c = c} {s} {p} c′ b t m fit du = by b (closed c′) t refl refl refl du
   where
     k : Conf R
     k = ⟨ c , s , absorbed , p ⟩
     π = dirs c′
 
-    deed : ∀ {x cl u} → b ≡ x → closed c′ ≡ cl → t ≡ u → ∀ h rs n → L.turned (L.push π) (sim k m h rs n) ≡ L.pushed (Lᴸ.next k) true (at-leaf c′ x (told u) cl p) (sim k m h rs n)
+    deed : ∀ {x cl u} → b ≡ x → closed c′ ≡ cl → t ≡ u → ∀ h rs n → L.turned (L.push π) (sim k m h rs n) ≡ L.pushed (Lᴸ.next k) true (at-leaf {ν} c′ x (told u) cl p) (sim k m h rs n)
     deed refl refl refl h rs n = live-push {c = c} {s} {p} c′ b (told t) fit m h rs n
 
-    word : ∀ {x cl u} → b ≡ x → closed c′ ≡ cl → t ≡ u → P.turned (P.push π) (pure (K m k)) ≡ P.pushed (Lᴸ.next k) true (W.deliver (T.at-leaf (ctx m c′) x u cl p)) (pure (K m k))
+    word : ∀ {x cl u} → b ≡ x → closed c′ ≡ cl → t ≡ u → P.turned (P.push π) (pure (K m k)) ≡ P.pushed (Lᴸ.next k) true (W.deliver (T.at-leaf {ν} (ctx m c′) x u cl p)) (pure (K m k))
     word refl refl refl = pure-push {c = c} {s} {p} c′ b (told t) fit m
 
-    place : ∀ {ν} x u → places [] (plug c′ (coldS {u = ν} x (told u))) ≡ before c′ ++ (π , _ , told u) ∷ after c′
-    place x u = around c′ (coldS x (told u))
+    place : ∀ x u → places [] (plug c′ (coldS {u = ν} x (told u))) ≡ before c′ ++ (π , _ , told u) ∷ after c′
+    place x u = around c′ (coldS {u = ν} x (told u))
 
     from-here : everyK k ≡ before c′ ++ (π , _ , told t) ∷ after c′
     from-here = trans (cong (places []) (sym fit)) (place b t)

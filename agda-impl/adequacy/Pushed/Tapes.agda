@@ -70,16 +70,16 @@ at-all k T = All (λ (_ , _ , l) → T l) (places [] (plug (Conf.ctx k) (Conf.fo
 
 -- The tape a hole has.
 hole-in : ∀ {ν} {R Γ A} (c : Ctx R Γ A) b l → (dirs c , A , l) ∈ places [] (plug c (coldS {u = ν} b l))
-hole-in c b l = subst (_ ∈_) (sym (around c (coldS b l))) (∈-++⁺ʳ _ (here refl))
+hole-in {ν} c b l = subst (_ ∈_) (sym (around c (coldS {u = ν} b l))) (∈-++⁺ʳ _ (here refl))
 
 ------------------------------------------------------------------------
 -- A tape's key, and the tape of a key found
 
 key-at : ∀ {R π A} {t : St [] R} {l : Tape A} {κ} → (π , A , l) ∈ places [] t → due l ≡ just κ → KeyIn t κ
 key-at {t = t} {l} mem d with hole-of {t = t} mem
-... | hole {Γ} c b refl _ = plug-in c (k-own {m = leafM} (owns d))
+... | hole {Γ} {u} c b refl _ = plug-in c (k-own {m = leafM} (owns d))
   where
-    owns : ∀ {κ} → due l ≡ just κ → (leafM , κ) ∈ Machine.own (coldS {Γ = Γ} b l)
+    owns : ∀ {κ} → due l ≡ just κ → (leafM , κ) ∈ Machine.own (coldS {Γ = Γ} {u = u} b l)
     owns d with due l
     owns refl | just _ = here refl
 
@@ -90,9 +90,9 @@ found-tape c s {Γ′} {c′ = c′} fd with found-mark c s fd | found-plug c s 
 ... | conK _ _ _ _ (inj₁ ())        | _  | _
 ... | conK _ _ _ _ (inj₂ (inj₁ ())) | _  | _
 ... | conK _ _ _ _ (inj₂ (inj₂ ())) | _  | _
-... | leafK b l | pl | mi = l , subst (λ t → _ ∈ places [] t) pl (hole-in c′ b l) , own-leaf {Γ′} mi
+... | leafK {u} b l | pl | mi = l , subst (λ t → _ ∈ places [] t) pl (hole-in c′ b l) , own-leaf {Γ′} mi
   where
-    own-leaf : ∀ {Γ m κ} → (m , κ) ∈ Machine.own (coldS {Γ = Γ} b l) → due l ≡ just κ
+    own-leaf : ∀ {Γ m κ} → (m , κ) ∈ Machine.own (coldS {Γ = Γ} {u = u} b l) → due l ≡ just κ
     own-leaf mi with due l
     own-leaf (here refl) | just _ = refl
 

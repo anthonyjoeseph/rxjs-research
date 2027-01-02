@@ -239,8 +239,8 @@ module _ {R : Set} where
 
   -- A MARK RUN: on at the mark's own key, or absorbed with what it owes
   -- next no earlier.
-  runs : ∀ {ν} {Γ A} (c : Ctx R Γ A) q {s : St Γ A} {mk κ} → Marked s mk → (mk , κ) ∈ own s → Lo (plug c s) κ
-       → (∀ {b τ u i t f κ′} → s ≡ coldS {u = ν} b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
+  runs : ∀ {Γ A} (c : Ctx R Γ A) q {s : St Γ A} {mk κ} → Marked s mk → (mk , κ) ∈ own s → Lo (plug c s) κ
+       → (∀ {ν b τ u i t f κ′} → s ≡ coldS {u = ν} b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
        → (∀ {j g x q₀ e q₁ e₁ ib} → s ≡ joinS j g x ((q₀ , e) ∷ (q₁ , e₁) ∷ ib) → mk ≡ joinM → at q₁ <ᴷ at q₀ ≡ false)
        → ∀ {τ k′} → Driver.took R (run c s mk q) ≡ Driver.silent τ k′ → κ ⊑ Clock k′
   runs c q (ofK i p₀ []) (here refl) lo ah asc eq with closed c
@@ -262,7 +262,7 @@ module _ {R : Set} where
     md-at (if g ∧ not (closed c) then rising cp else absorbed) c (joinS j g x ((q₀ , cp) ∷ ib)) (joinS j false x ib) q₀
       (inbox-into q₀ ib (λ { refl → asc refl refl })) lo
   runs c q (joinK j g x q₀ e ib) (there ()) lo ah asc eq
-  runs c q (leafK b l) mi lo ah asc eq = leafs c q b l mi lo (λ e → ah (cong (coldS b) e) refl) eq
+  runs c q (leafK b l) mi lo ah asc eq = leafs c q b l mi lo (λ e → ah (cong (λ z → coldS b z) e) refl) eq
   runs c q (stopK i f r s₀) (here refl) lo ah asc refl =
     md-at (if not (closed c) then rising cp else absorbed) c (takeS i f (cpAt r) s₀) (takeS i f (cutAt r) s₀) (r ⊕ [ last ])
       (λ { (k-own (here refl)) → inj₂ (<ᴷ-asym (at (r ⊕ [ last ])) (after r) (at-after r [ last ])) ; (k-own (there ())) ; (k-kid (k-take h)) → inj₁ (k-kid (k-take h)) }) lo

@@ -152,21 +152,22 @@ downs-dirs : ∀ {R Γ A} (c : Ctx R Γ A) s → downs (dirs c) top (plug c s) �
 downs-dirs c s = trans (cong (λ π → downs π top (plug c s)) (sym (++-identityʳ (dirs c)))) (downs-++ c s [])
 
 -- A leaf taken from, where it is known to be.
-at-leaf : ∀ {R Γ A} → Ctx R Γ A → Bool → L A → Bool → Pos → Poke R
-at-leaf c b l x r = leaf b l x (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not x then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩)
+at-leaf : ∀ {u R Γ A} → Ctx R Γ A → Bool → L A → Bool → Pos → Poke R
+at-leaf {u} c b l x r = leaf b l x (λ e l′ b′ p′ → ⟨ c , coldS {u = u} b′ l′ , (if not x then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS {u = u} b l′ , absorbed , r ⟩)
 
 poke-leaf : ∀ {ν} {R Γ A Γ′ A′} (c : Ctx R Γ A) s {m p} (c′ : Ctx R Γ′ A′) b l → plug c′ (coldS {u = ν} b l) ≡ plug c s
-          → poke (dirs c′) ⟨ c , s , m , p ⟩ ≡ at-leaf c′ b l (closed c′) p
-poke-leaf c s c′ b l e rewrite sym e | downs-dirs c′ (coldS b l) = refl
+          → poke (dirs c′) ⟨ c , s , m , p ⟩ ≡ at-leaf {ν} c′ b l (closed c′) p
+poke-leaf {ν} c s c′ b l e rewrite sym e | downs-dirs c′ (coldS {u = ν} b l) = refl
 
 -- A cold of a tree, as the hole it fills.
 record Hole {R : Set} (t : St [] R) (π : List ℕ) {A : Set} (l : L A) : Set₁ where
   constructor hole
   field
     {Γ}  : List Set
+    {from} : Pos
     ctx  : Ctx R Γ A
     live : Bool
-    fits : plug ctx (coldS live l) ≡ t
+    fits : plug ctx (coldS {u = from} live l) ≡ t
     at   : dirs ctx ≡ π
 
 private mutual

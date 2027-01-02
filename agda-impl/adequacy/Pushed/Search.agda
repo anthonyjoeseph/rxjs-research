@@ -56,7 +56,7 @@ module Leaf (d : Due) (pk : Peek) where
     none : Owns {Γ} b l []
     some : ∀ {κ} → d l ≡ just κ → Owns {Γ} b l [ (leafM , κ) ]
 
-  owns : ∀ {Γ A} b (l : Tape A) → Owns {Γ} b l (E.own (coldS {Γ = Γ} b l))
+  owns : ∀ {Γ A u} b (l : Tape A) → Owns {Γ} b l (E.own (coldS {Γ = Γ} {u = u} b l))
   owns b l with d l in e
   ... | just κ  = some e
   ... | nothing = none
@@ -65,7 +65,7 @@ module Bound (d : Due) (pk : Peek) where
   private module E = O.Engine Timeline Tape d pk
 
   private
-    leaf-in : ∀ {Γ A} b (l : Tape A) {κ} → d l ≡ just κ → (leafM , κ) ∈ E.own (coldS {Γ = Γ} b l)
+    leaf-in : ∀ {Γ A u} b (l : Tape A) {κ} → d l ≡ just κ → (leafM , κ) ∈ E.own (coldS {Γ = Γ} {u = u} b l)
     leaf-in b l e with d l
     leaf-in b l refl | just _ = here refl
 
@@ -108,7 +108,7 @@ module Bound (d : Due) (pk : Peek) where
     mutual
       seek-owed : ∀ {R Γ A} (c : Ctx R Γ A) s → StOK s → Least (E.seek c s) → Owed M T s
       seek-owed c (pend o q)              ok h = tt
-      seek-owed {Γ = Γ} c (coldS b l)     ok h = tapes l (λ {κ} e → mine c (coldS b l) (leaf-in {Γ} b l e) h)
+      seek-owed {Γ = Γ} c (coldS {u = u} b l) ok h = tapes l (λ {κ} e → mine c (coldS {u = u} b l) (leaf-in {Γ} {u = u} b l e) h)
       seek-owed c (ofS i p [])            ok h = mine c (ofS i p []) (here refl) h
       seek-owed c (ofS i p (x ∷ xs))      ok h = mine c (ofS i p (x ∷ xs)) (here refl) h
       seek-owed c doneS                   ok h = tt
@@ -299,26 +299,26 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set)
   mutual
     seek-same : ∀ {R Γ A} (c : Ctx R Γ A) s → Owed M Far s → Same (E.seek c s) (F.seek c s)
     seek-same c (pend o q)              h = high tt tt
-    seek-same {Γ = Γ} c (coldS b l)     (inj₂ (e , h)) =
-      first-same (subst (λ ms → Same (E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))) (F.ownBest c (coldS b l) ms)) (sym (alike e))
-                   (marks c (coldS b l) (E.own (coldS {Γ = Γ} b l)) (held (Leaf.owns d pk {Γ} b l))))
+    seek-same {Γ = Γ} c (coldS {u = u} b l) (inj₂ (e , h)) =
+      first-same (subst (λ ms → Same (E.ownBest c (coldS {u = u} b l) (E.own (coldS {Γ = Γ} {u = u} b l))) (F.ownBest c (coldS {u = u} b l) ms)) (sym (alike e))
+                   (marks c (coldS {u = u} b l) (E.own (coldS {Γ = Γ} {u = u} b l)) (held (Leaf.owns d pk {Γ} {u = u} b l))))
                  (high tt tt)
       where
-        alike : d′ l ≡ d l → F.own (coldS {Γ = Γ} b l) ≡ E.own (coldS {Γ = Γ} b l)
+        alike : d′ l ≡ d l → F.own (coldS {Γ = Γ} {u = u} b l) ≡ E.own (coldS {Γ = Γ} {u = u} b l)
         alike e with d′ l | d l
         alike refl | just _  | just _  = refl
         alike refl | nothing | nothing = refl
         held : ∀ {ms} → Leaf.Owns d pk {Γ} b l ms → All (λ mk → M (proj₂ mk)) ms
         held Leaf.none     = []ᴬ
         held (Leaf.some e) = h e ∷ᴬ []ᴬ
-    seek-same {Γ = Γ} c (coldS b l)     (inj₁ (h , h′)) =
-      first-same {x = E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))} {F.ownBest c (coldS b l) (F.own (coldS {Γ = Γ} b l))}
-        (high (leaf-e {E.own (coldS {Γ = Γ} b l)} (Leaf.owns d pk {Γ} b l)) (leaf-f {F.own (coldS {Γ = Γ} b l)} (Leaf.owns d′ pk′ {Γ} b l))) (high tt tt)
+    seek-same {Γ = Γ} c (coldS {u = u} b l) (inj₁ (h , h′)) =
+      first-same {x = E.ownBest c (coldS {u = u} b l) (E.own (coldS {Γ = Γ} {u = u} b l))} {F.ownBest c (coldS {u = u} b l) (F.own (coldS {Γ = Γ} {u = u} b l))}
+        (high (leaf-e {E.own (coldS {Γ = Γ} {u = u} b l)} (Leaf.owns d pk {Γ} {u = u} b l)) (leaf-f {F.own (coldS {Γ = Γ} {u = u} b l)} (Leaf.owns d′ pk′ {Γ} {u = u} b l))) (high tt tt)
       where
-        leaf-e : ∀ {ν} {ms} → Leaf.Owns d pk {Γ} b l ms → High (E.ownBest c (coldS {u = ν} b l) ms)
+        leaf-e : ∀ {ms} → Leaf.Owns d pk {Γ} b l ms → High (E.ownBest c (coldS {u = u} b l) ms)
         leaf-e Leaf.none     = tt
         leaf-e (Leaf.some e) = proj₁ (h e) , refl , proj₂ (h e)
-        leaf-f : ∀ {ν} {ms} → Leaf.Owns d′ pk′ {Γ} b l ms → High (F.ownBest c (coldS {u = ν} b l) ms)
+        leaf-f : ∀ {ms} → Leaf.Owns d′ pk′ {Γ} b l ms → High (F.ownBest c (coldS {u = u} b l) ms)
         leaf-f Leaf.none     = tt
         leaf-f (Leaf.some e) = proj₁ (h′ e) , refl , proj₂ (h′ e)
     seek-same c s@(ofS i p [])            h = first-same (marks c s (E.own s) (h ∷ᴬ []ᴬ)) (high tt tt)

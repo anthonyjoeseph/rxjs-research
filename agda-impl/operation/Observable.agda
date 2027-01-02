@@ -248,12 +248,12 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   -- Unsubscribing, node by node, as each operator's subscription reads.  A
   -- switch cut before its subscription is attached defers the unsubscribe
   -- to the attach, as `Kit.attach` does.  Every started cold it reaches is
-  -- handed back, by where it was subscribed, to be stopped in that order, the order rxjs's subscribers
-  -- were added in: a connect's body before its source, a flatMap's outer
-  -- before its lanes.  One that has completed is handed back too, and a
-  -- runtime stops each once: an rxjs subscriber is stopped after its
-  -- completion is told, so whatever that completion unsubscribes meets it
-  -- still in its place.
+  -- handed back, by where it was subscribed, to be stopped in that order,
+  -- the order rxjs's subscribers were added in: a connect's body before its
+  -- source, a flatMap's outer before its lanes.  One that has completed is
+  -- handed back too, and a runtime stops each once: an rxjs subscriber is
+  -- stopped after its completion is told, so whatever that completion
+  -- unsubscribes meets it still in its place.
 
   Torn : Set₁
   Torn = List (Pos × Σ Set L)

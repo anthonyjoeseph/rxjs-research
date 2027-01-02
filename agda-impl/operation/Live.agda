@@ -172,9 +172,9 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
   halt r = read r >>= λ b → stop (Inbox.own b) |>′ λ (o , t) → write r (keeps o b) >> t
 
   tears : Torn → M ⊤
-  tears []                  = pure tt
+  tears []                      = pure tt
   tears ((_ , _ , made r) ∷ ls) = halt r >> tears ls
-  tears (_ ∷ ls)            = tears ls
+  tears (_ ∷ ls)                = tears ls
 
   -- Each instant's end told, the earliest first, while any is owed.
   tells-end : (List ℕ → M ⊤) → (⊤ → M ⊤) → Maybe (List ℕ × Key) → M ⊤
