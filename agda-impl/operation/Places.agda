@@ -3,7 +3,7 @@
 -- WHERE EVERY STARTED COLD IS.  A cold is named by the path to its leaf,
 -- and no step of the machine moves one or drops one: unsubscribing marks
 -- it, and a lane is only ever added after the last.  So a path handed to
--- a cold as it started finds it for the rest of the run (`step-keeps`),
+-- a cold as it started finds it for the rest of the run (`Kept`),
 -- and the one way the list grows is by a cold started (`around`).
 module operation.Places (C : Set → Set₁) (L : Set → Set) where
 
@@ -18,6 +18,7 @@ open import Data.Nat using (ℕ; zero; suc; pred; _+_; _<ᵇ_; _≡ᵇ_)
 open import Data.Nat.Properties using (+-identityʳ; +-suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
+open import Data.Empty using (⊥)
 open import Data.Unit using (⊤)
 open import Level using (Lift) renaming (suc to lsuc; zero to lzero)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
@@ -289,28 +290,35 @@ private mutual
   feedL-keeps π j i p e []       = refl
   feedL-keeps π j i p e (s ∷ ls) = cong₂ _++_ (feed-keeps _ i p e s) (feedL-keeps π (suc j) i p e ls)
 
--- What a step does to the colds: none but one started moves any, and it
--- is put where the run then stands.
+-- What a step does to the colds: none but a cold begun moves any, and
+-- that is put where the run then stands (`around`).
 Kept : ∀ {R} → List Place → Stepped R → Set₁
-Kept ps (moved k _ _)        = everyK k ≡ ps
-Kept ps (starting {A} x p κ) = Σ (List Place) λ bs → Σ (List Place) λ as → Σ (List ℕ) λ π → ps ≡ bs ++ as
-                             × (∀ (l : L A) → everyK (κ l) ≡ bs ++ (π , A , l) ∷ as × spot (κ l) ≡ π)
-Kept ps (turn _)             = Lift (lsuc lzero) ⊤
-Kept ps quiet                = Lift (lsuc lzero) ⊤
+Kept ps (moved k _ _)    = everyK k ≡ ps
+Kept ps (starting _ _ _) = Lift (lsuc lzero) ⊥
+Kept ps (turn _)         = Lift (lsuc lzero) ⊤
+Kept ps quiet            = Lift (lsuc lzero) ⊤
 
-begin-keeps : ∀ {R Γ A} (c : Ctx R Γ A) (o : Obs C Γ A) p → Kept (places [] (plug c (pend o p))) (begin c o p)
-begin-keeps c (cold x)          p = before c , after c , dirs c , around c _ , λ l → around c (coldS true l) , refl
-begin-keeps c empty             p = refill c refl
-begin-keeps c (of xs)           p = refill c refl
-begin-keeps c (map f s)         p = refill c refl
-begin-keeps c (scan f z s)      p = refill c refl
-begin-keeps c (takeWhile i q s) p = refill c refl
-begin-keeps c (flatMap op f s)  p = refill c refl
-begin-keeps c (connect s b)     p = refill c refl
-begin-keeps c (connected x)     p with closedUp c x
-... | true  = refill c refl
-... | false = refill c refl
-begin-keeps c (defer l)         p = refill c refl
+-- A program begun: a cold, or its root in the tree.
+data Begun {R Γ A} (c : Ctx R Γ A) (p : Pos) : Obs C Γ A → Set₁ where
+  cold : ∀ x → Begun c p (cold x)
+  node : ∀ {o} → Kept (places [] (plug c (pend o p))) (begin c o p) → Begun c p o
+
+begin-keeps : ∀ {R Γ A} (c : Ctx R Γ A) (o : Obs C Γ A) p → Begun c p o
+begin-keeps c (cold x)          p = cold x
+begin-keeps c empty             p = node (refill c refl)
+begin-keeps c (of xs)           p = node (refill c refl)
+begin-keeps c (map f s)         p = node (refill c refl)
+begin-keeps c (scan f z s)      p = node (refill c refl)
+begin-keeps c (takeWhile i q s) p = node (refill c refl)
+begin-keeps c (flatMap op f s)  p = node (refill c refl)
+begin-keeps c (connect s b)     p = node (refill c refl)
+begin-keeps c (connected x)     p = node joins
+  where
+    joins : Kept (places [] (plug c (pend (connected x) p))) (begin c (connected x) p)
+    joins with closedUp c x
+    ... | true  = refill c refl
+    ... | false = refill c refl
+begin-keeps c (defer l)         p = node (refill c refl)
 
 private
   -- A lane begun goes after the last.

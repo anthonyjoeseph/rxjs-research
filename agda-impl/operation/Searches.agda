@@ -30,6 +30,7 @@ import operation.Places as Places
 
 module Within (C : Set → Set₁) (L : Set → Set) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
   open O.Engine C L due peek
+  open Places C L using (places; everyK; Kept; cold; node; begin-keeps; rise-keeps; run-keeps)
 
   private
     In : ∀ {R A} → St [] R → Maybe (Cand R A) → Set₁
@@ -95,6 +96,31 @@ module Within (C : Set → Set₁) (L : Set → Set) (due : ∀ {A} → L A → 
   search-in : ∀ {R} (t : St [] R) {Γ A c s m κ} → search top t ≡ just (found (Γ , A , c , s) m κ) → plug c s ≡ t
   search-in t e with seek top t | seek-in top t
   search-in t refl | just _ | h = h
+
+  -- What a step does to the colds: one begun, or none moved.
+  data Did {R} (k : Conf R) : Stepped R → Set₁ where
+    cold : ∀ {Γ A} {c : Ctx R Γ A} {x p q} → k ≡ ⟨ c , pend (Tree.cold x) p , subscribing , q ⟩ → Did k (starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩)
+    node : ∀ {st} → Kept (everyK k) st → Did k st
+
+  step-keeps : ∀ {R} (k : Conf R) → Did k (step k)
+  step-keeps ⟨ c , s , rising e , p ⟩ = node (rise-keeps c s e p)
+  step-keeps ⟨ c , s , absorbed , p ⟩ with search top (plug c s) in fd
+  ... | just (found (_ , _ , c′ , s′) m k) = node (subst (λ t → Kept (places [] t) (run c′ s′ m p)) (search-in (plug c s) fd) (run-keeps c′ s′ m p))
+  ... | nothing                            = node _
+  step-keeps ⟨ c , pend o q , subscribing , p ⟩ with begin-keeps c o q
+  ... | cold x = cold refl
+  ... | node h = node h
+  step-keeps ⟨ c , coldS b l , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , ofS i r xs , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , doneS , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , mapS f s , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , scanS f z s , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , cutS l a s , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , lnS b s , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , takeS i q w s , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , flatS op f ω δ n q o ls , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , connS k o b , subscribing , p ⟩ = node refl
+  step-keeps ⟨ c , joinS j g x ib , subscribing , p ⟩ = node refl
 
 ------------------------------------------------------------------------
 -- Two kinds of leaf searched alike
