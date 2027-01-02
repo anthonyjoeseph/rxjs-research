@@ -215,7 +215,7 @@ of-lb p i (x ∷ xs) at-out     = ≼-refl {p ⊕ [ ix i ]}
 of-lb p i (x ∷ xs) {y} (on-out r) =
   ≺→≼ {p ⊕ [ ix i ]} {y} (≺-≼-≺ {p ⊕ [ ix i ]} {ofKey p (suc i) xs} {y} (of-next p i xs) (of-lb p (suc i) xs r))
 
-cold-b : ∀ {Γ A p y e} (l : Tape A) → Ticked l → LoP (coldS {Γ} true l) p → InE (tapeE l) y e → p ≼ y
+cold-b : ∀ {ν Γ A p y e} (l : Tape A) → Ticked l → LoP (coldS {Γ} {u = ν} true l) p → InE (tapeE l) y e → p ≼ y
 cold-b {p = p} {y} (play τ u i t fr) (re , le) lo r = tr p (u ▸ ix i) y (lo (k-own (here refl))) (burst-lb τ u i fr re le r)
 cold-b (ending c) _ lo at-end = lo (k-own (here refl))
 cold-b tapeOver   _ _  ()
@@ -366,7 +366,7 @@ flat-b {op = op} {F} {O} {C} {p = p} {k} ob lb wh ah r v ow with join-row op F O
 mutual
   bound : ∀ {Γ} {sc : Scope Γ} {Rg} {C A} {s : St Γ A} {E p} → Sync sc Rg C s E → Env (full sc) C p → LoP s p
         → ∀ {q e} → Due C E q e → p ≼ q
-  bound (s-cold {l = l} tk d _ _) env lo r = cold-b l tk lo (proj₁ (to d r))
+  bound (s-cold {ν} {l = l} tk d _ _) env lo r = cold-b {ν} l tk lo (proj₁ (to d r))
   bound {p = p} (s-of {i = i} {q = q₀} {xs = []} d _) env lo {q} r =
     tr p (q₀ ⊕ [ last ]) q (lo (k-own (here refl))) (of-lb q₀ i [] (proj₁ (to d r)))
   bound {p = p} (s-of {i = i} {q = q₀} {xs = x ∷ xs} d _) env lo {q} r =

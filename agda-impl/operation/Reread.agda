@@ -62,7 +62,7 @@ module _ (C : Set → Set₁) {L L′ : Set → Set} where
     mutual
       st-again : ∀ {Γ A π} (s : St Γ A) → All Agree (places π s) → V.st s ≡ V′.st s
       st-again (pend o q)                h         = refl
-      st-again (coldS b l)               (e ∷ _)   = cong (O.Shape.coldS b) e
+      st-again (coldS {u = u} b l)       (e ∷ _)   = cong (O.Shape.coldS {u = u} b) e
       st-again (ofS i p xs)              h         = refl
       st-again doneS                     h         = refl
       st-again (mapS f s)                h         = cong (O.Shape.mapS f) (st-again s h)

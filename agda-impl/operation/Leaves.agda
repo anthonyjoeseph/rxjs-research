@@ -32,7 +32,7 @@ module Read (C : Set → Set₁) {L L′ : Set → Set} (v : ∀ {A} → L A →
   mutual
     st : ∀ {Γ A} → S.St Γ A → S′.St Γ A
     st (pend o q)                = S′.pend o q
-    st (coldS b l)               = S′.coldS b (v l)
+    st (coldS {u = u} b l)       = S′.coldS {u = u} b (v l)
     st (ofS i p xs)              = S′.ofS i p xs
     st doneS                     = S′.doneS
     st (mapS f s)                = S′.mapS f (st s)

@@ -30,7 +30,7 @@ data Marked {Γ : List Set} : ∀ {A} → St Γ A → Mark → Set₁ where
   attK  : ∀ {A} l p (s : St Γ A) → Marked (cutS l (attAt p) s) attM
   conK  : ∀ {X A} k (o : St Γ X) (b : St (X ∷ Γ) A) m → m ≡ bodyM ⊎ (m ≡ srcAttM ⊎ m ≡ owedM) → Marked (connS k o b) m
   joinK : ∀ {A} j g (x : A ∈ Γ) q e ib → Marked (joinS j g x ((q , e) ∷ ib)) joinM
-  leafK : ∀ {A} b (l : Tape A) → Marked (coldS b l) leafM
+  leafK : ∀ {ν} {A} b (l : Tape A) → Marked (coldS {u = ν} b l) leafM
   stopK : ∀ {A} i (q : A → Bool) r (s : St Γ A) → Marked (takeS i q (cpAt r) s) cpM
   cutK  : ∀ {A} i (q : A → Bool) r (s : St Γ A) → Marked (takeS i q (cutAt r) s) cutM
 

@@ -220,8 +220,8 @@ data Delivers {Γ A} : St Γ A → Mark → Pos → Set₁ where
   d-ofx  : ∀ {i q} → Delivers (ofS i q []) ofM (q ⊕ [ last ])
   d-join : ∀ {j x q e ib} → Delivers (joinS j true x ((q , e) ∷ ib)) joinM q
   d-stop : ∀ {i keep r s} → Delivers (takeS i keep (cpAt r) s) cpM (r ⊕ [ last ])
-  d-play : ∀ {τ u i t a k} → Delivers (coldS true (play τ u i t (emit a k))) leafM (u ▸ ix i)
-  d-ending : ∀ {e} → Delivers (coldS true (ending e)) leafM e
+  d-play : ∀ {ν} {τ u i t a k} → Delivers (coldS {u = ν} true (play τ u i t (emit a k))) leafM (u ▸ ix i)
+  d-ending : ∀ {ν} {e} → Delivers (coldS {u = ν} true (ending e)) leafM e
 
 
 -- A delivering mark's key is where it delivers.
@@ -282,7 +282,7 @@ rest-of q z (_ , h-blank _ _ , le) = _ , h-blank q z , le
 rest-join : ∀ {Γ} {sc : Scope Γ} {D} {A} {j g} {x : A ∈ Γ} {ib} {s″ : St Γ A} {E P} → Quiet s″ → Sealed sc s″ → Rest sc D (joinS j g x ib) E P → Rest sc D s″ E P
 rest-join q z (_ , h-blank _ _ , le) = _ , h-blank q z , le
 
-rest-cold : ∀ {Γ} {sc : Scope Γ} {D} {A} {b b′} {l l′ : Tape A} {E P} → Rest sc D (coldS b l) E P → Rest sc D (coldS b′ l′) E P
+rest-cold : ∀ {ν} {Γ} {sc : Scope Γ} {D} {A} {b b′} {l l′ : Tape A} {E P} → Rest sc D (coldS {u = ν} b l) E P → Rest sc D (coldS {u = ν} b′ l′) E P
 rest-cold (_ , h-blank _ _ , le) = _ , h-blank tt tt₁ , le
 
 rest-take : ∀ {Γ} {sc : Scope Γ} {D} {A} {i} {keep : A → Bool} {w w′ s₀ E P} → Rest sc D (takeS i keep w s₀) E P → Rest sc D (takeS i keep w′ s₀) E P
@@ -422,8 +422,8 @@ module Over {R : Set} (Rt : EmissionSet R) where
   ... | _ , _ , fr , (ow , _ , _ , eq , _) = settled c-abs fr (settle-of eq proj₁ (λ r → r , of-reach q 0 xs) (of-owes C q 0 xs ow))
 
   -- A cold subscribed: its tape owes its timeline's stream from there.
-  sub-cold : ∀ {Cr C Γ A} {c : Ctx R Γ A} {x : Timeline A} {q p}
-           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS true (opening (seat x q) (tape x q)) , absorbed , q ⟩
+  sub-cold : ∀ {ν} {Cr C Γ A} {c : Ctx R Γ A} {x : Timeline A} {q p}
+           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS {u = ν} true (opening (seat x q) (tape x q)) , absorbed , q ⟩
   sub-cold {x = x} {q} i with pend-view i
   ... | _ , _ , fr , (ow , ok , ad , eq , wi) = settled c-abs fr (cold-sync x q ok ad ow eq wi)
 
@@ -526,18 +526,18 @@ module Over {R : Set} (Rt : EmissionSet R) where
   run-join-cp cl (settled {N = pnd _}         _ fr (_ , () , _))
 
   -- A cold's next value, or its end, delivered.
-  run-cold-nx : ∀ {Cr Γ A} {c : Ctx R Γ A} {τ u i t a} {k : Frame A t} {r} → closed c ≡ false
-              → Inv Rt Cr (bef (u ▸ ix i)) ⟨ c , coldS true (play τ u i t (emit a k)) , absorbed , r ⟩
-              → Inv Rt Cr (bef (u ▸ ix i)) ⟨ c , coldS true (play τ u (suc i) t k) , rising (nx a) , u ▸ ix i ⟩
+  run-cold-nx : ∀ {ν} {Cr Γ A} {c : Ctx R Γ A} {τ u i t a} {k : Frame A t} {r} → closed c ≡ false
+              → Inv Rt Cr (bef (u ▸ ix i)) ⟨ c , coldS {u = ν} true (play τ u i t (emit a k)) , absorbed , r ⟩
+              → Inv Rt Cr (bef (u ▸ ix i)) ⟨ c , coldS {u = ν} true (play τ u (suc i) t k) , rising (nx a) , u ▸ ix i ⟩
   run-cold-nx cl (settled {N = owes}          _ fr h)              = flying fr cl (cold-nx h)
   run-cold-nx cl (settled {N = dead _ _}      _ fr h)              = adrift fr cl (rest-cold h)
   run-cold-nx cl (settled {N = lane _ _ _}    _ fr (_ , _ , () , _))
   run-cold-nx cl (settled {N = lanecut _ _ _} _ fr (_ , _ , () , _))
   run-cold-nx cl (settled {N = pnd _}         _ fr (_ , () , _))
 
-  run-cold-cp : ∀ {Cr Γ A} {c : Ctx R Γ A} {e r} → closed c ≡ false
-              → Inv Rt Cr (bef e) ⟨ c , coldS {A = A} true (ending e) , absorbed , r ⟩
-              → Inv Rt Cr (bef e) ⟨ c , coldS false over , rising cp , e ⟩
+  run-cold-cp : ∀ {ν} {Cr Γ A} {c : Ctx R Γ A} {e r} → closed c ≡ false
+              → Inv Rt Cr (bef e) ⟨ c , coldS {A = A} {u = ν} true (ending e) , absorbed , r ⟩
+              → Inv Rt Cr (bef e) ⟨ c , coldS {u = ν} false over , rising cp , e ⟩
   run-cold-cp cl (settled {N = owes}          _ fr h)              = flying fr cl (cold-cp h)
   run-cold-cp cl (settled {N = dead _ _}      _ fr h)              = adrift fr cl (rest-cold h)
   run-cold-cp cl (settled {N = lane _ _ _}    _ fr (_ , _ , () , _))
@@ -545,10 +545,10 @@ module Over {R : Set} (Rt : EmissionSet R) where
   run-cold-cp cl (settled {N = pnd _}         _ fr (_ , () , _))
 
   -- A skip dropped from a cold's tape: nothing owed moves.
-  cold-skip : ∀ {Cr C Γ A} {c : Ctx R Γ A} {l l′ : Tape A} {r} (y₀ : Pos) → (Ticked l → Ticked l′)
+  cold-skip : ∀ {ν} {Cr C Γ A} {c : Ctx R Γ A} {l l′ : Tape A} {r} (y₀ : Pos) → (Ticked l → Ticked l′)
             → (∀ {y e} → InE (tapeE l′) y e → InE (tapeE l) y e)
             → (∀ {y e} → InE (tapeE l) y e → InE (tapeE l′) y e ⊎ (y ≡ y₀ × e ≡ skip))
-            → Inv Rt Cr C ⟨ c , coldS true l , absorbed , r ⟩ → Inv Rt Cr C ⟨ c , coldS true l′ , absorbed , r ⟩
+            → Inv Rt Cr C ⟨ c , coldS {u = ν} true l , absorbed , r ⟩ → Inv Rt Cr C ⟨ c , coldS {u = ν} true l′ , absorbed , r ⟩
   cold-skip y₀ tk into back (settled {N = owes}          _ fr h)              = settled c-abs fr (cold-drop y₀ tk into back h)
   cold-skip y₀ tk into back (settled {N = dead _ _}      _ fr h)              = settled c-abs fr (rest-cold h)
   cold-skip y₀ tk into back (settled {N = lane _ _ _}    _ fr (_ , _ , () , _))
@@ -556,16 +556,16 @@ module Over {R : Set} (Rt : EmissionSet R) where
   cold-skip y₀ tk into back (settled {N = pnd _}         _ fr (_ , () , _))
 
   -- A completed cold's tape dropped.
-  coldx-hold : ∀ {Γ A} {sc : Scope Γ} {Rg C N} {l l′ : Tape A} {E}
-             → Hold sc Rg C N (coldS false l) E → Hold sc Rg C N (coldS false l′) E
+  coldx-hold : ∀ {ν} {Γ A} {sc : Scope Γ} {Rg C N} {l l′ : Tape A} {E}
+             → Hold sc Rg C N (coldS {u = ν} false l) E → Hold sc Rg C N (coldS {u = ν} false l′) E
   coldx-hold {N = owes}          (s-coldx sp fn)        = s-coldx sp fn
   coldx-hold {N = dead _ _}      (_ , h-blank _ _ , le) = _ , h-blank tt tt₁ , le
   coldx-hold {N = lane _ _ _}    (_ , _ , () , _)
   coldx-hold {N = lanecut _ _ _} (_ , _ , () , _)
   coldx-hold {N = pnd _}         (_ , () , _)
 
-  coldx-off : ∀ {Cr C Γ A} {c : Ctx R Γ A} {l l′ : Tape A} {r}
-            → Inv Rt Cr C ⟨ c , coldS false l , absorbed , r ⟩ → Inv Rt Cr C ⟨ c , coldS false l′ , absorbed , r ⟩
+  coldx-off : ∀ {ν} {Cr C Γ A} {c : Ctx R Γ A} {l l′ : Tape A} {r}
+            → Inv Rt Cr C ⟨ c , coldS {u = ν} false l , absorbed , r ⟩ → Inv Rt Cr C ⟨ c , coldS {u = ν} false l′ , absorbed , r ⟩
   coldx-off (settled _ fr h) = settled c-abs fr (coldx-hold h)
 
   -- A defer subscribed: its body at its second child, owing what the
@@ -763,9 +763,9 @@ module Over {R : Set} (Rt : EmissionSet R) where
 
     -- A COLD'S TURN: its tape played one step, a value or its end rising,
     -- a stall or a frame's close moving nothing owed.
-    abs-leaf : ∀ {Γ A} {c′ : Ctx R Γ A} {b} {l : Tape A} {κ t k′}
-             → search top (plug c s) ≡ just (found (Γ , A , c′ , coldS b l) leafM κ)
-             → Driver.took R (run c′ (coldS b l) leafM p) ≡ Driver.silent t k′
+    abs-leaf : ∀ {ν} {Γ A} {c′ : Ctx R Γ A} {b} {l : Tape A} {κ t k′}
+             → search top (plug c s) ≡ just (found (Γ , A , c′ , coldS {u = ν} b l) leafM κ)
+             → Driver.took R (run c′ (coldS {u = ν} b l) leafM p) ≡ Driver.silent t k′
              → SimC Rt ⟨ c , s , absorbed , p ⟩ [] k′
     abs-leaf {b = false} fd refl = refocused (focus fd) coldx-off
     abs-leaf {c′ = c′} {b = true} {ending e} fd eq with closed c′ in cl | eq

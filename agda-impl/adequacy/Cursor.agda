@@ -753,11 +753,11 @@ record Parts {Γ X B} (sc : Scope Γ) (Rg : Rgn) (k : CS Γ X) (β : EmissionSet
 data Sync where
   -- a started cold: what its tape has left is what its entry owes, and
   -- every row its tape has left a row of its entry, owed, in its region
-  s-cold : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} {l} {E : EmissionSet A}
+  s-cold : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l} {E : EmissionSet A}
          → Ticked l → Due C E ≃ Due origin (InE (tapeE l)) → Tail C E (InE (tapeE l))
-         → (∀ {y e} → InE (tapeE l) y e → Owes C y × E y e × Rg y) → Sync sc Rg C (coldS true l) E
+         → (∀ {y e} → InE (tapeE l) y e → Owes C y × E y e × Rg y) → Sync sc Rg C (coldS {u = ν} true l) E
   -- a cold leaf completed: nothing left to owe
-  s-coldx : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} {l : Tape A} {E} → Spent C E → Fin C E → Sync sc Rg C (coldS false l) E
+  s-coldx : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l : Tape A} {E} → Spent C E → Fin C E → Sync sc Rg C (coldS {u = ν} false l) E
   -- an of: what it has left is what its entry owes
   s-of   : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} {i q} {xs : List A} {E}
          → Due C E ≃ Due origin (InE (ofᴱ q i xs)) → Tail C E (InE (ofᴱ q i xs)) → Sync sc Rg C (ofS i q xs) E

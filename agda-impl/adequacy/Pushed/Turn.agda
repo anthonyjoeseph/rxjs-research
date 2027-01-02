@@ -48,13 +48,13 @@ open import adequacy.Pushed.Under using (Under; Fresh; under-refl; fresh-<)
 
 private
   -- A leaf's one mark is its tape's.
-  own-leaf : ∀ {Γ A} b (l : Tape A) {m κ} → (m , κ) ∈ Machine.own (coldS {Γ = Γ} b l) → due l ≡ just κ
+  own-leaf : ∀ {Γ A u} b (l : Tape A) {m κ} → (m , κ) ∈ Machine.own (coldS {Γ = Γ} {u = u} b l) → due l ≡ just κ
   own-leaf b l mi with due l
   own-leaf b l (here refl) | just _ = refl
 
   -- … and no other node has it.
   data Started {Γ A} : St Γ A → Set₁ where
-    tape-of : ∀ b l → Started (coldS b l)
+    tape-of : ∀ {ν} b l → Started (coldS {u = ν} b l)
 
   started : ∀ {Γ A} {s : St Γ A} → Marked s leafM → Started s
   started (leafK b l)                     = tape-of b l
@@ -278,7 +278,7 @@ module _ {R : Set} (o : PureObs [] R) where
         at-c : OwedC (MR N e b) (TR N e) c′ × Owed (MR N e b) (TR N e) s′
         at-c = owed-plug⁻ _ _ c′ (subst (Settling N e b) (sym (found-plug c s fd′)) h)
         dead : ∀ {Γ A} {s : St Γ A} → Started s → (leafM , κ) ∈ Machine.own s → Owed (MR N e b) (TR N e) s → ⊥
-        dead {Γ} (tape-of b₀ l) mi x = clash (late l x (own-leaf {Γ} b₀ l mi)) (<ᴷ-irrefl κ)
+        dead {Γ} (tape-of {ν} b₀ l) mi x = clash (late l x (own-leaf {Γ} {u = ν} b₀ l mi)) (<ᴷ-irrefl κ)
         live : m ≡ leafM → ⊥
         live refl = dead (started (found-mark c s fd′)) (proj₁ (found-least {t = t} fd′)) (proj₂ at-c)
 
@@ -377,33 +377,33 @@ module _ {R : Set} (o : PureObs [] R) where
     -- Taken from, it stands by or tells its next, its tape keeping every
     -- level's word.
     data Landed {I q fs Γ A} (N : Nest {R} I q fs) (c : Ctx R Γ A) : Maybe (Time × Conf R) → Set₁ where
-      hush : ∀ {t b l p} → TN N l → Landed N c (just (t , ⟨ c , coldS b l , absorbed , p ⟩))
-      tell : ∀ {t b l ev y} → TN N l → Beneath I q y → Landed N c (just (t , ⟨ c , coldS b l , rising ev , y ⟩))
+      hush : ∀ {ν} {t b l p} → TN N l → Landed N c (just (t , ⟨ c , coldS {u = ν} b l , absorbed , p ⟩))
+      tell : ∀ {ν} {t b l ev y} → TN N l → Beneath I q y → Landed N c (just (t , ⟨ c , coldS {u = ν} b l , rising ev , y ⟩))
 
-    lands : ∀ {I q fs Γ A} (N : Nest I q fs) (c : Ctx R Γ A) b l x r {κ} → TN N l → due l ≡ just κ → takes? q κ ≡ true → (∀ {y} → κ ≡ atᴷ y → q ≡ nothing → instant y ≡ I) → Landed N c (deliver (at-leaf c b l x r))
-    lands N c b     over                        x     r h ()   tk at
-    lands N c true  (ending y)                  true  r h refl tk at = hush (tn-over N)
-    lands N c true  (ending y)                  false r h refl tk at = tell (tn-over N) (ending-on N y h tk (at refl))
-    lands N c false (ending y)                  x     r h refl tk at = hush (tn-over N)
-    lands N c false (play τ u i t fr)           x     r h refl tk at = hush (tn-over N)
-    lands N c true  (play τ u i t fr)           true  r h refl tk at = hush (tn-over N)
-    lands N c true  (play τ u i t (emit a fr))  false r h refl tk at with play-on N τ u i t (emit a fr) h tk
-    ... | bn , on , _ = tell (on _ _ _) (bn (at refl))
-    lands N c true  (play τ u i t (stall fr))   false r h refl tk at with play-on N τ u i t (stall fr) h tk
-    ... | _ , on , _ = hush (on _ _ _)
-    lands N c true  (play τ u i t (close m))    false r h refl tk at with play-on N τ u i t (close m) h tk
-    ... | _ , _ , on = hush (on (From∞.force m))
+    lands : ∀ {ν I q fs Γ A} (N : Nest I q fs) (c : Ctx R Γ A) b l x r {κ} → TN N l → due l ≡ just κ → takes? q κ ≡ true → (∀ {y} → κ ≡ atᴷ y → q ≡ nothing → instant y ≡ I) → Landed N c (deliver (at-leaf {ν} c b l x r))
+    lands {ν} N c b     over                        x     r h ()   tk at
+    lands {ν} N c true  (ending y)                  true  r h refl tk at = hush {ν = ν} (tn-over N)
+    lands {ν} N c true  (ending y)                  false r h refl tk at = tell {ν = ν} (tn-over N) (ending-on N y h tk (at refl))
+    lands {ν} N c false (ending y)                  x     r h refl tk at = hush {ν = ν} (tn-over N)
+    lands {ν} N c false (play τ u i t fr)           x     r h refl tk at = hush {ν = ν} (tn-over N)
+    lands {ν} N c true  (play τ u i t fr)           true  r h refl tk at = hush {ν = ν} (tn-over N)
+    lands {ν} N c true  (play τ u i t (emit a fr))  false r h refl tk at with play-on N τ u i t (emit a fr) h tk
+    ... | bn , on , _ = tell {ν = ν} (on _ _ _) (bn (at refl))
+    lands {ν} N c true  (play τ u i t (stall fr))   false r h refl tk at with play-on N τ u i t (stall fr) h tk
+    ... | _ , on , _ = hush {ν = ν} (on _ _ _)
+    lands {ν} N c true  (play τ u i t (close m))    false r h refl tk at with play-on N τ u i t (close m) h tk
+    ... | _ , _ , on = hush {ν = ν} (on (From∞.force m))
 
   push-turn : ∀ {I rs π fs k} → Path (load o) rs k → Inv I (push π ∷ fs) k → Stepping I (push π) fs k
   push-turn {I} pth (hit {q} {c = c} {s} {p} {Γ′ = Γ′} {c′ = c′} {κ = κ} N h fd tk at)
     with started (found-mark c s fd) | found-plug c s fd | proj₁ (found-least {t = plug c s} fd)
-  ... | tape-of b₀ l | pl | mi = after-push (deliver pk) refl (lands N c′ b₀ l (closed c′) p (proj₂ holed) (own-leaf {Γ′} b₀ l mi) tk at)
+  ... | tape-of {ν} b₀ l | pl | mi = after-push (deliver pk) refl (lands {ν} N c′ b₀ l (closed c′) p (proj₂ holed) (own-leaf {Γ′} {u = ν} b₀ l mi) tk at)
     where
       k : Conf R
       k = ⟨ c , s , absorbed , p ⟩
       t = plug c s
       b = next k
-      pk = at-leaf c′ b₀ l (closed c′) p
+      pk = at-leaf {ν} c′ b₀ l (closed c′) p
 
       past : Quiet N b t
       past = both (λ (x , y) z → subst (λ v → Past v _) (sym (next-is c s {absorbed} {p})) z , y)
@@ -427,14 +427,14 @@ module _ {R : Set} (o : PureObs [] R) where
 
       after-push : ∀ m → deliver pk ≡ m → Landed N c′ m → Stepping I (push (dirs c′)) (burst q ∷ _) k
       after-push _ e (hush tn) = record { runs = λ () ; hush = λ _ _ → rests-idle {c = c′} N (owed-plug _ _ c′ (proj₁ holed) tn) ; turns = turns′ e ; key = key′ e ; one = tt ; inv = idle N low (owed-plug _ _ c′ (proj₁ holed) tn) }
-      after-push _ e (tell {l = l₁} {y = y} tn bn) = record
+      after-push _ e (tell {ν₁} {l = l₁} {y = y} tn bn) = record
         { runs  = λ ()
         ; hush  = λ _ ()
         ; turns = turns′ e
         ; key   = key′ e
         ; one   = tt
-        ; inv   = busy N (held bn low) (under-refl y) (both (λ (x , mn) _ → inj₂ x , mn) (λ {A} {l} → word {A} l) (plug c′ (coldS _ l₁)) (owed-plug _ _ c′ {coldS _ l₁} (proj₁ holed) tn)
-                    (lo-owed (plug c′ (coldS _ l₁)) (ok-at pth′) (floor o pth′ tt)))
+        ; inv   = busy N (held bn low) (under-refl y) (both (λ (x , mn) _ → inj₂ x , mn) (λ {A} {l} → word {A} l) (plug c′ (coldS {u = ν₁} _ l₁)) (owed-plug _ _ c′ {coldS {u = ν₁} _ l₁} (proj₁ holed) tn)
+                    (lo-owed (plug c′ (coldS {u = ν₁} _ l₁)) (ok-at pth′) (floor o pth′ tt)))
         }
         where
           pth′ = pth ▸ tau (key′ e) []

@@ -97,7 +97,7 @@ module Within (C : Set → Set₁) (L : Set → Set) (due : ∀ {A} → L A → 
 
   -- What a step does to the colds: one begun, or none moved.
   data Did {R} (k : Conf R) : Stepped R → Set₁ where
-    cold : ∀ {Γ A} {c : Ctx R Γ A} {x p q} → k ≡ ⟨ c , pend (Tree.cold x) p , subscribing , q ⟩ → Did k (starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩)
+    cold : ∀ {Γ A} {c : Ctx R Γ A} {x p q} → k ≡ ⟨ c , pend (Tree.cold x) p , subscribing , q ⟩ → Did k (starting x p λ l → ⟨ c , coldS {u = p} true l , absorbed , p ⟩)
     node : ∀ {st} → Kept (everyK k) st → Did k st
 
   step-keeps : ∀ {R} (k : Conf R) → Did k (step k)
@@ -206,7 +206,7 @@ module Alike (C : Set → Set₁) {L L′ : Set → Set} (v : ∀ {A} → L A �
     ----------------------------------------------------------------------
     -- A node's own marks
 
-    out-of : ∀ {R Γ A} (c : E.Ctx R Γ A) s m → (∀ {b l} → s ≡ coldS b l → pk′ (v l) ≡ pk l) → E′.outOf (ctx c) (st s) m ≡ E.outOf c s m
+    out-of : ∀ {R Γ A} (c : E.Ctx R Γ A) s m → (∀ {ν b l} → s ≡ coldS {u = ν} b l → pk′ (v l) ≡ pk l) → E′.outOf (ctx c) (st s) m ≡ E.outOf c s m
     out-of c (ofS i p xs) ofM h with E′.closed (ctx c) | E.closed c | closed-is c | xs
     ... | _ | true  | refl | _     = refl
     ... | _ | false | refl | []    = refl
@@ -293,19 +293,19 @@ module Alike (C : Set → Set₁) {L L′ : Set → Set} (v : ∀ {A} → L A �
     own-is (joinS j g x [])           h = refl
     own-is (joinS j g x ((_ , _) ∷ _)) h = refl
 
-    best-is : ∀ {R Γ A} (c : E.Ctx R Γ A) s ms → (∀ {b l} → s ≡ coldS b l → ms ≡ [] ⊎ pk′ (v l) ≡ pk l)
+    best-is : ∀ {R Γ A} (c : E.Ctx R Γ A) s ms → (∀ {ν b l} → s ≡ coldS {u = ν} b l → ms ≡ [] ⊎ pk′ (v l) ≡ pk l)
             → E′.ownBest (ctx c) (st s) ms ≡ cands (E.ownBest c s ms)
     best-is c s []             h = refl
     best-is c s ((m , k) ∷ ms) h =
       trans (cong₂ (λ o x → E′.first (just (E′.found (focus (_ , _ , c , s)) m k , k , o)) x) (out-of c s m mine) (best-is c s ms (λ e → inj₂ (mine e))))
             (first-is (just (found (_ , _ , c , s) m k , k , E.outOf c s m)) (E.ownBest c s ms))
       where
-        mine : ∀ {b l} → s ≡ coldS b l → pk′ (v l) ≡ pk l
+        mine : ∀ {ν} {b l} → s ≡ coldS {u = ν} b l → pk′ (v l) ≡ pk l
         mine e with h e
         ... | inj₂ p = p
 
     -- A leaf with no key has no mark to show.
-    shown : ∀ {Γ A π} (s : E.St Γ A) → All Hears (places π s) → ∀ {b l} → s ≡ coldS b l → E.own s ≡ [] ⊎ pk′ (v l) ≡ pk l
+    shown : ∀ {Γ A π} (s : E.St Γ A) → All Hears (places π s) → ∀ {ν b l} → s ≡ coldS {u = ν} b l → E.own s ≡ [] ⊎ pk′ (v l) ≡ pk l
     shown (coldS b l) ((_ , h) ∷ᴬ _) refl with d l
     ... | just _  = inj₂ (h refl)
     ... | nothing = inj₁ refl

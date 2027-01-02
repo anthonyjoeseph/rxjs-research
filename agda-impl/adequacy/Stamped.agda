@@ -600,9 +600,9 @@ next-ahead τ u i {t} (at t′ le fr) ht refl =
   trans (at-<ᴷ (u ▸ ix i) _) (earlier-tick (u ▸ ix i) (u ▸ last) _ _
     (subst (_< τ + t′) (sym (step-tick u (ix i))) (≤-trans (s≤s ht) (subst (_≤ τ + t′) (+-suc τ t) (+-monoʳ-≤ τ le)))))
 
-frame-ahead : ∀ {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {b τ u i t f κ κ′}
+frame-ahead : ∀ {ν} {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {b τ u i t f κ κ′}
             → Path (load o) rs ⟨ c , s , absorbed , q ⟩
-            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS b (play τ u i t (close f))) leafM κ)
+            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} b (play τ u i t (close f))) leafM κ)
             → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true
 frame-ahead o {c = c} {s} {c′ = c′} {τ = τ} {u} {i} {f = f} pth fd dr with stamped o pth
 ... | hc , hs , _ with unplug c′ tt (subst StOK (sym (found-plug c s fd)) (plug-ok c hc hs)) | proj₁ (found-least {t = plug c s} fd)

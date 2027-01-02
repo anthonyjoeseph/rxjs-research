@@ -240,9 +240,9 @@ module _ {R : Set} (o : PureObs [] R) where
             → ⟨ c , connS k o′ s , rising (nx b) , y ⟩ ⇜ ⟨ inBody k o′ c , s , rising (nx b) , y ⟩
   body-step sl rewrite sl = _ , refl
 
-  emit-step : ∀ {Γ A Γ′ A′} {c : Ctx R Γ A} {s q} {c′ : Ctx R Γ′ A′} {τ u i t a} {f : Frame A′ t} {κ}
-            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS true (play τ u i t (emit a f))) leafM κ) → closed c′ ≡ false
-            → ⟨ c′ , coldS true (play τ u (suc i) t f) , rising (nx a) , u ▸ ix i ⟩ ⇜ ⟨ c , s , absorbed , q ⟩
+  emit-step : ∀ {ν} {Γ A Γ′ A′} {c : Ctx R Γ A} {s q} {c′ : Ctx R Γ′ A′} {τ u i t a} {f : Frame A′ t} {κ}
+            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} true (play τ u i t (emit a f))) leafM κ) → closed c′ ≡ false
+            → ⟨ c′ , coldS {u = ν} true (play τ u (suc i) t f) , rising (nx a) , u ▸ ix i ⟩ ⇜ ⟨ c , s , absorbed , q ⟩
   emit-step fd cl rewrite fd | cl = _ , refl
 
   -- A TAKE'S FAILURE ENDS UNDER IT: past the failing value, the take's
@@ -306,9 +306,9 @@ module _ {R : Set} (o : PureObs [] R) where
 
   -- A stall's or a close's skip: owed where the search found it, in its
   -- entry and region, carried up from the cursor moved to it.
-  tick-skip : ∀ {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {l y}
+  tick-skip : ∀ {ν} {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {l y}
             → Path (load o) rs ⟨ c , s , absorbed , q ⟩
-            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS true l) leafM (at y))
+            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} true l) leafM (at y))
             → closed c′ ≡ false → InE (tapeE l) y skip → ¬ ¬ Below Rt y
   tick-skip {c = c} {s} pth fd cl tr with inv-at pth
   ... | _ , _ , iv with Over.focus Rt pth fd iv
@@ -321,9 +321,9 @@ module _ {R : Set} (o : PureObs [] R) where
   tick-skip pth fd cl tr | _ , _ , iv | _ , settled {N = pnd _} _ _ (_ , () , _)
 
   -- AN OPEN COLD'S TICK IS AN ANCESTOR OF A ROW of the root's entry.
-  tick-below : ∀ {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {τ u i t} {fr : Frame A′ t}
+  tick-below : ∀ {ν} {rs Γ A} {c : Ctx R Γ A} {s q Γ′ A′} {c′ : Ctx R Γ′ A′} {τ u i t} {fr : Frame A′ t}
              → Path (load o) rs ⟨ c , s , absorbed , q ⟩
-             → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS true (play τ u i t fr)) leafM (at (u ▸ ix i)))
+             → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} true (play τ u i t fr)) leafM (at (u ▸ ix i)))
              → closed c′ ≡ false → ¬ ¬ Below Rt (u ▸ ix i)
   tick-below {c = c} {s} {q} {fr = emit a f} pth fd cl = climb (pth ▸τ emit-step {c = c} {s = s} {q = q} fd cl) cl
   tick-below {fr = stall f}  pth fd cl = tick-skip pth fd cl at-skip

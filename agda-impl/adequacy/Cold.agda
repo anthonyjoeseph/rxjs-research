@@ -70,17 +70,17 @@ rest-ticked τ u {t} ru le (at t′ le′ _)    =
 -- Subscribed
 
 -- A tape read off its entry: owing every row the entry has.
-settle-cold : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} {l : Tape A} {P E : EmissionSet A}
+settle-cold : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l : Tape A} {P E : EmissionSet A}
             → Ticked l → P ≈ E → (∀ {r e} → P r e → InE (tapeE l) r e) → (∀ {r e} → InE (tapeE l) r e → P r e)
-            → (∀ {r e} → InE (tapeE l) r e → Owes C r × Rg r) → Sync sc Rg C (coldS true l) E
+            → (∀ {r e} → InE (tapeE l) r e → Owes C r × Rg r) → Sync sc Rg C (coldS {u = ν} true l) E
 settle-cold {C = C} tk m to′ from′ ow =
   s-cold tk (≃-trans (≃-sym (due-≈ {C = C} m)) ((λ (r , v , _) → to′ r , v , tt) ⇄ (λ (r , v , _) → from′ r , v , proj₁ (ow r))))
          (tail-≈ {C = C} m ([] , λ r _ → inj₁ (to′ r)))
          (λ r → proj₁ (ow r) , voc m (from′ r) , proj₂ (ow r))
 
-cold-sync : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} (x : Timeline A) q (ok : Ok (Hots (full sc)) q) (ad : Adm sc) → Owes C q
+cold-sync : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} (x : Timeline A) q (ok : Ok (Hots (full sc)) q) (ad : Adm sc) → Owes C q
           → ∀ {E} → pendRows (full sc) (cold x) q ≈ E → Within Rg sc q (pendRows (full sc) (cold x) q)
-          → Sync sc Rg C (coldS true (opening (seat x q) (tape x q))) E
+          → Sync sc Rg C (coldS {u = ν} true (opening (seat x q) (tape x q))) E
 cold-sync {sc = sc} {Rg} {C} x q ok ad ow eq wi = settle-cold (open-ticked u m ru) eq to′ from′ owr
   where
     open Entry sc (cold x) q ok ad
@@ -103,13 +103,13 @@ cold-sync {sc = sc} {Rg} {C} x q ok ad ow eq wi = settle-cold (open-ticked u m r
 
 -- A value delivered at `p`: the cursor past it owes what the tape leaves,
 -- every row of which lies past `p`.
-out-step : ∀ {Γ} {sc : Scope Γ} {Rg} {A} {l l′ : Tape A} {p a} {E : EmissionSet A}
+out-step : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {l l′ : Tape A} {p a} {E : EmissionSet A}
          → (Ticked l → Ticked l′) → InE (tapeE l) p (out a)
          → (∀ {y e} → InE (tapeE l′) y e → InE (tapeE l) y e)
          → (∀ {y e} → InE (tapeE l) y e → p ≺ y → InE (tapeE l′) y e)
          → (Ticked l → ∀ {y e} → InE (tapeE l′) y e → p ≺ y)
-         → Sync sc Rg (bef p) (coldS true l) E
-         → Sync sc Rg (aft p) (coldS true l′) E × E p (out a)
+         → Sync sc Rg (bef p) (coldS {u = ν} true l) E
+         → Sync sc Rg (aft p) (coldS {u = ν} true l′) E × E p (out a)
 out-step {Rg = Rg} {l′ = l′} {p} {E = E} tk′ hit into peel past (s-cold tk du (ks , tl) tw) =
   s-cold (tk′ tk) du′ (ks , tl′) tw′ , proj₁ (from du (hit , tt , tt))
   where
@@ -130,9 +130,9 @@ emit-hit : ∀ {A τ u i t a} {k : Frame A t} → InE (tapeE (play τ u i t (emi
 emit-hit = at-out
 
 -- A value delivered: the cursor past it owes the frame's rest.
-cold-nx : ∀ {Γ} {sc : Scope Γ} {Rg} {A} {τ u i t a} {k : Frame A t} {E : EmissionSet A}
-        → Sync sc Rg (bef (u ▸ ix i)) (coldS true (play τ u i t (emit a k))) E
-        → Sync sc Rg (aft (u ▸ ix i)) (coldS true (play τ u (suc i) t k)) E × E (u ▸ ix i) (out a)
+cold-nx : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {τ u i t a} {k : Frame A t} {E : EmissionSet A}
+        → Sync sc Rg (bef (u ▸ ix i)) (coldS {u = ν} true (play τ u i t (emit a k))) E
+        → Sync sc Rg (aft (u ▸ ix i)) (coldS {u = ν} true (play τ u (suc i) t k)) E × E (u ▸ ix i) (out a)
 cold-nx {τ = τ} {u} {i} {t} {a} {k = k} = out-step (λ tk → tk) at-out on-out peel past
   where
     peel : ∀ {y e} → InE (burst τ u i (emit a k)) y e → (u ▸ ix i) ≺ y → InE (burst τ u (suc i) k) y e
@@ -143,9 +143,9 @@ cold-nx {τ = τ} {u} {i} {t} {a} {k = k} = out-step (λ tk → tk) at-out on-ou
     past (ru , le) {y} r = ≺-≼-≺ {u ▸ ix i} {u ▸ ix (suc i)} {y} (slot u i) (burst-lb τ u (suc i) k ru le r)
 
 -- Its end delivered: the cursor past it owes nothing.
-cold-cp : ∀ {Γ} {sc : Scope Γ} {Rg} {A} {e} {E : EmissionSet A}
-        → Sync sc Rg (bef e) (coldS true (ending e)) E
-        → Sync sc Rg (aft e) (coldS false tapeOver) E × E e end
+cold-cp : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {e} {E : EmissionSet A}
+        → Sync sc Rg (bef e) (coldS {u = ν} true (ending e)) E
+        → Sync sc Rg (aft e) (coldS {u = ν} false tapeOver) E × E e end
 cold-cp {A = A} {e} {E} (s-cold _ du (ks , tl) _) = s-coldx sp (ks , fn) , proj₁ (from du (at-end , tt , tt))
   where
     gone : ∀ {y ev} → InE (tapeE {A} (ending e)) y ev → e ≺ y → ⊥
@@ -160,10 +160,10 @@ cold-cp {A = A} {e} {E} (s-cold _ du (ks , tl) _) = s-coldx sp (ks , fn) , proj�
     ... | inj₂ m  = m
 
 -- A skip dropped: what the tape owed, its rest owes.
-cold-drop : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} {l l′ : Tape A} {E} (y₀ : Pos) → (Ticked l → Ticked l′)
+cold-drop : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l l′ : Tape A} {E} (y₀ : Pos) → (Ticked l → Ticked l′)
           → (∀ {y e} → InE (tapeE l′) y e → InE (tapeE l) y e)
           → (∀ {y e} → InE (tapeE l) y e → InE (tapeE l′) y e ⊎ (y ≡ y₀ × e ≡ skip))
-          → Sync sc Rg C (coldS true l) E → Sync sc Rg C (coldS true l′) E
+          → Sync sc Rg C (coldS {u = ν} true l) E → Sync sc Rg C (coldS {u = ν} true l′) E
 cold-drop {C = C} {l′ = l′} {E} y₀ tk′ into back (s-cold tk du (ks , tl) tw) = s-cold (tk′ tk) du′ (y₀ ∷ ks , tl′) (λ r → tw (into r))
   where
     vis : ∀ {y e} → InE (tapeE l′) y e ⊎ (y ≡ y₀ × e ≡ skip) → Visible e → InE (tapeE l′) y e

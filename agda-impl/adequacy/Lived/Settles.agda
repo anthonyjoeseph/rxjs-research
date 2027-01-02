@@ -86,11 +86,11 @@ quelled R₁ h with step-by o R₁ (λ ()) (Hushed.push h)
 ... | onwards {t = t} e _ R₂ = t , _ , e , onto o (pop-by o R₂ (hush-by o R₁ (Hushed.push h) (Hushed.rests h))) (Hushed.near h)
 
 -- The leaf at a hole, and all else.
-at-hole : ∀ {Γ A Γ′ B} (c : Ctx R Γ A) s {md q} (c′ : Ctx R Γ′ B) b l → plug c′ (coldS b l) ≡ plug c s
+at-hole : ∀ {ν} {Γ A Γ′ B} (c : Ctx R Γ A) s {md q} (c′ : Ctx R Γ′ B) b l → plug c′ (coldS {u = ν} b l) ≡ plug c s
         → everyK ⟨ c , s , md , q ⟩ ≡ before c′ ++ (dirs c′ , B , l) ∷ afterᶜ c′
-at-hole c s c′ b l fit = trans (cong (places []) (sym fit)) (around c′ (coldS b l))
+at-hole {ν} c s c′ b l fit = trans (cong (places []) (sym fit)) (around c′ (coldS {u = ν} b l))
 
-apart-at : ∀ {φ Lv Γ A Γ′ B} (c : Ctx R Γ A) s {md q m} (c′ : Ctx R Γ′ B) b (r : Made B) → plug c′ (coldS b (made r)) ≡ plug c s
+apart-at : ∀ {ν} {φ Lv Γ A Γ′ B} (c : Ctx R Γ A) s {md q m} (c′ : Ctx R Γ′ B) b (r : Made B) → plug c′ (coldS {u = ν} b (made r)) ≡ plug c s
          → Sane φ Lv m (everyK ⟨ c , s , md , q ⟩) → All (λ y → Apart (just (at r)) (ref y)) (before c′ ++ afterᶜ c′)
 apart-at c s {md} {q} c′ b r fit S = apart-out (before c′) (subst (λ ps → AllPairs Apart (map ref ps)) (at-hole c s {md} {q} c′ b (made r) fit) (Sane.apart S))
 
@@ -121,21 +121,21 @@ private
 
   start-next : ∀ {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
                Halts hs → Loops ls fs Lv → Sane (within I) Lv m (everyK k) → Reached o I rs (P.settle b ∷ fs) k₀ (K m k)
-             → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩) (sim k m h rs n))
-             → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , World.sim Machine.⟨ Machine.Conf.ctx (K m k) , Machine.coldS true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
+             → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = p} true l , absorbed , p ⟩) (sim k m h rs n))
+             → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , World.sim Machine.⟨ Machine.Conf.ctx (K m k) , Machine.coldS {u = p} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
              → Next (live (L.settle b ∷ hs ++ ls) k m) rs k₀
   start-next {I} {b} {fs = fs} {Lv} {m} {c = c} (endingᵀ a) {p} {q} H Ls S R₀ lv pu with begun-at {m = m} {c = c} {endingᵀ a} {p} {q} R₀ | step-by o R₀ (λ ()) pu
   ... | atI , below , olds | onwards e _ R₁ = steps (one (quietly tt id lv)) e tt (settling H Ls S₁ (pop-by o R₁ (burst-done o (K m k₁) past)))
     where
       t  = opening (shutAt p) (tape (endingᵀ a) p)
       k₁ : Conf R
-      k₁ = ⟨ c , coldS true (told t) , absorbed , p ⟩
+      k₁ = ⟨ c , coldS {u = p} true (told t) , absorbed , p ⟩
       olds₁ : All (λ x → Sinceᵀ (after p) (seen m x)) (before c ++ afterᶜ c)
       olds₁ = subst (All _) (around c (pend (cold (endingᵀ a)) p)) (see ⟨ c , pend (cold (endingᵀ a)) p , subscribing , q ⟩ {T = Sinceᵀ (after p)} olds)
       past : at-all (K m k₁) (Sinceᵀ (after p))
-      past = unsee k₁ {T = Sinceᵀ (after p)} (subst (All _) (sym (around c (coldS true (told t)))) (fill (before c) olds₁ λ { refl → shut-past {p} {p} [ ix 0 ] (under-refl p) }))
+      past = unsee k₁ {T = Sinceᵀ (after p)} (subst (All _) (sym (around c (coldS {u = p} true (told t)))) (fill (before c) olds₁ λ { refl → shut-past {p} {p} [ ix 0 ] (under-refl p) }))
       S₁ : Sane (within I) Lv m (everyK k₁)
-      S₁ = subst (Sane _ Lv m) (sym (around c (coldS true (told t))))
+      S₁ = subst (Sane _ Lv m) (sym (around c (coldS {u = p} true (told t))))
              (told-in (before c) (subst (Sane _ Lv m) (around c (pend (cold (endingᵀ a)) p)) S) (subst (λ J → Told J t) atI (told-new p a)) (λ i → no-shut (below (level-in Ls i))))
   start-next {I} {b} {fs = fs} {Lv} {m} {c = c} (fixed f) {p} {q} H Ls S R₀ lv pu with begun-at {m = m} {c = c} {fixed f} {p} {q} R₀ | step-by o R₀ (λ ()) pu
   ... | atI , below , olds | onwards {t = t} e _ R₁ = steps (one (quietly tt id lv)) e tt (looping (first r (dirs c) p b H Ls) S₁ (subst (Reached o _ _ _ _) K₁ R₁))
@@ -144,7 +144,7 @@ private
       r  = proj₁ (new (opened p s₀) m)
       m₁ = proj₂ (new (opened p s₀) m)
       k₁ : Conf R
-      k₁ = ⟨ c , coldS true (made r) , absorbed , p ⟩
+      k₁ = ⟨ c , coldS {u = p} true (made r) , absorbed , p ⟩
       got : read r m₁ ≡ opened p s₀
       got = new-read (opened p s₀) m
       S₀ : Sane (within I) Lv m (before c ++ afterᶜ c)
@@ -168,12 +168,12 @@ private
       ... | inj₁ lc = inj₁ (subst (Local p) (sym here′) lc)
       ... | inj₂ ah = inj₂ (subst (Ahead I) (sym here′) (subst (λ J → Ahead J (opening p (f p))) atI ah))
       S₁ : Sane (within I) (level r (dirs c) p ∷ Lv) m₁ (everyK k₁)
-      S₁ = subst (Sane _ _ m₁) (sym (around c (coldS true (made r))))
+      S₁ = subst (Sane _ _ m₁) (sym (around c (coldS {u = p} true (made r))))
              (made-in (level r (dirs c) p) (before c) (grown S₀ (≤-trans (n≤1+n _) (≤-reflexive (sym (new-size _ m)))) (λ r′ → new-else _ m r′)) (all-map fresh (Sane.each S₀))
                (≤-reflexive (trans (cong suc (new-at _ m)) (sym (new-size _ m)))) (cong Inbox.waiting got) (cong (λ b → Script.from (Inbox.own b)) got) atI opens olds₁
                λ {l′} i h → below-not (subst (λ z → Below z p) (sym (near-opening (Level.from l′) p (f p) (subst (Near (Level.from l′)) here′ h))) (below (level-in Ls i))))
-      K₁ : Machine.⟨ Machine.Conf.ctx (K m ⟨ c , pend (cold (fixed f)) p , subscribing , q ⟩) , Machine.coldS true (opening p (f p)) , Machine.absorbed , p ⟩ ≡ K m₁ k₁
-      K₁ = cong₂ (λ z t → Machine.⟨ z , Machine.coldS true t , Machine.absorbed , p ⟩)
+      K₁ : Machine.⟨ Machine.Conf.ctx (K m ⟨ c , pend (cold (fixed f)) p , subscribing , q ⟩) , Machine.coldS {u = p} true (opening p (f p)) , Machine.absorbed , p ⟩ ≡ K m₁ k₁
+      K₁ = cong₂ (λ z t → Machine.⟨ z , Machine.coldS {u = p} true t , Machine.absorbed , p ⟩)
              (Reread.ctx-again Timeline (λ {A} → view m {A}) (λ {A} → view m₁ {A}) c (all-map (λ ea → sym (as-was ea)) (++⁻ˡ (before c) (Sane.each S₀))) (all-map (λ ea → sym (as-was ea)) (++⁻ʳ (before c) (Sane.each S₀))))
              (sym here′)
 
