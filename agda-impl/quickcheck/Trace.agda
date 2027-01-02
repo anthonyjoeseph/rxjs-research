@@ -14,7 +14,7 @@ open import Data.String using (String; _++_; intersperse)
 open import denotation.Events using (ML; Burst; Burst∞; ML∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time)
 open import quickcheck.Ty using (⟦_⟧ᵀ; showᵀ)
-open import quickcheck.Code using (Code; cold; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; batch)
+open import quickcheck.Code using (Code; cold; ending; empty; of; map; scan; takeWhile; flatMap; concat; connect; connected; μ; var; defer; batch)
 
 ------------------------------------------------------------------------
 -- Traces
@@ -22,6 +22,7 @@ open import quickcheck.Code using (Code; cold; empty; of; map; scan; takeWhile; 
 data Event (A : Set) : Set where
   tick : Time → Event A     -- a frame begins
   val  : A → Event A        -- a value, in the current frame
+  off  : ℕ → Event A        -- the n-th cold subscribed torn down, which only IO shows
 
 data End : Set where
   completed silent cut : End
@@ -60,8 +61,9 @@ mutual
 
 -- Every `defer` on any path of the unfolded tree, so the approximant at
 -- this index never reaches `Op.⊥`: on a cut tree the denotation is exact.
-defers : ∀ {B Γ Δᵍ Δ Θ t} → Code B Γ Δᵍ Δ Θ t → ℕ
+defers : ∀ {B E Γ Δᵍ Δ Θ t} → Code B E Γ Δᵍ Δ Θ t → ℕ
 defers (cold _)              = 0
+defers (ending _)            = 0
 defers empty                 = 0
 defers (of _)                = 0
 defers (map _ s)             = defers s
@@ -76,7 +78,7 @@ defers (var _)               = 0
 defers (defer c)             = suc (defers c)
 defers (batch s)             = defers s
 
-depth : ∀ {B t} → ℕ → Code B [] [] [] [] t → ℕ
+depth : ∀ {B E t} → ℕ → Code B E [] [] [] [] t → ℕ
 depth u p = suc u * suc (defers p)
 
 ------------------------------------------------------------------------
@@ -85,6 +87,7 @@ depth u p = suc u * suc (defers p)
 showEvent : ∀ t → Event ⟦ t ⟧ᵀ → String
 showEvent t (tick k) = "{\"tick\":" ++ showℕ k ++ "}"
 showEvent t (val a)  = "{\"val\":" ++ showᵀ t a ++ "}"
+showEvent t (off n)  = "{\"off\":" ++ showℕ n ++ "}"
 
 showEnd : End → String
 showEnd completed = "\"completed\""

@@ -3,12 +3,14 @@
 -- THE LIVE DRIVER of `operation.Observable`: user-written colds that may
 -- perform IO feed the run their emissions, and what it shows and tears
 -- down is done for real.  The loop and every transition are the ones the
--- pure driver (`operation.driver.Pure`) runs; only this driver's fields
--- are unproven, and they are checked against the TypeScript by the oracle.
+-- pure driver (`operation.driver.Pure`) runs, and what is decided about a
+-- leaf is plain data's to decide (`operation.Live`).  This driver holds
+-- that data in refs — one for the machine, one for each started cold —
+-- and runs what the user wrote; only that is unproven, and it is checked
+-- against the TypeScript by the oracle.
 --
--- Nothing is coerced.  The driver keeps no typed state of its own: a
--- cold's emissions wait in its own leaf's inbox, and the cold names its
--- leaf by path, so each is read at the leaf's type.
+-- Nothing is coerced.  A cold's emissions wait in its own ref, and the
+-- cold names its leaf by path, so each is read at the leaf's type.
 --
 -- The driver keeps no clock and no timers.  What happens later is a
 -- cold's own business — its own thread, its own delays — and it reaches
@@ -33,28 +35,19 @@
 -- The loop is closed with `fixIO`, exported for colds that loop.  Every
 -- fixpoint it takes is an IO action: one may run forever, but none is a
 -- value of any other type, so nothing proves anything with it.
---
--- The driver MAKES the positions IO does not have.  A cold delivering
--- during its own `subscription`, begun at `u`, delivers its i-th at
--- `u ⊕ [ix i]`, as a pure cold's subscribe burst does.  Any other
--- delivery comes when the machine has nothing owed, so it is a cascade
--- of its own, minted as the pure driver's are, with the count of
--- arrivals for its tick: the one thing IO does not know is the clock.  A cold is never due:
--- what it makes is pushed, never scheduled.  An instant's end is due as
--- the pure driver's is, past everything the instant still owes.
 module operation.driver.IO where
 
 open import Agda.Builtin.IO using (IO)
 open import Data.Bool using (Bool; true; false; not; _∧_; if_then_else_)
-open import Data.List using (List; _∷_; []; _++_; [_])
+open import Data.List using (List; _∷_; [])
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc)
-open import Data.Product using (_×_; _,_)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_,_)
 open import Data.Unit using (⊤; tt)
 open import IO.Primitive.Core using (pure; _>>=_)
 
-open import denotation.Position using (Pos; ix; last; shutAt; fired; _▸_; _⊕_)
-open import operation.Key using (Key) renaming (at to atᴷ)
+open import denotation.Position using (Pos; tick; shutAt)
+open import operation.Live using (Inbox; Leaf; made; owed; due; shows; opened; queued; returned; stopped; oldest; told)
 open import Level using () renaming (zero to lzero)
 open import Tree using (Obs)
 
@@ -145,8 +138,8 @@ private
   _>>_ : ∀ {A : Set} → IO ⊤ → IO A → IO A
   m >> n = m >>= λ _ → n
 
-  unless : IORef Bool → IO ⊤ → IO ⊤
-  unless r m = readIORef r >>= λ b → if b then pure tt else m
+  modify : ∀ {A : Set} → IORef A → (A → A) → IO ⊤
+  modify r f = readIORef r >>= λ a → writeIORef r (f a)
 
 fixIO′ : ∀ {a b} {X : Set a} {Y : Set b} → ((X → IO Y) → X → IO Y) → X → IO Y
 fixIO′ {Y = Y} = fixIO {Y = λ _ → Y}
@@ -181,13 +174,6 @@ record IOCold (A : Set) : Set₁ where
     Internal : Set
     create   : Emit A → Started Internal
 
--- A started cold, as the IO driver tracks it: whether it is spent, and
--- its teardown once known — not before its `subscription` has returned.
-record Slot : Set where
-  field
-    spent    : IORef Bool
-    tearDown : IORef (Maybe (IO ⊤))
-
 -- A leaf: a cold, or a value told as the instant its subscription is in
 -- ends, and then a completion.
 data Source (A : Set) : Set₁ where
@@ -209,139 +195,86 @@ postulate
 {-# COMPILE GHC readIORef₁ = \ _ -> Data.IORef.readIORef #-}
 {-# COMPILE GHC writeIORef₁ = \ _ -> Data.IORef.writeIORef #-}
 
--- What the driver keeps at a started cold: what it has made and the
--- machine not yet taken in, oldest first — a value, or `nothing` for its
--- completion — its slot, and, while its `subscription` runs, where it
--- was begun and its next value's index.
-record Made (A : Set) : Set₁ where
-  field
-    inbox : IORef (List (Maybe A))
-    slot  : Slot
-    burst : IORef (Maybe (Pos × ℕ))
-    base  : Pos                        -- where it was subscribed: its cascades' creator
-
--- What the machine keeps of a leaf: a started cold; or the value, or the
--- completion after it, an instant's end owes, at its position; or nothing.
-data Leaf (A : Set) : Set₁ where
-  made : Made A → Leaf A
-  owed : A → Pos → Leaf A
-  done : Pos → Leaf A
-  over : Leaf A
-
--- A cold is never due: what it makes is pushed.  An instant's end is due
--- where the pure driver's tape has it.
-due : ∀ {A} → Leaf A → Maybe Key
-due (made _)   = nothing
-due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))
-due (done e)   = just (atᴷ (e ⊕ [ last ]))
-due over       = nothing
-
-shows : ∀ {A} → Leaf A → Maybe (Maybe A)
-shows (made _)   = nothing
-shows (owed a _) = just (just a)
-shows (done _)   = just nothing
-shows over       = nothing
+-- What holds a started cold's inbox.
+Made : Set → Set
+Made A = IORef (Inbox (IO ⊤) A)
 
 import operation.Observable as O
-module Machine = O.Engine Source Leaf due shows
+module Machine = O.Engine Source (Leaf Made) due shows
 open Machine using (Conf; Shown; Torn; Ev; nx; cp; load; Poke; gone; leaf; spot)
 
-record Loop (R : Set) : Set where
-  field
-    lock  : Lock
-    conf  : IORef₁ (Conf R)
-    roots : IORef ℕ
-
-private
-  atomically : ∀ {R a} {X : Set a} → Loop R → IO X → IO X
-  atomically lp = withLock (Loop.lock lp)
-
-  runTeardown : Slot → IO ⊤
-  runTeardown sl = readIORef (Slot.tearDown sl) >>= λ where
-    nothing  → pure tt
-    (just t) → writeIORef (Slot.tearDown sl) nothing >> t
-
--- The world of one `subscribe`: its refs, and what its root's completion
--- does.
-module World {R : Set} (lp : Loop R) (c : IO ⊤) where
+-- The world of one `subscribe`: its lock, the machine's ref, and what its
+-- root's completion does.
+module World {R : Set} (lock : Lock) (conf : IORef₁ (Conf R)) (c : IO ⊤) where
   tells : Shown R → IO ⊤
   tells []               = pure tt
   tells ((_ , nx a) ∷ s) = tells s
   tells ((_ , cp) ∷ s)   = c >> tells s
 
+  -- A cold's teardown, run once, when it is known.
+  stop : ∀ {A} → Made A → IO ⊤
+  stop r = readIORef r >>= λ b → run (Inbox.stop b)
+    where
+      run : Maybe (IO ⊤) → IO ⊤
+      run nothing  = pure tt
+      run (just t) = modify r stopped >> t
+
   tears : Torn → IO ⊤
-  tears []             = pure tt
-  tears ((_ , made l) ∷ ls) = writeIORef (Slot.spent (Made.slot l)) true >> runTeardown (Made.slot l) >> tears ls
+  tears []                  = pure tt
+  tears ((_ , made r) ∷ ls) = stop r >> tears ls
   tears (_ ∷ ls)            = tears ls
 
-  push : ∀ {A} → Made A → Maybe A → IO ⊤
-  push l e = readIORef (Made.inbox l) >>= λ es → writeIORef (Made.inbox l) (es ++ e ∷ [])
-
-  -- Where a delivery goes: in its cold's subscribe burst, or the first
-  -- step of the cascade of the n-th arrival, created where the cold's
-  -- burst ended: each async delivery an instant of its own.
-  placed : ∀ {A} → Made A → IO Pos
-  placed l = readIORef (Made.burst l) >>= λ where
-    (just (u , i)) → writeIORef (Made.burst l) (just (u , suc i)) >> pure (u ⊕ [ ix i ])
-    nothing        → readIORef (Loop.roots lp) >>= λ n → writeIORef (Loop.roots lp) (suc n) >> pure (fired (suc n) (Made.base l ⊕ [ last ]) ▸ ix 0)
-
-  delivered : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → Leaf A → Maybe A → Pos → Conf R
-  delivered dv l (just a) p = dv (nx a) l true p
-  delivered dv l nothing  p = dv cp l false p
-
-  -- An instant's end told: its value, then its completion.
-  told : ∀ {A} → (Ev A → Leaf A → Bool → Pos → Conf R) → (Leaf A → Conf R) → Bool → Leaf A → Maybe (Conf R)
-  told dv st live (made _)   = nothing
-  told dv st true (owed a e) = just (dv (nx a) (done e) true (e ⊕ [ ix 0 ]))
-  told dv st true (done e)   = just (dv cp over false (e ⊕ [ last ]))
-  told dv st _    _          = just (st over)
+  delivered : ∀ {A} → (Ev A → Leaf Made A → Bool → Pos → Conf R) → Maybe A → Leaf Made A → Pos → Conf R
+  delivered dv (just a) l p = dv (nx a) l true p
+  delivered dv nothing  l p = dv cp l false p
 
   -- A cold subscribed: its leaf in the configuration before its
-  -- `subscription` runs, so what it makes meanwhile finds it.
-  begins : ∀ {A} → Source A → Pos → (Leaf A → Conf R) → (List ℕ → IO ⊤) → (List ℕ → IO Bool) → IO ⊤
-  begins (ending a) u k pulse ask = writeIORef₁ (Loop.conf lp) (k (owed a (shutAt u)))
+  -- `subscription` runs, so what it makes meanwhile finds it.  One closed
+  -- before its teardown was known is torn down as soon as it is.
+  begins : ∀ {A} → Source A → Pos → (Leaf Made A → Conf R) → (List ℕ → IO ⊤) → (List ℕ → IO Bool) → IO ⊤
+  begins (ending a) u k pulse ask = writeIORef₁ conf (k (owed a (shutAt u)))
   begins (cold x)   u k pulse ask =
-    newIORef [] >>= λ ib → newIORef false >>= λ sp → newIORef nothing >>= λ td → newIORef (just (u , 0)) >>= λ bs →
-    let sl = record { spent = sp ; tearDown = td }
-        l  = record { inbox = ib ; slot = sl ; burst = bs ; base = u }
-        k′ = k (made l)
+    newIORef (opened u) >>= λ r →
+    let k′ = k (made r)
         π  = spot k′
         st = IOCold.create x (record
-          { produce  = λ a → atomically lp (unless sp (push l (just a) >> pulse π))
-          ; complete = atomically lp (unless sp (push l nothing >> pulse π >> runTeardown sl))
-          ; closed   = atomically lp (readIORef sp >>= λ d → if d then pure true else ask π) })
-    in writeIORef₁ (Loop.conf lp) k′ >>
+          { produce  = λ a → withLock lock (modify r (queued (just a)) >> pulse π)
+          ; complete = withLock lock (modify r (queued nothing) >> pulse π >> stop r)
+          ; closed   = withLock lock (ask π) })
+    in writeIORef₁ conf k′ >>
        Started.subscription st >>= λ i →
-       writeIORef bs nothing >>
-       writeIORef td (just (Started.teardown st i)) >>
-       readIORef sp >>= λ d → (if d then runTeardown sl else pure tt)
+       modify r (returned (Started.teardown st i)) >>
+       ask π >>= λ d → if d then stop r else pure tt
 
   plays : Poke R → IO Bool
   plays gone = pure false
-  plays (leaf v l cl dv st) with told dv st (v ∧ not cl) l
-  ... | just k  = writeIORef₁ (Loop.conf lp) k >> pure true
-  ... | nothing = pure false
+  plays (leaf v l cl dv st) with told (v ∧ not cl) l
+  ... | nothing                   = pure false
+  ... | just (nothing      , l′) = writeIORef₁ conf (st l′) >> pure true
+  ... | just (just (e , p) , l′) = writeIORef₁ conf (delivered dv e l′ p) >> pure true
 
   -- The oldest thing a cold made, delivered if the cold is still live.
   takes : Poke R → IO Bool
-  takes (leaf v (made l) cl dv st) = readIORef (Made.inbox l) >>= λ where
-    []       → pure false
-    (e ∷ es) → writeIORef (Made.inbox l) es >>
-               (if v then placed l >>= (λ p → writeIORef₁ (Loop.conf lp) (delivered dv (made l) e p) >> pure true) else pure false)
+  takes (leaf true l@(made r) cl dv st) =
+    readIORef₁ conf >>= λ k → readIORef r >>= λ b → go (oldest (tick (Conf.pos k)) b)
+    where
+      go : _ → IO Bool
+      go nothing             = pure false
+      go (just (e , p , b′)) = writeIORef r b′ >> writeIORef₁ conf (delivered dv e l p) >> pure true
   takes _ = pure false
 
   world : O.Driver R lzero
   world = record
     { Cold   = Source
-    ; Leaf   = Leaf
+    ; Leaf   = Leaf Made
     ; due    = due
     ; peek   = shows
     ; M      = IO
     ; pure   = pure
     ; _>>=_  = _>>=_
     ; fix    = fixIO′
-    ; get    = λ f → readIORef₁ (Loop.conf lp) >>= f
-    ; put    = writeIORef₁ (Loop.conf lp)
+    ; get    = λ f → readIORef₁ conf >>= f
+    ; put    = writeIORef₁ conf
     ; tells  = tells
     ; tears  = tears
     ; begins = begins
@@ -352,7 +285,6 @@ module World {R : Set} (lp : Loop R) (c : IO ⊤) where
 -- THE ENTRY POINT: rxjs's `subscribe`.
 subscribe : ∀ {A} → Observable A → IO ⊤
 subscribe o =
-  newLock >>= λ lk → newSignal >>= λ wk → newIORef false >>= λ fin → newIORef₁ (load o) >>= λ k → newIORef 0 >>= λ rs →
-  let lp = record { lock = lk ; conf = k ; roots = rs } in
-  withLock lk (O.Run.subscribe (World.world lp (writeIORef fin true >> raise wk)) o) >>
+  newLock >>= λ lk → newSignal >>= λ wk → newIORef false >>= λ fin → newIORef₁ (load o) >>= λ k →
+  withLock lk (O.Run.subscribe (World.world lk k (writeIORef fin true >> raise wk)) o) >>
   readIORef fin >>= λ d → if d then pure tt else await wk

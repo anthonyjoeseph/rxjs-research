@@ -9,13 +9,17 @@
 --                                semantics', the enumerator's, and its
 --                                values cut into batches by instant; and
 --                                the seed's program with batches inside,
---                                with its elaboration's trace
+--                                with its elaboration's trace; and the
+--                                one with inputs told as an instant
+--                                ends, with both semantics' traces
 --   Oracle-CLI io SEED           the IO engine's trace of one seed
 --   Oracle-CLI batched-io SEED   its trace of that program elaborated and
 --                                batched, a value a batch
 --   Oracle-CLI nested-io SEED    its trace of the seed's program with
 --                                batches inside, elaborated
 --   Oracle-CLI nested-code SEED  that program
+--   Oracle-CLI ending-io SEED    its trace of the seed's program with
+--                                inputs told as an instant ends
 --   Oracle-CLI denote SEED       the denotation's trace of one seed, its
 --                                emission set listed
 --   Oracle-CLI pure SEED         the pure semantics' trace of one seed
@@ -51,7 +55,7 @@ open import quickcheck.Ty using (natᵗ; listᵗ; ⟦_⟧ᵀ)
 open import quickcheck.Code using (Prog; showCode; toObs; timeline)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; depth; showTrace)
 open import quickcheck.Oracle using (denoteTrace; pureTrace; batchedIO; nestedTrace; nestedIO; oracle; ioOp)
-open import quickcheck.Quickcheck using (prop; program; nested)
+open import quickcheck.Quickcheck using (prop; program; nested; ended)
 open import quickcheck.Adversary using (cases)
 open import quickcheck.Tabled using (Listed; rows; listT; sort; proper)
 open import quickcheck.Tabled.Json using (traceT; tableJSON; tableTrace)
@@ -92,17 +96,25 @@ private
   inside : ℕ → String
   inside s = ",\"nested\":{\"prog\":" +++ showCode natᵗ (nested s) +++ ",\"trace\":" +++ showTrace natᵗ (nestedTrace 3 (nested s)) +++ "}"
 
+  -- The one with inputs told as an instant ends, and both its traces.
+  ends : ℕ → String
+  ends s = ",\"ending\":{\"prog\":" +++ showCode natᵗ (ended s) +++ ",\"denote\":" +++ showTrace natᵗ (denoteTrace 3 (ended s))
+           +++ ",\"pure\":" +++ showTrace natᵗ (pureTrace 3 500 (ended s)) +++ "}"
+
   prog : ℕ → IO ⊤
   prog s = putStrLn ("{\"seed\":" +++ showℕ s +++ ",\"prog\":" +++ showCode natᵗ (program s)
                      +++ ",\"denote\":" +++ showTrace natᵗ (denoteTrace 3 (program s))
                      +++ ",\"pure\":" +++ showTrace natᵗ (pureTrace 3 500 (program s))
-                     +++ tabled natᵗ (program s) +++ inside s +++ "}")
+                     +++ tabled natᵗ (program s) +++ inside s +++ ends s +++ "}")
 
   io : ℕ → IO ⊤
   io s = oracle ioOp 3 500 (program s)
 
   batched : ℕ → IO ⊤
   batched s = batchedIO 3 (program s) >>= λ tr → putStrLn (showTrace (listᵗ natᵗ) tr)
+
+  endedRun : ℕ → IO ⊤
+  endedRun s = oracle ioOp 3 500 (ended s)
 
   nestedRun : ℕ → IO ⊤
   nestedRun s = nestedIO 3 (nested s) >>= λ tr → putStrLn (showTrace natᵗ tr)
@@ -115,7 +127,7 @@ private
   nat = readMaybe 10
 
   usage : IO ⊤
-  usage = putStrLn "usage: Oracle-CLI prog FROM COUNT | Oracle-CLI code SEED | Oracle-CLI batched-io SEED | Oracle-CLI nested-io SEED | Oracle-CLI nested-code SEED | Oracle-CLI denote SEED | Oracle-CLI pure SEED | Oracle-CLI table SEED | Oracle-CLI table-trace SEED | Oracle-CLI io SEED | Oracle-CLI hand"
+  usage = putStrLn "usage: Oracle-CLI prog FROM COUNT | Oracle-CLI code SEED | Oracle-CLI batched-io SEED | Oracle-CLI nested-io SEED | Oracle-CLI ending-io SEED | Oracle-CLI nested-code SEED | Oracle-CLI denote SEED | Oracle-CLI pure SEED | Oracle-CLI table SEED | Oracle-CLI table-trace SEED | Oracle-CLI io SEED | Oracle-CLI hand"
 
   dispatch : List String → IO ⊤
   dispatch ("prog" ∷ f ∷ c ∷ []) with nat f | nat c
@@ -126,6 +138,9 @@ private
   ... | nothing = usage
   dispatch ("nested-io" ∷ s ∷ []) with nat s
   ... | just s′ = nestedRun s′
+  ... | nothing = usage
+  dispatch ("ending-io" ∷ s ∷ []) with nat s
+  ... | just s′ = endedRun s′
   ... | nothing = usage
   dispatch ("nested-code" ∷ s ∷ []) with nat s
   ... | just s′ = putStrLn (showCode natᵗ (nested s′))

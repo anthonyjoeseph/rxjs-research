@@ -10,9 +10,12 @@ import {
   from,
   map,
   mergeMap,
+  observeOn,
   of,
+  queueScheduler,
   repeat,
   scan,
+  subscribeOn,
   switchMap,
   takeWhile,
   timer,
@@ -54,6 +57,7 @@ export type FlatOp = ["merge"] | ["merge", number] | ["switch"] | ["exhaust"];
 
 export type Code =
   | ["cold", [number, Value[]][], boolean, boolean, boolean]
+  | ["ending", Tm]
   | ["empty"]
   | ["of", Tm[]]
   | ["map", Tm, Code]
@@ -123,38 +127,43 @@ export const evalTm = (tm: Tm, th: Value[]): Value => {
 // callback calling `next` once per value, so each value is an emission
 // of its own.  `timer` then `from` is only how rxjs plays that here; it
 // is not a timer whose one emission cascades into the values.
-// One play of the frames. A replay starts a tick after the last frame,
-// as `quickcheck.Code.scriptML` restarts, so it is never synchronous.
-const play = (
-  sch: SchedulerLike,
-  frames: [number, Value[]][],
-  replay: boolean,
-): Observable<Value> =>
-  concat(
-    ...frames.map(([t, xs], i) => {
-      const gap = i === 0 && !replay ? t : t + 1;
-      return gap === 0
-        ? from(xs)
-        : timer(gap, sch).pipe(mergeMap(() => from(xs)));
-    }),
-  );
+const frame = (sch: SchedulerLike, gap: number, xs: Value[]) =>
+  timer(gap, sch).pipe(mergeMap(() => from(xs)));
 
+// Every frame a tick more than its gap after the one before it.
+const following = (sch: SchedulerLike, frames: [number, Value[]][]) =>
+  concat(...frames.map(([gap, xs]) => frame(sch, gap + 1, xs)));
+
+// What is played after the subscribe call returns, and how.
+type Late = (played: Observable<Value>) => Observable<Value>;
+
+// A replay starts a tick after the last frame, as `quickcheck.Code.scriptML`
+// restarts, so it is never synchronous.
 const scripted = (
   sch: SchedulerLike,
+  late: Late,
   frames: [number, Value[]][],
   completes: boolean,
   loops: boolean,
-): Observable<Value> =>
-  loops
-    ? frames.length === 0
-      ? NEVER
-      : concat(play(sch, frames, false), play(sch, frames, true).pipe(repeat()))
-    : concat(play(sch, frames, false), completes ? EMPTY : NEVER);
+): Observable<Value> => {
+  if (frames.length === 0) return completes && !loops ? EMPTY : NEVER;
+  const [[gap, xs], ...others] = frames;
+  const end = loops
+    ? following(sch, frames).pipe(repeat())
+    : completes
+      ? EMPTY
+      : NEVER;
+  const rest = concat(following(sch, others), end);
+  return gap === 0
+    ? concat(from(xs), others.length === 0 && !loops ? end : late(rest))
+    : late(concat(frame(sch, gap, xs), rest));
+};
 
 // One that `turns` begins as many frames along as the tick it is
 // subscribed at, as `quickcheck.Code.turned` has it.
 const cold = (
   sch: SchedulerLike,
+  late: Late,
   frames: [number, Value[]][],
   completes: boolean,
   loops: boolean,
@@ -165,12 +174,13 @@ const cold = (
         const k = sch.now() % frames.length;
         return scripted(
           sch,
+          late,
           [...frames.slice(k), ...frames.slice(0, k)],
           completes,
           loops,
         );
       })
-    : scripted(sch, frames, completes, loops);
+    : scripted(sch, late, frames, completes, loops);
 
 // One library's operators, `O` its observable of a value.  rxjs has no
 // batch, and is never handed a program holding one.
@@ -186,6 +196,9 @@ type Library<O> = {
   connect: (s: O, body: (shared: O) => O) => O;
   defer: (make: () => O) => O;
   batch?: (s: O) => O;
+  // told as the running instant ends: only plain rxjs is handed one
+  ending?: (a: Value) => O;
+  late?: Late;
 };
 
 export const rxjs: Library<Observable<Value>> = {
@@ -208,6 +221,14 @@ export const rxjs: Library<Observable<Value>> = {
   concat: (s, t) => concat(s, t),
   connect: (s, body) => s.pipe(connect(body)),
   defer,
+};
+
+// Plain rxjs where an instant has an end to hear: each call of a cold's
+// `next` or `complete` past its subscribe is an action of the queue.
+export const queued: Library<Observable<Value>> = {
+  ...rxjs,
+  ending: (a) => of(a).pipe(subscribeOn(queueScheduler)),
+  late: (played) => played.pipe(observeOn(queueScheduler)),
 };
 
 export const srxjs: Library<SObservable<Value>> = {
@@ -236,9 +257,13 @@ export const srxjs: Library<SObservable<Value>> = {
 // unfolding is a cold that never emits, as `quickcheck.Code.knot` cuts it.
 type Rec<O> = () => O;
 
+// What is done to each cold's source: the oracle logs its teardown.
+export type Hear = (source: Observable<Value>) => Observable<Value>;
+
 type Scope<O> = {
   lib: Library<O>;
   sch: SchedulerLike;
+  hear: Hear;
   n: number;
   g: Rec<O>[]; // bound by a `mu`, not yet past a `defer`
   d: Rec<O>[]; // usable
@@ -250,7 +275,7 @@ const knot =
   <O>(s: Scope<O>, c: Code): Rec<O> =>
   () =>
     s.n === 0
-      ? s.lib.cold(NEVER)
+      ? s.lib.cold(s.hear(NEVER))
       : compile(
           { ...s, n: s.n - 1, g: [knot({ ...s, n: s.n - 1 }, c), ...s.g] },
           c,
@@ -260,7 +285,23 @@ const compile = <O>(s: Scope<O>, code: Code): O => {
   const { lib } = s;
   switch (code[0]) {
     case "cold":
-      return lib.cold(cold(s.sch, code[1], code[2], code[3], code[4]));
+      return lib.cold(
+        s.hear(
+          cold(
+            s.sch,
+            lib.late ?? ((played) => played),
+            code[1],
+            code[2],
+            code[3],
+            code[4],
+          ),
+        ),
+      );
+    case "ending": {
+      if (lib.ending === undefined)
+        throw new Error("an ending in a program for a library without one");
+      return lib.ending(evalTm(code[1], s.th));
+    }
     case "empty":
       return lib.empty;
     case "of":
@@ -322,6 +363,7 @@ const compile = <O>(s: Scope<O>, code: Code): O => {
 export const compileProg = <O>(
   lib: Library<O>,
   sch: SchedulerLike,
+  hear: Hear,
   n: number,
   code: Code,
-): O => compile({ lib, sch, n, g: [], d: [], th: [], gamma: [] }, code);
+): O => compile({ lib, sch, hear, n, g: [], d: [], th: [], gamma: [] }, code);
