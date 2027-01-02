@@ -165,6 +165,14 @@ module _ {R : Set} (o : PureObs [] R) where
   ...   | _ , t with trans (sym t) (turned-≈ f nb nr e)
   ...     | refl = onward pth ke one i
 
+  -- A push that left the machine at rest has nothing to settle.
+  hush-by : ∀ {I rs π fs k₀ k g gs k′ c r} → Reached I rs (push π ∷ fs) k₀ k → turned (push π) (sim k 0 [] 0) ≡ (g ∷ gs , sim k′ c r 0) → calm k′ ≡ true → proj₁ (turned g (sim k′ 0 [] 0)) ≡ []
+  hush-by {π = π} h@(reached pth nr _) e cm with taken h
+  ... | pops t _    = ⊥-elim (some refl (cong proj₁ (turned-≈ (push π) (λ ()) nr e)) (cong proj₁ (t 0 [] 0)))
+  ... | steps record { turns = ts ; hush = hu } with ts 0 [] 0
+  ...   | _ , t with trans (sym t) (turned-≈ (push π) (λ ()) nr e)
+  ...     | refl = hu (λ ()) cm
+
   -- With no call left, no step is.
   none-left : ∀ {I rs k₀ k} → Reached I rs [] k₀ k → Driver.step R k₀ ≡ drained
   none-left (reached pth nr i) with turn-of o [] pth (inv-≈ (≈-sym nr) i)

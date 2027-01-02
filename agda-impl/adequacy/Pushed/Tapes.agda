@@ -4,7 +4,7 @@
 -- run with other leaves, read as the pure one (`operation.Leaves`), knows
 -- its own only by their places; so what each call keeps is given here leaf
 -- by leaf (`begun`, `told`), with which leaf a loop of pushes takes from
--- next (`must-open`, `hit-local`).
+-- next (`must-open`, `own-cold`).
 module adequacy.Pushed.Tapes where
 
 open import Data.Bool using (true; false)
@@ -12,7 +12,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁺ʳ)
-open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to all-map)
+open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to all-map; lookup to all-look)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (just; nothing) renaming (map to mapᴹ)
@@ -24,8 +24,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import Tree using (cold)
 open import denotation.Events using (Timeline)
 open import denotation.Position using (instant)
-open import operation.Key using (Key; after; _<ᴷ_; clash; ≮ᴷ-trans)
-open import operation.driver.Pure using (PureObs; Tape; due; module Machine)
+open import operation.Key using (Key; after; _<ᴷ_; clash; ≮ᴷ-trans) renaming (at to atᴷ)
+open import operation.driver.Pure using (PureObs; Tape; due; module Machine; module World)
 open Machine using (Conf; ⟨_,_,_,_⟩; subscribing; rising; St; Ctx; plug; dirs; top; load; found; leafM;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS)
 open import operation.Places Timeline Tape using (places; placesL; around; hole; hole-of)
@@ -34,11 +34,11 @@ open import adequacy.Floor.Keys using (plug-in)
 open import adequacy.Least using (KeyIn; k-own; seek-none)
 open import adequacy.Path using (Path)
 open import adequacy.Stamped using (pend-focus)
-open import adequacy.Pushed.Nest using (Local; inside; held; nest-in; nest-below; mine; beneath-trans)
+open import adequacy.Pushed.Nest using (Local; bnd; inside; held; nest-in; nest-below; mine; beneath-trans)
 open import adequacy.Pushed.Owed using (Owed; OwedL; owed-plug⁻)
-open import adequacy.Pushed.Search using (Sinceᵀ; own-owed)
+open import adequacy.Pushed.Search using (Past; Sinceᵀ; own-owed)
 open import adequacy.Pushed.Stack using (module Stack)
-open import adequacy.Pushed.Turn using (Inv; busy; loop)
+open import adequacy.Pushed.Turn using (Inv; busy; loop; hit)
 open import adequacy.Pushed.Under using (Below; past-down)
 
 ------------------------------------------------------------------------
@@ -103,6 +103,7 @@ ready-tape ⟨ c , s , m , p ⟩ refl | just (found (_ , _ , c′ , s′) leafM 
 
 module _ {R : Set} (o : PureObs [] R) where
   open Stack R
+  open World R using (sim)
 
   -- A cold about to begin: in the instant, below every loop it is in, and
   -- every tape past the whole of it.
@@ -120,19 +121,50 @@ module _ {R : Set} (o : PureObs [] R) where
   own-cold : ∀ {I p fs k} → Inv o I (burst (just p) ∷ fs) k → at-all k λ l → ∀ {κ} → due l ≡ just κ → κ <ᴷ after p ≡ true → Local p l
   own-cold (loop {c = c} {s} (inside N hd u) h) = all-map (λ x {κ} d lt → mine N hd u x d lt) (owed-places [] (plug c s) h)
 
+  private
+    -- The least mark found where a tape is due, and no later than it.
+    least : ∀ {Γ A} (c : Ctx R Γ A) s {π A′ κ₀} {l : Tape A′} → (π , A′ , l) ∈ places [] (plug c s) → due l ≡ just κ₀ → Machine.search top (plug c s) ≡ nothing → ⊥
+    least c s mem d₀ fd = empty (Machine.seek top (plug c s)) refl fd
+      where
+        empty : ∀ x → Machine.seek top (plug c s) ≡ x → mapᴹ proj₁ (Machine.seek top (plug c s)) ≡ nothing → ⊥
+        empty nothing  e _ = seek-none top (plug c s) e (key-at {t = plug c s} mem d₀)
+        empty (just _) e f rewrite e with f
+        ... | ()
+
   -- While one is there, the loop takes another step.
-  must-open : ∀ {I p fs k π A κ₀} {l : Tape A} → Inv o I (burst (just p) ∷ fs) k → (π , A , l) ∈ places [] (plug (Conf.ctx k) (Conf.foc k)) → due l ≡ just κ₀ → κ₀ <ᴷ after p ≡ true
-            → Σ (List ℕ) λ π′ → Σ Key λ κ → Machine.ready k ≡ just (π′ , κ) × κ <ᴷ after p ≡ true
-  must-open {p = p₀} {κ₀ = κ₀} {l = l} (loop {c = c} {s} {p} N h) mem d₀ lt₀ with Machine.search top (plug c s) in fd
-  ... | nothing = ⊥-elim (empty (Machine.seek top (plug c s)) refl fd)
+  must-open : ∀ {I q fs k π A κ₀} {l : Tape A} → Inv o I (burst q ∷ fs) k → (π , A , l) ∈ places [] (plug (Conf.ctx k) (Conf.foc k)) → due l ≡ just κ₀ → takes? q κ₀ ≡ true
+            → Σ (List ℕ) λ π′ → Σ Key λ κ → Machine.ready k ≡ just (π′ , κ) × takes? q κ ≡ true
+  must-open {q = q} {κ₀ = κ₀} (loop {c = c} {s} N h) mem d₀ lt₀ with Machine.search top (plug c s) in fd
+  ... | nothing = ⊥-elim (least c s mem d₀ fd)
+  ... | just (found (_ , _ , c′ , s′) m κ) with own-owed (found-mark c s fd) (proj₁ (found-least {t = plug c s} fd)) (proj₂ (owed-plug⁻ _ _ c′ (subst (Owed _ _) (sym (found-plug c s fd)) h)))
+  ...   | inj₁ (x , _)    = ⊥-elim (late q lt₀ x (proj₂ (found-least {t = plug c s} fd) (key-at {t = plug c s} mem d₀)))
     where
-      here-key = key-at {t = plug c s} mem d₀
-      empty : ∀ x → Machine.seek top (plug c s) ≡ x → mapᴹ proj₁ (Machine.seek top (plug c s)) ≡ nothing → ⊥
-      empty nothing  e _ = seek-none top (plug c s) e here-key
-      empty (just _) e f rewrite e with f
-      ... | ()
-  ... | just (found (_ , _ , c′ , s′) m κ) with κ <ᴷ after p₀ in lt
-  ...   | false = ⊥-elim (clash lt₀ (≮ᴷ-trans κ₀ κ (after p₀) (proj₂ (found-least {t = plug c s} fd) (key-at {t = plug c s} mem d₀)) lt))
-  ...   | true with own-owed (found-mark c s fd) (proj₁ (found-least {t = plug c s} fd)) (proj₂ (owed-plug⁻ _ _ c′ (subst (Owed _ _) (sym (found-plug c s fd)) h)))
-  ...     | inj₁ (x , _)      = ⊥-elim (clash lt x)
-  ...     | inj₂ (refl , _)   = dirs c′ , κ , refl , lt
+      late : ∀ q → takes? q κ₀ ≡ true → Past (bnd q) κ → κ₀ <ᴷ κ ≡ false → ⊥
+      late (just p) lt x ge = clash lt (≮ᴷ-trans κ₀ κ (after p) ge x)
+      late nothing  lt ()
+  ...   | inj₂ (refl , _) = dirs c′ , κ , refl , takes-by q (proj₂ (found-least {t = plug c s} fd) (key-at {t = plug c s} mem d₀)) lt₀
+    where
+      takes-by : ∀ q → κ₀ <ᴷ κ ≡ false → takes? q κ₀ ≡ true → takes? q κ ≡ true
+      takes-by nothing  _  _  = refl
+      takes-by (just p) ge lt with κ <ᴷ after p in e
+      ... | true  = refl
+      ... | false = ⊥-elim (clash lt (≮ᴷ-trans κ₀ κ (after p) ge e))
+
+  -- No tape is due before the one that is next.
+  ready-least : ∀ {π κ π′ A κ′} {l : Tape A} (k : Conf R) → Machine.ready k ≡ just (π , κ) → (π′ , A , l) ∈ places [] (plug (Conf.ctx k) (Conf.foc k)) → due l ≡ just κ′ → κ′ <ᴷ κ ≡ false
+  ready-least ⟨ c , s , m , p ⟩ e mem d with Machine.search top (plug c s) in fd
+  ready-least ⟨ c , s , m , p ⟩ refl mem d | just (found (_ , _ , c′ , s′) leafM κ) = proj₂ (found-least {t = plug c s} fd) (key-at {t = plug c s} mem d)
+
+  -- The clock's push is at its own instant.
+  pushed-at : ∀ {I π π′ fs k y} → Inv o I (push π ∷ burst nothing ∷ fs) k → Machine.ready k ≡ just (π′ , atᴷ y) → instant y ≡ I
+  pushed-at (hit {c = c} {s} N h fd tk at) e with Machine.search top (plug c s)
+  pushed-at (hit {c = c} {s} N h refl tk at) refl | just _ = at refl refl
+
+  -- With every tape past it, a first frame's loop returns.
+  burst-done : ∀ {p} (k : Conf R) → at-all k (Sinceᵀ (after p)) → proj₁ (turned (burst (just p)) (sim k 0 [] 0)) ≡ []
+  burst-done {p} k h = by (Machine.ready k) refl
+    where
+      by : ∀ x → Machine.ready k ≡ x → proj₁ (looped (just p) x (sim k 0 [] 0)) ≡ []
+      by nothing        e = refl
+      by (just (π , κ)) e with ready-tape k e
+      ... | _ , _ , mem , d rewrite all-look h mem d = refl

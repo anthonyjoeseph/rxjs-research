@@ -134,6 +134,7 @@ module _ {R : Set} (o : PureObs [] R) where
       {t}   : Time
       turns : ∀ c r n → Σ Time λ c′ → turned f (sim k c r n) ≡ (g ∷ gs , sim k′ c′ (r ++ rs) n)
       runs  : ∀ {q} → f ≡ burst q → ⊥
+      hush  : (∀ {b} → f ≡ settle b → ⊥) → calm k′ ≡ true → proj₁ (turned g (sim k′ 0 [] 0)) ≡ []
       key   : Driver.step R k ≡ outcome rs t k′
       one   : One rs
       inv   : Inv I (g ∷ gs ++ fs) k′
@@ -224,6 +225,14 @@ module _ {R : Set} (o : PureObs [] R) where
         fin : not (below b (next k)) ≡ true
         fin = cong not (trans (cong (below b) (next-is c s {absorbed} {p})) e)
 
+    -- With every mark past its bound, it returns.
+    idle-by : ∀ {I q fs b Γ A} {c : Ctx R Γ A} {s} (N : Nest I q fs) → Quiet N b (plug c s) → below b (mapᴹ Found.key (P.search top (plug c s))) ≡ false
+    idle-by {b = b} {c = c} {s} N h = settled-by b (P.search top (plug c s)) (λ fd → proj₁ (found-in (plug c s) (both (λ x _ → x) (λ _ _ → tt) (plug c s) h h) fd))
+
+    rests-idle : ∀ {I q fs b Γ A} {c : Ctx R Γ A} {s p} (N : Nest I q fs) → Quiet N b (plug c s) → proj₁ (turned (settle b) (sim ⟨ c , s , absorbed , p ⟩ 0 [] 0)) ≡ []
+    rests-idle {b = b} {c = c} {s} {p} N h =
+      cong (λ x → proj₁ (settled b (not x) (Loop.step ⟨ c , s , absorbed , p ⟩) (sim ⟨ c , s , absorbed , p ⟩ 0 [] 0))) (trans (cong (below b) (next-is c s {absorbed} {p})) (idle-by {c = c} N h))
+
     -- What is fresh under a delivery keeps every level's word.
     new : ∀ {I q fs e b} (N : Nest {R} I q fs) → Held I q e b → ∀ κ → Fresh e κ → MR N e b κ
     new N (held bn _) κ f = inj₁ f , mn-fresh N κ bn f
@@ -233,6 +242,7 @@ module _ {R : Set} (o : PureObs [] R) where
           → Kept (MR N e b) (TR N e) e (new N hd) st → Stepping I (settle b) (burst q ∷ fs) k
     moves {b = b} {k} N hd fin (moved ⟨ c , s , m , p ⟩ rs t) lp ky (lift ((hc , hs) , at′ , one)) = record
       { runs  = λ ()
+      ; hush  = λ ne _ → ⊥-elim (ne refl)
       ; turns = λ ck r n → _ , cong₂ (λ x y → settled b x y (sim k ck r n)) fin lp
       ; key   = cong took ky
       ; one   = one
@@ -289,6 +299,7 @@ module _ {R : Set} (o : PureObs [] R) where
           → Settling N e b (plug c (pend (cold x) p)) → Stepping I (settle b) (burst q ∷ fs) ⟨ c , pend (cold x) p , subscribing , p ⟩
     colds {c = c} {x} {p} pth N hd u h = record
       { runs  = λ ()
+      ; hush  = λ ne _ → ⊥-elim (ne refl)
       ; turns = λ ck r n → _ , cong (λ z → _ , sim _ _ z n) (sym (++-identityʳ r))
       ; key   = refl
       ; one   = tt
@@ -300,8 +311,8 @@ module _ {R : Set} (o : PureObs [] R) where
         q = both (λ x y → y , x) (λ x _ → inj₂ x) t h (lo-owed t (ok-at pth) (floor o pth tt))
 
     settle-turn : ∀ {I rs b fs k} → Path (load o) rs k → Inv I (settle b ∷ fs) k → Turn I (settle b ∷ fs) k
-    settle-turn {b = b} pth (idle {c = c} {s} N lw h) =
-      returns N lw h (settled-by b (P.search top (plug c s)) (λ fd → proj₁ (found-in (plug c s) (both (λ x _ → x) (λ _ _ → tt) (plug c s) h h) fd)))
+    settle-turn pth (idle {c = c} {s} N lw h) =
+      returns N lw h (idle-by {c = c} N h)
     settle-turn pth (busy {m = absorbed} N hd _ h) = rests pth N hd h
     settle-turn pth (busy {e = e} {b} {c = c} {s} {rising ev} {p} N hd u h) =
       steps (moves N hd refl _ refl refl (rise-keeps (MR N e b) (TR N e) e (new N hd) c s ev p u (early {MR N e b} {TR N e} pth) (proj₁ hs) (proj₂ hs)))
@@ -415,9 +426,10 @@ module _ {R : Set} (o : PureObs [] R) where
           plays e rewrite e = refl
 
       after-push : ∀ m → deliver pk ≡ m → Landed N c′ m → Stepping I (push (dirs c′)) (burst q ∷ _) k
-      after-push _ e (hush tn) = record { runs = λ () ; turns = turns′ e ; key = key′ e ; one = tt ; inv = idle N low (owed-plug _ _ c′ (proj₁ holed) tn) }
+      after-push _ e (hush tn) = record { runs = λ () ; hush = λ _ _ → rests-idle {c = c′} N (owed-plug _ _ c′ (proj₁ holed) tn) ; turns = turns′ e ; key = key′ e ; one = tt ; inv = idle N low (owed-plug _ _ c′ (proj₁ holed) tn) }
       after-push _ e (tell {l = l₁} {y = y} tn bn) = record
         { runs  = λ ()
+        ; hush  = λ _ ()
         ; turns = turns′ e
         ; key   = key′ e
         ; one   = tt
