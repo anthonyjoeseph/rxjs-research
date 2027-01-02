@@ -54,7 +54,7 @@ private
 
   -- … and no other node has it.
   data Started {Γ A} : St Γ A → Set₁ where
-    tape-of : ∀ b l → Started (coldS b l)
+    tape-of : ∀ {ν} b l → Started (coldS {u = ν} b l)
 
   started : ∀ {Γ A} {s : St Γ A} → Marked s leafM → Started s
   started (leafK b l)                     = tape-of b l
@@ -377,8 +377,8 @@ module _ {R : Set} (o : PureObs [] R) where
     -- Taken from, it stands by or tells its next, its tape keeping every
     -- level's word.
     data Landed {I q fs Γ A} (N : Nest {R} I q fs) (c : Ctx R Γ A) : Maybe (Time × Conf R) → Set₁ where
-      hush : ∀ {t b l p} → TN N l → Landed N c (just (t , ⟨ c , coldS b l , absorbed , p ⟩))
-      tell : ∀ {t b l ev y} → TN N l → Beneath I q y → Landed N c (just (t , ⟨ c , coldS b l , rising ev , y ⟩))
+      hush : ∀ {ν} {t b l p} → TN N l → Landed N c (just (t , ⟨ c , coldS {u = ν} b l , absorbed , p ⟩))
+      tell : ∀ {ν} {t b l ev y} → TN N l → Beneath I q y → Landed N c (just (t , ⟨ c , coldS {u = ν} b l , rising ev , y ⟩))
 
     lands : ∀ {I q fs Γ A} (N : Nest I q fs) (c : Ctx R Γ A) b l x r {κ} → TN N l → due l ≡ just κ → takes? q κ ≡ true → (∀ {y} → κ ≡ atᴷ y → q ≡ nothing → instant y ≡ I) → Landed N c (deliver (at-leaf c b l x r))
     lands N c b     over                        x     r h ()   tk at

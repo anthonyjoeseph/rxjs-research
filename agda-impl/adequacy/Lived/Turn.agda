@@ -77,16 +77,16 @@ data Settled (b : Maybe Key) (k : Conf R) (m : Mem) : Set₁ where
   stops  : (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ ([] , sim k m h rs n)) → proj₁ (P.turned (P.settle b) (pure (K m k))) ≡ [] → Settled b k m
   goes   : ∀ {k′ r c} → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ (L.settle b ∷ [] , sim k′ m h (rs ++ r) n))
          → P.turned (P.settle b) (pure (K m k)) ≡ (P.settle b ∷ [] , W.sim (K m k′) c r 0) → everyK k′ ≡ everyK k → Settled b k m
-  starts : ∀ {Γ A} {c : Ctx R Γ A} {x p q ck} → k ≡ ⟨ c , pend (cold x) p , subscribing , q ⟩
-         → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩) (sim k m h rs n))
-         → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , W.sim Machine.⟨ ctx m c , Machine.coldS true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
+  starts : ∀ {ν} {Γ A} {c : Ctx R Γ A} {x p q ck} → k ≡ ⟨ c , pend (cold x) p , subscribing , q ⟩
+         → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = ν} true l , absorbed , p ⟩) (sim k m h rs n))
+         → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , W.sim Machine.⟨ ctx m c , Machine.coldS {u = ν} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
          → Settled b k m
 
 private
   tears-same : ∀ t m → L.tearsᵐ t m ≡ m
   tears-same []                 m = refl
-  tears-same ((_ , made r) ∷ t) m = trans (cong (L.tearsᵐ t) (Memory.write-back V r m)) (tears-same t m)
-  tears-same ((_ , told _) ∷ t) m = tears-same t m
+  tears-same ((_ , _ , made r) ∷ t) m = trans (cong (L.tearsᵐ t) (Memory.write-back V r m)) (tears-same t m)
+  tears-same ((_ , _ , told _) ∷ t) m = tears-same t m
 
   calm-as : ∀ m k → Machine.calm (K m k) ≡ calm k
   calm-as m ⟨ c , s , absorbed , p ⟩    = refl
@@ -206,7 +206,7 @@ data Says (k : Conf R) (m : Mem) (π : List ℕ) {A} (r : Made A) (fs : List L.F
        → everyK k′ ≡ everyK k → Wrote r s′ m m₂ → Next (Script.left (Inbox.own (read r m))) (Script.left s′) → Script.from s′ ≡ Script.from (Inbox.own (read r m))
        → Says k m π r fs (L.push π ∷ hs ++ fs , m₁)
 
-a-turn : ∀ {Γ A Γ′ B} {c : Ctx R Γ A} {s p} fs (c′ : Ctx R Γ′ B) b (r : Made B) m {κ} → plug c′ (coldS b (made r)) ≡ plug c s
+a-turn : ∀ {ν} {Γ A Γ′ B} {c : Ctx R Γ A} {s p} fs (c′ : Ctx R Γ′ B) b (r : Made B) m {κ} → plug c′ (coldS {u = ν} b (made r)) ≡ plug c s
      → All (λ y → Apart (just (at r)) (ref y)) (before c′ ++ after c′) → Inbox.waiting (read r m) ≡ [] → due (Script.left (Inbox.own (read r m))) ≡ just κ
      → let k = ⟨ c , s , absorbed , p ⟩ ; o = Inbox.own (read r m) in
        Says k m (dirs c′) r fs (L.scripted fs r (dirs c′) (Lᴸ.asked (poke (dirs c′) k)) (Script.from o) (Script.left o) m)
@@ -219,7 +219,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
     o = Inbox.own (read r m)
     b₀ = read r m
 
-    rest-as : ∀ {x s′ m₁} → b ≡ x → Wrote r s′ m m₁ → Machine.⟨ ctx m c′ , Machine.coldS x (Script.left s′) , Machine.absorbed , p ⟩ ≈ K m₁ k
+    rest-as : ∀ {ν} {x s′ m₁} → b ≡ x → Wrote r s′ m m₁ → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , Machine.absorbed , p ⟩ ≈ K m₁ k
     rest-as {s′ = s′} {m₁} refl w = rest (trans (cong₂ (λ z t → Machine.plug z (Machine.coldS b t)) (ctx-as c′ w ne) (sym (cong Script.left (Wrote.own′ w))))
                                    (trans (plug-is m₁ c′ (coldS b (made r))) (trans (cong (st m₁) fit) (sym (plug-is m₁ c s)))))
 
@@ -229,7 +229,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
     live-as : ∀ {x cl} → b ≡ x → closed c′ ≡ cl → ∀ m₁ h rs n → L.turned (L.push π) (sim k m₁ h rs n) ≡ L.pushed (Lᴸ.next k) true (at-leaf c′ x (made r) cl p) (sim k m₁ h rs n)
     live-as refl refl m₁ h rs n = live-push {c = c} {s} {p} c′ b (made r) fit m₁ h rs n
 
-    kept : ∀ x cl {e : Liveᴹ.Ev _} {q} → everyK ⟨ c′ , coldS x (made r) , (if not cl then rising e else absorbed) , q ⟩ ≡ everyK k
+    kept : ∀ {ν} x cl {e : Liveᴹ.Ev _} {q} → everyK ⟨ c′ , coldS {u = ν} x (made r) , (if not cl then rising e else absorbed) , q ⟩ ≡ everyK k
     kept x cl = trans (around c′ (coldS x (made r))) (trans (sym (around c′ (coldS b (made r)))) (cong (places []) fit))
 
     -- After a push, with its conf written otherwise.
@@ -237,8 +237,8 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
     conf-as refl = refl
 
     -- Its script moved on, and nothing sent.
-    silent : ∀ {t} s′ → Script.left o ≡ t → Next t (Script.left s′) → Script.from s′ ≡ Script.from o
-           → (∀ {ck} → P.turned (P.push π) (pure (K m k)) ≡ (P.settle (Lᴸ.next k) ∷ [] , W.sim Machine.⟨ ctx m c′ , Machine.coldS b (Script.left s′) , Machine.absorbed , p ⟩ ck [] 0) → Hushed k m π r s′ (L.inCell r (keeps s′) m))
+    silent : ∀ {ν} {t} s′ → Script.left o ≡ t → Next t (Script.left s′) → Script.from s′ ≡ Script.from o
+           → (∀ {ck} → P.turned (P.push π) (pure (K m k)) ≡ (P.settle (Lᴸ.next k) ∷ [] , W.sim Machine.⟨ ctx m c′ , Machine.coldS {u = ν} b (Script.left s′) , Machine.absorbed , p ⟩ ck [] 0) → Hushed k m π r s′ (L.inCell r (keeps s′) m))
     silent s′ refl on fr e = hushed w on fr e refl (rest-as refl w)
       where w = wrote-of (put-once r (keeps s′ b₀) m) (inj₁ wt)
 
@@ -254,7 +254,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
       w₂ : Wrote r s′ m m₂
       w₂ = subst (λ s → Wrote r s m m₂) (proj₂ (proj₂ (proj₂ lone))) (wrote-of (put-on (λ _ → b′) p₁) (inj₁ (proj₁ (proj₂ (proj₂ lone)))))
       -- The run after it, read.
-      read-as : ∀ x ev → Machine.⟨ ctx m c′ , Machine.coldS x (Script.left s′) , ev , Script.put s′ ⟩ ≡ Machine.⟨ ctx m₂ c′ , Machine.coldS x (view m₂ (made r)) , ev , Script.put s′ ⟩
+      read-as : ∀ {ν} x ev → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} x (Script.left s′) , ev , Script.put s′ ⟩ ≡ Machine.⟨ ctx m₂ c′ , Machine.coldS {u = ν} x (view m₂ (made r)) , ev , Script.put s′ ⟩
       read-as x ev = cong₂ (λ z t → Machine.⟨ z , Machine.coldS x t , ev , Script.put s′ ⟩) (ctx-as c′ w₂ ne) (sym (cong Script.left (Wrote.own′ w₂)))
 
     go : ∀ x cl → b ≡ x → closed c′ ≡ cl → ∀ t → Script.left o ≡ t → due t ≡ just κ → Says k m π r fs (L.scripted fs r π (not x ∨ cl) (Script.from o) t m)
@@ -271,7 +271,7 @@ a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
             loud : ∀ cl → (if not cl then rising cp else absorbed) ≡ subscribing → ⊥
             loud true  ()
             loud false ()
-            stops′ : ∀ cl → Machine.⟨ ctx m c′ , Machine.coldS false over , (if not cl then Machine.rising Machine.cp else Machine.absorbed) , e ⟩ ≡ K m₂ ⟨ c′ , coldS false (made r) , (if not cl then rising cp else absorbed) , e ⟩
+            stops′ : ∀ {ν} cl → Machine.⟨ ctx m c′ , Machine.coldS {u = ν} false over , (if not cl then Machine.rising Machine.cp else Machine.absorbed) , e ⟩ ≡ K m₂ ⟨ c′ , coldS {u = ν} false (made r) , (if not cl then rising cp else absorbed) , e ⟩
             stops′ true  = read-as false Machine.absorbed
             stops′ false = read-as false (Machine.rising Machine.cp)
     go false cl    eb ec (ending e) et du =
@@ -305,7 +305,7 @@ record Tells (k : Conf R) (m : Mem) (π : List ℕ) {A} (t : Tape A) : Set₁ wh
     here   : everyK k ≡ B ++ (π , A , told t) ∷ As
     there  : everyK k′ ≡ B ++ (π , A , told t′) ∷ As
 
-tells-turn : ∀ {Γ A Γ′ B} {c : Ctx R Γ A} {s p} (c′ : Ctx R Γ′ B) b (t : Tape B) m {κ} → plug c′ (coldS b (told t)) ≡ plug c s → due t ≡ just κ
+tells-turn : ∀ {ν} {Γ A Γ′ B} {c : Ctx R Γ A} {s p} (c′ : Ctx R Γ′ B) b (t : Tape B) m {κ} → plug c′ (coldS {u = ν} b (told t)) ≡ plug c s → due t ≡ just κ
            → Tells ⟨ c , s , absorbed , p ⟩ m (dirs c′) t
 tells-turn {c = c} {s} {p} c′ b t m fit du = by b (closed c′) t refl refl refl du
   where
@@ -319,7 +319,7 @@ tells-turn {c = c} {s} {p} c′ b t m fit du = by b (closed c′) t refl refl re
     word : ∀ {x cl u} → b ≡ x → closed c′ ≡ cl → t ≡ u → P.turned (P.push π) (pure (K m k)) ≡ P.pushed (Lᴸ.next k) true (W.deliver (T.at-leaf (ctx m c′) x u cl p)) (pure (K m k))
     word refl refl refl = pure-push {c = c} {s} {p} c′ b (told t) fit m
 
-    place : ∀ x u → places [] (plug c′ (coldS x (told u))) ≡ before c′ ++ (π , _ , told u) ∷ after c′
+    place : ∀ {ν} x u → places [] (plug c′ (coldS {u = ν} x (told u))) ≡ before c′ ++ (π , _ , told u) ∷ after c′
     place x u = around c′ (coldS x (told u))
 
     from-here : everyK k ≡ before c′ ++ (π , _ , told t) ∷ after c′

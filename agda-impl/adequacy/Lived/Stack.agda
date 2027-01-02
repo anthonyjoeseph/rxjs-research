@@ -58,7 +58,7 @@ haltᵐ r = inCell r (λ b → keeps (Inbox.own b) b)
 
 tearsᵐ : Torn → Mem → Mem
 tearsᵐ []                 m = m
-tearsᵐ ((_ , made r) ∷ t) m = tearsᵐ t (haltᵐ r m)
+tearsᵐ ((_ , _ , made r) ∷ t) m = tearsᵐ t (haltᵐ r m)
 tearsᵐ (_ ∷ t)            m = tearsᵐ t m
 
 shutsᵐ : ∀ {A} → Made A → Bool → Mem → Mem
@@ -187,8 +187,8 @@ private
 
   tears-is : ∀ t k m h rs n → done (tears t) (sim k m h rs n) ≡ sim k (tearsᵐ t m) h rs n
   tears-is []                   k m h rs n = refl
-  tears-is ((_ , made r) ∷ t)   k m h rs n = tears-is t k (haltᵐ r m) h rs n
-  tears-is ((_ , told _) ∷ t)   k m h rs n = tears-is t k m h rs n
+  tears-is ((_ , _ , made r) ∷ t)   k m h rs n = tears-is t k (haltᵐ r m) h rs n
+  tears-is ((_ , _ , told _) ∷ t)   k m h rs n = tears-is t k m h rs n
 
   played-is : ∀ t k m h rs n → let t′ = tookᵀ k m t in on (Live.played t) (sim k m h rs n) ≡ (proj₁ t′ , sim (proj₁ (proj₂ t′)) (proj₂ (proj₂ t′)) h rs n)
   played-is nothing  k m h rs n = refl

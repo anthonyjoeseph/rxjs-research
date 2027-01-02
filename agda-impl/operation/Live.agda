@@ -173,7 +173,7 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
 
   tears : Torn → M ⊤
   tears []                  = pure tt
-  tears ((_ , made r) ∷ ls) = halt r >> tears ls
+  tears ((_ , _ , made r) ∷ ls) = halt r >> tears ls
   tears (_ ∷ ls)            = tears ls
 
   -- Each instant's end told, the earliest first, while any is owed.

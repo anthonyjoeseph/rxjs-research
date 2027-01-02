@@ -191,9 +191,9 @@ module _ {R : Set} where
   inbox-into q₀ ((q₁ , e₁) ∷ ib) h (k-kid ())
 
   -- A cold's turn: on at its tick, or absorbed with its next due past it.
-  leafs : ∀ {Γ A} (c : Ctx R Γ A) q b (l : Tape A) {κ} → (leafM , κ) ∈ own {Γ} (coldS b l) → Lo (plug c (coldS b l)) κ
+  leafs : ∀ {ν} {Γ A} (c : Ctx R Γ A) q b (l : Tape A) {κ} → (leafM , κ) ∈ own {Γ} (coldS {u = ν} b l) → Lo (plug c (coldS {u = ν} b l)) κ
         → (∀ {τ u i t f κ′} → l ≡ play τ u i t (close f) → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
-        → ∀ {τ k′} → Driver.took R (run c (coldS b l) leafM q) ≡ Driver.silent τ k′ → κ ⊑ Clock k′
+        → ∀ {τ k′} → Driver.took R (run c (coldS {u = ν} b l) leafM q) ≡ Driver.silent τ k′ → κ ⊑ Clock k′
   leafs c q b     overT              () lo ah eq
   leafs c q false (ending e₀)        (here refl) lo ah refl = absorb c (coldS false (ending e₀)) (coldS false overT) q (λ { (k-own ()) ; (k-kid ()) }) lo
   leafs c q false (play τ u i t fr)  (here refl) lo ah refl = absorb c (coldS false (play τ u i t fr)) (coldS false overT) q (λ { (k-own ()) ; (k-kid ()) }) lo
@@ -239,8 +239,8 @@ module _ {R : Set} where
 
   -- A MARK RUN: on at the mark's own key, or absorbed with what it owes
   -- next no earlier.
-  runs : ∀ {Γ A} (c : Ctx R Γ A) q {s : St Γ A} {mk κ} → Marked s mk → (mk , κ) ∈ own s → Lo (plug c s) κ
-       → (∀ {b τ u i t f κ′} → s ≡ coldS b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
+  runs : ∀ {ν} {Γ A} (c : Ctx R Γ A) q {s : St Γ A} {mk κ} → Marked s mk → (mk , κ) ∈ own s → Lo (plug c s) κ
+       → (∀ {b τ u i t f κ′} → s ≡ coldS {u = ν} b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
        → (∀ {j g x q₀ e q₁ e₁ ib} → s ≡ joinS j g x ((q₀ , e) ∷ (q₁ , e₁) ∷ ib) → mk ≡ joinM → at q₁ <ᴷ at q₀ ≡ false)
        → ∀ {τ k′} → Driver.took R (run c s mk q) ≡ Driver.silent τ k′ → κ ⊑ Clock k′
   runs c q (ofK i p₀ []) (here refl) lo ah asc eq with closed c

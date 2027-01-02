@@ -86,11 +86,11 @@ quelled R₁ h with step-by o R₁ (λ ()) (Hushed.push h)
 ... | onwards {t = t} e _ R₂ = t , _ , e , onto o (pop-by o R₂ (hush-by o R₁ (Hushed.push h) (Hushed.rests h))) (Hushed.near h)
 
 -- The leaf at a hole, and all else.
-at-hole : ∀ {Γ A Γ′ B} (c : Ctx R Γ A) s {md q} (c′ : Ctx R Γ′ B) b l → plug c′ (coldS b l) ≡ plug c s
+at-hole : ∀ {ν} {Γ A Γ′ B} (c : Ctx R Γ A) s {md q} (c′ : Ctx R Γ′ B) b l → plug c′ (coldS {u = ν} b l) ≡ plug c s
         → everyK ⟨ c , s , md , q ⟩ ≡ before c′ ++ (dirs c′ , B , l) ∷ afterᶜ c′
 at-hole c s c′ b l fit = trans (cong (places []) (sym fit)) (around c′ (coldS b l))
 
-apart-at : ∀ {φ Lv Γ A Γ′ B} (c : Ctx R Γ A) s {md q m} (c′ : Ctx R Γ′ B) b (r : Made B) → plug c′ (coldS b (made r)) ≡ plug c s
+apart-at : ∀ {ν} {φ Lv Γ A Γ′ B} (c : Ctx R Γ A) s {md q m} (c′ : Ctx R Γ′ B) b (r : Made B) → plug c′ (coldS {u = ν} b (made r)) ≡ plug c s
          → Sane φ Lv m (everyK ⟨ c , s , md , q ⟩) → All (λ y → Apart (just (at r)) (ref y)) (before c′ ++ afterᶜ c′)
 apart-at c s {md} {q} c′ b r fit S = apart-out (before c′) (subst (λ ps → AllPairs Apart (map ref ps)) (at-hole c s {md} {q} c′ b (made r) fit) (Sane.apart S))
 
@@ -119,10 +119,10 @@ private
            → instant p ≡ I × (∀ {q} → P.burst (just q) ∈ fs → Below q p) × at-all (K m k) (Sinceᵀ (after p))
   begun-at (reached pth same i) = proj₂ (begun o pth i)
 
-  start-next : ∀ {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
+  start-next : ∀ {ν} {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
                Halts hs → Loops ls fs Lv → Sane (within I) Lv m (everyK k) → Reached o I rs (P.settle b ∷ fs) k₀ (K m k)
-             → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩) (sim k m h rs n))
-             → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , World.sim Machine.⟨ Machine.Conf.ctx (K m k) , Machine.coldS true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
+             → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = ν} true l , absorbed , p ⟩) (sim k m h rs n))
+             → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , World.sim Machine.⟨ Machine.Conf.ctx (K m k) , Machine.coldS {u = ν} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)
              → Next (live (L.settle b ∷ hs ++ ls) k m) rs k₀
   start-next {I} {b} {fs = fs} {Lv} {m} {c = c} (endingᵀ a) {p} {q} H Ls S R₀ lv pu with begun-at {m = m} {c = c} {endingᵀ a} {p} {q} R₀ | step-by o R₀ (λ ()) pu
   ... | atI , below , olds | onwards e _ R₁ = steps (one (quietly tt id lv)) e tt (settling H Ls S₁ (pop-by o R₁ (burst-done o (K m k₁) past)))

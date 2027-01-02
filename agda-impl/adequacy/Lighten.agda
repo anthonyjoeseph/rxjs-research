@@ -132,7 +132,7 @@ module Begun {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (co
     lt0 : ∀ {a b} → a < b → a + 0 < b + 0
     lt0 lt = +-monoˡ-< 0 lt
 
-    cold-lt : ∀ {X : Set} (l : Tape X) → (∀ {κ} → due l ≡ just κ → at q <ᴷ κ ≡ true) → pot {Γ} D (coldS true l) < 3 + D
+    cold-lt : ∀ {ν} {X : Set} (l : Tape X) → (∀ {κ} → due l ≡ just κ → at q <ᴷ κ ≡ true) → pot {Γ} D (coldS {u = ν} true l) < 3 + D
     cold-lt l h with due l
     ... | just κ  = s≤s (wt-ahead D κ (h refl))
     ... | nothing = s≤s z≤n
@@ -499,7 +499,7 @@ module Run {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (conv
     admin d {b = b} h = s≤s (≤-trans h (m≤n+m b (suc d)))
 
     -- A cold whose next due is ahead weighs no more than an unlisted mark.
-    cold-ahead : ∀ {Γ A} d b (l : Tape A) → (∀ {κ′} → due l ≡ just κ′ → κ <ᴷ κ′ ≡ true) → pot {Γ} d (coldS b l) ≤ 2 + d
+    cold-ahead : ∀ {ν} {Γ A} d b (l : Tape A) → (∀ {κ′} → due l ≡ just κ′ → κ <ᴷ κ′ ≡ true) → pot {Γ} d (coldS {u = ν} b l) ≤ 2 + d
     cold-ahead d b l ah with due l | ah
     ... | just κ′ | ah′ = wt-ahead d κ′ (ah′ refl)
     ... | nothing | _ = z≤n
@@ -518,10 +518,10 @@ module Run {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (conv
     Np = ∀ {u} → κ ≡ at u → at p <ᴷ κ ≡ false
 
     -- A cold's turn.
-    leafs : ∀ {Γ A} (c : Ctx R Γ A) b (l : Tape A) → (leafM , κ) ∈ own {Γ} (coldS b l) → Np
+    leafs : ∀ {ν} {Γ A} (c : Ctx R Γ A) b (l : Tape A) → (leafM , κ) ∈ own {Γ} (coldS {u = ν} b l) → Np
           → (closed c ≡ false → b ≡ true → ∀ {τ u i t} {fr : Frame A t} → l ≡ play τ u i t fr → κ ≡ at (u ▸ ix i) → listed L κ ≡ true)
           → (∀ {τ u i t f κ′} → l ≡ play τ u i t (close f) → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
-          → ∀ {τ k′} → Driver.took R (run c (coldS b l) leafM q) ≡ Driver.silent τ k′ → Wᶜ L p κ k′ < pot 0 (plug c (coldS b l)) + 0
+          → ∀ {τ k′} → Driver.took R (run c (coldS {u = ν} b l) leafM q) ≡ Driver.silent τ k′ → Wᶜ L p κ k′ < pot 0 (plug c (coldS {u = ν} b l)) + 0
     leafs c b     overT              () np row ah eq
     leafs c false (ending e₀)        (here k) np row ah refl = hole c (spend₀ (depth c) (cong proj₂ k) z≤n (np (cong proj₂ k)))
     leafs c false (play τ u i t fr)  (here k) np row ah refl = hole c (spend₀ (depth c) (cong proj₂ k) z≤n (np (cong proj₂ k)))
@@ -566,9 +566,9 @@ module Run {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (conv
     ... | _ , ()
 
     -- The least mark run, by its kind.
-    runs : ∀ {Γ A} (c : Ctx R Γ A) {s : St Γ A} {mk} → Marked s mk → (mk , κ) ∈ own s → Np
-         → (closed c ≡ false → ∀ {τ u i t} {fr : Frame A t} → s ≡ coldS true (play τ u i t fr) → mk ≡ leafM → κ ≡ at (u ▸ ix i) → listed L κ ≡ true)
-         → (∀ {b τ u i t f κ′} → s ≡ coldS b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
+    runs : ∀ {ν} {Γ A} (c : Ctx R Γ A) {s : St Γ A} {mk} → Marked s mk → (mk , κ) ∈ own s → Np
+         → (closed c ≡ false → ∀ {τ u i t} {fr : Frame A t} → s ≡ coldS {u = ν} true (play τ u i t fr) → mk ≡ leafM → κ ≡ at (u ▸ ix i) → listed L κ ≡ true)
+         → (∀ {b τ u i t f κ′} → s ≡ coldS {u = ν} b (play τ u i t (close f)) → mk ≡ leafM → due (rest τ (u ▸ last) (From∞.force f)) ≡ just κ′ → κ <ᴷ κ′ ≡ true)
          → ∀ {τ k′} → Driver.took R (run c s mk q) ≡ Driver.silent τ k′ → Wᶜ L p κ k′ < pot 0 (plug c s) + 0
     runs c (ofK i p₀ []) (here k) np row ah eq with closed c
     runs c (ofK i p₀ []) (here k) np row ah refl | true  = hole c (spend₀ (depth c) (cong proj₂ k) z≤n (np (cong proj₂ k)))

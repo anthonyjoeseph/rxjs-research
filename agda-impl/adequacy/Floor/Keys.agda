@@ -210,14 +210,14 @@ sub-at c {t} h lo ki with plug-swap c {s = t} ki
 ------------------------------------------------------------------------
 -- Teardown and feed keep keys
 
-cold-key : ∀ {Γ A} {b} {l : Tape A} {κ} → KeyIn {Γ} (coldS b l) κ → due l ≡ just κ
+cold-key : ∀ {ν} {Γ A} {b} {l : Tape A} {κ} → KeyIn {Γ} (coldS {u = ν} b l) κ → due l ≡ just κ
 cold-key {l = l} (k-own m) with due l | m
 ... | just _  | here refl = refl
 ... | just _  | there ()
 ... | nothing | ()
 cold-key (k-kid ())
 
-cold-in : ∀ {Γ A} {b} {l : Tape A} {κ} → due l ≡ just κ → KeyIn {Γ} (coldS b l) κ
+cold-in : ∀ {ν} {Γ A} {b} {l : Tape A} {κ} → due l ≡ just κ → KeyIn {Γ} (coldS {u = ν} b l) κ
 cold-in {l = play τ u i t fr} refl = k-own (here refl)
 cold-in {l = ending e}        refl = k-own (here refl)
 cold-in {l = overT}           ()

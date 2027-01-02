@@ -120,8 +120,9 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   data St (Γ : List Set) : Set → Set₁ where
     -- a subscription owed, and where it will be made
     pend  : ∀ {A} → Obs C Γ A → Pos → St Γ A
-    -- a started cold: live, and what the runtime keeps of it
-    coldS : ∀ {A} → Bool → L A → St Γ A
+    -- a started cold: where it was subscribed, which names it and no step
+    -- reads; live, and what the runtime keeps of it
+    coldS : ∀ {A} {u : Pos} → Bool → L A → St Γ A
     -- the next value's index, where the of was subscribed, the values left
     ofS   : ∀ {A} → ℕ → Pos → List A → St Γ A
     doneS : ∀ {A} → St Γ A
@@ -247,7 +248,7 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   -- Unsubscribing, node by node, as each operator's subscription reads.  A
   -- switch cut before its subscription is attached defers the unsubscribe
   -- to the attach, as `Kit.attach` does.  Every started cold it reaches is
-  -- handed back, to be stopped in that order, the order rxjs's subscribers
+  -- handed back, by where it was subscribed, to be stopped in that order, the order rxjs's subscribers
   -- were added in: a connect's body before its source, a flatMap's outer
   -- before its lanes.  One that has completed is handed back too, and a
   -- runtime stops each once: an rxjs subscriber is stopped after its
@@ -255,7 +256,7 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   -- still in its place.
 
   Torn : Set₁
-  Torn = List (Σ Set L)
+  Torn = List (Pos × Σ Set L)
 
   private
     wrap : ∀ {X Y : Set₁} → (X → Y) → X × Torn → Y × Torn
@@ -266,7 +267,7 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
 
   mutual
     unsub : ∀ {Γ A} → St Γ A → St Γ A × Torn
-    unsub (coldS b l)             = coldS false l , [ (_ , l) ]
+    unsub (coldS {u = u} b l)     = coldS {u = u} false l , [ (u , _ , l) ]
     unsub (mapS f s)              = wrap (mapS f) (unsub s)
     unsub (scanS f z s)           = wrap (scanS f z) (unsub s)
     unsub (takeS i p w s)         = wrap (takeS i p w) (cut s)
@@ -431,7 +432,7 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
     ok k = moved k [] []
 
   begin : ∀ {R Γ A} → Ctx R Γ A → Obs C Γ A → Pos → Stepped R
-  begin c (cold x)          p = starting x p λ l → ⟨ c , coldS true l , absorbed , p ⟩
+  begin c (cold x)          p = starting x p λ l → ⟨ c , coldS {u = p} true l , absorbed , p ⟩
   begin c empty             p = ok ⟨ c , ofS 0 p [] , absorbed , p ⟩
   begin c (of xs)           p = ok ⟨ c , ofS 0 p xs , absorbed , p ⟩
   begin c (map f s)         p = ok ⟨ inMap f c , pend s p , subscribing , p ⟩
@@ -552,8 +553,8 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   -- a joiner's completion leaves it off, as an unsubscribe does
   run c (joinS j g x ((q , nx a) ∷ ib)) joinM _ = ok ⟨ c , joinS j g x ib , (if g ∧ not (closed c) then rising (nx a) else absorbed) , q ⟩
   run c (joinS j g x ((q , cp) ∷ ib))   joinM _ = ok ⟨ c , joinS j false x ib , (if g ∧ not (closed c) then rising cp else absorbed) , q ⟩
-  run c (coldS b l) leafM r =
-    turn (leaf b l (closed c) (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not (closed c) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩))
+  run c (coldS {u = u} b l) leafM r =
+    turn (leaf b l (closed c) (λ e l′ b′ p′ → ⟨ c , coldS {u = u} b′ l′ , (if not (closed c) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS {u = u} b l′ , absorbed , r ⟩))
   run c s m r = ok ⟨ c , s , absorbed , r ⟩
 
   -- The root subscribed.
@@ -576,8 +577,8 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   -- A started cold, found by its path.
   poke : ∀ {R} → List ℕ → Conf R → Poke R
   poke π ⟨ c , s , m , p ⟩ with downs π top (plug c s)
-  ... | just (_ , _ , c′ , coldS b l) =
-    leaf b l (closed c′) (λ e l′ b′ p′ → ⟨ c′ , coldS b′ l′ , (if not (closed c′) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c′ , coldS b l′ , absorbed , p ⟩)
+  ... | just (_ , _ , c′ , coldS {u = u} b l) =
+    leaf b l (closed c′) (λ e l′ b′ p′ → ⟨ c′ , coldS {u = u} b′ l′ , (if not (closed c′) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c′ , coldS {u = u} b l′ , absorbed , p ⟩)
   ... | _ = gone
 
   ------------------------------------------------------------------------

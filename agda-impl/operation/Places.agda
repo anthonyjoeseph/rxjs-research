@@ -155,7 +155,7 @@ downs-dirs c s = trans (cong (λ π → downs π top (plug c s)) (sym (++-identi
 at-leaf : ∀ {R Γ A} → Ctx R Γ A → Bool → L A → Bool → Pos → Poke R
 at-leaf c b l x r = leaf b l x (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not x then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩)
 
-poke-leaf : ∀ {R Γ A Γ′ A′} (c : Ctx R Γ A) s {m p} (c′ : Ctx R Γ′ A′) b l → plug c′ (coldS b l) ≡ plug c s
+poke-leaf : ∀ {ν} {R Γ A Γ′ A′} (c : Ctx R Γ A) s {m p} (c′ : Ctx R Γ′ A′) b l → plug c′ (coldS {u = ν} b l) ≡ plug c s
           → poke (dirs c′) ⟨ c , s , m , p ⟩ ≡ at-leaf c′ b l (closed c′) p
 poke-leaf c s c′ b l e rewrite sym e | downs-dirs c′ (coldS b l) = refl
 

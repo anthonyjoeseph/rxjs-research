@@ -69,7 +69,7 @@ at-all : ∀ {R} → Conf R → (∀ {A} → Tape A → Set) → Set₁
 at-all k T = All (λ (_ , _ , l) → T l) (places [] (plug (Conf.ctx k) (Conf.foc k)))
 
 -- The tape a hole has.
-hole-in : ∀ {R Γ A} (c : Ctx R Γ A) b l → (dirs c , A , l) ∈ places [] (plug c (coldS b l))
+hole-in : ∀ {ν} {R Γ A} (c : Ctx R Γ A) b l → (dirs c , A , l) ∈ places [] (plug c (coldS {u = ν} b l))
 hole-in c b l = subst (_ ∈_) (sym (around c (coldS b l))) (∈-++⁺ʳ _ (here refl))
 
 ------------------------------------------------------------------------

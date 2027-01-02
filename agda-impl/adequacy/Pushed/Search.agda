@@ -315,10 +315,10 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set)
       first-same {x = E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))} {F.ownBest c (coldS b l) (F.own (coldS {Γ = Γ} b l))}
         (high (leaf-e {E.own (coldS {Γ = Γ} b l)} (Leaf.owns d pk {Γ} b l)) (leaf-f {F.own (coldS {Γ = Γ} b l)} (Leaf.owns d′ pk′ {Γ} b l))) (high tt tt)
       where
-        leaf-e : ∀ {ms} → Leaf.Owns d pk {Γ} b l ms → High (E.ownBest c (coldS b l) ms)
+        leaf-e : ∀ {ν} {ms} → Leaf.Owns d pk {Γ} b l ms → High (E.ownBest c (coldS {u = ν} b l) ms)
         leaf-e Leaf.none     = tt
         leaf-e (Leaf.some e) = proj₁ (h e) , refl , proj₂ (h e)
-        leaf-f : ∀ {ms} → Leaf.Owns d′ pk′ {Γ} b l ms → High (F.ownBest c (coldS b l) ms)
+        leaf-f : ∀ {ν} {ms} → Leaf.Owns d′ pk′ {Γ} b l ms → High (F.ownBest c (coldS {u = ν} b l) ms)
         leaf-f Leaf.none     = tt
         leaf-f (Leaf.some e) = proj₁ (h′ e) , refl , proj₂ (h′ e)
     seek-same c s@(ofS i p [])            h = first-same (marks c s (E.own s) (h ∷ᴬ []ᴬ)) (high tt tt)
