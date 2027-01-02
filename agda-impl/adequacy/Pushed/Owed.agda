@@ -6,10 +6,10 @@
 module adequacy.Pushed.Owed where
 
 open import Data.Bool using (true; false)
-open import Data.List using (List; []; _∷_; [_]; _ʳ++_)
+open import Data.List using (List; []; _∷_; [_]; _ʳ++_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (there)
-open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
+open import Data.List.Relation.Unary.All using (All; universal) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁻ˡ to all-++ˡ; ++⁻ʳ to all-++ʳ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
@@ -20,6 +20,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import denotation.Position using (Pos; ix; last; _<ᵖ_; _⊕_) renaming (sub to sub′)
 open import operation.Key using (Key; at; after)
 open import operation.driver.Pure using (module Machine; Tape)
+open import denotation.Events using (Timeline)
+open import operation.Places Timeline Tape using (Place; places; placesL)
 open Machine using (St; Ctx; CS; Att; attached; attAt; Owe; free; cpAt; cutAt; overAt; Ev; nx; cp; plug; unsub; cut; killAll; unsubIf; off; offL; offIf;
                     inbox; queued; feed; feedL; same?; ended; Conf; ⟨_,_,_,_⟩;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
@@ -330,10 +332,13 @@ module _ {M M′ M″ : Key → Set} {T T′ T″ : ∀ {A} → Tape A → Set}
     bothL []       _        _          = tt
     bothL (s ∷ ls) (h , hs) (h′ , hs′) = both s h h′ , bothL ls hs hs′
 
--- Nothing asked.
-module _ {T : ∀ {A} → Tape A → Set} (t : ∀ {A} (l : Tape A) → T l) where
+-- Of the tapes alone: what holds of each where it is.
+module _ {T : ∀ {A} → Tape A → Set} where
   private
     M = λ (_ : Key) → ⊤
+
+    Holds : Place → Set
+    Holds (_ , _ , l) = T l
 
     any-ib : ∀ {A} (ib : List (Pos × Ev A)) → ibO M T ib
     any-ib []       = tt
@@ -344,26 +349,31 @@ module _ {T : ∀ {A} → Tape A → Set} (t : ∀ {A} (l : Tape A) → T l) whe
     any-may f nothing  = tt
 
   mutual
-    anything : ∀ {Γ A} (s : St Γ A) → Owed M T s
-    anything (pend o q)              = tt
-    anything (coldS b l)             = t l
-    anything (ofS i p [])            = tt
-    anything (ofS i p (_ ∷ _))       = tt
-    anything doneS                   = tt
-    anything (mapS f s)              = anything s
-    anything (scanS f z s)           = anything s
-    anything (cutS l attached s)     = tt , anything s
-    anything (cutS l (attAt p) s)    = tt , anything s
-    anything (lnS b s)               = anything s
-    anything (takeS i q free s)       = tt , anything s
-    anything (takeS i q (cpAt _) s)   = tt , anything s
-    anything (takeS i q (cutAt _) s)  = tt , anything s
-    anything (takeS i q (overAt _) s) = tt , anything s
-    anything (flatS op f ω d n q o ls) = anything o , anythingL ls
-    anything (connS k o b)           =
-      (any-may (bodyK M T) (CS.bodyAt k) , any-may after (CS.attSrc k) , any-may after (CS.owedAt k)) , anything o , anything b
-    anything (joinS j g x ib)        = any-ib ib
+    each-owed : ∀ {Γ A} π (s : St Γ A) → All Holds (places π s) → Owed M T s
+    each-owed π (pend o q)                h         = tt
+    each-owed π (coldS b l)               (h ∷ᴬ _)  = h
+    each-owed π (ofS i p [])              h         = tt
+    each-owed π (ofS i p (_ ∷ _))         h         = tt
+    each-owed π doneS                     h         = tt
+    each-owed π (mapS f s)                h         = each-owed _ s h
+    each-owed π (scanS f z s)             h         = each-owed _ s h
+    each-owed π (cutS l attached s)       h         = tt , each-owed _ s h
+    each-owed π (cutS l (attAt p) s)      h         = tt , each-owed _ s h
+    each-owed π (lnS b s)                 h         = each-owed _ s h
+    each-owed π (takeS i q free s)        h         = tt , each-owed _ s h
+    each-owed π (takeS i q (cpAt _) s)    h         = tt , each-owed _ s h
+    each-owed π (takeS i q (cutAt _) s)   h         = tt , each-owed _ s h
+    each-owed π (takeS i q (overAt _) s)  h         = tt , each-owed _ s h
+    each-owed π (flatS op f ω d n q o ls) h         = each-owed _ o (all-++ˡ (places (π ++ [ 0 ]) o) h) , each-owedL π 1 ls (all-++ʳ (places (π ++ [ 0 ]) o) h)
+    each-owed π (connS k o b)             h         =
+      (any-may (bodyK M T) (CS.bodyAt k) , any-may after (CS.attSrc k) , any-may after (CS.owedAt k))
+        , each-owed _ o (all-++ˡ (places (π ++ [ 0 ]) o) h) , each-owed _ b (all-++ʳ (places (π ++ [ 0 ]) o) h)
+    each-owed π (joinS j g x ib)          h         = any-ib ib
 
-    anythingL : ∀ {Γ A} (ls : List (St Γ A)) → OwedL M T ls
-    anythingL []       = tt
-    anythingL (s ∷ ls) = anything s , anythingL ls
+    each-owedL : ∀ {Γ A} π i (ls : List (St Γ A)) → All Holds (placesL π i ls) → OwedL M T ls
+    each-owedL π i []       h = tt
+    each-owedL π i (s ∷ ls) h = each-owed _ s (all-++ˡ (places (π ++ [ i ]) s) h) , each-owedL π _ ls (all-++ʳ (places (π ++ [ i ]) s) h)
+
+  -- Nothing asked.
+  anything : (∀ {A} (l : Tape A) → T l) → ∀ {Γ A} (s : St Γ A) → Owed M T s
+  anything t s = each-owed [] s (universal (λ (_ , _ , l) → t l) (places [] s))

@@ -9,6 +9,7 @@
 module Fires where
 
 open import Fixture.Plain using (dead-plain)
+open import Fixture.Given A (B C) using (dead-though-applied)
 open import Fixture.Doc using (dead-in-comment-only)
 open import Fixture.Wide using (dead-wide-a; dead-wide-b;
                                dead-wide-c)

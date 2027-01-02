@@ -11,6 +11,12 @@ module Main where
 -- the program's emission set meets, row by row in position order.
 open import adequacy.Adequacy using (adequacy)
 
+-- THE SAME OF THE LIVE DRIVER: the driver Haskell runs, in a world whose
+-- cells are memory and whose colds play scripts, shows exactly that too.
+-- Its one premise about memory can be met.
+open import adequacy.Live using (live-adequacy)
+open import adequacy.Memory using (memory)
+
 -- THE MEANING IS COMPOSITIONAL: each operator's emission set is its
 -- operator's rows over its children's emission sets.
 -- MAP FUSES: `map (f ∘ g)` and `map f ∘ map g` mean the same, and so,
@@ -101,12 +107,17 @@ module Pinned where
   open import operation.Key using (flex; fkey; keyAt; _<ᴷ_)
   open import operation.driver.Pure using (PureObs)
   open import adequacy.Adequacy using (Sound; Complete)
+  open import adequacy.Live using (LiveSound; LiveComplete)
+  open import operation.driver.Scripted using (Memory)
   open import sobs.proof.Statement using (Spec)
   open import quickcheck.Tabled using (listT)
   open import quickcheck.Tabled.Exact.Base using (Exactly)
 
   _ : ∀ {R} (o : PureObs [] R) → Sound o × Complete o
   _ = adequacy
+
+  _ : ∀ {R} (V : Memory) (o : PureObs [] R) → LiveSound V o × LiveComplete V o
+  _ = live-adequacy
 
   _ : Compositional
   _ = compositional

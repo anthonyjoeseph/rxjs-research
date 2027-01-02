@@ -34,18 +34,9 @@ open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; c
 open import denotation.Position using (Pos; ix; last; root; _<ᵖ_; _⊕_) renaming (sub to subᴾ)
 
 ------------------------------------------------------------------------
--- THE MACHINE'S STATE, and every step but the choice of the next mark:
--- nothing here reads when a leaf is due, so every driver's machine and
--- every reading of it share these types.
-module Shape (C L : Set → Set₁) where
-
-
-  -- Two connects in scope, the same one or not.
-  same? : ∀ {Γ : List Set} {A B : Set} → A ∈ Γ → B ∈ Γ → Maybe (A ≡ B)
-  same? (here refl) (here refl) = just refl
-  same? (there i)   (there j)   = same? i j
-  same? _           _           = nothing
-
+-- What a state is made of besides its leaves, shared by every machine
+-- whatever it keeps of a started cold.
+module Parts where
   data Ev (A : Set) : Set where
     nx : A → Ev A
     cp : Ev A
@@ -53,9 +44,6 @@ module Shape (C L : Set → Set₁) where
   mapEv : ∀ {A B} → (A → B) → Ev A → Ev B
   mapEv f (nx a) = nx (f a)
   mapEv f cp     = cp
-
-  ------------------------------------------------------------------------
-  -- States
 
   -- A kill switch's attach: done, or owed to the subscription made at `p`.
   data Att : Set where
@@ -70,6 +58,21 @@ module Shape (C L : Set → Set₁) where
     cutAt  : Pos → Owe
     overAt : Pos → Owe
 
+  -- The marks a node may owe.
+  data Mark : Set where
+    ofM attM bodyM srcAttM owedM cpM cutM joinM leafM : Mark
+
+  -- What a mark run shows its parent: an event, or nothing.
+  data Out (A : Set) : Set where
+    still : Out A
+    shows : Ev A → Out A
+
+  -- What is running: a subscription, nothing, or an event on its way up.
+  data Mode (A : Set) : Set where
+    subscribing absorbed : Mode A
+    rising : Ev A → Mode A
+
+module Binders (C : Set → Set₁) where
   -- The binders in scope, each as its connect was given: its source, with
   -- the binders in scope there, and where the connect was subscribed.
   data Scope : List Set → Set₁ where
@@ -96,6 +99,23 @@ module Shape (C L : Set → Set₁) where
       endAt   : Pos
       src     : Obs C Γ X
       scope   : Scope Γ
+
+------------------------------------------------------------------------
+-- THE MACHINE'S STATE, and every step but the choice of the next mark:
+-- nothing here reads when a leaf is due, so every driver's machine and
+-- every reading of it share these types.
+module Shape (C : Set → Set₁) (L : Set → Set) where
+  open Parts public
+  open Binders C public
+
+  -- Two connects in scope, the same one or not.
+  same? : ∀ {Γ : List Set} {A B : Set} → A ∈ Γ → B ∈ Γ → Maybe (A ≡ B)
+  same? (here refl) (here refl) = just refl
+  same? (there i)   (there j)   = same? i j
+  same? _           _           = nothing
+
+  ------------------------------------------------------------------------
+  -- States
 
   data St (Γ : List Set) : Set → Set₁ where
     -- a subscription owed, and where it will be made
@@ -366,9 +386,6 @@ module Shape (C L : Set → Set₁) where
   ------------------------------------------------------------------------
   -- The marks, and the least of them
 
-  data Mark : Set where
-    ofM attM bodyM srcAttM owedM cpM cutM joinM leafM : Mark
-
   record Found (R : Set) : Set₁ where
     constructor found
     field
@@ -376,17 +393,8 @@ module Shape (C L : Set → Set₁) where
       mark  : Mark
       key   : Key
 
-  -- What a mark run shows its parent: an event, or nothing.
-  data Out (A : Set) : Set where
-    still : Out A
-    shows : Ev A → Out A
-
   ------------------------------------------------------------------------
   -- The machine
-
-  data Mode (A : Set) : Set where
-    subscribing absorbed : Mode A
-    rising : Ev A → Mode A
 
   record Conf (R : Set) : Set₁ where
     constructor ⟨_,_,_,_⟩
@@ -658,7 +666,7 @@ module Shape (C L : Set → Set₁) where
 -- joiner's whose subject is over) is an of with nothing left, owed at
 -- its `last`.  The least mark runs first: each candidate is keyed by
 -- where its event sits as its parent sees it.
-module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
+module Engine (C : Set → Set₁) (L : Set → Set) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
   open Shape C L public
 
   -- What a node itself owes, each keyed.
@@ -744,6 +752,12 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   ... | just f  = just (Found.key f)
   ... | nothing = nothing
 
+  -- The started cold due next, by its path, once the machine has nothing
+  -- of its own keyed earlier left to run.
+  ready : ∀ {R} → Conf R → Maybe (List ℕ × Key)
+  ready ⟨ c , s , m , p ⟩ with search top (plug c s)
+  ... | just (found (_ , _ , c′ , _) leafM k) = just (dirs c′ , k)
+  ... | _                                     = nothing
 
 ------------------------------------------------------------------------
 -- THE DRIVER: the world a run of root type `R` happens in.
@@ -759,16 +773,15 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
 -- `begins` is handed the loop's two entries for the cold it starts, by the
 -- path of its leaf: a delivery made (`pulse`), and whether its observer
 -- is closed.  `takes` takes the oldest delivery a cold made into the
--- configuration, and says whether there was one.  `plays` is a started
--- cold's own mark come due, and says whether the run goes on.
+-- configuration, and says whether there was one.  Every delivery is
+-- pushed: no started cold has a mark the loop's machine could play.
 record Driver (R : Set) (ℓ : Level) : Set (lsuc (lsuc lzero) ⊔ lsuc ℓ) where
   infixl 1 _>>=_
   field
-    Cold Leaf : Set → Set₁
-    due       : ∀ {A} → Leaf A → Maybe Key
-    peek      : ∀ {A} → Leaf A → Maybe (Maybe A)
+    Cold : Set → Set₁
+    Leaf : Set → Set
 
-  open Engine Cold Leaf due peek using (Conf; Shown; Torn; Poke)
+  open Shape Cold Leaf using (Conf; Shown; Torn; Poke)
 
   field
     M     : Set → Set ℓ
@@ -780,7 +793,6 @@ record Driver (R : Set) (ℓ : Level) : Set (lsuc (lsuc lzero) ⊔ lsuc ℓ) whe
     tells : Shown R → M ⊤
     tears : Torn → M ⊤
     begins : ∀ {A} → Cold A → Pos → (Leaf A → Conf R) → (List ℕ → M ⊤) → (List ℕ → M Bool) → M ⊤
-    plays : Poke R → M Bool
     takes : Poke R → M Bool
 
 ------------------------------------------------------------------------
@@ -790,7 +802,7 @@ record Driver (R : Set) (ℓ : Level) : Set (lsuc (lsuc lzero) ⊔ lsuc ℓ) whe
 -- earlier than the least mark before the delivery (`below`).
 module Run {R : Set} {ℓ : Level} (D : Driver R ℓ) where
   open Driver D
-  open Engine Cold Leaf due peek public
+  open Engine Cold Leaf (λ _ → nothing) (λ _ → nothing) public
 
   private
     infixl 1 _>>_
@@ -822,7 +834,7 @@ module Run {R : Set} {ℓ : Level} (D : Driver R ℓ) where
   taken : (Call → M ⊤) → Stepped R → M Bool
   taken self (moved k s t)    = put k >> tells s >> tears t >> pure true
   taken self (starting x u k) = begins x u k (λ π → self (pulse π)) ask >> pure true
-  taken self (turn pk)        = plays pk
+  taken self (turn pk)        = pure false
   taken self quiet            = pure false
 
   call : (Call → M ⊤) → Call → M ⊤

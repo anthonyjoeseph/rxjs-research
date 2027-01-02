@@ -22,7 +22,6 @@ open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; subst)
-open import Level using (Lift; lift) renaming (suc to lsuc; zero to lzero)
 
 open import Tree using (mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer)
@@ -398,29 +397,26 @@ ended-ok (joinS j g x ib)        h = h
 
 -- What a step hands on is stamped: a conf, or a conf for every stamped
 -- tape the runtime gives back.
-↑ : Set → Set₁
-↑ X = Lift (lsuc lzero) X
-
-SOK : ∀ {R} → Stepped R → Set₁
-SOK (moved k _ _)              = ↑ (ConfOK k)
+SOK : ∀ {R} → Stepped R → Set
+SOK (moved k _ _)              = ConfOK k
 SOK (starting x p k)           = ∀ l → TapeOK l → ConfOK (k l)
-SOK (turn gone)                = ↑ ⊤
-SOK (turn (leaf b l cl dv st)) = ↑ (TapeOK l) × (∀ e l′ b′ p′ → TapeOK l′ → ConfOK (dv e l′ b′ p′)) × (∀ l′ → TapeOK l′ → ConfOK (st l′))
-SOK quiet                      = ↑ ⊤
+SOK (turn gone)                = ⊤
+SOK (turn (leaf b l cl dv st)) = (TapeOK l) × (∀ e l′ b′ p′ → TapeOK l′ → ConfOK (dv e l′ b′ p′)) × (∀ l′ → TapeOK l′ → ConfOK (st l′))
+SOK quiet                      = ⊤
 
 begin-ok : ∀ {R Γ A} (c : Ctx R Γ A) (o : PureObs Γ A) p → CtxOK c → SOK (begin c o p)
 begin-ok c (cold x)          p hc = λ l hl → hc , hl , tt
-begin-ok c empty             p hc = lift (hc , tt , tt)
-begin-ok c (of xs)           p hc = lift (hc , tt , tt)
-begin-ok c (map f s)         p hc = lift (hc , tt , refl)
-begin-ok c (scan f z s)      p hc = lift (hc , tt , refl)
-begin-ok c (takeWhile i q s) p hc = lift (hc , tt , refl)
-begin-ok c (flatMap op f s)  p hc = lift ((tt , hc) , tt , refl)
-begin-ok c (connect s b)     p hc = lift ((tt , hc , refl) , tt , refl)
+begin-ok c empty             p hc = hc , tt , tt
+begin-ok c (of xs)           p hc = hc , tt , tt
+begin-ok c (map f s)         p hc = hc , tt , refl
+begin-ok c (scan f z s)      p hc = hc , tt , refl
+begin-ok c (takeWhile i q s) p hc = hc , tt , refl
+begin-ok c (flatMap op f s)  p hc = (tt , hc) , tt , refl
+begin-ok c (connect s b)     p hc = (tt , hc , refl) , tt , refl
 begin-ok c (connected x)     p hc with closedUp c x
-... | true  = lift (hc , tt , tt)
-... | false = lift (hc , tt , tt)
-begin-ok c (defer l)         p hc = lift (hc , tt , refl)
+... | true  = hc , tt , tt
+... | false = hc , tt , tt
+begin-ok c (defer l)         p hc = hc , tt , refl
 
 start-ok : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → CtxOK c → StOK o → LOK ls
          → ConfOK (start c op f ω d n q o ls a p)
@@ -435,88 +431,88 @@ dequeue-ok c op f ω d n (a ∷ q) o ls p hc ho hl = start-ok c op f ω d n q o 
 
 admit-ok : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → CtxOK c → StOK o → LOK ls
          → SOK (admit c op f ω d n q o ls a p)
-admit-ok c (mergeᶠ nothing)  f ω d n q o ls a p hc ho hl = lift (start-ok c _ f ω d n q o ls a p hc ho hl)
+admit-ok c (mergeᶠ nothing)  f ω d n q o ls a p hc ho hl = start-ok c _ f ω d n q o ls a p hc ho hl
 admit-ok c (mergeᶠ (just m)) f ω d n q o ls a p hc ho hl with n <ᵇ m
-... | true  = lift (start-ok c _ f ω d n q o ls a p hc ho hl)
-... | false = lift (hc , (ho , hl) , tt)
+... | true  = start-ok c _ f ω d n q o ls a p hc ho hl
+... | false = hc , (ho , hl) , tt
 admit-ok c switchᶠ           f ω d n q o ls a p hc ho hl with killAll ls | killAll-ok ls hl
-... | ls′ , t | hl′ = lift (start-ok c _ f ω d 0 q o ls′ a p hc ho hl′)
+... | ls′ , t | hl′ = start-ok c _ f ω d 0 q o ls′ a p hc ho hl′
 admit-ok c exhaustᶠ          f ω d n q o ls a p hc ho hl with n ≡ᵇ 0
-... | true  = lift (start-ok c _ f ω d n q o ls a p hc ho hl)
-... | false = lift (hc , (ho , hl) , tt)
+... | true  = start-ok c _ f ω d n q o ls a p hc ho hl
+... | false = hc , (ho , hl) , tt
 
 rise-ok : ∀ {R Γ A} (c : Ctx R Γ A) s (e : Ev A) p → CtxOK c → StOK s → SOK (rise c s e p)
-rise-ok top                 s e      p hc hs = lift (tt , hs , tt)
-rise-ok (inMap f c)         s e      p hc hs = lift (hc , hs , tt)
-rise-ok (inScan f z c)      s (nx a) p hc hs = lift (hc , hs , tt)
-rise-ok (inScan f z c)      s cp     p hc hs = lift (hc , hs , tt)
-rise-ok (inCut l a c)       s e      p hc hs = lift (hc , hs , mode-if l tt tt)
-rise-ok (inLn b c)          s e      p hc hs = lift (hc , hs , tt)
+rise-ok top                 s e      p hc hs = tt , hs , tt
+rise-ok (inMap f c)         s e      p hc hs = hc , hs , tt
+rise-ok (inScan f z c)      s (nx a) p hc hs = hc , hs , tt
+rise-ok (inScan f z c)      s cp     p hc hs = hc , hs , tt
+rise-ok (inCut l a c)       s e      p hc hs = hc , hs , mode-if l tt tt
+rise-ok (inLn b c)          s e      p hc hs = hc , hs , tt
 rise-ok (inTake i q free c) s (nx a) p hc hs with q a | i
-... | true  | _     = lift (hc , hs , tt)
-... | false | true  = lift (hc , hs , tt)
-... | false | false = lift (hc , hs , tt)
-rise-ok (inTake i q free c)       s cp p hc hs = lift (hc , hs , tt)
-rise-ok (inTake i q (cpAt r) c)   s e  p hc hs = lift (hc , hs , tt)
-rise-ok (inTake i q (cutAt r) c)  s e  p hc hs = lift (hc , hs , tt)
-rise-ok (inTake i q (overAt r) c) s e  p hc hs = lift (hc , hs , tt)
+... | true  | _     = hc , hs , tt
+... | false | true  = hc , hs , tt
+... | false | false = hc , hs , tt
+rise-ok (inTake i q free c)       s cp p hc hs = hc , hs , tt
+rise-ok (inTake i q (cpAt r) c)   s e  p hc hs = hc , hs , tt
+rise-ok (inTake i q (cutAt r) c)  s e  p hc hs = hc , hs , tt
+rise-ok (inTake i q (overAt r) c) s e  p hc hs = hc , hs , tt
 rise-ok (inOuter op f ω d n q ls c) o (nx a) p (hl , hc) ho = admit-ok c op f ω d n q o ls a p hc ho hl
-rise-ok (inOuter op f ω d n q ls c) o cp     p (hl , hc) ho = lift (hc , (ho , hl) , mode-if d tt (mode-if (true ∧ (n ≡ᵇ 0) ∧ null q) tt tt))
+rise-ok (inOuter op f ω d n q ls c) o cp     p (hl , hc) ho = hc , (ho , hl) , mode-if d tt (mode-if (true ∧ (n ≡ᵇ 0) ∧ null q) tt tt)
 rise-ok (inLanes op f ω d n q o pre post c) s (nx b) p (ho , hpr , hpo , hc) hs with alive s
-... | true  = lift (hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt)
-... | false = lift (hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt)
+... | true  = hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt
+... | false = hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt
 rise-ok (inLanes op f ω d n q o pre post c) s cp     p (ho , hpr , hpo , hc) hs with alive s
-... | true  = lift (dequeue-ok c op f ω d _ q o (pre ʳ++ ended s ∷ post) p hc ho (lok-ʳ++ pre hpr (ended-ok s hs , hpo)))
-... | false = lift (hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt)
-rise-ok (inSrc k b c) s (nx a) p (hb , hc , hu) hs = lift (hc , (hs , feed-ok (here refl) p (nx a) b hb , unbodied-ok (CS.bodyAt k) s hu) , tt)
-rise-ok (inSrc (cs cl true sa ba as ow ca ea sr sc) b c)  s cp p (hb , hc , hu) hs = lift (hc , (hs , feed-ok (here refl) p cp b hb , unbodied-ok ba s hu) , tt)
-rise-ok (inSrc (cs cl false sa ba as ow ca ea sr sc) b c) s cp p (hb , hc , hu) hs = lift (hc , (hs , feed-ok (here refl) p cp b hb , unbodied-ok ba s hu) , tt)
-rise-ok (inBody (cs cl true sa ba as ow ca ea sr sc) o c)  s (nx b) p (ho , hc , hbo) hs = lift (hc , (ho , hs , hbo) , tt)
-rise-ok (inBody (cs cl false sa ba as ow ca ea sr sc) o c) s (nx b) p (ho , hc , hbo) hs = lift (hc , (ho , hs , hbo) , tt)
-rise-ok (inBody (cs cl true sa ba as ow ca ea sr sc) o c)  s cp p (ho , hc , hbo) hs = lift (hc , (ho , hs , hbo) , tt)
-rise-ok (inBody (cs cl false sa ba as ow ca ea sr sc) o c) s cp p (ho , hc , hbo) hs = lift (hc , (ho , hs , hbo) , tt)
+... | true  = dequeue-ok c op f ω d _ q o (pre ʳ++ ended s ∷ post) p hc ho (lok-ʳ++ pre hpr (ended-ok s hs , hpo))
+... | false = hc , (ho , lok-ʳ++ pre hpr (hs , hpo)) , tt
+rise-ok (inSrc k b c) s (nx a) p (hb , hc , hu) hs = hc , (hs , feed-ok (here refl) p (nx a) b hb , unbodied-ok (CS.bodyAt k) s hu) , tt
+rise-ok (inSrc (cs cl true sa ba as ow ca ea sr sc) b c)  s cp p (hb , hc , hu) hs = hc , (hs , feed-ok (here refl) p cp b hb , unbodied-ok ba s hu) , tt
+rise-ok (inSrc (cs cl false sa ba as ow ca ea sr sc) b c) s cp p (hb , hc , hu) hs = hc , (hs , feed-ok (here refl) p cp b hb , unbodied-ok ba s hu) , tt
+rise-ok (inBody (cs cl true sa ba as ow ca ea sr sc) o c)  s (nx b) p (ho , hc , hbo) hs = hc , (ho , hs , hbo) , tt
+rise-ok (inBody (cs cl false sa ba as ow ca ea sr sc) o c) s (nx b) p (ho , hc , hbo) hs = hc , (ho , hs , hbo) , tt
+rise-ok (inBody (cs cl true sa ba as ow ca ea sr sc) o c)  s cp p (ho , hc , hbo) hs = hc , (ho , hs , hbo) , tt
+rise-ok (inBody (cs cl false sa ba as ow ca ea sr sc) o c) s cp p (ho , hc , hbo) hs = hc , (ho , hs , hbo) , tt
 
 run-ok : ∀ {R Γ A} (c : Ctx R Γ A) {s : St Γ A} {m} → Marked s m → ∀ r → CtxOK c → StOK s → SOK (run c s m r)
 run-ok c (ofK i p xs) r hc hs with closed c | xs
-... | true  | _       = lift (hc , tt , tt)
-... | false | []      = lift (hc , tt , tt)
-... | false | x ∷ xs′ = lift (hc , tt , tt)
+... | true  | _       = hc , tt , tt
+... | false | []      = hc , tt , tt
+... | false | x ∷ xs′ = hc , tt , tt
 run-ok c (attK l p s) r hc hs with unsubIf (not l) s | unsubIf-ok (not l) s hs
-... | s′ , t | h = lift (hc , h , tt)
+... | s′ , t | h = hc , h , tt
 run-ok c (conK (cs cl sl sa (just p) as ow ca ea sr sc) o b _ (inj₁ refl)) r hc (ho , hb , hbo) =
-  lift ((hb , hc , tt) , ho , hbo)
-run-ok c (conK (cs cl sl sa nothing as ow ca ea sr sc) o b _ (inj₁ refl)) r hc hs = lift (hc , hs , tt)
+  ((hb , hc , tt) , ho , hbo)
+run-ok c (conK (cs cl sl sa nothing as ow ca ea sr sc) o b _ (inj₁ refl)) r hc hs = hc , hs , tt
 run-ok c (conK (cs cl sl sa ba (just p) ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) r hc (ho , hb , hbo)
   with unsubIf (not sl ∨ closed c) o | unsubIf-ok (not sl ∨ closed c) o ho | body-unsubIf (not sl ∨ closed c) ba o hbo
-... | o′ , t | h | hbo′ = lift (hc , (h , hb , hbo′) , tt)
-run-ok c (conK (cs cl sl sa ba nothing ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) r hc hs = lift (hc , hs , tt)
+... | o′ , t | h | hbo′ = hc , (h , hb , hbo′) , tt
+run-ok c (conK (cs cl sl sa ba nothing ow ca ea sr sc) o b _ (inj₂ (inj₁ refl))) r hc hs = hc , hs , tt
 run-ok c (conK (cs cl sl sa ba as (just p) ca ea sr sc) o b _ (inj₂ (inj₂ refl))) r hc (ho , hb , hbo)
   with unsubIf sa o | unsubIf-ok sa o ho | body-unsubIf sa ba o hbo
-... | o′ , t | h | hbo′ = lift (hc , (h , hb , hbo′) , tt)
-run-ok c (conK (cs cl sl sa ba as nothing ca ea sr sc) o b _ (inj₂ (inj₂ refl))) r hc hs = lift (hc , hs , tt)
-run-ok c (joinK j g x q (nx a) ib) r hc (_ , hb) = lift (hc , hb , mode-if (g ∧ not (closed c)) tt tt)
-run-ok c (joinK j g x q cp ib)     r hc (_ , hb) = lift (hc , hb , mode-if (g ∧ not (closed c)) tt tt)
-run-ok c (leafK b l) r hc hl = lift hl , (λ e l′ b′ p′ hl′ → hc , hl′ , mode-if (not (closed c)) tt tt) , (λ l′ hl′ → hc , hl′ , tt)
-run-ok c (stopK i q p s) r hc hs = lift (hc , hs , mode-if (not (closed c)) tt tt)
+... | o′ , t | h | hbo′ = hc , (h , hb , hbo′) , tt
+run-ok c (conK (cs cl sl sa ba as nothing ca ea sr sc) o b _ (inj₂ (inj₂ refl))) r hc hs = hc , hs , tt
+run-ok c (joinK j g x q (nx a) ib) r hc (_ , hb) = hc , hb , mode-if (g ∧ not (closed c)) tt tt
+run-ok c (joinK j g x q cp ib)     r hc (_ , hb) = hc , hb , mode-if (g ∧ not (closed c)) tt tt
+run-ok c (leafK b l) r hc hl = hl , (λ e l′ b′ p′ hl′ → hc , hl′ , mode-if (not (closed c)) tt tt) , (λ l′ hl′ → hc , hl′ , tt)
+run-ok c (stopK i q p s) r hc hs = hc , hs , mode-if (not (closed c)) tt tt
 run-ok c (cutK i q p s) r hc hs with cut s | cut-ok s hs
-... | s′ , t | h = lift (hc , h , tt)
+... | s′ , t | h = hc , h , tt
 
 step-ok : ∀ {R} (k : Conf R) → ConfOK k → SOK (Machine.step k)
 step-ok ⟨ c , s , rising e , p ⟩ (hc , hs , _) = rise-ok c s e p hc hs
 step-ok ⟨ c , pend o q , subscribing , p ⟩ (hc , _ , _) = begin-ok c o q hc
-step-ok ⟨ c , coldS b l , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , ofS i q xs , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , doneS , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , mapS f s , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , scanS f z s , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , cutS l a s , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , lnS b s , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , takeS i q w s , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , flatS op f ω d n q o ls , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , connS k o b , subscribing , p ⟩ h = lift h
-step-ok ⟨ c , joinS j g x ib , subscribing , p ⟩ h = lift h
+step-ok ⟨ c , coldS b l , subscribing , p ⟩ h = h
+step-ok ⟨ c , ofS i q xs , subscribing , p ⟩ h = h
+step-ok ⟨ c , doneS , subscribing , p ⟩ h = h
+step-ok ⟨ c , mapS f s , subscribing , p ⟩ h = h
+step-ok ⟨ c , scanS f z s , subscribing , p ⟩ h = h
+step-ok ⟨ c , cutS l a s , subscribing , p ⟩ h = h
+step-ok ⟨ c , lnS b s , subscribing , p ⟩ h = h
+step-ok ⟨ c , takeS i q w s , subscribing , p ⟩ h = h
+step-ok ⟨ c , flatS op f ω d n q o ls , subscribing , p ⟩ h = h
+step-ok ⟨ c , connS k o b , subscribing , p ⟩ h = h
+step-ok ⟨ c , joinS j g x ib , subscribing , p ⟩ h = h
 step-ok ⟨ c , s , absorbed , p ⟩ (hc , hs , _) with search top (plug c s) in fd
-... | nothing = lift tt
+... | nothing = tt
 ... | just (found (_ , _ , c′ , s′) m κ)
   with unplug c′ (own-notpend s′ (proj₁ (found-least {t = plug c s} fd))) (subst StOK (sym (found-plug c s fd)) (plug-ok c hc hs))
 ...   | hc′ , hs′ = run-ok c′ (found-mark c s fd) p hc′ hs′
@@ -548,10 +544,10 @@ module _ {R : Set} where
   played-ok (leaf false l cl dv st) (_ , d , s) refl = s overT tt
   played-ok (leaf true (play τ u i t fr) true dv st) (_ , d , s) refl = s overT tt
   played-ok (leaf true overT true dv st) (_ , d , s) refl = s overT tt
-  played-ok (leaf true (play τ u i t (emit a k)) false dv st) (lift ht , d , s) refl =
+  played-ok (leaf true (play τ u i t (emit a k)) false dv st) (ht , d , s) refl =
     d (nx a) (play τ u (suc i) t k) true (u ▸ ix i) ht
-  played-ok (leaf true (play τ u i t (stall k)) false dv st) (lift ht , d , s) refl = s _ ht
-  played-ok (leaf true (play τ u i t (close k)) false dv st) (lift ht , d , s) refl =
+  played-ok (leaf true (play τ u i t (stall k)) false dv st) (ht , d , s) refl = s _ ht
+  played-ok (leaf true (play τ u i t (close k)) false dv st) (ht , d , s) refl =
     s _ (rest-ok τ (u ▸ last) (From∞.force k))
   played-ok (leaf true overT false dv st) (_ , d , s) refl = s overT tt
 
@@ -567,7 +563,7 @@ module _ {R : Set} where
   played-val (leaf true overT false dv st) ()
 
   took-silent : (x : Stepped R) → SOK x → ∀ {t k′} → took x ≡ silent t k′ → ConfOK k′
-  took-silent (moved k [] _)               (lift h) refl = h
+  took-silent (moved k [] _)               (h) refl = h
   took-silent (moved k ((p , nx a) ∷ _) _) _ ()
   took-silent (moved k ((p , cp) ∷ _) _)   _ ()
   took-silent (starting x p k) f refl = f _ (opening-ok (seat x p) (tape x p))
@@ -576,7 +572,7 @@ module _ {R : Set} where
 
   took-value : (x : Stepped R) → SOK x → ∀ {t p a k′} → took x ≡ value t p a k′ → ConfOK k′
   took-value (moved k [] _)               _ ()
-  took-value (moved k ((p , nx a) ∷ _) _) (lift h) refl = h
+  took-value (moved k ((p , nx a) ∷ _) _) (h) refl = h
   took-value (moved k ((p , cp) ∷ _) _)   _ ()
   took-value (starting x p k) _ ()
   took-value (turn pk) _ e = ⊥-elim (played-val pk e)

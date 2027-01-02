@@ -47,19 +47,18 @@ toEnd ((p , cp) ∷ rs)   = [ (p , cp) ]
 ------------------------------------------------------------------------
 -- Rows, as a turn shows them
 
-private
-  -- A run from one conf to another shows no completion.
-  path-end : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
-  path-end []          q = refl
-  path-end (tau _ pth) q = path-end pth q
-  path-end (val _ pth) q = cong (_ ∷_) (path-end pth q)
+-- A run from one conf to another shows no completion.
+path-end : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
+path-end []          q = refl
+path-end (tau _ pth) q = path-end pth q
+path-end (val _ pth) q = cong (_ ∷_) (path-end pth q)
 
-  -- … so what it shows is a chain's.
-  shown : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → Steps k (toEnd rs)
-  shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
+-- … so what it shows is a chain's.
+shown : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → Steps k (toEnd rs)
+shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
 
 module _ {R : Set} where
-  open World R using (Sim; sim; ended; queue; deliver; module Loop)
+  open World R using (Sim; sim; ended; deliver; module Loop)
   open Stack R
 
   private
@@ -85,7 +84,7 @@ module _ {R : Set} where
         go false m        = same
         go true  nothing  = same
         go true  (just _) = same
-    turned-grows (burst b) s = go (queue (Sim.conf s))
+    turned-grows (burst b) s = go (Machine.ready (Sim.conf s))
       where
         go : ∀ m → Grown (Sim.rows s) (Sim.rows (proj₂ (looped b m s)))
         go nothing  = same
@@ -101,18 +100,18 @@ module _ {R : Set} where
   module _ (o : PureObs [] R) where
     private
       -- However many turns, a chain shows their rows.
-      turns-steps : ∀ n fs {k} c {rs} f → Path (load o) rs k → Inv o fs k → Steps (load o) (toEnd (Sim.rows (exec n fs (sim k c rs f))))
+      turns-steps : ∀ {I} n fs {k} c {rs} f → Path (load o) rs k → Inv o I fs k → Steps (load o) (toEnd (Sim.rows (exec n fs (sim k c rs f))))
       turns-steps zero    fs       c f pth i = shown pth
       turns-steps (suc n) []       c f pth i = shown pth
       turns-steps (suc n) (g ∷ fs) c {rs} f pth i with turn-of o (g ∷ fs) pth i
       ... | pops  e i′ rewrite e c rs n = turns-steps n fs c n pth i′
-      ... | opens e i′ rewrite e c rs n = turns-steps n _ c n pth i′
+      ... | opens _ e i′ rewrite e c rs n = turns-steps n _ c n pth i′
       ... | steps record { rs = []; turns = ts ; key = ke ; inv = i′ } with ts c rs n
       ...   | c′ , e rewrite e = turns-steps n _ c′ n (pth ▸ tau ke []) i′
       turns-steps (suc n) (g ∷ fs) c {rs} f pth i | steps record { rs = (p , nx a) ∷ []; turns = ts ; key = ke ; inv = i′ } with ts c rs n
       ...   | c′ , e rewrite e = turns-steps n _ c′ n (pth ▸ val ke []) i′
-      turns-steps (suc n) (g ∷ fs) {k} c {rs} f pth i | steps record { gs = gs ; k′ = k′ ; rs = (p , cp) ∷ []; turns = ts ; key = ke } with ts c rs n
-      ...   | c′ , e rewrite e with grows n (gs ++ fs) (sim k′ c′ (rs ++ [ (p , cp) ]) n)
+      turns-steps (suc n) (g ∷ fs) {k} c {rs} f pth i | steps record { g = g′ ; gs = gs ; k′ = k′ ; rs = (p , cp) ∷ []; turns = ts ; key = ke } with ts c rs n
+      ...   | c′ , e rewrite e with grows n (g′ ∷ gs ++ fs) (sim k′ c′ (rs ++ [ (p , cp) ]) n)
       ...     | q , e′ rewrite e′ | ++-assoc rs [ (p , cp) ] q = subst (Steps (load o)) (sym (path-end pth ((p , cp) ∷ q))) (then pth (fin ke))
 
       -- Some number of turns shows these rows next, whatever the clock,
@@ -140,7 +139,7 @@ module _ {R : Set} where
       tells (n , h) = n , λ c r f → _ , proj₁ (proj₂ (h c r f)) , cong (_ ∷_) (proj₂ (proj₂ (h c r f)))
 
       -- With no turn left, no step is.
-      spent-chain : ∀ {k rs} → Turn o [] k → Steps k rs → Reaches [] k rs
+      spent-chain : ∀ {I k rs} → Turn o I [] k → Steps k rs → Reaches [] k rs
       spent-chain (ends d) []        = 0 , λ c r f → [] , sym (++-identityʳ r) , refl
       spent-chain (ends d) (tau e _) with trans (sym d) e
       ... | ()
@@ -151,17 +150,17 @@ module _ {R : Set} where
 
       mutual
         -- However long a chain, some number of turns shows its rows.
-        steps-turns : ∀ fs {k rs rs′} → Path (load o) rs k → Inv o fs k → Steps k rs′ → Reaches fs k rs′
+        steps-turns : ∀ {I} fs {k rs rs′} → Path (load o) rs k → Inv o I fs k → Steps k rs′ → Reaches fs k rs′
         steps-turns []       pth i st = spent-chain (turn-of o [] pth i) st
         steps-turns (g ∷ fs) pth i st with turn-of o (g ∷ fs) pth i
         ... | pops  ts i′ = idle-turn ts (steps-turns fs pth i′ st)
-        ... | opens ts i′ = idle-turn ts (stepped pth (push-turn o pth i′) st)
+        ... | opens _ ts i′ = idle-turn ts (stepped pth (push-turn o pth i′) st)
         ... | steps s     = stepped pth s st
 
         -- From a turn that is a step: the chain's own, and on.
-        stepped : ∀ {g fs k rs rs′} → Path (load o) rs k → Stepping o g fs k → Steps k rs′ → Reaches (g ∷ fs) k rs′
-        stepped {g} {k = k} pth s [] = 0 , λ c r f → [] , sym (++-identityʳ r) , refl
-        stepped {g} {k = k} pth record { rs = []; turns = ts ; key = ke ; inv = i } (tau e st) with trans (sym ke) e
+        stepped : ∀ {I g fs k rs rs′} → Path (load o) rs k → Stepping o I g fs k → Steps k rs′ → Reaches (g ∷ fs) k rs′
+        stepped {g = g} {k = k} pth s [] = 0 , λ c r f → [] , sym (++-identityʳ r) , refl
+        stepped {g = g} {k = k} pth record { rs = []; turns = ts ; key = ke ; inv = i } (tau e st) with trans (sym ke) e
         ... | refl = later {g = g} {k = k} ts (steps-turns _ (pth ▸ tau ke []) i st)
         stepped pth record { rs = (_ , nx _) ∷ [] ; key = ke } (tau e st) with trans (sym ke) e
         ... | ()
@@ -169,7 +168,7 @@ module _ {R : Set} where
         ... | ()
         stepped pth record { rs = [] ; key = ke } (val e st) with trans (sym ke) e
         ... | ()
-        stepped {g} {k = k} pth record { rs = (p , nx a) ∷ [] ; turns = ts ; key = ke ; inv = i } (val e st) with trans (sym ke) e
+        stepped {g = g} {k = k} pth record { rs = (p , nx a) ∷ [] ; turns = ts ; key = ke ; inv = i } (val e st) with trans (sym ke) e
         ... | refl = tells {g} {k = k} (later {g = g} {k = k} ts (steps-turns _ (pth ▸ val ke []) i st))
         stepped pth record { rs = (_ , cp) ∷ [] ; key = ke } (val e st) with trans (sym ke) e
         ... | ()
@@ -177,7 +176,7 @@ module _ {R : Set} where
         ... | ()
         stepped pth record { rs = (_ , nx _) ∷ [] ; key = ke } (fin e) with trans (sym ke) e
         ... | ()
-        stepped {g} {k = k} pth record { rs = (p , cp) ∷ [] ; turns = ts ; key = ke ; inv = i } (fin e) with trans (sym ke) e
+        stepped {g = g} {k = k} pth record { rs = (p , cp) ∷ [] ; turns = ts ; key = ke ; inv = i } (fin e) with trans (sym ke) e
         ... | refl with later {g = g} {k = k} ts (0 , λ c r f → [] , sym (++-identityʳ r) , refl)
         ...   | n , h = n , λ c r f → let (q , e₁ , _) = h c r f in (p , cp) ∷ q , e₁ , refl
 

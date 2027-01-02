@@ -17,9 +17,10 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import denotation.Position using (Pos; root)
 open import denotation.EmissionSet using (Ev; enter; ⟦_⟧)
-open import operation.driver.Pure using (PureObs)
+open import operation.driver.Pure using (PureObs; module Machine)
+open Machine using (Shown; load)
 open import denotation.Read using (Meets)
-open import adequacy.Rows using (conv)
+open import adequacy.Rows using (conv; Steps)
 open import adequacy.Driven using (driven; toEnd; loop-steps; steps-loop)
 open import adequacy.Simulation using (sound)
 open import adequacy.Simulated using (cursor)
@@ -36,10 +37,16 @@ Sound o = ∀ n → Met o (conv (toEnd (driven n o)))
 Complete : ∀ {R} → PureObs [] R → Set
 Complete o = ∀ {rs} → Met o rs → Σ ℕ λ n → conv (toEnd (driven n o)) ≡ rs
 
-adequacy : ∀ {R} (o : PureObs [] R) → Sound o × Complete o
-adequacy o = (λ n → sound (cursor o) (loop-steps o n)) , shown
+-- A run whose rows are the key-ordered chain's shows what the reader
+-- meets.
+by-steps : ∀ {R} (o : PureObs [] R) (run : ℕ → Shown R) → (∀ n → Steps (load o) (toEnd (run n))) → (∀ {rs} → Steps (load o) rs → Σ ℕ λ n → toEnd (run n) ≡ rs)
+         → (∀ n → Met o (conv (toEnd (run n)))) × (∀ {rs} → Met o rs → Σ ℕ λ n → conv (toEnd (run n)) ≡ rs)
+by-steps o run to from = (λ n → sound (cursor o) (to n)) , shown
   where
-    shown : Complete o
+    shown : ∀ {rs} → Met o rs → Σ ℕ λ n → conv (toEnd (run n)) ≡ rs
     shown m with complete o (cursor o) m
-    ... | rs′ , st , refl with steps-loop o st
+    ... | rs′ , st , refl with from st
     ...   | n , refl = n , refl
+
+adequacy : ∀ {R} (o : PureObs [] R) → Sound o × Complete o
+adequacy o = by-steps o (λ n → driven n o) (loop-steps o) (steps-loop o)

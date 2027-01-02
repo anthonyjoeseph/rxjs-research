@@ -79,10 +79,13 @@ data Timeline : Set → Set₁ where
   ending : ∀ {A} → A → Timeline A
 
 -- What is played, for the one subscribed there.
+private
+  ended : ∀ {A t} → From∞ A t
+  ended .From∞.force = done
+
 tape : ∀ {A} → Timeline A → Pos → From A 0
 tape (fixed m)  p = m p
-tape (ending a) _ = at 0 z≤n (emit a (close λ where
-  .From∞.force → done))
+tape (ending a) _ = at 0 z≤n (emit a (close ended))
 
 seat : ∀ {A} → Timeline A → Pos → Pos
 seat (fixed _)  p = p

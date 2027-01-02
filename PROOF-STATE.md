@@ -10,7 +10,7 @@ Rules: CLAUDE.md, "PROOF-STATE.md — the risk ledger" and "Two phases".
 
 ## Tier 0 — adequacy
 
-**Adequacy:** what the runtime's loop, its timelines pushed by the pure driver, shows is what a reader of the emission set meets, row by row.
+**Adequacy:** what the loop shows, run by the pure driver or the live one over memory, is what a reader of the emission set meets, row by row.
 
 ### Ledger
 

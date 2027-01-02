@@ -350,16 +350,16 @@ imports-fix:
 imports-selftest:
 	@out=$$(scripts/check-imports.py --src scripts/imports-selftest 2>&1); \
 	  fail=0; \
-	  for n in Fixture.Plain Fixture.Doc Fixture.Wide Fixture.Token dead-beside-live Dead-Mod; do \
+	  for n in Fixture.Plain Fixture.Given Fixture.Doc Fixture.Wide Fixture.Token dead-beside-live Dead-Mod; do \
 	    echo "$$out" | grep -q "$$n" \
 	      || { echo "SELFTEST FAIL: $$n not reported — a real dead import stopped firing"; fail=1; }; \
 	  done; \
-	  for n in Fixture.Precise Fixture.Mixfix Fixture.Renamed Fixture.Qualified Fixture.Solver Fixture.Section live-used; do \
+	  for n in Fixture.Precise Fixture.Applied Fixture.Argument Fixture.Mixfix Fixture.Renamed Fixture.Qualified Fixture.Solver Fixture.Section live-used; do \
 	    echo "$$out" | grep -q "$$n" \
 	      && { echo "SELFTEST FAIL: $$n reported, but it is used or undecidable"; fail=1; }; \
 	  done; \
-	  echo "$$out" | grep -q 'found 4 dead import(s) and 2 dead name' \
-	    || { echo "SELFTEST FAIL: expected exactly 4 dead imports + 2 dead names"; fail=1; }; \
+	  echo "$$out" | grep -q 'found 5 dead import(s) and 2 dead name' \
+	    || { echo "SELFTEST FAIL: expected exactly 5 dead imports + 2 dead names"; fail=1; }; \
 	  echo "$$out" | grep -q 'live-mod' \
 	    && { echo "SELFTEST FAIL: live-mod reported, but it is used"; fail=1; }; \
 	  echo "$$out" | grep -qE 'Main.agda:.*(DEAD IMPORT|dead name)' \

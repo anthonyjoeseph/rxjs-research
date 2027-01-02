@@ -8,19 +8,16 @@
 module adequacy.Pushed.Search where
 
 open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; length)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List using (List; []; _∷_; [_])
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Properties using (++-assoc; ++-identityʳ)
 open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
-open import Data.Nat using (zero; suc; _+_)
-open import Data.Nat.Properties using (+-identityʳ; +-suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; subst)
 
 open import Tree using (Obs)
 open import denotation.Events using (Timeline)
@@ -281,9 +278,13 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set)
   source-same {x = x} {x′} (high hx hx′) (low {g} {k} {o} {o′} ly ky) rewrite source-hl x g k o hx ly | source-hl x′ g k o′ hx′ ly = low ly ky
   source-same {x = x} {x′} {y} {y′} (high hx hx′) (high hy hy′) = high (source-hi x y hx hy) (source-hi x′ y′ hx′ hy′)
 
-  -- Every tape past `κ₀`, to both.
+  -- Past `κ₀`, to both.
+  Later : ∀ {A} → Tape A → Set
+  Later l = (∀ {κ} → d l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ) × (∀ {κ} → d′ l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ)
+
+  -- What is asked of a tape: that, or due alike.
   Far : ∀ {A} → Tape A → Set
-  Far l = (∀ {κ} → d l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ) × (∀ {κ} → d′ l ≡ just κ → κ₀ <ᴷ κ ≡ true × M κ)
+  Far l = Later l ⊎ (d′ l ≡ d l × (∀ {κ} → d l ≡ just κ → M κ))
 
   private
     marks : ∀ {R Γ A} (c : Ctx R Γ A) s ms → All (λ mk → M (proj₂ mk)) ms → Same (E.ownBest c s ms) (F.ownBest c s ms)
@@ -298,7 +299,19 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set)
   mutual
     seek-same : ∀ {R Γ A} (c : Ctx R Γ A) s → Owed M Far s → Same (E.seek c s) (F.seek c s)
     seek-same c (pend o q)              h = high tt tt
-    seek-same {Γ = Γ} c (coldS b l)     (h , h′) =
+    seek-same {Γ = Γ} c (coldS b l)     (inj₂ (e , h)) =
+      first-same (subst (λ ms → Same (E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))) (F.ownBest c (coldS b l) ms)) (sym (alike e))
+                   (marks c (coldS b l) (E.own (coldS {Γ = Γ} b l)) (held (Leaf.owns d pk {Γ} b l))))
+                 (high tt tt)
+      where
+        alike : d′ l ≡ d l → F.own (coldS {Γ = Γ} b l) ≡ E.own (coldS {Γ = Γ} b l)
+        alike e with d′ l | d l
+        alike refl | just _  | just _  = refl
+        alike refl | nothing | nothing = refl
+        held : ∀ {ms} → Leaf.Owns d pk {Γ} b l ms → All (λ mk → M (proj₂ mk)) ms
+        held Leaf.none     = []ᴬ
+        held (Leaf.some e) = h e ∷ᴬ []ᴬ
+    seek-same {Γ = Γ} c (coldS b l)     (inj₁ (h , h′)) =
       first-same {x = E.ownBest c (coldS b l) (E.own (coldS {Γ = Γ} b l))} {F.ownBest c (coldS b l) (F.own (coldS {Γ = Γ} b l))}
         (high (leaf-e {E.own (coldS {Γ = Γ} b l)} (Leaf.owns d pk {Γ} b l)) (leaf-f {F.own (coldS {Γ = Γ} b l)} (Leaf.owns d′ pk′ {Γ} b l))) (high tt tt)
       where
@@ -342,40 +355,6 @@ module Agree (d : Due) (pk : Peek) (d′ : Due) (pk′ : Peek) (M : Key → Set)
     lanes-same c op f ω δ n q o pre []         _        = high tt tt
     lanes-same c op f ω δ n q o pre (s ∷ post) (h , hl) =
       first-same (retag-same (cutKp (alive s)) (seek-same (inLanes op f ω δ n q o pre post c) s h)) (lanes-same c op f ω δ n q o (s ∷ pre) post hl)
-
-------------------------------------------------------------------------
--- A leaf found again by its path
-
-private
-  pick : ∀ {Γ B} (pre ys : List (St Γ B)) j → pickL (length pre + j) [] (pre ʳ++ ys) ≡ pickL j pre ys
-  pick []        ys j = refl
-  pick (x ∷ pre) ys j = trans (cong (λ i → pickL i [] (pre ʳ++ (x ∷ ys))) (sym (+-suc (length pre) j))) (pick pre (x ∷ ys) (suc j))
-
-  lane : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → Obs Timeline Γ B) ω d n q (o : St Γ A) ls i π {pre s post}
-       → pickL i [] ls ≡ just (pre , s , post) → downs (suc i ∷ π) c (flatS op f ω d n q o ls) ≡ downs π (inLanes op f ω d n q o pre post c) s
-  lane c op f ω d n q o ls zero    π e with pickL zero [] ls
-  lane c op f ω d n q o ls zero    π refl | just _ = refl
-  lane c op f ω d n q o ls (suc i) π e with pickL (suc i) [] ls
-  lane c op f ω d n q o ls (suc i) π refl | just _ = refl
-
-  downs-++ : ∀ {R Γ A} (c : Ctx R Γ A) s π → downs (dirs c ++ π) top (plug c s) ≡ downs π c s
-  downs-++ top s π = refl
-  downs-++ (inMap f c)                       s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (mapS f s) (0 ∷ π)
-  downs-++ (inScan f z c)                    s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (scanS f z s) (0 ∷ π)
-  downs-++ (inCut l a c)                     s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (cutS l a s) (0 ∷ π)
-  downs-++ (inLn b c)                        s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (lnS b s) (0 ∷ π)
-  downs-++ (inTake i q w c)                  s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (takeS i q w s) (0 ∷ π)
-  downs-++ (inOuter op f ω d n q ls c)       s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (flatS op f ω d n q s ls) (0 ∷ π)
-  downs-++ (inLanes op f ω d n q o pre post c) s π
-    rewrite ++-assoc (dirs c) [ suc (length pre) ] π =
-      trans (downs-++ c (flatS op f ω d n q o (pre ʳ++ s ∷ post)) (suc (length pre) ∷ π))
-            (lane c op f ω d n q o (pre ʳ++ s ∷ post) (length pre) π
-              (trans (cong (λ i → pickL i [] (pre ʳ++ s ∷ post)) (sym (+-identityʳ (length pre)))) (pick pre (s ∷ post) 0)))
-  downs-++ (inSrc k b c)                     s π rewrite ++-assoc (dirs c) [ 0 ] π = downs-++ c (connS k s b) (0 ∷ π)
-  downs-++ (inBody k o c)                    s π rewrite ++-assoc (dirs c) [ 1 ] π = downs-++ c (connS k o s) (1 ∷ π)
-
-downs-dirs : ∀ {R Γ A} (c : Ctx R Γ A) s → downs (dirs c) top (plug c s) ≡ just (Γ , A , c , s)
-downs-dirs c s = trans (cong (λ π → downs π top (plug c s)) (sym (++-identityʳ (dirs c)))) (downs-++ c s [])
 
 ------------------------------------------------------------------------
 -- The found mark
@@ -430,7 +409,7 @@ Past = Below
 -- The marks owed are no earlier than the next the loop would run.
 next-owed : ∀ {R} (t : St [] R) → StOK t → Owed (Past (mapᴹ Found.key (P.search top t))) (λ _ → ⊤) t
 next-owed t ok = Bound.seek-owed none mute (Past (mapᴹ Found.key (P.search top t))) (λ _ → ⊤) (λ _ _ → tt) top t ok
-  (raced (Agree.seek-same none mute none mute (λ _ → ⊤) never top t (anything (λ _ → (λ ()) , λ ()) t)))
+  (raced (Agree.seek-same none mute none mute (λ _ → ⊤) never top t (anything (λ _ → inj₁ ((λ ()) , λ ())) t)))
   where
     -- raced by its own key
     raced : ∀ {x} → Agree.Same none mute none mute (λ _ → ⊤) never x x → ∀ {κ} → Below (keyOf x) κ → Past (mapᴹ Found.key (mapᴹ proj₁ x)) κ
@@ -439,17 +418,31 @@ next-owed t ok = Bound.seek-owed none mute (Past (mapᴹ Found.key (P.search top
 
 -- The mark the loop finds is one the tree owes.
 found-in : ∀ {R} (t : St [] R) {M fo} → Owed M (λ _ → ⊤) t → P.search top t ≡ just fo → M (Found.key fo)
-found-in t {M} h = go (Agree.seek-same none mute none mute M never top t (both (λ m _ → m) (λ _ _ → (λ ()) , λ ()) t h h))
+found-in t {M} h = go (Agree.seek-same none mute none mute M never top t (both (λ m _ → m) (λ _ _ → inj₁ ((λ ()) , λ ())) t h h))
   where
     go : ∀ {x fo} → Agree.Same none mute none mute M never x x → mapᴹ proj₁ x ≡ just fo → M (Found.key fo)
     go {just _} (Agree.low _ (e , m))      refl = subst M (sym e) m
     go {just _} (Agree.high (_ , e , m) _) refl = subst M (sym e) m
 
+-- Of a search that gives some tapes no key: where each of those is past
+-- the mark it finds, the search with every tape keyed finds that too.
+agree-by : ∀ (d : Due) (pk : Peek) {R} (t : St [] R) {fo}
+         → Owed (λ _ → ⊤) (λ l → (d l ≡ nothing × (∀ {κ} → due l ≡ just κ → Found.key fo <ᴷ κ ≡ true)) ⊎ due l ≡ d l) t
+         → O.Engine.search Timeline Tape d pk top t ≡ just fo → Machine.search top t ≡ just fo
+agree-by d pk t {fo} h = go (A.seek-same top t (both (λ _ _ → tt) (λ {_} {l} f _ → far {l = l} f) t h h))
+  where
+    module A = Agree d pk due peek (λ _ → ⊤) (Found.key fo)
+    far : ∀ {A} {l : Tape A} → (d l ≡ nothing × (∀ {κ} → due l ≡ just κ → Found.key fo <ᴷ κ ≡ true)) ⊎ due l ≡ d l → A.Far l
+    far (inj₁ (e , f)) = inj₁ ((λ y → ⊥-elim (no (trans (sym e) y))) , λ {κ} y → f {κ} y , tt)
+      where
+        no : ∀ {κ} → nothing ≡ just κ → ⊥
+        no ()
+    far (inj₂ e)       = inj₂ (e , λ _ → tt)
+    go : ∀ {x y} → A.Same x y → mapᴹ proj₁ x ≡ just fo → mapᴹ proj₁ y ≡ just fo
+    go (A.low _ _) refl = refl
+    go {just _} (A.high (lt , e , _) _) refl = ⊥-elim (clash lt (subst (λ z → Found.key fo <ᴷ z ≡ false) e (<ᴷ-irrefl (Found.key fo))))
+
 -- WITH EVERY TAPE'S KEY PAST THE MARK THE LOOP FINDS, BOTH FIND IT.
 agree : ∀ {R} (t : St [] R) {fo} → Owed (λ _ → ⊤) (λ l → ∀ {κ} → due l ≡ just κ → Found.key fo <ᴷ κ ≡ true) t
       → P.search top t ≡ just fo → Machine.search top t ≡ just fo
-agree t {fo} h = go (Agree.seek-same none mute due peek (λ _ → ⊤) (Found.key fo) top t (both (λ _ _ → tt) (λ f _ → (λ ()) , λ {κ} d → f {κ} d , tt) t h h))
-  where
-    go : ∀ {x y} → Agree.Same none mute due peek (λ _ → ⊤) (Found.key fo) x y → mapᴹ proj₁ x ≡ just fo → mapᴹ proj₁ y ≡ just fo
-    go (Agree.low _ _) refl = refl
-    go {just _} (Agree.high (lt , e , _) _) refl = ⊥-elim (clash lt (subst (λ z → Found.key fo <ᴷ z ≡ false) e (<ᴷ-irrefl (Found.key fo))))
+agree t h = agree-by none mute t (both (λ _ _ → tt) (λ f _ → inj₁ (refl , f)) t h h)
