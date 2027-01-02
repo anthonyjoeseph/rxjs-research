@@ -7,7 +7,7 @@
 -- and the one way the list grows is by a cold started (`around`).
 module operation.Places (C : Set → Set₁) (L : Set → Set) where
 
-open import Data.Bool using (Bool; true; false; not; _∨_)
+open import Data.Bool using (Bool; true; false; not; _∨_; if_then_else_)
 open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; length; reverse)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
@@ -23,6 +23,7 @@ open import Level using (Lift) renaming (suc to lsuc; zero to lzero)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import denotation.Position using (Pos)
 import operation.Observable as O
 open O.Shape C L
 
@@ -148,6 +149,14 @@ private
 
 downs-dirs : ∀ {R Γ A} (c : Ctx R Γ A) s → downs (dirs c) top (plug c s) ≡ just (Γ , A , c , s)
 downs-dirs c s = trans (cong (λ π → downs π top (plug c s)) (sym (++-identityʳ (dirs c)))) (downs-++ c s [])
+
+-- A leaf taken from, where it is known to be.
+at-leaf : ∀ {R Γ A} → Ctx R Γ A → Bool → L A → Bool → Pos → Poke R
+at-leaf c b l x r = leaf b l x (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not x then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩)
+
+poke-leaf : ∀ {R Γ A Γ′ A′} (c : Ctx R Γ A) s {m p} (c′ : Ctx R Γ′ A′) b l → plug c′ (coldS b l) ≡ plug c s
+          → poke (dirs c′) ⟨ c , s , m , p ⟩ ≡ at-leaf c′ b l (closed c′) p
+poke-leaf c s c′ b l e rewrite sym e | downs-dirs c′ (coldS b l) = refl
 
 -- A cold of a tree, as the hole it fills.
 record Hole {R : Set} (t : St [] R) (π : List ℕ) {A : Set} (l : L A) : Set₁ where

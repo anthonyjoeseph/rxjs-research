@@ -5,12 +5,15 @@
 -- first frame from there, each of its values settled in turn.  So at
 -- every level a mark is fresh under that level's delivery or past its
 -- bound, and a tape is the one begun there, still in its first frame, or
--- has its next step past the whole of the delivery.
+-- has its next step past the whole of the delivery.  And it is all one
+-- instant's, the clock's push's own (`nest-in`).
 module adequacy.Pushed.Nest where
 
 open import Data.Bool using (true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Nat using (suc; _+_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties using (<-irrefl; m<m+n; <-≤-trans)
@@ -20,13 +23,13 @@ open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
 
 open import denotation.Events using (Timeline; fixed; From; done; quiet; at; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Pos; ix; last; tick; nested; fired; _▸_; _⊕_; _∙_; cascade; instant)
+open import denotation.Position using (Pos; Instant; ix; last; tick; nested; fired; _▸_; _⊕_; _∙_; cascade; instant)
 open import denotation.Simultaneity using (earlier-tick; effect-tick)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (at to atᴷ)
 open import operation.driver.Pure using (Tape; play; ending; over; due; rest; opening)
 open import adequacy.Pushed.Search using (Past; Sinceᵀ)
 open import adequacy.Pushed.Stack using (module Stack)
-open import adequacy.Pushed.Under using (Under; Below; below-under; below-down; Fresh; fresh-under; under-trans; past-down; later-past; shut-past)
+open import adequacy.Pushed.Under using (Under; Below; below-under; below-down; instant-under; Fresh; fresh-under; under-trans; past-down; later-past; shut-past)
 
 ------------------------------------------------------------------------
 -- A tape in its first frame, or past it
@@ -80,19 +83,19 @@ open-ok p (endingᵀ a)             = inj₂ λ { u refl → shut-past [ ix 0 ] 
 bnd : Maybe Pos → Maybe Key
 bnd = mapᴹ after
 
-Beneath : Maybe Pos → Pos → Set
-Beneath nothing  e = ⊤
-Beneath (just p) e = Below p e
+Beneath : Instant → Maybe Pos → Pos → Set
+Beneath I nothing  e = instant e ≡ I
+Beneath I (just p) e = Below p e
 
-beneath-trans : ∀ q {e p} → Beneath q e → Under e p → Beneath q p
-beneath-trans nothing  _ _ = tt
+beneath-trans : ∀ {I} q {e p} → Beneath I q e → Under e p → Beneath I q p
+beneath-trans nothing  h u = trans (instant-under u) h
 beneath-trans (just _) h u = below-down h u
 
 -- A delivery at `e` settled under `b`, as a loop of pushes makes it.
-record Held (q : Maybe Pos) (e : Pos) (b : Maybe Key) : Set where
+record Held (I : Instant) (q : Maybe Pos) (e : Pos) (b : Maybe Key) : Set where
   constructor held
   field
-    place : Beneath q e
+    place : Beneath I q e
     lower : ∀ {κ} → Past b κ → Past (bnd q) κ
 
 module _ {R : Set} where
@@ -100,43 +103,54 @@ module _ {R : Set} where
 
   -- What a loop of pushes was begun from: the clock, or a cold begun at
   -- `p` while a delivery at `e` was settling.
-  data Nest : Maybe Pos → List Frame → Set₁ where
-    clock  : Nest nothing []
-    inside : ∀ {q fs e b p} → Nest q fs → Held q e b → Under e p → Nest (just p) (settle b ∷ burst q ∷ fs)
+  data Nest (I : Instant) : Maybe Pos → List Frame → Set₁ where
+    clock  : Nest I nothing []
+    inside : ∀ {q fs e b p} → Nest I q fs → Held I q e b → Under e p → Nest I (just p) (settle b ∷ burst q ∷ fs)
 
   mutual
     -- Every level's word on a mark, and on a tape.
-    MN : ∀ {q fs} → Nest q fs → Key → Set
+    MN : ∀ {I q fs} → Nest I q fs → Key → Set
     MN clock                       κ = ⊤
     MN (inside {e = e} {b} N _ _) κ = MR N e b κ
 
-    MR : ∀ {q fs} → Nest q fs → Pos → Maybe Key → Key → Set
+    MR : ∀ {I q fs} → Nest I q fs → Pos → Maybe Key → Key → Set
     MR N e b κ = (Fresh e κ ⊎ Past b κ) × MN N κ
 
-  TN : ∀ {q fs} → Nest q fs → ∀ {A} → Tape A → Set
+  TN : ∀ {I q fs} → Nest I q fs → ∀ {A} → Tape A → Set
   TN clock                       l = ⊤
   TN (inside {e = e} {p = p} N _ _) l = Local p l ⊎ (Sinceᵀ (after e) l × TN N l)
 
-  TR : ∀ {q fs} → Nest q fs → Pos → ∀ {A} → Tape A → Set
+  TR : ∀ {I q fs} → Nest I q fs → Pos → ∀ {A} → Tape A → Set
   TR N e l = Sinceᵀ (after e) l × TN N l
 
-  mn-fresh : ∀ {q fs} (N : Nest q fs) {e} κ → Beneath q e → Fresh e κ → MN N κ
+  -- All in one instant.
+  nest-in : ∀ {I q fs e} → Nest I q fs → Beneath I q e → instant e ≡ I
+  nest-in clock                            h = h
+  nest-in (inside N (held bn _) u) h = trans (instant-under (below-under h)) (trans (instant-under u) (nest-in N bn))
+
+  -- Below every loop of a cold's first frame that is running.
+  nest-below : ∀ {I q fs e p} → Nest I q fs → Beneath I q e → burst (just p) ∈ burst q ∷ fs → Below p e
+  nest-below clock                     h (there ())
+  nest-below (inside N (held bn _) u)  h (here refl)          = h
+  nest-below (inside {q} N (held bn _) u) h (there (there m)) = nest-below N (beneath-trans q bn (under-trans u (below-under h))) m
+
+  mn-fresh : ∀ {I q fs} (N : Nest I q fs) {e} κ → Beneath I q e → Fresh e κ → MN N κ
   mn-fresh clock                             κ _ f = tt
   mn-fresh (inside {q} N (held bn _) u) κ v f =
     inj₁ (fresh-under κ (under-trans u (below-under v)) f) , mn-fresh N κ (beneath-trans q bn (under-trans u (below-under v))) f
 
-  tn-clear : ∀ {q fs} (N : Nest q fs) {p A} {l : Tape A} → Beneath q p → Clear p l → TN N l
+  tn-clear : ∀ {I q fs} (N : Nest I q fs) {p A} {l : Tape A} → Beneath I q p → Clear p l → TN N l
   tn-clear clock                     _ h = tt
   tn-clear (inside {q} N (held bn _) u) v h = inj₂ (h (under-trans u (below-under v)) , tn-clear N (beneath-trans q bn (under-trans u (below-under v))) h)
 
-  tn-over : ∀ {q fs} (N : Nest q fs) {A} → TN N {A} over
+  tn-over : ∀ {I q fs} (N : Nest I q fs) {A} → TN N {A} over
   tn-over clock          = tt
   tn-over (inside N _ _) = inj₂ ((λ ()) , tn-over N)
 
   -- A cold begun under a delivery.
-  tn-new : ∀ {q fs e b p} (N : Nest q fs) (h : Held q e b) (u : Under e p) {A} (x : Timeline A)
+  tn-new : ∀ {I q fs e b p} (N : Nest I q fs) (h : Held I q e b) (u : Under e p) {A} (x : Timeline A)
          → TN (inside N h u) (opening (seat x p) (tape x p))
-  tn-new {q} {p = p} N h u x with open-ok p x
+  tn-new {q = q} {p = p} N h u x with open-ok p x
   ... | inj₁ lc = inj₁ lc
   ... | inj₂ cl = inj₂ (cl u , tn-clear N (beneath-trans q (Held.place h) u) cl)
 
@@ -144,25 +158,25 @@ module _ {R : Set} where
   -- A tape's turn taken
 
   -- The tape a first frame's loop takes from is its own cold's.
-  mine : ∀ {q fs e b p} (N : Nest q fs) (h : Held q e b) (u : Under e p) {A} {l : Tape A} {κ}
+  mine : ∀ {I q fs e b p} (N : Nest I q fs) (h : Held I q e b) (u : Under e p) {A} {l : Tape A} {κ}
        → TN (inside N h u) l → due l ≡ just κ → κ <ᴷ after p ≡ true → Local p l
   mine N h u         (inj₁ lc)      d lt = lc
   mine N h u {κ = κ} (inj₂ (s , _)) d lt = ⊥-elim (clash lt (past-down κ u (s d)))
 
   -- A frame's next step is beneath its loop, and every later state of its
   -- tape keeps every level's word.
-  play-on : ∀ {q fs} (N : Nest q fs) {A} τ u i t fr → TN N (play {A} τ u i t fr) → takes? q (atᴷ (u ▸ ix i)) ≡ true
-          → Beneath q (u ▸ ix i) × (∀ j t′ fr′ → TN N (play {A} τ u j t′ fr′)) × (∀ {s} (m : From A (suc s)) → TN N (rest τ (u ▸ last) m))
-  play-on clock τ u i t fr h lt = tt , (λ _ _ _ → tt) , λ _ → tt
+  play-on : ∀ {I q fs} (N : Nest I q fs) {A} τ u i t fr → TN N (play {A} τ u i t fr) → takes? q (atᴷ (u ▸ ix i)) ≡ true
+          → ((q ≡ nothing → instant (u ▸ ix i) ≡ I) → Beneath I q (u ▸ ix i)) × (∀ j t′ fr′ → TN N (play {A} τ u j t′ fr′)) × (∀ {s} (m : From A (suc s)) → TN N (rest τ (u ▸ last) m))
+  play-on clock τ u i t fr h lt = (λ e → e refl) , (λ _ _ _ → tt) , λ _ → tt
   play-on (inside {q} {p = p} N hd u) τ r i t fr h lt with mine N hd u h refl lt
-  ... | refl , refl = (ix i , [] , tt , refl) , (λ _ _ _ → inj₁ (refl , refl)) , on
+  ... | refl , refl = (λ _ → ix i , [] , tt , refl) , (λ _ _ _ → inj₁ (refl , refl)) , on
     where
       on : ∀ {s} (m : From _ (suc s)) → TN (inside N hd u) (rest τ (r ▸ last) m)
       on m with rest-ok p m
       ... | inj₁ lc = inj₁ lc
       ... | inj₂ cl = inj₂ (cl u , tn-clear N (beneath-trans q (Held.place hd) u) cl)
 
-  ending-on : ∀ {q fs} (N : Nest q fs) {A} y → TN N (ending {A} y) → takes? q (atᴷ y) ≡ true → Beneath q y
-  ending-on clock             y h lt = tt
-  ending-on (inside N hd u) y h lt with mine N hd u h refl lt
+  ending-on : ∀ {I q fs} (N : Nest I q fs) {A} y → TN N (ending {A} y) → takes? q (atᴷ y) ≡ true → (q ≡ nothing → instant y ≡ I) → Beneath I q y
+  ending-on clock             y h lt e = e refl
+  ending-on (inside N hd u) y h lt _ with mine N hd u h refl lt
   ... | refl = last , [] , tt , refl
