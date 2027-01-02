@@ -9,7 +9,7 @@ module adequacy.Pushed.Turn where
 
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (++-identityʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to all-map)
@@ -18,15 +18,15 @@ open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (tt)
 open import Level using (lift)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
 
 open import Tree using (cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (Time; Pos; root; tick)
-open import denotation.Events using (Timeline; seat; tape; emit; stall; close; From∞)
+open import denotation.Position using (Time; Pos; root)
+open import denotation.Events using (Timeline; emit; stall; close; From∞)
 open import operation.Key using (Key; after; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-irrefl) renaming (at to atᴷ)
-open import operation.driver.Pure using (PureObs; Tape; play; ending; over; due; opening; module Machine; module World)
+open import operation.driver.Pure using (PureObs; Tape; play; ending; over; due; module Machine; module World)
 open Machine using (Ctx; top; St; coldS; pend; Conf; ⟨_,_,_,_⟩; Mode; subscribing; absorbed; rising; Ev; nx; cp; plug; dirs; downs; load; closed; calm; poke;
                     Poke; leaf; Found; found; Mark; leafM; ofM; attM; bodyM; srcAttM; owedM; cpM; cutM; joinM; Shown; Stepped; moved; turn; run; begin; rise)
 open import adequacy.KeyOrder using (module Driver)
@@ -34,13 +34,14 @@ open import adequacy.Apart.Floor using (floor; apart-path)
 open import adequacy.Apart.Items using (items)
 open import adequacy.Apart.Region using (Sep; cl; bk; cn; tl; pt)
 open import adequacy.Found using (Marked; leafK; conK; found-mark; found-least; found-plug)
-open import adequacy.Least using (Lo; seek-none; seek-lo)
+open import adequacy.Least using (Lo; seek-none)
 open import adequacy.Path using (Path; []; tau; _▸_)
 open import adequacy.Stamped using (StOK; stamped; plug-ok; pend-focus)
 open import adequacy.Pushed.Keeps using (At; One; Kept; Warm; begin-keeps; rise-keeps; run-keeps)
-open import adequacy.Pushed.Nest using (Local; unlocal; bnd; Beneath; Held; held; Nest; clock; inside; MN; MR; TN; TR; mn-fresh; tn-over; tn-new; play-on; ending-on)
-open import adequacy.Pushed.Owed using (Owed; OwedC; owed-plug; owed-plug⁻; both; anything; Early)
-open import adequacy.Pushed.Search using (module P; Past; Since; Sinceᵀ; below-up; next-owed; found-in; agree; lo-owed; own-owed; downs-dirs)
+open import adequacy.Pushed.Nest using (unlocal; bnd; Beneath; Held; held; Nest; clock; inside; MN; MR; TN; TR; mn-fresh; tn-over;
+  tn-new; play-on; ending-on)
+open import adequacy.Pushed.Owed using (Owed; OwedC; owed-plug; owed-plug⁻; both; Early)
+open import adequacy.Pushed.Search using (module P; Past; Sinceᵀ; below-up; next-owed; found-in; agree; lo-owed; own-owed; downs-dirs)
 open import adequacy.Pushed.Stack using (module Stack)
 open import adequacy.Pushed.Under using (Under; Fresh; under-refl; fresh-<)
 
@@ -213,6 +214,7 @@ module _ {R : Set} (o : PureObs [] R) where
       pops (λ ck r n → cong (λ x → settled b x (Loop.step k) (sim k ck r n)) fin)
            (loop N (both (λ (x , y) _ → lw x , y) (λ x _ → x) (plug c s) h h))
       where
+        k : Conf R
         k = ⟨ c , s , absorbed , p ⟩
         fin : not (below b (next k)) ≡ true
         fin = cong not (trans (cong (below b) (next-is c s {absorbed} {p})) e)
@@ -386,6 +388,7 @@ module _ {R : Set} (o : PureObs [] R) where
     with started (found-mark c s fd) | found-plug c s fd | proj₁ (found-least {t = plug c s} fd)
   ... | tape-of b₀ l | pl | mi = after-push (deliver pk) refl (lands N c′ b₀ l (closed c′) p (proj₂ holed) (own-leaf {Γ′} b₀ l mi) tk)
     where
+      k : Conf R
       k = ⟨ c , s , absorbed , p ⟩
       t = plug c s
       b = next k

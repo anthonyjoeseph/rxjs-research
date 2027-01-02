@@ -16,20 +16,19 @@
 module operation.driver.Pure where
 
 
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not)
+open import Data.Bool using (Bool; true; false; if_then_else_; not)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _<ᵇ_; _≡ᵇ_)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Level using () renaming (suc to lsuc; zero to lzero)
-open import Relation.Nullary using (does)
 
 open import Tree using (Obs)
 import operation.Observable as O
 open import denotation.Events using (Timeline; fixed; seat; tape; ML; Burst; Burst∞; ML∞; From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
   renaming (ending to endingᵀ)
-open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_; instant; _≟ⁱ_)
+open import denotation.Position using (Time; Pos; ix; last; root; tick; Root; nested; fired; _▸_; tickᴿ; _⊕_)
 open import operation.Key using (Key; after; never; _<ᴷ_) renaming (at to atᴷ)
 
 ------------------------------------------------------------------------

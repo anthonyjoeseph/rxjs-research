@@ -16,12 +16,13 @@ open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Unit using (tt)
 open import Function using (Equivalence)
 open import Data.Bool.Properties using (T-≡)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; cong; subst)
 
 open import denotation.Position using (Pos; Label; _∙_; _⊕_; ix; sub; last; shut; shutAt; round; path; instant; _<ᵖ_)
 open import denotation.Events using (<ᵖ-below; <ᵖ-trans)
 open import denotation.Laws.Worlds using (⊕-assoc; ⊕-identityʳ; shut-after)
-open import operation.Key using (Key; at; after; never; _<ᴷ_; NoShut; at-after; after-in; after-lt; root-shut; at-after-≮; <ᴷ-asym; <ᴷ-irrefl; ≮ᴷ-trans; clash)
+open import operation.Key using (Key; at; after; never; _<ᴷ_; NoShut; at-after; after-in; after-lt; root-shut; at-after-≮;
+  <ᴷ-asym; <ᴷ-irrefl; ≮ᴷ-trans)
 
 ------------------------------------------------------------------------
 -- Under a position

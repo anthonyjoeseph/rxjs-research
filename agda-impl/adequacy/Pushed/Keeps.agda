@@ -8,10 +8,10 @@
 module adequacy.Pushed.Keeps where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_; _∨_)
-open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; null)
+open import Data.Bool using (true; false; not; if_then_else_; _∧_; _∨_)
+open import Data.List using ([]; _∷_; [_]; _++_; _ʳ++_; null)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (here)
 open import Data.List.Relation.Unary.All using (All)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁻ˡ to all-++ˡ; ++⁻ʳ to all-++ʳ)
 open import Data.Maybe using (just; nothing)
@@ -34,7 +34,8 @@ open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; 
 open import adequacy.Apart.Items using (items; csI; lhs; plug-items)
 open import adequacy.Floor.Keys using (own-cls; ob)
 open import adequacy.Pushed.Under using (Under; Fresh; fresh-at; fresh-pos; fresh-root; down)
-open import adequacy.Pushed.Owed using (Owed; OwedL; OwedC; OwedK; csO; owed-ʳ++; owed-unsubIf; owed-cut; owed-killAll; owed-ended; owed-feed; Early)
+open import adequacy.Pushed.Owed using (Owed; OwedL; OwedC; OwedK; owed-ʳ++; owed-unsubIf; owed-cut; owed-killAll; owed-ended;
+  owed-feed; Early)
 
 -- A run is at or under a position while it runs.
 At : ∀ {A} → Pos → Mode A → Pos → Set

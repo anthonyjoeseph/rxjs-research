@@ -5,17 +5,15 @@
 -- `T` of a tape.  Unsubscribing only forgets marks; a feed adds entries.
 module adequacy.Pushed.Owed where
 
-open import Data.Bool using (Bool; true; false)
-open import Data.Empty using (⊥-elim)
+open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_]; _ʳ++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Relation.Binary.Sublist.Propositional using (_⊆_)
-open import Data.List.Relation.Unary.Any using (here; there)
+open import Data.List.Relation.Unary.Any using (there)
 open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁻ˡ to all-++ˡ; ++⁻ʳ to all-++ʳ)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 

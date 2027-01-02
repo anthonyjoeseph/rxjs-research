@@ -8,20 +8,20 @@
 -- has its next step past the whole of the delivery.
 module adequacy.Pushed.Nest where
 
-open import Data.Bool using (true; false)
+open import Data.Bool using (true)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_])
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
 open import Data.Nat using (suc; _+_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties using (<-irrefl; m<m+n; <-≤-trans)
-open import Data.Product using (_×_; _,_; proj₁)
+open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst)
 
 open import denotation.Events using (Timeline; fixed; From; done; quiet; at; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Pos; ix; last; tick; nested; fired; _▸_; _⊕_; _∙_; frame; cascade; instant)
-open import denotation.Simultaneity using (earlier-tick)
+open import denotation.Position using (Pos; ix; last; tick; nested; fired; _▸_; _⊕_; _∙_; cascade; instant)
+open import denotation.Simultaneity using (earlier-tick; effect-tick)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (at to atᴷ)
 open import operation.driver.Pure using (Tape; play; ending; over; due; rest; opening)
 open import adequacy.Pushed.Search using (Past; Sinceᵀ)
@@ -48,17 +48,13 @@ unlocal p (ending y)        refl       h = clash (at-after p [ last ]) (h refl)
 unlocal p over              ()         h
 
 private
-  tick-⊕ : ∀ e ys → tick (e ⊕ ys) ≡ tick e
-  tick-⊕ (frame ∙ _)         ys = refl
-  tick-⊕ (cascade _ _ _ ∙ _) ys = refl
-
   -- A later frame's step.
   later : ∀ p {t} e → 0 < t → ∀ {A fr} → Clear p (play {A} (tick p) (fired (tick p + t) e) 0 t fr)
   later p {t} e₀ 0<t {e = e} (ys , _ , eq) refl =
     later-past e (cascade (tick p + t) e₀ (ix 0) ∙ []) (earlier-tick e e₀ (ix 0) [] lt) (apart e lt)
     where
       lt : tick e < tick p + t
-      lt = subst (_< tick p + t) (trans (cong tick eq) (tick-⊕ e ys)) (m<m+n (tick p) 0<t)
+      lt = subst (_< tick p + t) (trans (cong tick eq) (effect-tick e ys)) (m<m+n (tick p) 0<t)
       apart : ∀ e → tick e < tick p + t → instant e ≡ cascade (tick p + t) e₀ (ix 0) → ⊥
       apart (_ ∙ _) lt refl = <-irrefl refl lt
 

@@ -7,8 +7,8 @@
 -- keyed no later than anything owed (`seek-owed`).
 module adequacy.Pushed.Search where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool using (Bool; true; false)
+open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (++-assoc; ++-identityʳ)
@@ -24,7 +24,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs)
 open import denotation.Events using (Timeline)
-open import denotation.Position using (Pos; _<ᵖ_)
+open import denotation.Position using (Pos)
 open import operation.Key using (Key; at; never; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-irrefl; <ᴷ-asym; at-<ᴷ)
 import operation.Observable as O
 open import operation.driver.Pure using (Tape; due; peek; module Machine)
@@ -34,7 +34,7 @@ open Machine using (St; Ctx; CS; cs; attAt; attached; free; cpAt; cutAt; overAt;
                     top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody)
 open import adequacy.Least using (KeyIn; k-own; Lo; Below; keyOf; Keeps; first-l; first-r; race-l; race-r; source-l; source-r; retag-b;
                                   mapKp; scanKp; cutKp; takeKp; outerKp; laneKp)
-open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; Owned; o-none; o-just; seek-owned; found-least)
+open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; o-just; seek-owned)
 open import adequacy.Floor.Keys using (plug-in; own-cls; ob; os; oo)
 open import adequacy.Stamped using (StOK; LOK; QOK)
 open import adequacy.Pushed.Owed using (Owed; OwedL; attO; oweO; csO; ibO; both; anything)
