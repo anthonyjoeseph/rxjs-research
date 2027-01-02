@@ -14,7 +14,7 @@ open import Data.Unit using (⊤; tt)
 open import Data.Unit.Polymorphic using () renaming (tt to tt₁)
 open import Data.List using (List; []; _∷_; [_]; _++_; map)
 open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ʳ; ∈-++⁺ˡ; ∈-map⁺)
-open import Data.List.Relation.Unary.AllPairs using () renaming (_∷_ to _∷ᴾ_)
+open import Data.List.Relation.Unary.AllPairs using (AllPairs) renaming (_∷_ to _∷ᴾ_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (lookup) renaming (_∷_ to _∷ᴬ_; [] to []ᴬ)
@@ -41,7 +41,7 @@ open import adequacy.Cursor using (SlotsMv; slots-mv; Cur; bef; aft; Behind; Fin
   vis; h-live; h-end; h-kill; LaneSt; l-live; l-dead; Begun; none; more; Folded; fd-none;
   fd-last; Joined; joined; Flags; Src; src-pend; src-on; src-shut; Parts; re-parts; OweAt;
   o-cp; o-cut; o-over; Sync; s-cold; s-coldx; s-of; s-done; s-map; s-scan; s-cut; s-take; s-took;
-  s-flat; s-conn; s-join; s-joinx; Waiting; Lane; JRl; JRo; JInv; Asc; polF; JoinF; LanesIn;
+  s-flat; s-conn; s-join; s-joinx; Waiting; Lane; JRl; JRo; JInv; Seated; polF; JoinF; LanesIn;
   NoFail; TailP; tailp-dn; SubdAt; subd; Torn; Husk; HuskL; h-blank; h-map; h-scan;
   h-cut; h-ln; h-take; h-flat; h-conn; hl-none; hl-more; SrcH; sh-dead; sh-isle; sh-islec;
   sh-pend; Quiet; QuietL; Sealed; SealedL; ⊑-trans; ∪-⊑; ⊑-refl; burst-dn)
@@ -57,7 +57,7 @@ VHot []ᴬ             _ = ⊥
 VHot (hot t ∷ᴬ ρ)    p = (Σ (Ev _) λ e → t p e × Visible e) ⊎ VHot ρ p
 VHot (coldAt _ ∷ᴬ ρ) p = VHot ρ p
 
-joined-li : ∀ {Γ} {sc : Scope Γ} {Rl C A B} {P : Pol A B} {O d n qu ls} → Joined sc Rl C P O d n qu ls → LanesIn (Hots (full sc)) Rl P O
+joined-li : ∀ {Γ} {sc : Scope Γ} {Rl C A B} {P : Pol A B} {O d n qu ls ss} → Joined sc Rl C P O d n qu ls ss → LanesIn (Hots (full sc)) Rl P O
 joined-li (joined _ _ _ _ _ _ _ li _) = li
 
 vhot-hots : ∀ {Γ} (ρ : DenEnv Γ) {p} → VHot ρ p → Hots ρ p
@@ -164,6 +164,7 @@ module Past (p : Pos) where
     { shut   = λ c → proj₁ (Flags.shut fl c) , nm (proj₂ (Flags.shut fl c))
     ; unshut = λ t y n → Flags.unshut fl t y λ o → n (in-off of y _ o)
     ; torn   = λ nt → spent-up {E = β} (Flags.torn fl nt)
+    ; spent  = λ nt → let (c , y , n) = Flags.spent fl nt in c , y , nm n
     ; owed   = λ e → proj₁ (Flags.owed fl e) , nm (proj₂ (Flags.owed fl e))
     ; ended  = λ t y n → Flags.ended fl t y λ o → n (owes-up (ne y) o)
     ; owing  = Flags.owing fl }
@@ -191,8 +192,8 @@ module Past (p : Pos) where
   mutual
     up : ∀ {Γ} {sc : Scope Γ} {Rg A} {s : St Γ A} {E} → Sync sc Rg (bef p) s E → Sound Rg E → ¬ Rg p → ¬ VHot (full sc) p
        → Sync sc Rg (aft p) s E
-    up (s-cold tk d tl tw)     sd nr nh = s-cold tk (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
-      λ t → let (o , r , g) = tw t in owes-up (λ { refl → nr g }) o , r , g
+    up (s-cold tk d tl tw ne)  sd nr nh = s-cold tk (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
+      (λ t → let (o , r , g) = tw t in owes-up (λ { refl → nr g }) o , r , g) (λ y → in-rg sd nr y tt (ne y))
     up (s-of d tl)             sd nr nh = s-of (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
     up {E = E} (s-done sp fn)  sd nr nh = s-done (spent-up {E = E} sp) (fin-up fn)
     up (s-map sy m sm)         sd nr nh = s-map (up sy sm nr nh) m sm
@@ -250,10 +251,10 @@ module Past (p : Pos) where
     kill-up : ∀ {A B} op {F : A → Den B} {O : EmissionSet A} → Off O → ∀ {q q′} → Kill (polF op F O) q q′ → Owes (bef p) q′ → Owes (aft p) q′
     kill-up op oo k = in-off oo (proj₁ (proj₂ (kill-out op k))) tt
 
-    joined-up : ∀ {Γ} {sc : Scope Γ} {Rl : Pos → Rgn} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls}
+    joined-up : ∀ {Γ} {sc : Scope Γ} {Rl : Pos → Rgn} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls ss}
               → Off O → (∀ {q q′} → Kill P q q′ → Owes (bef p) q′ → Owes (aft p) q′) → (∀ {q} → ¬ Rl q p) → ¬ VHot (full sc) p
               → (∀ {q a k e} → O q (out a) → Lane P q a k e → Rl q k) → SlotsMv P O
-              → Joined sc Rl (bef p) P O d n qu ls → Joined sc Rl (aft p) P O d n qu ls
+              → Joined sc Rl (bef p) P O d n qu ls ss → Joined sc Rl (aft p) P O d n qu ls ss
     joined-up {P = P} {O = O} oo ku nl nh rl mv (joined bg wt wh od ah ao en li sl) =
       joined (begun-up ku (λ _ → nl) nh bg) (wait-up (λ iv lc → λ { refl → nl (rl (begun-out bg iv) lc) }) ah′ wt) (whole-up oo wh) (od-up oo od) ah′ ao en li
              (mv (λ {y} t → ≺→≼ {p} {y} t) (λ x o → in-off oo x tt o) sl)
@@ -418,7 +419,8 @@ module _ {R : Set} (Rt : EmissionSet R) where
   rise-body-cp {k = k} {p = p} lv = rise-body {k = k} {x = just p} lv λ sd row of fl →
     record { shut = λ c → proj₁ (Flags.shut fl c) , Past.nm p (proj₂ (Flags.shut fl c))
            ; unshut = λ t y n → Flags.unshut fl t y λ o → n (Past.in-off p of y _ o)
-           ; torn = λ nt → ⊥-elim (notT _ nt (subst T (sym lv) tt)) ; owed = λ { refl → row , ≺-irrefl {p} }
+           ; torn = λ nt → ⊥-elim (notT _ nt (subst T (sym lv) tt)) ; spent = λ nt → ⊥-elim (notT _ nt (subst T (sym lv) tt))
+           ; owed = λ { refl → row , ≺-irrefl {p} }
            ; ended = λ _ {c} y n → cong just (sym (≼-antisym {c} {p} n (Sound.ends sd y row tt)))
            ; owing = λ { refl rp → inj₁ rp } }
 
@@ -490,13 +492,19 @@ join-nr op F {O} li ne nl r v with join-row op F O r v
 
 -- Begun lanes in order: those before a lane began before it, those
 -- after, after.
-asc-pre : ∀ {A} (xs : List (Pos × A)) {y ys x} → Asc (xs ++ y ∷ ys) → x ∈ xs → proj₁ x ≺ proj₁ y
-asc-pre (_ ∷ xs) (h ∷ᴾ _) (here refl) = lookup h (∈-++⁺ʳ xs (here refl))
-asc-pre (_ ∷ xs) (_ ∷ᴾ t) (there i)   = asc-pre xs t i
+asc-pre : ∀ {A B} {P : Pol A B} (xs : List (Pos × A)) {y ys x ss} → Seated P (xs ++ y ∷ ys) ss → x ∈ xs → proj₁ x ≺ proj₁ y
+asc-pre xs s = go xs (Seated.asc s)
+  where
+    go : ∀ ws {y ys x} → AllPairs (λ u v → proj₁ u ≺ proj₁ v) (ws ++ y ∷ ys) → x ∈ ws → proj₁ x ≺ proj₁ y
+    go (_ ∷ ws) (h ∷ᴾ _) (here refl) = lookup h (∈-++⁺ʳ ws (here refl))
+    go (_ ∷ ws) (_ ∷ᴾ t) (there i)   = go ws t i
 
-asc-post : ∀ {A} (xs : List (Pos × A)) {y ys x} → Asc (xs ++ y ∷ ys) → x ∈ ys → proj₁ y ≺ proj₁ x
-asc-post []       (h ∷ᴾ _) i = lookup h i
-asc-post (_ ∷ xs) (_ ∷ᴾ t) i = asc-post xs t i
+asc-post : ∀ {A B} {P : Pol A B} (xs : List (Pos × A)) {y ys x ss} → Seated P (xs ++ y ∷ ys) ss → x ∈ ys → proj₁ y ≺ proj₁ x
+asc-post xs s = go xs (Seated.asc s)
+  where
+    go : ∀ ws {y ys x} → AllPairs (λ u v → proj₁ u ≺ proj₁ v) (ws ++ y ∷ ys) → x ∈ ys → proj₁ y ≺ proj₁ x
+    go []       (h ∷ᴾ _) i = lookup h i
+    go (_ ∷ ws) (_ ∷ᴾ t) i = go ws t i
 
 conn-vis : ∀ {A B} {r : Pos} {σ : EmissionSet A} {β : EmissionSet B} {y e} → Truncate (Connecting.ConnT r σ β) y e → Visible e → β y e
 conn-vis (Connecting.body x , _) _ = x

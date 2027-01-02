@@ -22,6 +22,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.List.Relation.Unary.AllPairs using ([])
+open import Data.List.Relation.Binary.Pointwise using ([])
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (<-cmp)
@@ -53,7 +54,7 @@ import denotation.Laws.Connect as LC
 open import operation.driver.Pure using (module Machine)
 open Machine using (Scope; binds; CS; cs)
 open import adequacy.Rows using (full; pendRows)
-open import adequacy.Cursor using (slots-0; Rgn; Sound; Excl; Within; Parts; JRo; JRl; LaneRg; Start; polF; Adm; Owes; Joined; joined; JInv;
+open import adequacy.Cursor using (slots-0; seated; Rgn; Sound; Excl; Within; Parts; JRo; JRl; LaneRg; Start; polF; Adm; Owes; Joined; joined; JInv;
   none; LanesIn; Ends; Lane; JoinF; Ze; e₀; e+)
 open import adequacy.Bound using (good-full; owes-≼)
 
@@ -405,10 +406,10 @@ flat-jinv {sc = sc} {f} {s} {q} ok ad = record { at = q ; ok = ok ; io = Io ; fi
 flat-joined : ∀ {C Γ A B} {sc : Scope Γ} {Rg} {op} {f : A → Obs Timeline Γ B} {s q}
             → Owes C q → Ok (Hots (full sc)) q → Adm sc → Within Rg sc q (pendRows (full sc) (flatMap op f s) q)
             → Joined sc (JRl sc Rg op f (pendRows (full sc) s q)) C (polF op (λ a → ⟦ f a ⟧ (full sc)) (pendRows (full sc) s q))
-                     (pendRows (full sc) s q) false 0 [] []
+                     (pendRows (full sc) s q) false 0 [] [] []
 flat-joined {C} {sc = sc} {op = op} {f} {s} {q} ow ok ad wi =
   joined {vs = []} {ws = []} none (refl , [] , (λ ()) , (λ _ → refl) , tt) (λ x no _ → ⊥-elim (no (owed {C} ow x))) ((λ ()) , λ x no → no (owed {C} ow x))
-         (λ ()) [] (ends op) (lanes-in op (λ w ex → proj₂ wi w (as op ex))) (slots-0 op _ _ (owed {C} ow))
+         (λ ()) (seated [] []) (ends op) (lanes-in op (λ w ex → proj₂ wi w (as op ex))) (slots-0 op _ _ (owed {C} ow))
   where
     open Lanes sc f (flat-jinv {sc = sc} {f = f} {s = s} {q = q} ok ad)
 

@@ -7,10 +7,10 @@
 module adequacy.Running where
 
 open import Data.Bool using (T)
-open import Data.List using (List; []; [_])
+open import Data.List using ([])
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using () renaming ([] to []ᴬ)
-open import Data.Product using (Σ; _×_; _,_)
+open import Data.Product using (Σ; _×_)
 open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 open import Relation.Nullary using (¬_)

@@ -31,7 +31,7 @@ open import denotation.Laws.Worlds using (first-child; notT; Ok; Hots; ok-step)
 open import operation.Key using (at; after; at-after)
 open import operation.driver.Pure using (PureObs; module Machine; Tape; play; ending; over; opening)
 open import adequacy.KeyOrder using (module Driver)
-open Machine using (St; Ctx; Conf; Scope; binds; scopeOf; ⟨_,_,_,_⟩; subscribing; absorbed; rising; load; moved; plug; search; found; Mark; ofM; attM;
+open Machine using (outer; St; Ctx; Conf; Scope; binds; scopeOf; ⟨_,_,_,_⟩; subscribing; absorbed; rising; load; moved; plug; search; found; Mark; ofM; attM;
                     rise; run; alive; nx; cp; attAt; attached; Torn; Stepped; quiet; admit; closed; killAll; unsubIf; unsub; free; cpAt; cutAt; overAt;
                     cut; cpM; cutM; CS; cs; closedUp; unbound; seek; kids; lanes; own; ownBest; first; retag; raceT; sourceT; Cand; Out; bodyM; srcAttM; owedM; joinM; leafM; leaf; starting; turn;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
@@ -245,8 +245,8 @@ delivers-owed (s-of d _)                 d-of   = proj₂ (proj₂ (from d (at-o
 delivers-owed (s-of d _)                 d-ofx  = proj₂ (proj₂ (from d (at-end , tt , tt)))
 delivers-owed (s-join _ d _ _ _)         d-join = proj₂ (proj₂ (from d (inj₁ this)))
 delivers-owed (s-took _ _ _ (o-cp ow) _ _ _ _ _ _) d-stop = ow
-delivers-owed (s-cold _ d _ _)           d-play   = proj₂ (proj₂ (from d (emit-hit , tt , tt)))
-delivers-owed (s-cold _ d _ _)           d-ending = proj₂ (proj₂ (from d (at-end , tt , tt)))
+delivers-owed (s-cold _ d _ _ _)           d-play   = proj₂ (proj₂ (from d (emit-hit , tt , tt)))
+delivers-owed (s-cold _ d _ _ _)           d-ending = proj₂ (proj₂ (from d (at-end , tt , tt)))
 
 -- No list entry, switch or pending program delivers.
 ln-none : ∀ {Γ A} {b} {l : St Γ A} {m p} → Delivers (lnS b l) m p → ⊥
@@ -434,7 +434,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
 
   -- A joiner's entry, its outer's entered where it subscribed.
   flat-entry : ∀ {Γ A B} (sc : Scope Γ) op (f : A → Obs Timeline Γ B) (s : Obs Timeline Γ A) q {E}
-             → pendRows (full sc) (flatMap op f s) q ≈ E → JoinE sc op f (s , q) (pendRows (full sc) s q) E
+             → pendRows (full sc) (flatMap op f s) q ≈ E → JoinE sc op f (outer s q []) (pendRows (full sc) s q) E
   flat-entry sc (mergeᶠ nothing)  f s q eq = refl , eq
   flat-entry sc (mergeᶠ (just m)) f s q eq = refl , eq
   flat-entry sc switchᶠ           f s q eq = refl , eq
@@ -468,7 +468,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
         ow₁ = ≺→≼ {q ⊕ [ ix 0 ]} {q ⊕ [ ix 1 ]} (ticks q 0)
         -- fresh: its source's rows and its body's all still owed
         fl : Flags (bef (q ⊕ [ ix 0 ])) (conn₀ s q (scopeOf c)) (pendRows (full (binds s q (scopeOf c))) b (q ⊕ [ ix 0 ]))
-        fl = record { shut = λ () ; torn = λ () ; owed = λ () ; owing = λ ()
+        fl = record { shut = λ () ; torn = λ () ; spent = λ () ; owed = λ () ; owing = λ ()
                     ; unshut = λ _ {c′} y n → ⊥-elim (n (owes-≼ (bef (q ⊕ [ ix 0 ])) {q ⊕ [ ix 1 ]} {c′} ow₁ (≺→≼ {q ⊕ [ ix 1 ]} {c′} (pend-past (scopeOf c) s ad (ok-step q ok) y))))
                     ; ended = λ _ {c′} y n → ⊥-elim (n (≺→≼ {q ⊕ [ ix 0 ]} {c′} (pend-past (binds s q (scopeOf c)) b (ok , ad) (conn-ok {s = s} ok ad) y))) }
     in Cr′ , bef (q ⊕ [ ix 0 ]) ,
@@ -480,7 +480,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
 
   sub-flat : ∀ {Cr C Γ A B} {c : Ctx R Γ B} {op} {f : A → Obs Timeline Γ B} {s q p}
            → Inv Rt Cr C ⟨ c , pend (flatMap op f s) q , subscribing , p ⟩
-           → Inv Rt Cr C ⟨ inCut true (attAt q) (inOuter op f (s , q) false 0 [] [] c) , pend s q , subscribing , q ⟩
+           → Inv Rt Cr C ⟨ inCut true (attAt q) (inOuter op f (outer s q []) false 0 [] [] c) , pend s q , subscribing , q ⟩
   sub-flat {C = C} {c = c} {op = op} {f = f} {s = s} {q = q} i with pend-view i
   ... | Rg , _ , fr , ow , ok , ad , eq , wi =
     pending (f-cut (f-outer fr (flat-jinv {f = f} {s = s} ok ad) (flat-joined {op = op} {f = f} {s = s} ow ok ad wi)

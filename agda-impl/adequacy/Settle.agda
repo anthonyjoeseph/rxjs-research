@@ -28,12 +28,12 @@ open import denotation.EmissionSet using (EmissionSet; Den; Work; Ended; _≺_; 
 open import denotation.Laws.Modulus using (≺-irrefl; ≼-refl; ≺→≼; ≼-trans; ≼-antisym)
 open import denotation.Laws.Worlds using (InvAt; PinBy; ⊑-inside; W; step; inW; plain-ix; nest-in; Hots) renaming (⊑-refl to ⊑ʷ-refl)
 open import operation.driver.Pure using (module Machine)
-open Machine using (Ctx; Scope; ⟨_,_,_,_⟩; scopeOf; rise; moved; rising; absorbed; flatS; cp; nx; inOuter; inLanes; settle)
+open Machine using (Outer; Ctx; Scope; ⟨_,_,_,_⟩; scopeOf; rise; moved; rising; absorbed; flatS; cp; nx; inOuter; inLanes; settle)
 open import adequacy.Rows using (full; ≃-refl; silent; _≃_)
 open _≃_ using (to; from)
 open import adequacy.Cursor using (Pol; Kill; kill-out; takes; bef; aft; Owes; Sound; JInv; joined; Begun; more; JRl; Sync;
   s-flat; polF; JoinF; Lane; Runs; Start; JRo; voc; h-live; l-live; Whole; Ahead; Waiting;
-  Slots; Ends; Asc; alike; slots-mv)
+  Slots; Ends; Seated; alike; slots-mv)
 open import adequacy.Cursor.Frame using (f-outer; d-outer; f-lanes; d-lanes)
 open import adequacy.Cursor.Rise using (SimC; settled; flying; adrift)
 open import adequacy.Cursor.Tear using (c-abs)
@@ -169,7 +169,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
 
       -- the joiner's bookkeeping past `p`, its outer over
       book : ∀ {n qu ls vs ws} → Begun sc (JRl sc Rg op f E) (bef p) P E vs ls n → Waiting (bef p) P E vs ws qu → Whole (bef p) P E vs ws
-           → Ahead (bef p) P vs ws → Asc vs → Slots P (bef p) vs ws n
+           → Ahead (bef p) P vs ws → Seated P vs (Outer.seats ω) → Slots P (bef p) vs ws n
            → Sync sc Rg (aft p) (flatS op f ω true n qu o ls) E′
       book bg wt wh ah ao sl =
         s-flat ji sy (joined (begun-up (λ k o → nv (proj₁ (proj₂ (kill-out op k))) o) (λ _ → nl) nh bg)
@@ -179,7 +179,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
                jm so (behind-up bh)
 
       absorb : ∀ {n qu ls vs ws} → ¬ JDone op F E p → Begun sc (JRl sc Rg op f E) (bef p) P E vs ls n → Waiting (bef p) P E vs ws qu
-             → Whole (bef p) P E vs ws → Ahead (bef p) P vs ws → Asc vs → Slots P (bef p) vs ws n
+             → Whole (bef p) P E vs ws → Ahead (bef p) P vs ws → Seated P vs (Outer.seats ω) → Slots P (bef p) vs ws n
              → After Rt Cr ⟨ c , flatS op f ω true n qu o ls , absorbed , p ⟩
       absorb nd bg wt wh ah ao sl = proj₁ lifted , aft p , settled c-abs (proj₁ (proj₂ lifted)) (book bg wt wh ah ao sl) , proj₂ (proj₂ lifted)
         where
@@ -190,7 +190,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
           lifted = fr-up Rt fr tt (proj₁ here-o) (nr-≈ (proj₂ jm) (nr-tr nr)) nh
 
       go : ∀ {n qu ls vs ws} → Begun sc (JRl sc Rg op f E) (bef p) P E vs ls n → Waiting (bef p) P E vs ws qu
-         → Whole (bef p) P E vs ws → Ahead (bef p) P vs ws → Asc vs → Slots P (bef p) vs ws n
+         → Whole (bef p) P E vs ws → Ahead (bef p) P vs ws → Seated P vs (Outer.seats ω) → Slots P (bef p) vs ws n
          → After Rt Cr ⟨ c , flatS op f ω true n qu o ls , settle true n (null qu) , p ⟩
       go {suc k} bg wt wh ah ao sl = absorb (live-undone op bg (λ ()) (λ i lc → le bg i lc refl)) bg wt wh ah ao sl
       go {zero} {_ ∷ _} {ws = []}    _ (() , _) _ _ _ _

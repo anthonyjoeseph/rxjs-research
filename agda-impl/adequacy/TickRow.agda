@@ -44,12 +44,12 @@ open import adequacy.Apart.Floor using (floor)
 open import adequacy.Rows using (full; tapeE)
 open import adequacy.Path using (Path; _⇜_; _▹τ_)
 open import adequacy.Simulated using (inv-at)
-open import adequacy.Cursor using (Cur; bef; Behind; _≈_; voc; Rgn; Sound; Lane; Runs; Kill; polF; JoinF; LanesIn; JRl; JRo; JInv;
-                                   h-live; h-end; h-kill; Parts; s-cold; s-took; o-cp)
+open import adequacy.Cursor using (bef; Behind; _≈_; voc; Rgn; Sound; Lane; Runs; Kill; polF; JoinF; LanesIn; JRl; JRo; JInv;
+  h-live; h-end; h-kill; Parts; s-cold; s-took; o-cp)
 open import adequacy.Cursor.Frame using (Fr; owes; dead; lane; lanecut; pnd; f-top; f-map; f-scan; f-cut; f-take; f-took; f-outer;
                                          f-lanes; f-lane; f-lnct; f-src; f-srcc; f-srcp; f-body; d-map; d-scan; d-cut; d-ln; d-take;
                                          d-outer; d-lanes; d-src; d-body; f-isle; f-islec; f-islep)
-open import adequacy.Cursor.Rise using (Inv; settled; flying; adrift)
+open import adequacy.Cursor.Rise using (settled; flying; adrift)
 open import adequacy.Cursor.Tear using (husk-of)
 open import adequacy.PinTail using (took-tail)
 open import adequacy.FrShift using (fr-shift)
@@ -306,7 +306,7 @@ module _ {R : Set} (o : PureObs [] R) where
             → closed c′ ≡ false → InE (tapeE l) y skip → ¬ ¬ Below Rt y
   tick-skip {c = c} {s} pth fd cl tr with inv-at o pth
   ... | _ , _ , iv with Over.focus Rt pth fd iv
-  ...   | _ , settled {N = owes} _ fr h@(s-cold _ _ _ tw) with tw tr
+  ...   | _ , settled {N = owes} _ fr h@(s-cold _ _ _ tw _) with tw tr
   ...     | ow , r , g with fr-shift Rt fr h ow (proj₂ (found-lo c s fd))
   ...       | _ , fr″ , _ , _ = lift₀ fr″ (proj₂ (found-lo c s fd)) tt r (ft-skip g)
   tick-skip pth fd cl tr | _ , _ , iv | _ , settled {N = dead _ _} _ fr _ = ⊥-elim (adrift-no cl fr)

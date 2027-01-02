@@ -24,7 +24,7 @@ open import denotation.Events using (Timeline; fixed; seat; tape; done; quiet; a
 import denotation.Events as Events
 open import denotation.Simultaneity using (effect-tick)
 open import operation.driver.Pure using (PureObs; module Machine; play; ending; over)
-open Machine using (Ctx; inBody; St; pend; coldS; ofS; mapS; scanS; cutS; takeS; flatS; connS; joinS; cs; attAt; free;
+open Machine using (Ctx; outer; inBody; St; pend; coldS; ofS; mapS; scanS; cutS; takeS; flatS; connS; joinS; cs; attAt; free;
                     closedUp; scopeOf; subscribing; absorbed; begin)
 open import adequacy.Apart.Cone using (Cone; tag; ends; cone-trans; cone-up) renaming (pre to under)
 open import adequacy.Apart.Region using (cn; tl; pt; bk; cl; Sub; sub-refl; sub-down; sub-pt; sub-bk; sub-in; f-tl; self)
@@ -71,7 +71,7 @@ module _ {R : Set} where
     grow c {t = pend (takeWhile i q s) p} {t′ = takeS i q free (cutS true (attAt p) (pend s p))} p [ cl p ] [ pt p ] [] [] ↭-refl ↭-refl
       (sub-refl (cl p) ∷ sub-pt (self p) ∷ []) ((cl-pt ∷ []) ∷ [] ∷ []) h
   begin-ap c (flatMap op f s) p h =
-    grow c {t = pend (flatMap op f s) p} {t′ = flatS op f (s , p) false 0 [] (cutS true (attAt p) (pend s p)) []} p [ cl p ] [ pt p ] [] [] ↭-refl ↭-refl
+    grow c {t = pend (flatMap op f s) p} {t′ = flatS op f (outer s p []) false 0 [] (cutS true (attAt p) (pend s p)) []} p [ cl p ] [ pt p ] [] [] ↭-refl ↭-refl
       (sub-refl (cl p) ∷ sub-pt (self p) ∷ []) ((cl-pt ∷ []) ∷ [] ∷ []) h
   begin-ap c (connect s b) p h =
     grow c {t = pend (connect s b) p} {t′ = connS (cs false true false (just p) nothing nothing p root s (scopeOf c)) (pend s (p ⊕ [ ix 1 ])) (pend b (p ⊕ [ ix 0 ]))}

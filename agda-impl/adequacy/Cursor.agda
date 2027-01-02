@@ -38,6 +38,7 @@ open import Data.Empty using (⊥)
 open import Data.List using (List; []; _∷_; [_]; _++_; map)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs)
+open import Data.List.Relation.Binary.Pointwise using (Pointwise)
 open import Data.List.Relation.Unary.All using (All; lookup)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; suc; _+_; _≤_; z≤n)
@@ -58,7 +59,7 @@ open import denotation.EmissionSet using (EmissionSet; Ev; out; end; pin; _≺_;
   module Bounded; module Switch; module Exhaust; module Values)
 open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 
-open Machine using (St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
+open Machine using (Outer; St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
                     Att; attached; attAt; subscribing; absorbed; rising; mapEv; nx; cp;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; unsub; cut; killAll; unsubIf; off; offL; offIf)
@@ -364,8 +365,8 @@ ConnE : ∀ {X B} → Pos → EmissionSet X → EmissionSet B → EmissionSet B 
 ConnE r σ β E = Truncate (Connecting.ConnT r σ β) ≈ E × (∀ {y e} → β y e → Reach β y e)
 
 -- A joiner's entry: its rows truncated, its outer's rows the ghost's.
-JoinE : ∀ {Γ A B} → Scope Γ → FlatOp → (A → Obs Timeline Γ B) → Obs Timeline Γ A × Pos → EmissionSet A → EmissionSet B → Set₁
-JoinE sc op f ω O E = pendRows (full sc) (proj₁ ω) (proj₂ ω) ≡ O × Truncate (JoinF op (λ a → ⟦ f a ⟧ (full sc)) O) ≈ E
+JoinE : ∀ {Γ A B} → Scope Γ → FlatOp → (A → Obs Timeline Γ B) → Outer Γ A → EmissionSet A → EmissionSet B → Set₁
+JoinE sc op f ω O E = pendRows (full sc) (Outer.prog ω) (Outer.since ω) ≡ O × Truncate (JoinF op (λ a → ⟦ f a ⟧ (full sc)) O) ≈ E
 
 -- A source's rows a connect reads before `p`, few.
 FewBefore : ∀ {X} → EmissionSet X → Pos → Set
@@ -477,9 +478,12 @@ Ends P O = ∀ {q a c k e} → O q (out a) → Lane P q a c end → Lane P q a k
 LanesIn : ∀ {A B} → (Pos → Set) → (Pos → Rgn) → Pol A B → EmissionSet A → Set
 LanesIn H Rl P O = ∀ {q a s y} → O q (out a) → Start P q a s → W⁼ H s y → Excl H (Lane P q a) y → Rl q y
 
--- In the outer's position order.
-Asc : ∀ {A} → List (Pos × A) → Set
-Asc = AllPairs (λ u v → proj₁ u ≺ proj₁ v)
+-- In the outer's position order, each lane begun where its seat says.
+record Seated {A B} (P : Pol A B) (vs : List (Pos × A)) (ss : List (A × Pos)) : Set where
+  constructor seated
+  field
+    asc : AllPairs (λ u v → proj₁ u ≺ proj₁ v) vs
+    tie : Pointwise (λ v s → proj₂ v ≡ proj₁ s × Start P (proj₁ v) (proj₂ v) (proj₂ s)) vs ss
 
 -- A lane's region, read off its policy: the world it subscribes in, but
 -- for what its rows subscribe below them.  A bounded merge subscribes a
@@ -678,10 +682,10 @@ data Begun {Γ A B} (sc : Scope Γ) (Rl : Pos → Rgn) (C : Cur) (P : Pol A B) (
 -- A joiner's bookkeeping: its begun lanes and live count, its queue, and
 -- its outer's end.
 data Joined {Γ A B} (sc : Scope Γ) (Rl : Pos → Rgn) (C : Cur) (P : Pol A B) (O : EmissionSet A) (d : Bool) (n : ℕ) (qu : List A)
-            (ls : List (St Γ B)) : Set₁ where
+            (ls : List (St Γ B)) (ss : List (A × Pos)) : Set₁ where
   joined : ∀ {vs ws} → Begun sc Rl C P O vs ls n → Waiting C P O vs ws qu → Whole C P O vs ws → OuterDone C O d
-         → Ahead C P vs ws → Asc vs → Ends P O → LanesIn (Hots (full sc)) Rl P O → Slots P C vs ws n
-         → Joined sc Rl C P O d n qu ls
+         → Ahead C P vs ws → Seated P vs ss → Ends P O → LanesIn (Hots (full sc)) Rl P O → Slots P C vs ws n
+         → Joined sc Rl C P O d n qu ls ss
 
 -- A scan's fold: of the values passed, the seed if none.
 data Folded {A B} (C : Cur) (f : B → A → B) (z₀ : B) (Es : EmissionSet A) : B → Set where
@@ -716,6 +720,7 @@ record Flags {Γ X B} (C : Cur) (k : CS Γ X) (β : EmissionSet B) : Set where
     shut   : T (CS.closed k) → Frozen k (CS.endAt k) end × ¬ Owes C (CS.endAt k)
     unshut : T (CS.srcLive k) → ∀ {c} → Frozen k c end → ¬ Owes C c → T (CS.closed k)
     torn   : T (not (CS.srcLive k)) → Spent C β
+    spent  : T (not (CS.srcLive k)) → Σ Pos λ c → β c end × ¬ Owes C c
     owed   : ∀ {q} → CS.owedAt k ≡ just q → β q end × ¬ Owes C q
     ended  : T (CS.srcLive k) → ∀ {c} → β c end → ¬ Owes C c → CS.owedAt k ≡ just c
     -- its teardown not yet run: nothing reached past its body's end but
@@ -752,10 +757,11 @@ record Parts {Γ X B} (sc : Scope Γ) (Rg : Rgn) (k : CS Γ X) (β : EmissionSet
 
 data Sync where
   -- a started cold: what its tape has left is what its entry owes, and
-  -- every row its tape has left a row of its entry, owed, in its region
+  -- every row its tape has left a row of its entry, owed, in its region;
+  -- live, its end not passed
   s-cold : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l} {E : EmissionSet A}
          → Ticked l → Due C E ≃ Due origin (InE (tapeE l)) → Tail C E (InE (tapeE l))
-         → (∀ {y e} → InE (tapeE l) y e → Owes C y × E y e × Rg y) → Sync sc Rg C (coldS {u = ν} true l) E
+         → (∀ {y e} → InE (tapeE l) y e → Owes C y × E y e × Rg y) → (∀ {c} → E c end → Owes C c) → Sync sc Rg C (coldS {u = ν} true l) E
   -- a cold leaf completed: nothing left to owe
   s-coldx : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l : Tape A} {E} → Spent C E → Fin C E → Sync sc Rg C (coldS {u = ν} false l) E
   -- an of: what it has left is what its entry owes
@@ -779,7 +785,7 @@ data Sync where
          → TakeWhile.TakeT i keep Es ≈ E → Sound Rg Es → Sync sc Rg C (takeS i keep w s) E
   -- a joiner: its outer, and its bookkeeping over its policy
   s-flat : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A B} {op} {f : A → Obs Timeline Γ B} {ω} {d n qu o ls O E}
-         → JInv sc f O → Sync sc (JRo sc Rg op f O) C o O → Joined sc (JRl sc Rg op f O) C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls
+         → JInv sc f O → Sync sc (JRo sc Rg op f O) C o O → Joined sc (JRl sc Rg op f O) C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls (Outer.seats ω)
          → JoinE sc op f ω O E → Sound (JRo sc Rg op f O) O → Behind C (JoinF op (λ a → ⟦ f a ⟧ (full sc)) O)
          → Sync sc Rg C (flatS op f ω d n qu o ls) E
   -- a connect: its body, under its binder read whole, and its source,

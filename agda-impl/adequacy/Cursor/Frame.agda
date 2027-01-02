@@ -18,14 +18,14 @@ open import denotation.Events using (Timeline)
 open import denotation.EmissionSet using (EmissionSet; Ev; out; ⟦_⟧; MapT; module Scan; module TakeWhile; module Connecting)
 open import operation.driver.Pure using (module Machine; Tape; play; ending) renaming (over to tapeOver)
 
-open Machine using (St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
+open Machine using (Outer; St; Ctx; Conf; ⟨_,_,_,_⟩; Scope; unbound; binds; CS; Owe; closed; free; cpAt; cutAt; overAt; scopeOf;
                     Att; attached; attAt; subscribing; absorbed; rising; mapEv; nx; cp;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
                     top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; unsub; cut; killAll; unsubIf)
                     renaming (Ev to Evᴹ; Shown to Shownᴹ)
 open import adequacy.Rows using (toEv; full; pendRows; Frozen)
 open import denotation.Laws.Worlds using (Ok; Hots; Real; W; W⁼; Plain; InvAt; InvD) renaming (_⊑_ to _⊑ʷ_)
-open import adequacy.Cursor using (Slots; Adm; Ahead; Asc; AttFin; AttOwed; Begun; Behind; Burst; ConnE; Cur; Ends; Failure; Flags; Folded; Gone; Hole; Husk; HuskL; JInv; JRl; JRo; JoinE; JoinF; Joined; LanesIn; NoFail; OuterDone; OweAt; Owes; Parts; Pts; Rgn; Runs; Sound; Spent; Src; SrcH; Subd; Sync; TailP; Under; Waiting; Whole; Within; Up; UpA; Onward; Open; InScope; Dom; Thru; Bursts; InCall; Lane; NoKill; _∪ᵖ_; _≈_; _⊑_; aft; bef; bump; polF)
+open import adequacy.Cursor using (Slots; Adm; Ahead; Seated; AttFin; AttOwed; Begun; Behind; Burst; ConnE; Cur; Ends; Failure; Flags; Folded; Gone; Hole; Husk; HuskL; JInv; JRl; JRo; JoinE; JoinF; Joined; LanesIn; NoFail; OuterDone; OweAt; Owes; Parts; Pts; Rgn; Runs; Sound; Spent; Src; SrcH; Subd; Sync; TailP; Under; Waiting; Whole; Within; Up; UpA; Onward; Open; InScope; Dom; Thru; Bursts; InCall; Lane; NoKill; _∪ᵖ_; _≈_; _⊑_; aft; bef; bump; polF)
 open import adequacy.Cursor.Tear using (NoIsle)
 
 
@@ -109,7 +109,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
             → Fr Cr C Rg′ (inTake i keep o c) (dead D P) Es
     f-outer : ∀ {Γ A B} {op} {f : A → Obs Timeline Γ B} {ω} {d n qu ls} {c : Ctx R Γ B} {C Rg E E′}
             → Fr Cr C Rg c owes E′ → JInv (scopeOf c) f E
-            → Joined (scopeOf c) (JRl (scopeOf c) Rg op f E) C (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E d n qu ls
+            → Joined (scopeOf c) (JRl (scopeOf c) Rg op f E) C (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E d n qu ls (Outer.seats ω)
             → JoinE (scopeOf c) op f ω E E′ → Sound (JRo (scopeOf c) Rg op f E) E
             → Behind C (JoinF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E)
             → Fr Cr C (JRo (scopeOf c) Rg op f E) (inOuter op f ω d n qu ls c) owes E
@@ -128,7 +128,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
             → Whole C (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O (vs₁ ++ (q , a) ∷ vs₂) ws
             → OuterDone C O d
             → Ahead C (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) (vs₁ ++ (q , a) ∷ vs₂) ws
-            → Asc (vs₁ ++ (q , a) ∷ vs₂)
+            → Seated (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) (vs₁ ++ (q , a) ∷ vs₂) (Outer.seats ω)
             → Ends (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O
             → LanesIn (Hots (full (scopeOf c))) (JRl (scopeOf c) Rg op f O) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O
             → JoinE (scopeOf c) op f ω O E′ → Sound (JRo (scopeOf c) Rg op f O) O → (T b → Sound (JRl (scopeOf c) Rg op f O q) E)

@@ -513,8 +513,8 @@ newest : ∀ {κ′ p Γ A B} {f : A → PureObs Γ B} {a x} (le : at p ⊑ κ�
 newest {p = p} le ck h {q} []  w []                 = next (before q p w) ck h []
 newest {p = p} le ck h (s ∷ ls) w (next lt w′ x xs) = next lt (⊑-trans w′ le) (same le s x) (newest le ck h ls w′ xs)
 
-lane-in : ∀ {κ′ p Γ A B op ω d d′ n n′ q q′} {f : A → PureObs Γ B} {a o x} ls (le : at p ⊑ κ′) → at (p ⊕ [ ix 1 ]) ⊑ κ′ → Fits κ′ (f a) (p ⊕ [ ix 1 ]) x
-        → Goes (at p) κ′ (flatS op f ω d n q o ls) (flatS op f ω d′ n′ q′ o (reverse ls ʳ++ [ x ]))
+lane-in : ∀ {κ′ p Γ A B op ω ω′ d d′ n n′ q q′} {f : A → PureObs Γ B} {a o x} ls (le : at p ⊑ κ′) → at (p ⊕ [ ix 1 ]) ⊑ κ′ → Fits κ′ (f a) (p ⊕ [ ix 1 ]) x
+        → Goes (at p) κ′ (flatS op f ω d n q o ls) (flatS op f ω′ d′ n′ q′ o (reverse ls ʳ++ [ x ]))
 lane-in {x = x} ls le ck h (flat w y ys) =
   flat (⊑-trans w le) (same le _ y)
     (subst (LnsFit _ _ _) (sym (trans (ʳ++-defn (reverse ls)) (cong (_++ [ x ]) (reverse-involutive ls)))) (newest le ck h ls w ys))

@@ -26,7 +26,7 @@ open import denotation.Position using (ix; last; _⊕_)
 open import operation.driver.Pure using (PureObs; module Machine)
 open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; St; pend; scanS; lnS; cutS; takeS; flatS; connS;
                     CS; cs; Ev; nx; cp; attAt; free; cpAt; cutAt; overAt; closed; alive; killAll; ended; shutAt; settle; absorbed; rising;
-                    start; dequeue; admit; rise)
+                    seat; start; dequeue; admit; rise)
 open import adequacy.Apart.Cone using () renaming (pre to under)
 open import adequacy.Apart.Region using (Rg; cn; pt; cl; sub-refl; sub-down; sub-pt; self)
 open import adequacy.Apart.Items using (items; itemsL; itemsL-++; ended-items; killAll-⊆; csI; mI; bodyR)
@@ -53,7 +53,7 @@ module _ {R : Set} where
            → W c (flatS op f ω d n q o ls) [ cl p ] → Apart (start c op f ω d n q o ls a p)
   start-ap c op f ω d n q o ls a p h with closed c
   ... | true  = stay c {t = flatS op f ω d n q o ls} absorbed ⊆-refl h
-  ... | false = grow c {t = flatS op f ω d n q o ls} {t′ = flatS op f ω d (suc n) q o (reverse ls ʳ++ lane ∷ [])} p [ cl q′ ] [ pt q′ ] [] (items o ++ itemsL ls)
+  ... | false = grow c {t = flatS op f ω d n q o ls} {t′ = flatS op f (seat ω a q′) d (suc n) q o (reverse ls ʳ++ lane ∷ [])} p [ cl q′ ] [ pt q′ ] [] (items o ++ itemsL ls)
                   ↭-refl perm (sub-down (ix 1) ∷ sub-pt (under [ ix 1 ]) ∷ []) ((cl-pt ∷ []) ∷ [] ∷ []) h
     where
       q′ = p ⊕ [ ix 1 ]

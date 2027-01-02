@@ -32,7 +32,7 @@ open import denotation.Laws.ColdInv using (slot; burst-lb; cold-reach; next-real
 open import operation.driver.Pure using (module Machine; Tape; play; ending; opening; rest) renaming (over to tapeOver)
 open Machine using (Scope; coldS)
 open import adequacy.Rows using (_≃_; _⇄_; ≃-sym; ≃-trans; full; pendRows; tapeE)
-open import adequacy.Cursor using (origin; bef; aft; Owes; Due; Sync; s-cold; s-coldx; Ticked; Within; Adm; _≈_; voc; tail-≈)
+open import adequacy.Cursor using (origin; bef; aft; Owes; Due; Sync; s-cold; s-coldx; Ticked; Within; Adm; _≈_; alike; voc; tail-≈)
 open import adequacy.Walk using (due-≈)
 open import adequacy.SubOne using (module Entry)
 
@@ -77,6 +77,7 @@ settle-cold {C = C} tk m to′ from′ ow =
   s-cold tk (≃-trans (≃-sym (due-≈ {C = C} m)) ((λ (r , v , _) → to′ r , v , tt) ⇄ (λ (r , v , _) → from′ r , v , proj₁ (ow r))))
          (tail-≈ {C = C} m ([] , λ r _ → inj₁ (to′ r)))
          (λ r → proj₁ (ow r) , voc m (from′ r) , proj₂ (ow r))
+         (λ y → proj₁ (ow (to′ (proj₁ (from (alike m) (y , tt))))))
 
 cold-sync : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} (x : Timeline A) q (ok : Ok (Hots (full sc)) q) (ad : Adm sc) → Owes C q
           → ∀ {E} → pendRows (full sc) (cold x) q ≈ E → Within Rg sc q (pendRows (full sc) (cold x) q)
@@ -107,11 +108,12 @@ out-step : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {l l′ : Tape A} {p a} {E : E
          → (Ticked l → Ticked l′) → InE (tapeE l) p (out a)
          → (∀ {y e} → InE (tapeE l′) y e → InE (tapeE l) y e)
          → (∀ {y e} → InE (tapeE l) y e → p ≺ y → InE (tapeE l′) y e)
+         → (∀ {y} → InE (tapeE l) y end → InE (tapeE l′) y end)
          → (Ticked l → ∀ {y e} → InE (tapeE l′) y e → p ≺ y)
          → Sync sc Rg (bef p) (coldS {u = ν} true l) E
          → Sync sc Rg (aft p) (coldS {u = ν} true l′) E × E p (out a)
-out-step {Rg = Rg} {l′ = l′} {p} {E = E} tk′ hit into peel past (s-cold tk du (ks , tl) tw) =
-  s-cold (tk′ tk) du′ (ks , tl′) tw′ , proj₁ (from du (hit , tt , tt))
+out-step {Rg = Rg} {l′ = l′} {p} {E = E} tk′ hit into peel peel′ past (s-cold tk du (ks , tl) tw ne) =
+  s-cold (tk′ tk) du′ (ks , tl′) tw′ (λ y → past tk (peel′ (proj₁ (to du (y , tt , ne y))))) , proj₁ (from du (hit , tt , tt))
   where
     du′ : Due (aft p) E ≃ Due origin (InE (tapeE l′))
     du′ = (λ (r , v , pk) → peel (proj₁ (to du (r , v , ≺→≼ {p} pk))) pk , v , tt)
@@ -133,7 +135,7 @@ emit-hit = at-out
 cold-nx : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {τ u i t a} {k : Frame A t} {E : EmissionSet A}
         → Sync sc Rg (bef (u ▸ ix i)) (coldS {u = ν} true (play τ u i t (emit a k))) E
         → Sync sc Rg (aft (u ▸ ix i)) (coldS {u = ν} true (play τ u (suc i) t k)) E × E (u ▸ ix i) (out a)
-cold-nx {τ = τ} {u} {i} {t} {a} {k = k} = out-step (λ tk → tk) at-out on-out peel past
+cold-nx {τ = τ} {u} {i} {t} {a} {k = k} = out-step (λ tk → tk) at-out on-out peel (λ { (on-out r) → r }) past
   where
     peel : ∀ {y e} → InE (burst τ u i (emit a k)) y e → (u ▸ ix i) ≺ y → InE (burst τ u (suc i) k) y e
     peel at-out     pp = ⊥-elim (≺-irrefl {u ▸ ix i} pp)
@@ -146,7 +148,7 @@ cold-nx {τ = τ} {u} {i} {t} {a} {k = k} = out-step (λ tk → tk) at-out on-ou
 cold-cp : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {A} {e} {E : EmissionSet A}
         → Sync sc Rg (bef e) (coldS {u = ν} true (ending e)) E
         → Sync sc Rg (aft e) (coldS {u = ν} false tapeOver) E × E e end
-cold-cp {A = A} {e} {E} (s-cold _ du (ks , tl) _) = s-coldx sp (ks , fn) , proj₁ (from du (at-end , tt , tt))
+cold-cp {A = A} {e} {E} (s-cold _ du (ks , tl) _ _) = s-coldx sp (ks , fn) , proj₁ (from du (at-end , tt , tt))
   where
     gone : ∀ {y ev} → InE (tapeE {A} (ending e)) y ev → e ≺ y → ⊥
     gone at-end pp = ≺-irrefl {e} pp
@@ -164,7 +166,7 @@ cold-drop : ∀ {ν} {Γ} {sc : Scope Γ} {Rg} {C} {A} {l l′ : Tape A} {E} (y�
           → (∀ {y e} → InE (tapeE l′) y e → InE (tapeE l) y e)
           → (∀ {y e} → InE (tapeE l) y e → InE (tapeE l′) y e ⊎ (y ≡ y₀ × e ≡ skip))
           → Sync sc Rg C (coldS {u = ν} true l) E → Sync sc Rg C (coldS {u = ν} true l′) E
-cold-drop {C = C} {l′ = l′} {E} y₀ tk′ into back (s-cold tk du (ks , tl) tw) = s-cold (tk′ tk) du′ (y₀ ∷ ks , tl′) (λ r → tw (into r))
+cold-drop {C = C} {l′ = l′} {E} y₀ tk′ into back (s-cold tk du (ks , tl) tw ne) = s-cold (tk′ tk) du′ (y₀ ∷ ks , tl′) (λ r → tw (into r)) ne
   where
     vis : ∀ {y e} → InE (tapeE l′) y e ⊎ (y ≡ y₀ × e ≡ skip) → Visible e → InE (tapeE l′) y e
     vis (inj₁ r)          _ = r

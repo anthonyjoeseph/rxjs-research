@@ -10,7 +10,7 @@ module denotation.Running where
 
 open import Data.Bool using (T)
 open import Data.Empty using (⊥)
-open import Data.List using (List; []; _∷_; [_])
+open import Data.List using (_∷_; [_])
 open import Data.List.Relation.Unary.All using (_∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)

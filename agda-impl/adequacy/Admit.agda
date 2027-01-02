@@ -20,6 +20,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (tabulate) renaming (_∷_ to _∷ᴬ_; [] to []ᴬ)
 open import Data.List.Relation.Unary.AllPairs using () renaming (_∷_ to _∷ᴾ_; [] to []ᴾ)
+open import Data.List.Relation.Binary.Pointwise using () renaming (_∷_ to _∷ʷ_; [] to []ʷ; ++⁺ to ++ʷ)
 open import Data.List.Relation.Unary.AllPairs.Properties using () renaming (++⁺ to pairs-++⁺)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂; [_,_]′)
@@ -38,11 +39,11 @@ open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Worlds using (InvAt; ok-step; ok-in; world-after; ⊑-inside; ⊕-assoc; ⊕-identityʳ)
   renaming (⊑-refl to ⊑ʷ-refl)
 open import operation.driver.Pure using (module Machine)
-open Machine using (Ctx; Scope; lnS; cutS; cut; killAll; attached; ⟨_,_,_,_⟩; scopeOf; closed; rise; moved; start; subscribing; rising; absorbed; flatS; nx; attAt; pend;
+open Machine using (Outer; seat; Ctx; Scope; lnS; cutS; cut; killAll; attached; ⟨_,_,_,_⟩; scopeOf; closed; rise; moved; start; subscribing; rising; absorbed; flatS; nx; attAt; pend;
                     inOuter; inLanes; inLn; inCut)
 open import adequacy.Rows using (full; pendRows; Moves; _⇄_; _≃_)
 open _≃_ using (from)
-open import adequacy.Cursor using (Cur; Pol; Kill; kill-out; bef; aft; Owes; _≈_; ≈-refl; Sound; JInv; Joined; joined; Begun; none; more; JoinE; JRl; JRo; Behind; Sync; polF; JoinF; Lane; Start; Runs; Whole; OuterDone; Ahead; Asc; h-live; wait-[]; Waiting; Slots; Unended; alike; Head; Hole; Unkilled; h-end; h-kill; LaneSt; l-live; l-dead; Kept; NoKill; Thru; TailP; tailp; tailp-⊑; ∅ᵖ; cov)
+open import adequacy.Cursor using (Cur; Pol; Kill; kill-out; bef; aft; Owes; _≈_; ≈-refl; Sound; JInv; Joined; joined; Begun; none; more; JoinE; JRl; JRo; Behind; Sync; polF; JoinF; Lane; Start; Runs; Whole; OuterDone; Ahead; Seated; seated; h-live; wait-[]; Waiting; Slots; Unended; alike; Head; Hole; Unkilled; h-end; h-kill; LaneSt; l-live; l-dead; Kept; NoKill; Thru; TailP; tailp; tailp-⊑; ∅ᵖ; cov)
   renaming (Nths to Listed)
 open import adequacy.Cursor.Frame using (owes; Fr; f-outer; f-lanes; f-lane; f-lnct; d-outer)
 open import adequacy.Cursor.Rise using (Inv; RT; SimC; settled; pending; flying; adrift)
@@ -159,7 +160,7 @@ module Kills (p : Pos) where
 -- The lane subscribed where its joiner's observer is open.
 start-open : ∀ {R Γ A B} {c : Ctx R Γ B} {op} {f : A → Obs Timeline Γ B} {ω d n q o ls a p} → closed c ≡ false
            → start c op f ω d n q o ls a p
-             ≡ ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f ω d (suc n) q o (reverse ls) [] c)) , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
+             ≡ ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f (seat ω a (p ⊕ [ ix 1 ])) d (suc n) q o (reverse ls) [] c)) , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
 start-open cl rewrite cl = refl
 
 module _ {R : Set} (Rt : EmissionSet R) where
@@ -178,7 +179,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
   -- bookkeeping with the value begun, its lane pending in its region.
   opens : ∀ {Cr Γ A B} op {f : A → Obs Timeline Γ B} {ω d n q ls n′ ls′} {c : Ctx R Γ B} {o a p Rg E E′}
         → Fr Rt Cr (bef p) Rg c owes E′ → (ji : JInv (scopeOf c) f E)
-        → Joined (scopeOf c) (JRl (scopeOf c) Rg op f E) (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E d n q ls
+        → Joined (scopeOf c) (JRl (scopeOf c) Rg op f E) (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E d n q ls (Outer.seats ω)
         → JoinE (scopeOf c) op f ω E E′ → Sound (JRo (scopeOf c) Rg op f E) E → Behind (bef p) (JoinF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E)
         → Sync (scopeOf c) (JRo (scopeOf c) Rg op f E) (aft p) o E → E p (out a)
         → (∀ {vs} → (∀ {q′} → ¬ JRl (scopeOf c) Rg op f E q′ p) → ¬ VHot (full (scopeOf c)) p
@@ -186,10 +187,10 @@ module _ {R : Set} (Rt : EmissionSet R) where
            → Begun (scopeOf c) (JRl (scopeOf c) Rg op f E) (aft p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E vs ls′ n′)
         → (∀ {vs ws} → Begun (scopeOf c) (JRl (scopeOf c) Rg op f E) (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E vs ls n → Waiting (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E vs ws q
            → Whole (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) E vs ws → Slots (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) (bef p) vs ws n → Opening (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) E) vs ws n′ p a (pendRows (full (scopeOf c)) (f a) (p ⊕ [ ix 1 ])))
-        → Σ Cur λ Cr′ → Inv Rt Cr′ (aft p) ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f ω d (suc n′) q o (reverse ls′) [] c))
+        → Σ Cur λ Cr′ → Inv Rt Cr′ (aft p) ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f (seat ω a (p ⊕ [ ix 1 ])) d (suc n′) q o (reverse ls′) [] c))
                                             , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
                         × Moves (RT Rt Cr) [] (RT Rt Cr′)
-  opens op {f = f} {d = d} {n = n} {ls = ls} {n′ = n′} {ls′ = ls′} {c = c} {a = a} {p = p} {Rg = Rg} {E = E} fr ji jn@(joined {vs = vs} {ws = ws} bg wt wh od ah ao en li sl) m so bh sy row lb opn =
+  opens op {f = f} {ω = ω} {d = d} {n = n} {ls = ls} {n′ = n′} {ls′ = ls′} {c = c} {a = a} {p = p} {Rg = Rg} {E = E} fr ji jn@(joined {vs = vs} {ws = ws} bg wt wh od ah ao en li sl) m so bh sy row lb opn =
     Cr↑ , pending (f-lnct (f-lane (f-lanes {D = aft p} fr↑ ji sy lf row (≺-irrefl {p}) ru (h-live st ln (λ k → proj₂ (proj₂ (kill-out op k))) ue) none (sym (+-comm n′ 1))
                                            (wait-[] {O = E} w[] (wait-up (λ iv lc → λ { refl → nl (rl (begun-out bg iv) lc) }) ah′ wt)) wh′ od′ ah″ ao′ en li m so (λ _ → within-sound {sc = sc} (JInv.fi ji a s ok) wi) (behind-up bh) (λ ()) sl′)))
                   (≺-ext p {ix 1} [] , ok , JInv.adm ji , ≈-refl , wi)
@@ -244,8 +245,8 @@ module _ {R : Set} (Rt : EmissionSet R) where
       ah″ iw st′ with ah′ iw st′
       ... | q′ , a′ , c′ , iv , rest = q′ , a′ , c′ , ∈-++⁺ˡ iv , rest
 
-      ao′ : Asc (vs ++ (p , a) ∷ [])
-      ao′ = pairs-++⁺ ao ([]ᴬ ∷ᴾ []ᴾ) (tabulate λ {x} i → before p {proj₁ x} (begun-nq bg i) ∷ᴬ []ᴬ)
+      ao′ : Seated P (vs ++ (p , a) ∷ []) (Outer.seats ω ++ (a , s) ∷ [])
+      ao′ = seated (pairs-++⁺ (Seated.asc ao) ([]ᴬ ∷ᴾ []ᴾ) (tabulate λ {x} i → before p {proj₁ x} (begun-nq bg i) ∷ᴬ []ᴬ)) (++ʷ (Seated.tie ao) ((refl , st) ∷ʷ []ʷ))
 
       wh′ : Whole (aft p) P E (vs ++ (p , a) ∷ []) ws
       wh′ {q′} y nq r with p ≟ᵖ q′

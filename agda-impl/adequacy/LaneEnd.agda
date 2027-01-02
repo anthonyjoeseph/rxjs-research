@@ -20,6 +20,7 @@ open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; �
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using (tabulate) renaming (_∷_ to _∷ᴬ_; [] to []ᴬ)
 open import Data.List.Relation.Unary.AllPairs using () renaming (_∷_ to _∷ᴾ_; [] to []ᴾ)
+open import Data.List.Relation.Binary.Pointwise using () renaming (_∷_ to _∷ʷ_; [] to []ʷ; ++⁺ to ++ʷ)
 open import Data.List.Relation.Unary.AllPairs.Properties using () renaming (++⁺ to pairs-++⁺)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -37,11 +38,11 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.BoundedInv using (module BoundedI)
 open import denotation.Laws.Worlds using (⊑-inside; Hots; ⊕-assoc; ⊕-injˡ) renaming (⊑-refl to ⊑ʷ-refl)
 open import operation.driver.Pure using (module Machine)
-open Machine using (Ctx; St; ⟨_,_,_,_⟩; scopeOf; closed; rise; moved; start; dequeue; rising; absorbed; flatS; cp; inLanes; lnS; cutS; settle)
+open Machine using (Outer; Ctx; St; ⟨_,_,_,_⟩; scopeOf; closed; rise; moved; start; dequeue; rising; absorbed; flatS; cp; inLanes; lnS; cutS; settle)
 open import adequacy.Rows using (full; ≃-refl; silent; _≃_; Moves; ≼-≢)
 open _≃_ using (to; from)
 open import adequacy.Cursor using (Cur; Pol; Kill; kill-out; takes; bef; aft; Owes; Sound; JInv; joined; Begun; none; JoinE; JRl; JRo; Behind; Sync; s-flat;
-                                   Head; polF; JoinF; Lane; Runs; Start; Whole; OuterDone; Waiting; Slots; Ends; Asc; LanesIn; NoKill; OwedEnd; Unended; Kept;
+                                   Head; polF; JoinF; Lane; Runs; Start; Whole; OuterDone; Waiting; Slots; Ends; Seated; seated; LanesIn; NoKill; OwedEnd; Unended; Kept;
                                    h-live; h-end; l-dead; TailP; tailp; Beneath; alike; cov; voc; slots-mv; ≈-refl)
   renaming (Nths to Listed)
 open import adequacy.Cursor.Frame using (owes; Fr; f-lanes; f-lane; f-lnct; d-lanes)
@@ -160,7 +161,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
           → OwedEnd (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) vs p
           → Waiting (bef p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O vs ws (a₁ ∷ qu)
           → Whole (aft p) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O vs ws → OuterDone (aft p) O d
-          → Asc vs → Ends (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O
+          → Seated (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) vs (Outer.seats ω) → Ends (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O
           → LanesIn (Hots (full (scopeOf c))) (JRl (scopeOf c) Rg op f O) (polF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O) O
           → JoinE (scopeOf c) op f ω O E′ → Sound (JRo (scopeOf c) Rg op f O) O
           → Behind (aft p) (JoinF op (λ a → ⟦ f a ⟧ (full (scopeOf c))) O)
@@ -251,8 +252,8 @@ module _ {R : Set} (Rt : EmissionSet R) where
       ... | inj₂ (here refl) = inj₁ (∈-++⁺ʳ vs (here refl))
       ... | inj₂ (there i)   = inj₂ i
 
-      ao′ : Asc (vs ++ [ w ])
-      ao′ = pairs-++⁺ ao ([]ᴬ ∷ᴾ []ᴾ) (tabulate λ {x} i → let (j , nj , lt) = nths-∈ Lv i in nth-lt lt nj nth₁ ∷ᴬ []ᴬ)
+      ao′ : Seated P (vs ++ [ w ]) (Outer.seats ω ++ [ (a₁ , s₁) ])
+      ao′ = seated (pairs-++⁺ (Seated.asc ao) ([]ᴬ ∷ᴾ []ᴾ) (tabulate λ {x} i → let (j , nj , lt) = nths-∈ Lv i in nth-lt lt nj nth₁ ∷ᴬ []ᴬ)) (++ʷ (Seated.tie ao) ((refl , st₁) ∷ʷ []ʷ))
 
       sl′ : Slots P (aft p) (vs ++ [ w ]) ws′ (suc (pred n))
       sl′ = L₀′ , subst (_≤ m) (sym sp) le , inj₂ (trans sp nm′)

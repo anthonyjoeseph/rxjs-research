@@ -57,7 +57,7 @@ vis-≃ d = (λ (x , v) → to d x , v) ⇄ (λ (x , v) → from d x , v)
 -- A connect's flags read again under fields they do not read.
 re-flags : ∀ {Γ X B} {C} {cl sl sa p as ow cx ea sr sc sa′ p′ as′} {β : EmissionSet B}
          → Flags C (cs {Γ} {X} cl sl sa p as ow cx ea sr sc) β → Flags C (cs cl sl sa′ p′ as′ ow cx ea sr sc) β
-re-flags fl = record { shut = Flags.shut fl ; unshut = Flags.unshut fl ; torn = Flags.torn fl ; owed = Flags.owed fl ; ended = Flags.ended fl ; owing = Flags.owing fl }
+re-flags fl = record { shut = Flags.shut fl ; unshut = Flags.unshut fl ; torn = Flags.torn fl ; spent = Flags.spent fl ; owed = Flags.owed fl ; ended = Flags.ended fl ; owing = Flags.owing fl }
 
 ------------------------------------------------------------------------
 -- A SOURCE'S ATTACH: its subscribe call has returned, so every key
@@ -383,9 +383,9 @@ module _ {R : Set} (Rt : EmissionSet R) where
   con-owed : ∀ {Cr C Γ X B} {c : Ctx R Γ B} {cl sl sa p as cx ea sr sc} {q} {o : St Γ X} {b : St (X ∷ Γ) B} {r}
            → Inv Rt Cr C ⟨ c , connS (cs cl sl sa p as (just q) cx ea sr sc) o b , absorbed , r ⟩
            → Ran Cr ⟨ c , connS (cs cl false sa p as nothing cx ea sr sc) (proj₁ (unsubIf sa o)) b , absorbed , q ⟩
-  con-owed {Cr} {C} {cl = cl} {sl = true} {sa} {p} {as} {cx} {ea} {sr} {sc} (settled {N = owes} c-abs fr (s-conn refl pt bs bb ss tn fl eq)) =
+  con-owed {Cr} {C} {cl = cl} {sl = true} {sa} {p} {as} {cx} {ea} {sr} {sc} {q} (settled {N = owes} c-abs fr (s-conn refl pt bs bb ss tn fl eq)) =
     Cr , C , settled c-abs fr (s-conn refl (re-parts refl refl pt) (λ ()) (λ ()) (λ ()) (λ _ → tn′)
-      (record { shut = Flags.shut fl ; unshut = λ () ; owed = λ () ; ended = λ () ; owing = λ ()
+      (record { shut = Flags.shut fl ; unshut = λ () ; owed = λ () ; ended = λ () ; owing = λ () ; spent = λ _ → q , Flags.owed fl refl
               ; torn = λ _ (x , v , o) → proj₂ (Flags.owed fl refl) (owes-≼ C o (Sound.ends (Parts.sb pt) (proj₁ (Flags.owed fl refl)) x v)) }) eq) ,
     silent ≃-refl
     where
@@ -396,7 +396,7 @@ module _ {R : Set} (Rt : EmissionSet R) where
                    ; tl = owed-tl {k = cs cl false sa p as nothing cx ea sr sc} (bs tt) (Parts.sb pt) (proj₁ (Flags.owed fl refl)) (proj₂ (Flags.owed fl refl)) (src-pt pt (ss tt) (bb tt) fl eq) (proj₂ (proj₂ off)) }
   con-owed {Cr} {C} {sl = false} (settled {N = owes} c-abs fr (s-conn scp pt bs _ ss tn fl eq)) =
     Cr , C , settled c-abs fr (s-conn scp (re-parts refl refl pt) (λ ()) (λ ()) (λ ()) (λ t → torn-off (tn t))
-      (record { shut = Flags.shut fl ; unshut = λ () ; torn = Flags.torn fl ; owed = λ () ; ended = λ () ; owing = λ () }) eq) ,
+      (record { shut = Flags.shut fl ; unshut = λ () ; torn = Flags.torn fl ; spent = Flags.spent fl ; owed = λ () ; ended = λ () ; owing = λ () }) eq) ,
     silent ≃-refl
   con-owed {Cr} {C} {sa = sa} {o = o} (settled {N = dead _ _} c-abs fr (_ , h-blank (f , qo , qb) (e , fz , zo , zb) , le)) =
     Cr , C , settled c-abs fr (_ , h-blank (f , quiet-unsubIf sa {s = o} qo , qb) (e , fz , sealed-unsubIf sa {s = o} zo , zb) , le) , silent ≃-refl

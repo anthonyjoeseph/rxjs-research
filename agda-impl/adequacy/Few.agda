@@ -381,7 +381,7 @@ mutual
 
   few : ∀ {Γ} {sc : Scope Γ} {Rg} {C A} {s : St Γ A} {E p} → Sync sc Rg C s E → Env (full sc) C p → EnvL (full sc) C p → LoP s p
       → Lag C p E
-  few (s-cold {l = l} tk _ (ks , f) _) env ef lo = lag ks λ r o yp → [ (λ t → ⊥-elim (cold-b l tk lo t yp)) , (λ i → i) ]′ (f r o)
+  few (s-cold {l = l} tk _ (ks , f) _ _) env ef lo = lag ks λ r o yp → [ (λ t → ⊥-elim (cold-b l tk lo t yp)) , (λ i → i) ]′ (f r o)
   few (s-of {xs = xs} _ (ks , f)) env ef lo = lag ks λ r o yp → [ (λ t → ⊥-elim (of-p xs lo t yp)) , (λ i → i) ]′ (f r o)
   few {C = C} (s-done _ fn) env ef lo = fin-lag {C = C} fn
   few (s-map sy m _) env ef lo = lag-≈ m (lag-at map-row (few sy env ef (λ ki → lo (k-kid (k-map ki)))))
@@ -421,8 +421,8 @@ mutual
   -- A joiner's: its outer's, a value's first effect, a begun lane's, a
   -- hand-off; a value still owed has its lane past `p`, and so has a
   -- waiting one.
-  flat-f : ∀ {Γ} {sc : Scope Γ} {Rg Rl} {C A B} {op} {f : A → Obs Timeline Γ B} {ω} {d n qu o ls O p}
-         → Sync sc Rg C o O → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls
+  flat-f : ∀ {Γ} {sc : Scope Γ} {Rg Rl} {C A B} {op} {f : A → Obs Timeline Γ B} {ω} {d n qu o ls ss O p}
+         → Sync sc Rg C o O → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls ss
          → Env (full sc) C p → EnvL (full sc) C p → LoP (flatS op f ω d n qu o ls) p
          → Lag C p (JoinF op (λ a → ⟦ f a ⟧ (full sc)) O)
   flat-f {sc = sc} {op = op} {f} {O = O} sy (joined bg _ wh _ ah _ en _ _) env ef lo =
@@ -515,7 +515,8 @@ module Shifted {C : Cur} {p : Pos} (op : Owes C p) where
            → (∀ {q} → CS.owedAt k ≡ just q → p ≼ q ⊎ T (inside q p)) → Flags C k β → Flags (bef p) k β
   flags-sh {k = k} {β} sb bb ow fl = record
     { shut = λ c → proj₁ (Flags.shut fl c) , nm (proj₂ (Flags.shut fl c)) ; unshut = unsh
-    ; torn = λ nt → spent (Flags.torn fl nt) ; owed = λ e → proj₁ (Flags.owed fl e) , nm (proj₂ (Flags.owed fl e)) ; ended = ends
+    ; torn = λ nt → spent (Flags.torn fl nt)
+    ; spent = λ nt → let (c , y , n) = Flags.spent fl nt in c , y , nm n ; owed = λ e → proj₁ (Flags.owed fl e) , nm (proj₂ (Flags.owed fl e)) ; ended = ends
     ; owing = λ {q} e {r} rp → thru-under {p} {q} {r} (ow e) rp }
     where
       unsh : T (CS.srcLive k) → ∀ {c} → Frozen k c end → ¬ Owes (bef p) c → T (CS.closed k)
@@ -569,8 +570,8 @@ module Shifted {C : Cur} {p : Pos} (op : Owes C p) where
   mutual
     sh : ∀ {Γ} {sc : Scope Γ} {Rg} {A} {s : St Γ A} {E} → Sync sc Rg C s E → Env (full sc) C p → EnvL (full sc) C p → Lo s (at p)
        → Sync sc Rg (bef p) s E
-    sh sy@(s-cold {l = l} tk d tl tw) env ef lo = s-cold tk (≃-trans (≃-sym (due-shift sy op env (lo-p lo))) d) (tail-dn {C = C} {C′ = bef p} (λ {y} → dn {y}) tl)
-      λ t → let (_ , r , g) = tw t in cold-b l tk (lo-p lo) t , r , g
+    sh sy@(s-cold {l = l} tk d tl tw ne) env ef lo = s-cold tk (≃-trans (≃-sym (due-shift sy op env (lo-p lo))) d) (tail-dn {C = C} {C′ = bef p} (λ {y} → dn {y}) tl)
+      (λ t → let (_ , r , g) = tw t in cold-b l tk (lo-p lo) t , r , g) (λ y → bound sy env (lo-p lo) (y , tt , ne y))
     sh sy@(s-of d tl)      env ef lo = s-of (≃-trans (≃-sym (due-shift sy op env (lo-p lo))) d) (tail-dn {C = C} {C′ = bef p} (λ {y} → dn {y}) tl)
     sh (s-done sp fn)      env ef lo = s-done (spent sp) (fd fn)
     sh (s-map sy m sd)  env ef lo = s-map (sh sy env ef (λ ki → lo (k-kid (k-map ki)))) m sd
@@ -615,9 +616,9 @@ module Shifted {C : Cur} {p : Pos} (op : Owes C p) where
       src-shut cl (spent sp) (td tp) hk (λ t → th (dm t)) (behind-bef {C = C} bh (tailp-lag {C = C} tp (husk-f hk (lo-p (λ ki → lo (k-kid (k-src ki))))))) (subd′ sd)
                (λ na → proj₁ (ic na) , call-sh {k = k} {o = o} {b = b} (proj₁ (ic na)) (lo-p lo)) af lv
 
-    joined-sh : ∀ {Γ} {sc : Scope Γ} {Rl} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls}
-              → (∀ {q e} → Due C O q e → p ≼ q) → (∀ {q q′} → Kill P q q′ → Σ A λ a′ → O q′ (out a′) × q ≺ q′) → SlotsMv P O → Joined sc Rl C P O d n qu ls
-              → Env (full sc) C p → EnvL (full sc) C p → (∀ {l} → l ∈ ls → Lo l (at p)) → Joined sc Rl (bef p) P O d n qu ls
+    joined-sh : ∀ {Γ} {sc : Scope Γ} {Rl} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls ss}
+              → (∀ {q e} → Due C O q e → p ≼ q) → (∀ {q q′} → Kill P q q′ → Σ A λ a′ → O q′ (out a′) × q ≺ q′) → SlotsMv P O → Joined sc Rl C P O d n qu ls ss
+              → Env (full sc) C p → EnvL (full sc) C p → (∀ {l} → l ∈ ls → Lo l (at p)) → Joined sc Rl (bef p) P O d n qu ls ss
     joined-sh {P = P} {O} ob kr mv (joined {vs = vs} {ws = ws} bg wt wh od ah ao en li sl) env ef lo =
       joined (begun-sh (λ k o → ob (proj₁ (proj₂ (kr k)) , tt , o)) lb bg env ef lo) (waiting-sh {P = P} {O = O} {vs = vs} {ws = ws} lb ah wt)
              (whole-sh {P = P} {vs = vs} {ws = ws} ob wh) (od-sh {O = O} ob od) (ahead-sh {P = P} {vs = vs} {ws = ws} lb ah) ao en li (mv (λ {y} → dn {y}) (λ x o → ob (x , tt , o)) sl)

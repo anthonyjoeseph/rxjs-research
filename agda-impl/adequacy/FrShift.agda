@@ -112,15 +112,15 @@ bnd-≈ : ∀ {A} {C p} {E E′ : EmissionSet A} → E ≈ E′ → Bnd C p E �
 bnd-≈ m bd (x , v , ow) = let (y , v′) = from (alike m) (x , v) in bd (y , v′ , ow)
 
 -- A joiner over its outer: the outer's rows, its begun lanes'.
-outer-jl : ∀ {Γ A B} {sc : Scope Γ} {Rl C p} {op} {f : A → Obs Timeline Γ B} {d n qu} {ls : List (St Γ B)} {O : EmissionSet A}
-         → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls → (∀ {l} → l ∈ ls → LoP l p)
+outer-jl : ∀ {Γ A B} {sc : Scope Γ} {Rl C p} {op} {f : A → Obs Timeline Γ B} {d n qu ss} {ls : List (St Γ B)} {O : EmissionSet A}
+         → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls ss → (∀ {l} → l ∈ ls → LoP l p)
          → HR C p sc O → Env (full sc) C p → EnvL (full sc) C p → Lag C p (JoinF op (λ a → ⟦ f a ⟧ (full sc)) O)
 outer-jl {sc = sc} {op = op} {f} {O = O} (joined bg _ wh _ ah _ en _ _) lol hf env ef =
   flat-lag {op = op} {F = λ a → ⟦ f a ⟧ (full sc)} {O = O} (proj₁ (run hf env ef)) (proj₂ (run hf env ef)) (begun-f bg env ef lol)
     (λ iv kl ln v ow → begun-b {O = O} bg iv kl ln v ow en env lol) wh ah
 
-hr-outer : ∀ {Γ A B} {sc : Scope Γ} {Rl C p} {op} {f : A → Obs Timeline Γ B} {ω d n qu} {ls : List (St Γ B)} {O : EmissionSet A} {E′}
-         → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls → JoinE sc op f ω O E′ → (∀ {l} → l ∈ ls → LoP l p)
+hr-outer : ∀ {Γ A B} {sc : Scope Γ} {Rl C p} {op} {f : A → Obs Timeline Γ B} {ω d n qu ss} {ls : List (St Γ B)} {O : EmissionSet A} {E′}
+         → Joined sc Rl C (polF op (λ a → ⟦ f a ⟧ (full sc)) O) O d n qu ls ss → JoinE sc op f ω O E′ → (∀ {l} → l ∈ ls → LoP l p)
          → HR C p sc O → HR C p sc E′
 hr-outer {sc = sc} {C = C} {op = op} {f} {O = O} jn@(joined bg _ wh _ ah _ en _ _) je lol hf = hr λ env ef →
   lag-≈ (proj₂ je) (lag-at (λ r → _ , proj₁ r) (outer-jl {C = C} {op = op} {f = f} {O = O} jn lol hf env ef)) ,

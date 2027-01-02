@@ -308,8 +308,8 @@ module Walk (p : Pos) where
     fup : ∀ {Γ X} {sc : Scope Γ} {Rg A} {i : X ∈ Γ} {e : Evᴹ X} {s : St Γ A} {E}
         → Sync sc Rg (bef p) s E → Sound Rg E → ¬ Rg p → FedAt sc i p e → NoIsle s
         → Sync sc Rg (aft p) (feed i p e s) E
-    fup (s-cold tk d tl tw)     sd nr fa ni = s-cold tk (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
-      λ t → let (o , r , g) = tw t in owes-up (λ { refl → nr g }) o , r , g
+    fup (s-cold tk d tl tw ne)  sd nr fa ni = s-cold tk (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
+      (λ t → let (o , r , g) = tw t in owes-up (λ { refl → nr g }) o , r , g) (λ y → in-rg sd nr y tt (ne y))
     fup (s-of d tl)             sd nr fa ni = s-of (≃-trans (≃-sym (due-up sd nr)) d) (tail-up tl)
     fup {E = E} (s-done sp fn)  sd nr fa ni = s-done (spent-up {E = E} sp) (fin-up fn)
     fup (s-map sy m sm)         sd nr fa ni = s-map (fup sy sm nr fa ni) m sm
@@ -365,10 +365,10 @@ module Walk (p : Pos) where
     fbegun ku nl fa none                _          = none
     fbegun ku nl fa (more y nq r ln bg) (ni , nis) = more y (nm nq) r (flane ku (nl (here refl)) fa ln ni) (fbegun ku (λ i → nl (there i)) fa bg nis)
 
-    fjoined : ∀ {Γ X} {sc : Scope Γ} {Rl : Pos → Rgn} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls} {i : X ∈ Γ} {e : Evᴹ X}
+    fjoined : ∀ {Γ X} {sc : Scope Γ} {Rl : Pos → Rgn} {A B} {P : Pol A B} {O : EmissionSet A} {d n qu ls ss} {i : X ∈ Γ} {e : Evᴹ X}
             → Off O → (∀ {q q′} → Kill P q q′ → Owes (bef p) q′ → Owes (aft p) q′) → (∀ {q} → ¬ Rl q p) → FedAt sc i p e
             → (∀ {q a k e} → O q (out a) → Lane P q a k e → Rl q k) → SlotsMv P O
-            → Joined sc Rl (bef p) P O d n qu ls → NoIsleL ls → Joined sc Rl (aft p) P O d n qu (feedL i p e ls)
+            → Joined sc Rl (bef p) P O d n qu ls ss → NoIsleL ls → Joined sc Rl (aft p) P O d n qu (feedL i p e ls) ss
     fjoined {P = P} {O = O} oo ku nl fa rl mv (joined bg wt wh od ah ao en li sl) nis =
       joined (fbegun ku (λ _ → nl) fa bg nis) (wait-up (λ iv lc → λ { refl → nl (rl (begun-out bg iv) lc) }) ah′ wt) (whole-up oo wh) (od-up oo od) ah′ ao en li
              (mv (λ {y} t → ≺→≼ {p} {y} t) (λ x o → in-off oo x tt o) sl)
@@ -441,13 +441,14 @@ module _ {R : Set} (Rt : EmissionSet R) where
       { shut   = λ t → torn nc t
       ; unshut = λ t {c} y n → Flags.unshut fl t y λ pc → n (≼-≢ {p} {c} pc λ { refl → ne (Sound.fn (Parts.ss pt) fk y (vis e) _) })
       ; torn   = λ nt → torn nt lv
+      ; spent  = λ nt → torn nt lv
       ; owed   = λ x → proj₁ (Flags.owed fl x) , Past.nm p (proj₂ (Flags.owed fl x))
       ; ended  = λ t y n → Flags.ended fl t y (bend y n)
       ; owing  = Flags.owing fl }
 
     -- its end: closed where it fell, owing nothing past it
     flags-shut : toEv e ≡ end → Flags (bef p) k β → Flags (aft p) (record k { closed = true ; endAt = p }) β
-    flags-shut ee fl = record { shut = λ _ → subst (Frozen k p) ee fk , ≺-irrefl {p} ; unshut = λ _ _ _ → _ ; torn = λ nt → torn nt lv
+    flags-shut ee fl = record { shut = λ _ → subst (Frozen k p) ee fk , ≺-irrefl {p} ; unshut = λ _ _ _ → _ ; torn = λ nt → torn nt lv ; spent = λ nt → torn nt lv
                               ; owed = λ x → proj₁ (Flags.owed fl x) , Past.nm p (proj₂ (Flags.owed fl x))
                               ; ended = λ t y n → Flags.ended fl t y (bend y n) ; owing = Flags.owing fl }
 

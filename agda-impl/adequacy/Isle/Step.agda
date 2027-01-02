@@ -19,7 +19,7 @@ open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
-open import denotation.Position using (Pos; ix; _⊕_)
+open import denotation.Position using (ix; _⊕_)
 open import denotation.Events using (emit; stall; close)
 open import operation.driver.Pure using (PureObs; module Machine; play; ending) renaming (over to overT)
 open import adequacy.KeyOrder using (module Driver)
@@ -54,14 +54,14 @@ IOK quiet                      = ⊤₁
 ------------------------------------------------------------------------
 -- A joiner's lanes
 
-flat-ig : ∀ {R Γ A B} (c : Ctx R Γ B) {op} {f : A → PureObs Γ B} {ω d n q d′ n′ q′} {o : St Γ A} {ls ls′}
-        → ClearA c → G (plug c (flatS op f ω d n q o ls)) → GL ls′ → LSub ls′ ls → G (plug c (flatS op f ω d′ n′ q′ o ls′))
+flat-ig : ∀ {R Γ A B} (c : Ctx R Γ B) {op} {f : A → PureObs Γ B} {ω ω′ d n q d′ n′ q′} {o : St Γ A} {ls ls′}
+        → ClearA c → G (plug c (flatS op f ω d n q o ls)) → GL ls′ → LSub ls′ ls → G (plug c (flatS op f ω′ d′ n′ q′ o ls′))
 flat-ig c ca g gl sub = gd-sub c ca g (proj₁ (g-hole c g) , gl)
   λ { (a-outer a) → a-outer a ; (a-lane m a) → let (w , m′ , a′) = sub m a in a-lane m′ a′ }
 
 -- The joiner fine whatever its counters.
-FG : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → PureObs Γ B) → PureObs Γ A × Pos → St Γ A → List (St Γ B) → Set₁
-FG c op f ω o ls = ∀ {d n q} → G (plug c (flatS op f ω d n q o ls))
+FG : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → PureObs Γ B) → St Γ A → List (St Γ B) → Set₁
+FG c op f o ls = ∀ {ω d n q} → G (plug c (flatS op f ω d n q o ls))
 
 lsub-rev : ∀ {Γ B} (ls : List (St Γ B)) {z y} → z ∈ reverse ls → AttK z y → Σ _ λ w → w ∈ ls × AttK w y
 lsub-rev ls m a with ʳ++-mem ls m
@@ -74,26 +74,26 @@ new-lsub ls nz m a with ʳ++-mem (reverse ls) m
 ... | inj₂ (here refl) = ⊥-elim (nz a)
 ... | inj₂ (there ())
 
-start-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → ClearA c → FG c op f ω o ls → GL ls
+start-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → ClearA c → FG c op f o ls → GL ls
          → Ig (start c op f ω d n q o ls a p)
 start-ig c op f ω d n q o ls a p ca fg gl with closed c
 ... | true  = ca , fg
-... | false = ca , flat-ig c ca (fg {d} {n} {q}) (gl-ʳ++ (reverse ls) (gl-ʳ++ ls gl tt₁) (tt₁ , tt₁))
+... | false = ca , flat-ig c ca (fg {ω} {d} {n} {q}) (gl-ʳ++ (reverse ls) (gl-ʳ++ ls gl tt₁) (tt₁ , tt₁))
                      (new-lsub ls λ { (a-ln (a-cut ())) })
 
-dequeue-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls p → ClearA c → FG c op f ω o ls → GL ls
+dequeue-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls p → ClearA c → FG c op f o ls → GL ls
            → Ig (dequeue c op f ω d n q o ls p)
 dequeue-ig c op f ω d n []      o ls p ca fg gl = ca , fg
 dequeue-ig c op f ω d n (a ∷ q) o ls p ca fg gl = start-ig c op f ω d n q o ls a p ca fg gl
 
-admit-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → ClearA c → FG c op f ω o ls → GL ls
+admit-ig : ∀ {R Γ A B} (c : Ctx R Γ B) op (f : A → PureObs Γ B) ω d n q o ls a p → ClearA c → FG c op f o ls → GL ls
          → IOK (admit c op f ω d n q o ls a p)
 admit-ig c (mergeᶠ nothing)  f ω d n q o ls a p ca fg gl = start-ig c _ f ω d n q o ls a p ca fg gl
 admit-ig c (mergeᶠ (just m)) f ω d n q o ls a p ca fg gl with n <ᵇ m
 ... | true  = start-ig c _ f ω d n q o ls a p ca fg gl
 ... | false = ca , fg
 admit-ig c switchᶠ           f ω d n q o ls a p ca fg gl with killAll ls | kp-kill ls gl
-... | ls′ , t | gl′ , sub = start-ig c switchᶠ f ω d 0 q o ls′ a p ca (λ {d′ n′ q′} → flat-ig c ca (fg {d′} {n′} {q′}) gl′ sub) gl′
+... | ls′ , t | gl′ , sub = start-ig c switchᶠ f ω d 0 q o ls′ a p ca (λ {ω′ d′ n′ q′} → flat-ig c ca (fg {ω′} {d′} {n′} {q′}) gl′ sub) gl′
 admit-ig c exhaustᶠ          f ω d n q o ls a p ca fg gl with n ≡ᵇ 0
 ... | true  = start-ig c _ f ω d n q o ls a p ca fg gl
 ... | false = ca , fg

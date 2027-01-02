@@ -100,6 +100,19 @@ module Binders (C : Set → Set₁) where
       src     : Obs C Γ X
       scope   : Scope Γ
 
+  -- What a flatMap remembers of itself and no step reads: its outer's
+  -- program, where it subscribed, and every lane begun, oldest first — its
+  -- value, and where the lane subscribed.
+  record Outer (Γ : List Set) (A : Set) : Set₁ where
+    constructor outer
+    field
+      prog  : Obs C Γ A
+      since : Pos
+      seats : List (A × Pos)
+
+  seat : ∀ {Γ A} → Outer Γ A → A → Pos → Outer Γ A
+  seat (outer o p ss) a r = outer o p (ss ++ [ (a , r) ])
+
 ------------------------------------------------------------------------
 -- THE MACHINE'S STATE, and every step but the choice of the next mark:
 -- nothing here reads when a leaf is due, so every driver's machine and
@@ -134,10 +147,9 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
     lnS   : ∀ {A} → Bool → St Γ A → St Γ A
     -- the child is its source's switch
     takeS : ∀ {A} → Bool → (A → Bool) → Owe → St Γ A → St Γ A
-    -- the outer's program and where it subscribed, a ghost no step reads;
-    -- outer done, lanes running, the values waiting for a slot, the
-    -- outer's switch, every lane begun (oldest first)
-    flatS : ∀ {A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → St Γ B
+    -- a ghost no step reads; outer done, lanes running, the values waiting
+    -- for a slot, the outer's switch, every lane begun (oldest first)
+    flatS : ∀ {A B} → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → St Γ B
     connS : ∀ {X B} → CS Γ X → St Γ X → St (X ∷ Γ) B → St Γ B
     -- joined at `p`, live, its binder, and what it has been fed and not
     -- yet shown, each at the position it is shown at, in order
@@ -160,8 +172,8 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
     inCut   : ∀ {Γ A} → Bool → Att → Ctx R Γ A → Ctx R Γ A
     inLn    : ∀ {Γ A} → Bool → Ctx R Γ A → Ctx R Γ A
     inTake  : ∀ {Γ A} → Bool → (A → Bool) → Owe → Ctx R Γ A → Ctx R Γ A
-    inOuter : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → List (St Γ B) → Ctx R Γ B → Ctx R Γ A
-    inLanes : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Ctx R Γ B → Ctx R Γ B
+    inOuter : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → List (St Γ B) → Ctx R Γ B → Ctx R Γ A
+    inLanes : ∀ {Γ A B} → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Ctx R Γ B → Ctx R Γ B
     inSrc   : ∀ {Γ X B} → CS Γ X → St (X ∷ Γ) B → Ctx R Γ B → Ctx R Γ X
     inBody  : ∀ {Γ X B} → CS Γ X → St Γ X → Ctx R Γ B → Ctx R (X ∷ Γ) B
 
@@ -438,7 +450,7 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   begin c (map f s)         p = ok ⟨ inMap f c , pend s p , subscribing , p ⟩
   begin c (scan f z s)      p = ok ⟨ inScan f z c , pend s p , subscribing , p ⟩
   begin c (takeWhile i q s) p = ok ⟨ inCut true (attAt p) (inTake i q free c) , pend s p , subscribing , p ⟩
-  begin c (flatMap op f s)  p = ok ⟨ inCut true (attAt p) (inOuter op f (s , p) false 0 [] [] c) , pend s p , subscribing , p ⟩
+  begin c (flatMap op f s)  p = ok ⟨ inCut true (attAt p) (inOuter op f (outer s p []) false 0 [] [] c) , pend s p , subscribing , p ⟩
   -- the body under `ix 0`; its source, once the body's subscription
   -- exists, under `ix 1`
   begin c (connect s b)     p = ok ⟨ inBody (cs false true false (just p) nothing nothing p root s (scopeOf c)) (pend s (p ⊕ [ ix 1 ])) c , pend b (p ⊕ [ ix 0 ]) , subscribing , p ⊕ [ ix 0 ] ⟩
@@ -450,21 +462,21 @@ module Shape (C : Set → Set₁) (L : Set → Set) where
   begin c (defer l)         p = ok ⟨ c , pend (LaterOf.force l) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
 
   -- A lane begun under `ix 1`, unless the flatMap's own observer is closed.
-  start : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Conf R
+  start : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Conf R
   start c op f ω d n q o ls a p with closed c
   ... | true  = ⟨ c , flatS op f ω d n q o ls , absorbed , p ⟩
-  ... | false = ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f ω d (suc n) q o (reverse ls) [] c)) , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
+  ... | false = ⟨ inCut true (attAt (p ⊕ [ ix 1 ])) (inLn true (inLanes op f (seat ω a (p ⊕ [ ix 1 ])) d (suc n) q o (reverse ls) [] c)) , pend (f a) (p ⊕ [ ix 1 ]) , subscribing , p ⊕ [ ix 1 ] ⟩
 
   -- The outer done, no lane running and, `e`, none waiting: complete.
   settle : ∀ {B} → Bool → ℕ → Bool → Mode B
   settle d n e = if d ∧ (n ≡ᵇ 0) ∧ e then rising cp else absorbed
 
   -- A slot freed: the next waiting value's lane begun, else settle.
-  dequeue : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → Pos → Conf R
+  dequeue : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → Pos → Conf R
   dequeue c op f ω d n []      o ls p = ⟨ c , flatS op f ω d n [] o ls , settle d n true , p ⟩
   dequeue c op f ω d n (a ∷ q) o ls p = start c op f ω d n q o ls a p
 
-  admit : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Stepped R
+  admit : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → A → Pos → Stepped R
   admit c (mergeᶠ nothing)  f ω d n q o ls a p = ok (start c (mergeᶠ nothing) f ω d n q o ls a p)
   admit c (mergeᶠ (just m)) f ω d n q o ls a p =
     ok (if n <ᵇ m then start c (mergeᶠ (just m)) f ω d n q o ls a p
@@ -726,7 +738,7 @@ module Engine (C : Set → Set₁) (L : Set → Set) (due : ∀ {A} → L A → 
     kids c (connS k o b)           = sourceT (seek (inSrc k b c) o) (seek (inBody k o c) b)
     kids c _                       = nothing
 
-    lanes : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Obs C Γ A × Pos → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Maybe (Cand R B)
+    lanes : ∀ {R Γ A B} → Ctx R Γ B → FlatOp → (A → Obs C Γ B) → Outer Γ A → Bool → ℕ → List A → St Γ A → List (St Γ B) → List (St Γ B) → Maybe (Cand R B)
     lanes c op f ω d n q o pre []         = nothing
     lanes c op f ω d n q o pre (s ∷ post) =
       first (retag (cutT (alive s)) (seek (inLanes op f ω d n q o pre post c) s)) (lanes c op f ω d n q o (s ∷ pre) post)
