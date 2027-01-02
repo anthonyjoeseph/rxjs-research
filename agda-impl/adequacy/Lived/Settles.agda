@@ -119,7 +119,7 @@ private
            → instant p ≡ I × (∀ {q} → P.burst (just q) ∈ fs → Below q p) × at-all (K m k) (Sinceᵀ (after p))
   begun-at (reached pth same i) = proj₂ (begun o pth i)
 
-  start-next : ∀ {ν} {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
+  start-next : ∀ {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
                Halts hs → Loops ls fs Lv → Sane (within I) Lv m (everyK k) → Reached o I rs (P.settle b ∷ fs) k₀ (K m k)
              → (∀ h rs n → L.turned (L.settle b) (sim k m h rs n) ≡ L.settled b false (Liveᴹ.starting x p λ l → ⟨ c , coldS {u = p} true l , absorbed , p ⟩) (sim k m h rs n))
              → P.turned (P.settle b) (pure (K m k)) ≡ (P.burst (just p) ∷ P.settle b ∷ [] , World.sim Machine.⟨ Machine.Conf.ctx (K m k) , Machine.coldS {u = p} true (opening (seat x p) (tape x p)) , Machine.absorbed , p ⟩ ck [] 0)

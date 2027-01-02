@@ -536,7 +536,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
   run-cold-nx cl (settled {N = pnd _}         _ fr (_ , () , _))
 
   run-cold-cp : ∀ {ν} {Cr Γ A} {c : Ctx R Γ A} {e r} → closed c ≡ false
-              → Inv Rt Cr (bef e) ⟨ c , coldS {A = A} true (ending e) , absorbed , r ⟩
+              → Inv Rt Cr (bef e) ⟨ c , coldS {A = A} {u = ν} true (ending e) , absorbed , r ⟩
               → Inv Rt Cr (bef e) ⟨ c , coldS {u = ν} false over , rising cp , e ⟩
   run-cold-cp cl (settled {N = owes}          _ fr h)              = flying fr cl (cold-cp h)
   run-cold-cp cl (settled {N = dead _ _}      _ fr h)              = adrift fr cl (rest-cold h)
