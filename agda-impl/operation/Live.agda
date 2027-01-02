@@ -77,10 +77,10 @@ module _ {Own : Set → Set} {A : Set} where
   seat nothing  i = last
 
   -- The oldest it sent, where it goes, and what is left, the machine last
-  -- at tick `n`; an arrival where `place` has it.
+  -- at tick `n`; `place` has the last word on where.
   oldest : (Own A → Pos → Pos) → Time → Inbox Own A → Maybe (Maybe A × Pos × Inbox Own A)
   oldest place n (inbox []       u i b     o) = nothing
-  oldest place n (inbox (e ∷ es) u i true  o) = just (e , u ▸ seat e i , inbox es u (suc i) true o)
+  oldest place n (inbox (e ∷ es) u i true  o) = just (e , place o (u ▸ seat e i) , inbox es u (suc i) true o)
   oldest place n (inbox (e ∷ es) u i false o) = just (e , place o (v ▸ seat e 0) , inbox es v 1 false o)
     where v = fired (suc n) (u ▸ last)
 
@@ -101,7 +101,7 @@ module _ {Held : Set → Set} {A : Set} where
   due : Leaf Held A → Maybe Key
   due (made _)   = nothing
   due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))
-  due (done e)   = just (atᴷ (e ⊕ [ last ]))
+  due (done e)   = just (atᴷ (e ⊕ [ ix 1 ]))
   due over       = nothing
 
 ------------------------------------------------------------------------
@@ -139,7 +139,8 @@ record Host (R : Set) (ℓ : Level) : Set (lsuc (lsuc lzero) ⊔ lsuc ℓ) where
     -- an entry, one thread at a time, and what follows the outermost
     entry  : ∀ {X} → M ⊤ → M X → M X
     -- a cold about to start; started, handed how to send and how to ask
-    -- whether its observer is closed; stopped; and where its arrivals go
+    -- whether its observer is closed; stopped; and where what it sends
+    -- goes, given where the driver counts it to be
     fresh  : ∀ {A} → Cold A → Pos → Own A
     start  : ∀ {A} → Cold A → Made A → (Maybe A → M ⊤) → M Bool → M ⊤
     stop   : ∀ {A} → Own A → Own A × M ⊤
@@ -173,12 +174,15 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
   tears (_ ∷ ls)            = tears ls
 
   -- Each instant's end told, the earliest first, while any is owed.
+  tells-end : (List ℕ → M ⊤) → (⊤ → M ⊤) → Maybe (List ℕ × Key) → M ⊤
+  tells-end pulse self nothing        = pure tt
+  tells-end pulse self (just (π , _)) = pulse π >> self tt
+
+  drains : (List ℕ → M ⊤) → (⊤ → M ⊤) → ⊤ → M ⊤
+  drains pulse self _ = get λ k → tells-end pulse self (Ends.ready k)
+
   drain : (List ℕ → M ⊤) → M ⊤
-  drain pulse = fix (λ self _ → get λ k → go self (Ends.ready k)) tt
-    where
-      go : (⊤ → M ⊤) → Maybe (List ℕ × Key) → M ⊤
-      go self nothing        = pure tt
-      go self (just (π , _)) = pulse π >> self tt
+  drain pulse = fix (drains pulse) tt
 
   -- An emission of the cold at `π`: into its cell, and its leaf pushed.
   -- A completion stops it.

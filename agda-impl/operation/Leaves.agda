@@ -14,8 +14,7 @@ module Read (C : Set → Set₁) {L L′ : Set → Set} (v : ∀ {A} → L A →
   private
     module S  = O.Shape C L
     module S′ = O.Shape C L′
-  open S using (pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS;
-                top; inMap; inScan; inCut; inLn; inTake; inOuter; inLanes; inSrc; inBody; ⟨_,_,_,_⟩)
+  open S using (pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS)
 
   mutual
     st : ∀ {Γ A} → S.St Γ A → S′.St Γ A
@@ -35,18 +34,3 @@ module Read (C : Set → Set₁) {L L′ : Set → Set} (v : ∀ {A} → L A →
     sts : ∀ {Γ A} → List (S.St Γ A) → List (S′.St Γ A)
     sts []       = []
     sts (s ∷ ls) = st s ∷ sts ls
-
-  ctx : ∀ {R Γ A} → S.Ctx R Γ A → S′.Ctx R Γ A
-  ctx top                                 = S′.top
-  ctx (inMap f c)                         = S′.inMap f (ctx c)
-  ctx (inScan f z c)                      = S′.inScan f z (ctx c)
-  ctx (inCut l a c)                       = S′.inCut l a (ctx c)
-  ctx (inLn b c)                          = S′.inLn b (ctx c)
-  ctx (inTake i q w c)                    = S′.inTake i q w (ctx c)
-  ctx (inOuter op f ω d n q ls c)         = S′.inOuter op f ω d n q (sts ls) (ctx c)
-  ctx (inLanes op f ω d n q o pre post c) = S′.inLanes op f ω d n q (st o) (sts pre) (sts post) (ctx c)
-  ctx (inSrc k b c)                       = S′.inSrc k (st b) (ctx c)
-  ctx (inBody k o c)                      = S′.inBody k (st o) (ctx c)
-
-  conf : ∀ {R} → S.Conf R → S′.Conf R
-  conf ⟨ c , s , m , p ⟩ = S′.⟨ ctx c , st s , m , p ⟩

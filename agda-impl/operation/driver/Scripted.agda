@@ -13,9 +13,9 @@
 -- a run where two subscriptions are answered differently is one of these.
 --
 -- Between arrivals the world's clock picks who is next, the script keyed
--- least; an arrival sits where its script has it (`place`), as live ones
--- sit in the order they came.  A cold asks before it sends, as one that
--- did not would only be ignored.
+-- least; what a cold sends sits where its script has it (`place`), which
+-- for a recorded run is where the driver counted it to be.  A cold asks
+-- before it sends, as one that did not would only be ignored.
 module operation.driver.Scripted where
 
 open import Data.Bool using (Bool; true; false; if_then_else_)
@@ -180,7 +180,7 @@ module Scripted (V : Memory) (R : Set) where
       plays : ∀ {t} → Pos → ℕ → Root → ℕ → Frame A t → Bool → Mˢ ⊤
       plays p τ u i fr         true  = moves p p over
       plays p τ u i (emit a k) false = moves p (u ▸ ix i) (play τ u (suc i) _ k) then λ _ → send (just a)
-      plays p τ u i (stall k)  false = moves p p (play τ u i _ (Frame∞.force k))
+      plays p τ u i (stall k)  false = moves p p (play τ u (suc i) _ (Frame∞.force k))
       plays p τ u i (close k)  false = moves p p (rest τ (u ▸ last) (From∞.force k))
 
       go : Pos → Tape A → Mˢ ⊤
@@ -189,8 +189,11 @@ module Scripted (V : Memory) (R : Set) where
       go p (play τ u i t fr) = closed then plays p τ u i fr
 
   -- Its subscription: every step of its burst, one after another.
+  bursts : ∀ {A} → Made A → (Maybe A → Mˢ ⊤) → Mˢ Bool → (⊤ → Mˢ ⊤) → ⊤ → Mˢ ⊤
+  bursts r send closed self _ = load r then λ b → if early (Inbox.own b) then (turn r send closed then self) else still tt
+
   starts : ∀ {A} → Timeline A → Made A → (Maybe A → Mˢ ⊤) → Mˢ Bool → Mˢ ⊤
-  starts c r send closed = tied (λ self _ → load r then λ b → if early (Inbox.own b) then (turn r send closed then self) else still tt) tt
+  starts c r send closed = tied (bursts r send closed) tt
 
   host : Host R (lsuc lzero)
   host = record
@@ -230,7 +233,7 @@ module Scripted (V : Memory) (R : Set) where
   view m overᴸ      = over
 
   viewed : Mem → Conf R → Machine.Conf R
-  viewed m = Leaves.Read.conf Timeline (λ {A} → view m {A})
+  viewed m k = Machine.⟨ Machine.top , Leaves.Read.st Timeline (λ {A} → view m {A}) (Liveᴹ.plug (Conf.ctx k) (Conf.foc k)) , Machine.absorbed , Conf.pos k ⟩
 
   -- A started cold's next step, taken from outside the machine; an
   -- instant's end is none of the clock's.
@@ -240,12 +243,15 @@ module Scripted (V : Memory) (R : Set) where
 
   -- The script whose next step is keyed least goes next, while any is
   -- left.
+  goes : (⊤ → Mˢ ⊤) → Conf R → Maybe (List ℕ × Key) → Mˢ ⊤
+  goes self k nothing        = still tt
+  goes self k (just (π , _)) = wakes π (poke π k) then self
+
+  clocks : (⊤ → Mˢ ⊤) → ⊤ → Mˢ ⊤
+  clocks self _ = act λ s → on (goes self (Sim.conf s) (Machine.ready (viewed (Sim.mem s) (Sim.conf s)))) s
+
   clock : ⊤ → Mˢ ⊤
-  clock = tied λ self _ → act λ s → on (goes self (Sim.conf s) (Machine.ready (viewed (Sim.mem s) (Sim.conf s)))) s
-    where
-      goes : (⊤ → Mˢ ⊤) → Conf R → Maybe (List ℕ × Key) → Mˢ ⊤
-      goes self k nothing        = still tt
-      goes self k (just (π , _)) = wakes π (poke π k) then self
+  clock = tied clocks
 
   -- What a live run shows of a program, with fuel: subscribed, then every
   -- arrival its scripts hold.
