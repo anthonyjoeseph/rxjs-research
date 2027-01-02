@@ -42,9 +42,8 @@ open import adequacy.Least using (Lo; k-own; k-kid; k-take)
 open import adequacy.Floor.Keys using (Into; sub-at; lo-weaken)
 open import adequacy.Apart.Floor using (floor)
 open import adequacy.Rows using (full; tapeE)
-open import adequacy.Path using (Path; _⇜_; _▸τ_)
-open import adequacy.Simulation using (Simulation; module Along)
-open import adequacy.Simulated using (cursor)
+open import adequacy.Path using (Path; _⇜_; _▹τ_)
+open import adequacy.Simulated using (inv-at)
 open import adequacy.Cursor using (Cur; bef; Behind; _≈_; voc; Rgn; Sound; Lane; Runs; Kill; polF; JoinF; LanesIn; JRl; JRo; JInv;
                                    h-live; h-end; h-kill; Parts; s-cold; s-took; o-cp)
 open import adequacy.Cursor.Frame using (Fr; owes; dead; lane; lanecut; pnd; f-top; f-map; f-scan; f-cut; f-take; f-took; f-outer;
@@ -218,11 +217,6 @@ module _ {R : Set} (o : PureObs [] R) where
   lift₀ (f-islec _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ oz iz) _ ()
   lift₀ (f-islep _ _ _ _ _ _ _ _ _ _ _ _ _ _ oz iz) _ ()
 
-  -- The cursor invariant where a run has reached.
-  inv-at : ∀ {rs k} → Path (load o) rs k → Σ Cur λ Cr → Σ Cur λ C → Inv Rt Cr C k
-  inv-at pth with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o))
-  ... | (Cr , C , i , _) , _ = Cr , C , i
-
   -- A part no live node reads is under a closed frame.
   adrift-no : ∀ {Cr C Γ A} {c : Ctx R Γ A} {Rg D P E} → closed c ≡ false → Fr Rt Cr C Rg c (dead D P) E → ⊥
   adrift-no cl fr = subst T cl (dead-closed Rt fr refl)
@@ -249,7 +243,7 @@ module _ {R : Set} (o : PureObs [] R) where
   -- end, owed, carried up from the frame above.
   fail-below : ∀ {rs Γ A} {w : A → Bool} {c : Ctx R Γ A} {s a y}
              → Path (load o) rs ⟨ inTake false w free c , s , rising (nx a) , y ⟩ → w a ≡ false → ¬ ¬ Below Rt y
-  fail-below {w = w} {c} {s} {a} {y} pth wa with inv-at pth
+  fail-below {w = w} {c} {s} {a} {y} pth wa with inv-at o pth
   ... | _ , _ , flying (f-take fr nf m sd) _ (sy , row) =
     let nk  = subst (λ b → T (not b)) (sym wa) tt
         lo₁ : Lo (plug c (takeS false w (cpAt y) s)) (at (y ⊕ [ last ]))
@@ -269,39 +263,39 @@ module _ {R : Set} (o : PureObs [] R) where
   -- shows it, a joiner or a source sets it a level down, or a take's
   -- failure ends under it.
   climb : ∀ {rs Γ A} {c : Ctx R Γ A} {s a y} → Path (load o) rs ⟨ c , s , rising (nx a) , y ⟩ → closed c ≡ false → ¬ ¬ Below Rt y
-  climb {c = top} pth cl with inv-at pth
+  climb {c = top} pth cl with inv-at o pth
   ... | _ , _ , flying (f-top m) _ (_ , row) = λ κ → κ (_ , _ , voc m row , [] , sym (⊕-identityʳ _))
   ... | _ , _ , adrift fr cl′ _ = ⊥-elim (adrift-no cl′ fr)
   ... | _ , _ , settled () _ _
-  climb {c = inMap f c} pth cl = climb {c = c} (pth ▸τ (_ , refl)) cl
-  climb {c = inScan f z c} pth cl = climb {c = c} (pth ▸τ (_ , refl)) cl
-  climb {c = inCut true a c} pth cl = climb {c = c} (pth ▸τ (_ , refl)) cl
+  climb {c = inMap f c} pth cl = climb {c = c} (pth ▹τ (_ , refl)) cl
+  climb {c = inScan f z c} pth cl = climb {c = c} (pth ▹τ (_ , refl)) cl
+  climb {c = inCut true a c} pth cl = climb {c = c} (pth ▹τ (_ , refl)) cl
   climb {c = inCut false a c} pth ()
-  climb {c = inLn b c} pth cl = climb {c = c} (pth ▸τ (_ , refl)) cl
+  climb {c = inLn b c} pth cl = climb {c = c} (pth ▹τ (_ , refl)) cl
   climb {c = inTake i w free c} {s} {a} {y} pth cl with w a in wa
-  ... | true = climb {c = c} (pth ▸τ pass-step {i = i} {w = w} {c = c} {s = s} {a = a} {y = y} wa) cl
+  ... | true = climb {c = c} (pth ▹τ pass-step {i = i} {w = w} {c = c} {s = s} {a = a} {y = y} wa) cl
   climb {c = inTake true w free c} {s} {a} {y} pth cl | false =
-    λ κ → climb {c = c} (pth ▸τ incl-step {w = w} {c = c} {s = s} {a = a} {y = y} wa) cl (λ b → κ (below-up [ ix 0 ] b))
+    λ κ → climb {c = c} (pth ▹τ incl-step {w = w} {c = c} {s = s} {a = a} {y = y} wa) cl (λ b → κ (below-up [ ix 0 ] b))
   climb {c = inTake false w free c} {s} {a} {y} pth cl | false = fail-below {w = w} {c = c} {s = s} {a = a} {y = y} pth wa
   climb {c = inTake i w (cpAt r) c} pth ()
   climb {c = inTake i w (cutAt r) c} pth ()
   climb {c = inTake i w (overAt r) c} pth ()
-  climb {c = inOuter op f ω d n qu ls c} {s} pth cl with inv-at pth
+  climb {c = inOuter op f ω d n qu ls c} {s} pth cl with inv-at o pth
   ... | _ , _ , flying fr _ fy = λ κ → κ (lifted-below (flo o pth tt) (Outer.outer-row o fr (lo₀ c {flatS op f ω d n qu s ls} (flo o pth tt)) fy))
   ... | _ , _ , adrift fr cl′ _ = ⊥-elim (adrift-no cl′ fr)
   ... | _ , _ , settled () _ _
-  climb {c = inLanes op f ω d n qu o′ pre post c} pth cl with inv-at pth
-  ... | _ , _ , flying (f-lanes {b = true} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) _ (_ , _ , refl , _ , _) = climb {c = c} (pth ▸τ (_ , refl)) cl
+  climb {c = inLanes op f ω d n qu o′ pre post c} pth cl with inv-at o pth
+  ... | _ , _ , flying (f-lanes {b = true} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) _ (_ , _ , refl , _ , _) = climb {c = c} (pth ▹τ (_ , refl)) cl
   ... | _ , _ , flying (f-lanes {b = false} _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) _ (_ , _ , _ , () , _)
   ... | _ , _ , flying (d-lanes _ _ _ _ _ _ _) _ ()
   ... | _ , _ , adrift fr cl′ _ = ⊥-elim (adrift-no cl′ fr)
   ... | _ , _ , settled () _ _
-  climb {c = inSrc k b c} {s} pth cl with inv-at pth
+  climb {c = inSrc k b c} {s} pth cl with inv-at o pth
   ... | _ , _ , flying fr _ fy = λ κ → κ (lifted-below (flo o pth tt) (Outer.src-step o fr (lo₀ (inSrc k b c) {s} (flo o pth tt)) fy))
   ... | _ , _ , adrift fr cl′ _ = ⊥-elim (adrift-no cl′ fr)
   ... | _ , _ , settled () _ _
   climb {c = inBody k o′ c} pth cl with CS.srcLive k in sl
-  ... | true = climb {c = c} (pth ▸τ body-step sl) cl
+  ... | true = climb {c = c} (pth ▹τ body-step sl) cl
   climb {c = inBody k o′ c} pth () | false
 
   -- A stall's or a close's skip: owed where the search found it, in its
@@ -310,7 +304,7 @@ module _ {R : Set} (o : PureObs [] R) where
             → Path (load o) rs ⟨ c , s , absorbed , q ⟩
             → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} true l) leafM (at y))
             → closed c′ ≡ false → InE (tapeE l) y skip → ¬ ¬ Below Rt y
-  tick-skip {c = c} {s} pth fd cl tr with inv-at pth
+  tick-skip {c = c} {s} pth fd cl tr with inv-at o pth
   ... | _ , _ , iv with Over.focus Rt pth fd iv
   ...   | _ , settled {N = owes} _ fr h@(s-cold _ _ _ tw) with tw tr
   ...     | ow , r , g with fr-shift Rt fr h ow (proj₂ (found-lo c s fd))
@@ -325,6 +319,6 @@ module _ {R : Set} (o : PureObs [] R) where
              → Path (load o) rs ⟨ c , s , absorbed , q ⟩
              → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , coldS {u = ν} true (play τ u i t fr)) leafM (at (u ▸ ix i)))
              → closed c′ ≡ false → ¬ ¬ Below Rt (u ▸ ix i)
-  tick-below {c = c} {s} {q} {fr = emit a f} pth fd cl = climb (pth ▸τ emit-step {c = c} {s = s} {q = q} fd cl) cl
+  tick-below {c = c} {s} {q} {fr = emit a f} pth fd cl = climb (pth ▹τ emit-step {c = c} {s = s} {q = q} fd cl) cl
   tick-below {fr = stall f}  pth fd cl = tick-skip pth fd cl at-skip
   tick-below {fr = close f}  pth fd cl = tick-skip pth fd cl at-skip

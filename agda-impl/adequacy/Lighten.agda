@@ -37,7 +37,7 @@ open import adequacy.Weight using (Clock; W; Wᶜ; anc; listed; depth; syn; one;
 open import denotation.Prefixes using (prefixes)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-least; found-plug)
 open import adequacy.Simulated using (cursor)
-open import adequacy.Path using (Path; Still)
+open import adequacy.Path using (Chain; path; Still)
 open import adequacy.Stamped using (frame-ahead; slot-next; seat-ahead; pend-focus)
 open import adequacy.Floor.Keys using (below)
 open import adequacy.Floor using (fed-ahead)
@@ -78,7 +78,7 @@ true-stable false nn = ⊥-elim (nn λ ())
 -- next, the least mark a run finds, keyed at a position, is keyed at or
 -- before it.
 mark-short : ∀ {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {s q p e Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ mk u}
-           → Path (load o) rs ⟨ c , s , absorbed , q ⟩
+           → Chain (load o) rs ⟨ c , s , absorbed , q ⟩
            → Aimed o (cursorᴿ nothing (conv rs)) p e
            → search top (plug c s) ≡ just (found (Γ′ , A′ , c′ , s′) mk (at u)) → at p <ᴷ at u ≡ false
 mark-short {R} o {rs} {c = c} {s} {p = p} {u = u} pth m fd
@@ -137,7 +137,7 @@ module Begun {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (co
     ... | just κ  = s≤s (wt-ahead D κ (h refl))
     ... | nothing = s≤s z≤n
 
-  begun : ∀ (o′ : PureObs Γ A) {τ k′} → Path (load o) rs ⟨ c , pend o′ q , subscribing , q ⟩
+  begun : ∀ (o′ : PureObs Γ A) {τ k′} → Chain (load o) rs ⟨ c , pend o′ q , subscribing , q ⟩
         → Driver.step R ⟨ c , pend o′ q , subscribing , q ⟩ ≡ Driver.silent τ k′
         → (∀ {q′} → q′ ∈ L → at q <ᴷ at q′ ≡ true → Clock k′ <ᴷ at q′ ≡ true)
         → Wᶜ L p (at q) k′ < Wᶜ L p (at q) ⟨ c , pend o′ q , subscribing , q ⟩
@@ -161,12 +161,12 @@ module Begun {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (co
 -- strictly past where it was made; a defer passes its guard row, so is
 -- never still.
 lightens-begin : ∀ {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {s q k′ p e}
-               → Path (load o) rs ⟨ c , s , subscribing , q ⟩
+               → Chain (load o) rs ⟨ c , s , subscribing , q ⟩
                → Aimed o (cursorᴿ nothing (conv rs)) p e
                → ∀ ks → (∀ {q′ e′} → enter (⟦ o ⟧ []ᴬ) root q′ e′ → q′ ≼ p → q′ ∈ ks)
                → Still (ks ++ anc ks) k′ ⟨ c , s , subscribing , q ⟩
                → Wᶜ (ks ++ anc ks) p (at q) k′ < Wᶜ (ks ++ anc ks) p (at q) ⟨ c , s , subscribing , q ⟩
-lightens-begin o {c = c} {q = q} pth m ks cov ((τ , eq) , kept) with pend-focus o pth
+lightens-begin o {c = c} {q = q} pth m ks cov ((τ , eq) , kept) with pend-focus o (path pth)
 ... | o′ , refl = Begun.begun o m ks cov c q o′ pth eq kept
 
 -- AN UNSUBSCRIBE SHEDS: tearing a tree down leaves it no heavier.
@@ -339,7 +339,7 @@ module Rose {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (con
             dbl = solve-∀
 
   rose : ∀ {Γ A} (c : Ctx R Γ A) s ε {τ k′}
-       → Path (load o) rs ⟨ c , s , rising ε , q ⟩ → Gd o q c ε p
+       → Chain (load o) rs ⟨ c , s , rising ε , q ⟩ → Gd o q c ε p
        → Driver.step R ⟨ c , s , rising ε , q ⟩ ≡ Driver.silent τ k′ → Kept k′
        → Wᶜ L p (at q) k′ < Wᶜ L p (at q) ⟨ c , s , rising ε , q ⟩
   rose top s (nx a) pth g () kept
@@ -386,7 +386,7 @@ module Rose {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (con
   rose (inLanes op f ω d n (a ∷ qs) o′ pre post c) s cp pth g refl kept | true | true  = up c _ (lanes-le (depth c) o′ pre post s) z≤n
   rose (inLanes op f ω d n (a ∷ qs) o′ pre post c) s cp pth g refl kept | true | false = ⊥-elim (begun kept g)
   rose (inSrc k b c) s ε pth g eq kept =
-    ⊥-elim (clash (kept (under-listed o p ks cov (echo-guard o pth m)) (below q)) (fed-ahead o pth (_ , eq)))
+    ⊥-elim (clash (kept (under-listed o p ks cov (echo-guard o pth m)) (below q)) (fed-ahead o (path pth) (_ , eq)))
   rose (inBody k o′ c) s (nx b) pth g eq kept with CS.srcLive k
   rose (inBody k o′ c) s (nx b) pth g refl kept | true  = up c _ ≤-refl ≤-refl
   rose (inBody k o′ c) s (nx b) pth g refl kept | false = up c _ ≤-refl z≤n
@@ -592,7 +592,7 @@ module Run {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (conv
 
   -- A STILL MARK RUN LIGHTENS: the least mark found and run, weighed at
   -- its key, the run's clock.
-  go : ∀ {Γ A} (c : Ctx R Γ A) s → Path (load o) rs ⟨ c , s , absorbed , q ⟩
+  go : ∀ {Γ A} (c : Ctx R Γ A) s → Chain (load o) rs ⟨ c , s , absorbed , q ⟩
      → ∀ {τ k′} → Driver.step R ⟨ c , s , absorbed , q ⟩ ≡ Driver.silent τ k′
      → Wᶜ L p (Clock ⟨ c , s , absorbed , q ⟩) k′ < W L p ⟨ c , s , absorbed , q ⟩
   go c s pth {τ} {k′} with search top (plug c s) in fd
@@ -602,14 +602,14 @@ module Run {R} (o : PureObs [] R) {rs p e} (m : Aimed o (cursorᴿ nothing (conv
       (At.runs κ c′ (found-mark c s fd) (proj₁ (found-least {t = plug c s} fd))
         (λ { refl → mark-short o pth m fd })
         (λ { cl {u = u} {i = i} {fr = fr} refl refl refl → true-stable (listed L (at (u ▸ ix i))) λ k →
-               tick-below o pth fd cl λ (_ , _ , tr , xs , eq) →
+               tick-below o (path pth) fd cl λ (_ , _ , tr , xs , eq) →
                  k (∈-listed L (u ▸ ix i) (under-listed o p ks cov
                       (cap {y = u ▸ ix i} tr (xs , eq) (proj₁ (Outer.met o pth m)) (≮-≼ p (u ▸ ix i) (mark-short o pth m fd))))) })
-        (λ { refl refl dr → frame-ahead o pth fd dr })
+        (λ { refl refl dr → frame-ahead o (path pth) fd dr })
         eq)
 
 -- STILL STEPS LIGHTEN, WEIGHED AT THE CLOCK THEY START FROM.
-still-lightens : ∀ {R} (o : PureObs [] R) {rs k k′ p e} → Path (load o) rs k
+still-lightens : ∀ {R} (o : PureObs [] R) {rs k k′ p e} → Chain (load o) rs k
                → Aimed o (cursorᴿ nothing (conv rs)) p e
                → ∀ ks → (∀ {q e′} → enter (⟦ o ⟧ []ᴬ) root q e′ → q ≼ p → q ∈ ks)
                → Still (ks ++ anc ks) k′ k → Wᶜ (ks ++ anc ks) p (Clock k) k′ < W (ks ++ anc ks) p k

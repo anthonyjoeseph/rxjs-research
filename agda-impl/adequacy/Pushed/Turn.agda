@@ -35,7 +35,7 @@ open import adequacy.Apart.Items using (items)
 open import adequacy.Apart.Region using (Sep; cl; bk; cn; tl; pt)
 open import adequacy.Found using (Marked; leafK; conK; found-mark; found-least; found-plug)
 open import adequacy.Least using (Lo; seek-none)
-open import adequacy.Path using (Path; []; tau; _▸_)
+open import adequacy.Path using (Path; []; tau; _▹_)
 open import adequacy.Stamped using (StOK; stamped; plug-ok; pend-focus)
 open import adequacy.Pushed.Keeps using (At; One; Kept; Warm; begin-keeps; rise-keeps; run-keeps)
 open import adequacy.Pushed.Nest using (unlocal; bnd; Beneath; Held; held; Nest; clock; inside; MN; MR; TN; TR; mn-fresh; tn-over;
@@ -437,7 +437,7 @@ module _ {R : Set} (o : PureObs [] R) where
                     (lo-owed (plug c′ (coldS {u = ν₁} _ l₁)) (ok-at pth′) (floor o pth′ tt)))
         }
         where
-          pth′ = pth ▸ tau (key′ e) []
+          pth′ = pth ▹ tau (key′ e) []
           word : ∀ {A} (l : Tape A) → TN N l → Sinceᵀ (after y) l → TR N y l
           word l x s = s , x
 

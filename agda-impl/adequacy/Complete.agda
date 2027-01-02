@@ -40,7 +40,7 @@ open import adequacy.Simulation using (Simulation; sound; quiet-root; module Alo
 open import adequacy.Weight using (Clock; W; Wᶜ-kept; anc)
 open import adequacy.Lighten using (still-lightens)
 open import adequacy.Floor using (clock-mono)
-open import adequacy.Path using (_⊑_; ⊑i; ⊑-trans; Path; []; tau; val; _▸_; then; Next; more; done; _⇜_; _▸τ_; Still)
+open import adequacy.Path using (_⊑_; ⊑i; ⊑-trans; Chain; path; []; tau; val; _▸_; then; Next; more; done; _⇜_; _▸τ_; Still)
 
 -- Of `qs`, those strictly past `κ`.
 ahead : Key → List Pos → ℕ
@@ -72,7 +72,7 @@ ahead-drop {κ} {κ′} {qs = r ∷ _} h (there m) p n with κ′ <ᴷ at r in e
 
 -- STILL STEPS LIGHTEN: a still step's clock leaves every listed row ahead
 -- that was, so no mark weighs more at the clock it ends on.
-still-lowers : ∀ {R} (o : PureObs [] R) {rs k k′ p e} → Path (load o) rs k
+still-lowers : ∀ {R} (o : PureObs [] R) {rs k k′ p e} → Chain (load o) rs k
              → Aimed o (cursor nothing (conv rs)) p e
              → ∀ ks → (∀ {q e′} → enter (⟦ o ⟧ []ᴬ) root q e′ → q ≼ p → q ∈ ks)
              → Still (ks ++ anc ks) k′ k → W (ks ++ anc ks) p k′ < W (ks ++ anc ks) p k
@@ -82,12 +82,12 @@ still-lowers o {k′ = k′} {p} pth m ks cov (st , kept) =
 -- STILL STEPS ARE FEW: short of a row a reader meets next, a run whose
 -- clock passes no row at or before it, nor any ancestor of one, takes
 -- finitely many steps.
-still-finite : ∀ {R} (o : PureObs [] R) {rs k p e} → Path (load o) rs k
+still-finite : ∀ {R} (o : PureObs [] R) {rs k p e} → Chain (load o) rs k
              → Aimed o (cursor nothing (conv rs)) p e
              → ∀ ks → (∀ {q e′} → enter (⟦ o ⟧ []ᴬ) root q e′ → q ≼ p → q ∈ ks) → Acc (Still (ks ++ anc ks)) k
 still-finite o {rs} {k} {p} pth₀ m ks cov = go (<-wellFounded (W (ks ++ anc ks) p k)) pth₀
   where
-    go : ∀ {k} → Acc _<_ (W (ks ++ anc ks) p k) → Path (load o) rs k → Acc (Still (ks ++ anc ks)) k
+    go : ∀ {k} → Acc _<_ (W (ks ++ anc ks) p k) → Chain (load o) rs k → Acc (Still (ks ++ anc ks)) k
     go (acc r) pth = acc λ st → go (r (still-lowers o pth m ks cov st)) (pth ▸τ proj₁ st)
 
 -- Whether a row lies past a cursor.
@@ -130,7 +130,7 @@ past-drop c {p} {x ∷ xs} a (there m) with after? (just p) x | after? c x
 
 -- What a run shows next, at or before `q`.
 data Toward {R : Set} (k : Conf R) (q : Pos) : Set₁ where
-  shows : ∀ {p a k′} → Path k [ (p , nx a) ] k′ → p ≼ q → Toward k q
+  shows : ∀ {p a k′} → Chain k [ (p , nx a) ] k′ → p ≼ q → Toward k q
   ends  : ∀ {p} → Steps k [ (p , cp) ] → p ≼ q → Toward k q
 
 module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
@@ -189,7 +189,7 @@ module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
     --   an of's run as a full `≃` on rows, as do the subscribes and the climbs,
     --   so most silent steps drop no row and the measure never moves; a
     --   strengthened `Moves.silent` tracking dropped rows would fuel nothing.
-    silent-finite : ∀ {rs k p e} → Path (load o) rs k → Aimed o (cursor nothing (conv rs)) p e → Acc _⇜_ k
+    silent-finite : ∀ {rs k p e} → Chain (load o) rs k → Aimed o (cursor nothing (conv rs)) p e → Acc _⇜_ k
     silent-finite {rs} {k₀} {p} {e} pth₀ m = fuel _ ≤-refl (still-finite o pth₀ m ks₀ listed₀) pth₀
       where
         few = proj₂ (proj₁ m)
@@ -209,29 +209,29 @@ module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
         ... | no ne    = there (proj₂ few tq (≼-≢ le ne))
 
         mutual
-          fuel : ∀ n {k} → μ k ≤ n → Acc (Still ks) k → Path (load o) rs k → Acc _⇜_ k
+          fuel : ∀ n {k} → μ k ≤ n → Acc (Still ks) k → Chain (load o) rs k → Acc _⇜_ k
           fuel n {k} le (acc rec) pth = acc λ {k′} st → on n le rec pth st (μ k′ <? μ k)
 
-          on : ∀ n {k k′} → μ k ≤ n → (∀ {k″} → Still ks k″ k → Acc (Still ks) k″) → Path (load o) rs k → k′ ⇜ k
+          on : ∀ n {k k′} → μ k ≤ n → (∀ {k″} → Still ks k″ k → Acc (Still ks) k″) → Chain (load o) rs k → k′ ⇜ k
              → Dec (μ k′ < μ k) → Acc _⇜_ k′
           on zero    le _ _ _ (yes lt) = ⊥-elim (n≮0 (<-≤-trans lt le))
           on (suc n) le _ pth st (yes lt) = fuel n (≤-pred (≤-trans lt le)) (still-finite o (pth ▸τ st) m ks₀ listed₀) (pth ▸τ st)
           on n {k} {k′} le rec pth st (no ¬lt) = fuel n (≤-trans (ahead-mono h ks) le) (rec (st , kept)) (pth ▸τ st)
             where
-              h = clock-mono o pth st
+              h = clock-mono o (path pth) st
               kept : ∀ {q} → q ∈ ks → Clock k <ᴷ at q ≡ true → Clock k′ <ᴷ at q ≡ true
               kept {q} mq c with Clock k′ <ᴷ at q in e′
               ... | true  = refl
               ... | false = ⊥-elim (¬lt (ahead-drop h mq c e′))
 
-    progress : ∀ {rs k p e} → Path (load o) rs k → Meets t (conv rs ++ [ (p , e) ]) → Next k p e
+    progress : ∀ {rs k p e} → Chain (load o) rs k → Meets t (conv rs ++ [ (p , e) ]) → Next k p e
     progress {rs} pth m =
       let (i , r) = along nothing pth i₀ t₀
           h = last {c = nothing} (conv rs) m
       in next (cursor nothing (conv rs)) i r h (silent-finite pth (aimed S {c = cursor nothing (conv rs)} h))
 
     -- Shown what was met so far, a run shows what is met next.
-    go : ∀ {rs₀ k} → Path (load o) rs₀ k → Run t nothing (conv rs₀) → ∀ rs → Run t (cursor nothing (conv rs₀)) rs
+    go : ∀ {rs₀ k} → Chain (load o) rs₀ k → Run t nothing (conv rs₀) → ∀ rs → Run t (cursor nothing (conv rs₀)) rs
        → Σ _ λ rs′ → Steps k rs′ × conv rs′ ≡ rs
     go pth met [] _ = [] , [] , refl
     go {rs₀} pth met ((p , e) ∷ rs) (h ∷ r) with progress pth (join (conv rs₀) met (h ∷ []))
@@ -248,7 +248,7 @@ module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
     func : ∀ {y e e′} → t y e → t y e′ → e ≡ e′
     func tp tq = InvAt.func (inv-⟦⟧ o []ᴬ (λ ()) root (tt , λ ())) tp tq
 
-    path-steps : ∀ {k : Conf R} {rs k′} → Path k rs k′ → Steps k rs
+    path-steps : ∀ {k : Conf R} {rs k′} → Chain k rs k′ → Steps k rs
     path-steps []          = []
     path-steps (tau e pth) = tau e (path-steps pth)
     path-steps (val e pth) = val e (path-steps pth)
@@ -273,13 +273,13 @@ module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
         on (Driver.complete p) eq     = ends (fin eq) (proj₂ (simfin i eq) seen)
         on Driver.drained eq          = ⊥-elim (dry i eq seen)
 
-    toward-from : ∀ {rs k q e} → Path (load o) rs k → Seen t q e → Visible e → Read.After (cursor nothing (conv rs)) q → Toward k q
+    toward-from : ∀ {rs k q e} → Chain (load o) rs k → Seen t q e → Visible e → Read.After (cursor nothing (conv rs)) q → Toward k q
     toward-from {rs} pth s vi aq =
       let (i , r) = along nothing pth i₀ t₀
       in toward (cursor nothing (conv rs)) i r (proj₁ (proj₁ s)) vi aq (silent-finite pth (s , vi , aq))
 
     -- A run met short of a visible row past it has not ended.
-    unfinished : ∀ {k c rs q e} → Steps k rs → Run t c (conv rs) → t q e → Visible e → Read.After (cursor c (conv rs)) q → Σ _ (Path k rs)
+    unfinished : ∀ {k c rs q e} → Steps k rs → Run t c (conv rs) → t q e → Visible e → Read.After (cursor c (conv rs)) q → Σ _ (Chain k rs)
     unfinished []         _       _  _  _  = _ , []
     unfinished (tau e st) m       tq vi aq = let (_ , pth) = unfinished st m tq vi aq in _ , tau e pth
     unfinished (val e st) (_ ∷ m) tq vi aq = let (_ , pth) = unfinished st m tq vi aq in _ , val e pth
@@ -303,14 +303,14 @@ module _ {R : Set} (o : PureObs [] R) (S : Simulation o) where
       ... | no ne    | h = ⊥-elim (loud vi (quiet-root o (proj₁ (proj₁ (proj₁ h))) tq (≼-≢ pq ne)))
 
       mutual
-        toward-met : ∀ {rs k} c → cursor nothing (conv rs) ≡ c → Path (load o) rs k → Read.After c q → Acc _<_ (past c ks)
+        toward-met : ∀ {rs k} c → cursor nothing (conv rs) ≡ c → Chain (load o) rs k → Read.After c q → Acc _<_ (past c ks)
                    → Σ _ λ rs′ → Meets t (conv rs ++ rs′ ++ [ (q , e) ])
         toward-met {rs} c ec pth aq (acc rec) with toward-from pth s vi (subst (λ c → Read.After c q) (sym ec) aq)
         ... | shows {p} {a} pth′ pq =
           shown c ec pth pth′ rec pq (p ≟ᵖ q) (subst (Meets t) (conv-++ rs [ (p , nx a) ]) (sound S (path-steps (pth ▸ pth′))))
         ... | ends {p} st pq = ended {rs} pq (subst (Meets t) (conv-++ rs [ (p , cp) ]) (sound S (then pth st)))
 
-        shown : ∀ {rs k p a k′} c → cursor nothing (conv rs) ≡ c → Path (load o) rs k → Path k [ (p , nx a) ] k′
+        shown : ∀ {rs k p a k′} c → cursor nothing (conv rs) ≡ c → Chain (load o) rs k → Chain k [ (p , nx a) ] k′
               → (∀ {y} → y < past c ks → Acc _<_ y) → p ≼ q → Dec (p ≡ q)
               → Meets t (conv rs ++ [ (p , out a) ]) → Σ _ λ rs′ → Meets t (conv rs ++ rs′ ++ [ (q , e) ])
         shown {rs} {a = a} _ _ _ _ _ _ (yes refl) m =

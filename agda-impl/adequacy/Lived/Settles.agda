@@ -34,6 +34,7 @@ open import operation.driver.Scripted using (Script; script)
 import operation.Places as Places
 import operation.Reread as Reread
 open import adequacy.KeyOrder using (module Driver)
+open import adequacy.Path using (path)
 open import adequacy.Pushed.Nest using (Local)
 open import adequacy.Pushed.Search using (Sinceᵀ)
 open import adequacy.Pushed.Reach using (Reached; reached; same; onto; pop-by; open-by; step-by; hush-by; none-left) renaming (goes to onwards; last to finally)
@@ -117,7 +118,7 @@ private
 
   begun-at : ∀ {I rs b fs k₀ Γ A m} {c : Ctx R Γ A} {x p q} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in Reached o I rs (P.settle b ∷ fs) k₀ (K m k)
            → instant p ≡ I × (∀ {q} → P.burst (just q) ∈ fs → Below q p) × at-all (K m k) (Sinceᵀ (after p))
-  begun-at (reached pth same i) = proj₂ (begun o pth i)
+  begun-at (reached pth same i) = proj₂ (begun o (path pth) i)
 
   start-next : ∀ {I b hs ls fs Lv m rs k₀ Γ A} {c : Ctx R Γ A} (x : Timeline A) {p q ck} → let k = ⟨ c , pend (cold x) p , subscribing , q ⟩ in
                Halts hs → Loops ls fs Lv → Sane (within I) Lv m (everyK k) → Reached o I rs (P.settle b ∷ fs) k₀ (K m k)

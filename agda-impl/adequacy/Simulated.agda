@@ -18,7 +18,7 @@ open Machine using (Ctx; Conf; ⟨_,_,_,_⟩; rising; closed; load) renaming (Sh
 open import adequacy.Rows using (Vis; Past; Lowest; _≃_; _⇄_; silent; shown)
 open import adequacy.Cursor using (Cur; ≈-refl; origin)
 open import adequacy.Cursor.Frame using (f-top)
-open import adequacy.Cursor.Rise using (Inv; pending; RT)
+open import adequacy.Cursor.Rise using (Inv; pending; RT; rise-top)
 open import adequacy.Simulation using (Simulation)
 open import adequacy.Path using (Path)
 import adequacy.Path as P
@@ -53,10 +53,10 @@ cursor {R} o = record
       where
         go : Reach k → _
         go (driven h sim) with sim e i
-        ... | Cr′ , C′ , i′ , silent q = (Cr′ , C′ , i′ , rs , pth P.▸τ (t , e)) , q
+        ... | Cr′ , C′ , i′ , silent q = (Cr′ , C′ , i′ , rs , pth P.▹τ (t , e)) , q
         go (within mv sim) with τ-moved (stepᴹ k) mv e
         ... | _ , eq with sim eq i
-        ...   | Cr′ , C′ , i′ , silent q = (Cr′ , C′ , i′ , rs , pth P.▸τ (t , e)) , q
+        ...   | Cr′ , C′ , i′ , silent q = (Cr′ , C′ , i′ , rs , pth P.▹τ (t , e)) , q
         go (stills eq _) = ⊥-elim (quiet-τ eq e)
 
     val : ∀ {k k′ t p a} (i : Car k) → Driver.step R k ≡ Driver.value t p a k′
@@ -68,7 +68,7 @@ cursor {R} o = record
         go (stills eq _) = ⊥-elim (quiet-val eq e)
         go (within mv sim) with val-moved (stepᴹ k) mv e
         ... | rest , tr , eq with sim eq i
-        ...   | Cr′ , C′ , i′ , shown v l q = (Cr′ , C′ , i′ , _ , pth P.▸ P.val e P.[]) , (v , l) , q
+        ...   | Cr′ , C′ , i′ , shown v l q = (Cr′ , C′ , i′ , _ , pth P.▹ P.val e P.[]) , (v , l) , q
 
     fin : ∀ {k p} (i : Car k) → Driver.step R k ≡ Driver.complete p → Lowest (RT Rt (proj₁ i)) p end
     fin {k} {p} (Cr , C , i , _ , pth) e = go (reach k pth)
@@ -87,3 +87,16 @@ cursor {R} o = record
         go (driven h _)   = ⊥-elim (hush-drained h e)
         go (within mv _)  = ⊥-elim (mv-drained (stepᴹ k) mv e)
         go (stills _ sp) v = sp i (proj₁ v)
+
+-- THE CURSOR INVARIANT WHERE A RUN HAS REACHED, past the root's
+-- completion too.
+inv-at : ∀ {R} (o : PureObs [] R) {rs k} → Path (load o) rs k → Σ Cur λ Cr → Σ Cur λ C → Inv (enter (⟦ o ⟧ []ᴬ) root) Cr C k
+inv-at o pth = let (Cr , C , i , _) = follow (Simulation.i₀ S) pth in Cr , C , i
+  where
+    S = cursor o
+    follow : ∀ {k₀ rs k} → Simulation.I S k₀ → Path k₀ rs k → Simulation.I S k
+    follow i P.[]          = i
+    follow i (P.tau e pth) = follow (proj₁ (Simulation.tau S i e)) pth
+    follow i (P.val e pth) = follow (proj₁ (Simulation.val S i e)) pth
+    follow (_ , _ , i , _ , pre) (P.fin pth) with rise-top _ i
+    ... | Cr , C , i′ , _ = follow (Cr , C , i′ , _ , pre P.▹ P.fin P.[]) pth

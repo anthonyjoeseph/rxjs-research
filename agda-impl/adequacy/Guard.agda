@@ -54,7 +54,7 @@ open Machine using (⟨_,_,_,_⟩; rising; nx; cp; St; load; top; inMap; inScan;
 open import adequacy.Rows using (conv; back)
 open import adequacy.Simulated using (cursor)
 open import adequacy.Simulation using (Simulation; module Along; Aimed)
-open import adequacy.Path using (Path)
+open import adequacy.Path using (Path; Chain; path)
 open import adequacy.Cursor using (Due)
 open import adequacy.Cursor.Frame using (Fly)
 open import adequacy.Cursor.Rise using (flying; adrift)
@@ -685,7 +685,7 @@ module Outer {R} (o : PureObs [] R) where
   under {q = q} (r , _ , tr , z , cl , refl) (tp , vp , ow) = pick tr (zs-under z) (λ t v → clear cl t v (≼-refl {q}) (zs-past z)) tp vp ow
 
   -- The row a run is headed for, owed at the cursor the run reaches.
-  met : ∀ {rs k p e} (pth : Path (load o) rs k) → Aimed o (cursorᴿ nothing (conv rs)) p e
+  met : ∀ {rs k p e} (pth : Chain (load o) rs k) → Aimed o (cursorᴿ nothing (conv rs)) p e
       → Due (proj₁ (proj₁ (Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o))))) Rt p e
   met {rs} pth (((tp , _) , _) , vi , ap) with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o))
   ... | (Cr , _) , r = proj₁ (from r (back (cursorᴿ nothing (conv rs)) tp ap , vi))
@@ -720,27 +720,27 @@ guard-src o {q = q} pth bz du il@(Lift.isled u _ _ _ _ _ _ _ _ _ _ _ _ _ eq _ _)
 -- AN OUTER'S GUARD IS MET: an outer's value rising has a row under its
 -- first child, at or before the row met next.
 outer-guard : ∀ {R} (o : PureObs [] R) {rs Γ A B} {op} {f : A → Obs Timeline Γ B} {ω d n qu ls} {c : Ctx R Γ B} {s a q p e}
-            → Path (load o) rs ⟨ inOuter op f ω d n qu ls c , s , rising (nx a) , q ⟩
+            → Chain (load o) rs ⟨ inOuter op f ω d n qu ls c , s , rising (nx a) , q ⟩
             → Aimed o (cursorᴿ nothing (conv rs)) p e
             → RowUnder o (q ⊕ [ ix 0 ]) p
 outer-guard o {op = op} {f} {ω} {d} {n} {qu} {ls} {c} {s} pth m
   with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o)) | Outer.met o pth m
-... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.outer-row o fr (lo₀ c {flatS op f ω d n qu s ls} (flo o pth tt)) fy
+... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.outer-row o fr (lo₀ c {flatS op f ω d n qu s ls} (flo o (path pth) tt)) fy
 ...   | inj₁ lf = Outer.under o lf du
-...   | inj₂ il = guard-src o pth tt du il
+...   | inj₂ il = guard-src o (path pth) tt du il
 outer-guard o pth m | (_ , _ , adrift fr cl _ , _) , _ | _ = ⊥-elim (subst T cl (dead-closed (enter (⟦ o ⟧ []ᴬ) root) fr refl))
 
 -- A SOURCE'S STEP IS ECHOED: a source rising under its connect leaves a
 -- row a level down, under it, at or before the row met next.
 echo-guard : ∀ {R} (o : PureObs [] R) {rs Γ X B} {k : CS Γ X} {b : St (X ∷ Γ) B} {c : Ctx R Γ B} {s ε q p e}
-           → Path (load o) rs ⟨ inSrc k b c , s , rising ε , q ⟩
+           → Chain (load o) rs ⟨ inSrc k b c , s , rising ε , q ⟩
            → Aimed o (cursorᴿ nothing (conv rs)) p e
            → RowUnder o (q ⊕ [ ix 0 ]) p
 echo-guard o {k = k} {b} {c} {s} pth m
   with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o)) | Outer.met o pth m
-... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.src-step o fr (lo₀ (inSrc k b c) {s} (flo o pth tt)) fy
+... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.src-step o fr (lo₀ (inSrc k b c) {s} (flo o (path pth) tt)) fy
 ...   | inj₁ lf = Outer.under o lf du
-...   | inj₂ il = guard-src o pth tt du il
+...   | inj₂ il = guard-src o (path pth) tt du il
 echo-guard o pth m | (_ , _ , adrift fr cl _ , _) , _ | _ = ⊥-elim (subst T cl (dead-closed (enter (⟦ o ⟧ []ᴬ) root) fr refl))
 
 -- A DEFER'S GUARD: its skip at its first child, a row of its entry.  Its
@@ -801,24 +801,24 @@ defer-pend o {c = c} {l} {q} {C = C} pth du (Rg , E , fr , ow , ok , ad , pe , w
 -- A DEFER'S GUARD IS MET: short of a row a reader meets next, a defer a
 -- run subscribes has a row under its guard, at or before the row met next.
 defer-guard : ∀ {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {l q p e}
-            → Path (load o) rs ⟨ c , pend (defer l) q , subscribing , q ⟩
+            → Chain (load o) rs ⟨ c , pend (defer l) q , subscribing , q ⟩
             → Aimed o (cursorᴿ nothing (conv rs)) p e
             → RowUnder o (q ⊕ [ ix 0 ]) p
 defer-guard o pth m
   with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o)) | Outer.met o pth m
-... | (_ , _ , iv , _) , _ | du = defer-pend o pth du (Over.pend-view (enter (⟦ o ⟧ []ᴬ) root) iv)
+... | (_ , _ , iv , _) , _ | du = defer-pend o (path pth) du (Over.pend-view (enter (⟦ o ⟧ []ᴬ) root) iv)
 
 -- A LANE'S HAND-OFF PASSES ITS GUARD: a lane ending with values queued
 -- has a row under its first child, at or before the row met next.
 lanes-guard : ∀ {R} (o : PureObs [] R) {rs Γ A B} {op} {f : A → Obs Timeline Γ B} {ω d n a qu} {o′ : St Γ A} {pre post} {c : Ctx R Γ B} {s q p e}
-            → Path (load o) rs ⟨ inLanes op f ω d n (a ∷ qu) o′ pre post c , s , rising cp , q ⟩
+            → Chain (load o) rs ⟨ inLanes op f ω d n (a ∷ qu) o′ pre post c , s , rising cp , q ⟩
             → Aimed o (cursorᴿ nothing (conv rs)) p e
             → RowUnder o (q ⊕ [ ix 0 ]) p
 lanes-guard o {op = op} {f} {ω} {d} {n} {a} {qu} {o′} {pre} {post} {c} {s} pth m
   with Along.along (cursor o) nothing pth (Simulation.i₀ (cursor o)) (Simulation.t₀ (cursor o)) | Outer.met o pth m
-... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.hand-row o fr (lo₀ c {flatS op f ω d n (a ∷ qu) o′ (pre ʳ++ s ∷ post)} (flo o pth tt)) fy
+... | (_ , _ , flying fr _ fy , _) , _ | du with Outer.hand-row o fr (lo₀ c {flatS op f ω d n (a ∷ qu) o′ (pre ʳ++ s ∷ post)} (flo o (path pth) tt)) fy
 ...   | inj₁ lf = Outer.under o lf du
-...   | inj₂ il = guard-src o pth tt du il
+...   | inj₂ il = guard-src o (path pth) tt du il
 lanes-guard o pth m | (_ , _ , adrift fr cl _ , _) , _ | _ = ⊥-elim (subst T cl (dead-closed (enter (⟦ o ⟧ []ᴬ) root) fr refl))
 
 -- WHERE A RISE SUBSCRIBES, ITS GUARD: an outer's value, or a lane's end
@@ -829,7 +829,7 @@ Gd o q (inLanes op f ω d n (a ∷ qu) o′ pre post c) cp     p = RowUnder o (q
 Gd o q _                                            _      p = ⊤
 
 gd : ∀ {R} (o : PureObs [] R) {rs Γ A} {c : Ctx R Γ A} {s ε q p e}
-   → Path (load o) rs ⟨ c , s , rising ε , q ⟩ → Aimed o (cursorᴿ nothing (conv rs)) p e
+   → Chain (load o) rs ⟨ c , s , rising ε , q ⟩ → Aimed o (cursorᴿ nothing (conv rs)) p e
    → Gd o q c ε p
 gd o {c = top}                                   pth m = tt
 gd o {c = inMap _ _}                             pth m = tt

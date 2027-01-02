@@ -27,7 +27,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import operation.driver.Pure using (PureObs; module Machine; module World)
 open Machine using (Conf; Shown; Stepped; moved; starting; turn; quiet; load; nx; cp; calm; poke)
-open import adequacy.Path using (Path; []; tau; val; then; _▸_)
+open import adequacy.Path using (Chain; path; []; tau; val; then; _▸_)
 open import adequacy.Rows using (Steps; []; tau; val; fin)
 open import adequacy.Pushed.Stack using (module Stack)
 open import adequacy.Pushed.Turn using (Inv; starts; Stepping; Turn; pops; opens; steps; ends; turn-of; push-turn)
@@ -48,13 +48,13 @@ toEnd ((p , cp) ∷ rs)   = [ (p , cp) ]
 -- Rows, as a turn shows them
 
 -- A run from one conf to another shows no completion.
-path-end : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
+path-end : ∀ {R} {k k′ : Conf R} {rs} → Chain k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
 path-end []          q = refl
 path-end (tau _ pth) q = path-end pth q
 path-end (val _ pth) q = cong (_ ∷_) (path-end pth q)
 
 -- … so what it shows is a chain's.
-shown : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → Steps k (toEnd rs)
+shown : ∀ {R} {k k′ : Conf R} {rs} → Chain k rs k′ → Steps k (toEnd rs)
 shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
 
 module _ {R : Set} where
@@ -100,10 +100,10 @@ module _ {R : Set} where
   module _ (o : PureObs [] R) where
     private
       -- However many turns, a chain shows their rows.
-      turns-steps : ∀ {I} n fs {k} c {rs} f → Path (load o) rs k → Inv o I fs k → Steps (load o) (toEnd (Sim.rows (exec n fs (sim k c rs f))))
+      turns-steps : ∀ {I} n fs {k} c {rs} f → Chain (load o) rs k → Inv o I fs k → Steps (load o) (toEnd (Sim.rows (exec n fs (sim k c rs f))))
       turns-steps zero    fs       c f pth i = shown pth
       turns-steps (suc n) []       c f pth i = shown pth
-      turns-steps (suc n) (g ∷ fs) c {rs} f pth i with turn-of o (g ∷ fs) pth i
+      turns-steps (suc n) (g ∷ fs) c {rs} f pth i with turn-of o (g ∷ fs) (path pth) i
       ... | pops  e i′ rewrite e c rs n = turns-steps n fs c n pth i′
       ... | opens _ e i′ rewrite e c rs n = turns-steps n _ c n pth i′
       ... | steps record { rs = []; turns = ts ; key = ke ; inv = i′ } with ts c rs n
@@ -150,15 +150,15 @@ module _ {R : Set} where
 
       mutual
         -- However long a chain, some number of turns shows its rows.
-        steps-turns : ∀ {I} fs {k rs rs′} → Path (load o) rs k → Inv o I fs k → Steps k rs′ → Reaches fs k rs′
-        steps-turns []       pth i st = spent-chain (turn-of o [] pth i) st
-        steps-turns (g ∷ fs) pth i st with turn-of o (g ∷ fs) pth i
+        steps-turns : ∀ {I} fs {k rs rs′} → Chain (load o) rs k → Inv o I fs k → Steps k rs′ → Reaches fs k rs′
+        steps-turns []       pth i st = spent-chain (turn-of o [] (path pth) i) st
+        steps-turns (g ∷ fs) pth i st with turn-of o (g ∷ fs) (path pth) i
         ... | pops  ts i′ = idle-turn ts (steps-turns fs pth i′ st)
-        ... | opens _ ts i′ = idle-turn ts (stepped pth (push-turn o pth i′) st)
+        ... | opens _ ts i′ = idle-turn ts (stepped pth (push-turn o (path pth) i′) st)
         ... | steps s     = stepped pth s st
 
         -- From a turn that is a step: the chain's own, and on.
-        stepped : ∀ {I g fs k rs rs′} → Path (load o) rs k → Stepping o I g fs k → Steps k rs′ → Reaches (g ∷ fs) k rs′
+        stepped : ∀ {I g fs k rs rs′} → Chain (load o) rs k → Stepping o I g fs k → Steps k rs′ → Reaches (g ∷ fs) k rs′
         stepped {g = g} {k = k} pth s [] = 0 , λ c r f → [] , sym (++-identityʳ r) , refl
         stepped {g = g} {k = k} pth record { rs = []; turns = ts ; key = ke ; inv = i } (tau e st) with trans (sym ke) e
         ... | refl = later {g = g} {k = k} ts (steps-turns _ (pth ▸ tau ke []) i st)

@@ -19,7 +19,7 @@ open import denotation.Position using (Instant; instant; root)
 open import operation.driver.Pure using (PureObs; module Machine; module World)
 open Machine using (Conf; ⟨_,_,_,_⟩; absorbed; Ctx; St; plug; load; Shown; nx; cp; Stepped; moved; starting; turn; quiet; calm; poke)
 open import adequacy.KeyOrder using (module Driver)
-open import adequacy.Path using (Path; []; tau; val; _▸_)
+open import adequacy.Path using (Chain; path; []; tau; val; _▸_)
 open import adequacy.Pushed.Keeps using (One)
 open import adequacy.Pushed.Stack using (module Stack)
 open import adequacy.Pushed.Turn using (Inv; Quiet; Settling; busy; idle; loop; hit; stop; starts; Stepping; Turn; pops; opens; steps; ends; turn-of)
@@ -78,7 +78,7 @@ module _ {R : Set} (o : PureObs [] R) where
   record Reached (I : Instant) (rs : Shown R) (fs : List Frame) (k₀ k : Conf R) : Set₁ where
     constructor reached
     field
-      path : Path (load o) rs k₀
+      pth  : Chain (load o) rs k₀
       near : k₀ ≈ k
       inv  : Inv o I fs k
 
@@ -96,9 +96,9 @@ module _ {R : Set} (o : PureObs [] R) where
 
   private
     taken : ∀ {I rs f fs k₀ k} → Reached I rs (f ∷ fs) k₀ k → Turn o I (f ∷ fs) k₀
-    taken (reached pth nr i) = turn-of o _ pth (inv-≈ (≈-sym nr) i)
+    taken (reached pth nr i) = turn-of o _ (path pth) (inv-≈ (≈-sym nr) i)
 
-    onward : ∀ {I rs fs k₀ k′ r t} → Path (load o) rs k₀ → Driver.step R k₀ ≡ outcome r t k′ → One r → Inv o I fs k′ → Onward I rs fs k₀ k′ r
+    onward : ∀ {I rs fs k₀ k′ r t} → Chain (load o) rs k₀ → Driver.step R k₀ ≡ outcome r t k′ → One r → Inv o I fs k′ → Onward I rs fs k₀ k′ r
     onward {r = []}              pth e one i = goes e one (reached (pth ▸ tau e []) same i)
     onward {r = (_ , nx _) ∷ []} pth e one i = goes e one (reached (pth ▸ val e []) same i)
     onward {r = (_ , cp) ∷ []}   pth e one i = last e
@@ -174,5 +174,5 @@ module _ {R : Set} (o : PureObs [] R) where
 
   -- With no call left, no step is.
   none-left : ∀ {I rs k₀ k} → Reached I rs [] k₀ k → Driver.step R k₀ ≡ drained
-  none-left (reached pth nr i) with turn-of o [] pth (inv-≈ (≈-sym nr) i)
+  none-left (reached pth nr i) with turn-of o [] (path pth) (inv-≈ (≈-sym nr) i)
   ... | ends e = e

@@ -40,7 +40,7 @@ open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLan
 open import denotation.Laws.Worlds using (shut-after)
 open import operation.Key using (Key; _<ᴷ_; <ᴷ-trans; at-<ᴷ) renaming (at to atᴷ)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-least; found-plug)
-open import adequacy.Path using (Path; []; tau; val)
+open import adequacy.Path using (Path; []; tau; val; fin)
 
 ------------------------------------------------------------------------
 -- The stamp
@@ -582,6 +582,7 @@ module _ {R : Set} where
   path-ok h []          = h
   path-ok h (tau {k} e pth) = path-ok (took-silent (Machine.step k) (step-ok k h) e) pth
   path-ok h (val {k} e pth) = path-ok (took-value (Machine.step k) (step-ok k h) e) pth
+  path-ok (hc , hs , _) (fin pth) = path-ok (hc , hs , tt) pth
 
 -- EVERY CONF A RUN REACHES IS STAMPED.
 stamped : ∀ {R} (o : PureObs [] R) {rs k} → Path (load o) rs k → ConfOK k

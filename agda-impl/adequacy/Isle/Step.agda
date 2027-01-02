@@ -32,7 +32,7 @@ open import adequacy.Least using (k-kid; k-body; Lo)
 open import adequacy.Floor.Keys using (plug-in; own-cls; ob; mem-self; mem-swap; unsubIf-in)
 open import adequacy.Stamped using (StOK; stamped; plug-ok; unplug; pend-focus)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-least; found-mark; found-plug)
-open import adequacy.Path using (Path; []; tau; val; _▸_)
+open import adequacy.Path using (Path; []; tau; val; fin; _▹_)
 open import adequacy.Apart.Floor using (floor)
 open import adequacy.Cursor.Tear using (Clear)
 open import adequacy.Isle using (⊤₁; tt₁; AttK; a-here; a-src; a-body; a-map; a-scan; a-cut; a-ln; a-take; a-outer; a-lane; NoAttB; att-key;
@@ -303,8 +303,9 @@ module _ {R} (ρ : PureObs [] R) where
 
   isle-path : ∀ {rs rs′ k k″} → Path (load ρ) rs k → Ig k → Path k rs′ k″ → Ig k″
   isle-path pre ig []          = ig
-  isle-path pre ig (tau e pth) = isle-path (pre ▸ tau e []) (subst INext e (isle-step pre ig) (pre ▸ tau e [])) pth
-  isle-path pre ig (val e pth) = isle-path (pre ▸ val e []) (subst INext e (isle-step pre ig) (pre ▸ val e [])) pth
+  isle-path pre ig (tau e pth) = isle-path (pre ▹ tau e []) (subst INext e (isle-step pre ig) (pre ▹ tau e [])) pth
+  isle-path pre ig (val e pth) = isle-path (pre ▹ val e []) (subst INext e (isle-step pre ig) (pre ▹ val e [])) pth
+  isle-path pre ig (fin pth)   = isle-path (pre ▹ fin []) ig pth
 
 -- THE CLEAR PATH: no search a run reaches enters a source whose body
 -- holds an isle.

@@ -26,7 +26,7 @@ open import denotation.Events using (fixed) renaming (ending to endingᵀ)
 open import operation.Live using (Inbox; made; told)
 open import operation.driver.Scripted using (Script)
 open import adequacy.Driven using (toEnd; path-end; shown)
-open import adequacy.Path using (Path; []; tau; val; then)
+open import adequacy.Path using (Chain; []; tau; val; then)
 open import adequacy.Pushed.Reach using (Reached; begins)
 open import adequacy.Rows using (Steps; []; tau; val; fin)
 open import adequacy.Lived.Moves V R o using (module L; Live; live; turn; Goes; one; _then_; none; ends; Rel; settling; looping; ticking; done; stops; falls; steps)
@@ -153,11 +153,11 @@ private
       ... | h₁ , e rewrite ++-identityʳ rs with go n h₁ rs (n₀ + n)
       ...   | h₂ , f₂ , e₁ = h₂ , f₂ , trans (cong Sim.rows e) e₁
 
-  path-of : ∀ {x rs k₀} → Rel x rs k₀ → Path (Machine.load o) rs k₀
-  path-of (settling _ _ _ R₀) = Reached.path R₀
-  path-of (looping _ _ R₀)    = Reached.path R₀
-  path-of (ticking _ R₀)      = Reached.path R₀
-  path-of (done R₀)           = Reached.path R₀
+  path-of : ∀ {x rs k₀} → Rel x rs k₀ → Chain (Machine.load o) rs k₀
+  path-of (settling _ _ _ R₀) = Reached.pth R₀
+  path-of (looping _ _ R₀)    = Reached.pth R₀
+  path-of (ticking _ R₀)      = Reached.pth R₀
+  path-of (done R₀)           = Reached.pth R₀
 
   -- With no more shown, a chain shows it.
   cut : ∀ {x rs k₀ rs′} → Rel x rs k₀ → rs′ ≡ rs → Steps (Machine.load o) (toEnd rs′)

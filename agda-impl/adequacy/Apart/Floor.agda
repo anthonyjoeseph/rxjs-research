@@ -12,6 +12,7 @@ open import Data.List using ([]; _∷_; [_])
 open import Data.List.Relation.Unary.All using ([]; lookup)
 open import Data.Maybe using (just; nothing)
 open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+open import Data.List.Relation.Binary.Sublist.Propositional using (⊆-refl)
 open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
@@ -22,11 +23,11 @@ open Machine using (Ctx; St; Mode; ⟨_,_,_,_⟩; plug; load; subscribing; absor
 open import operation.Key using (at; after; never; _<ᴷ_)
 open import adequacy.Least using (Lo)
 open import adequacy.Stamped using (StOK; NotPend; stamped; plug-ok; unplug; pend-focus)
-open import adequacy.Path using (Path; []; tau; val; _▸_)
+open import adequacy.Path using (Path; []; tau; val; fin; _▹_)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-least; found-mark; found-plug)
 open import adequacy.Apart.Region using (cn; tl; pt; bk; cl)
 open import adequacy.Apart.Items using (items; Covers; cover; keyed)
-open import adequacy.Apart.Kit using (W; Apart; Next)
+open import adequacy.Apart.Kit using (W; Apart; Next; stay)
 open import adequacy.Apart.Rise using (rise-ap)
 open import adequacy.Apart.Begin using (begin-ap)
 open import adequacy.Apart.Run using (run-ap)
@@ -60,8 +61,9 @@ module _ {R : Set} where
 
   apart-path : ∀ (o : PureObs [] R) {rs rs′ k k″} → Path (load o) rs k → Apart k → Path k rs′ k″ → Apart k″
   apart-path o pre a []          = a
-  apart-path o pre a (tau e pth) = apart-path o (pre ▸ tau e []) (subst Next e (apart-step o pre a)) pth
-  apart-path o pre a (val e pth) = apart-path o (pre ▸ val e []) (subst Next e (apart-step o pre a)) pth
+  apart-path o pre a (tau e pth) = apart-path o (pre ▹ tau e []) (subst Next e (apart-step o pre a)) pth
+  apart-path o pre a (val e pth) = apart-path o (pre ▹ val e []) (subst Next e (apart-step o pre a)) pth
+  apart-path o pre a (fin {s} {p} pth) = apart-path o (pre ▹ fin []) (stay top {t = s} {t′ = s} {p = p} (absorbed {A = R}) ⊆-refl a) pth
 
 -- Every key past a region clear of the run.
 lo-of : ∀ {R Γ A} (c : Ctx R Γ A) s p → W c s [ cl p ] → Lo (plug c s) (after p)

@@ -34,7 +34,7 @@ open Machine using (Ctx; top; inMap; inScan; inCut; inLn; inTake; inOuter; inLan
 open import operation.Key using (Key; at; after; at-<ᴷ; at-after₀)
 open import adequacy.Least using (Lo)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-plug)
-open import adequacy.Path using (Path; []; tau; val; _▸_; _⊑_; ⊑-trans)
+open import adequacy.Path using (Path; []; tau; val; fin; _▹_; _⊑_; ⊑-trans)
 open import adequacy.Weight using (Clock)
 open import adequacy.Apart.Floor using (floor)
 open import adequacy.Floor using (clock-abs; clock-mono)
@@ -457,9 +457,10 @@ module _ {R : Set} where
     go : ∀ {rs k} → Path (load o) rs k → ConfE (Clock k) k → ∀ {rs′ k″} → Path k rs′ k″ → ConfE (Clock k″) k″
     go pre h [] = h
     go pre h (tau {k} {k′} e pth) =
-      go (pre ▸ tau e []) (took-silent (Machine.step k) (step-e o k pre (Clock k′) (clock-mono o pre (_ , e)) h) e) pth
+      go (pre ▹ tau e []) (took-silent (Machine.step k) (step-e o k pre (Clock k′) (clock-mono o pre (_ , e)) h) e) pth
     go pre h (val {k} e pth) =
-      go (pre ▸ val e []) (took-value (Machine.step k) (step-e o k pre (Clock k) ⊑-refl h) e) pth
+      go (pre ▹ val e []) (took-value (Machine.step k) (step-e o k pre (Clock k) ⊑-refl h) e) pth
+    go pre h (fin {s} {p} pth) = go (pre ▹ fin []) (step-e o ⟨ top , s , rising cp , p ⟩ pre _ ⊑-refl h) pth
 
 ------------------------------------------------------------------------
 -- The ends behind a subscription

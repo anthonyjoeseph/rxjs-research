@@ -44,7 +44,7 @@ open import adequacy.Floor.Keys using (lo-weaken; ⊑-refl; below)
 open import adequacy.Apart.Floor using (floor)
 open import adequacy.Found using (Marked; ofK; attK; conK; joinK; leafK; stopK; cutK; found-mark; found-plug)
 open import adequacy.Stamped using (played-val)
-open import adequacy.Path using (_⊑_; ⊑i; ⊑-trans; Path; []; tau; val) renaming (_▸_ to _then_)
+open import adequacy.Path using (_⊑_; ⊑i; ⊑-trans; Path; []; tau; val; fin) renaming (_▹_ to _then_)
 open import adequacy.Weight using (Clock)
 
 ------------------------------------------------------------------------
@@ -682,6 +682,8 @@ module _ {R : Set} where
   fits-on : (o : PureObs [] R) → ∀ {rs k rs′ k′} → Path (load o) rs k → Fits (Clock k) o root (treeOf k) → Path k rs′ k′ → Fits (Clock k′) o root (treeOf k′)
   fits-on o pre h [] = h
   fits-on o pre h (tau {k} e pth) = fits-on o (pre then tau e []) (keeps (took-silent (each k) e) (clock-mono o pre (_ , e)) ⊑-refl h) pth
+  fits-on o pre h (fin {s} {p} pth) =
+    fits-on o (pre then fin []) (same (clock-abs top s p (lo-weaken (at p) (after p) (floor o pre tt) (at-after₀ p))) s h) pth
   fits-on o pre h (val {k} e pth) = fits-on o (pre then val e []) (shown-fits h (shown-clock o pre e)) pth
     where
       shown-fits : ∀ {κ κ′ t t′} → Fits κ o root t → κ ⊑ κ′ × t ≡ t′ → Fits κ′ o root t′

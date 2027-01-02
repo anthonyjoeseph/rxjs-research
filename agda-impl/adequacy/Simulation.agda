@@ -28,7 +28,7 @@ open import adequacy.KeyOrder using (module Driver)
 open Machine using (Conf; load)
 open import adequacy.Rows using (Steps; conv; Vis; Past; Lowest; Shows*; Shows*-≃; Beyond; into; back; narrow; past-≃; _≃_; ≃-sym; ≃-trans;
   []; _∷_) renaming (tau to τˢ; val to valˢ; fin to finˢ)
-open import adequacy.Path using (Path)
+open import adequacy.Path using (Chain)
 import adequacy.Path as P
 open _≃_
 
@@ -100,7 +100,7 @@ module Along {R : Set} {o : PureObs [] R} (S : Simulation o) where
     t : EmissionSet R
     t = enter (⟦ o ⟧ []ᴬ) root
 
-  along : ∀ {k₀ rs k} c → Path k₀ rs k → (i : I k₀) → Vis (T i) ≃ Vis (Beyond t c)
+  along : ∀ {k₀ rs k} c → Chain k₀ rs k → (i : I k₀) → Vis (T i) ≃ Vis (Beyond t c)
         → Σ (I k) λ i′ → Vis (T i′) ≃ Vis (Beyond t (cursor c (conv rs)))
   along c P.[]        i r = i , r
   along c (P.tau e pth) i r =
