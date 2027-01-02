@@ -90,7 +90,7 @@ private
   warm? (defer l)         = inj₁ tt
 
 module _ {R : Set} (o : PureObs [] R) where
-  open World R using (Sim; sim; deliver; queue; module Loop)
+  open World R using (Sim; sim; deliver; module Loop)
   open Loop using (below; next)
   open Stack R
   open Driver R using (outcome; took)
@@ -161,15 +161,15 @@ module _ {R : Set} (o : PureObs [] R) where
     drains : ∀ {Γ A} (c : Ctx R Γ A) s {p} → Machine.search top (plug c s) ≡ nothing → Driver.step R ⟨ c , s , absorbed , p ⟩ ≡ Driver.drained
     drains c s fd rewrite fd = refl
 
-    queue-none : ∀ {Γ A} (c : Ctx R Γ A) s {m p} → Machine.search top (plug c s) ≡ nothing → queue ⟨ c , s , m , p ⟩ ≡ nothing
+    queue-none : ∀ {Γ A} (c : Ctx R Γ A) s {m p} → Machine.search top (plug c s) ≡ nothing → Machine.ready ⟨ c , s , m , p ⟩ ≡ nothing
     queue-none c s fd rewrite fd = refl
 
     queue-hit : ∀ {Γ A} (c : Ctx R Γ A) s {m p Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ κ}
-              → Machine.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) leafM κ) → queue ⟨ c , s , m , p ⟩ ≡ just (dirs c′ , κ)
+              → Machine.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) leafM κ) → Machine.ready ⟨ c , s , m , p ⟩ ≡ just (dirs c′ , κ)
     queue-hit c s fd rewrite fd = refl
 
     queue-miss : ∀ {Γ A} (c : Ctx R Γ A) s {n p f κ} m → (m ≡ leafM → ⊥)
-               → Machine.search top (plug c s) ≡ just (found f m κ) → queue ⟨ c , s , n , p ⟩ ≡ nothing
+               → Machine.search top (plug c s) ≡ just (found f m κ) → Machine.ready ⟨ c , s , n , p ⟩ ≡ nothing
     queue-miss c s leafM   nl fd = ⊥-elim (nl refl)
     queue-miss c s ofM     nl fd rewrite fd = refl
     queue-miss c s attM    nl fd rewrite fd = refl

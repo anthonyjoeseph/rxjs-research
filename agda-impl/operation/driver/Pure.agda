@@ -74,7 +74,7 @@ module Pure (R : Set) where
 -- What a started cold keeps: the frame it plays, from the tick it was
 -- subscribed at, at root `u`, its next index; the completion it owes
 -- at a position; or nothing more.
-data Tape (A : Set) : Set₁ where
+data Tape (A : Set) : Set where
   play   : Time → Root → ℕ → (t : Time) → Frame A t → Tape A
   ending : Pos → Tape A
   over   : Tape A
@@ -115,7 +115,7 @@ PureObs = Obs Timeline
 -- by, and the one a proof steps in (`adequacy.KeyOrder`).  The loop runs
 -- the same states with no tape keyed (`World.world`).
 module Machine = O.Engine Timeline Tape due peek
-open Machine using (Conf; Shown; Poke; gone; leaf; nx; cp; load; top; doneS; absorbed; ⟨_,_,_,_⟩; plug; dirs; spot; poke; found; leafM)
+open Machine using (Conf; Shown; Poke; gone; leaf; nx; cp; load; top; doneS; absorbed; ⟨_,_,_,_⟩; ready)
 
 module World (R : Set) where
   open Pure R using (End; finished; dry; cutOff; frames)
@@ -194,16 +194,9 @@ module World (R : Set) where
   ------------------------------------------------------------------------
   -- What is pushed next
 
-  -- The tape whose next step is keyed least, by its leaf's path, once
-  -- the machine has nothing of its own keyed earlier left to run.
-  queue : Conf R → Maybe (List ℕ × Key)
-  queue ⟨ c , s , m , p ⟩ with Machine.search top (plug c s)
-  ... | just (found (_ , _ , c′ , _) leafM k) = just (dirs c′ , k)
-  ... | _                                     = nothing
-
   -- Each tape's step pushed as it comes due, while `ok` of its key.
   pushes : (Key → Bool) → (List ℕ → Mᴾ ⊤) → (⊤ → Mᴾ ⊤) → ⊤ → Mᴾ ⊤
-  pushes ok push self tt = reads λ k → turn (queue k)
+  pushes ok push self tt = reads λ k → turn (ready k)
     where
       turn : Maybe (List ℕ × Key) → Mᴾ ⊤
       turn nothing        = still tt
@@ -221,14 +214,12 @@ module World (R : Set) where
   ... | nothing      = still false
   ... | just (t , k) = set t k then λ _ → still true
 
-  -- No tape is the machine's to play (`plays`), and none is stopped
-  -- (`tears`): a tape torn down is passed over when its turn comes.
+  -- No tape is stopped (`tears`): one torn down is passed over when its
+  -- turn comes.
   world : O.Driver R (lsuc lzero)
   world = record
     { Cold   = Timeline
     ; Leaf   = Tape
-    ; due    = λ _ → nothing
-    ; peek   = λ _ → nothing
     ; M      = Mᴾ
     ; pure   = still
     ; _>>=_  = _then_
@@ -238,7 +229,6 @@ module World (R : Set) where
     ; tells  = λ r → act λ s → tt , sim (Sim.conf s) (latest r (Sim.clock s)) (Sim.rows s ++ r) (Sim.fuel s)
     ; tears  = λ _ → still tt
     ; begins = begins
-    ; plays  = λ _ → still false
     ; takes  = takes
     }
 
@@ -282,7 +272,7 @@ module World (R : Set) where
   -- How it ended: completed; nothing left to come; or cut, by the fuel or
   -- the horizon, at the latest time seen.
   endOf : Sim → End
-  endOf s with over? (Sim.rows s) | Sim.fuel s | queue (Sim.conf s)
+  endOf s with over? (Sim.rows s) | Sim.fuel s | ready (Sim.conf s)
   ... | true  | _     | _       = finished
   ... | false | suc _ | nothing = dry
   ... | false | _     | _       = cutOff (Sim.clock s)

@@ -23,7 +23,7 @@ open import operation.driver.Pure using (PureObs; opening; module Machine; modul
 open Machine using (Conf; Stepped; moved; starting; turn; quiet; load; poke; calm)
 
 module Stack (R : Set) where
-  open World R using (Sim; sim; Mᴾ; act; spin; pushes; queue; deliver; takes; still; _then_; later; latest; ended; events; module Loop)
+  open World R using (Sim; sim; Mᴾ; act; spin; pushes; deliver; takes; still; _then_; later; latest; ended; events; module Loop)
   open Mᴾ using (on)
   open Loop using (settling; pulse; call; below; next; taken)
 
@@ -62,7 +62,7 @@ module Stack (R : Set) where
   turned : Frame → Sim → List Frame × Sim
   turned (settle b) s = settled b (calm k ∧ not (below b (next k))) (Loop.step k) s where k = Sim.conf s
   turned (push π)   s = pushed (next k) (calm k) (deliver (poke π k)) s where k = Sim.conf s
-  turned (burst b)  s = looped b (queue (Sim.conf s)) s
+  turned (burst b)  s = looped b (Machine.ready (Sim.conf s)) s
 
   spent : ℕ → Sim → Sim
   spent n (sim k c r _) = sim k c r n
@@ -105,7 +105,7 @@ module Stack (R : Set) where
     loop-ok n b P h {suc j} fs (sim k c r zero)    le _ = refl , z≤n
     loop-ok zero    b P h fs (sim k c r (suc f)) () _
     loop-ok (suc n) b P h {zero} fs (sim k c r (suc f)) _ ()
-    loop-ok (suc n) b P h {suc j} fs (sim k c r (suc f)) (s≤s le) (s≤s n≤j) with queue k
+    loop-ok (suc n) b P h {suc j} fs (sim k c r (suc f)) (s≤s le) (s≤s n≤j) with Machine.ready k
     ... | nothing = refl , n≤1+n f
     ... | just (π , d) with takes? b d
     ...   | false = refl , n≤1+n f

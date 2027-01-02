@@ -59,7 +59,7 @@ private
   shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
 
 module _ {R : Set} where
-  open World R using (Sim; sim; ended; queue; deliver; module Loop)
+  open World R using (Sim; sim; ended; deliver; module Loop)
   open Stack R
 
   private
@@ -85,7 +85,7 @@ module _ {R : Set} where
         go false m        = same
         go true  nothing  = same
         go true  (just _) = same
-    turned-grows (burst b) s = go (queue (Sim.conf s))
+    turned-grows (burst b) s = go (Machine.ready (Sim.conf s))
       where
         go : ∀ m → Grown (Sim.rows s) (Sim.rows (proj₂ (looped b m s)))
         go nothing  = same
