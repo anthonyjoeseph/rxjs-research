@@ -21,7 +21,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import denotation.Position using (Pos; ix; last; _<ᵖ_; _⊕_; Root; _▸_)
 open import denotation.Events using (<ᵖ-below; <ᵖ-irrefl; <ᵖ-split; <ᵖ-trans)
-open import operation.Key using (Key; at; after; _<ᴷ_; at-<ᴷ; <ᴷ-trans; ≮ᴷ-trans; clash; after-past; <ᴷ-asym; at-after₀; after-in)
+open import operation.Key using (Key; at; after; _<ᴷ_; at-<ᴷ; <ᴷ-trans; ≮ᴷ-trans; clash; after-past; <ᴷ-asym; at-after₀; after-in; NoShut)
 open import denotation.Laws.Worlds using (⊕-identityʳ)
 open import adequacy.Apart.Cone using (Cone; pre; cone-trans; cone-up; cone-low; cone-ge; cone-past)
 
@@ -212,14 +212,14 @@ sub-bk {p} B nb (_ , fb) with kind B nb
                    , (λ e → ⊥-elim (clash (subst (λ z → z <ᵖ p ≡ true) (sym e) fb) (<ᵖ-irrefl p)))
 
 -- The run a level down.
-sub-down : ∀ {p} l → Sub (cl (p ⊕ [ l ])) (cl p)
-sub-down {p} l B nb (_ , fb) with kind B nb
-... | is-fut fB = dis-in fB (λ _ ()) , far-in fB (λ y iB → ≮ᴷ-trans (at y) (after p) (after (p ⊕ [ l ])) (proj₁ (far-out fB fb y iB)) (<ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l []))
+sub-down : ∀ {p} l → {_ : NoShut [ l ]} → Sub (cl (p ⊕ [ l ])) (cl p)
+sub-down {p} l {ns} B nb (_ , fb) with kind B nb
+... | is-fut fB = dis-in fB (λ _ ()) , far-in fB (λ y iB → ≮ᴷ-trans (at y) (after p) (after (p ⊕ [ l ])) (proj₁ (far-out fB fb y iB)) (<ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l [] {ns}))
                                                 , λ c → proj₂ (far-out fB fb y iB) (cone-trans (pre [ l ]) c))
 ... | is-pt y refl = out , out
   where
     out : Out (cl (p ⊕ [ l ])) y
-    out = ≮ᴷ-trans (after y) (after p) (after (p ⊕ [ l ])) (proj₁ fb) (<ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l []))
+    out = ≮ᴷ-trans (after y) (after p) (after (p ⊕ [ l ])) (proj₁ fb) (<ᴷ-asym (after (p ⊕ [ l ])) (after p) (after-in p l [] {ns}))
         , λ c → ⊥-elim (cone-up l [] (subst (Cone (p ⊕ [ l ])) (proj₂ fb (cone-trans (pre [ l ]) c)) c))
 ... | is-bk j refl = <ᵖ-trans j p (p ⊕ [ l ]) fb (<ᵖ-below p []) , <ᵖ-trans j p (p ⊕ [ l ]) fb (<ᵖ-below p [])
 

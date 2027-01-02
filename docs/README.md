@@ -22,7 +22,7 @@ The cheap block's checks run side by side, and all of them run past a red one.
 | --- | --- | --- |
 | `wiring-selftest` | [wiring.md](wiring.md) | ship a wiring checker that has stopped firing |
 | `wiring-gate` | [wiring.md](wiring.md) | leave a definition, postulate or module with no route to Main |
-| `unsafe-check` | [unsafe-check.md](unsafe-check.md) | drop `--safe` from a module that owes no postulate, or use an unsafe pragma |
+| `unsafe-check` | [unsafe-check.md](unsafe-check.md) | drop `--safe` from a proof module, or hide an unsafe pragma in one that does IO |
 | `unsafe-selftest` | [unsafe-check.md](unsafe-check.md) | ship a `--safe` checker that has stopped firing |
 | `dup-selftest` | [find.md](find.md) | ship a duplicate checker that has stopped firing |
 | `dup-check` | [find.md](find.md) | prove the same fact twice under two names |

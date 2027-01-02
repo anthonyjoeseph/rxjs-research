@@ -5,11 +5,8 @@ name: Gate
 # toolchain has finished building.
 #
 # `make gate` is this repo's merge gate (see CLAUDE.md): every cheap check,
-# then Agda.  While the work is the adequacy proof (Anthony), a PR and main
-# check that proof alone, and the bug cache and the oracle do not run.  A run
-# dispatched by hand is the whole of it: `make agda` on
-# `agda-impl/Main.agda`, the bug cache and the oracle beside it, each from
-# its own compiled binary.
+# then `make agda` on `agda-impl/Main.agda`.  The bug cache and the oracle
+# run beside it, each from its own compiled binary.
 
 on:
   push:
@@ -100,7 +97,7 @@ jobs:
       - name: make gate
         id: gate
         timeout-minutes: 80
-        run: make gate ${{ github.event_name != 'workflow_dispatch' && 'F=adequacy/Adequacy.agda' || '' }}
+        run: make gate
 
       # The restore step's own save runs only on success; this one keeps the
       # interfaces a red or cut-off gate checked.
@@ -116,7 +113,6 @@ jobs:
   # The bug cache's rows, then the pinned programs (quickcheck/Pins.agda),
   # which compile the elaboration and the batcher: hence the longer limit.
   bug-cache:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -141,7 +137,6 @@ jobs:
   # srxjs, gives the trace real rxjs does, and srxjs's batches are the
   # emission set's values cut by instant.
   oracle:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

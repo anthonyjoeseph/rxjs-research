@@ -552,50 +552,9 @@ module Shape (C L : Set → Set₁) where
     leaf b l (closed c′) (λ e l′ b′ p′ → ⟨ c′ , coldS b′ l′ , (if not (closed c′) then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c′ , coldS b l′ , absorbed , p ⟩)
   ... | _ = gone
 
-------------------------------------------------------------------------
--- THE ENGINE.  Once what runs now is absorbed, the least-keyed mark in
--- the tree runs next.
---
--- Positions are execution order (`denotation.Events`), so
--- the order is read off the tree, and nothing in the state names
--- anything else in it: no job stack, no joiner paths, no feed stack, no
--- timers, no depths.
---
--- A connect's feed is pushed into each joiner's own inbox when its source
--- rises; each joiner then runs its inbox at its own positions.  A cold
--- leaf's runtime state says when it is next due (`due`), so a runtime's
--- frames and timers are marks too, and what it shows then (`peek`: a
--- value, its end, or nothing).
---
--- ONE EVENT PER SEARCH.  No event is shown except by a mark keyed where
--- it sits: a subscribe shows nothing, and an end it owes (empty's, a
--- joiner's whose subject is over) is an of with nothing left, owed at
--- its `last`.  The least mark runs first: each candidate is keyed by
--- where its event sits as its parent sees it.
-module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
-  open Shape C L public
-
-  -- What a node itself owes, each keyed.
-  own : ∀ {Γ A} → St Γ A → List (Mark × Key)
-  own (coldS b l) with due l
-  ... | just k  = [ (leafM , k) ]
-  ... | nothing = []
-  own (ofS i p [])               = [ (ofM , at (p ⊕ [ last ])) ]
-  own (ofS i p (_ ∷ _))          = [ (ofM , at (p ⊕ [ ix i ])) ]
-  own (cutS l (attAt p) s)       = [ (attM , after p) ]
-  own (takeS i q (cpAt p) s)     = [ (cpM , at (p ⊕ [ last ])) ]
-  own (takeS i q (cutAt p) s)    = [ (cutM , after p) ]
-  own (connS k o b)              = body (CS.bodyAt k) ++ src (CS.attSrc k) ++ owed (CS.owedAt k)
-    where
-      body src owed : Maybe Pos → List (Mark × Key)
-      body (just p) = [ (bodyM , at (p ⊕ [ ix 1 ])) ]
-      body nothing  = []
-      src (just p)  = [ (srcAttM , after p) ]
-      src nothing   = []
-      owed (just p) = [ (owedM , after p) ]
-      owed nothing  = []
-  own (joinS j g x ((q , _) ∷ _)) = [ (joinM , at q) ]
-  own _                           = []
+  ------------------------------------------------------------------------
+  -- The race: what a subtree's least mark is, as the node above reads it,
+  -- and how two compare
 
   -- A mark, with where its event sits as the node above sees it.
   Cand : Set → Set → Set₁
@@ -610,24 +569,6 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   retag : ∀ {R A B} → (Key → Out A → Key × Out B) → Maybe (Cand R A) → Maybe (Cand R B)
   retag t nothing            = nothing
   retag t (just (f , h , o)) = just (f , t h o)
-
-  -- What a node's own mark shows.
-  outOf : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Out A
-  outOf c (ofS i p xs) ofM with closed c | xs
-  ... | true  | _     = still
-  ... | false | []    = shows cp
-  ... | false | x ∷ _ = shows (nx x)
-  outOf c (takeS i q (cpAt p) s) cpM = if not (closed c) then shows cp else still
-  outOf c (joinS j g x ((q , e) ∷ ib)) joinM = if g ∧ not (closed c) then shows e else still
-  outOf c (coldS b l) leafM with peek l
-  ... | just nothing  = if b ∧ not (closed c) then shows cp else still
-  ... | just (just a) = if b ∧ not (closed c) then shows (nx a) else still
-  ... | nothing       = still
-  outOf c s m = still
-
-  ownBest : ∀ {R Γ A} → Ctx R Γ A → St Γ A → List (Mark × Key) → Maybe (Cand R A)
-  ownBest c s []             = nothing
-  ownBest c s ((m , k) ∷ ms) = first (just (found (_ , _ , c , s) m k , k , outOf c s m)) (ownBest c s ms)
 
   -- Each node's rise, as its parent reads it.
   mapT : ∀ {A B} → (A → B) → Key → Out A → Key × Out B
@@ -676,6 +617,69 @@ module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek
   sourceT nothing            b                    = b
   sourceT (just (f , h , o)) nothing              = just (f , h , still)
   sourceT (just (f , h , o)) (just (g , k , o′))  = if h <ᴷ k then just (f , h , still) else just (g , k , o′)
+
+------------------------------------------------------------------------
+-- THE ENGINE.  Once what runs now is absorbed, the least-keyed mark in
+-- the tree runs next.
+--
+-- Positions are execution order (`denotation.Events`), so
+-- the order is read off the tree, and nothing in the state names
+-- anything else in it: no job stack, no joiner paths, no feed stack, no
+-- timers, no depths.
+--
+-- A connect's feed is pushed into each joiner's own inbox when its source
+-- rises; each joiner then runs its inbox at its own positions.  A cold
+-- leaf's runtime state says when it is next due (`due`), so a runtime's
+-- frames and timers are marks too, and what it shows then (`peek`: a
+-- value, its end, or nothing).
+--
+-- ONE EVENT PER SEARCH.  No event is shown except by a mark keyed where
+-- it sits: a subscribe shows nothing, and an end it owes (empty's, a
+-- joiner's whose subject is over) is an of with nothing left, owed at
+-- its `last`.  The least mark runs first: each candidate is keyed by
+-- where its event sits as its parent sees it.
+module Engine (C L : Set → Set₁) (due : ∀ {A} → L A → Maybe Key) (peek : ∀ {A} → L A → Maybe (Maybe A)) where
+  open Shape C L public
+
+  -- What a node itself owes, each keyed.
+  own : ∀ {Γ A} → St Γ A → List (Mark × Key)
+  own (coldS b l) with due l
+  ... | just k  = [ (leafM , k) ]
+  ... | nothing = []
+  own (ofS i p [])               = [ (ofM , at (p ⊕ [ last ])) ]
+  own (ofS i p (_ ∷ _))          = [ (ofM , at (p ⊕ [ ix i ])) ]
+  own (cutS l (attAt p) s)       = [ (attM , after p) ]
+  own (takeS i q (cpAt p) s)     = [ (cpM , at (p ⊕ [ last ])) ]
+  own (takeS i q (cutAt p) s)    = [ (cutM , after p) ]
+  own (connS k o b)              = body (CS.bodyAt k) ++ src (CS.attSrc k) ++ owed (CS.owedAt k)
+    where
+      body src owed : Maybe Pos → List (Mark × Key)
+      body (just p) = [ (bodyM , at (p ⊕ [ ix 1 ])) ]
+      body nothing  = []
+      src (just p)  = [ (srcAttM , after p) ]
+      src nothing   = []
+      owed (just p) = [ (owedM , after p) ]
+      owed nothing  = []
+  own (joinS j g x ((q , _) ∷ _)) = [ (joinM , at q) ]
+  own _                           = []
+
+  -- What a node's own mark shows.
+  outOf : ∀ {R Γ A} → Ctx R Γ A → St Γ A → Mark → Out A
+  outOf c (ofS i p xs) ofM with closed c | xs
+  ... | true  | _     = still
+  ... | false | []    = shows cp
+  ... | false | x ∷ _ = shows (nx x)
+  outOf c (takeS i q (cpAt p) s) cpM = if not (closed c) then shows cp else still
+  outOf c (joinS j g x ((q , e) ∷ ib)) joinM = if g ∧ not (closed c) then shows e else still
+  outOf c (coldS b l) leafM with peek l
+  ... | just nothing  = if b ∧ not (closed c) then shows cp else still
+  ... | just (just a) = if b ∧ not (closed c) then shows (nx a) else still
+  ... | nothing       = still
+  outOf c s m = still
+
+  ownBest : ∀ {R Γ A} → Ctx R Γ A → St Γ A → List (Mark × Key) → Maybe (Cand R A)
+  ownBest c s []             = nothing
+  ownBest c s ((m , k) ∷ ms) = first (just (found (_ , _ , c , s) m k , k , outOf c s m)) (ownBest c s ms)
 
   -- The mark the stepper races first under the hole, a node's own before
   -- its children on a tie.

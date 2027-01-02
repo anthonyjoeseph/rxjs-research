@@ -1,4 +1,4 @@
-{-# OPTIONS --guardedness #-}
+{-# OPTIONS --safe --guardedness #-}
 
 -- THE THEOREM: the runtime's loop (`operation.Observable`), run by the
 -- pure driver on a program, shows exactly what a subscriber to the
