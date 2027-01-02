@@ -22,14 +22,14 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (inv-at; at-func; run-row; snoc-view; eachRows; module EachLayer)
 open import library.Stamps using (Met)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import composite.implementation.Operators using (spread)
 open import library.LaidOut using (Laid)
 
 ------------------------------------------------------------------------
 -- A value replaced by a list
 
-module _ {A B : Set} (f : A → List B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → List B) (s : Unbatched steady [] A) where
   open EachLayer f (⟦ plain s ⟧ []) root (inv-at (plain s)) using (E; S; vis; vis-anc; seenS; found; module Over)
 
   private

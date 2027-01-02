@@ -89,7 +89,7 @@ cc-bd k p o Bdo L BdL N = JoinBd.JBd (o N) (Bounded.Indexed k (CcJ.fD k o L N) (
 -- A COLD'S BOUNDARY at `N`: the row its listing at `N` stops short of,
 -- the stream's next.
 cold-bd : ∀ {A} → Timeline A → Pos → ℕ → Pos → Tag → Set
-cold-bd {A} c p N b g = g ≡ free × Σ (Ev A) λ e → Σ (InE (start (seat c p) (tape c)) b e) λ x → depth x ≡ 3 + N
+cold-bd {A} c p N b g = g ≡ free × Σ (Ev A) λ e → Σ (InE (start (seat c p) (tape c p)) b e) λ x → depth x ≡ 3 + N
 
 -- A MERGE'S BOUNDARIES: its outer's, and every value's lane's, subscribed
 -- under the value's row.

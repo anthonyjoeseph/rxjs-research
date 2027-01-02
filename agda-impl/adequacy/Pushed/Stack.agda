@@ -46,7 +46,7 @@ module Stack (R : Set) where
   settled : Maybe Key → Bool → Stepped R → Sim → List Frame × Sim
   settled b true  st               s = [] , s
   settled b false (moved k r t)    (sim _ c rs n) = settle b ∷ [] , sim k (latest r (later c (tick (Conf.pos k)))) (rs ++ r) n
-  settled b false (starting x p k) (sim _ c rs n) = burst (just p) ∷ settle b ∷ [] , sim (k (opening (seat x p) (tape x))) (later c (tick p)) rs n
+  settled b false (starting x p k) (sim _ c rs n) = burst (just p) ∷ settle b ∷ [] , sim (k (opening (seat x p) (tape x p))) (later c (tick p)) rs n
   settled b false (turn pk)        s = [] , s
   settled b false quiet            s = [] , s
 
@@ -130,7 +130,7 @@ module Stack (R : Set) where
     settle-ok ih le lm b fs false quiet            k c r = refl , ≤-refl
     settle-ok {n} {m} {f} ih le lm b fs false (starting x p κ) k c r
       with loop-ok f (just p) (λ π → spin m call (pulse π)) (λ π fs′ s′ l → ih (pulse π) fs′ s′ (≤-trans l le) lm) {f} (settle b ∷ fs)
-                   (sim (κ (opening (seat x p) (tape x))) (later c (tick p)) r f) ≤-refl ≤-refl
+                   (sim (κ (opening (seat x p) (tape x p))) (later c (tick p)) r f) ≤-refl ≤-refl
     ... | e , l with ih (settling b) fs _ (≤-trans l le) lm
     ...   | e′ , l′ = trans e e′ , ≤-trans l′ l
 

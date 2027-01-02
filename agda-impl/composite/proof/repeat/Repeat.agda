@@ -29,7 +29,7 @@ open import denotation.EmissionSet using (out; end)
 open import denotation.Read using ([]; _∷_)
 open import library.Layers using (run-row)
 open import library.Stamps using (Met; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.SameList using (Over; over-fun; later; end-last; ends-snoc)
 open import library.NowRuns using (now-≈; now-of; now-empty; module Now)
 open import composite.proof.common.Now using (now-concat)
@@ -45,9 +45,9 @@ open import library.RunEnds using (last-open; carry; over-⊑)
 ------------------------------------------------------------------------
 -- Once more
 
-module Once {A : Set} (times : ℕ) (s t : Unbatched [] A) (same : repeat times s ≈ t) (now : ∀ {vs} → Over t vs 0 → Spent t) where
+module Once {A : Set} (times : ℕ) (s t : Unbatched steady [] A) (same : repeat times s ≈ t) (now : ∀ {vs} → Over t vs 0 → Spent t) where
   private
-    g : Bool → Unbatched [] A
+    g : Bool → Unbatched steady [] A
     g b = if b then s else t
 
     ts = replicate times tt
@@ -70,7 +70,7 @@ module Once {A : Set} (times : ℕ) (s t : Unbatched [] A) (same : repeat times 
     alike ov ov′ = proj₂ (over-fun s ov′ ov)
 
     -- A run to the end, told by the other's.
-    ended : ∀ (p q : Unbatched [] A) {ys k bs u} → Met (events p) (ys ++ [ (k , end) ]) → timed (ys ++ [ (k , end) ]) ≡ bs → tick k ≡ u → Over q bs u
+    ended : ∀ (p q : Unbatched steady [] A) {ys k bs u} → Met (events p) (ys ++ [ (k , end) ]) → timed (ys ++ [ (k , end) ]) ≡ bs → tick k ≡ u → Over q bs u
           → Σ _ λ rs′ → Met (events q) rs′ × heard (ys ++ [ (k , end) ]) ≡ heard rs′
     ended p q {ys} m told at (zs , l , m′ , told′ , at′) = zs ++ [ (l , end) ] , m′ , same-over ys zs m m′ (trans told (sym told′)) (trans at (sym at′))
 
@@ -197,13 +197,13 @@ module Once {A : Set} (times : ℕ) (s t : Unbatched [] A) (same : repeat times 
 ------------------------------------------------------------------------
 -- However many times
 
-repeat-concats : ∀ {A} n (s : Unbatched [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)
+repeat-concats : ∀ {A} n (s : Unbatched steady [] A) → repeat n s ≈ foldr concatᵒ empty (replicate n s)
 repeat-concats n s = proj₁ (all n)
   where
-    chained : ℕ → Unbatched [] _
+    chained : ℕ → Unbatched steady [] _
     chained n = foldr concatᵒ empty (replicate n s)
 
-    ending : ∀ {A : Set} {t : Unbatched [] A} {vs} → Over t vs 0 → Σ Pos λ k → events t k end × tick k ≡ 0
+    ending : ∀ {A : Set} {t : Unbatched steady [] A} {vs} → Over t vs 0 → Σ Pos λ k → events t k end × tick k ≡ 0
     ending (_ , c , run , _ , at) = c , proj₁ (run-row run (ends-row _)) , at
       where
         ends-row : ∀ {X : Set} (ys : List X) {y} → y ∈ (ys ++ [ y ])

@@ -26,14 +26,14 @@ open import Data.Unit using (⊤)
 
 open import Tree using (ObsOf; LaterOf; FlatOp; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import denotation.Position using (ix; _⊕_)
+open import denotation.Position using (ix; _⊕_; tick)
 open import denotation.Events using (Timeline; ending; fixed)
 open import denotation.EmissionSet using (Den; DenEnv; coldAt; enter; module Op)
 open import denotation.Laws.Modulus using (LimD)
 open import sobs.proof.batchSimultaneous.Batch using (BatchT)
 open import sobs.proof.batchSimultaneous.Batched using (batcherᴰ)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
-open import library.Programs using (Fixed; fixedˢ)
+open import library.Programs using (when; Fixed; fixedˢ)
 open import sobs.implementation.Operators using (module Operators)
 
 open Operators {C = Timeline} ending using (both; beginsOf; mapIE; scanIE; passes)
@@ -66,8 +66,8 @@ opaque
   batchᴰ : ∀ {A : Set} → Den (IE A) → Den (IE (List A))
   batchᴰ d = coldAt λ p → BatchT (enter d (p ⊕ [ ix 1 ])) (enter (batcherᴰ d) p) p
 
-means : ∀ {B Γ A} → ℕ → ObsOf B Fixed Γ A → DenEnv (L.map IE Γ) → Den (IE A)
-means n       (cold (fixedˢ m))      ρ = Op.map value (Op.cold (fixed m))
+means : ∀ {B k Γ A} → ℕ → ObsOf B (Fixed k) Γ A → DenEnv (L.map IE Γ) → Den (IE A)
+means {k = k} n (cold (fixedˢ m))    ρ = Op.map value (Op.cold (fixed λ p → m (when k (tick p))))
 means n       empty                  ρ = Op.empty
 means n       (of xs)                ρ = Op.of (L.map value xs)
 means n       (map f s)              ρ = Op.map (mapIE f) (means n s ρ)
@@ -80,5 +80,5 @@ means zero    (defer l)              ρ = Op.⊥
 means (suc n) (defer l)              ρ = Op.defer (means n (LaterOf.force l) ρ)
 means n       (batch-simultaneous s) ρ = batchᴰ (means n s ρ)
 
-meaning : ∀ {B A} → ObsOf B Fixed [] A → Den (IE A)
+meaning : ∀ {B k A} → ObsOf B (Fixed k) [] A → Den (IE A)
 meaning o = LimD λ n → means n o []ᴬ

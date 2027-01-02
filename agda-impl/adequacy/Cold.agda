@@ -80,12 +80,12 @@ settle-cold {C = C} tk m to′ from′ ow =
 
 cold-sync : ∀ {Γ} {sc : Scope Γ} {Rg} {C} {A} (x : Timeline A) q (ok : Ok (Hots (full sc)) q) (ad : Adm sc) → Owes C q
           → ∀ {E} → pendRows (full sc) (cold x) q ≈ E → Within Rg sc q (pendRows (full sc) (cold x) q)
-          → Sync sc Rg C (coldS true (opening (seat x q) (tape x))) E
+          → Sync sc Rg C (coldS true (opening (seat x q) (tape x q))) E
 cold-sync {sc = sc} {Rg} {C} x q ok ad ow eq wi = settle-cold (open-ticked u m ru) eq to′ from′ owr
   where
     open Entry sc (cold x) q ok ad
 
-    m = tape x
+    m = tape x q
     u = seat x q
     ru = real-seat x q (proj₁ ok)
 

@@ -23,7 +23,7 @@ open import Data.Nat using (zero; suc)
 
 open import Tree using (LaterOf; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
 open import denotation.Events using (Timeline; ending)
-open import library.Programs using (Unbatched; fixedˢ; plain; timedˡ)
+open import library.Programs using (when; Unbatched; fixedˢ; plain; timedˡ)
 open import sobs.implementation.SObs using (module Elaborate)
 open import sobs.proof.common.RelRecord using (same; φ≡; nl→; lt→; put→)
 open import sobs.proof.common.Full using (Full; Coh)
@@ -41,15 +41,15 @@ open Elaborate {C = Timeline} ending using (elab; elabˡ)
 -- `fresh` cold emits the position it is subscribed at, and its
 -- elaboration is subscribed deeper, so no map matches its value to the
 -- plain one.
-rel : ∀ {Γ A} n (o : Unbatched Γ A) → Full n (plain o) (λ ρι → elab ρι (plain o))
+rel : ∀ {k Γ A} n (o : Unbatched k Γ A) → Full n (plain o) (λ ρι → elab ρι (plain o))
 
 -- EVERY AUTHOR SUBTERM'S MAP AND LATE ROWS ARE ITS SUBSCRIPTIONS' (`Coh`): a leaf's map
 -- reads no environment, a one-to-one former's is its child's through its
 -- table, a `connected`'s is its hot's, and a `flatMap`'s and a
 -- `connect`'s are their children's.
-rel-coh : ∀ {Γ A} n (o : Unbatched Γ A) → Coh n (plain o) (rel n o)
+rel-coh : ∀ {k Γ A} n (o : Unbatched k Γ A) → Coh n (plain o) (rel n o)
 
-rel n (cold (fixedˢ m)) = cold-rel n m
+rel {k} n (cold (fixedˢ m)) = cold-rel n (λ t → m (when k t))
 rel n empty             = empty-rel n
 rel n (of xs)           = of-rel n xs
 rel n (map f s)         = map-rel n f (plain s) (rel n s)
@@ -61,7 +61,7 @@ rel n (connected i)     ρ uρ ρι ρ* uρ* env p p* a a* al lk = JoinedRead.jo
 rel zero    (defer l)   = spin-rel (timedˡ l) {λ ρι → elabˡ ρι (timedˡ l)}
 rel (suc n) (defer l)   = defer-rel n (timedˡ l) {λ ρι → elabˡ ρι (timedˡ l)} (rel n (LaterOf.force l))
 
-rel-coh n (cold (fixedˢ m)) = cold-coh n m
+rel-coh {k} n (cold (fixedˢ m)) = cold-coh n (λ t → m (when k t))
 rel-coh n empty             = empty-coh n
 rel-coh n (of xs)           = of-coh n xs
 rel-coh n (map f s)         = map-coh n f (plain s) (rel n s) (rel-coh n s)

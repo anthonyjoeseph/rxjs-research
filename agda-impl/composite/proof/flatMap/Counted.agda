@@ -40,7 +40,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (at-func; seen-at; module EachLayer)
 open import library.Prefixes using (prefix-≡)
 open import library.Stamps using (Met; outs-++; values)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import composite.proof.flatMap.Announced using (module Told)
 open import library.SameList using (Firsts; []; _▹_; firsts; firsts-last)
 open import composite.proof.flatMap.Ledger using (Reports; Some; none; miss; hit; Given; []; _∷_; module Numbered; module Lone; module Newest)
@@ -60,7 +60,7 @@ place s = ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ]) ⊕ [ ix 0 ]
 in-place : ∀ s → s ⊑ place s
 in-place s = ⊑-trans {s} (⊑-snoc⁺ s) (⊑-trans {s ⊕ [ ix 0 ]} (⊑-snoc⁺ (s ⊕ [ ix 0 ])) (⊑-snoc⁺ ((s ⊕ [ ix 0 ]) ⊕ [ ix 1 ])))
 
-module Lanes {A B : Set} (f : A → Unbatched [] B) {I : Set} (Sub : I → A → Pos → Set) (Shows : I → Pos → Set)
+module Lanes {A B : Set} (f : A → Unbatched steady [] B) {I : Set} (Sub : I → A → Pos → Set) (Shows : I → Pos → Set)
   (sub-ok : ∀ {i a s} → Sub i a s → Ok (λ _ → ⊥) s) (sub-fun : ∀ {i a a′ s s′} → Sub i a s → Sub i a′ s′ → a ≡ a′ × s ≡ s′) where
 
   F : A → Den (Report A B)
@@ -133,7 +133,7 @@ module Lanes {A B : Set} (f : A → Unbatched [] B) {I : Set} (Sub : I → A →
 ------------------------------------------------------------------------
 -- A merge, `n` at a time
 
-module Merges {A B : Set} (n : ℕ) (f : A → Unbatched [] B) (s : Unbatched [] A) where
+module Merges {A B : Set} (n : ℕ) (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) where
   private
     o : EmissionSet A
     o = events s
@@ -158,7 +158,7 @@ module Merges {A B : Set} (n : ℕ) (f : A → Unbatched [] B) (s : Unbatched []
 
     module L = Lanes f Seat (λ _ _ → ⊤) (λ sb → okS (proj₂ sb)) (λ sb sb′ → proj₂ (sub-fun (proj₂ sb) (proj₂ sb′)))
 
-    whole : Unbatched [] (Report A B)
+    whole : Unbatched steady [] (Report A B)
     whole = flatMap (mergeᶠ (just n)) (announced f) s
 
     row-of : ∀ {k r} → events whole k (out r) → Σ ℕ λ i → L.Row i k r
@@ -258,7 +258,7 @@ module Merges {A B : Set} (n : ℕ) (f : A → Unbatched [] B) (s : Unbatched []
 ------------------------------------------------------------------------
 -- An exhaust or a switch: a lane at its value's second child
 
-module Singles {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
+module Singles {A B : Set} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) where
   private
     o : EmissionSet A
     o = events s
@@ -319,7 +319,7 @@ module Singles {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   -- Exhaust
 
   private
-    exhausted : Unbatched [] (Report A B)
+    exhausted : Unbatched steady [] (Report A B)
     exhausted = exhaustMap (announced f) s
 
     module X = ExhaustOn (LaneOf G) o
@@ -364,7 +364,7 @@ module Singles {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
   -- Switch
 
   private
-    switched : Unbatched [] (Report A B)
+    switched : Unbatched steady [] (Report A B)
     switched = switchMap (announced f) s
 
     module S = L (λ q k → ¬ Superseded o q k)
@@ -395,19 +395,19 @@ module Singles {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
 ------------------------------------------------------------------------
 -- The laws
 
-merge-bounded : ∀ {A B} n (f : A → Unbatched [] B) (s : Unbatched [] A) {rs}
+merge-bounded : ∀ {A B} n (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) {rs}
   → Met (events (flatMap (mergeᶠ (just n)) (announced f) s)) rs → AtMost n 0 (values rs)
 merge-bounded n f s = Merges.bounded n f s
 
-exhaust-bounded : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) {rs}
+exhaust-bounded : ∀ {A B} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) {rs}
   → Met (events (exhaustMap (announced f) s)) rs → AtMost 1 0 (values rs)
 exhaust-bounded f s = Singles.exhaust-one f s
 
-switch-latest : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) {rs}
+switch-latest : ∀ {A B} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) {rs}
   → Met (events (switchMap (announced f) s)) rs → Latest nothing (values rs)
 switch-latest f s = Singles.switch-last f s
 
-lanes-in-order : ∀ {A B} n (f : A → Unbatched [] B) (s : Unbatched [] A) {rs}
+lanes-in-order : ∀ {A B} n (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) {rs}
   → Met (events (flatMap (mergeᶠ (just n)) (announced f) s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (started (values rs)) (values rs′)
 lanes-in-order n f s = Merges.in-order n f s

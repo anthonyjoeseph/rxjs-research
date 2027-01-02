@@ -98,12 +98,12 @@ opaque
 
 -- By the program: each former's tree and meaning come with equations, so a
 -- batch's are met as they are spelled and never unfolded.
-agree : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
+agree : ∀ n {B k Γ Δ A} (o : ObsOf B (Fixed k) Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
       → (∀ {X} (j : X ∈ L.map IE Γ) q → enter (lookup ρ (r j)) q ≐ enter (lookup ρ′ j) q)
       → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C → Past C p
       → enter (approx n (elab r (timed o)) ρ) p ≐ enter (means n o ρ′) p
 
-program : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
+program : ∀ n {B k Γ Δ A} (o : ObsOf B (Fixed k) Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) (ρ′ : DenEnv (L.map IE Γ)) → GoodEnv ρ
         → (∀ {X} (j : X ∈ L.map IE Γ) q → enter (lookup ρ (r j)) q ≐ enter (lookup ρ′ j) q)
         → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C → Past C p
         → ∀ {E D} → E ≡ elab r (timed o) → D ≡ means n o ρ′ → enter (approx n E ρ) p ≐ enter D p
@@ -224,7 +224,7 @@ program n (batch-simultaneous s) r ρ ρ′ g e {C} {p} ok k h eE eD =
 
 -- THE ELABORATION RUNS WHAT THE PROGRAM MEANS: in the limit, at every
 -- index.
-meant : ∀ {B A} (o : ObsOf B Fixed [] A) p → Ok (Hots []ᴬ) p → enter (⟦ elaborate (timed o) ⟧ []ᴬ) p ≐ enter (meaning o) p
+meant : ∀ {B k A} (o : ObsOf B (Fixed k) [] A) p → Ok (Hots []ᴬ) p → enter (⟦ elaborate (timed o) ⟧ []ᴬ) p ≐ enter (meaning o) p
 meant {A = A} o p ok = ≐-trans (rows (agree-all {R = Ok (Hots []ᴬ)} {⟦ E ⟧ []ᴬ} {LimD c} (λ k →
     ≈ᶜ-trans {R = Ok (Hots []ᴬ)} {k} {⟦ E ⟧ []ᴬ} {c k} {LimD c} (within k E []ᴬ λ ()) (limit {c = c} (λ n → settle n E []ᴬ λ ()) k)) p ok))
   (lim-alike c (λ n → means n o []ᴬ) λ n → agree n o (λ i → i) []ᴬ []ᴬ (λ ()) (λ ()) {λ _ → ⊥} ok (told-by λ ()) λ _ ())

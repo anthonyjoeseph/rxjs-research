@@ -69,8 +69,8 @@ private
 
 -- A row of the cut at `N` is a row of the stream, shallower than `3 + N`.
 cold-row : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p {N y e}
-         → Cut n (cold c) ρ p N y e → Σ (InE (start (seat c p) (tape c)) y e) λ x → depth x < 3 + N
-cold-row n c ρ p {N} x = sound (walkN-exact (3 + N) (start (seat c p) (tape c))) (tr-at (cold-is (3 + N) n c p) x)
+         → Cut n (cold c) ρ p N y e → Σ (InE (start (seat c p) (tape c p)) y e) λ x → depth x < 3 + N
+cold-row n c ρ p {N} x = sound (walkN-exact (3 + N) (start (seat c p) (tape c p))) (tr-at (cold-is (3 + N) n c p) x)
 
 cold-bounded : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p {H} → Ok H p → Cuts.Bounded (Cut n (cold c) ρ p) (cold-bd c p)
 cold-bounded {A = A} n c ρ p ok = record
@@ -80,7 +80,7 @@ cold-bounded {A = A} n c ρ p ok = record
     open Cuts (Cut n (cold c) ρ p) (cold-bd c p)
 
     ev : Events A
-    ev = start (seat c p) (tape c)
+    ev = start (seat c p) (tape c p)
 
     rp = proj₁ ok
 
@@ -91,7 +91,7 @@ cold-bounded {A = A} n c ρ p ok = record
     cut {N} x lt = at-tr (cold-is (3 + N) n c p) (complete (walkN-exact (3 + N) ev) (x , lt))
 
     entered : ∀ {y e} → InE ev y e → enter (Op.cold c) p y e
-    entered x = x , cold-reach (seat c p) (tape c) (real-seat c p rp) x
+    entered x = x , cold-reach (seat c p) (tape c p) (real-seat c p rp) x
 
     gap : ∀ {N b g y e} → cold-bd c p N b g → Cut n (cold c) ρ p N y e → _
     gap {N} {b} {g} {y} {e} (refl , e₀ , xb , db) r = below
@@ -99,7 +99,7 @@ cold-bounded {A = A} n c ρ p ok = record
         x = proj₁ (row r)
 
         yb : y ≺ b
-        yb = cold-asc (seat c p) (tape c) (real-seat c p rp) x xb (subst (depth x <_) (sym db) (proj₂ (row r)))
+        yb = cold-asc (seat c p) (tape c p) (real-seat c p rp) x xb (subst (depth x <_) (sym db) (proj₂ (row r)))
 
         below : _
         below ([] , eq)     = ≺-irrefl {y} (subst (y ≺_) (trans eq (⊕-identityʳ y)) yb)
@@ -116,7 +116,7 @@ cold-bounded {A = A} n c ρ p ok = record
           where
             by : b ≼ y
             by with m≤n⇒m<n∨m≡n ge
-            ... | inj₁ lt = ≺→≼ {b} {y} (cold-asc (seat c p) (tape c) (real-seat c p rp) xb (proj₁ (row r)) (subst (_< depth (proj₁ (row r))) (sym db) lt))
+            ... | inj₁ lt = ≺→≼ {b} {y} (cold-asc (seat c p) (tape c p) (real-seat c p rp) xb (proj₁ (row r)) (subst (_< depth (proj₁ (row r))) (sym db) lt))
             ... | inj₂ eq = subst (b ≼_) (same-depth xb (proj₁ (row r)) (trans db eq)) (≼-refl {b})
 
     -- A cold holds no pin.
@@ -143,5 +143,5 @@ cold-placed n c ρ p ok {N} (refl , e₀ , xb , _) = inj₁ (record
   where
     I = cold-inv c p (ok N)
 
-    entered : ∀ {y e} → InE (start (seat c p) (tape c)) y e → enter (Op.cold c) p y e
-    entered x = x , cold-reach (seat c p) (tape c) (real-seat c p (proj₁ (ok N))) x
+    entered : ∀ {y e} → InE (start (seat c p) (tape c p)) y e → enter (Op.cold c) p y e
+    entered x = x , cold-reach (seat c p) (tape c p) (real-seat c p (proj₁ (ok N))) x

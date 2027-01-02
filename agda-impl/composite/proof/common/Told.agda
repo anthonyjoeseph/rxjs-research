@@ -30,7 +30,7 @@ open import denotation.EmissionSet using (out; end; map-out)
 open import denotation.Read using ([]; _∷_)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.SameList using (ends-snoc; later; Over)
 open import composite.proof.common.Chain using (module Chain)
 open import library.LayoutRows using (Rows)
@@ -46,7 +46,7 @@ open import library.Finishing using (of-timed; apply; applied; map-read; shown-i
 ------------------------------------------------------------------------
 -- One program after another
 
-module _ {A : Set} (s t : Unbatched [] A) where
+module _ {A : Set} (s t : Unbatched steady [] A) where
 
   -- What a run of `concatᵒ s t` is made of.
   data Joined (rs : Rows A) : Set where
@@ -54,7 +54,7 @@ module _ {A : Set} (s t : Unbatched [] A) where
     both  : ∀ {vs d r₂} → Over s vs d → Met (events t) r₂ → timed rs ≡ vs ++ later d (timed r₂) → (Ends rs → Ends r₂) → Joined rs
 
   private
-    f : Bool → Unbatched [] A
+    f : Bool → Unbatched steady [] A
     f b = if b then s else t
 
     open Chain f (of (true ∷ false ∷ []))
@@ -84,13 +84,13 @@ module _ {A : Set} (s t : Unbatched [] A) where
       made (whole refl (rx , c , mx , refl , _) ps e _)    =
         let (_ , _ , all) = of-timed _ mx ; (_ , _ , _ , p , m₂ , e₂ , eq) = two (all (ends-snoc rx)) ps in both p m₂ (trans e eq) (λ _ → e₂)
 
-concat-finishes : ∀ {A} (s t : Unbatched [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
+concat-finishes : ∀ {A} (s t : Unbatched steady [] A) {vs ws} → Live s → Live t → Finishes s vs → Finishes t ws → Finishes (concatᵒ s t) (vs ++ ws)
 concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
   where
-    f : Bool → Unbatched [] _
+    f : Bool → Unbatched steady [] _
     f b = if b then s else t
 
-    two : Unbatched [] Bool
+    two : Unbatched steady [] Bool
     two = of (true ∷ false ∷ [])
 
     open Chain f two using ([]; _∷_)
@@ -108,7 +108,7 @@ concat-finishes s t lvs lvt fs ft = go (finished s fs) (finished t ft)
 ------------------------------------------------------------------------
 -- The values, then the completion
 
-module _ {A B : Set} (f : A → B) (w : B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → B) (w : B) (s : Unbatched steady [] A) where
   -- What was told: some of the values, or all of them and the word.
   data Told (vs : List B) (done : Set) : Set where
     some : ∀ {rx} → Met (events s) rx → ¬ done → vs ≡ L.map f (values rx) → Told vs done
@@ -162,9 +162,9 @@ module _ {A : Set} where
   unstopped (stop ∷ ts)   []       ()
   unstopped (stop ∷ ts)   (_ ∷ _)  ()
 
-  module _ {X : Set} (c : Unbatched [] X) (s : Unbatched [] A) where
+  module _ {X : Set} (c : Unbatched steady [] X) (s : Unbatched steady [] A) where
     -- The source's words, and the notifier's.
-    lhs rhs : Unbatched [] (Token A)
+    lhs rhs : Unbatched steady [] (Token A)
     lhs = concatᵒ (map item s) (of [ stop ])
     rhs = map (λ _ → cut) c
 

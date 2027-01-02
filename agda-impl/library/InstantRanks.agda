@@ -39,7 +39,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import library.MetAtEnd using (visible-unpinned)
 open import library.EnterFew using (enter-few)
-open import library.Programs using (Unbatched; plain; events)
+open import library.Programs using (steady; Unbatched; plain; events)
 open import library.Readings using (instantOf)
 open import library.Stamps using (Met; ranked; Rank; Before)
 open import library.Instants using (_≺ⁱ_; Sorted; irrⁱ; transⁱ; triⁱ; frame-least; insertⁱ; sorted-insert; ∈-insert⁻; ∈-insert⁺; sorted-⊆; sorted-⊂; ≺-instant; instant-≺)
@@ -199,5 +199,5 @@ module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e 
 ------------------------------------------------------------------------
 -- The three runs have their ranks
 
-ranks-e : ∀ {A} (o : Unbatched [] A) → Ranks (events o)
+ranks-e : ∀ {A} (o : Unbatched steady [] A) → Ranks (events o)
 ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) root (tt , λ ()) {q})

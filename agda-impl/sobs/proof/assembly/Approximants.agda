@@ -32,7 +32,7 @@ open import denotation.Laws.Worlds using (Ok; Hots; InvAt)
 open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws using (inv-approx; inv-⟦⟧) renaming (from to within)
 open import sobs.implementation.InstEmit using (value; begin; valuesOf; IE)
-open import library.Programs using (Unbatched; plain; events)
+open import library.Programs using (Kind; Unbatched; plain; events)
 open import sobs.implementation.SObs using (module Elaborate)
 open import library.Stamps using (Rank; Over; Left)
 open import sobs.implementation.Operators using (core)
@@ -103,12 +103,12 @@ single-values begin  = inj₁ refl
 --   all: under `connect (of [1]) (λ _ → ones)` a pin lies past endlessly
 --   many carriers, so no reader reaches it to put it anywhere; only rows
 --   a reader reaches are placed, each in the instant of a carrier.
-erasingₙ : ∀ n {A} (o : Unbatched [] A)
+erasingₙ : ∀ n {k A} (o : Unbatched k [] A)
          → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elaborate (plain o)) []) core) root root
 erasingₙ n o = erasingᵀ n o
 
 private
-  module Erₙ (n : ℕ) {A : Set} (o : Unbatched [] A) =
+  module Erₙ (n : ℕ) {k : Kind} {A : Set} (o : Unbatched k [] A) =
     Attributed {A} {IE A} {valuesOf} single-values {enter (approx n (plain o) []) root} {enter (approx n (elaborate (plain o)) []) core}
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (plain o) [] (λ ()) root ok₀) {y} {e} {e′})
       (λ {y} {e} {e′} → InvAt.func (inv-approx n (elaborate (plain o)) [] (λ ()) core okᶜ) {y} {e} {e′})
@@ -123,14 +123,14 @@ private
 -- The erasure in the meaning
 
 -- The elaborated program's values, and the plain program's.
-VX : ∀ {A} → Unbatched [] A → EmissionSet A
+VX : ∀ {k A} → Unbatched k [] A → EmissionSet A
 VX o = V valuesOf (elaborated o)
 
 -- THE I-TH VALUE IS THE I-TH: before each side's end, the elaborated
 -- program's i-th value is its plain program's, at the same rank, its
 -- instant over exactly when the other's is; and each side reaches an end
 -- exactly when the other does.
-module _ {A : Set} (o : Unbatched [] A) where
+module _ {k : Kind} {A : Set} (o : Unbatched k [] A) where
   private
     module TE = Toward (plain o) root ok-root
     module TX = Toward (elaborate (plain o)) core ok-core

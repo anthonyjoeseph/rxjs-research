@@ -29,7 +29,7 @@ open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join;
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Visible)
 open import library.Ticks using (tick-≺)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Disjoint using (module Lanes)
 open import library.Merged using (module Merged)
 open import composite.implementation.Operators using (mergeMap; concatMap)
@@ -44,7 +44,7 @@ open import adequacy.SubOne using (map-reach)
 open import library.SyncRows using (same-rows; truncated; sync-apart; of-sync; ≈-trans; live-at)
 
 -- Where lanes never meet, any flattening is the merge.
-as-merge : ∀ {A B} op (f : A → Unbatched [] B) (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → Lanes.Apart f s → flatMap op f s ≈ mergeMap f s
+as-merge : ∀ {A B} op (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) → op ≢ mergeᶠ (just 0) → Lanes.Apart f s → flatMap op f s ≈ mergeMap f s
 as-merge (mergeᶠ nothing)        f s _ ap = same-rows (mergeMap f s) (mergeMap f s) id id
 as-merge (mergeᶠ (just zero))    f s n ap = ⊥-elim (n refl)
 as-merge (mergeᶠ (just (suc m))) f s _ ap = same-rows (flatMap (mergeᶠ (just (suc m))) f s) (mergeMap f s) (truncated B.to-merge B.from-merge) (truncated B.from-merge B.to-merge)
@@ -54,10 +54,10 @@ as-merge switchᶠ                 f s _ ap = same-rows (flatMap switchᶠ f s) 
 as-merge exhaustᶠ                f s _ ap = same-rows (flatMap exhaustᶠ f s) (mergeMap f s) (truncated B.to-merge B.from-merge) (truncated B.from-merge B.to-merge)
   where module B = Lanes.Same.Ex f s ap
 
-concatMap-sync : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
+concatMap-sync : ∀ {A B} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) → (∀ a → Sync (f a)) → concatMap f s ≈ mergeMap f s
 concatMap-sync f s sy = as-merge (mergeᶠ (just 1)) f s (λ ()) (sync-apart f s λ {q} {a} _ → sy a (q ⊕ [ ix 1 ]))
 
-flatMap-of-right : ∀ {A} op (s : Unbatched [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
+flatMap-of-right : ∀ {A} op (s : Unbatched steady [] A) → op ≢ mergeᶠ (just 0) → flatMap op (λ a → of [ a ]) s ≈ s
 flatMap-of-right op s n =
   ≈-trans (flatMap op (λ a → of [ a ]) s) (mergeMap (λ a → of [ a ]) s) s (as-merge op (λ a → of [ a ]) s n (sync-apart (λ a → of [ a ]) s λ {q} {a} _ → of-sync [ a ] (q ⊕ [ ix 1 ])))
     (≈-trans (mergeMap (λ a → of [ a ]) s) (map id s) s (mergeMap-of id s) (same-rows (map id s) s (λ { (map-out x , _) → x ; (map-skip x , _) → x ; (map-pin x , _) → x ; (map-end x , _) → x }) mapped))
@@ -74,12 +74,12 @@ flatMap-of-right op s n =
 ------------------------------------------------------------------------
 -- One lane
 
-module One {A B : Set} (a : A) (f : A → Unbatched [] B) (lv : Live (f a)) where
+module One {A B : Set} (a : A) (f : A → Unbatched steady [] B) (lv : Live (f a)) where
   private
     F : A → Den B
     F a = ⟦ plain (f a) ⟧ []
 
-    o  = events (of [ a ])
+    o  = events {steady} (of [ a ])
     q₀ = root ⊕ [ ix 0 ]
     e₀ = root ⊕ [ last ]
     start = q₀ ⊕ [ ix 1 ]
@@ -250,10 +250,10 @@ module One {A B : Set} (a : A) (f : A → Unbatched [] B) (lv : Live (f a)) wher
   one-lane : mergeMap f (of [ a ]) ≈ f a
   one-lane = carries (mergeMap f (of [ a ])) (f a) on-time T.there-on , carries (f a) (mergeMap f (of [ a ])) (λ m → sym (on-time m)) T.back-on
 
-flatMap-of-left : ∀ {A B} op (a : A) (f : A → Unbatched [] B) → Live (f a) → op ≢ mergeᶠ (just 0) → flatMap op f (of [ a ]) ≈ f a
+flatMap-of-left : ∀ {A B} op (a : A) (f : A → Unbatched steady [] B) → Live (f a) → op ≢ mergeᶠ (just 0) → flatMap op f (of [ a ]) ≈ f a
 flatMap-of-left op a f lv n = ≈-trans (flatMap op f (of [ a ])) (mergeMap f (of [ a ])) (f a) (as-merge op f (of [ a ]) n λ x → inj₂ (alone x)) (One.one-lane a f lv)
   where
-    alone : ∀ {q b} → events (of [ a ]) q (out b) → ∀ {k c} → events (of [ a ]) k (out c) → k ≼ q
+    alone : ∀ {q b} → events {steady} (of [ a ]) q (out b) → ∀ {k c} → events {steady} (of [ a ]) k (out c) → k ≼ q
     alone (at-out , _) (at-out , _) = ≼-refl {root ⊕ [ ix 0 ]}
     alone (on-out () , _) (at-out , _)
     alone _ (on-out () , _)

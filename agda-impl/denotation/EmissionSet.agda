@@ -417,7 +417,7 @@ module Connect {A B : Set} (s : Den A) (F : Den A → Den B) (p : Pos) where
 module Op where
 
   cold : ∀ {A} → Timeline A → Den A
-  cold c = Den.coldAt λ p → InE (start (seat c p) (tape c))
+  cold c = Den.coldAt λ p → InE (start (seat c p) (tape c p))
 
   empty : ∀ {A} → Den A
   empty = Den.coldAt λ p → InE (E.end (p ⊕ [ last ]))

@@ -31,7 +31,7 @@ open import library.Layers using (inv-at; at-func; run-row; run-det; run-past-en
 open import library.Prefixes using (prefix-refl)
 open import library.Readings using (instantOf)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched; Fixed; plain)
+open import library.Programs using (steady; events; Unbatched; Fixed; plain)
 open import library.Stepped using (instantly)
 open import library.Finishing using (of-values; map-finishes; all-met; finished; values-timed)
 open import library.SameList using (Over)
@@ -62,13 +62,13 @@ heard-ends : ∀ {A : Set} (rs ss : Rows A) → heard rs ≡ heard ss → Ends r
 heard-ends (_ ∷ rs) (_ ∷ ss) eq (here refl) = here (sym (cong proj₂ (proj₁ (∷-injective eq))))
 heard-ends (_ ∷ rs) (_ ∷ ss) eq (there i)   = there (heard-ends rs ss (proj₂ (∷-injective eq)) i)
 
-finishes-⊑ : ∀ {A} (s t : Unbatched [] A) {vs} → s ⊑ t → Finishes s vs → Finishes t vs
+finishes-⊑ : ∀ {A} (s t : Unbatched steady [] A) {vs} → s ⊑ t → Finishes s vs → Finishes t vs
 finishes-⊑ s t le (rs , m , e , refl) = let (ss , m′ , eq) = le m in ss , m′ , heard-ends rs ss eq e , sym (heard-values rs ss eq)
 
 ------------------------------------------------------------------------
 -- Over at once
 
-record Now {A : Set} (s : Unbatched [] A) (as : List A) : Set where
+record Now {A : Set} (s : Unbatched steady [] A) (as : List A) : Set where
   field
     rows  : Σ (List Pos) λ ks → ∀ {k e} → events s k e → k ∈ ks
     still : ∀ {k e} → events s k e → tick k ≡ 0
@@ -76,11 +76,11 @@ record Now {A : Set} (s : Unbatched [] A) (as : List A) : Set where
 
 open Now
 
-now-live : ∀ {A} (s : Unbatched [] A) {as} → Now s as → Live s
+now-live : ∀ {A} (s : Unbatched steady [] A) {as} → Now s as → Live s
 now-live s n _ = proj₁ (rows n) , λ x _ → proj₂ (rows n) x
 
 -- Its run is its values, then the end, all at tick 0.
-module _ {A} (s : Unbatched [] A) {as} (n : Now s as) where
+module _ {A} (s : Unbatched steady [] A) {as} (n : Now s as) where
   still-run : ∀ {c rs} → Run (events s) c rs → timed rs ≡ instantly (values rs)
   still-run []                                      = refl
   still-run (_∷_ {e = out a} (((x , _) , _) , _) run) = cong₂ (λ t us → (t , a) ∷ us) (still n x) (still-run run)
@@ -123,20 +123,20 @@ module _ {A} (s : Unbatched [] A) {as} (n : Now s as) where
       ... | inj₂ lt          = ⊥-elim (<-irrefl (sym (still-at ok y)) lt)
 
 -- What completes with two lists completes with one.
-now-as : ∀ {A} (s : Unbatched [] A) {as bs} → Now s as → Finishes s bs → Now s bs
+now-as : ∀ {A} (s : Unbatched steady [] A) {as bs} → Now s as → Finishes s bs → Now s bs
 now-as s n f = record { rows = rows n ; still = still n ; fin = f }
 
 -- The same rows, the same list.
-now-rows : ∀ {A} (s t : Unbatched [] A) {as} → (∀ {q e} → events t q e → events s q e) → Now s as → Finishes t as → Now t as
+now-rows : ∀ {A} (s t : Unbatched steady [] A) {as} → (∀ {q e} → events t q e → events s q e) → Now s as → Finishes t as → Now t as
 now-rows s t fro n f = record { rows = proj₁ (rows n) , λ x → proj₂ (rows n) (fro x) ; still = λ x → still n (fro x) ; fin = f }
 
 ------------------------------------------------------------------------
 -- Two of one list are one program
 
-now-⊑ : ∀ {A} (s t : Unbatched [] A) {as} → Now s as → Now t as → s ⊑ t
+now-⊑ : ∀ {A} (s t : Unbatched steady [] A) {as} → Now s as → Now t as → s ⊑ t
 now-⊑ s t {as} n n′ = go (fin n) (fin n′)
   where
-    told : ∀ (u : Unbatched [] _) {c rs} → Now u as → Run (events u) c rs → Ends rs → heard rs ≡ L.map (λ a → 0 , out a) (values rs) ++ [ (0 , end) ]
+    told : ∀ (u : Unbatched steady [] _) {c rs} → Now u as → Run (events u) c rs → Ends rs → heard rs ≡ L.map (λ a → 0 , out a) (values rs) ++ [ (0 , end) ]
     told u nu (_∷_ {e = out a} (((x , _) , _) , _) run) (there i) = cong₂ (λ t us → (t , out a) ∷ us) (still nu x) (told u nu run i)
     told u nu (_∷_ {e = end} (((x , _) , _) , _) run) _ with run-past-end x run
     ... | refl = cong (λ t → (t , end) ∷ []) (still nu x)
@@ -152,7 +152,7 @@ now-⊑ s t {as} n n′ = go (fin n) (fin n′)
         ... | inj₁ p = p
         ... | inj₂ p = subst (λ w → Prefix _≡_ w rs) (prefix-end mx p e) (prefix-refl rs)
 
-now-≈ : ∀ {A} (s t : Unbatched [] A) {as} → Now s as → Now t as → s ≈ t
+now-≈ : ∀ {A} (s t : Unbatched steady [] A) {as} → Now s as → Now t as → s ≈ t
 now-≈ s t n n′ = now-⊑ s t n n′ , now-⊑ t s n′ n
 
 ------------------------------------------------------------------------
@@ -171,7 +171,7 @@ now-of xs = record
 now-empty : ∀ {A} → Now (empty {A = A}) []
 now-empty = now-rows (of []) empty id (now-of []) (fin (now-of []))
 
-now-map : ∀ {A B} (f : A → B) (s : Unbatched [] A) {as} → Now s as → Now (map f s) (L.map f as)
+now-map : ∀ {A B} (f : A → B) (s : Unbatched steady [] A) {as} → Now s as → Now (map f s) (L.map f as)
 now-map f s n = record { rows = proj₁ (rows n) , λ x → proj₂ (rows n) (proj₂ (src (proj₁ x))) ; still = λ x → still n (proj₂ (src (proj₁ x))) ; fin = map-finishes f s (fin n) }
   where
     src : ∀ {k e} → MapT f (events s) k e → Σ _ (events s k)
@@ -181,7 +181,7 @@ now-map f s n = record { rows = proj₁ (rows n) , λ x → proj₂ (rows n) (pr
     src (map-end x)  = _ , x
 
 -- A fold's rows are its source's.
-now-scan : ∀ {A B} (f : B → A → B) z (s : Unbatched [] A) {as} → Now s as → Σ _ λ bs → Now (scan f z s) bs
+now-scan : ∀ {A B} (f : B → A → B) z (s : Unbatched steady [] A) {as} → Now s as → Σ _ λ bs → Now (scan f z s) bs
 now-scan f z s n = go (fin n)
   where
     src : ∀ {k e} → Scan.ScanT f z (events s) k e → Σ _ (events s k)
@@ -203,7 +203,7 @@ now-scan f z s n = go (fin n)
       ; still = λ x → still n (proj₂ (src (proj₁ x)))
       ; fin   = _ , Laid.onto (scan-laid f z s) m , ended z rs e , refl }
 
-now-defer : ∀ {A} (l : Later Fixed [] A) {as} → Now (LaterOf.force l) as → Now (defer l) as
+now-defer : ∀ {A} (l : Later (Fixed steady) [] A) {as} → Now (LaterOf.force l) as → Now (defer l) as
 now-defer l n = record
   { rows  = let (ks , h) = live-defer l (now-live (LaterOf.force l) n) 0 in ks , λ x → h x (≤-reflexive (at-once x))
   ; still = at-once

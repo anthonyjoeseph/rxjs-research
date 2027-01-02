@@ -50,7 +50,7 @@ seat-cone (Events.ending _) p = ends [] (self p)
 
 module _ {R : Set} where
   begin-ap : ∀ {Γ A} (c : Ctx R Γ A) (o : PureObs Γ A) p → W c (pend o p) [ cl p ] → AS (begin c o p)
-  begin-ap c (cold x) p h with seat x p | seat-cone x p | tape x
+  begin-ap c (cold x) p h with seat x p | seat-cone x p | tape x p
   ... | q | pq | done = grow c {t = pend (cold x) p} {t′ = coldS true (ending (q ⊕ [ last ]))} p [] [ cn (q ⊕ [ last ]) ] [] [] ↭-refl ↭-refl
                  (child-in pq last ∷ []) ([] ∷ []) h
   ... | q | pq | quiet = quit c {t = pend (cold x) p} {t′ = coldS true over} ⊆-refl h

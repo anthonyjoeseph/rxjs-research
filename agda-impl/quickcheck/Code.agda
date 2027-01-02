@@ -16,13 +16,14 @@ module quickcheck.Code where
 open import Data.Empty using (⊥)
 open import Data.Unit using (⊤)
 open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.List using (List; []; _∷_; _++_) renaming (map to mapL)
+open import Data.List using (List; []; _∷_; _++_; length; drop; take) renaming (map to mapL)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; lookup) renaming (map to mapAll)
 open import Data.List.Relation.Unary.All.Properties using (++⁺)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_)
+open import Data.Nat.DivMod using (_%_)
 open import Data.Nat.Properties using (m≤m+n)
 open import Data.Nat.Show using () renaming (show to showℕ)
 open import Data.Product using (_×_; _,_)
@@ -32,20 +33,26 @@ open import Relation.Binary.PropositionalEquality using (refl)
 import Tree as T
 open import Tree using (ObsOf; LaterOf; renameLater)
 open import denotation.Events using (From; Frame; From∞; done; quiet; at; emit; close; Timeline; fixed)
-open import library.Programs using (Fixed; fixedˢ)
+open import denotation.Position using (Time; tick)
+open import library.Programs using (timely; Fixed; fixedˢ)
 open import quickcheck.Ty using (Ty; boolᵗ; listᵗ; ⟦_⟧ᵀ; showᵀ)
 open import quickcheck.Tm using (Vals; Tm; ⟦_⟧ᵗ; position; showTm)
 
 -- A cold, as data: frames, each a gap of ticks after the one before (the
 -- first after subscribe), then complete or not, or play the frames again,
--- forever, a tick after the last.  Gaps, so that every script rises; the
--- oracle is shown the ticks.  A looping script with no frames is silent.
+-- forever, a tick after the last.  Gaps, so that every script rises.  A
+-- looping script with no frames is silent.  One that `turns` answers by
+-- when it is asked: subscribed at tick `n` it begins `n` frames along, the
+-- frames before those played last.
 record Script (t : Ty) : Set where
-  constructor script
+  constructor scripted
   field
+    turns     : Bool
     frames    : List (ℕ × List ⟦ t ⟧ᵀ)
     completes : Bool
     loops     : Bool
+
+pattern script fs c l = scripted false fs c l
 
 data Code (B : Set) (Γ Δᵍ Δ Θ : List Ty) : Ty → Set where
   cold      : ∀ {t} → Script t → Code B Γ Δᵍ Δ Θ t
@@ -149,20 +156,30 @@ mutual
   burst {t = t} rs []       fs c l = close λ where .From∞.force → scriptML (suc t) rs fs c l
   burst         rs (x ∷ xs) fs c l = emit x (burst rs xs fs c l)
 
-timeline : Leaf Timeline
-timeline (script fs c l) = fixed (scriptML 0 fs fs c l)
+turned : ∀ {X : Set} → Bool → Time → List X → List X
+turned false n fs          = fs
+turned true  n []          = []
+turned true  n fs@(_ ∷ gs) = drop k fs ++ take k fs
+  where k = n % suc (length gs)
 
-authored : Leaf Fixed
-authored (script fs c l) = fixedˢ (scriptML 0 fs fs c l)
+-- What a script plays, subscribed at a tick.
+plays : ∀ {t} → Script t → Time → From ⟦ t ⟧ᵀ 0
+plays (scripted w fs c l) n = scriptML 0 (turned w n fs) (turned w n fs) c l
+
+timeline : Leaf Timeline
+timeline s = fixed λ p → plays s (tick p)
+
+authored : Leaf (Fixed timely)
+authored s = fixedˢ (plays s)
 
 ------------------------------------------------------------------------
 -- JSON, for the oracle: a node is an array headed by its constructor,
 -- each binder's variable a position counted from the innermost.
 
 private
-  showFrames : ∀ t → ℕ → List (ℕ × List ⟦ t ⟧ᵀ) → List String
-  showFrames t b []              = []
-  showFrames t b ((g , xs) ∷ fs) = ("[" ⊕ showℕ (b + g) ⊕ "," ⊕ showᵀ (listᵗ t) xs ⊕ "]") ∷ showFrames t (suc (b + g)) fs
+  showFrames : ∀ t → List (ℕ × List ⟦ t ⟧ᵀ) → List String
+  showFrames t []              = []
+  showFrames t ((g , xs) ∷ fs) = ("[" ⊕ showℕ g ⊕ "," ⊕ showᵀ (listᵗ t) xs ⊕ "]") ∷ showFrames t fs
 
   showTms : ∀ {Θ t} → List (Tm Θ t) → List String
   showTms []       = []
@@ -179,7 +196,7 @@ private
   showBool false = "false"
 
 showCode : ∀ {B Γ Δᵍ Δ Θ} t → Code B Γ Δᵍ Δ Θ t → String
-showCode t (cold (script fs c l)) = "[\"cold\",[" ⊕ intersperse "," (showFrames t 0 fs) ⊕ "]," ⊕ showBool c ⊕ "," ⊕ showBool l ⊕ "]"
+showCode t (cold (scripted w fs c l)) = "[\"cold\",[" ⊕ intersperse "," (showFrames t fs) ⊕ "]," ⊕ showBool c ⊕ "," ⊕ showBool l ⊕ "," ⊕ showBool w ⊕ "]"
 showCode t empty                = "[\"empty\"]"
 showCode t (of xs)              = "[\"of\",[" ⊕ intersperse "," (showTms xs) ⊕ "]]"
 showCode t (map {s} f c)        = "[\"map\"," ⊕ showTm f ⊕ "," ⊕ showCode s c ⊕ "]"

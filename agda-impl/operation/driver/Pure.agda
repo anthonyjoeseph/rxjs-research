@@ -214,7 +214,7 @@ module World (R : Set) where
   -- as the instant ends, are the clock's to push.
   begins : ∀ {A} → Timeline A → Pos → (Tape A → Conf R) → (List ℕ → Mᴾ ⊤) → (List ℕ → Mᴾ Bool) → Mᴾ ⊤
   begins x p k pulse ask =
-    set (tick p) (k (opening (seat x p) (tape x))) then λ _ → tied (pushes (_<ᴷ after p) pulse) tt
+    set (tick p) (k (opening (seat x p) (tape x p))) then λ _ → tied (pushes (_<ᴷ after p) pulse) tt
 
   takes : Poke R → Mᴾ Bool
   takes pk with deliver pk

@@ -32,7 +32,7 @@ open import denotation.Read using (Run; []; _∷_; Visible; After)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (at-func; run-after; run-past-end; before-last; run-det; prefix-end)
 open import library.Stamps using (Met; outs; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Reading using (Read; []; keep)
 open import library.Runs using (timed)
 open import library.Shifted using (Moved; delayed)
@@ -173,16 +173,16 @@ later : ∀ {X : Set} → ℕ → List (ℕ × X) → List (ℕ × X)
 later u = L.map (λ r → u + proj₁ r , proj₂ r)
 
 -- The program completes at tick `d`, having shown exactly these.
-Over : ∀ {A} → Unbatched [] A → List (ℕ × A) → ℕ → Set
+Over : ∀ {A} → Unbatched steady [] A → List (ℕ × A) → ℕ → Set
 Over s vs d = Σ _ λ rs → Σ Pos λ c → Met (events s) (rs ++ [ (c , end) ]) × timed (rs ++ [ (c , end) ]) ≡ vs × tick c ≡ d
 
 -- A row a run ends with is met once.
-one-run : ∀ {X} (s : Unbatched [] X) xs ys {c c′} → Met (events s) (xs ++ [ (c , end) ]) → Met (events s) (ys ++ [ (c′ , end) ]) → xs ++ [ (c , end) ] ≡ ys ++ [ (c′ , end) ]
+one-run : ∀ {X} (s : Unbatched steady [] X) xs ys {c c′} → Met (events s) (xs ++ [ (c , end) ]) → Met (events s) (ys ++ [ (c′ , end) ]) → xs ++ [ (c , end) ] ≡ ys ++ [ (c′ , end) ]
 one-run s xs ys m m′ with run-det (λ x _ x′ _ → at-func (plain s) x x′) m m′
 ... | inj₁ p = prefix-end m′ p (ends-snoc xs)
 ... | inj₂ p = sym (prefix-end m p (ends-snoc ys))
 
-over-fun : ∀ {X} (s : Unbatched [] X) {vs ws d e} → Over s vs d → Over s ws e → vs ≡ ws × d ≡ e
+over-fun : ∀ {X} (s : Unbatched steady [] X) {vs ws d e} → Over s vs d → Over s ws e → vs ≡ ws × d ≡ e
 over-fun s (xs , c , m , refl , refl) (ys , c′ , m′ , refl , refl) = eq , cong tick (cong proj₁ (proj₂ (∷ʳ-injective xs ys (one-run s xs ys m m′))))
   where eq = cong timed (one-run s xs ys m m′)
 

@@ -32,7 +32,7 @@ open import library.Layers using (at-func; seen-at; after-≺; to≺; run-det; p
 open import library.Readings using (instantOf)
 open import library.Prefixes using (prefix-refl)
 open import library.Stamps using (Met; outs; values; Ends)
-open import library.Programs using (events; plain)
+open import library.Programs using (steady; events; plain)
 open import library.LayoutRows using (Rows)
 open import library.Runs using (heard)
 open import library.SyncShapes using (done)
@@ -95,7 +95,7 @@ of-ends i (x ∷ xs) = there (of-ends (suc i) xs)
 
 module _ {A : Set} (all : List A) where
   private
-    E = events (of all)
+    E = events {steady} (of all)
 
     later : ∀ i (xs : List A) {k e} → InE (ofᴱ root (suc i) xs) k e → (root ⊕ [ ix i ]) ≺ k
     later i xs y with of-idx root (suc i) xs y
@@ -104,12 +104,12 @@ module _ {A : Set} (all : List A) where
 
     go : ∀ {c} i (xs : List A) → (∀ {k e} → InE (ofᴱ root i xs) k e → InE (ofᴱ root 0 all) k e)
        → (∀ {k e} → E k e → After c k → InE (ofᴱ root i xs) k e) → (∀ {k e} → InE (ofᴱ root i xs) k e → After c k) → Run E c (ofRows i xs)
-    go {c} i []       emb cov aft = (seen-at (plain (of all)) (emb at-end , of-reach root 0 all {root ⊕ [ last ]} {end}) tt , tt , aft at-end , least) ∷ []
+    go {c} i []       emb cov aft = (seen-at (plain {steady} (of all)) (emb at-end , of-reach root 0 all {root ⊕ [ last ]} {end}) tt , tt , aft at-end , least) ∷ []
       where
         least : ∀ {k e} → E k e → Visible e → After c k → (root ⊕ [ last ]) ≼ k
         least y _ ak with cov y ak
         ... | at-end = λ ()
-    go {c} i (x ∷ xs) emb cov aft = (seen-at (plain (of all)) (emb at-out , of-reach root 0 all {root ⊕ [ ix i ]} {out x}) tt , tt , aft at-out , least) ∷ go (suc i) xs (λ y → emb (on-out y)) cov′ (later i xs)
+    go {c} i (x ∷ xs) emb cov aft = (seen-at (plain {steady} (of all)) (emb at-out , of-reach root 0 all {root ⊕ [ ix i ]} {out x}) tt , tt , aft at-out , least) ∷ go (suc i) xs (λ y → emb (on-out y)) cov′ (later i xs)
       where
         q = root ⊕ [ ix i ]
         least : ∀ {k e} → E k e → Visible e → After c k → q ≼ k
@@ -125,7 +125,7 @@ module _ {A : Set} (all : List A) where
   of-run = go 0 all (λ y → y) (λ y _ → proj₁ y) (λ _ → tt)
 
   of-most : ∀ {rs} → Met E rs → Prefix _≡_ rs (ofRows 0 all)
-  of-most m with run-det (λ x _ x′ _ → at-func (plain (of all)) x x′) m of-run
+  of-most m with run-det (λ x _ x′ _ → at-func (plain {steady} (of all)) x x′) m of-run
   ... | inj₁ p = p
   ... | inj₂ p = subst (λ w → Prefix _≡_ w (ofRows 0 all)) (prefix-end m p (of-ends 0 all)) (prefix-refl _)
 

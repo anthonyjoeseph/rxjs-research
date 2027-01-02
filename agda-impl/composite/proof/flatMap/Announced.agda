@@ -21,14 +21,14 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-trans; ≺-≼-≺; �
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; ⊕-assoc; world-after)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Laws.Shows using (few-reach)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import library.Behind using (module Then)
 open import library.Merged using (few-visible; reached)
 open import composite.implementation.Operators using (Report; opened; said; closed; announced; concatᵒ)
 
-module Told {Γ : List Set} {A B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (f : A → Unbatched Γ B) (a : A) {s : Pos} (ok : Ok (Hots ρ) s) where
+module Told {Γ : List Set} {A B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (f : A → Unbatched steady Γ B) (a : A) {s : Pos} (ok : Ok (Hots ρ) s) where
   private
-    rest : Unbatched Γ (Report A B)
+    rest : Unbatched steady Γ (Report A B)
     rest = concatᵒ (map (said a) (f a)) (of (closed a ∷ []))
 
     module One = Then {ρ = ρ} g (of (opened a ∷ [])) rest ok

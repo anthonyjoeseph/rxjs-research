@@ -68,18 +68,20 @@ mutual
 ------------------------------------------------------------------------
 -- The cold leaf
 
--- WHAT A COLD LEAF IS: a timeline fixed relative to its subscription, or
--- `ending a`, which emits `a` as the instant it is subscribed in ends, and
--- completes.  So a leaf is a timeline played from its SEAT: where it is
--- subscribed, or the end of that instant.  In `Set₁` because the leaf slot
--- of a program tree is.
+-- WHAT A COLD LEAF IS: a timeline for each place it may be subscribed, so
+-- two requests to one server may be answered differently; or `ending a`,
+-- which emits `a` as the instant it is subscribed in ends, and completes.
+-- So a leaf is a timeline played from its SEAT: where it is subscribed, or
+-- the end of that instant.  In `Set₁` because the leaf slot of a program
+-- tree is.
 data Timeline : Set → Set₁ where
-  fixed  : ∀ {A} → From A 0 → Timeline A
+  fixed  : ∀ {A} → (Pos → From A 0) → Timeline A
   ending : ∀ {A} → A → Timeline A
 
-tape : ∀ {A} → Timeline A → From A 0
-tape (fixed m)  = m
-tape (ending a) = at 0 z≤n (emit a (close λ where
+-- What is played, for the one subscribed there.
+tape : ∀ {A} → Timeline A → Pos → From A 0
+tape (fixed m)  p = m p
+tape (ending a) _ = at 0 z≤n (emit a (close λ where
   .From∞.force → done))
 
 seat : ∀ {A} → Timeline A → Pos → Pos

@@ -411,8 +411,8 @@ mutual
   tree-off′ n (cold c) ρ uρ D p a {N} so {b} (refl , _ , xb , _) x ((l ∷ ys , refl) , _) =
     InvAt.flat (cold-inv c p (admits-at D a N)) (entered xb) (entered (proj₁ (cold-row n c ρ p x)))
     where
-      entered : ∀ {y e} → InE (start (seat c p) (tape c)) y e → enter (Op.cold c) p y e
-      entered x = x , cold-reach (seat c p) (tape c) (real-seat c p (proj₁ (proj₁ a))) x
+      entered : ∀ {y e} → InE (start (seat c p) (tape c p)) y e → enter (Op.cold c) p y e
+      entered x = x , cold-reach (seat c p) (tape c p) (real-seat c p (proj₁ (proj₁ a))) x
   tree-off′ n (cold c) ρ uρ D p a so {b} _ x (([] , eq) , ne) = ne (sym (trans eq (⊕-identityʳ b)))
   tree-off′ n empty   ρ uρ D p a so () _
   tree-off′ n (of xs) ρ uρ D p a so () _

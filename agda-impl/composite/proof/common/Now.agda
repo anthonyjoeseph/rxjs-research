@@ -20,7 +20,7 @@ open import denotation.Position using (Pos; ix; _⊕_; tick)
 open import denotation.Simultaneity using (effect-tick)
 open import denotation.EmissionSet using (out; end; module Joining; LaneOf)
 open import denotation.Read using ([]; _∷_)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.Stepped using (instantly; stepped)
 open import composite.proof.common.Machine using (machine-finishes)
 open import composite.proof.common.Chain using (module Chain)
@@ -40,7 +40,7 @@ open import library.NowRuns using (finishes-⊑; Now; module Now; now-live; now-
 
 open Now
 
-module _ {A B} (f : A → Unbatched [] B) (h : A → List B) (s : Unbatched [] A) {as} (n : Now s as) (ls : All (λ a → Now (f a) (h a)) as) where
+module _ {A B} (f : A → Unbatched steady [] B) (h : A → List B) (s : Unbatched steady [] A) {as} (n : Now s as) (ls : All (λ a → Now (f a) (h a)) as) where
   private
     module M = Merged f s at-root
 
@@ -96,14 +96,14 @@ module _ {A B} (f : A → Unbatched [] B) (h : A → List B) (s : Unbatched [] A
   now-concat : Now (Op.concatMap f s) (concatMap h as)
   now-concat = now-rows (mergeMap f s) (Op.concatMap f s) (Synced.all-at-once f s synced) now-merge in-turn
 
-now-machine : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched [] A) {as} → Now s as → Now (machine f z s) (stepped f z as)
+now-machine : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched steady [] A) {as} → Now s as → Now (machine f z s) (stepped f z as)
 now-machine f z s n = go (now-scan _ (z , []) s n)
   where
     go : (Σ _ λ bs → Now (scan (λ st a → f (proj₁ st) a) (z , []) s) bs) → Now (machine f z s) _
     go (bs , n′) = now-as (machine f z s) (now-merge (λ st → of (proj₂ st)) proj₂ (scan (λ st a → f (proj₁ st) a) (z , []) s) n′ (tabulate λ {st} _ → now-of (proj₂ st))) (machine-finishes f z s (fin n))
 
 -- Two at once, and one after the other.
-module _ {A} {s t : Unbatched [] A} {as bs} (n : Now s as) (m : Now t bs) where
+module _ {A} {s t : Unbatched steady [] A} {as bs} (n : Now s as) (m : Now t bs) where
   private
     shown : Bool → List A
     shown b = if b then as else bs

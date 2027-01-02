@@ -46,12 +46,12 @@ open import Data.Unit using (⊤)
 
 open import Tree using (ObsOf; Later; LaterOf; FlatOp; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import library.Programs using (Fixed)
+open import library.Programs using (timely; Fixed)
 open import sobs.implementation.InstEmit using (IE)
 open import sobs.implementation.Operators using (ext; module Operators)
 
 SObs : List Set → Set → Set₁
-SObs = ObsOf ⊤ Fixed
+SObs = ObsOf ⊤ (Fixed timely)
 
 -- `ending a` emits `a` as the instant it is subscribed in ends.
 module Elaborate {C : Set → Set₁} (ending : ∀ {A} → A → C A) where

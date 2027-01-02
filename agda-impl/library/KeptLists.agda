@@ -15,18 +15,18 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst
 open import denotation.EmissionSet using (Ev; out; skip; end; pin; Few; module Bounded; module Values; module Joining) renaming (After to Past)
 open import denotation.Read using ([])
 open import adequacy.Simulated using () renaming (cursor to simulated)
-open import library.Programs using (Unbatched)
+open import library.Programs using (steady; Unbatched)
 open import library.SameList using (later; Over)
 open import library.SameList using ([])
 open import library.ClearOf using (Clear)
 
 -- These values' programs run to their ends in turn from tick `u`, the
 -- last over by `w`, none hiding anything at tick `K`.
-data Kept {A B : Set} (f : A → Unbatched [] B) (K : ℕ) : ℕ → List A → List (ℕ × B) → ℕ → Set where
+data Kept {A B : Set} (f : A → Unbatched steady [] B) (K : ℕ) : ℕ → List A → List (ℕ × B) → ℕ → Set where
   []  : ∀ {u} → Kept f K u [] [] u
   _∷_ : ∀ {u a as vs d bs w} → Over (f a) vs d × Clear (f a) (u + d) K → Kept f K (u + d) as bs w → Kept f K u (a ∷ as) (later u vs ++ bs) w
 
-module _ {A B : Set} {f : A → Unbatched [] B} where
+module _ {A B : Set} {f : A → Unbatched steady [] B} where
 
   kept-snoc : ∀ {K u as bs w a vs d} → Kept f K u as bs w → Over (f a) vs d → Clear (f a) (w + d) K → Kept f K u (as ∷ʳ a) (bs ++ later w vs) (w + d)
   kept-snoc {u = u} {vs = vs} [] ov cl = subst (λ z → Kept f _ _ _ z _) (++-identityʳ (later u vs)) ((ov , cl) ∷ [])

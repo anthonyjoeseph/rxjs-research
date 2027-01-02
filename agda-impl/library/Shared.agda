@@ -31,7 +31,7 @@ open import denotation.Laws.Rejoined using (row-reach)
 open import denotation.Laws.Worlds using (InvAt; Ok; Hots; GoodEnv; Lawful; _⊑_; ⊑-≼; ok-step; world-after)
 open import denotation.Read using (Visible)
 open import library.Layers using (module EachLayer)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Merged using (reached)
 open import library.Reading using (closed-at; seen; at-root; carries; module Total; module Elsewhere; ⊑-tick)
 open import library.Runs using (_≈_)
@@ -66,7 +66,7 @@ module Ear {A : Set} {H : EmissionSet A} (law : Lawful H) (few-src : ∀ {q e} �
   end-of (ended x lt , _) = _ , x , inj₁ (lt , refl)
   end-of (late x le , _)  = _ , x , inj₂ (le , refl)
 
-module Shared {A B : Set} (s : Unbatched [] A) (b : Unbatched (A ∷ []) B) where
+module Shared {A B : Set} (s : Unbatched steady [] A) (b : Unbatched steady (A ∷ []) B) where
   -- Where the body is read, and the source.
   P R : Pos
   P = root ⊕ [ ix 0 ]
@@ -177,7 +177,7 @@ module Shared {A B : Set} (s : Unbatched [] A) (b : Unbatched (A ∷ []) B) wher
           near (inj₂ qy) = ⊥-elim (≺-absurd {y ⊕ zs} {q ⊕ ys} lt (≺-≼-≺ {q ⊕ ys} {y} {y ⊕ zs} (past-under x x′ qy ys) (⊑-≼ {y} {y ⊕ zs} (zs , refl))))
 
 -- A BODY SHOWING EACH ROW OF ITS SOURCE ONCE, under that row, is it.
-module Follow {A : Set} (s : Unbatched [] A) (b : Unbatched (A ∷ []) A) (open Shared s b)
+module Follow {A : Set} (s : Unbatched steady [] A) (b : Unbatched steady (A ∷ []) A) (open Shared s b)
               (spot : Pos → Ev A → Pos) (below : ∀ q e → q ⊑ spot q e)
               (from : ∀ {k e} → ConnT k e → Visible e → Σ Pos λ q → H q e × k ≡ spot q e)
               (to : ∀ {q e} → H q e → Visible e → ConnT (spot q e) e)

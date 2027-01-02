@@ -19,7 +19,7 @@ open import Data.Product using (_×_; _,_; Σ)
 open import Data.Unit using (⊤; tt)
 open import IO.Primitive.Core using (pure; _>>=_)
 
-open import denotation.Events using (From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close; Timeline; fixed; ending)
+open import denotation.Events using (From; Frame; Frame∞; From∞; done; quiet; at; emit; stall; close)
 open import denotation.Position using (Time)
 open import operation.driver.IO using (IORef; newIORef; readIORef; writeIORef; Source; cold; Emit; fixIO′)
 
@@ -61,13 +61,12 @@ fire ck = fixIO′ (λ again _ → readIORef (Clock.timers ck) >>= λ where
 
 -- Frame 0 inline, then each later frame on a timer set where the burst
 -- before it ends.  A closed subscriber or a teardown stops the playing.
--- What an instant's end owes is the engine's own to tell.
-fromTimeline : ∀ {A} → Clock → Timeline A → Source A
-fromTimeline     ck (ending a) = Source.ending a
-fromTimeline {A} ck (fixed m)  = cold record
+-- Which timeline is asked of the tick it is subscribed at.
+asked : ∀ {A} → Clock → (Time → From A 0) → Source A
+asked {A} ck m = cold record
   { Internal = IORef Bool
   ; create   = λ e → record
-      { subscription = newIORef false >>= λ off → first e off m >> pure off
+      { subscription = newIORef false >>= λ off → readIORef (Clock.now ck) >>= λ t → first e off (m t) >> pure off
       ; teardown     = λ off → writeIORef off true }
   }
   where

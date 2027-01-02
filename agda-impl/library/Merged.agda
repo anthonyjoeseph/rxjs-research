@@ -40,7 +40,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (at-func; seen-at; run-row; run-det; run-past-end)
 open import library.Stamps using (Met)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Reading using (at-root; module Elsewhere)
 open import library.Shifted using (Moved; module Image)
 
@@ -85,7 +85,7 @@ val-end I x y | inj₁ le | inj₂ refl with InvAt.func I x y
 ------------------------------------------------------------------------
 -- A completed program's values, listed
 
-module _ {A} (s : Unbatched [] A) where
+module _ {A} (s : Unbatched steady [] A) where
 
   Value : Pos → Set
   Value p = Σ Pos λ q → Σ A λ a → enter (⟦ plain s ⟧ []) p q (out a)
@@ -233,7 +233,7 @@ module Joined {Γ : List Set} {A B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (f :
   end-done (Joining.run _ ())
   end-done (Joining.rend () _ _)
 
-module Merged {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
+module Merged {A B : Set} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) {p : Pos} (ok : Ok (λ _ → ⊥) p) where
   open Joined {ρ = []} (λ ()) (λ a → plain (f a)) (plain s) ok public
 
   -- The latest of the source's end `e₀` and the lanes' met so far.

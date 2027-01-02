@@ -28,7 +28,7 @@ open import denotation.Position using (Pos; tick)
 open import denotation.Read using ([]; Run; _∷_)
 open import library.Layers using (at-func; snoc-view)
 open import library.Stamps using (Met; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.SameList using ([]; at; Over)
 open import library.LaidOut using (through)
 open import library.Reading using ([])
@@ -45,7 +45,7 @@ prefix-anti : ∀ {X : Set} {xs ys : List X} → Prefix _≡_ xs ys → Prefix _
 prefix-anti []         []         = refl
 prefix-anti (refl ∷ p) (_ ∷ q)    = cong (_ ∷_) (prefix-anti p q)
 
-same-run : ∀ {X} (s : Unbatched [] X) xs ys {r} → Met (events s) (xs ++ [ r ]) → Met (events s) (ys ++ [ r ]) → xs ++ [ r ] ≡ ys ++ [ r ]
+same-run : ∀ {X} (s : Unbatched steady [] X) xs ys {r} → Met (events s) (xs ++ [ r ]) → Met (events s) (ys ++ [ r ]) → xs ++ [ r ] ≡ ys ++ [ r ]
 same-run s xs ys m m′ = prefix-anti (through (at-func (plain s)) xs m m′ (∈-++⁺ʳ ys (here refl))) (through (at-func (plain s)) ys m′ m (∈-++⁺ʳ xs (here refl)))
 
 -- A list's last item, read off its image.
@@ -64,7 +64,7 @@ last-open {rs = rs} {xs} m n eq = go (unsnoc _ rs (trans (told-open m n) (trans 
     go (zs , (k , _) , eq , _ , refl) = zs , k , eq , refl
 
 -- A run to one event is told by another program's run to the same.
-carry : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ r {k e} → Met (events s) (r ++ [ (k , e) ])
+carry : ∀ {A} (s t : Unbatched steady [] A) → s ⊑ t → ∀ r {k e} → Met (events s) (r ++ [ (k , e) ])
       → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
 carry s t le r {k} {e} m = go (le m)
   where
@@ -79,5 +79,5 @@ carry s t le r {k} {e} m = go (le m)
                → Σ _ λ r′ → Σ Pos λ k′ → Met (events t) (r′ ++ [ (k′ , e) ]) × tick k′ ≡ tick k × timed (r′ ++ [ (k′ , e) ]) ≡ timed (r ++ [ (k , e) ])
             as at refl m′ eq = zs , k′ , m′ , at , heard-timed (zs ++ [ (k′ , e) ]) (r ++ [ (k , e) ]) (sym eq)
 
-over-⊑ : ∀ {A} (s t : Unbatched [] A) → s ⊑ t → ∀ {vs d} → Over s vs d → Over t vs d
+over-⊑ : ∀ {A} (s t : Unbatched steady [] A) → s ⊑ t → ∀ {vs d} → Over s vs d → Over t vs d
 over-⊑ s t le (xs , c , m , told , at) = let (ys , c′ , m′ , at′ , told′) = carry s t le xs m in ys , c′ , m′ , trans told′ told , trans at′ at

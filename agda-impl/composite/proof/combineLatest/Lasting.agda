@@ -29,7 +29,7 @@ open import library.InstantRanks using (instant-rank; carry-before)
 open import library.Stamps using (Met; ranked; Rank; Before; stampedᴰ; Left; Settles)
 open import sobs.proof.Relations using (batched; stampedᴮ; grouped)
 import sobs.proof.Spec as Grouping
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import sobs.proof.Statement using (module Spec; spec)
 
 open Grouping _≟_ using (batchFrom)
@@ -114,7 +114,7 @@ module _ {A : Set} (Q : A → Set) where
     grouped-last ov {(_ , skip) ∷ _}  ((_ , () , _) ∷ _) _
     grouped-last ov {(_ , pin _) ∷ _} ((_ , () , _) ∷ _) _
 
-  batches-last : (s : Unbatched [] A) → (∀ {q v} → events s q (out v) → Left [_] (events s) q → Q v)
+  batches-last : (s : Unbatched steady [] A) → (∀ {q v} → events s q (out v) → Left [_] (events s) q → Q v)
                → ∀ {rs} → Met (ranked (batched s)) rs → Good (stampedᴮ rs)
   batches-last s last-good {rs} m = go (proj₁ (spec .Spec.over-plain s) m)
     where

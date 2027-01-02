@@ -34,7 +34,7 @@ open import library.Layers using (scanRows; eachRows; prefix-values; inv-at)
 open import library.Readings using (instantOf)
 open import library.Prefixes using (prefix-trans)
 open import library.Stamps using (Met; outs; values)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.LaidOut using (Laid; onto; from; laid-∘; laid-id; laid-≈; scan-laid; mapRows; map-laid; eachRows-pre;
   takeRows; cutRows; takeRows-pre; takeWhile-laid; begins)
 open import composite.proof.common.Layout using (spread-laid)
@@ -47,7 +47,7 @@ open import library.PrefixRows using (linked-pre; Flat; all-pre; machineRows; la
 open import library.ThroughRows using (pipeRows; pipeRows-pre; whole-⊑; mapRows-cut)
 open import composite.proof.common.Machine using (machine-laid)
 
-distinct-neighbours : ∀ {A} (_≟ᴬ_ : DecidableEquality A) (s : Unbatched [] A) {rs}
+distinct-neighbours : ∀ {A} (_≟ᴬ_ : DecidableEquality A) (s : Unbatched steady [] A) {rs}
   → Met (events (distinctUntilChanged _≟ᴬ_ s)) rs → Linked _≢_ (values rs)
 distinct-neighbours {A} _≟_ s m = let (rx , _ , p) = from (machine-laid (changed _≟_) nothing s) m in linked-pre (prefix-values p) (start rx)
   where
@@ -67,7 +67,7 @@ distinct-neighbours {A} _≟_ s m = let (rx , _ , p) = from (machine-laid (chang
     start ((_ , skip) ∷ rx)  = start rx
     start ((_ , pin _) ∷ rx) = start rx
 
-pairwise-chains : ∀ {A} (s : Unbatched [] A) {rs} → Met (events (pairwise s)) rs → Linked (λ p q → proj₂ p ≡ proj₁ q) (values rs)
+pairwise-chains : ∀ {A} (s : Unbatched steady [] A) {rs} → Met (events (pairwise s)) rs → Linked (λ p q → proj₂ p ≡ proj₁ q) (values rs)
 pairwise-chains {A} s m = let (rx , _ , p) = from (machine-laid paired nothing s) m in linked-pre (prefix-values p) (start rx)
   where
     Chain : A × A → A × A → Set
@@ -90,7 +90,7 @@ pairwise-chains {A} s m = let (rx , _ , p) = from (machine-laid paired nothing s
     start ((_ , skip) ∷ rx)  = start rx
     start ((_ , pin _) ∷ rx) = start rx
 
-filter-holds : ∀ {A} (p : A → Bool) (s : Unbatched [] A) {rs} → Met (events (filter p s)) rs → All (λ a → T (p a)) (values rs)
+filter-holds : ∀ {A} (p : A → Bool) (s : Unbatched steady [] A) {rs} → Met (events (filter p s)) rs → All (λ a → T (p a)) (values rs)
 filter-holds {A} p s m = let (rx , _ , pr) = from (spread-laid pick s) m in all-pre (prefix-values pr) (holds rx)
   where
     pick : A → List A
@@ -108,7 +108,7 @@ filter-holds {A} p s m = let (rx , _ , pr) = from (spread-laid pick s) m in all-
     holds ((_ , skip) ∷ rx)  = holds rx
     holds ((_ , pin _) ∷ rx) = holds rx
 
-take-bounds : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (take n s)) rs → length (values rs) ≤ n
+take-bounds : ∀ {A} n (s : Unbatched steady [] A) {rs} → Met (events (take n s)) rs → length (values rs) ≤ n
 take-bounds zero    s m = none m
   where
     none : ∀ {c rs} → Run (events (take zero s)) c rs → length (values rs) ≤ 0
@@ -130,7 +130,7 @@ take-bounds {A} (suc n) s m =
     few i l le ((_ , skip) ∷ rx)  = few i l le rx
     few i l le ((_ , pin _) ∷ rx) = few i l le rx
 
-mergeMap-of : ∀ {A B} (f : A → B) (s : Unbatched [] A) → mergeMap (λ a → of [ f a ]) s ≈ map f s
+mergeMap-of : ∀ {A B} (f : A → B) (s : Unbatched steady [] A) → mergeMap (λ a → of [ f a ]) s ≈ map f s
 mergeMap-of {A} f s = laid-≈ (spread-laid (λ a → [ f a ]) s) (map-laid f s) (λ {rx} _ → same rx)
   where
     same : ∀ rx → heard (eachRows (λ a → [ f a ]) rx) ≡ heard (mapRows f rx)
@@ -140,7 +140,7 @@ mergeMap-of {A} f s = laid-≈ (spread-laid (λ a → [ f a ]) s) (map-laid f s)
     same ((_ , skip) ∷ rx)  = same rx
     same ((_ , pin _) ∷ rx) = same rx
 
-filter-filter : ∀ {A} (p q : A → Bool) (s : Unbatched [] A) → filter q (filter p s) ≈ filter (λ a → p a ∧ q a) s
+filter-filter : ∀ {A} (p q : A → Bool) (s : Unbatched steady [] A) → filter q (filter p s) ≈ filter (λ a → p a ∧ q a) s
 filter-filter {A} p q s = laid-≈ (laid-∘ (eachRows-pre (pick q)) (spread-laid (pick p) s) (spread-laid (pick q) _)) (spread-laid (pick (λ a → p a ∧ q a)) s) (λ {rx} _ → same rx)
   where
     pick : (A → Bool) → A → List A
@@ -161,7 +161,7 @@ filter-filter {A} p q s = laid-≈ (laid-∘ (eachRows-pre (pick q)) (spread-lai
     same ((_ , skip) ∷ rx)  = same rx
     same ((_ , pin _) ∷ rx) = same rx
 
-pipe-laid : ∀ {A B} (p : Pipeline A B) (s : Unbatched [] A) → Laid s (piped p s) (pipeRows p)
+pipe-laid : ∀ {A B} (p : Pipeline A B) (s : Unbatched steady [] A) → Laid s (piped p s) (pipeRows p)
 pipe-laid done             s = laid-id s
 pipe-laid (mapᵖ f p)       s = laid-∘ (pipeRows-pre p) (map-laid f s) (pipe-laid p _)
 pipe-laid (filterᵖ q p)    s = laid-∘ (pipeRows-pre p) (spread-laid _ s) (pipe-laid p _)
@@ -204,7 +204,7 @@ pipeline-of p xs =
     same : heard (pipeRows p (ofRows 0 xs)) ≡ heard (ofRows 0 (listed p xs))
     same = flat-heard (pipe-flat p (of-flat 0 xs)) (of-flat 0 (listed p xs))
 
-filter-instants : ∀ {A} (p : A → Bool) (s : Unbatched [] A) {rs} → Met (events (filter p s)) rs
+filter-instants : ∀ {A} (p : A → Bool) (s : Unbatched steady [] A) {rs} → Met (events (filter p s)) rs
   → Σ _ λ rs′ → Met (events s) rs′
       × L.map (λ r → instantOf (proj₁ r) , proj₂ r) (outs rs) ⊆ L.map (λ r → instantOf (proj₁ r) , proj₂ r) (outs rs′)
 filter-instants {A} p s m = let (rx , mx , pr) = from (spread-laid pick s) m in rx , mx , pre-⊆ _ (outs-pre pr) (among rx)
@@ -227,7 +227,7 @@ filter-instants {A} p s m = let (rx , mx , pr) = from (spread-laid pick s) m in 
 ------------------------------------------------------------------------
 -- Glitch-freedom
 
-scan-linked : ∀ {A B} (R : B → B → Set) (f : B → A → B) z (s : Unbatched [] A) → (∀ b a → R b (f b a))
+scan-linked : ∀ {A B} (R : B → B → Set) (f : B → A → B) z (s : Unbatched steady [] A) → (∀ b a → R b (f b a))
   → ∀ {rs} → Met (events (scan f z s)) rs → Linked R (values rs)
 scan-linked R f z s r m = let (rx , _ , p) = from (scan-laid f z s) m in linked-pre (prefix-values p) (Linked.tail (steps z rx))
   where
@@ -238,7 +238,7 @@ scan-linked R f z s r m = let (rx , _ , p) = from (scan-laid f z s) m in linked-
     steps b ((_ , skip) ∷ rx)  = steps b rx
     steps b ((_ , pin _) ∷ rx) = steps b rx
 
-takeWhile-takeWhile : ∀ {A} i (p q : A → Bool) (s : Unbatched [] A) → takeWhile i q (takeWhile i p s) ≈ takeWhile i (λ a → p a ∧ q a) s
+takeWhile-takeWhile : ∀ {A} i (p q : A → Bool) (s : Unbatched steady [] A) → takeWhile i q (takeWhile i p s) ≈ takeWhile i (λ a → p a ∧ q a) s
 takeWhile-takeWhile {A} i p q s = laid-≈ (laid-∘ (takeRows-pre i q) (takeWhile-laid i p s) (takeWhile-laid i q _)) (takeWhile-laid i _ s) (λ {rx} _ → same rx)
   where
     cut-at : ∀ i k k′ (a : A) → tick k ≡ tick k′ → heard (cutRows i k a) ≡ heard (cutRows i k′ a)
@@ -262,17 +262,17 @@ takeWhile-takeWhile {A} i p q s = laid-≈ (laid-∘ (takeRows-pre i q) (takeWhi
     same ((_ , skip) ∷ rx)  = same rx
     same ((_ , pin _) ∷ rx) = same rx
 
-map-instants : ∀ {A B} (f : A → B) (s : Unbatched [] A) {rs} → Met (events (map f s)) rs
+map-instants : ∀ {A B} (f : A → B) (s : Unbatched steady [] A) {rs} → Met (events (map f s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × outs rs ≡ L.map (λ r → proj₁ r , f (proj₂ r)) (outs rs′)
 map-instants f s m = let (rx , mx , p) = from (map-laid f s) m ; (rx′ , p′ , eq) = mapRows-cut f rx p in rx′ , begins p′ mx , eq
 
-scan-instants : ∀ {A B} (f : B → A → B) z (s : Unbatched [] A) {rs} → Met (events (scan f z s)) rs
+scan-instants : ∀ {A B} (f : B → A → B) z (s : Unbatched steady [] A) {rs} → Met (events (scan f z s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × L.map proj₁ (outs rs) ≡ L.map proj₁ (outs rs′)
 scan-instants f z s m = let (rx , mx , p) = from (scan-laid f z s) m ; (rx′ , p′ , eq) = scanRows-cut f z rx p in rx′ , begins p′ mx , eq
 
 ------------------------------------------------------------------------
 -- Subscriptions
 
-end-stops : ∀ {A} (s : Unbatched [] A) {c k e} → events s c end → events s k e → Unpinned e → k ≼ c
+end-stops : ∀ {A} (s : Unbatched steady [] A) {c k e} → events s c end → events s k e → Unpinned e → k ≼ c
 end-stops s y x u lt with InvAt.quiet (inv-at (plain s)) y x lt
 ... | _ , refl , _ = u

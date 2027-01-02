@@ -75,11 +75,12 @@ module _ {Q : Pos → Set} (down : ∀ {q l} → Own l → Q q → Q (q ⊕ [ l 
       burst-keep p r i (close k)  qp h at-skip     = h own-ix
       burst-keep p r i (close k)  qp h (on-skip x) = frames-keep p (r ▸ last) (From∞.force k) qp (h own-last) x
 
-    cold-keep : ∀ {A} (m : From A 0) → Keep (Op.cold (fixed m))
-    cold-keep done             .keeps p qp (at-end , _) = down own-last qp
-    cold-keep quiet            .keeps p qp (() , _)
-    cold-keep (at zero _ b)    .keeps p qp (x , _) = burst-keep p (nested p) 0 b qp (λ o → down o qp) x
-    cold-keep (at (suc t) _ b) .keeps p qp (x , _) = burst-keep p (fired (tick p + suc t) (p ⊕ [ last ])) 0 b qp (timer {p} {tick p + suc t} {p ⊕ [ last ]} qp (m<m+n (tick p) (s≤s z≤n))) x
+    cold-keep : ∀ {A} (m : Pos → From A 0) → Keep (Op.cold (fixed m))
+    cold-keep m .keeps p qp (x , _) with m p | x
+    ... | done          | at-end = down own-last qp
+    ... | quiet         | ()
+    ... | at zero _ b   | x = burst-keep p (nested p) 0 b qp (λ o → down o qp) x
+    ... | at (suc t) _ b | x = burst-keep p (fired (tick p + suc t) (p ⊕ [ last ])) 0 b qp (timer {p} {tick p + suc t} {p ⊕ [ last ]} qp (m<m+n (tick p) (s≤s z≤n))) x
 
   ----------------------------------------------------------------------
   -- One input

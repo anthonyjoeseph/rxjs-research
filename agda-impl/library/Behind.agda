@@ -25,24 +25,24 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Modulus using (entered-few; ≼-refl; ≺→≼; ≺-irrefl; ≺-absurd; ≺-≼-≺; ≺-trans; ≺-ext)
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv; InvAt; ⊑-≼; ⊑-snoc⁺; world-after; ok-in; ok-step)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import library.Merged using (module Joined; val-end)
 
 -- Two values of one list stand in its order.
 in-list : ∀ p i j → (ix i <ˡ ix j) ≡ true → (p ⊕ [ ix i ]) ≺ (p ⊕ [ ix j ])
 in-list p i j lt = subst T (sym (<ᵖ-part p [] [] lt)) tt
 
-module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : Unbatched Γ B) {p : Pos} (ok : Ok (Hots ρ) p) where
+module Then {Γ : List Set} {B : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : Unbatched steady Γ B) {p : Pos} (ok : Ok (Hots ρ) p) where
   q₀ q₁ e₀ p₀ : Pos
   q₀ = p ⊕ [ ix 0 ]
   q₁ = p ⊕ [ ix 1 ]
   e₀ = p ⊕ [ last ]
   p₀ = q₀ ⊕ [ ix 1 ]
 
-  pick : Bool → Unbatched Γ B
+  pick : Bool → Unbatched steady Γ B
   pick b = if b then s else t
 
-  src : Unbatched Γ Bool
+  src : Unbatched steady Γ Bool
   src = of (true ∷ false ∷ [])
 
   open Joined {ρ = ρ} g (λ b → plain (pick b)) (plain src) ok public using (F; o; io; ok-lane; lane-inv)

@@ -202,5 +202,5 @@ module Toward {A : Set} (s : Obs Timeline [] A) (p : Pos) (adm : Admits none p) 
       eq : ∀ {y e} → (tₙ n y e → t y e) × (t y e → tₙ n y e)
       eq = finite-true s [] (λ ()) p ok n (finite-of (enter-few (approx n s []) p tq tt) (λ x qk → proj₁ (h x qk)))
 
-VE : ∀ {A} → Unbatched [] A → EmissionSet A
+VE : ∀ {k A} → Unbatched k [] A → EmissionSet A
 VE o = V [_] (events o)

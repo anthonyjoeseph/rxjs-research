@@ -26,7 +26,7 @@ open import IO.Primitive.Finite using (putStrLn)
 open import denotation.Position using (Time; root)
 open import operation.driver.Pure using () renaming (run to runᴾ)
 open import operation.driver.IO using (IORef; Source; cold; Emit; Observable; subscribe; forkIO; Signal; newSignal; raise; await; newIORef; readIORef; writeIORef)
-open import quickcheck.Clock using (Clock; newClock; fire; fromTimeline)
+open import quickcheck.Clock using (Clock; newClock; fire; asked)
 import Tree as T
 open import Tree using (ObsOf)
 open import denotation.Events using (Timeline; ending)
@@ -34,7 +34,7 @@ open import sobs.implementation.InstEmit using (valuesOf)
 open import library.Programs using (timed)
 open import sobs.implementation.SObs using (SObs; module Elaborate)
 open import quickcheck.Ty using (listᵗ; ⟦_⟧ᵀ)
-open import quickcheck.Code using (Code; Prog; Batched; toObs; timeline; authored)
+open import quickcheck.Code using (Code; Prog; Batched; toObs; timeline; authored; plays)
 open import quickcheck.Trace using (Event; tick; val; Trace; _▸_; completed; silent; cut; traceML; depth; showTrace)
 open import quickcheck.Tabled using (listT)
 open import quickcheck.Tabled.Json using (traceT)
@@ -108,7 +108,7 @@ ioTraceOf {V} o =
 
 private
   leaves : ∀ {B t} → ℕ → Code B [] [] [] [] t → Clock → ObsOf B Source [] ⟦ t ⟧ᵀ
-  leaves u p ck = toObs (λ s → fromTimeline ck (timeline s)) u p [] [] []
+  leaves u p ck = toObs (λ s → asked ck (plays s)) u p [] [] []
 
 ioTrace : ∀ {t} → ℕ → Prog t → IO (Trace ⟦ t ⟧ᵀ)
 ioTrace u p = ioTraceOf (leaves u p)

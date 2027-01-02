@@ -30,7 +30,7 @@ open import denotation.Read using ([]; _∷_)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Prefixes using (prefix-trans; prefix-self)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.Beside using (left-read)
 open import library.Living using (live-of)
 open import composite.implementation.Operators using (notices; bufferCount; filled; buffer; tokens; Token; item; cut; stop; going; held)
@@ -88,7 +88,7 @@ module _ {A : Set} (n : ℕ) where
       short : length (b ∷ʳ a) ≤ suc n
       short = ≤-trans (≤-reflexive (trans (length-++ b) (+-comm (length b) 1))) (s≤s le)
 
-bufferCount-joins : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (bufferCount n s)) rs
+bufferCount-joins : ∀ {A} n (s : Unbatched steady [] A) {rs} → Met (events (bufferCount n s)) rs
   → Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat (values rs)) (values rs′)
               × (Ends rs → Ends rs′ × concat (values rs) ≡ values rs′)
 bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
@@ -109,10 +109,10 @@ bufferCount-joins {A} n s {rs} m = fed (machine-read (filled n) [] (notices s) m
             every : concat (stepped (filled n) [] (values rx)) ≡ values ry
             every = trans (cong (λ w → concat (stepped (filled n) [] w)) eq) (held-all n [] (values ry))
 
-bufferCount-finishes : ∀ {A} n (s : Unbatched [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
+bufferCount-finishes : ∀ {A} n (s : Unbatched steady [] A) {vs} → Live s → Finishes s vs → Σ _ λ bs → Finishes (bufferCount n s) bs × concat bs ≡ vs
 bufferCount-finishes n s {vs} lv fin = _ , machine-finishes (filled n) [] (notices s) (concat-finishes (map just s) (of [ nothing ]) (live-map just s lv) (live-of _) (map-finishes just s fin) (_ , of-run _ , there (here refl) , refl)) , held-all n [] vs
 
-bufferCount-sizes : ∀ {A} n (s : Unbatched [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
+bufferCount-sizes : ∀ {A} n (s : Unbatched steady [] A) {rs} → Met (events (bufferCount n s)) rs → Sized (suc n) (values rs)
 bufferCount-sizes n s {rs} m = fed (machine-read (filled n) [] (notices s) m)
   where
     fed : (Σ _ λ rx → Met (events (notices s)) rx × Prefix _≡_ (values rs) (stepped (filled n) [] (values rx)) × _) → Sized (suc n) (values rs)
@@ -149,7 +149,7 @@ module _ {A : Set} where
   hold-all b (stop ∷ ts)   []       _  = refl
   hold-all b (stop ∷ ts)   (_ ∷ _)  ()
 
-  module _ {X : Set} (c : Unbatched [] X) (s : Unbatched [] A) where
+  module _ {X : Set} (c : Unbatched steady [] X) (s : Unbatched steady [] A) where
     private
       Out : List (List A) → Set → Set
       Out bs done = Σ _ λ rs′ → Met (events s) rs′ × Prefix _≡_ (concat bs) (values rs′) × (done → Ends rs′ × concat bs ≡ values rs′)

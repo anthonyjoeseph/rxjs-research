@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (refl)
 open import Tree using (FlatOp; mergeᶠ; switchᶠ; exhaustᶠ)
 open import quickcheck.Ty using (boolᵗ; natᵗ; ⟦_⟧ᵀ; eqᵀ)
 open import quickcheck.Tm using (Tm; var; nat; plus; less; digits)
-open import quickcheck.Code using (Script; script; Code; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; μ; var; defer; batch; Prog; Batched)
+open import quickcheck.Code using (Script; scripted; Code; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; μ; var; defer; batch; Prog; Batched)
 open import quickcheck.Trace using (Event; _▸_; tick; val; End; completed; silent; cut; Trace)
 open import quickcheck.Oracle using (denoteTrace; pureTrace)
 
@@ -139,7 +139,8 @@ private
     fs ← genFrames n
     c ← roll 1
     l ← roll 3
-    pure (script fs (c ≡ᵇ 0) (loops ∧ (l ≡ᵇ 0)))
+    w ← roll 2
+    pure (scripted (w ≡ᵇ 0) fs (c ≡ᵇ 0) (loops ∧ (l ≡ᵇ 0)))
 
   genLeaf : ∀ {B} → Bool → ∀ Γ Δᵍ Δ Θ → Gen (Code B Γ Δᵍ Δ Θ natᵗ)
   genLeaf {B} loops Γ Δᵍ Δ Θ = do

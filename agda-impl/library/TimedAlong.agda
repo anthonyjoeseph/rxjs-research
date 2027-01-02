@@ -25,7 +25,7 @@ open import denotation.Simultaneity using (effect-tick)
 open import denotation.Read using ([]; Run; _∷_)
 open import library.Layers using (run-past-end; prefix-end; laneRows)
 open import library.Stamps using (Met; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.SameList using ([])
 open import library.LaidOut using (takeRows; takeWhile-laid)
 open import library.Reading using ([])
@@ -80,7 +80,7 @@ module _ {A : Set} (p : A → Bool) where
   takeRows-timed (_∷_ {e = end} (((x , _) , _) , _) run) with run-past-end x run
   ... | refl = refl
 
-  while-read : ∀ (s : Unbatched [] A) {rs} → Met (events (takeWhile true p s)) rs
+  while-read : ∀ (s : Unbatched steady [] A) {rs} → Met (events (takeWhile true p s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (timed rs) (through p′ (timed rx)) × (Ends rs → Halted p rx × timed rs ≡ through p′ (timed rx))
   while-read s {rs} m = laid (from (takeWhile-laid true p s) m)
     where

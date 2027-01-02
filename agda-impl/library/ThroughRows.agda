@@ -20,7 +20,7 @@ open import denotation.EmissionSet using (out; skip; end; pin)
 open import denotation.Read using ([]; _∷_)
 open import library.Layers using (scanRows; eachRows)
 open import library.Stamps using (Met; outs)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.LayoutRows using (Rows)
 open import library.LaidOut using (scanRows-pre; mapRows; mapRows-pre; eachRows-pre; takeRows; takeRows-pre; pre-map; begins)
 open import library.Runs using (heard; _⊑_)
@@ -42,7 +42,7 @@ pipeRows-pre (scanᵖ f z p)    pr = pipeRows-pre p (scanRows-pre f z pr)
 pipeRows-pre (takeWhileᵖ q p) pr = pipeRows-pre p (takeRows-pre false q pr)
 
 -- Two programs whose whole runs tell the same are one.
-whole-⊑ : ∀ {A} {s t : Unbatched [] A} {rs₀ rt₀} → (∀ {rs} → Met (events s) rs → Prefix _≡_ rs rs₀) → Met (events t) rt₀ → heard rs₀ ≡ heard rt₀ → s ⊑ t
+whole-⊑ : ∀ {A} {s t : Unbatched steady [] A} {rs₀ rt₀} → (∀ {rs} → Met (events s) rs → Prefix _≡_ rs rs₀) → Met (events t) rt₀ → heard rs₀ ≡ heard rt₀ → s ⊑ t
 whole-⊑ most run eq m = let (ws , q , eq′) = pre-map _ _ (most m) eq in ws , begins q run , eq′
 
 -- The beginning of a map's rows is a beginning's.

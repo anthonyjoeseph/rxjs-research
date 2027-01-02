@@ -13,16 +13,16 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 open import denotation.Position using (Pos)
 open import denotation.EmissionSet using (end; enter; ⟦_⟧)
 open import library.Readings using (instantOf)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 
 ------------------------------------------------------------------------
 -- Programs
 
 -- Completes within the call that subscribes it.
-SyncAt : ∀ {A} → Unbatched [] A → Pos → Set
+SyncAt : ∀ {A} → Unbatched steady [] A → Pos → Set
 SyncAt s p = Σ Pos λ c → enter (⟦ plain s ⟧ []ᴬ) p c end × instantOf c ≡ instantOf p
 
-Sync : ∀ {A} → Unbatched [] A → Set
+Sync : ∀ {A} → Unbatched steady [] A → Set
 Sync s = ∀ p → SyncAt s p
 
 -- One-source operators in a row, each beside its list function.

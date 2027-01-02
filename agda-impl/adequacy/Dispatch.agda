@@ -423,7 +423,7 @@ module Over {R : Set} (Rt : EmissionSet R) where
 
   -- A cold subscribed: its tape owes its timeline's stream from there.
   sub-cold : ∀ {Cr C Γ A} {c : Ctx R Γ A} {x : Timeline A} {q p}
-           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS true (opening (seat x q) (tape x)) , absorbed , q ⟩
+           → Inv Rt Cr C ⟨ c , pend (cold x) q , subscribing , p ⟩ → Inv Rt Cr C ⟨ c , coldS true (opening (seat x q) (tape x q)) , absorbed , q ⟩
   sub-cold {x = x} {q} i with pend-view i
   ... | _ , _ , fr , (ow , ok , ad , eq , wi) = settled c-abs fr (cold-sync x q ok ad ow eq wi)
 

@@ -53,7 +53,7 @@ export type Tm =
 export type FlatOp = ["merge"] | ["merge", number] | ["switch"] | ["exhaust"];
 
 export type Code =
-  | ["cold", [number, Value[]][], boolean, boolean]
+  | ["cold", [number, Value[]][], boolean, boolean, boolean]
   | ["empty"]
   | ["of", Tm[]]
   | ["map", Tm, Code]
@@ -115,9 +115,10 @@ export const evalTm = (tm: Tm, th: Value[]): Value => {
   }
 };
 
-// A scripted cold: frames at offsets from subscription.  Frame 0 is
+// A scripted cold: frames, each a gap after the one before it, a tick
+// more than it says past the first.  A first frame with no gap is
 // synchronous; each later one is a timer set where the frame before it
-// ends, as `quickcheck.Clock.fromTimeline` plays it.
+// ends, as `quickcheck.Clock.asked` plays it.
 // A cold is a primitive source: a later frame stands for one timer
 // callback calling `next` once per value, so each value is an emission
 // of its own.  `timer` then `from` is only how rxjs plays that here; it
@@ -131,14 +132,14 @@ const play = (
 ): Observable<Value> =>
   concat(
     ...frames.map(([t, xs], i) => {
-      const gap = i === 0 ? (replay ? t + 1 : t) : t - frames[i - 1][0];
-      return i === 0 && !replay && t === 0
+      const gap = i === 0 && !replay ? t : t + 1;
+      return gap === 0
         ? from(xs)
-        : timer(Math.max(gap, 0), sch).pipe(mergeMap(() => from(xs)));
+        : timer(gap, sch).pipe(mergeMap(() => from(xs)));
     }),
   );
 
-const cold = (
+const scripted = (
   sch: SchedulerLike,
   frames: [number, Value[]][],
   completes: boolean,
@@ -149,6 +150,27 @@ const cold = (
       ? NEVER
       : concat(play(sch, frames, false), play(sch, frames, true).pipe(repeat()))
     : concat(play(sch, frames, false), completes ? EMPTY : NEVER);
+
+// One that `turns` begins as many frames along as the tick it is
+// subscribed at, as `quickcheck.Code.turned` has it.
+const cold = (
+  sch: SchedulerLike,
+  frames: [number, Value[]][],
+  completes: boolean,
+  loops: boolean,
+  turns: boolean,
+): Observable<Value> =>
+  turns && frames.length > 0
+    ? defer(() => {
+        const k = sch.now() % frames.length;
+        return scripted(
+          sch,
+          [...frames.slice(k), ...frames.slice(0, k)],
+          completes,
+          loops,
+        );
+      })
+    : scripted(sch, frames, completes, loops);
 
 // One library's operators, `O` its observable of a value.  rxjs has no
 // batch, and is never handed a program holding one.
@@ -238,7 +260,7 @@ const compile = <O>(s: Scope<O>, code: Code): O => {
   const { lib } = s;
   switch (code[0]) {
     case "cold":
-      return lib.cold(cold(s.sch, code[1], code[2], code[3]));
+      return lib.cold(cold(s.sch, code[1], code[2], code[3], code[4]));
     case "empty":
       return lib.empty;
     case "of":

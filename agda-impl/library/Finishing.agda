@@ -26,7 +26,7 @@ open import denotation.Laws.Worlds using (InvAt)
 open import denotation.Read using (Run; []; _∷_)
 open import library.Layers using (run-past-end; run-has; run-row; snoc-view; seen-at; prefix-end; prefix-values)
 open import library.Stamps using (Met; outs; values; Ends; outs-++)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.SameList using (ends-snoc; in-outs; Over; at)
 open import library.LayoutRows using (Rows)
 open import library.LaidOut using (begins; map-laid; mapRows; takeRows; takeWhile-laid)
@@ -49,7 +49,7 @@ values-timed : ∀ {A : Set} (rs : Rows A) → values rs ≡ L.map proj₂ (time
 values-timed rs = map-∘ (outs rs)
 
 -- What completes, completes at some tick.
-finished : ∀ {A} (s : Unbatched [] A) {vs} → Finishes s vs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ vs
+finished : ∀ {A} (s : Unbatched steady [] A) {vs} → Finishes s vs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ vs
 finished s (rs , m , e , refl) = go rs (ends-split m e) m
   where
     ends-split : ∀ {t : EmissionSet _} {c rs} → Run t c rs → Ends rs → Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]
@@ -60,7 +60,7 @@ finished s (rs , m , e , refl) = go rs (ends-split m e) m
     go : ∀ rs → (Σ _ λ ys → Σ _ λ k → rs ≡ ys ++ [ (k , end) ]) → Met (events s) rs → Σ _ λ ws → Σ ℕ λ d → Over s ws d × L.map proj₂ ws ≡ values rs
     go rs (ys , k , refl) m = _ , _ , (ys , k , m , refl , refl) , sym (values-timed rs)
 
-over-finishes : ∀ {A} (s : Unbatched [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
+over-finishes : ∀ {A} (s : Unbatched steady [] A) {ws d} → Over s ws d → Finishes s (L.map proj₂ ws)
 over-finishes s (rs , c , m , refl , _) = _ , m , ends-snoc rs , values-timed (rs ++ [ (c , end) ])
 
 -- A run that completes has met every value.
@@ -75,7 +75,7 @@ all-met I {rs} m e {q} x = go (ended rs e)
     go (c , i) = in-outs (run-has (InvAt.func I) m x tt tt (≺→≼ {q} {c} (val-end I x (proj₁ (run-row m i)))) i)
 
 -- A run up to any of its values.
-upto : ∀ {A} (s : Unbatched [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
+upto : ∀ {A} (s : Unbatched steady [] A) {rs} xs {ys} → Met (events s) rs → values rs ≡ xs ++ ys → Σ _ λ rs′ → Met (events s) rs′ × values rs′ ≡ xs
 upto s {rs} xs m eq = let (rs′ , p , eq′) = go rs xs eq in rs′ , begins p m , eq′
   where
     go : ∀ rs xs {ys} → values rs ≡ xs ++ ys → Σ _ λ rs′ → Prefix _≡_ rs′ rs × values rs′ ≡ xs
@@ -88,11 +88,11 @@ upto s {rs} xs m eq = let (rs′ , p , eq′) = go rs xs eq in rs′ , begins p 
 ------------------------------------------------------------------------
 -- The lanes of some values, each to its end
 
-data Lanes {A B : Set} (f : A → Unbatched [] B) : List A → List B → Set where
+data Lanes {A B : Set} (f : A → Unbatched steady [] B) : List A → List B → Set where
   []  : Lanes f [] []
   _∷_ : ∀ {a as vs ws} → Finishes (f a) vs → Lanes f as ws → Lanes f (a ∷ as) (vs ++ ws)
 
-module _ {A B : Set} {f : A → Unbatched [] B} where
+module _ {A B : Set} {f : A → Unbatched steady [] B} where
   lanes-++ : ∀ {as bs vs ws} → Lanes f as vs → Lanes f bs ws → Lanes f (as ++ bs) (vs ++ ws)
   lanes-++ []       ms = ms
   lanes-++ {ws = ws} (_∷_ {vs = vs} {us} l ls) ms = subst (Lanes f _) (sym (++-assoc vs us ws)) (l ∷ lanes-++ ls ms)
@@ -122,7 +122,7 @@ module _ {A B : Set} {f : A → Unbatched [] B} where
 timed-++ : ∀ {A : Set} (rs ss : Rows A) → timed (rs ++ ss) ≡ timed rs ++ timed ss
 timed-++ rs ss = trans (cong at (outs-++ rs ss)) (map-++ _ (outs rs) (outs ss))
 
-of-timed : ∀ {A} (xs : List A) {rx} → Met (events (of xs)) rx → Σ (List (ℕ × A)) λ ws → instantly xs ≡ timed rx ++ ws × (Ends rx → timed rx ≡ instantly xs)
+of-timed : ∀ {A} (xs : List A) {rx} → Met (events {steady} (of xs)) rx → Σ (List (ℕ × A)) λ ws → instantly xs ≡ timed rx ++ ws × (Ends rx → timed rx ≡ instantly xs)
 of-timed xs {rx} m = begun (prefix-ext most)
   where
     most = of-most xs m
@@ -131,7 +131,7 @@ of-timed xs {rx} m = begun (prefix-ext most)
     begun (ws , eq) = timed ws , trans (sym (ofRows-timed 0 xs)) (trans (cong timed eq) (timed-++ rx ws)) ,
       λ e → trans (cong timed (prefix-end (of-run xs) most e)) (ofRows-timed 0 xs)
 
-of-values : ∀ {A} (xs : List A) {rx} → Met (events (of xs)) rx → Σ (List A) λ ws → xs ≡ values rx ++ ws × (Ends rx → values rx ≡ xs)
+of-values : ∀ {A} (xs : List A) {rx} → Met (events {steady} (of xs)) rx → Σ (List A) λ ws → xs ≡ values rx ++ ws × (Ends rx → values rx ≡ xs)
 of-values xs {rx} m = let (ws , eq , full) = of-timed xs m in
   L.map proj₂ ws , trans (sym (bare xs)) (trans (cong (L.map proj₂) eq) (trans (map-++ proj₂ (timed rx) ws) (cong (_++ L.map proj₂ ws) (sym (values-timed rx))))) ,
   λ e → trans (values-timed rx) (trans (cong (L.map proj₂) (full e)) (bare xs))
@@ -176,7 +176,7 @@ module _ {A B : Set} (f : A → B) where
   mapRows-begun ((q , skip) ∷ rx)  p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
   mapRows-begun ((q , pin _) ∷ rx) p = let (rx′ , p′ , eq) = mapRows-begun rx p in _ ∷ rx′ , refl ∷ p′ , eq
 
-  map-read : ∀ (s : Unbatched [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
+  map-read : ∀ (s : Unbatched steady [] A) {rs} → Met (events (map f s)) rs → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
   map-read s m = laid (from (map-laid f s) m)
     where
       laid : ∀ {rs} → (Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (mapRows f rx)) → Σ _ λ rx → Met (events s) rx × timed rs ≡ L.map apply (timed rx) × (Ends rs → Ends rx)
@@ -189,10 +189,10 @@ concat-pre : ∀ {A : Set} {xs ys : List (List A)} → Prefix _≡_ xs ys → Pr
 concat-pre []         = []
 concat-pre {xs = x ∷ _} (refl ∷ p) = prefix-++ x (concat-pre p)
 
-live-map : ∀ {A B} (f : A → B) (s : Unbatched [] A) → Live s → Live (map f s)
+live-map : ∀ {A B} (f : A → B) (s : Unbatched steady [] A) → Live s → Live (map f s)
 live-map f s lv T = let (ks , h) = lv T in ks , λ { (map-out x , _) → h x ; (map-skip x , _) → h x ; (map-pin x , _) → h x ; (map-end x , _) → h x }
 
-map-finishes : ∀ {A B} (f : A → B) (s : Unbatched [] A) {vs} → Finishes s vs → Finishes (map f s) (L.map f vs)
+map-finishes : ∀ {A B} (f : A → B) (s : Unbatched steady [] A) {vs} → Finishes s vs → Finishes (map f s) (L.map f vs)
 map-finishes f s (rs , m , e , refl) = _ , onto (map-laid f s) m , ended rs e , mapRows-values f m
   where
     ended : ∀ rx → Ends rx → Ends (mapRows f rx)
@@ -223,7 +223,7 @@ module _ {A : Set} (p : A → Bool) where
   takeRows-ends ((q , skip) ∷ rx)  i = Sum.map₁ there (takeRows-ends rx i)
   takeRows-ends ((q , pin _) ∷ rx) i = Sum.map₁ there (takeRows-ends rx i)
 
-  through-read : ∀ (s : Unbatched [] A) {rs} → Met (events (takeWhile true p s)) rs
+  through-read : ∀ (s : Unbatched steady [] A) {rs} → Met (events (takeWhile true p s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (through p (values rx)) × (Ends rs → Halted rx × values rs ≡ through p (values rx))
   through-read s {rs} m = laid (from (takeWhile-laid true p s) m)
     where
@@ -242,6 +242,6 @@ filter-map {p = p} ((_ , x) ∷ xs) with p x
 ... | false = filter-map xs
 
 -- A value shown is in a run.
-shown-in : ∀ {A} (t : Unbatched [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
+shown-in : ∀ {A} (t : Unbatched steady [] A) {q a} → events t q (out a) → Σ _ λ rs → Met (events t) rs × a ∈ values rs
 shown-in t {q} {a} x = let (rx , m) = reach (plain t) (simulated (plain t)) [] (seen-at (plain t) x tt) tt tt in
   rx ++ [ (q , out a) ] , m , ∈-map⁺ proj₂ (in-outs (∈-++⁺ʳ rx (here refl)))

@@ -22,18 +22,18 @@ open import denotation.Laws.Modulus using (≼-refl; ≺→≼)
 open import denotation.Laws.Worlds using (Ok; Hots; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import library.Layers using (module EachLayer)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import library.Merged using (module Joined; whole; reached)
 open import composite.implementation.Operators using (spread)
 open import library.Shared using (module Shared; module Ear)
 open import library.Strewn using (Strewn; strewn-merge)
 
-module Each {A B Y : Set} (s : Unbatched [] A) (b : Unbatched (A ∷ []) B) (open Shared s b) (g : A → List Y) {p : Pos} (okp : Ok (Hots ρ) p) where
+module Each {A B Y : Set} (s : Unbatched steady [] A) (b : Unbatched steady (A ∷ []) B) (open Shared s b) (g : A → List Y) {p : Pos} (okp : Ok (Hots ρ) p) where
   open Ear law few-src p
   open Joined {ρ = ρ} good (λ a → of (g a)) (connected (here refl)) okp public using (JoinT; Done; module J; shows; o; io; past; end-done)
 
   -- The program read.
-  each : Unbatched (A ∷ []) Y
+  each : Unbatched steady (A ∷ []) Y
   each = spread g (connected (here refl))
 
   E : EmissionSet Y

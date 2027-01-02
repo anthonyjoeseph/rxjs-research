@@ -24,7 +24,7 @@ open import denotation.Position using (Pos)
 open import denotation.Laws.Modulus using (≺-irrefl)
 open import denotation.Read using ([]; _∷_)
 open import library.Stamps using (values; Ends)
-open import library.Programs using (Unbatched)
+open import library.Programs using (steady; Unbatched)
 open import library.SameList using ([]; Rising)
 open import library.Reading using (Read; []; keep; drop)
 open import library.Runs using (Live; Finishes)
@@ -39,7 +39,7 @@ open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.List.Relation.Unary.Unique.Propositional using (Unique)
 
 -- Completes, with these values in some order, and never hangs.
-Shows : ∀ {A} → Unbatched [] A → List A → Set
+Shows : ∀ {A} → Unbatched steady [] A → List A → Set
 Shows s bs = Live s × Σ _ λ us → Finishes s us × us ↭ bs
 
 rising-unique : ∀ {X : Set} {xs : List (Pos × X)} → Rising xs → Unique xs
