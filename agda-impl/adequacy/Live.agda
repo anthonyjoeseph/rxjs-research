@@ -13,7 +13,7 @@
 -- theorem holds of every script.
 module adequacy.Live where
 
-open import Data.List using (List; [])
+open import Data.List using ([])
 open import Data.Nat using (ℕ)
 open import Data.Product using (Σ; _×_)
 open import Relation.Binary.PropositionalEquality using (_≡_)

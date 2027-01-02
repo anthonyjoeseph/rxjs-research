@@ -4,21 +4,20 @@
 -- started — its cell a new one, its first frame to run, every other leaf
 -- past it — or none left, and the call returns (`settle-next`).
 open import operation.driver.Scripted using (Memory; module Scripted)
-open import operation.driver.Pure using (PureObs; Tape; over; due; opening; module Machine; module World)
+open import operation.driver.Pure using (PureObs; due; opening; module Machine; module World)
 open import Data.List using (List; []; _∷_; [_]; _++_; map; length)
 
 module adequacy.Lived.Settles (V : Memory) (R : Set) (o : PureObs [] R) where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
+open import Data.Bool using (true; false)
+open import Data.Empty using (⊥)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Properties using (length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate; zipWith) renaming (map to all-map; lookup to all-look)
 open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
 open import Data.List.Relation.Unary.AllPairs using (AllPairs)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _<_; _≤_; s≤s; z≤n)
+open import Data.Maybe using (just)
+open import Data.Nat using (suc; _≤_; s≤s)
 open import Data.Nat.Properties using (≤-reflexive; ≤-trans; n≤1+n; m≤n+m; <-irrefl)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
@@ -28,25 +27,25 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (cold)
 open import denotation.Events using (Timeline; fixed; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Time; Pos; Instant; instant; nested; ix; shutAt; _∙_)
+open import denotation.Position using (Time; instant; nested; ix; shutAt)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (at to atᴷ)
-open import operation.Live using (Inbox; Leaf; made; told; opened; returned)
-open import operation.driver.Scripted using (Script; script; early)
+open import operation.Live using (Inbox; Leaf; made; told; opened)
+open import operation.driver.Scripted using (Script; script)
 import operation.Places as Places
 import operation.Reread as Reread
 open import adequacy.KeyOrder using (module Driver)
 open import adequacy.Pushed.Nest using (Local)
 open import adequacy.Pushed.Search using (Sinceᵀ)
 open import adequacy.Pushed.Reach using (Reached; reached; same; onto; pop-by; open-by; step-by; hush-by; none-left) renaming (goes to onwards; last to finally)
-open import adequacy.Pushed.Tapes using (at-all; begun; burst-done; own-cold; must-open; ready-least; pushed-at)
+open import adequacy.Pushed.Tapes using (at-all; begun; burst-done)
 import adequacy.Pushed.Tapes as Tapes
 open import adequacy.Pushed.Under using (Below; below-under; below-not; under-refl; shut-past)
-open import adequacy.Lived.Moves V R o
-open import adequacy.Lived.Reads V R using (see; unsee; tape-in; next-in; viewed-as; K-as; apart-out; ends-none; ends-as; Within)
-open import adequacy.Lived.Sane V R
-open import adequacy.Lived.Turn V R
+open import adequacy.Lived.Moves V R o using (module P; module L; Live; live; one; freely; turned-on; quietly; Halts; halts-free; Loops; ends; first; level-in; settling; looping; Next; stops; falls; steps)
+open import adequacy.Lived.Reads V R using (see; unsee; K-as; apart-out)
+open import adequacy.Lived.Sane V R using (Place; places; everyK; Level; level; within; seen; ref; Apart; Stands; first; fits; Each; Sane; others; Wrote; grown; told-in; made-in; made; told)
+open import adequacy.Lived.Turn V R using (K; pure; stops; goes; starts; settled-as; Hushed)
 import adequacy.Lived.Word as Word
-open import adequacy.Lived.Word using (Near; Ahead; Stray; Told; ahead-past; local-near; near-back; near-opening; open-far; played-on; stray-on; told-new; told-due; told-on)
+open import adequacy.Lived.Word using (Near; Ahead; Told; near-opening; open-far; told-new)
 
 open Memory V using (Mem; at; size; read; new; new-at; new-size; new-read; new-else)
 open Scripted V R using (Made; view; Sim; sim; viewed; module Liveᴹ)
@@ -85,10 +84,6 @@ quelled : ∀ {I rs π fs k₀ k m A} {r : Made A} {s′ m₁} → Reached o I r
         → Σ Time λ t → Σ (Machine.Conf R) λ k₁ → Driver.step R k₀ ≡ outcome [] t k₁ × Reached o I (rs ++ []) fs k₁ (K m₁ k)
 quelled R₁ h with step-by o R₁ (λ ()) (Hushed.push h)
 ... | onwards {t = t} e _ R₂ = t , _ , e , onto o (pop-by o R₂ (hush-by o R₁ (Hushed.push h) (Hushed.rests h))) (Hushed.near h)
-
-halts-of : ∀ {A hs} {r : Made A} → hs ≡ [] ⊎ hs ≡ L.halts r ∷ [] → Halts hs
-halts-of (inj₁ refl) = none
-halts-of (inj₂ refl) = halt _
 
 -- The leaf at a hole, and all else.
 at-hole : ∀ {Γ A Γ′ B} (c : Ctx R Γ A) s {md q} (c′ : Ctx R Γ′ B) b l → plug c′ (coldS b l) ≡ plug c s
@@ -133,6 +128,7 @@ private
   ... | atI , below , olds | onwards e _ R₁ = steps (one (quietly tt id lv)) e tt (settling H Ls S₁ (pop-by o R₁ (burst-done o (K m k₁) past)))
     where
       t  = opening (shutAt p) (tape (endingᵀ a) p)
+      k₁ : Conf R
       k₁ = ⟨ c , coldS true (told t) , absorbed , p ⟩
       olds₁ : All (λ x → Sinceᵀ (after p) (seen m x)) (before c ++ afterᶜ c)
       olds₁ = subst (All _) (around c (pend (cold (endingᵀ a)) p)) (see ⟨ c , pend (cold (endingᵀ a)) p , subscribing , q ⟩ {T = Sinceᵀ (after p)} olds)
@@ -147,6 +143,7 @@ private
       s₀ = script p p (opening p (f p))
       r  = proj₁ (new (opened p s₀) m)
       m₁ = proj₂ (new (opened p s₀) m)
+      k₁ : Conf R
       k₁ = ⟨ c , coldS true (made r) , absorbed , p ⟩
       got : read r m₁ ≡ opened p s₀
       got = new-read (opened p s₀) m

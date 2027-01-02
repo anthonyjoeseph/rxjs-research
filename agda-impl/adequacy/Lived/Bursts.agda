@@ -4,50 +4,44 @@
 -- within the subscription it is what the pushed loop takes next, and once
 -- it is not the subscription returns (`burst-at`).
 open import operation.driver.Scripted using (Memory; module Scripted)
-open import operation.driver.Pure using (PureObs; Tape; over; due; opening; module Machine; module World)
-open import Data.List using (List; []; _∷_; [_]; _++_; map; length)
+open import operation.driver.Pure using (PureObs; over; due; module Machine)
+open import Data.List using ([]; _∷_; _++_)
 
 module adequacy.Lived.Bursts (V : Memory) (R : Set) (o : PureObs [] R) where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Properties using (length-++)
+open import Data.Bool using (true; false; if_then_else_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate; zipWith) renaming (map to all-map; lookup to all-look)
-open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
-open import Data.List.Relation.Unary.AllPairs using (AllPairs)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _<_; _≤_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-reflexive; ≤-trans; n≤1+n; m≤n+m; <-irrefl)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe using (just; nothing)
+open import Data.Nat using (s≤s)
+open import Data.Nat.Properties using (n≤1+n)
+open import Data.Product using (_,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (id)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import Tree using (cold)
 open import denotation.Events using (Timeline; fixed; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Time; Pos; Instant; instant; nested; ix; shutAt; _∙_)
+open import denotation.Position using (instant)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (at to atᴷ)
-open import operation.Live using (Inbox; Leaf; made; told; opened; returned)
-open import operation.driver.Scripted using (Script; script; early)
+open import operation.Live using (Inbox; Leaf; made)
+open import operation.driver.Scripted using (Script; early)
 import operation.Places as Places
 import operation.Reread as Reread
 open import adequacy.KeyOrder using (module Driver)
 open import adequacy.Pushed.Nest using (Local)
 open import adequacy.Pushed.Search using (Sinceᵀ)
 open import adequacy.Pushed.Reach using (Reached; reached; same; onto; pop-by; open-by; step-by; hush-by; none-left) renaming (goes to onwards; last to finally)
-open import adequacy.Pushed.Tapes using (at-all; begun; burst-done; own-cold; must-open; ready-least; pushed-at)
+open import adequacy.Pushed.Tapes using (own-cold; must-open)
 import adequacy.Pushed.Tapes as Tapes
-open import adequacy.Pushed.Under using (Below; below-under; below-not; under-refl; shut-past)
-open import adequacy.Lived.Moves V R o
-open import adequacy.Lived.Reads V R using (see; unsee; tape-in; next-in; viewed-as; K-as; apart-out; ends-none; ends-as; Within)
-open import adequacy.Lived.Sane V R
-open import adequacy.Lived.Turn V R
-open import adequacy.Lived.Settles V R o using (rested; K-same; quelled; halts-of; at-hole; apart-at; none-waits; stands-at)
+open import adequacy.Lived.Moves V R o using (module P; module L; Live; live; one; _then_; freely; quietly; shut-free; Halts; none; halt; halts-free; Loops; first; settling; looping; Next; falls; steps)
+open import adequacy.Lived.Reads V R using (see; tape-in; next-in)
+open import adequacy.Lived.Sane V R using (everyK; level; within; Stands; first; later; fits; Each; Running; Sane; rewrote; returns;
+  made)
+open import adequacy.Lived.Turn V R using (K; pure; returned-as; Hushed; Says; hush; drop; says; a-turn)
+open import adequacy.Lived.Settles V R o using (K-same; quelled; apart-at; none-waits; stands-at)
 import adequacy.Lived.Word as Word
-open import adequacy.Lived.Word using (Near; Ahead; Stray; Told; ahead-past; local-near; near-back; near-opening; open-far; played-on; stray-on; told-new; told-due; told-on)
+open import adequacy.Lived.Word using (Ahead; local-near; near-back; played-on)
 
 open Memory V using (Mem; at; size; read; new; new-at; new-size; new-read; new-else)
 open Scripted V R using (Made; view; Sim; sim; viewed; module Liveᴹ)
@@ -81,6 +75,7 @@ bursts-as refl h rs n = refl
 module _ {I A hs ls fs Lv Γ X} {c : Ctx R Γ X} {s q m rs k₀} {r : Made A} {π p b} (H : Halts hs) (Ls : Loops ls fs Lv)
          (S : Sane (within I) (level r π p ∷ Lv) m (everyK ⟨ c , s , absorbed , q ⟩)) (R₀ : Reached o I rs (P.burst (just p) ∷ P.settle b ∷ fs) k₀ (K m ⟨ c , s , absorbed , q ⟩)) where
   private
+    k : Conf R
     k   = ⟨ c , s , absorbed , q ⟩
     top : Running (within I) m (everyK k) (level r π p)
     top = all-look (Sane.levels S) (here refl)

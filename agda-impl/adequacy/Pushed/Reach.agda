@@ -7,16 +7,15 @@
 -- frame says, a call returned, a push made, or the chain's next step.
 module adequacy.Pushed.Reach where
 
-open import Data.Bool using (Bool; true; false; _∧_; not; if_then_else_)
+open import Data.Bool using (true; false; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
-open import Data.Maybe using (Maybe; just; nothing)
+open import Data.Maybe using (just; nothing)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
-open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Sum using (_⊎_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import denotation.Position using (Time; Instant; instant; root)
-open import operation.Key using (Key)
+open import denotation.Position using (Instant; instant; root)
 open import operation.driver.Pure using (PureObs; module Machine; module World)
 open Machine using (Conf; ⟨_,_,_,_⟩; absorbed; Ctx; St; plug; load; Shown; nx; cp; Stepped; moved; starting; turn; quiet; calm; poke)
 open import adequacy.KeyOrder using (module Driver)
@@ -38,10 +37,6 @@ data _≈_ {R : Set} : Conf R → Conf R → Set₁ where
 ≈-sym : ∀ {R} {a b : Conf R} → a ≈ b → b ≈ a
 ≈-sym same     = same
 ≈-sym (rest e) = rest (sym e)
-
-≈-tree : ∀ {R} {a b : Conf R} → a ≈ b → plug (Conf.ctx a) (Conf.foc a) ≡ plug (Conf.ctx b) (Conf.foc b)
-≈-tree same     = refl
-≈-tree (rest e) = e
 
 module _ {R : Set} (o : PureObs [] R) where
   open World R using (sim; module Loop)

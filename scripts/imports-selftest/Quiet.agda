@@ -6,13 +6,15 @@ open import Fixture.Mixfix using (_∷_; _++_)
 open import Fixture.Section using (_*_; _hop_via_onto_)
 open import Fixture.Renamed using (old) renaming (old to new)
 import Fixture.Qualified as Q
+open import Fixture.Argument using (only-an-argument)
+open import Fixture.Applied (A → B) only-an-argument using (applied-used)
 open import Fixture.Solver using (module Solver-Mod)
 
 alive : Set
 alive = (x ∷ xs) ++ ys
 
 qualified-use : Set
-qualified-use = Q.something
+qualified-use = Q.something applied-used
 
 renamed-use : Set
 renamed-use = new

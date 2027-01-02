@@ -33,6 +33,7 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (_×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Function using (_|>′_)
 open import Data.Unit using (⊤; tt)
 open import Level using (Level; _⊔_) renaming (suc to lsuc; zero to lzero)
 
@@ -168,7 +169,7 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
 
   -- A cold stopped; its world sees to it that it is stopped once.
   halt : ∀ {A} → Made A → M ⊤
-  halt r = read r >>= λ b → let (o , t) = stop (Inbox.own b) in write r (keeps o b) >> t
+  halt r = read r >>= λ b → stop (Inbox.own b) |>′ λ (o , t) → write r (keeps o b) >> t
 
   tears : Torn → M ⊤
   tears []                  = pure tt

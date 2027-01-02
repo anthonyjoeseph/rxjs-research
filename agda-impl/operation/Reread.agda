@@ -8,7 +8,7 @@ open import Data.List using (List; []; _∷_; _++_; [_]; _ʳ++_) renaming (map t
 open import Data.List.Properties using (map-++; ∷-injectiveˡ; ∷-injectiveʳ)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
-open import Data.Nat using (ℕ; suc)
+open import Data.Nat using (suc)
 open import Data.Product using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 

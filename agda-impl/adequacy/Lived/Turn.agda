@@ -9,14 +9,12 @@ open import operation.driver.Scripted using (Memory; module Scripted)
 
 module adequacy.Lived.Turn (V : Memory) (R : Set) where
 
-open import Data.Bool using (Bool; true; false; not; _∧_; _∨_; if_then_else_)
-open import Data.Empty using (⊥; ⊥-elim)
-open import Data.List using (List; []; _∷_; [_]; _++_; map)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Properties using (++-identityʳ)
+open import Data.Bool using (true; false; not; _∧_; _∨_; if_then_else_)
+open import Data.Empty using (⊥)
+open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate) renaming (map to all-map)
 open import Data.List.Relation.Unary.All.Properties using (++⁻ˡ; ++⁻ʳ)
-open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
@@ -24,12 +22,12 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
 
 open import Tree using (cold)
-open import denotation.Events using (Timeline; Frame∞; From∞; emit; stall; close; seat; tape)
-open import denotation.Position using (Time; Pos; tick; ix; last; _▸_)
+open import denotation.Events using (Timeline; emit; stall; close; seat; tape)
+open import denotation.Position using (Time; tick; ix; _▸_)
 open import operation.Key using (Key) renaming (at to atᴷ)
 import operation.Live as Live
 open import operation.Live using (Inbox; inbox; Leaf; made; told; sent; keeps; oldest)
-open import operation.driver.Pure using (Tape; play; ending; over; due; opening; tell; module Machine; module World)
+open import operation.driver.Pure using (Tape; play; ending; over; due; opening; module Machine; module World)
 open import operation.driver.Scripted using (Script; script)
 import operation.Leaves as Leaves
 import operation.Places as Places
@@ -215,6 +213,7 @@ a-turn : ∀ {Γ A Γ′ B} {c : Ctx R Γ A} {s p} fs (c′ : Ctx R Γ′ B) b (
 a-turn {c = c} {s} {p} fs c′ b r m {κ} fit ne wt du =
   subst (λ x → Says k m π r fs (L.scripted fs r π x (Script.from o) (Script.left o) m)) (sym (asked-as {c = c} {s} {p} c′ b (made r) fit)) (go b (closed c′) refl refl (Script.left o) refl du)
   where
+    k : Conf R
     k = ⟨ c , s , absorbed , p ⟩
     π = dirs c′
     o = Inbox.own (read r m)
@@ -310,6 +309,7 @@ tells-turn : ∀ {Γ A Γ′ B} {c : Ctx R Γ A} {s p} (c′ : Ctx R Γ′ B) b 
            → Tells ⟨ c , s , absorbed , p ⟩ m (dirs c′) t
 tells-turn {c = c} {s} {p} c′ b t m fit du = by b (closed c′) t refl refl refl du
   where
+    k : Conf R
     k = ⟨ c , s , absorbed , p ⟩
     π = dirs c′
 

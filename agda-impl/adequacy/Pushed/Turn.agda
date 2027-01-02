@@ -7,7 +7,7 @@
 -- fresh there, so it is before every tape's next step.
 module adequacy.Pushed.Turn where
 
-open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not)
+open import Data.Bool using (true; false; if_then_else_; _∧_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)

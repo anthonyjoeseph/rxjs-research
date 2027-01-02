@@ -22,12 +22,12 @@ open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; subst)
 
 open import Tree using (cold)
-open import denotation.Events using (Timeline)
 open import denotation.Position using (instant)
 open import operation.Key using (Key; after; _<ᴷ_; clash; ≮ᴷ-trans) renaming (at to atᴷ)
 open import operation.driver.Pure using (PureObs; Tape; due; module Machine; module World)
 open Machine using (Conf; ⟨_,_,_,_⟩; subscribing; rising; St; Ctx; plug; dirs; top; load; found; leafM;
                     pend; coldS; ofS; doneS; mapS; scanS; cutS; lnS; takeS; flatS; connS; joinS)
+open import denotation.Events using (Timeline)
 open import operation.Places Timeline Tape using (places; placesL; around; hole; hole-of)
 open import adequacy.Found using (found-mark; found-least; found-plug; leafK; conK)
 open import adequacy.Floor.Keys using (plug-in)

@@ -18,11 +18,11 @@ open import Data.List.Relation.Unary.AllPairs using (AllPairs; []; _∷_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _<_; _≤_)
-open import Data.Nat.Properties using (≤-refl; ≤-reflexive; ≤-trans; <-irrefl)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Nat.Properties using (≤-trans)
+open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst; ≢-sym)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; subst; ≢-sym)
 
 open import denotation.Events using (Timeline)
 open import denotation.Position using (Pos; Instant; instant; _∙_)
@@ -120,10 +120,6 @@ private
   all-in []      h        p = p ∷ h
   all-in (_ ∷ B) (x ∷ h)  p = x ∷ all-in B h p
 
-  all-in₀ : ∀ {P : Place → Set} B {A z} → All P (B ++ A) → P z → All P (B ++ z ∷ A)
-  all-in₀ []      h        p = p ∷ h
-  all-in₀ (_ ∷ B) (x ∷ h)  p = x ∷ all-in₀ B h p
-
   all-at : ∀ {P : Place → Set₁} B {A z z′} → All P (B ++ z ∷ A) → P z′ → All P (B ++ z′ ∷ A)
   all-at []      (_ ∷ h)  p = p ∷ h
   all-at (_ ∷ B) (x ∷ h)  p = x ∷ all-at B h p
@@ -174,9 +170,6 @@ record Wrote {A} (r : Made A) (s : Script A) (m m′ : Mem) : Set₁ where
     else′ : ∀ {B} (r′ : Made B) → at r ≢ at r′ → read r′ m′ ≡ read r′ m
     empty : Inbox.waiting (read r m′) ≡ [] ⊎ Script.left s ≡ over
     own′  : Inbox.own (read r m′) ≡ s
-
-wrote-then : ∀ {A} {r : Made A} {s s′ m m′ m″} → Wrote r s m m′ → Wrote r s′ m′ m″ → Wrote r s′ m m″
-wrote-then (wrote z e _ _) (wrote z′ e′ w o) = wrote (trans z′ z) (λ r′ ne → trans (e′ r′ ne) (e r′ ne)) w o
 
 rewrote : ∀ {φ Lv m m′ ps π A} {r : Made A} {s} → Sane φ Lv m ps → (π , A , made r) ∈ ps → Wrote r s m m′
         → Script.from s ≡ Script.from (Inbox.own (read r m)) → (∀ q → Near q (Script.left s) → Near q (Script.left (Inbox.own (read r m))))

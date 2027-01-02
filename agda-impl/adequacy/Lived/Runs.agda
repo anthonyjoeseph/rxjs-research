@@ -7,7 +7,7 @@
 -- (`adequacy.Lived.Next`), and between steps the calls only return.
 open import operation.driver.Scripted using (Memory; module Scripted)
 open import operation.driver.Pure using (PureObs; module Machine)
-open import Data.List using (List; []; _∷_; [_]; _++_; length)
+open import Data.List using ([]; _∷_; [_]; _++_; length)
 
 module adequacy.Lived.Runs (V : Memory) (R : Set) (o : PureObs [] R) where
 
@@ -26,11 +26,10 @@ open import denotation.Events using (fixed) renaming (ending to endingᵀ)
 open import operation.Live using (Inbox; made; told)
 open import operation.driver.Scripted using (Script)
 open import adequacy.Driven using (toEnd; path-end; shown)
-open import adequacy.KeyOrder using (module Driver)
 open import adequacy.Path using (Path; []; tau; val; then)
 open import adequacy.Pushed.Reach using (Reached; begins)
 open import adequacy.Rows using (Steps; []; tau; val; fin)
-open import adequacy.Lived.Moves V R o
+open import adequacy.Lived.Moves V R o using (module L; Live; live; turn; Goes; one; _then_; none; ends; Rel; settling; looping; ticking; done; stops; falls; steps)
 open import adequacy.Lived.Next V R o using (next)
 open import adequacy.Lived.Sane V R using (sane)
 

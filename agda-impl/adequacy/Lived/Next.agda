@@ -4,51 +4,43 @@
 -- machine and starts colds, a first frame plays its cold's script, the
 -- instant's ends are told, and the world's clock wakes one (`next`).
 open import operation.driver.Scripted using (Memory; module Scripted)
-open import operation.driver.Pure using (PureObs; Tape; over; due; opening; module Machine; module World)
-open import Data.List using (List; []; _∷_; [_]; _++_; map; length)
+open import operation.driver.Pure using (PureObs; Tape; due; module Machine)
+open import Data.List using (List; []; _∷_; _++_)
 
 module adequacy.Lived.Next (V : Memory) (R : Set) (o : PureObs [] R) where
 
-open import Data.Bool using (Bool; true; false; if_then_else_)
+open import Data.Bool using (true; if_then_else_)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Properties using (length-++)
 open import Data.List.Relation.Unary.All using (All; []; _∷_; tabulate; zipWith) renaming (map to all-map; lookup to all-look)
-open import Data.List.Relation.Unary.All.Properties using (++⁺; ++⁻ˡ; ++⁻ʳ)
-open import Data.List.Relation.Unary.AllPairs using (AllPairs)
-open import Data.List.Relation.Unary.Any using (here; there)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _<_; _≤_; s≤s; z≤n)
-open import Data.Nat.Properties using (≤-reflexive; ≤-trans; n≤1+n; m≤n+m; <-irrefl)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Maybe using (just; nothing)
+open import Data.Nat using (ℕ; s≤s; z≤n)
+open import Data.Product using (Σ; _×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
 open import Function using (id)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
-open import Tree using (cold)
 open import denotation.Events using (Timeline; fixed; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Time; Pos; Instant; instant; nested; ix; shutAt; _∙_)
+open import denotation.Position using (instant; _∙_)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (at to atᴷ)
-open import operation.Live using (Inbox; Leaf; made; told; opened; returned)
-open import operation.driver.Scripted using (Script; script; early)
+open import operation.Live using (Inbox; Leaf; made; told)
+open import operation.driver.Scripted using (Script)
 import operation.Places as Places
 import operation.Reread as Reread
 open import adequacy.KeyOrder using (module Driver)
-open import adequacy.Pushed.Nest using (Local)
 open import adequacy.Pushed.Search using (Sinceᵀ)
 open import adequacy.Pushed.Reach using (Reached; reached; same; onto; pop-by; open-by; step-by; hush-by; none-left) renaming (goes to onwards; last to finally)
-open import adequacy.Pushed.Tapes using (at-all; begun; burst-done; own-cold; must-open; ready-least; pushed-at)
+open import adequacy.Pushed.Tapes using (must-open; ready-least; pushed-at)
 import adequacy.Pushed.Tapes as Tapes
-open import adequacy.Pushed.Under using (Below; below-under; below-not; under-refl; shut-past)
-open import adequacy.Lived.Moves V R o
-open import adequacy.Lived.Reads V R using (see; unsee; tape-in; next-in; viewed-as; K-as; apart-out; ends-none; ends-as; Within)
-open import adequacy.Lived.Sane V R
-open import adequacy.Lived.Turn V R
+open import adequacy.Lived.Moves V R o using (module P; module L; Live; live; Goes; one; _then_; _⟫_; freely; quietly; frees-free; Halts; none; halt; halts-free; ends; first; Rel; settling; looping; ticking; done; Next; stops; falls; steps)
+open import adequacy.Lived.Reads V R using (see; tape-in; next-in; viewed-as; ends-none; ends-as; Within)
+open import adequacy.Lived.Sane V R using (everyK; within; between; first; later; alone; fits; Each; Sane; Wrote; rewrote; retold; Ended; calmed; woken; made; told)
+open import adequacy.Lived.Turn V R using (K; pure; Settled; stops; goes; starts; settled-as; Hushed; Says; hush; drop; says; a-turn; tells; tells-turn)
 open import adequacy.Lived.Settles V R o using (rested; quelled; apart-at; none-waits; settle-next)
 open import adequacy.Lived.Bursts V R o using (burst-at)
 import adequacy.Lived.Word as Word
-open import adequacy.Lived.Word using (Near; Ahead; Stray; Told; ahead-past; local-near; near-back; near-opening; open-far; played-on; stray-on; told-new; told-due; told-on)
+open import adequacy.Lived.Word using (Ahead; Stray; ahead-past; near-back; stray-on; told-due; told-on)
 
 open Memory V using (Mem; at; size; read; new; new-at; new-size; new-read; new-else)
 open Scripted V R using (Made; view; Sim; sim; viewed; module Liveᴹ)
@@ -89,6 +81,7 @@ private
               Sane (within I) [] m (everyK k) → Reached o I rs (P.burst nothing ∷ []) k₀ (K m k) → Next (live (L.drains ∷ L.frees ∷ L.ticks ∷ []) k m) rs k₀
   drains-at {I} {c = c} {s} {q} {m} {rs} {k₀} S R₀ = by (Machine.ready (K m k)) refl
     where
+      k : Conf R
       k = ⟨ c , s , absorbed , q ⟩
       Goal = Next (live (L.drains ∷ L.frees ∷ L.ticks ∷ []) k m) rs k₀
       over-by : (∀ {π A} {t : Tape A} {y} → (π , A , told t) ∈ everyK k → due t ≡ just (atᴷ y) → instant y ≡ I → ⊥) → Goal
@@ -122,6 +115,7 @@ private
              Sane between [] m (everyK k) → Reached o I rs (P.burst nothing ∷ []) k₀ (K m k) → Next (live (L.ticks ∷ []) k m) rs k₀
   ticks-at {I} {c = c} {s} {q} {m} {rs} {k₀} S R₀ = by (Machine.ready (K m k)) refl
     where
+      k : Conf R
       k = ⟨ c , s , absorbed , q ⟩
       Goal = Next (live (L.ticks ∷ []) k m) rs k₀
       to-end : ∀ {m x} → Each between [] m x → Ended x

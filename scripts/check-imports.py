@@ -140,6 +140,10 @@ def wiring_module_roots() -> set:
 DECL = re.compile(r"^([ \t]*)(open[ \t]+import|import)[ \t]+([^\s;(){}]+)", re.M)
 CLAUSE = re.compile(r"\A[ \t\n]*(using|hiding|renaming)[ \t\n]*\(")
 PUBLIC = re.compile(r"\A[ \t\n]*public\b")
+# A parameterised module's ARGUMENTS stand between its name and its clauses, on
+# the same line: `open import M V R using (x)`.  Unread, such an import looks
+# blanket however precisely it names what it takes.
+ARGS = re.compile(r"\A[ \t]+(?!using\b|hiding\b|renaming\b|public\b)[^\n;]*?(?=[ \t](?:using|hiding|renaming)[ \t]*\()")
 
 
 def strip_comments(text: str) -> str:
@@ -187,14 +191,16 @@ def balanced_end(text: str, i: int) -> int:
 
 class Decl:
     __slots__ = ("mod", "line", "start", "end", "public", "clauses", "names",
-                 "src", "opened")
+                 "src", "opened", "args")
 
-    def __init__(self, mod, line, start, end, public, clauses, names, src, opened):
+    def __init__(self, mod, line, start, end, public, clauses, names, src, opened, args=""):
         self.mod, self.line, self.start, self.end = mod, line, start, end
         self.public, self.clauses, self.names, self.src = public, clauses, names, src
         # `open import M` brings names into scope unqualified; plain `import M`
         # does not, so only the former can blanket a file.
         self.opened = opened
+        # What a parameterised module is applied to: a USE of each name in it.
+        self.args = args
 
 
 def split_list(inner: str) -> list[str]:
@@ -225,6 +231,9 @@ def parse(stripped: str) -> list[Decl]:
     for m in DECL.finditer(stripped):
         mod = m.group(3)
         pos = m.end()
+        args, args_at = ARGS.match(stripped[pos:]), pos
+        if args:
+            pos += args.end()
         clauses: dict[str, tuple[int, int]] = {}
         public = False
         while True:
@@ -247,7 +256,8 @@ def parse(stripped: str) -> list[Decl]:
         decls.append(Decl(mod, stripped.count("\n", 0, m.start()) + 1,
                           m.start(), pos, public, clauses, names,
                           stripped[m.start():pos],
-                          " ".join(m.group(2).split()).startswith("open")))
+                          " ".join(m.group(2).split()).startswith("open"),
+                          stripped[args_at: args_at + args.end()] if args else ""))
     return decls
 
 
@@ -267,7 +277,7 @@ def body_tokens(stripped: str, decls) -> set:
     """
     body = stripped
     for d in sorted(decls, key=lambda d: -d.start):
-        body = body[: d.start] + body[d.end:]
+        body = body[: d.start] + d.args + body[d.end:]
     tokens = set(SEP.split(body))
     tokens.discard("")
     # AND EVERY TOKEN'S OWN NAME-PARTS, because `_` does not separate tokens.

@@ -8,16 +8,17 @@
 -- the other.
 module operation.Leaves where
 
-open import Data.Bool using (Bool; true; false; not; _∨_; _∧_)
+open import Data.Bool using (true; false; not; _∨_; _∧_)
 open import Data.List using (List; []; _∷_; _ʳ++_; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
-open import Data.Nat using (ℕ; zero; suc; pred; _<ᵇ_; _≡ᵇ_)
-open import Data.Product using (_×_; _,_; proj₁; proj₂)
+open import Data.Nat using (zero; suc; pred; _<ᵇ_; _≡ᵇ_)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂)
 
-open import Tree using (Obs; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import Tree using (Obs; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
+  connected; defer)
 open import denotation.Position using (Pos; _<ᵖ_)
 import operation.Observable as O
 

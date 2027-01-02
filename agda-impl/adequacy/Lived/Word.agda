@@ -8,20 +8,21 @@
 -- `told-on`).
 module adequacy.Lived.Word where
 
-open import Data.Bool using (Bool; true; false; _∨_)
+open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (List; []; _∷_; [_]; _++_)
 open import Data.List.Properties using (∷ʳ-injectiveˡ)
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; suc; _+_; _<_; s≤s; z≤n)
+open import Data.Maybe using (just)
+open import Data.Nat using (suc; _+_; _<_; s≤s; z≤n)
 open import Data.Nat.Properties using (m<m+n; <-≤-trans)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 
 open import denotation.Events using (Timeline; fixed; Frame; Frame∞; From; From∞; done; quiet; at; emit; stall; close; seat; tape) renaming (ending to endingᵀ)
-open import denotation.Position using (Pos; Label; Instant; frame; cascade; Root; nested; fired; ix; last; _∙_; _▸_; _⊕_; _<ⁱ_; cmpInstant; cmpPath; Cmp; lt; eq; gt; lexi; isLt; tick; instant; path; shutAt)
-open import denotation.Simultaneity using (frame-first; later-tick; eqⁱ; gtⁱ; reflⁱ)
+open import denotation.Position using (Pos; Label; Instant; frame; cascade; nested; fired; ix; last; _∙_; _▸_; _⊕_; _<ⁱ_;
+  cmpInstant; cmpPath; lt; eq; gt; lexi; isLt; tick; instant; path; shutAt)
+open import denotation.Simultaneity using (frame-first; later-tick; eqⁱ; gtⁱ)
 open import operation.Key using (Key; after; _<ᴷ_; clash; at-after; at-<ᴷ) renaming (at to atᴷ)
 open import operation.driver.Pure using (Tape; play; ending; over; due; rest; opening)
 open import adequacy.Pushed.Nest using (Local)

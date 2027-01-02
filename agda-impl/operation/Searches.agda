@@ -7,19 +7,17 @@
 module operation.Searches where
 
 open import Data.Bool using (Bool; true; false; not; if_then_else_; _∧_)
-open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_; length; null)
+open import Data.List using (List; []; _∷_; [_]; _++_; _ʳ++_)
 open import Data.List.Relation.Unary.All using (All) renaming ([] to []ᴬ; _∷_ to _∷ᴬ_)
 open import Data.List.Relation.Unary.All.Properties using () renaming (++⁻ˡ to all-++ˡ; ++⁻ʳ to all-++ʳ)
 open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
-open import Data.Nat using (ℕ; suc; pred; _≡ᵇ_)
-open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Product using (_×_; _,_; proj₁)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
+open import Data.Unit using (⊤)
 open import Level using (Lift; lift) renaming (suc to lsuc; zero to lzero)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; cong₂; subst)
 
-open import Tree using (Obs; FlatOp)
-open import denotation.Position using (Pos)
+open import Tree using (Obs)
 open import operation.Key using (Key; _<ᴷ_)
 import operation.Observable as O
 open import operation.Leaves using (module Steady)
