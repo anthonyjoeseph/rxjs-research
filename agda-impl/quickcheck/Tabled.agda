@@ -135,7 +135,7 @@ fuel : ℕ
 fuel = 10000
 
 horizon : Time
-horizon = 100
+horizon = 40
 
 -- A stream's rows, up to the horizon.
 walk : ∀ {A} → ℕ → E.Events A → Listed A

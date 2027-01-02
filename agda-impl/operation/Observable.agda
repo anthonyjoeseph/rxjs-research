@@ -27,7 +27,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; zero; suc; pred; _≡ᵇ_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
-open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
@@ -227,7 +227,8 @@ module Shape (C L : Set → Set₁) where
   -- Unsubscribing, node by node, as each operator's subscription reads.  A
   -- switch cut before its subscription is attached defers the unsubscribe
   -- to the attach, as `Kit.attach` does.  Every started cold it reaches is
-  -- handed back, to be stopped.
+  -- handed back, to be stopped in that order: a connect's body before its
+  -- source, as rxjs's `connect` subscribes the body first.
 
   Torn : Set₁
   Torn = List (Σ Set L)
@@ -246,7 +247,7 @@ module Shape (C L : Set → Set₁) where
     unsub (scanS f z s)           = wrap (scanS f z) (unsub s)
     unsub (takeS i p w s)         = wrap (takeS i p w) (cut s)
     unsub (flatS op f ω d n q o ls) = both (flatS op f ω d 0 q) (cut o) (killAll ls)
-    unsub (connS k o b)           = both (connS k) (unsubIf (CS.srcAtt k) o) (unsub b)
+    unsub (connS k o b)           = both (λ b′ o′ → connS k o′ b′) (unsub b) (unsubIf (CS.srcAtt k) o)
     unsub (joinS j g x ib)        = joinS j false x [] , []
     unsub s                       = s , []
 
@@ -518,8 +519,10 @@ module Shape (C L : Set → Set₁) where
   run c (connS k o b) srcAttM r with CS.attSrc k | unsubIf (not (CS.srcLive k) ∨ closed c) o
   ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcAtt = true ; attSrc = nothing }) o′ b , absorbed , p ⟩ [] t
   ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
+  -- its body completed: what is left of that is stopped before the source,
+  -- though its own nodes will drop it only as they return
   run c (connS k o b) owedM r with CS.owedAt k | unsubIf (CS.srcAtt k) o
-  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcLive = false ; owedAt = nothing }) o′ b , absorbed , p ⟩ [] t
+  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcLive = false ; owedAt = nothing }) o′ b , absorbed , p ⟩ [] (proj₂ (unsub b) ++ t)
   ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
   -- a joiner's completion leaves it off, as an unsubscribe does
   run c (joinS j g x ((q , nx a) ∷ ib)) joinM _ = ok ⟨ c , joinS j g x ib , (if g ∧ not (closed c) then rising (nx a) else absorbed) , q ⟩
