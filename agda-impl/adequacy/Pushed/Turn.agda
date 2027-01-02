@@ -1,0 +1,432 @@
+{-# OPTIONS --safe --guardedness #-}
+
+-- ONE TURN OF THE PUSHED LOOP IS ONE STEP IN KEY ORDER, or a call
+-- returned.  Between turns the machine's marks and tapes keep the word of
+-- every push not yet settled (`adequacy.Pushed.Nest`), and that is what
+-- makes the two orders one: under a delivery, each mark the loop runs is
+-- fresh there, so it is before every tape's next step.
+module adequacy.Pushed.Turn where
+
+open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; not)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List using (List; []; _∷_; [_]; _++_)
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Properties using (++-identityʳ)
+open import Data.List.Relation.Unary.All using (All; []; _∷_) renaming (map to all-map)
+open import Data.List.Relation.Unary.AllPairs using ([]; _∷_)
+open import Data.List.Relation.Unary.Any using (here)
+open import Data.Maybe using (Maybe; just; nothing) renaming (map to mapᴹ)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
+open import Data.Sum using (_⊎_; inj₁; inj₂)
+open import Data.Unit using (⊤; tt)
+open import Level using (lift)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; cong₂; subst)
+
+open import Tree using (cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
+open import denotation.Position using (Time; Pos; root; tick)
+open import denotation.Events using (Timeline; seat; tape; emit; stall; close; From∞)
+open import operation.Key using (Key; after; _<ᴷ_; clash; ≮ᴷ-trans; <ᴷ-irrefl) renaming (at to atᴷ)
+open import operation.driver.Pure using (PureObs; Tape; play; ending; over; due; opening; module Machine; module World)
+open Machine using (Ctx; top; St; coldS; pend; Conf; ⟨_,_,_,_⟩; Mode; subscribing; absorbed; rising; Ev; nx; cp; plug; dirs; downs; load; closed; calm; poke;
+                    Poke; leaf; Found; found; Mark; leafM; ofM; attM; bodyM; srcAttM; owedM; cpM; cutM; joinM; Shown; Stepped; moved; turn; run; begin; rise)
+open import adequacy.KeyOrder using (module Driver)
+open import adequacy.Apart.Floor using (floor; apart-path)
+open import adequacy.Apart.Items using (items)
+open import adequacy.Apart.Region using (Sep; cl; bk; cn; tl; pt)
+open import adequacy.Found using (Marked; leafK; conK; found-mark; found-least; found-plug)
+open import adequacy.Least using (Lo; seek-none; seek-lo)
+open import adequacy.Path using (Path; []; tau; _▸_)
+open import adequacy.Stamped using (StOK; stamped; plug-ok; pend-focus)
+open import adequacy.Pushed.Keeps using (At; One; Kept; Warm; begin-keeps; rise-keeps; run-keeps)
+open import adequacy.Pushed.Nest using (Local; unlocal; bnd; Beneath; Held; held; Nest; clock; inside; MN; MR; TN; TR; mn-fresh; tn-over; tn-new; play-on; ending-on)
+open import adequacy.Pushed.Owed using (Owed; OwedC; owed-plug; owed-plug⁻; both; anything; Early)
+open import adequacy.Pushed.Search using (module P; Past; Since; Sinceᵀ; below-up; next-owed; found-in; agree; lo-owed; own-owed; downs-dirs)
+open import adequacy.Pushed.Stack using (module Stack)
+open import adequacy.Pushed.Under using (Under; Fresh; under-refl; fresh-<)
+
+private
+  -- A leaf's one mark is its tape's.
+  own-leaf : ∀ {Γ A} b (l : Tape A) {m κ} → (m , κ) ∈ Machine.own (coldS {Γ = Γ} b l) → due l ≡ just κ
+  own-leaf b l mi with due l
+  own-leaf b l (here refl) | just _ = refl
+
+  -- … and no other node has it.
+  data Started {Γ A} : St Γ A → Set₁ where
+    tape-of : ∀ b l → Started (coldS b l)
+
+  started : ∀ {Γ A} {s : St Γ A} → Marked s leafM → Started s
+  started (leafK b l)                     = tape-of b l
+  started (conK _ _ _ _ (inj₁ ()))
+  started (conK _ _ _ _ (inj₂ (inj₁ ())))
+  started (conK _ _ _ _ (inj₂ (inj₂ ())))
+
+  -- A tape's key is a step's.
+  due-at : ∀ {A} (l : Tape A) {κ} → due l ≡ just κ → Σ Pos λ y → κ ≡ atᴷ y
+  due-at (play τ u i t fr) refl = _ , refl
+  due-at (ending y)        refl = _ , refl
+
+  leaf? : ∀ m → m ≡ leafM ⊎ (m ≡ leafM → ⊥)
+  leaf? leafM   = inj₁ refl
+  leaf? ofM     = inj₂ λ ()
+  leaf? attM    = inj₂ λ ()
+  leaf? bodyM   = inj₂ λ ()
+  leaf? srcAttM = inj₂ λ ()
+  leaf? owedM   = inj₂ λ ()
+  leaf? cpM     = inj₂ λ ()
+  leaf? cutM    = inj₂ λ ()
+  leaf? joinM   = inj₂ λ ()
+
+  warm? : ∀ {Γ A} (o : PureObs Γ A) → Warm o ⊎ Σ (Timeline A) λ x → o ≡ cold x
+  warm? (cold x)          = inj₂ (x , refl)
+  warm? empty             = inj₁ tt
+  warm? (of xs)           = inj₁ tt
+  warm? (map f s)         = inj₁ tt
+  warm? (scan f z s)      = inj₁ tt
+  warm? (takeWhile i q s) = inj₁ tt
+  warm? (flatMap op f s)  = inj₁ tt
+  warm? (connect s b)     = inj₁ tt
+  warm? (connected x)     = inj₁ tt
+  warm? (defer l)         = inj₁ tt
+
+module _ {R : Set} (o : PureObs [] R) where
+  open World R using (Sim; sim; deliver; queue; module Loop)
+  open Loop using (below; next)
+  open Stack R
+  open Driver R using (outcome; took)
+
+  ----------------------------------------------------------------------
+  -- The invariant
+
+  -- Every mark past `b`, each keeping every level's word; and with a
+  -- delivery at `e` settling, each past `b` or fresh there.
+  Quiet : ∀ {q fs} → Nest {R} q fs → Maybe Key → St [] R → Set
+  Quiet N b = Owed (λ κ → Past b κ × MN N κ) (TN N)
+
+  Settling : ∀ {q fs} → Nest {R} q fs → Pos → Maybe Key → St [] R → Set
+  Settling N e b = Owed (MR N e b) (TR N e)
+
+  data Inv : List Frame → Conf R → Set₁ where
+    busy : ∀ {q fs e b Γ A} {c : Ctx R Γ A} {s m p} (N : Nest q fs) → Held q e b → At e m p → Settling N e b (plug c s)
+         → Inv (settle b ∷ burst q ∷ fs) ⟨ c , s , m , p ⟩
+    idle : ∀ {q fs b Γ A} {c : Ctx R Γ A} {s p} (N : Nest q fs) → (∀ {κ} → Past b κ → Past (bnd q) κ) → Quiet N b (plug c s)
+         → Inv (settle b ∷ burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    loop : ∀ {q fs Γ A} {c : Ctx R Γ A} {s p} (N : Nest q fs) → Quiet N (bnd q) (plug c s) → Inv (burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    hit  : ∀ {q fs Γ A} {c : Ctx R Γ A} {s p Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ κ} (N : Nest q fs) → Quiet N (bnd q) (plug c s)
+         → Machine.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) leafM κ) → takes? q κ ≡ true
+         → Inv (push (dirs c′) ∷ burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    stop : ∀ {Γ A} {c : Ctx R Γ A} {s p} → Machine.search top (plug c s) ≡ nothing → Inv [] ⟨ c , s , absorbed , p ⟩
+
+  -- The root pending, settled under none.
+  starts : Inv (settle nothing ∷ burst nothing ∷ []) (load o)
+  starts = busy {e = root} clock (held tt λ ()) (under-refl root) tt
+
+  -- A turn that is a step in key order, whatever the clock and the fuel.
+  record Stepping (f : Frame) (fs : List Frame) (k : Conf R) : Set₁ where
+    field
+      {gs}  : List Frame
+      {k′}  : Conf R
+      {rs}  : Shown R
+      {t}   : Time
+      turns : ∀ c r n → Σ Time λ c′ → turned f (sim k c r n) ≡ (gs , sim k′ c′ (r ++ rs) n)
+      key   : Driver.step R k ≡ outcome rs t k′
+      one   : One rs
+      inv   : Inv (gs ++ fs) k′
+
+  -- A turn: a call returned, a push made, a step in key order, or none
+  -- left to take.
+  data Turn : List Frame → Conf R → Set₁ where
+    pops  : ∀ {f fs k} → (∀ c r n → turned f (sim k c r n) ≡ ([] , sim k c r n)) → Inv fs k → Turn (f ∷ fs) k
+    opens : ∀ {f fs k π} → (∀ c r n → turned f (sim k c r n) ≡ (push π ∷ f ∷ [] , sim k c r n)) → Inv (push π ∷ f ∷ fs) k → Turn (f ∷ fs) k
+    steps : ∀ {f fs k} → Stepping f fs k → Turn (f ∷ fs) k
+    ends  : ∀ {k} → Driver.step R k ≡ Driver.drained → Turn [] k
+
+  private
+    ----------------------------------------------------------------------
+    -- The loop's step, read off what it searched
+
+    next-is : ∀ {Γ A} (c : Ctx R Γ A) s {m p} → next ⟨ c , s , m , p ⟩ ≡ mapᴹ Found.key (P.search top (plug c s))
+    next-is c s with P.search top (plug c s)
+    ... | just _  = refl
+    ... | nothing = refl
+
+    loop-runs : ∀ {Γ A} (c : Ctx R Γ A) s {p Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ m κ}
+              → P.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) m κ) → Loop.step ⟨ c , s , absorbed , p ⟩ ≡ run c′ s′ m p
+    loop-runs c s fd rewrite fd = refl
+
+    key-runs : ∀ {Γ A} (c : Ctx R Γ A) s {p Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ m κ}
+             → Machine.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) m κ) → Machine.step ⟨ c , s , absorbed , p ⟩ ≡ run c′ s′ m p
+    key-runs c s fd rewrite fd = refl
+
+    drains : ∀ {Γ A} (c : Ctx R Γ A) s {p} → Machine.search top (plug c s) ≡ nothing → Driver.step R ⟨ c , s , absorbed , p ⟩ ≡ Driver.drained
+    drains c s fd rewrite fd = refl
+
+    queue-none : ∀ {Γ A} (c : Ctx R Γ A) s {m p} → Machine.search top (plug c s) ≡ nothing → queue ⟨ c , s , m , p ⟩ ≡ nothing
+    queue-none c s fd rewrite fd = refl
+
+    queue-hit : ∀ {Γ A} (c : Ctx R Γ A) s {m p Γ′ A′} {c′ : Ctx R Γ′ A′} {s′ κ}
+              → Machine.search top (plug c s) ≡ just (found (_ , _ , c′ , s′) leafM κ) → queue ⟨ c , s , m , p ⟩ ≡ just (dirs c′ , κ)
+    queue-hit c s fd rewrite fd = refl
+
+    queue-miss : ∀ {Γ A} (c : Ctx R Γ A) s {n p f κ} m → (m ≡ leafM → ⊥)
+               → Machine.search top (plug c s) ≡ just (found f m κ) → queue ⟨ c , s , n , p ⟩ ≡ nothing
+    queue-miss c s leafM   nl fd = ⊥-elim (nl refl)
+    queue-miss c s ofM     nl fd rewrite fd = refl
+    queue-miss c s attM    nl fd rewrite fd = refl
+    queue-miss c s bodyM   nl fd rewrite fd = refl
+    queue-miss c s srcAttM nl fd rewrite fd = refl
+    queue-miss c s owedM   nl fd rewrite fd = refl
+    queue-miss c s cpM     nl fd rewrite fd = refl
+    queue-miss c s cutM    nl fd rewrite fd = refl
+    queue-miss c s joinM   nl fd rewrite fd = refl
+
+    ----------------------------------------------------------------------
+    -- Bounds
+
+    -- Past the least mark, where that is past `β`.
+    lower : ∀ x {β κ} → (∀ {fo} → x ≡ just fo → Past β (Found.key {R} fo)) → Past (mapᴹ Found.key x) κ → Past β κ
+    lower (just fo) {β} h b = below-up β (h refl) b
+
+    settled-by : ∀ b x → (∀ {fo} → x ≡ just fo → Past b (Found.key {R} fo)) → below b (mapᴹ Found.key x) ≡ false
+    settled-by b        nothing   h = refl
+    settled-by nothing  (just fo) h = ⊥-elim (h refl)
+    settled-by (just b) (just fo) h = h refl
+
+    unsettled : ∀ b κ → below b (just κ) ≡ true → Past b κ → ⊥
+    unsettled nothing  κ lt ()
+    unsettled (just b) κ lt h = clash lt h
+
+    past-of : ∀ b κ → below b (just κ) ≡ false → Past b κ
+    past-of (just b) κ h = h
+
+    -- What is stamped, along a run.
+    ok-at : ∀ {rs Γ A} {c : Ctx R Γ A} {s m p} → Path (load o) rs ⟨ c , s , m , p ⟩ → StOK (plug c s)
+    ok-at {c = c} pth with stamped o pth
+    ... | hc , hs , _ = plug-ok c hc hs
+
+    ----------------------------------------------------------------------
+    -- A settling's turn
+
+    -- It returns where no mark is earlier than its bound.
+    returns : ∀ {q fs b Γ A} {c : Ctx R Γ A} {s p} (N : Nest q fs) → (∀ {κ} → Past b κ → Past (bnd q) κ) → Quiet N b (plug c s)
+            → below b (mapᴹ Found.key (P.search top (plug c s))) ≡ false → Turn (settle b ∷ burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    returns {b = b} {c = c} {s} {p} N lw h e =
+      pops (λ ck r n → cong (λ x → settled b x (Loop.step k) (sim k ck r n)) fin)
+           (loop N (both (λ (x , y) _ → lw x , y) (λ x _ → x) (plug c s) h h))
+      where
+        k = ⟨ c , s , absorbed , p ⟩
+        fin : not (below b (next k)) ≡ true
+        fin = cong not (trans (cong (below b) (next-is c s {absorbed} {p})) e)
+
+    -- What is fresh under a delivery keeps every level's word.
+    new : ∀ {q fs e b} (N : Nest {R} q fs) → Held q e b → ∀ κ → Fresh e κ → MR N e b κ
+    new N (held bn _) κ f = inj₁ f , mn-fresh N κ bn f
+
+    -- It steps, the runtime no part of it.
+    moves : ∀ {q fs e b k} (N : Nest q fs) (hd : Held q e b) → calm k ∧ not (below b (next k)) ≡ false → ∀ st → Loop.step k ≡ st → Machine.step k ≡ st
+          → Kept (MR N e b) (TR N e) e (new N hd) st → Stepping (settle b) (burst q ∷ fs) k
+    moves {b = b} {k} N hd fin (moved ⟨ c , s , m , p ⟩ rs t) lp ky (lift ((hc , hs) , at′ , one)) = record
+      { turns = λ ck r n → _ , cong₂ (λ x y → settled b x y (sim k ck r n)) fin lp
+      ; key   = cong took ky
+      ; one   = one
+      ; inv   = busy N hd at′ (owed-plug _ _ c hc hs)
+      }
+
+    -- Settling, at rest: the mark the loop finds is fresh under the
+    -- delivery, so no tape is due before it.
+    rests : ∀ {rs q fs e b Γ A} {c : Ctx R Γ A} {s p} → Path (load o) rs ⟨ c , s , absorbed , p ⟩ → (N : Nest q fs) → Held q e b → Settling N e b (plug c s)
+          → Turn (settle b ∷ burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    rests {e = e} {b} {c = c} {s} {p} pth N hd h with P.search top (plug c s) in fd
+    ... | nothing = returns N (Held.lower hd) (both (λ _ pa → ⊥-elim (subst (λ x → Past (mapᴹ Found.key x) _) fd pa)) (λ (_ , x) _ → x) (plug c s)
+                      h (next-owed (plug c s) (ok-at pth))) (cong (λ x → below b (mapᴹ Found.key x)) fd)
+    ... | just (found (_ , _ , c′ , s′) m κ) with below b (just κ) in lt
+    ...   | false = returns N (Held.lower hd)
+              (both (λ { (_ , mn) pa → below-up b (past-of b κ lt) (subst (λ x → Past (mapᴹ Found.key x) _) fd pa) , mn }) (λ (_ , x) _ → x) (plug c s)
+                h (next-owed (plug c s) (ok-at pth)))
+              (trans (cong (λ x → below b (mapᴹ Found.key x)) fd) lt)
+    ...   | true  = steps (moves N hd (cong not (trans (cong (below b) (trans (next-is c s {absorbed} {p}) (cong (mapᴹ Found.key) fd))) lt)) _ (loop-runs c s fd) (key-runs c s fd′)
+              (run-keeps (MR N e b) (TR N e) e (new N hd) c′ (found-mark c s fd′) (proj₁ (found-least {t = plug c s} fd′)) live fr p (proj₁ at-c) (proj₂ at-c)))
+      where
+        t = plug c s
+        fr : Fresh e κ
+        fr with found-in t {M = MR N e b} (both (λ x _ → x) (λ _ _ → tt) t h h) fd
+        ... | inj₁ f , _ = f
+        ... | inj₂ x , _ = ⊥-elim (unsettled b κ lt x)
+        -- a tape's key past the delivery is past a mark fresh under it
+        late : ∀ {A} (l : Tape A) {κ′} → TR N e l → due l ≡ just κ′ → κ <ᴷ κ′ ≡ true
+        late l (x , _) d with due-at l d
+        ... | y , refl = fresh-< κ y fr (x d)
+        fd′ : Machine.search top t ≡ just (found (_ , _ , c′ , s′) m κ)
+        fd′ = agree t (both (λ _ _ → tt) (λ {A} {l} x _ {κ′} d → late l x d) t h h) fd
+        at-c : OwedC (MR N e b) (TR N e) c′ × Owed (MR N e b) (TR N e) s′
+        at-c = owed-plug⁻ _ _ c′ (subst (Settling N e b) (sym (found-plug c s fd′)) h)
+        dead : ∀ {Γ A} {s : St Γ A} → Started s → (leafM , κ) ∈ Machine.own s → Owed (MR N e b) (TR N e) s → ⊥
+        dead {Γ} (tape-of b₀ l) mi x = clash (late l x (own-leaf {Γ} b₀ l mi)) (<ᴷ-irrefl κ)
+        live : m ≡ leafM → ⊥
+        live refl = dead (started (found-mark c s fd′)) (proj₁ (found-least {t = t} fd′)) (proj₂ at-c)
+
+    -- Every live joiner joined before the rising run.
+    early : ∀ {M : Key → Set} {T : ∀ {A} → Tape A → Set} {rs Γ A} {c : Ctx R Γ A} {s ev p} → Path (load o) rs ⟨ c , s , rising ev , p ⟩ → All (Early M T p) (items (plug c s))
+    early {M} {T} {p = p} pth with apart-path o [] ([] ∷ []) pth
+    ... | hd ∷ _ = all-map (λ {r} → one r) hd
+      where
+        one : ∀ r → Sep (cl p) r → Early M T p r
+        one (bk j) x = proj₁ x
+        one (cn _) _ = tt
+        one (tl _ _) _ = tt
+        one (pt _) _ = tt
+        one (cl _) _ = tt
+
+    -- A cold begun, its first frame to push.
+    colds : ∀ {rs q fs e b Γ A} {c : Ctx R Γ A} {x p} → Path (load o) rs ⟨ c , pend (cold x) p , subscribing , p ⟩ → (N : Nest q fs) → Held q e b → Under e p
+          → Settling N e b (plug c (pend (cold x) p)) → Stepping (settle b) (burst q ∷ fs) ⟨ c , pend (cold x) p , subscribing , p ⟩
+    colds {c = c} {x} {p} pth N hd u h = record
+      { turns = λ ck r n → _ , cong (λ z → _ , sim _ _ z n) (sym (++-identityʳ r))
+      ; key   = refl
+      ; one   = tt
+      ; inv   = loop (inside N hd u) (owed-plug _ _ c (proj₁ (owed-plug⁻ _ _ c q)) (tn-new N hd u x))
+      }
+      where
+        t = plug c (pend (cold x) p)
+        q : Quiet (inside N hd u) (just (after p)) t
+        q = both (λ x y → y , x) (λ x _ → inj₂ x) t h (lo-owed t (ok-at pth) (floor o pth tt))
+
+    settle-turn : ∀ {rs b fs k} → Path (load o) rs k → Inv (settle b ∷ fs) k → Turn (settle b ∷ fs) k
+    settle-turn {b = b} pth (idle {c = c} {s} N lw h) =
+      returns N lw h (settled-by b (P.search top (plug c s)) (λ fd → proj₁ (found-in (plug c s) (both (λ x _ → x) (λ _ _ → tt) (plug c s) h h) fd)))
+    settle-turn pth (busy {m = absorbed} N hd _ h) = rests pth N hd h
+    settle-turn pth (busy {e = e} {b} {c = c} {s} {rising ev} {p} N hd u h) =
+      steps (moves N hd refl _ refl refl (rise-keeps (MR N e b) (TR N e) e (new N hd) c s ev p u (early {MR N e b} {TR N e} pth) (proj₁ hs) (proj₂ hs)))
+      where hs = owed-plug⁻ _ _ c h
+    settle-turn pth (busy {m = subscribing} N hd u h) with pend-focus o pth
+    ... | o′ , refl with warm? o′
+    settle-turn pth (busy {m = subscribing} N hd u h) | _ , refl | inj₂ (x , refl) = steps (colds pth N hd u h)
+    settle-turn pth (busy {e = e} {b} {c = c} {p = p} N hd u h) | o′ , refl | inj₁ w =
+      steps (moves N hd refl _ refl refl (begin-keeps (MR N e b) (TR N e) e (new N hd) c o′ p w u (proj₁ (owed-plug⁻ _ _ c h))))
+
+    ----------------------------------------------------------------------
+    -- A loop's turn
+
+    -- Nothing keyed earlier than `h`, where nothing is keyed or the least
+    -- is no earlier.
+    empty-lo : ∀ (t : St [] R) {h} → Machine.search top t ≡ nothing → Lo t h
+    empty-lo t fd ki with Machine.seek top t in sk
+    empty-lo t fd ki | nothing = ⊥-elim (seek-none top t sk ki)
+
+    least-lo : ∀ {t : St [] R} {f m κ h} → Machine.search top t ≡ just (found f m κ) → κ <ᴷ h ≡ false → Lo t h
+    least-lo {t} {κ = κ} {h} fd ge {κ′} ki = ≮ᴷ-trans κ′ κ h (proj₂ (found-least {t = t} fd) ki) ge
+
+    -- The first frame done, every tape is past it.
+    leaves : ∀ {q fs e b p₀ Γ A} {c : Ctx R Γ A} {s p} (N : Nest q fs) (hd : Held q e b) (u : Under e p₀) → Quiet (inside N hd u) (just (after p₀)) (plug c s)
+           → StOK (plug c s) → Lo (plug c s) (after p₀) → Inv (settle b ∷ burst q ∷ fs) ⟨ c , s , absorbed , p ⟩
+    leaves {p₀ = p₀} {c = c} {s} N hd u h ok lo =
+      busy N hd tt (both (λ (_ , x) _ → x) (λ {A} {l} → back {A} l) (plug c s) h (lo-owed (plug c s) ok lo))
+      where
+        back : ∀ {A} (l : Tape A) → TN (inside N hd u) l → Sinceᵀ (after p₀) l → TR N _ l
+        back l (inj₁ lc) y = ⊥-elim (unlocal p₀ l lc y)
+        back l (inj₂ x)  _ = x
+
+    -- A loop takes what is queued as its bound allows.
+    pushed-by : ∀ {p₀ π κ x k v} → κ <ᴷ after p₀ ≡ v → x ≡ just (π , κ) → ∀ ck r n
+              → looped (just p₀) x (sim k ck r n) ≡ ((if v then push π ∷ burst (just p₀) ∷ [] else []) , sim k ck r n)
+    pushed-by refl refl ck r n = refl
+
+    loop-turn : ∀ {rs q fs k} → Path (load o) rs k → Inv (burst q ∷ fs) k → Turn (burst q ∷ fs) k
+    loop-turn pth (loop {c = c} {s} {p} clock h) with Machine.search top (plug c s) in fd
+    ... | nothing = pops (λ ck r n → cong (λ x → looped nothing x (sim ⟨ c , s , absorbed , p ⟩ ck r n)) (queue-none c s {absorbed} {p} fd)) (stop fd)
+    ... | just (found (_ , _ , c′ , s′) m κ)
+          with own-owed (found-mark c s fd) (proj₁ (found-least {t = plug c s} fd)) (proj₂ (owed-plug⁻ _ _ c′ (subst (Quiet clock nothing) (sym (found-plug c s fd)) h)))
+    ...   | inj₁ (() , _)
+    ...   | inj₂ (refl , _) = opens (λ ck r n → cong (λ x → looped nothing x (sim ⟨ c , s , absorbed , p ⟩ ck r n)) (queue-hit c s {absorbed} {p} fd)) (hit clock h fd refl)
+    loop-turn pth (loop {c = c} {s} {p} N@(inside {p = p₀} N₀ hd u) h) with Machine.search top (plug c s) in fd
+    ... | nothing = pops (λ ck r n → cong (λ x → looped (just p₀) x (sim ⟨ c , s , absorbed , p ⟩ ck r n)) (queue-none c s {absorbed} {p} fd)) (leaves N₀ hd u h (ok-at pth) (empty-lo (plug c s) fd))
+    ... | just (found (_ , _ , c′ , s′) m κ) with leaf? m
+    ...   | inj₂ nl = pops (λ ck r n → cong (λ x → looped (just p₀) x (sim ⟨ c , s , absorbed , p ⟩ ck r n)) (queue-miss c s {absorbed} {p} m nl fd)) (leaves N₀ hd u h (ok-at pth) (least-lo fd due′))
+      where
+        due′ : κ <ᴷ after p₀ ≡ false
+        due′ with own-owed (found-mark c s fd) (proj₁ (found-least {t = plug c s} fd)) (proj₂ (owed-plug⁻ _ _ c′ (subst (Quiet N (just (after p₀))) (sym (found-plug c s fd)) h)))
+        ... | inj₁ (x , _)    = x
+        ... | inj₂ (e , _)    = ⊥-elim (nl e)
+    ...   | inj₁ refl with κ <ᴷ after p₀ in e
+    ...     | true  = opens (λ ck r n → pushed-by e (queue-hit c s {absorbed} {p} fd) ck r n) (hit N h fd e)
+    ...     | false = pops (λ ck r n → pushed-by e (queue-hit c s {absorbed} {p} fd) ck r n) (leaves N₀ hd u h (ok-at pth) (least-lo fd e))
+
+    ----------------------------------------------------------------------
+    -- A push's turn
+
+    -- A leaf taken from, as its run and its path both give it.
+    at-leaf : ∀ {Γ A} → Ctx R Γ A → Bool → Tape A → Bool → Pos → Poke R
+    at-leaf c b l x r = leaf b l x (λ e l′ b′ p′ → ⟨ c , coldS b′ l′ , (if not x then rising e else absorbed) , p′ ⟩) (λ l′ → ⟨ c , coldS b l′ , absorbed , r ⟩)
+
+    poke-leaf : ∀ {Γ A Γ′ A′} (c : Ctx R Γ A) s {m p} (c′ : Ctx R Γ′ A′) b l → plug c′ (coldS b l) ≡ plug c s
+              → poke (dirs c′) ⟨ c , s , m , p ⟩ ≡ at-leaf c′ b l (closed c′) p
+    poke-leaf c s c′ b l e rewrite sym e | downs-dirs c′ (coldS b l) = refl
+
+    -- Taken from, it stands by or tells its next, its tape keeping every
+    -- level's word.
+    data Landed {q fs Γ A} (N : Nest {R} q fs) (c : Ctx R Γ A) : Maybe (Time × Conf R) → Set₁ where
+      hush : ∀ {t b l p} → TN N l → Landed N c (just (t , ⟨ c , coldS b l , absorbed , p ⟩))
+      tell : ∀ {t b l ev y} → TN N l → Beneath q y → Landed N c (just (t , ⟨ c , coldS b l , rising ev , y ⟩))
+
+    lands : ∀ {q fs Γ A} (N : Nest q fs) (c : Ctx R Γ A) b l x r {κ} → TN N l → due l ≡ just κ → takes? q κ ≡ true → Landed N c (deliver (at-leaf c b l x r))
+    lands N c b     over                        x     r h ()   tk
+    lands N c true  (ending y)                  true  r h refl tk = hush (tn-over N)
+    lands N c true  (ending y)                  false r h refl tk = tell (tn-over N) (ending-on N y h tk)
+    lands N c false (ending y)                  x     r h refl tk = hush (tn-over N)
+    lands N c false (play τ u i t fr)           x     r h refl tk = hush (tn-over N)
+    lands N c true  (play τ u i t fr)           true  r h refl tk = hush (tn-over N)
+    lands N c true  (play τ u i t (emit a fr))  false r h refl tk with play-on N τ u i t (emit a fr) h tk
+    ... | bn , on , _ = tell (on _ _ _) bn
+    lands N c true  (play τ u i t (stall fr))   false r h refl tk with play-on N τ u i t (stall fr) h tk
+    ... | _ , on , _ = hush (on _ _ _)
+    lands N c true  (play τ u i t (close m))    false r h refl tk with play-on N τ u i t (close m) h tk
+    ... | _ , _ , on = hush (on (From∞.force m))
+
+  push-turn : ∀ {rs π fs k} → Path (load o) rs k → Inv (push π ∷ fs) k → Stepping (push π) fs k
+  push-turn pth (hit {q} {c = c} {s} {p} {Γ′ = Γ′} {c′ = c′} {κ = κ} N h fd tk)
+    with started (found-mark c s fd) | found-plug c s fd | proj₁ (found-least {t = plug c s} fd)
+  ... | tape-of b₀ l | pl | mi = after-push (deliver pk) refl (lands N c′ b₀ l (closed c′) p (proj₂ holed) (own-leaf {Γ′} b₀ l mi) tk)
+    where
+      k = ⟨ c , s , absorbed , p ⟩
+      t = plug c s
+      b = next k
+      pk = at-leaf c′ b₀ l (closed c′) p
+
+      past : Quiet N b t
+      past = both (λ (x , y) z → subst (λ v → Past v _) (sym (next-is c s {absorbed} {p})) z , y)
+                  (λ x _ → x) t h (next-owed t (ok-at pth))
+
+      holed : OwedC (λ κ → Past b κ × MN N κ) (TN N) c′ × TN N l
+      holed = owed-plug⁻ _ _ c′ (subst (Quiet N b) (sym pl) past)
+
+      low : ∀ {κ} → Past b κ → Past (bnd q) κ
+      low x = lower (P.search top t) (λ e → proj₁ (found-in t (both (λ m _ → m) (λ _ _ → tt) t h h) e)) (subst (λ v → Past v _) (next-is c s {absorbed} {p}) x)
+
+      turns′ : ∀ {τ k′} → deliver pk ≡ just (τ , k′) → ∀ ck r n → Σ Time λ c″ → turned (push (dirs c′)) (sim k ck r n) ≡ (settle b ∷ [] , sim k′ c″ (r ++ []) n)
+      turns′ e ck r n = _ , trans (cong (λ x → pushed b true x (sim k ck r n)) (trans (cong deliver (poke-leaf c s {absorbed} {p} c′ b₀ l pl)) e))
+                                  (cong (λ z → _ , sim _ _ z n) (sym (++-identityʳ r)))
+
+      key′ : ∀ {τ k′} → deliver pk ≡ just (τ , k′) → Driver.step R k ≡ outcome [] τ k′
+      key′ e = trans (cong took (key-runs c s fd)) (plays e)
+        where
+          plays : ∀ {τ k′} → deliver pk ≡ just (τ , k′) → Driver.played R pk ≡ Driver.silent τ k′
+          plays e rewrite e = refl
+
+      after-push : ∀ m → deliver pk ≡ m → Landed N c′ m → Stepping (push (dirs c′)) (burst q ∷ _) k
+      after-push _ e (hush tn) = record { turns = turns′ e ; key = key′ e ; one = tt ; inv = idle N low (owed-plug _ _ c′ (proj₁ holed) tn) }
+      after-push _ e (tell {l = l₁} {y = y} tn bn) = record
+        { turns = turns′ e
+        ; key   = key′ e
+        ; one   = tt
+        ; inv   = busy N (held bn low) (under-refl y) (both (λ (x , mn) _ → inj₂ x , mn) (λ {A} {l} → word {A} l) (plug c′ (coldS _ l₁)) (owed-plug _ _ c′ {coldS _ l₁} (proj₁ holed) tn)
+                    (lo-owed (plug c′ (coldS _ l₁)) (ok-at pth′) (floor o pth′ tt)))
+        }
+        where
+          pth′ = pth ▸ tau (key′ e) []
+          word : ∀ {A} (l : Tape A) → TN N l → Sinceᵀ (after y) l → TR N y l
+          word l x s = s , x
+
+  turn-of : ∀ {rs} fs {k} → Path (load o) rs k → Inv fs k → Turn fs k
+  turn-of []              pth (stop {c = c} {s} fd)   = ends (drains c s fd)
+  turn-of (settle b ∷ fs) pth i                       = settle-turn pth i
+  turn-of (push π ∷ fs)   pth i                       = steps (push-turn pth i)
+  turn-of (burst q ∷ fs)  pth i                       = loop-turn pth i
