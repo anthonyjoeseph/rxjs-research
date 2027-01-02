@@ -199,5 +199,5 @@ module _ {A : Set} {t : EmissionSet A} (few : ∀ {q e} → t q e → Visible e 
 ------------------------------------------------------------------------
 -- The three runs have their ranks
 
-ranks-e : ∀ {A} (o : Unbatched [] A) → Ranks (events o)
+ranks-e : ∀ {k A} (o : Unbatched k [] A) → Ranks (events o)
 ranks-e o = ranks (λ {q} {e} r v → enter-few (⟦ plain o ⟧ []) root {q} {e} r (visible-unpinned v)) (λ {q} → listed (plain o) root (tt , λ ()) {q})

@@ -12,6 +12,7 @@ open import Data.List using ([]; _∷_; _++_; length; drop)
 import Data.List as L
 open import Data.List.Membership.Propositional.Properties using (∈-map⁺)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.Unit using (tt)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.All using ([]; _∷_)
 open import Data.List.Relation.Binary.Pointwise using (≡⇒Pointwise-≡)
@@ -33,7 +34,7 @@ open import Tree using (Later; LaterOf; cold; empty; of; map; scan; takeWhile; f
 open import denotation.Events using (Timeline; From; fixed)
 open import denotation.EmissionSet using (enter; ⟦_⟧)
 open import denotation.Laws.Worlds using (Ok)
-open import library.Programs using (Unbatched; Fixed; fixedˢ; plain; timedˡ)
+open import library.Programs using (steady; Unbatched; Fixed; fixedˢ; plain; timedˡ)
 
 module _ (b b′ : Pos) where
 
@@ -272,7 +273,7 @@ at-start {b} {b′} = subst₂ (Moved b b′) (⊕-identityʳ b) (⊕-identityʳ
 
 -- One author's leaf at both.
 data Same : ∀ {A B} → Rel A B → Timeline A → Timeline B → Set₁ where
-  same-leaf : ∀ {A} (m : From A 0) → Same {A} {A} _≡_ (fixed m) (fixed m)
+  same-leaf : ∀ {A} (m : From A 0) → Same {A} {A} _≡_ (fixed λ _ → m) (fixed λ _ → m)
 
 handles : ∀ Γ → Handles Γ Γ
 handles []      = []
@@ -283,8 +284,8 @@ handle (here refl) = Handle.here
 handle (there i)   = Handle.there (handle i)
 
 mutual
-  itself-alike : ∀ {Γ A} (s : Unbatched Γ A) → Alike Same (handles Γ) _≡_ (plain s) (plain s)
-  itself-alike (cold (fixedˢ m))  = coldᵃ (same-leaf m)
+  itself-alike : ∀ {Γ A} (s : Unbatched steady Γ A) → Alike Same (handles Γ) _≡_ (plain s) (plain s)
+  itself-alike (cold (fixedˢ m))  = coldᵃ (same-leaf (m tt))
   itself-alike empty              = emptyᵃ
   itself-alike (of xs)            = ofᵃ (≡⇒Pointwise-≡ refl)
   itself-alike (map f s)          = mapᵃ (cong f) (itself-alike s)
@@ -295,10 +296,10 @@ mutual
   itself-alike (connected i)      = connectedᵃ (handle i)
   itself-alike (defer l)          = deferᵃ (itself-alikeˡ l)
 
-  itself-alikeˡ : ∀ {Γ A} (l : Later Fixed Γ A) → Alike∞ Same (handles Γ) _≡_ (timedˡ l) (timedˡ l)
+  itself-alikeˡ : ∀ {Γ A} (l : Later (Fixed steady) Γ A) → Alike∞ Same (handles Γ) _≡_ (timedˡ l) (timedˡ l)
   itself-alikeˡ l .Alike∞.force = itself-alike (LaterOf.force l)
 
 -- A CLOSED PROGRAM SHOWS THE SAME ROWS WHEREVER IT IS SUBSCRIBED.
-elsewhere : ∀ {A} (s : Unbatched [] A) {p p′} → Ok (λ _ → ⊥) p → Ok (λ _ → ⊥) p′
+elsewhere : ∀ {A} (s : Unbatched steady [] A) {p p′} → Ok (λ _ → ⊥) p → Ok (λ _ → ⊥) p′
           → Rows (under p p′) _≡_ (enter (⟦ plain s ⟧ []) p) (enter (⟦ plain s ⟧ []) p′)
 elsewhere s {p} {p′} o o′ = alikeᴿ (under p p′) (λ { (same-leaf m) → fixedᴿ (under p p′) (λ _ → refl) m }) (itself-alike s) o o′ at-start

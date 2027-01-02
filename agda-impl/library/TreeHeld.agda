@@ -231,13 +231,13 @@ cold-backed : ∀ {Γ A} n (c : Timeline A) (ρ : ℕ → All Tb.Listed Γ) p �
 cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led = led ; deep = record { spot = λ i → proj₁ (s i) ; holds = hol ; apart = ap } }
   where
     evs : Events A
-    evs = start (seat c p) (tape c)
+    evs = start (seat c p) (tape c p)
 
     s : ∀ (i : Fin (3 + N)) → Σ Pos λ y → Σ (Ev A) λ e → Σ (InE evs y e) λ x → depth x ≡ toℕ i
     s i = shallower xb (toℕ i) (subst (toℕ i ≤_) (sym db) (<⇒≤ (toℕ<n i)))
 
     before : ∀ {y y′ e e′} (x : InE evs y e) (x′ : InE evs y′ e′) → depth x < depth x′ → y ≺ y′
-    before = cold-asc (seat c p) (tape c) (real-seat c p rp)
+    before = cold-asc (seat c p) (tape c p) (real-seat c p rp)
 
     hol : ∀ i → Σ (Ev A) λ e → Cut n (cold c) ρ p N (proj₁ (s i)) e × proj₁ (s i) ≺ b × KeepR b (proj₁ (s i)) e
     hol i = let (y , e , x , d) = s i ; lt = toℕ<n i
@@ -255,7 +255,7 @@ cold-backed {A = A} n c ρ p rp {N} {b} (refl , e₀ , xb , db) = record { led =
     ... | tri> _ _ gt = ⊥-elim (lt-apart {j} {i} gt (sym eq))
 
     led : Led (Cut n (cold c) ρ p N) p b b
-    led with cold-begun (seat c p) (tape c) xb
+    led with cold-begun (seat c p) (tape c p) xb
     ... | inj₁ ip = inj₁ (trans ip (seat-inst c))
     ... | inj₂ rt = inj₂ (inj₁ rt)
 

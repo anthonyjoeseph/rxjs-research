@@ -1,15 +1,20 @@
 import { spawnSync } from "node:child_process";
 import {
+  BehaviorSubject,
   Observable,
+  ReplaySubject,
   VirtualTimeScheduler,
+  defer,
+  finalize,
   lastValueFrom,
-  map,
-  materialize,
+  queueScheduler,
+  subscribeOn,
   takeUntil,
+  tap,
   timer,
   toArray,
 } from "rxjs";
-import { Code, Value, compileProg, rxjs, srxjs } from "./obs.js";
+import { Code, Hear, Value, compileProg, queued, rxjs, srxjs } from "./obs.js";
 import {
   batchSimultaneous,
   toObservable,
@@ -24,13 +29,19 @@ import {
 // rxjs's times, and its batches the emission set's values cut by instant.
 //
 // A second program a seed holds batches inside batches, which only srxjs
-// and the engines run.
+// and the engines run.  A third holds inputs told as the instant they are
+// subscribed in ends, which rxjs hears on its `queueScheduler`; srxjs has
+// no such input for an author to write.
+//
+// The IO engine and rxjs are also compared on when each of the program's
+// inputs is torn down; the other semantics have no teardown to show.
 //
 //   oracle [COUNT] [FROM]
 
 const UNFOLD = 3;
 
-type Event = { tick: number } | { val: Value };
+// `off`: the n-th input subscribed is torn down.
+type Event = { tick: number } | { val: Value } | { off: number };
 
 // A natural past 2^53 is exact only as text: an Agda trace is read with
 // its integers quoted, and every event compared as that same text.
@@ -57,6 +68,8 @@ type Row = {
   batches: Trace | null;
   // the seed's program with batches inside, and its elaboration's trace
   nested: { prog: Code; trace: Trace };
+  // the seed's program with inputs told as an instant ends
+  ending: { prog: Code; denote: Trace; pure: Trace };
 };
 
 const bin = process.env.AGDA_CLI_BIN ?? "../agda-impl/_cli/Oracle-CLI";
@@ -74,74 +87,116 @@ const loops = (c: unknown): boolean =>
 const endOf = (prog: Code, completed: boolean): End =>
   completed ? "completed" : loops(prog) ? "cut" : "silent";
 
-// What one library shows of a program, each emit with the virtual
-// scheduler's frame.
+// What one library shows of a program, and when each of its inputs is torn
+// down, each with the virtual scheduler's frame.
+type Shown<A> = { t: number; e: { val: A } | { off: number } };
+
 const played = async <A>(
   prog: Code,
-  make: (sch: VirtualTimeScheduler) => Observable<A>,
-): Promise<{ shown: { t: number; v: A }[]; end: End }> => {
+  make: (sch: VirtualTimeScheduler, hear: Hear) => Observable<A>,
+): Promise<{ shown: Shown<A>[]; end: End }> => {
   const sch = new VirtualTimeScheduler();
+  const log = new ReplaySubject<Shown<A>>();
+  const subscribed = new BehaviorSubject(0);
+  const completed = new BehaviorSubject(false);
+  const until = loops(prog) ? HORIZON : Number.MAX_SAFE_INTEGER;
+  const hear: Hear = (source) =>
+    defer(() => {
+      const n = subscribed.value;
+      subscribed.next(n + 1);
+      return source.pipe(
+        finalize(() => log.next({ t: sch.now(), e: { off: n } })),
+      );
+    });
   const done = lastValueFrom(
-    make(sch).pipe(
-      materialize(),
-      map((n) => ({ t: sch.now(), n })),
-      takeUntil(timer(loops(prog) ? HORIZON : Number.MAX_SAFE_INTEGER, sch)),
+    make(sch, hear).pipe(
+      tap({
+        next: (val) => log.next({ t: sch.now(), e: { val } }),
+        complete: () => completed.next(true),
+      }),
+      takeUntil(timer(until, sch)),
       toArray(),
     ),
   );
   sch.flush();
-  const log = await done;
+  await done;
+  log.complete();
+  const shown = await lastValueFrom(log.pipe(toArray()));
   return {
-    shown: log.flatMap(({ t, n }) =>
-      n.kind === "N" ? [{ t, v: n.value }] : [],
-    ),
-    end: endOf(
-      prog,
-      log.some(({ n }) => n.kind === "C"),
-    ),
+    // what the harness itself stops is not the program's doing
+    shown: shown.filter(({ t }) => t < until),
+    end: endOf(prog, completed.value),
   };
 };
 
-// A tick opens each run of values at one time, as the Agda traces print it.
-const traceOf = (shown: { t: number; v: Value }[], end: End): Trace => ({
-  events: shown.flatMap(({ t, v }, i): Event[] =>
-    i === 0 || shown[i - 1].t !== t ? [{ tick: t }, { val: v }] : [{ val: v }],
+// A tick opens each run of events at one time, as the Agda traces print it.
+const traceOf = (shown: Shown<Value>[], end: End): Trace => ({
+  events: shown.flatMap(({ t, e }, i): Event[] =>
+    i === 0 || shown[i - 1].t !== t ? [{ tick: t }, e] : [e],
   ),
   end,
 });
 
-const rxjsTrace = async (prog: Code): Promise<Trace> => {
-  const { shown, end } = await played(prog, (sch) =>
-    compileProg(rxjs, sch, UNFOLD, prog),
-  );
-  return traceOf(shown, end);
-};
+// Its values alone.
+const values = <A>(shown: Shown<A>[]): { t: number; val: A }[] =>
+  shown.flatMap(({ t, e }) => ("val" in e ? [{ t, val: e.val }] : []));
 
-const srxjsTrace = async (prog: Code): Promise<Trace> => {
-  const { shown, end } = await played(prog, (sch) =>
-    toObservable(compileProg(srxjs, sch, UNFOLD, prog)),
+// A run as every semantics shows it, and as IO does: its teardowns too.
+type Run = { plain: Trace; live: Trace };
+
+const runOf = ({ shown, end }: { shown: Shown<Value>[]; end: End }): Run => ({
+  plain: traceOf(
+    values(shown).map(({ t, val }) => ({ t, e: { val } })),
+    end,
+  ),
+  live: traceOf(shown, end),
+});
+
+const rxjsRun = async (prog: Code): Promise<Run> =>
+  runOf(
+    await played(prog, (sch, hear) =>
+      compileProg(rxjs, sch, hear, UNFOLD, prog),
+    ),
   );
-  return traceOf(shown, end);
-};
+
+// The subscribe burst is an instant too, so it is an action of the queue.
+const queuedRun = async (prog: Code): Promise<Run> =>
+  runOf(
+    await played(prog, (sch, hear) =>
+      compileProg(queued, sch, hear, UNFOLD, prog).pipe(
+        subscribeOn(queueScheduler),
+      ),
+    ),
+  );
+
+const srxjsRun = async (prog: Code): Promise<Run> =>
+  runOf(
+    await played(prog, (sch, hear) =>
+      toObservable(compileProg(srxjs, sch, hear, UNFOLD, prog)),
+    ),
+  );
 
 // The batched run read three ways: its values at the times they leave, its
 // batches at theirs, and its batches numbered.
 const batchedTraces = async (
   prog: Code,
 ): Promise<{ values: Trace; batches: Trace; batched: Trace }> => {
-  const { shown, end } = await played(prog, (sch) =>
-    toObservable(batchSimultaneous(compileProg(srxjs, sch, UNFOLD, prog))),
+  const { shown, end } = await played(prog, (sch, hear) =>
+    toObservable(
+      batchSimultaneous(compileProg(srxjs, sch, hear, UNFOLD, prog)),
+    ),
   );
+  const batches = values(shown);
   return {
     values: traceOf(
-      shown.flatMap(({ t, v }) => v.map((a) => ({ t, v: a }))),
+      batches.flatMap(({ t, val }) => val.map((a) => ({ t, e: { val: a } }))),
       end,
     ),
     batched: traceOf(shown, end),
     batches: {
-      events: shown.flatMap(({ v }, i): Event[] => [
+      events: batches.flatMap(({ val }, i): Event[] => [
         { tick: i },
-        ...v.map((val) => ({ val })),
+        ...val.map((a) => ({ val: a })),
       ]),
       end,
     },
@@ -206,57 +261,70 @@ const traced = (seed: number): string =>
 // The fraction of the seeds whose batched run the IO engine plays too.
 const BATCHED = 0.1;
 
+// The IO engine's run of one of a seed's programs, teardowns and all.  It
+// returns only once nothing is left to wait for, which a looping program
+// never reaches: it is skipped there.
+const live = (command: string, row: Row, prog: Code, want: Trace): string[] => {
+  if (loops(prog)) return [];
+  const io = cli([command, String(row.seed)]);
+  if (io.failed !== undefined) return [`${command} ${io.failed}`];
+  const got = exactly(io.out) as Trace;
+  return agrees(got, want)
+    ? []
+    : [`${command} ${show(got)}`, `  wanted   ${show(want)}`];
+};
+
 // A program with batches inside: rxjs has none, so srxjs is held to the
 // emission set of its elaboration, and to the IO engine's run of it.
 const checkNested = async (row: Row): Promise<string[]> => {
   const { prog, trace } = row.nested;
-  const srx = await srxjsTrace(prog);
-  const io =
-    loops(prog) || row.seed % (1 / BATCHED) !== 0
-      ? undefined
-      : cli(["nested-io", String(row.seed)]);
-  const got =
-    io === undefined || io.failed !== undefined
-      ? undefined
-      : (exactly(io.out) as Trace);
+  const srx = await srxjsRun(prog);
   const bad = [
-    ...(agrees(trace, srx) ? [] : [`nested     ${show(trace)}`]),
-    ...(io?.failed === undefined ? [] : [`nested-io  ${io.failed}`]),
-    ...(got === undefined || agrees(got, srx)
+    ...(agrees(trace, srx.plain) ? [] : [`nested     ${show(trace)}`]),
+    ...(row.seed % (1 / BATCHED) !== 0
       ? []
-      : [`nested-io  ${show(got)}`]),
+      : live("nested-io", row, prog, srx.live)),
   ];
   return bad.length === 0
     ? []
     : [
         `with batches inside ${JSON.stringify(prog)}`,
         ...bad,
-        `srxjs      ${show(srx)}`,
+        `srxjs      ${show(srx.plain)}`,
+      ].map((l) => `  ${l}`);
+};
+
+// A program with inputs told as an instant ends, which rxjs hears on its
+// queue.
+const checkEnding = async (row: Row): Promise<string[]> => {
+  const { prog, denote, pure } = row.ending;
+  const rx = await queuedRun(prog);
+  const bad = [
+    ...(agrees(denote, rx.plain) ? [] : [`denotation ${show(denote)}`]),
+    ...(agrees(pure, rx.plain) ? [] : [`pure       ${show(pure)}`]),
+    ...live("ending-io", row, prog, rx.live),
+  ];
+  return bad.length === 0
+    ? []
+    : [
+        `with inputs told as an instant ends ${JSON.stringify(prog)}`,
+        ...bad,
+        `rxjs       ${show(rx.plain)}`,
       ].map((l) => `  ${l}`);
 };
 
 const check = async (row: Row): Promise<string[]> => {
-  const rx = await rxjsTrace(row.prog);
-  const srx = await srxjsTrace(row.prog);
+  const { plain: rx, live: rxLive } = await rxjsRun(row.prog);
+  const { plain: srx } = await srxjsRun(row.prog);
   const { values, batches, batched } = await batchedTraces(row.prog);
-  // The IO engine returns only once nothing is left to wait for, which a
-  // looping program never reaches: its leg is skipped there.
-  const engine = (command: string, name: string, want: Trace): string[] => {
-    const io = cli([command, String(row.seed)]);
-    if (io.failed !== undefined) return [`${name} ${io.failed}`];
-    const got = exactly(io.out) as Trace;
-    return agrees(got, want)
-      ? []
-      : [`${name} ${show(got)}`, `  wanted   ${show(want)}`];
-  };
   const bad = [
     ...(agrees(row.denote, rx) ? [] : [`denotation ${show(row.denote)}`]),
     ...(agrees(row.pure, rx) ? [] : [`pure       ${show(row.pure)}`]),
-    ...(loops(row.prog) ? [] : engine("io", "io        ", rx)),
+    ...live("io", row, row.prog, rxLive),
     // the elaborated and batched program, each engine's own
-    ...(loops(row.prog) || row.seed % (1 / BATCHED) !== 0
+    ...(row.seed % (1 / BATCHED) !== 0
       ? []
-      : engine("batched-io", "batched-io", batched)),
+      : live("batched-io", row, row.prog, batched)),
     // the QUICKCHECK leg: the pure semantics, against the denotation
     ...(agrees(row.denote, row.pure) ? [] : ["(denotation and pure disagree)"]),
     ...(row.table === undefined || row.table === null
@@ -326,12 +394,21 @@ const run = async (start: number, count: number): Promise<boolean> => {
           prog: (JSON.parse(l) as Row).nested.prog,
           trace: exact.nested.trace,
         },
+        ending: {
+          prog: (JSON.parse(l) as Row).ending.prog,
+          denote: exact.ending.denote,
+          pure: exact.ending.pure,
+        },
       };
     });
   const verdicts = await Promise.all(
     rows.map(async (row) => ({
       row,
-      bad: [...(await check(row)), ...(await checkNested(row))],
+      bad: [
+        ...(await check(row)),
+        ...(await checkNested(row)),
+        ...(await checkEnding(row)),
+      ],
     })),
   );
   const failures = verdicts.filter(({ bad }) => bad.length > 0);

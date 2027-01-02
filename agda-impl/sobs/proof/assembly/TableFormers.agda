@@ -12,10 +12,11 @@ open import Data.Bool using (Bool; false)
 open import Data.Nat using (ℕ; zero; suc; _+_)
 open import Data.Product using (_,_; proj₂)
 open import Data.Sum using ([_,_])
+open import Function using (_∘_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
 
 open import Tree using (Obs; Later; LaterOf; cold; empty; of; map; scan; takeWhile; defer)
-open import denotation.Position using (Pos; ix; _⊕_)
+open import denotation.Position using (Pos; Time; ix; _⊕_; tick)
 open import denotation.Events using (Timeline; From; fixed; ending; start)
 import quickcheck.Tabled as Tb
 open import quickcheck.Tabled using (_⊣_; bind; scanRows; mapRows)
@@ -147,22 +148,22 @@ opaque
 -- The leaves, whose maps read no environment
 
 -- A cold with its values named lists the cold's own rows, named.
-named-at : ∀ {Δ A} (m : From A 0) n (ρ : ℕ → All Tb.Listed Δ) p
-         → (λ N → listC (3 + N) n (map value (cold (fixed m))) (ρ N) p) ≡ (λ N → just (mapRows value (walkN (3 + N) (start p m) ⊣ false)))
-named-at m n ρ p = trans (listC-at (3 +_) n (map value (cold (fixed m))) ρ p)
-                         (cong (λ t N → bind (t N) λ l → just (mapRows value l)) (listC-at (3 +_) n (cold (fixed m)) ρ p))
+named-at : ∀ {Δ A} (c : Time → From A 0) n (ρ : ℕ → All Tb.Listed Δ) p
+         → (λ N → listC (3 + N) n (map value (cold (fixed (c ∘ tick)))) (ρ N) p) ≡ (λ N → just (mapRows value (walkN (3 + N) (start p (c (tick p))) ⊣ false)))
+named-at c n ρ p = trans (listC-at (3 +_) n (map value (cold (fixed (c ∘ tick)))) ρ p)
+                         (cong (λ t N → bind (t N) λ l → just (mapRows value l)) (listC-at (3 +_) n (cold (fixed (c ∘ tick))) ρ p))
 
 opaque
-  cold-rel : ∀ {Γ A} n (m : From A 0) → Full {Γ} n (cold (fixed m)) (λ _ → map value (cold (fixed m)))
-  cold-rel n m ρ uρ ρι ρ* uρ* env p p* a a* al lk =
-    let e  = listC-at (3 +_) n (cold (fixed m)) ρ p
-        S  = side-at e refl (tab-side n (cold (fixed m)) ρ uρ (lw env) p a)
-        e* = named-at m n ρ* p*
-        S* = side-at e* refl (tab-side n (map value (cold (fixed m))) ρ* uρ* (lw* env) p* a*)
-    in out-at e e* refl refl (cold-tab m p p* (linked-ticks {Ψ = maps env} {ρ} lk) S S*) (cold-order m (maps env) p p* al lk S S*) (λ ())
+  cold-rel : ∀ {Γ A} n (c : Time → From A 0) → Full {Γ} n (cold (fixed (c ∘ tick))) (λ _ → map value (cold (fixed (c ∘ tick))))
+  cold-rel n c ρ uρ ρι ρ* uρ* env p p* a a* al lk =
+    let e  = listC-at (3 +_) n (cold (fixed (c ∘ tick))) ρ p
+        S  = side-at e refl (tab-side n (cold (fixed (c ∘ tick))) ρ uρ (lw env) p a)
+        e* = named-at c n ρ* p*
+        S* = side-at e* refl (tab-side n (map value (cold (fixed (c ∘ tick)))) ρ* uρ* (lw* env) p* a*)
+    in out-at e e* refl refl (cold-tab c p p* (linked-ticks {Ψ = maps env} {ρ} lk) S S*) (cold-order c (maps env) p p* al lk S S*) (λ ())
 
-  cold-coh : ∀ {Γ A} n (m : From A 0) → Coh {Γ} n (cold (fixed m)) (cold-rel n m)
-  cold-coh n m ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed m)) ρ p) (named-at m n ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
+  cold-coh : ∀ {Γ A} n (c : Time → From A 0) → Coh {Γ} n (cold (fixed (c ∘ tick))) (cold-rel n c)
+  cold-coh n c ρ uρ ρι ρ* uρ* E E′ ee p p* a a′ a* a*′ al al′ lk lk′ N y = same-at (listC-at (3 +_) n (cold (fixed (c ∘ tick))) ρ p) (named-at c n ρ* p*) refl refl refl refl (same refl (λ nl → nl) (λ l → l) (λ pl → pl))
 
   of-rel : ∀ {Γ A} n (xs : List A) → Full {Γ} n (of xs) (λ _ → of (L.map value xs))
   of-rel n xs ρ uρ ρι ρ* uρ* env p p* a a* al lk =

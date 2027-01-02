@@ -27,7 +27,7 @@ open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Nat using (ℕ; zero; suc; pred; _≡ᵇ_; _<ᵇ_)
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_)
-open import Data.Product using (Σ; _×_; _,_; proj₁)
+open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Tree using (Obs; LaterOf; FlatOp; mergeᶠ; switchᶠ; exhaustᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect; connected; defer)
@@ -227,7 +227,12 @@ module Shape (C L : Set → Set₁) where
   -- Unsubscribing, node by node, as each operator's subscription reads.  A
   -- switch cut before its subscription is attached defers the unsubscribe
   -- to the attach, as `Kit.attach` does.  Every started cold it reaches is
-  -- handed back, to be stopped.
+  -- handed back, to be stopped in that order, the order rxjs's subscribers
+  -- were added in: a connect's body before its source, a flatMap's outer
+  -- before its lanes.  One that has completed is handed back too, and a
+  -- runtime stops each once: an rxjs subscriber is stopped after its
+  -- completion is told, so whatever that completion unsubscribes meets it
+  -- still in its place.
 
   Torn : Set₁
   Torn = List (Σ Set L)
@@ -241,19 +246,25 @@ module Shape (C L : Set → Set₁) where
 
   mutual
     unsub : ∀ {Γ A} → St Γ A → St Γ A × Torn
-    unsub (coldS true l)          = coldS false l , [ (_ , l) ]
+    unsub (coldS b l)             = coldS false l , [ (_ , l) ]
     unsub (mapS f s)              = wrap (mapS f) (unsub s)
     unsub (scanS f z s)           = wrap (scanS f z) (unsub s)
     unsub (takeS i p w s)         = wrap (takeS i p w) (cut s)
-    unsub (flatS op f ω d n q o ls) = both (flatS op f ω d 0 q) (cut o) (killAll ls)
-    unsub (connS k o b)           = both (connS k) (unsubIf (CS.srcAtt k) o) (unsub b)
+    unsub (flatS op f ω d n q o ls) = flatS op f ω d 0 q (proj₁ (cut o)) (proj₁ (killAll ls)) , proj₂ (cut o) ++ torn ls
+    unsub (connS k o b)           = both (λ b′ o′ → connS k o′ b′) (unsub b) (unsubIf (CS.srcAtt k) o)
     unsub (joinS j g x ib)        = joinS j false x [] , []
     unsub s                       = s , []
 
     cut : ∀ {Γ A} → St Γ A → St Γ A × Torn
     cut (cutS l attached s)  = wrap (cutS false attached) (unsub s)
-    cut (cutS l (attAt p) s) = cutS false (attAt p) (off s) , []
+    cut (cutS l (attAt p) s) = cutS false (attAt p) (off s) , proj₂ (unsub s)
     cut s                    = s , []
+
+    -- What lanes started, the ended ones' too.
+    torn : ∀ {Γ B} → List (St Γ B) → Torn
+    torn []              = []
+    torn (lnS b s ∷ ls) = proj₂ (cut s) ++ torn ls
+    torn (_ ∷ ls)       = torn ls
 
     -- A cut waiting on its attach: every subject's subscriber under it
     -- leaves its subject at once, as an rxjs subscriber added to its
@@ -491,7 +502,14 @@ module Shape (C L : Set → Set₁) where
   rise (inLanes op f ω d n q o pre post c) s (nx b) p =
     ok (if alive s then ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , rising (nx b) , p ⟩ else ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , absorbed , p ⟩)
   rise (inLanes op f ω d n q o pre post c) s cp     p =
-    ok (if alive s then dequeue c op f ω d (pred n) q o (pre ʳ++ ended s ∷ post) p else ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , absorbed , p ⟩)
+    moved (if alive s then dequeue c op f ω d (pred n) q o (pre ʳ++ ended s ∷ post) p else ⟨ c , flatS op f ω d n q o (pre ʳ++ s ∷ post) , absorbed , p ⟩) []
+          (if alive s then first-out op else [])
+    where
+      -- a merge's lane is stopped before its end is acted on, a switch's
+      -- or an exhaust's after
+      first-out : FlatOp → Torn
+      first-out (mergeᶠ _) = torn (s ∷ [])
+      first-out _          = []
   rise (inSrc k b c) s (nx a) p = ok ⟨ c , connS k s (feed (here refl) p (nx a) b) , absorbed , p ⟩
   rise (inSrc k b c) s cp     p = ok ⟨ c , connS (shutAt p k) s (feed (here refl) p cp b) , absorbed , p ⟩
   -- a body after its source's teardown has completed, and is stopped
@@ -518,8 +536,10 @@ module Shape (C L : Set → Set₁) where
   run c (connS k o b) srcAttM r with CS.attSrc k | unsubIf (not (CS.srcLive k) ∨ closed c) o
   ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcAtt = true ; attSrc = nothing }) o′ b , absorbed , p ⟩ [] t
   ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
+  -- its body completed: what is left of that is stopped before the source,
+  -- though its own nodes will drop it only as they return
   run c (connS k o b) owedM r with CS.owedAt k | unsubIf (CS.srcAtt k) o
-  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcLive = false ; owedAt = nothing }) o′ b , absorbed , p ⟩ [] t
+  ... | just p  | o′ , t = moved ⟨ c , connS (record k { srcLive = false ; owedAt = nothing }) o′ b , absorbed , p ⟩ [] (proj₂ (unsub b) ++ t)
   ... | nothing | _      = ok ⟨ c , connS k o b , absorbed , r ⟩
   -- a joiner's completion leaves it off, as an unsubscribe does
   run c (joinS j g x ((q , nx a) ∷ ib)) joinM _ = ok ⟨ c , joinS j g x ib , (if g ∧ not (closed c) then rising (nx a) else absorbed) , q ⟩

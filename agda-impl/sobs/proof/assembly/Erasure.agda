@@ -37,7 +37,7 @@ open import denotation.EmissionSet using (Ev; out; skip; end; pin; EmissionSet; 
 open import denotation.Read using ([]; _∷_)
 open import denotation.Laws.Nth using (module Nths)
 open import sobs.implementation.InstEmit using (valuesOf; IE)
-open import library.Programs using (Unbatched; plain; events)
+open import library.Programs using (Kind; Unbatched; plain; events)
 open import sobs.implementation.SObs using (module Elaborate)
 open import library.Stamps using (Met; ranked; Rank; values; stampedᴰ; carried; Over; Closes; Settled; Settles; Ends)
 open import sobs.implementation.Operators using (core)
@@ -71,11 +71,11 @@ vals-picks ((q , end) ∷ rs)   = vals-picks rs
 vals-picks ((q , pin _) ∷ rs) = vals-picks rs
 
 -- The last values of two runs, of one index.
-data LastRel {A : Set} (o : Unbatched [] A) : Maybe Pos → Maybe Pos → Set where
+data LastRel {k : Kind} {A : Set} (o : Unbatched k [] A) : Maybe Pos → Maybe Pos → Set where
   none : LastRel o nothing nothing
   both : ∀ {j k k′ a b} → Nth (VX o) j k a → Live (elaborated o) k → Nth (VE o) j k′ b → Live (events o) k′ → LastRel o (just k) (just k′)
 
-module Erasing {A : Set} (o : Unbatched [] A) where
+module Erasing {k : Kind} {A : Set} (o : Unbatched k [] A) where
   private
     X = elaborated o
     E = events o
@@ -306,6 +306,6 @@ module Erasing {A : Set} (o : Unbatched [] A) where
 
 -- THE ERASURE: the elaborated run, marks dropped, is the plain run stamp
 -- for stamp, value by value.
-erases : ∀ {A} (o : Unbatched [] A) → Erases (elaborated o) (events o)
+erases : ∀ {k A} (o : Unbatched k [] A) → Erases (elaborated o) (events o)
 erases o = (λ {rx} {ov} → dir₁ {rx} {ov}) , (λ {rs′} {ov} → dir₂ {rs′} {ov}) , (λ {rx} → dir₃ {rx}) , (λ {rs′} → dir₄ {rs′})
   where open Erasing o

@@ -570,7 +570,7 @@ module _ {R : Set} where
   took-silent (moved k [] _)               (lift h) refl = h
   took-silent (moved k ((p , nx a) ∷ _) _) _ ()
   took-silent (moved k ((p , cp) ∷ _) _)   _ ()
-  took-silent (starting x p k) f refl = f _ (opening-ok (seat x p) (tape x))
+  took-silent (starting x p k) f refl = f _ (opening-ok (seat x p) (tape x p))
   took-silent (turn pk) h e = played-ok pk h e
   took-silent quiet _ ()
 
@@ -630,11 +630,11 @@ open-ahead q quiet ()
 open-ahead q (at (suc t′) _ b) refl = trans (at-<ᴷ q _) (earlier-tick q (q ⊕ [ last ]) _ _ (m<m+n (tick q) (s≤s z≤n)))
 
 -- … from its seat, whether its subscription or that instant's end.
-seat-ahead : ∀ {A} (x : Timeline A) q {κ} → due (opening (seat x q) (tape x)) ≡ just κ → atᴷ q <ᴷ κ ≡ true
-seat-ahead (fixed m)         q d = open-ahead q m d
+seat-ahead : ∀ {A} (x : Timeline A) q {κ} → due (opening (seat x q) (tape x q)) ≡ just κ → atᴷ q <ᴷ κ ≡ true
+seat-ahead (fixed m)         q d = open-ahead q (m q) d
 seat-ahead (Events.ending a) q {κ} d =
   <ᴷ-trans (atᴷ q) (atᴷ e) κ (trans (at-<ᴷ q e) (Equivalence.to T-≡ (shut-after q)))
-    (open-ahead e (tape (Events.ending a)) d)
+    (open-ahead e (tape (Events.ending a) q) d)
   where e = seat (Events.ending a) q
 
 -- A SUBSCRIBING RUN IS AT ITS SUBSCRIPTION: every conf a run reaches

@@ -45,7 +45,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Ticks using (tick-≺)
 open import library.Layers using (seen-at; run-row; snoc-view)
 open import library.Stamps using (Met; outs)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.SameList using (Firsts; []; _▹_; firsts; ends-snoc; later; at; Over; over-fun; moved-tick)
 open import composite.proof.common.Chain using (module Chain)
 open import library.SyncRows using (live-at)
@@ -57,7 +57,7 @@ open import library.Shifted using (Moved; turned; under; elsewhere; module Image
 open import library.Transfer using (EvR; forth)
 open import library.RunEnds using (same-run; unsnoc)
 
-module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) where
   open Chain f s
   open Bounded 1 F o using (Kth; Starts; room; freed; queued; Sched; Sub; Lane; JoinT; Done)
   open Values o using (Nth)

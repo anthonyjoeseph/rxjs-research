@@ -34,7 +34,7 @@ open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (seen-at; run-row; snoc-view)
 open import library.Stamps using (Met; outs; outs-++; values; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Stepped using (instantly)
 open import library.Finishing using (of-values)
 open import library.SameList using (Firsts; []; _▹_; firsts; later; at; Over; over-fun; moved-tick; end-last; ends-snoc)
@@ -54,7 +54,7 @@ open import library.PrefixRows using (of-run; of-ends)
 open import library.Finishing using (upto)
 open import library.KeptLists using (Kept; []; _∷_; kept-snoc; kept-last; nonempty)
 
-module Strung {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
+module Strung {A B : Set} (f : A → Unbatched steady [] B) (xs : List A) where
   open Chain f (of xs)
   open Lanes f xs
   open Bounded 1 F o using (Sub; JoinT; Done; Starts; Sched)
@@ -145,7 +145,7 @@ module Strung {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
       to-value ys {k} {b} run x fw = met (of-row x)
         where
           met : (Σ ℕ λ j → LaneAt j k (out b)) → Reading (ys ++ [ (k , out b) ])
-          met (i , q , a , s₁ , sb , y) = at-lane (reach (plain (of xs)) (simulated (plain (of xs))) [] (seen-at (plain (of xs)) (nth-val (proj₁ sb)) tt) tt tt)
+          met (i , q , a , s₁ , sb , y) = at-lane (reach (plain {steady} (of xs)) (simulated (plain {steady} (of xs))) [] (seen-at (plain {steady} (of xs)) (nth-val (proj₁ sb)) tt) tt tt)
             where
               at-lane : (Σ (List (Pos × Ev A)) λ rx → Met o (rx ++ [ (q , out a) ])) → Reading (ys ++ [ (k , out b) ])
               at-lane (rx , m) = chained (kept-of V.before-it over (λ lt → value-clear fw (q , a , s₁ , sb , y) lt))

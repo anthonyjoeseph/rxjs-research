@@ -64,11 +64,12 @@ rest-ok p done        = inj₁ refl
 rest-ok p quiet       = inj₂ λ _ ()
 rest-ok p (at t le fr) = inj₂ (later p (p ⊕ [ last ]) (<-≤-trans (s≤s z≤n) le) {fr = fr})
 
-open-ok : ∀ {A} p (x : Timeline A) → Local p (opening (seat x p) (tape x)) ⊎ Clear p (opening (seat x p) (tape x))
-open-ok p (fixed done)            = inj₁ refl
-open-ok p (fixed quiet)           = inj₂ λ _ ()
-open-ok p (fixed (at 0 _ _))       = inj₁ (refl , refl)
-open-ok p (fixed (at (suc t) _ fr)) = inj₂ (later p (p ⊕ [ last ]) (s≤s z≤n) {fr = fr})
+open-ok : ∀ {A} p (x : Timeline A) → Local p (opening (seat x p) (tape x p)) ⊎ Clear p (opening (seat x p) (tape x p))
+open-ok p (fixed m) with m p
+... | done           = inj₁ refl
+... | quiet          = inj₂ λ _ ()
+... | at 0 _ _       = inj₁ (refl , refl)
+... | at (suc t) _ fr = inj₂ (later p (p ⊕ [ last ]) (s≤s z≤n) {fr = fr})
 open-ok p (endingᵀ a)             = inj₂ λ { u refl → shut-past [ ix 0 ] u }
 
 ------------------------------------------------------------------------
@@ -134,7 +135,7 @@ module _ {R : Set} where
 
   -- A cold begun under a delivery.
   tn-new : ∀ {q fs e b p} (N : Nest q fs) (h : Held q e b) (u : Under e p) {A} (x : Timeline A)
-         → TN (inside N h u) (opening (seat x p) (tape x))
+         → TN (inside N h u) (opening (seat x p) (tape x p))
   tn-new {q} {p = p} N h u x with open-ok p x
   ... | inj₁ lc = inj₁ lc
   ... | inj₂ cl = inj₂ (cl u , tn-clear N (beneath-trans q (Held.place h) u) cl)

@@ -174,7 +174,7 @@ module _ {R : Set} where
   begins o c (connect s′ b)     q pth lo refl = ext-⊑ q [ ix 0 ]
   begins o c (defer l)          q pth lo refl = ext-⊑ q [ ix 1 ]
   begins o c (cold x)           q pth lo refl =
-    absorb c (pend (cold x) q) (coldS true (opening (seat x q) (tape x))) q (λ {κ} h → inj₂ (<ᴷ-asym (at q) κ (seat-ahead x q (cold-key h)))) lo
+    absorb c (pend (cold x) q) (coldS true (opening (seat x q) (tape x q))) q (λ {κ} h → inj₂ (<ᴷ-asym (at q) κ (seat-ahead x q (cold-key h)))) lo
   begins o c empty              q pth lo refl = absorb c (pend empty q) (ofS 0 q []) q (λ h → inj₂ (of-key 0 q [] h)) lo
   begins o c (of xs)            q pth lo refl = absorb c (pend (of xs) q) (ofS 0 q xs) q (λ h → inj₂ (of-key 0 q xs h)) lo
   begins o c (connected x)      q pth lo eq with closedUp c x

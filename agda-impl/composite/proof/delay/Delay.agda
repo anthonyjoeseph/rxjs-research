@@ -39,7 +39,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Ticks using (tick-≺)
 open import library.Layers using (inv-at; seen-at; run-row)
 open import library.Stamps using (Met; Ends; values)
-open import library.Programs using (events; Unbatched; Fixed; fixedˢ; plain)
+open import library.Programs using (steady; events; Unbatched; Fixed; fixedˢ; plain)
 open import library.SameList using (ends-snoc; Over; over-fun)
 open import library.Living using (live-merged; few-by-tick)
 open import library.Merged using (module Merged; val-end; reached; few-visible; listed)
@@ -57,10 +57,10 @@ module _ (d : ℕ) where
   timer : Pos → Root
   timer p = fired (tick p + suc d) (p ⊕ [ last ])
 
-  source : Unbatched [] ⊤
+  source : Unbatched steady [] ⊤
   source = cold (wait d)
 
-  one-shot : ∀ {A : Set} → A → Unbatched [] A
+  one-shot : ∀ {A : Set} → A → Unbatched steady [] A
   one-shot a = map (λ _ → a) source
 
   -- What it shows.
@@ -89,8 +89,8 @@ module _ (d : ℕ) where
     leaf : Pos → Events ⊤
     leaf p = go (wait d)
       where
-        go : Fixed ⊤ → Events ⊤
-        go (fixedˢ m) = start p m
+        go : Fixed steady ⊤ → Events ⊤
+        go (fixedˢ m) = start p (m tt)
 
     leaf-in : ∀ {p k e} → InE (leaf p) k e → k ∈ shot-rows p
     leaf-in at-out                    = here refl
@@ -144,7 +144,7 @@ module _ (d : ℕ) where
   ----------------------------------------------------------------------
   -- The delay
 
-  module _ {A : Set} (s : Unbatched [] A) where
+  module _ {A : Set} (s : Unbatched steady [] A) where
     private
       module M = Merged one-shot s at-root
       open M using (o; JoinT)

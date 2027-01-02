@@ -22,7 +22,7 @@ open import denotation.EmissionSet using (Ev; EmissionSet; out; skip; end; pin)
 open import denotation.Read using (Run; []; _∷_)
 open import library.Layers using (run-past-end)
 open import library.Stamps using (outs; outs-++; Ends)
-open import library.Programs using (Unbatched)
+open import library.Programs using (steady; Unbatched)
 open import library.SameList using (Over; later)
 open import library.Runs using (heard; timed)
 open import library.ClearOf using (Clear)
@@ -87,7 +87,7 @@ later-later e u xs = trans (sym (map-∘ xs)) (map-cong (λ r → cong (_, proj�
 later-chain : ∀ {X : Set} e u (bs xs : List (ℕ × X)) → later e (bs ++ later u xs) ≡ later e bs ++ later (e + u) xs
 later-chain e u bs xs = trans (later-++ e bs (later u xs)) (cong (later e bs ++_) (later-later e u xs))
 
-kept-later : ∀ {A B : Set} {f : A → Unbatched [] B} {K v ts bs u} e → Kept f K v ts bs u → Kept f (e + K) (e + v) ts (later e bs) (e + u)
+kept-later : ∀ {A B : Set} {f : A → Unbatched steady [] B} {K v ts bs u} e → Kept f K v ts bs u → Kept f (e + K) (e + v) ts (later e bs) (e + u)
 kept-later e [] = []
 kept-later {f = f} {K} e (_∷_ {v} {a} {as} {vs} {d} {bs} {w} (ov , cl) ps) =
   subst (λ z → Kept f _ _ _ z _) (sym (trans (later-++ e (later v vs) bs) (cong (_++ later e bs) (later-later e v vs))))
@@ -98,7 +98,7 @@ kept-later {f = f} {K} e (_∷_ {v} {a} {as} {vs} {d} {bs} {w} (ov , cl) ps) =
     moved (inj₂ (pos , eq)) = inj₂ (≤-trans pos (≤-trans (m≤n+m (v + d) e) (≤-reflexive (sym (+-assoc e v d)))) , trans (cong (e +_) eq) (sym (+-assoc e v d)))
 
 -- Back again, where every program takes `e`.
-kept-earlier : ∀ {A B : Set} {s : Unbatched [] B} {K e} v {ts : List A} {bs u} → (∀ {vs d} → Over s vs d → d ≡ e) → Kept (λ _ → s) K (e + v) ts bs u
+kept-earlier : ∀ {A B : Set} {s : Unbatched steady [] B} {K e} v {ts : List A} {bs u} → (∀ {vs d} → Over s vs d → d ≡ e) → Kept (λ _ → s) K (e + v) ts bs u
              → Σ _ λ bs′ → Σ ℕ λ u′ → bs ≡ later e bs′ × u ≡ e + u′ × (∀ {K′} → K ≡ e + K′ → Kept (λ _ → s) K′ v ts bs′ u′)
 kept-earlier v same [] = [] , v , refl , refl , λ _ → []
 kept-earlier {s = s} {K} {e} v {_ ∷ ts} same (_∷_ {vs = vs} {d} {bs} {w} (ov , cl) ps) =

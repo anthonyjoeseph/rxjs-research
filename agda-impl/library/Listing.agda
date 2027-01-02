@@ -116,7 +116,7 @@ spin-exact N p = record
 -- a type mentions a program's table and never runs it.
 opaque
   listC : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-  listC N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c)) ⊣ false)
+  listC N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c p)) ⊣ false)
   listC N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
   listC N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
   listC N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -141,7 +141,7 @@ opaque
 
 -- One former of the listing, over its parts' listings.
 LStep : ∀ {Γ A} → ℕ → ℕ → Obs Timeline Γ A → All Tb.Listed Γ → Pos → Maybe (Tb.Listed A)
-LStep N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c)) ⊣ false)
+LStep N n       (cold c)          ρ p = just (walkN N (start (seat c p) (tape c p)) ⊣ false)
 LStep N n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
 LStep N n       (of xs)           ρ p = just (walkN (suc (length xs)) (ofᴱ p 0 xs) ⊣ false)
 LStep N n       (map f s)         ρ p = bind (listC N n s ρ p) λ l → just (mapRows f l)
@@ -187,7 +187,7 @@ opaque
   listC-is N zero    (defer l) ρ p = refl
   listC-is N (suc n) (defer l) ρ p = refl
 
-  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start (seat c p) (tape c)) ⊣ false)
+  cold-is : ∀ {Γ A} N n (c : Timeline A) {ρ : All Tb.Listed Γ} p → listC N n (cold c) ρ p ≡ just (walkN N (start (seat c p) (tape c p)) ⊣ false)
   cold-is N n c p = refl
 
   empty-is : ∀ {Γ A} N n {ρ : All Tb.Listed Γ} p → listC {A = A} N n empty ρ p ≡ just ([ p ⊕ [ last ] , end ] ⊣ false)

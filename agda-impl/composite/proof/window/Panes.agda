@@ -28,7 +28,7 @@ open import denotation.Read using (Run; []; _∷_)
 open import library.Layers using (run-past-end; prefix-end; eachRows)
 open import library.Prefixes using (prefix-trans; prefix-self)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.Beside using (left-read)
 open import library.Stepped using (lane-ends; through)
 open import library.Finishing using (of-timed; Halted; apply; applied; filter-map)
@@ -60,7 +60,7 @@ module _ {A B : Set} (f : A → List B) where
   eachRows-ends ((_ , skip) ∷ rx)  e = there (eachRows-ends rx e)
   eachRows-ends ((_ , pin _) ∷ rx) e = there (eachRows-ends rx e)
 
-  spread-read : ∀ (s : Unbatched [] A) {rs} → Met (events (spread f s)) rs
+  spread-read : ∀ (s : Unbatched steady [] A) {rs} → Met (events (spread f s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (timed rs) (along f (timed rx)) × (Ends rs → Ends rx × timed rs ≡ along f (timed rx))
   spread-read s {rs} m = laid (from (spread-laid f s) m)
     where
@@ -111,13 +111,13 @@ module _ {A : Set} where
 ------------------------------------------------------------------------
 -- What the windows share
 
-module _ {A X : Set} (c : Unbatched [] X) (s : Unbatched [] A) where
+module _ {A X : Set} (c : Unbatched steady [] X) (s : Unbatched steady [] A) where
   private
     -- The words, before the stream of them is cut.
-    words : Unbatched [] (Token A)
+    words : Unbatched steady [] (Token A)
     words = merge (lhs c s) (rhs c s)
 
-    shared : Unbatched [] (Pane A)
+    shared : Unbatched steady [] (Pane A)
     shared = concatᵒ (of [ open′ ]) (spread panes (tokens c s))
 
     goes : ℕ × Token A → Bool

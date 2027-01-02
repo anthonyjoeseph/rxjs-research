@@ -36,7 +36,7 @@ open import denotation.Simultaneity using (effect-instant)
 open import library.Readings using (instantOf)
 open import library.Stamps using (Met; ranked; Left)
 open import sobs.proof.Relations using (batched; stampedᴮ)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import composite.proof.combineLatest.Lasting using (EndsIn)
 open import composite.proof.combineLatest.Lasting using (batches-last)
 open import library.Merged using (module Joined; reached)
@@ -49,15 +49,15 @@ open import library.Strewn using (Strewn; strewn-merge; strewn-on; strewnˡ; str
 
 open Scan using (ScanT; sval; sstep; spin; send; acc₀; acc)
 
-module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → B) (s : Unbatched steady [] A) where
   private
-    heardˢ : Unbatched (A ∷ []) A
+    heardˢ : Unbatched steady (A ∷ []) A
     heardˢ = connected (here refl)
 
-    image : Unbatched (A ∷ []) B
+    image : Unbatched steady (A ∷ []) B
     image = map f heardˢ
 
-    first second both : Unbatched (A ∷ []) (A ⊎ B)
+    first second both : Unbatched steady (A ∷ []) (A ⊎ B)
     first  = map inj₁ heardˢ
     second = map inj₂ image
     both   = merge first second
@@ -71,7 +71,7 @@ module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
     none : Held
     none = (nothing , nothing) , []
 
-    held : Unbatched (A ∷ []) Held
+    held : Unbatched steady (A ∷ []) Held
     held = scan step none both
 
     open Shared s (combineLatest heardˢ image)
@@ -79,7 +79,7 @@ module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
     open Si using (p₀; p₁; e₀; q₀; q₁)
     module E₀ = Ear law few-src p₀
     module E₁ = Ear law few-src p₁
-    module Jo = Joined {ρ = ρ} good (λ st → plain (of (proj₂ st))) (plain held) okP
+    module Jo = Joined {ρ = ρ} good (λ st → plain {steady} (of (proj₂ st))) (plain held) okP
 
     -- What the scan reads, and its folds.
     I : EmissionSet (A ⊎ B)

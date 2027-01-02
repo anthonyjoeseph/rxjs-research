@@ -48,7 +48,7 @@ module Driver (R : Set) where
 
   took : Stepped R → Step
   took (moved k s t)    = outcome s (stamp s (tick (Conf.pos k))) k
-  took (starting x p k) = silent (tick p) (k (opening (seat x p) (tape x)))
+  took (starting x p k) = silent (tick p) (k (opening (seat x p) (tape x p)))
   took (turn pk)        = played pk
   took quiet            = drained
 

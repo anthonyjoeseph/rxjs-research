@@ -25,7 +25,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 
 open import Tree using (Obs; ObsOf; LaterOf; mergeᶠ; cold; empty; of; map; scan; takeWhile; flatMap; connect;
   connected; defer; batch-simultaneous)
-open import denotation.Position using (Pos; ix; shutAt; _⊕_)
+open import denotation.Position using (Pos; ix; shutAt; _⊕_; tick)
 open import denotation.Events using (Timeline; ending)
 open import denotation.EmissionSet using (out; EmissionSet; Den; DenEnv; hot; Proper; enter; approx; _≺_; at-out; module Op)
 open import denotation.Laws using (inv-approx; good-cons)
@@ -43,7 +43,7 @@ open import sobs.proof.batchSimultaneous.BegunOps using (IsBegin; batch-at; is-b
 open import library.Spread using (before-source)
 open import sobs.implementation.InstEmit using (begin; value; valuesOf; IE)
 open import library.Keeps using (empty-keep; spin-keep; cold-keep; map-keep)
-open import library.Programs using (Fixed; fixedˢ; timed)
+open import library.Programs using (when; Fixed; fixedˢ; timed)
 open import sobs.implementation.SObs using (module Elaborate)
 open import sobs.implementation.Operators using (ext)
 open import library.ShutRows using (hot-in; none-between; timer-before)
@@ -200,9 +200,9 @@ more : ∀ {Γ Δ} {ρ : DenEnv Δ} {r : ∀ {X} → X ∈ L.map IE Γ → X ∈
 more w k .runs j with k .runs j
 ... | t , e , says = t , e , widen w says
 
-elab-at : ∀ n {B Γ Δ A} (o : ObsOf B Fixed Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → GoodEnv ρ → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C
+elab-at : ∀ n {B k Γ Δ A} (o : ObsOf B (Fixed k) Γ A) (r : ∀ {X} → X ∈ L.map IE Γ → X ∈ Δ) (ρ : DenEnv Δ) → GoodEnv ρ → ∀ {C p} → Ok (Hots ρ) p → Told {Γ} ρ r C
         → At (approx n (elab r (timed o)) ρ) C IsBegin p
-elab-at n (cold (fixedˢ m)) r ρ g ok k = vac-at λ {u} _ → inj₂ (map-keep (λ {q} {l} → before-down u {q} {l}) value (cold-keep (λ {q} {l} → before-down u {q} {l}) (λ {_} {_} {_} {_} _ _ _ e → timer-before {u} e) m))
+elab-at n (cold (fixedˢ m)) r ρ g ok k = vac-at λ {u} _ → inj₂ (map-keep (λ {q} {l} → before-down u {q} {l}) value (cold-keep (λ {q} {l} → before-down u {q} {l}) (λ {_} {_} {_} {_} _ _ _ e → timer-before {u} e) (λ p → m (when _ (tick p)))))
 elab-at n empty             r ρ g ok k = vac-at λ {u} _ → inj₂ (empty-keep (λ {q} {l} → before-down u {q} {l}))
 elab-at n (of xs)           r ρ g ok k = of-at _
 elab-at n (map f s)         r ρ g ok k = map-at (λ { is-begin → is-begin }) (elab-at n s r ρ g ok k)

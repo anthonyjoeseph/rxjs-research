@@ -36,7 +36,7 @@ open import denotation.Laws.Modulus using (≺-irrefl; ≺→≼; ≼-refl; ≼-
 open import denotation.Read using ([])
 open import library.Layers using (inv-at; run-row; seen-at)
 open import library.Stamps using (Met; outs; values; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import adequacy.Complete using (reach)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.SameList using (Rising; rising; out-in; ends-snoc)
@@ -51,7 +51,7 @@ open import library.Transfer using (module Shift)
 open import library.Finishing using (all-met)
 open import library.BagOf using (Shows; rising-unique; same-values; same-ends)
 
-module _ {A B} (f : A → Unbatched [] B) (h : A → List B) (s : Unbatched [] A) {as} (lvs : Live s) (fin : Finishes s as) (ls : All (λ a → Shows (f a) (h a)) as) where
+module _ {A B} (f : A → Unbatched steady [] B) (h : A → List B) (s : Unbatched steady [] A) {as} (lvs : Live s) (fin : Finishes s as) (ls : All (λ a → Shows (f a) (h a)) as) where
   private
     open Merged f s at-root
     open Join at-root F (λ a → inv-⟦⟧ (plain (f a)) [] (λ ())) io using (one-lane)

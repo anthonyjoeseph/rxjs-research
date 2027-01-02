@@ -36,7 +36,7 @@ open import denotation.Laws.Modulus using (≺→≼; ≺-irrefl; ≺-≼-≺)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; ⊑-≼; InvAt; ⊕-assoc)
 open import library.Layers using (run-row)
 open import library.Stamps using (Met; outs)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Behind using (module Then)
 open import composite.proof.common.Heard using (module Each)
 open import library.Merged using (module Joined)
@@ -57,7 +57,7 @@ open import library.Transfer using (module Shift)
 
 module _ {Γ : List Set} {ρ : DenEnv Γ} (d : ℕ) where
 
-  bell : Unbatched Γ ⊤
+  bell : Unbatched steady Γ ⊤
   bell = cold (wait d)
 
   -- Everything it does, it does when it fires.
@@ -67,7 +67,7 @@ module _ {Γ : List Set} {ρ : DenEnv Γ} (d : ℕ) where
   fires-at (on-out (on-skip at-end) , _) = refl
 
   -- A lane shut for the wait completes no sooner than that.
-  shut-long : ∀ {A : Set} {u c} → enter (⟦ plain (shut-for {A = A} (wait d)) ⟧ ρ) u c end → tick u + suc d ≤ tick c
+  shut-long : ∀ {A : Set} {u c} → enter (⟦ plain {steady} (shut-for {A = A} (wait d)) ⟧ ρ) u c end → tick u + suc d ≤ tick c
   shut-long {A} {u} {c} (x , _) = outer (done {f = λ _ → ⟦ of [] ⟧ ρ} x)
     where
       done : ∀ {X Y : Set} {f : X → Den Y} {o : EmissionSet X} {c} → Merge.JoinT f o c end → Σ Pos λ z → o z end × z ≼ c
@@ -95,9 +95,9 @@ module _ {Γ : List Set} {ρ : DenEnv Γ} (d : ℕ) where
 ------------------------------------------------------------------------
 -- The shared notices, read
 
-module _ {A : Set} (d : ℕ) (s : Unbatched [] A) where
+module _ {A : Set} (d : ℕ) (s : Unbatched steady [] A) where
   private
-    quiet : Unbatched (Maybe A ∷ []) (Maybe A)
+    quiet : Unbatched steady (Maybe A ∷ []) (Maybe A)
     quiet = filter isNothing (connected (here refl))
 
     module T = Shared (notices s) (throttled (wait d))

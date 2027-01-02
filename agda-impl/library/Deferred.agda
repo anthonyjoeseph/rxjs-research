@@ -19,16 +19,16 @@ open import denotation.Laws using (defer-lim)
 open import denotation.Laws.Modulus using (entered-reach)
 open import denotation.Laws.Worlds using (ok-step)
 open import denotation.Read using (Visible)
-open import library.Programs using (events; Unbatched; Fixed; plain; timedˡ)
+open import library.Programs using (steady; events; Unbatched; Fixed; plain; timedˡ)
 open import library.SyncRows using (live-at)
 open import library.Reading using (at-root; module Elsewhere; module Total; carries)
 open import library.Runs using (_≈_; Live)
 open import library.Shifted using (Moved; delayed; under)
 open import library.Transfer using (module Shift)
 
-module _ {A} (l : Later Fixed [] A) where
+module _ {A} (l : Later (Fixed steady) [] A) where
   private
-    s : Unbatched [] A
+    s : Unbatched steady [] A
     s = LaterOf.force l
 
     seat : Pos

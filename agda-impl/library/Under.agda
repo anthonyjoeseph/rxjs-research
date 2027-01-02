@@ -22,7 +22,7 @@ open import denotation.Laws.Worlds using (_⊑_; ⊑-refl; ⊑-trans; ⊑-snoc�
 open import denotation.Position using (Pos; tick; fired; _▸_; _⊕_)
 open import denotation.Simultaneity using (effect-tick)
 open import library.Keeps using (Own; module Keep; Keep; of-keep; empty-keep; spin-keep; cold-keep; map-keep; scan-keep; take-keep; defer-keep; connect-keep; flat-keep)
-open import library.Programs using (Unbatched; plain; fixedˢ)
+open import library.Programs using (when; steady; Unbatched; plain; fixedˢ)
 
 module _ (p₀ : Pos) where
   private
@@ -50,8 +50,8 @@ module _ (p₀ : Pos) where
     cons kh k (here refl) = kh
     cons kh k (there j)   = k j
 
-    approx-keep : ∀ n {Γ A} (o : Unbatched Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (approx n (plain o) ρ)
-    approx-keep n (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) m
+    approx-keep : ∀ n {Γ A} (o : Unbatched steady Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (approx n (plain o) ρ)
+    approx-keep n (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) (λ p → m (when _ (tick p)))
     approx-keep n empty             ρ k = empty-keep D
     approx-keep n (of xs)           ρ k = of-keep D xs
     approx-keep n (map f s)         ρ k = map-keep D f (approx-keep n s ρ k)
@@ -63,8 +63,8 @@ module _ (p₀ : Pos) where
     approx-keep zero    (defer l)   ρ k = spin-keep D
     approx-keep (suc n) (defer l)   ρ k = defer-keep D (approx-keep n (LaterOf.force l) ρ k)
 
-    plain-keep : ∀ {Γ A} (o : Unbatched Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (⟦ plain o ⟧ ρ)
-    plain-keep (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) m
+    plain-keep : ∀ {Γ A} (o : Unbatched steady Γ A) (ρ : DenEnv Γ) → KEnv ρ → K (⟦ plain o ⟧ ρ)
+    plain-keep (cold (fixedˢ m)) ρ k = cold-keep D (λ {p} {t} {e} {l} → timer {p} {t} {e} {l}) (λ p → m (when _ (tick p)))
     plain-keep empty             ρ k = empty-keep D
     plain-keep (of xs)           ρ k = of-keep D xs
     plain-keep (map f s)         ρ k = map-keep D f (plain-keep s ρ k)
@@ -75,8 +75,8 @@ module _ (p₀ : Pos) where
     plain-keep (connected i)     ρ k = k i
     plain-keep (defer l)         ρ k .Keep.keeps p qp (from N f , _) = approx-keep N (defer l) ρ k .Keep.keeps p qp (f N ≤-refl)
 
-  under : ∀ {A} (s : Unbatched [] A) → ∀ {y e} → enter (⟦ plain s ⟧ []) p₀ y e → p₀ ⊑ y ⊎ tick p₀ < tick y
+  under : ∀ {A} (s : Unbatched steady [] A) → ∀ {y e} → enter (⟦ plain s ⟧ []) p₀ y e → p₀ ⊑ y ⊎ tick p₀ < tick y
   under s x = plain-keep s [] (λ ()) .Keep.keeps p₀ (inj₁ (⊑-refl p₀)) x
 
-here-or-later : ∀ {A} (s : Unbatched [] A) {p y e} → enter (⟦ plain s ⟧ []) p y e → p ⊑ y ⊎ tick p < tick y
+here-or-later : ∀ {A} (s : Unbatched steady [] A) {p y e} → enter (⟦ plain s ⟧ []) p y e → p ⊑ y ⊎ tick p < tick y
 here-or-later s {p} = under p s

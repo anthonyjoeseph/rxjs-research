@@ -37,20 +37,20 @@ open import library.Layers using (inv-at; at-func; seen-at; vis-end-at; run-past
   scanRows; module ScanLayer; eachRows; to≺; run-after; before-last; last-in; prefix-split)
 open import library.Prefixes using (prefix-refl; prefix-trans)
 open import library.Stamps using (Met)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Runs using (heard; _⊑_; _≈_)
 open import library.LayoutRows using (Rows)
 
 -- A run of the source laid out is a run of the program, and every run of
 -- the program begins one.
-record Laid {A B} (s : Unbatched [] A) (t : Unbatched [] B) (L : Rows A → Rows B) : Set where
+record Laid {A B} (s : Unbatched steady [] A) (t : Unbatched steady [] B) (L : Rows A → Rows B) : Set where
   field
     onto : ∀ {rx} → Met (events s) rx → Met (events t) (L rx)
     from : ∀ {rs} → Met (events t) rs → Σ _ λ rx → Met (events s) rx × Prefix _≡_ rs (L rx)
 
 open Laid public
 
-laid-id : ∀ {A} (s : Unbatched [] A) → Laid s s (λ rx → rx)
+laid-id : ∀ {A} (s : Unbatched steady [] A) → Laid s s (λ rx → rx)
 laid-id s = record { onto = λ m → m ; from = λ {rs} m → rs , m , same rs }
   where
     same : ∀ {A : Set} (xs : List A) → Prefix _≡_ xs xs
@@ -63,7 +63,7 @@ begins []         _       = []
 begins (refl ∷ p) (h ∷ r) = h ∷ begins p r
 
 -- One layout over another, where the upper keeps beginnings.
-laid-∘ : ∀ {A B C} {s : Unbatched [] A} {t : Unbatched [] B} {u : Unbatched [] C} {L M}
+laid-∘ : ∀ {A B C} {s : Unbatched steady [] A} {t : Unbatched steady [] B} {u : Unbatched steady [] C} {L M}
        → (∀ {xs ys} → Prefix _≡_ xs ys → Prefix _≡_ (M xs) (M ys)) → Laid s t L → Laid t u M → Laid s u (λ rx → M (L rx))
 laid-∘ mono a b = record
   { onto = λ m → onto b (onto a m)
@@ -80,11 +80,11 @@ pre-map f g {zs = z ∷ zs} (refl ∷ p) eq =
     tail-≡ : ∀ {X : Set} {x y : X} {xs ys} → _≡_ {A = List X} (x ∷ xs) (y ∷ ys) → xs ≡ ys
     tail-≡ refl = refl
 
-laid-⊑ : ∀ {A B} {s : Unbatched [] A} {t u : Unbatched [] B} {L M} → Laid s t L → Laid s u M
+laid-⊑ : ∀ {A B} {s : Unbatched steady [] A} {t u : Unbatched steady [] B} {L M} → Laid s t L → Laid s u M
        → (∀ {rx} → Met (events s) rx → heard (L rx) ≡ heard (M rx)) → t ⊑ u
 laid-⊑ a b same m = let (rx , mx , p) = from a m ; (ws , q , eq) = pre-map _ _ p (same mx) in ws , begins q (onto b mx) , eq
 
-laid-≈ : ∀ {A B} {s : Unbatched [] A} {t u : Unbatched [] B} {L M} → Laid s t L → Laid s u M
+laid-≈ : ∀ {A B} {s : Unbatched steady [] A} {t u : Unbatched steady [] B} {L M} → Laid s t L → Laid s u M
        → (∀ {rx} → Met (events s) rx → heard (L rx) ≡ heard (M rx)) → t ≈ u
 laid-≈ a b same = laid-⊑ a b same , laid-⊑ b a (λ m → sym (same m))
 
@@ -110,7 +110,7 @@ through {t = t} fu ys {k} {e} {rs} m m′ mem with run-det (λ x _ x′ _ → fu
 ------------------------------------------------------------------------
 -- scan
 
-scan-laid : ∀ {A B} (f : B → A → B) z (s : Unbatched [] A) → Laid s (scan f z s) (scanRows f z)
+scan-laid : ∀ {A B} (f : B → A → B) z (s : Unbatched steady [] A) → Laid s (scan f z s) (scanRows f z)
 scan-laid f z s = record { onto = there-on ; from = back-on }
   where
     open ScanLayer f z (⟦ plain s ⟧ []) root (at-func (plain s)) using (in-go; out-go; none)
@@ -145,7 +145,7 @@ mapRows-pre f (_∷_ {a = _ , end} refl p)   = refl ∷ []
 mapRows-pre f (_∷_ {a = _ , skip} refl p)  = mapRows-pre f p
 mapRows-pre f (_∷_ {a = _ , pin _} refl p) = mapRows-pre f p
 
-module _ {A B : Set} (f : A → B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → B) (s : Unbatched steady [] A) where
   private
     S  = events s
     Mp = events (map f s)
@@ -215,7 +215,7 @@ takeRows-pre i p (_∷_ {a = _ , end} refl pr)   = refl ∷ []
 takeRows-pre i p (_∷_ {a = _ , skip} refl pr)  = takeRows-pre i p pr
 takeRows-pre i p (_∷_ {a = _ , pin _} refl pr) = takeRows-pre i p pr
 
-module _ {A : Set} (i : Bool) (keep : A → Bool) (s : Unbatched [] A) where
+module _ {A : Set} (i : Bool) (keep : A → Bool) (s : Unbatched steady [] A) where
   open TakeWhile i keep (events s) using (TakeT; Failed; pass; fail; stop; step; tend; left)
 
   private

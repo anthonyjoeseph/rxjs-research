@@ -24,7 +24,7 @@ open import denotation.Laws.BoundedInv using (end-uniq)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-≼; ⊕-assoc)
 open import denotation.Laws.Worlds.Leaves using (of-end)
 open import denotation.Read using (Visible)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import library.ShortRows using (one-row; one-val)
 open import composite.proof.common.Heard using (module Each)
 open import library.Merged using (whole; reached; few-part)
@@ -34,12 +34,12 @@ open import library.Shared using (module Shared; module Follow)
 open import library.Sides using (module Sides)
 open import library.Strewn using (Strewn; strewn-merge; strewnˡ; strewnʳ)
 
-module _ {A : Set} (p : A → Bool) (s : Unbatched [] A) where
+module _ {A : Set} (p : A → Bool) (s : Unbatched steady [] A) where
   private
-    heardˢ : Unbatched (A ∷ []) A
+    heardˢ : Unbatched steady (A ∷ []) A
     heardˢ = connected (here refl)
 
-    yes no both : Unbatched (A ∷ []) A
+    yes no both : Unbatched steady (A ∷ []) A
     yes  = filter p heardˢ
     no   = filter (λ a → not (p a)) heardˢ
     both = merge yes no

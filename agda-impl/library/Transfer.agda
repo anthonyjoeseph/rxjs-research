@@ -206,7 +206,7 @@ emptyᴿ φ {R = R} .on pp = trunc φ (rows (one φ R pp) (one (flip φ) (R ⁻)
     one : ∀ φ {A B} (R : Rel A B) {p p′} → Shift._~_ φ p p′ → Fwd φ R (Spin p) (Spin p′)
     one φ R pp (spin i) = _ , _ , Shift.step φ pp plain-ix , skip , spin i
 
--- A TIMELINE FIXED RELATIVE TO ITS SUBSCRIPTION plays the same at both.
+-- A TIMELINE THE SAME WHEREVER IT IS SUBSCRIBED plays the same at both.
 module _ (φ : Shift) {A} {R : Rel A A} (rfl : ∀ a → R a a) {p p′} (pp : Shift._~_ φ p p′) where
   open Kept φ
 
@@ -236,7 +236,7 @@ module _ (φ : Shift) {A} {R : Rel A A} (rfl : ∀ a → R a a) {p p′} (pp : S
   startF (From.at zero _ b)        x      = burstF 0 b (sync refl) x
   startF (From.at (suc t) _ b)     x      = burstF 0 b (async (s≤s z≤n) (step pp plain-last)) x
 
-fixedᴿ : ∀ φ {A} {R : Rel A A} → (∀ a → R a a) → (m : From A 0) → DenR φ R (Op.cold (fixed m)) (Op.cold (fixed m))
+fixedᴿ : ∀ φ {A} {R : Rel A A} → (∀ a → R a a) → (m : From A 0) → DenR φ R (Op.cold (fixed λ _ → m)) (Op.cold (fixed λ _ → m))
 fixedᴿ φ rfl m .on pp = trunc φ (rows (startF φ rfl pp m) (startF (flip φ) rfl pp m))
 
 ------------------------------------------------------------------------

@@ -35,7 +35,7 @@ open import denotation.Laws.Nth using (module Nths)
 open import denotation.Laws.Worlds using (InvAt; _⊑_; ⊑-refl; ⊑-trans; ⊑-snoc⁺; inside-⊑; ⊕-identityʳ; world-after; PinBy)
 open import denotation.Laws.Worlds.Leaves using (of-in; of-rows; ine-pin)
 open import library.Ticks using (tick-≺)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.TablePos using (under-past)
 open import composite.proof.common.Chain using (module Chain)
 open import library.SyncRows using (live-at)
@@ -50,7 +50,7 @@ open import library.Shifted using (Moved; elsewhere; turned; under; module Image
 open import library.Transfer using (EvR; forth)
 open import library.ClearOf using (Spent; Clear)
 
-module Lanes {A B : Set} (f : A → Unbatched [] B) (xs : List A) where
+module Lanes {A B : Set} (f : A → Unbatched steady [] B) (xs : List A) where
   open Chain f (of xs)
   open Bounded 1 F o using (Kth; Starts; room; freed; queued; Sched; Sub; Lane; JoinT; Done)
   open Values o using (Nth)

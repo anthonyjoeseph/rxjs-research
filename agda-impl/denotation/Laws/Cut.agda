@@ -147,7 +147,7 @@ ine-unpinned {e = pin _} x = ine-pin x
 
 -- A cold stream's first `N` rows.
 coldN : ∀ {A} → ℕ → Timeline A → Den A
-coldN N c = coldAt λ p → Deep (InE (start (seat c p) (tape c))) depth N
+coldN N c = coldAt λ p → Deep (InE (start (seat c p) (tape c p))) depth N
 
 -- A spin's first `N` rows.
 spinIx : ∀ {A} {p y} {e : Ev A} → Spin p y e → ℕ
@@ -177,8 +177,8 @@ private
   spin-at : ∀ {A} {p k} {e : Ev A} (x : Spin p k e) j → j ≤ spinIx x → Σ Pos λ k′ → Σ (Ev A) λ e′ → Σ (Spin p k′ e′) λ z → spinIx z ≡ j
   spin-at {p = p} (spin i) j _ = p ⊕ [ ix j ] , skip , spin j , refl
 
-  module ColdB {A : Set} (c : Timeline A) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c)) k e → InE (start (seat c p) (tape c)) (k ⊕ (l ∷ ys)) e′ → ⊥) =
-    Bound {A} (InE (start (seat c p) (tape c))) depth (cold-asc (seat c p) (tape c) (real-seat c p rp)) flat row-at
+  module ColdB {A : Set} (c : Timeline A) (p : Pos) (rp : Real p) (flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c p)) k e → InE (start (seat c p) (tape c p)) (k ⊕ (l ∷ ys)) e′ → ⊥) =
+    Bound {A} (InE (start (seat c p) (tape c p))) depth (cold-asc (seat c p) (tape c p) (real-seat c p rp)) flat row-at
 
 -- A spin's rows, counted by index.
 module SpinB {A : Set} (p : Pos) = Bound {A} (Spin p) spinIx (λ { (spin i) (spin j) lt → ix-asc p lt }) spin-flat spin-at
@@ -187,8 +187,8 @@ module SpinB {A : Set} (p : Pos) = Bound {A} (Spin p) spinIx (λ { (spin i) (spi
 coldN-ne : ∀ {A H m N} (c : Timeline A) → suc (suc m) ≤ N → coldN N c ≈ᶜ⟨ Ok H ∣ m ⟩ Op.cold c
 coldN-ne {A} {H} c mN p ok@(rp , _) = trunc-ag (ColdB.cut-ag c p rp flat mN λ x → full (ine-unpinned x))
   where
-    re = cold-reach (seat c p) (tape c) (real-seat c p rp)
-    flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c)) k e → InE (start (seat c p) (tape c)) (k ⊕ (l ∷ ys)) e′ → ⊥
+    re = cold-reach (seat c p) (tape c p) (real-seat c p rp)
+    flat : ∀ {k e l ys e′} → InE (start (seat c p) (tape c p)) k e → InE (start (seat c p) (tape c p)) (k ⊕ (l ∷ ys)) e′ → ⊥
     flat x x′ = InvAt.flat (cold-inv {A} {H} c p ok) (x , re x) (x′ , re x′)
 
 -- So is a spin.
@@ -196,7 +196,7 @@ spinN-ne : ∀ {A R m N} → suc (suc m) ≤ N → spinN {A} N ≈ᶜ⟨ R ∣ m
 spinN-ne {A} mN p _ = trunc-ag (SpinB.cut-ag {A} p mN λ { (spin _) → tt })
 
 coldN-inv : ∀ {A H} N (c : Timeline A) → InvD H (coldN N c)
-coldN-inv {A} {H} N c p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach (seat c p) (tape c) (real-seat c p rp) (proj₁ x) }) (cold-inv {A} {H} c p ok)
+coldN-inv {A} {H} N c p ok@(rp , _) = inv-sub (λ { (x , _) → proj₁ x , cold-reach (seat c p) (tape c p) (real-seat c p rp) (proj₁ x) }) (cold-inv {A} {H} c p ok)
 
 spinN-inv : ∀ {A H} N → InvD H (spinN {A} N)
 spinN-inv {A} {H} N p ok = inv-sub sub (spin-inv {A} {H} p ok)

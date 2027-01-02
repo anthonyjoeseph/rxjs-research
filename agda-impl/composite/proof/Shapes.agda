@@ -19,7 +19,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Tree using (map; scan; takeWhile)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import composite.implementation.Operators using (filter; Report; opened; closed; said)
 open import library.SyncShapes using (Pipeline; done; mapᵖ; filterᵖ; scanᵖ; takeWhileᵖ)
 
@@ -65,13 +65,13 @@ started (opened a ∷ rs) = a ∷ started rs
 started (_ ∷ rs)        = started rs
 
 -- The same values in the same order, whenever they are shown.
-SameValues : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
+SameValues : ∀ {A} → Unbatched steady [] A → Unbatched steady [] A → Set
 SameValues s t = within s t × within t s
   where
-    within : ∀ {A} → Unbatched [] A → Unbatched [] A → Set
+    within : ∀ {A} → Unbatched steady [] A → Unbatched steady [] A → Set
     within s t = ∀ {rs} → Met (events s) rs → Σ _ λ rs′ → Met (events t) rs′ × values rs ≡ values rs′ × (Ends rs → Ends rs′)
 
-piped : ∀ {A B} → Pipeline A B → Unbatched [] A → Unbatched [] B
+piped : ∀ {A B} → Pipeline A B → Unbatched steady [] A → Unbatched steady [] B
 piped done             s = s
 piped (mapᵖ f p)       s = piped p (map f s)
 piped (filterᵖ q p)    s = piped p (filter q s)

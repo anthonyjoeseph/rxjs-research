@@ -33,16 +33,16 @@ open Grouping _≟_ using (batchSimultaneousᴰ)
 open Elaborate {C = Timeline} ending using (E; elaborate; batchˢ)
 
 -- The program the author's stands for: elaborated, batched on top.
-batchedObs : ∀ {B A} → ObsOf B Fixed [] A → E [] (IE (List A))
+batchedObs : ∀ {B k A} → ObsOf B (Fixed k) [] A → E [] (IE (List A))
 batchedObs o = batchˢ (elaborate (timed o))
 
 -- A program's emission set, its elaborated program's, and the batcher's on
 -- top: the first and last subscribed at the root, the elaborated one where
 -- the batcher subscribes it.
-elaborated : ∀ {B A} → ObsOf B Fixed [] A → EmissionSet (IE A)
+elaborated : ∀ {B k A} → ObsOf B (Fixed k) [] A → EmissionSet (IE A)
 elaborated o = enter (⟦ elaborate (timed o) ⟧ []) core
 
-batched : ∀ {B A} → ObsOf B Fixed [] A → EmissionSet (IE (List A))
+batched : ∀ {B k A} → ObsOf B (Fixed k) [] A → EmissionSet (IE (List A))
 batched o = enter (⟦ batchedObs o ⟧ []) root
 
 ------------------------------------------------------------------------

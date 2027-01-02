@@ -20,7 +20,7 @@ open import denotation.EmissionSet using (enter; approx)
 open import quickcheck.Tabled.Exact using ([])
 open import sobs.implementation.InstEmit using (valuesOf)
 open import sobs.implementation.Operators using (core)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (Kind; Unbatched; plain)
 open import sobs.implementation.SObs using (module Elaborate)
 open import library.Attribution using (Every; One; Reads)
 open import library.Attributed using (Attribution)
@@ -39,7 +39,7 @@ open Elaborate {C = Timeline} ending using (elab)
 
 -- THE CUTS CORRESPOND at every depth, read off the program's
 -- elaboration.
-top : ∀ n {A : Set} (o : Unbatched [] A) → Top n (plain o) (elab (λ i → i) (plain o))
+top : ∀ n {k : Kind} {A : Set} (o : Unbatched k [] A) → Top n (plain o) (elab (λ i → i) (plain o))
 top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → []) (λ _ → tt) (envR (λ ()) none none (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())) root core
                                ((tt , λ { (_ , ()) }) , tt) ((tt , λ { (_ , ()) }) , tt) {Everyᶜ} (λ ()) (λ _ → framed refl refl , (λ ()) , seated (mkClears (λ _ ()) (λ ())) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ()) (λ ())))
   where
@@ -59,6 +59,6 @@ top n o = from-out (rel n o (λ _ → []) (λ _ → tt) (λ i → i) (λ _ → [
             let (_ , i , _) = fair-ord (BdFair.below fair o (ix 0) [] (ix 0) [])
             in trans (Equivalence.from i (trans ie (sym (inst-ˡ (Rel.φ (Out.rel O) N k) (ix 0 ∷ []))))) (inst-ˡ k (ix 0 ∷ []))
 
-erasingᵀ : ∀ n {A : Set} (o : Unbatched [] A)
+erasingᵀ : ∀ n {k : Kind} {A : Set} (o : Unbatched k [] A)
          → Attribution Every (One valuesOf) (Reads valuesOf) (enter (approx n (plain o) []) root) (enter (approx n (elab (λ i → i) (plain o)) []) core) root root
 erasingᵀ n o = Erased.erasing n (plain o) (elab (λ i → i) (plain o)) (top n o)

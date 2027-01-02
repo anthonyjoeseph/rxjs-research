@@ -23,7 +23,7 @@ open import denotation.Laws.Modulus using (≼-split; ≺-irrefl; ≺-absurd; �
 open import denotation.Read using (Visible)
 open import library.Ticks using (tick-≺)
 open import library.Layers using (inv-at)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Sides using (module Sides)
 open import library.Living using (live-of; live-merged; few-by-tick)
 open import library.Merged using (module Merged; Covers; reached; val-end)
@@ -51,7 +51,7 @@ later k l with ≼-or-≻ k l
 ------------------------------------------------------------------------
 -- The two slots
 
-module Slots {A : Set} (s t : Unbatched [] A) where
+module Slots {A : Set} (s t : Unbatched steady [] A) where
   open Merged {A = Bool} (λ b → if b then s else t) (of (true ∷ false ∷ [])) at-root using (finished)
   open Sides {ρ = []} (λ ()) s t at-root public
 
@@ -86,7 +86,7 @@ module Slots {A : Set} (s t : Unbatched [] A) where
 ------------------------------------------------------------------------
 -- Swapped
 
-module Comm {A : Set} (s t : Unbatched [] A) (ls : Live s) (lt : Live t)
+module Comm {A : Set} (s t : Unbatched steady [] A) (ls : Live s) (lt : Live t)
             (apart : ∀ {q r a b} → events s q (out a) → events t r (out b) → tick q ≢ tick r) where
   private
     module E = Slots s t

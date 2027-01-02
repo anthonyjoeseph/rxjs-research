@@ -21,7 +21,7 @@ open import denotation.Read using (Run; []; _∷_)
 open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (run-past-end; prefix-end; prefix-values; laneRows)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.LaidOut using (from; onto)
 open import composite.implementation.Operators using (machine)
 open import library.Runs using (Finishes)
@@ -30,7 +30,7 @@ open import library.Stepped using (stepped; lane-ends)
 open import composite.proof.common.Layout using (spread-laid)
 open import library.LaidOut using (Laid; laid-∘; scan-laid; eachRows-pre)
 
-machine-laid : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched [] A) → Laid s (machine f z s) (machineRows f (z , []))
+machine-laid : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched steady [] A) → Laid s (machine f z s) (machineRows f (z , []))
 machine-laid f z s = laid-∘ (eachRows-pre proj₂) (scan-laid _ _ s) (spread-laid proj₂ _)
 
 module _ {S A B : Set} (f : S → A → S × List B) where
@@ -50,7 +50,7 @@ module _ {S A B : Set} (f : S → A → S × List B) where
   machine-ends st      ((q , skip) ∷ rx)  e = there (machine-ends st rx e)
   machine-ends st      ((q , pin _) ∷ rx) e = there (machine-ends st rx e)
 
-  machine-read : ∀ z (s : Unbatched [] A) {rs} → Met (events (machine f z s)) rs
+  machine-read : ∀ z (s : Unbatched steady [] A) {rs} → Met (events (machine f z s)) rs
     → Σ _ λ rx → Met (events s) rx × Prefix _≡_ (values rs) (stepped f z (values rx)) × (Ends rs → Ends rx × values rs ≡ stepped f z (values rx))
   machine-read z s {rs} m = laid (from (machine-laid f z s) m)
     where
@@ -62,7 +62,7 @@ module _ {S A B : Set} (f : S → A → S × List B) where
           ended e = machine-ends _ rx (subst Ends eq e) , trans (cong values eq) (machine-values z [] mx)
             where eq = prefix-end (onto (machine-laid f z s) mx) p e
 
-machine-finishes : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched [] A) {vs} → Finishes s vs → Finishes (machine f z s) (stepped f z vs)
+machine-finishes : ∀ {S A B} (f : S → A → S × List B) z (s : Unbatched steady [] A) {vs} → Finishes s vs → Finishes (machine f z s) (stepped f z vs)
 machine-finishes f z s (rs , m , e , refl) = _ , onto (machine-laid f z s) m , ended (z , []) rs e , machine-values f z [] m
   where
     past : ∀ {B : Set} q i (ys : List B) {rs} → Ends rs → Ends (laneRows q i ys ++ rs)

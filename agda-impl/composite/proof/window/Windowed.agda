@@ -33,7 +33,7 @@ open import denotation.Laws.Worlds.Leaves using (of-reach)
 open import denotation.Read using (Run; []; _∷_; Visible)
 open import library.Layers using (inv-at; seen-at; run-row; run-past-end; laneRows; eachRows; module EachLayer)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.ShortRows using (one-val)
 open import composite.proof.common.Heard using (module Each)
 open import library.Merged using (module Joined; whole; reached; few-part; few-visible) renaming (val-end to before-end)
@@ -50,20 +50,20 @@ open import library.Transfer using (module Shift)
 
 open TakeWhile using (TakeT; pass; fail; stop; step; tend; left)
 
-module _ {A : Set} (s : Unbatched [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
+module _ {A : Set} (s : Unbatched steady [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
 
   -- A window, the openings, and every window merged.
-  pane : Unbatched (Pane A ∷ []) A
+  pane : Unbatched steady (Pane A ∷ []) A
   pane = spread inPane (takeWhile false unshut (connected (here refl)))
 
-  openings : Unbatched (Pane A ∷ []) (Pane A)
+  openings : Unbatched steady (Pane A ∷ []) (Pane A)
   openings = filter opens (connected (here refl))
 
-  windows : Unbatched (Pane A ∷ []) A
+  windows : Unbatched steady (Pane A ∷ []) A
   windows = flatMap (mergeᶠ nothing) (λ _ → pane) openings
 
   -- The items alone.
-  items : Unbatched [] A
+  items : Unbatched steady [] A
   items = spread inPane s
 
   private
@@ -122,7 +122,7 @@ module _ {A : Set} (s : Unbatched [] (Pane A)) (paned : ∀ {rs} → Met (events
     module Win {o : Pos} (x : W.o (door o) (out open′)) (h : H o (out open′)) where
       okw = W.ok-lane x
       open Ear law few-src (seat o) public
-      module V = Joined {ρ = ρ} good (λ a → plain (of (inPane a))) (plain (takeWhile false unshut (connected (here refl)))) okw
+      module V = Joined {ρ = ρ} good (λ a → plain {steady} (of (inPane a))) (plain {steady} (takeWhile false unshut (connected (here refl)))) okw
 
       -- Its rows lie at finitely many places about each of the source's.
       fs : List Pos

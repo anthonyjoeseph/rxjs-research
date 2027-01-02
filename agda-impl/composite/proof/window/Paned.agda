@@ -26,7 +26,7 @@ open import denotation.Laws.Modulus using (≺→≼)
 open import denotation.Read using (Run; []; _∷_; After)
 open import library.Layers using (at-func; seen-at; run-has; run-row; run-after; run-tail; before-last; cursor-snoc)
 open import library.Stamps using (Met; values)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import composite.implementation.Operators using (Pane; item; shut; open′)
 
 -- Told so, `true` while a pane is open.
@@ -90,7 +90,7 @@ private
 Clear : ∀ {A : Set} → EmissionSet (Pane A) → Pos → Pos → Set
 Clear t o r = ∀ {z} → t z (out shut) → o ≺ z → z ≺ r → ⊥
 
-module _ {A : Set} (s : Unbatched [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
+module _ {A : Set} (s : Unbatched steady [] (Pane A)) (paned : ∀ {rs} → Met (events s) rs → Paned false (values rs)) where
   private
     t = events s
 

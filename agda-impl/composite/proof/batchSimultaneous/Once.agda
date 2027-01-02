@@ -58,7 +58,7 @@ each-alone (x ∷ xs) f = go x xs f
 
 -- Stated of the grouping: the batcher itself reads marks, and what it
 -- sends carries none.
-batched-once : ∀ {A} (s : Unbatched [] A) {rs} → Met (ranked (batched s)) rs
+batched-once : ∀ {k A} (s : Unbatched k [] A) {rs} → Met (ranked (batched s)) rs
   → batchSimultaneousᴰ (stampedᴮ rs) ≡ L.map (λ g → proj₁ g , [ proj₂ g ]) (stampedᴮ rs)
 batched-once s {rs} m = go (proj₁ (spec .Spec.over-plain s) m)
   where

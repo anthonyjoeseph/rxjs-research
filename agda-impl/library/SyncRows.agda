@@ -23,7 +23,7 @@ open import denotation.Laws.Worlds using (InvAt; Ok; W; W⁼; step; timer; join;
 open import denotation.Laws.Worlds.Leaves using (of-reach; of-end-row)
 open import library.Layers using (module EachLayer; inv-at)
 open import library.Readings using (instantOf)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Disjoint using (module Lanes)
 open import library.Merged using (module Merged)
 open import library.Reading using (module Total; carries; at-root)
@@ -36,7 +36,7 @@ open import library.Transfer using (back; module Shift; EvR; flip; _⁻)
 ------------------------------------------------------------------------
 -- The same rows at the same positions
 
-same-rows : ∀ {A} (s t : Unbatched [] A) → (∀ {q e} → events s q e → events t q e) → (∀ {q e} → events t q e → events s q e) → s ≈ t
+same-rows : ∀ {A} (s t : Unbatched steady [] A) → (∀ {q e} → events s q e → events t q e) → (∀ {q e} → events t q e → events s q e) → s ≈ t
 same-rows s t to fro = carries s t (cong tick) T.there-on , carries t s (λ m → sym (cong tick m)) T.back-on
   where module T = Total {M = _≡_} (λ x _ → _ , refl , to x) (λ y _ → _ , refl , fro y) (λ { refl refl → id , id })
 
@@ -50,7 +50,7 @@ tick-of : ∀ {p q} → instantOf p ≡ instantOf q → tick p ≡ tick q
 tick-of {frame ∙ _}         {frame ∙ _}         refl = refl
 tick-of {cascade _ _ _ ∙ _} {cascade _ _ _ ∙ _} refl = refl
 
-sync-apart : ∀ {A B} (f : A → Unbatched [] B) (s : Unbatched [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
+sync-apart : ∀ {A B} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) → (∀ {q a} → events s q (out a) → SyncAt (f a) (q ⊕ [ ix 1 ])) → Lanes.Apart f s
 sync-apart f s sy {q} {a} x with sy x
 ... | c , y , same = inj₁ (c , (y , after) , before)
   where
@@ -74,16 +74,16 @@ of-sync xs p = p ⊕ [ last ] , (of-end-row p 0 xs , of-reach p 0 xs {e = end}) 
     below : ∀ p → instantOf (p ⊕ [ last ]) ≡ instantOf p
     below (_ ∙ _) = refl
 
-⊑-trans : ∀ {A} (s t u : Unbatched [] A) → s ⊑ t → t ⊑ u → s ⊑ u
+⊑-trans : ∀ {A} (s t u : Unbatched steady [] A) → s ⊑ t → t ⊑ u → s ⊑ u
 ⊑-trans s t u f g m = let (_ , m′ , e) = f m ; (rs , m″ , e′) = g m′ in rs , m″ , trans e e′
 
-≈-trans : ∀ {A} (s t u : Unbatched [] A) → s ≈ t → t ≈ u → s ≈ u
+≈-trans : ∀ {A} (s t u : Unbatched steady [] A) → s ≈ t → t ≈ u → s ≈ u
 ≈-trans s t u (a , b) (c , d) = ⊑-trans s t u a c , ⊑-trans u t s d b
 
 ------------------------------------------------------------------------
 -- What a live program shows by a tick, wherever it is subscribed
 
-live-at : ∀ {A} (s : Unbatched [] A) → Live s → ∀ {p} → Ok (λ _ → ⊥) p → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → enter (⟦ plain s ⟧ []) p k e → tick k ≤ T → k ∈ ks
+live-at : ∀ {A} (s : Unbatched steady [] A) → Live s → ∀ {p} → Ok (λ _ → ⊥) p → ∀ T → Σ (List Pos) λ ks → ∀ {k e} → enter (⟦ plain s ⟧ []) p k e → tick k ≤ T → k ∈ ks
 live-at s lv {p} o T = L.map (Image.image root p) (proj₁ (lv T)) , λ x le → go (back (elsewhere s at-root o) x) le
   where
     go : ∀ {k e} → Σ Pos (λ q → Σ _ λ e′ → Moved root p q k × EvR (flip (under root p)) (_≡_ ⁻) e e′ × events s q e′) → tick k ≤ T → k ∈ L.map (Image.image root p) (proj₁ (lv T))

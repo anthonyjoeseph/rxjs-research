@@ -18,10 +18,10 @@ open import denotation.EmissionSet using (Ev; out; end; at-out; on-out; at-end; 
 open import denotation.Laws.Modulus using (≺-≼-≺)
 open import denotation.Laws.Worlds using (Ok; Hots; GoodEnv)
 open import denotation.Laws.Worlds.Leaves using (of-reach)
-open import library.Programs using (Unbatched; plain)
+open import library.Programs using (steady; Unbatched; plain)
 open import library.Merged using (module Joined; val-end)
 
-module Sides {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : Unbatched Γ A) {p : Pos} (ok : Ok (Hots ρ) p) where
+module Sides {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : Unbatched steady Γ A) {p : Pos} (ok : Ok (Hots ρ) p) where
   q₀ q₁ e₀ p₀ p₁ : Pos
   q₀ = p ⊕ [ ix 0 ]
   q₁ = p ⊕ [ ix 1 ]
@@ -29,10 +29,10 @@ module Sides {Γ : List Set} {A : Set} {ρ : DenEnv Γ} (g : GoodEnv ρ) (s t : 
   p₀ = q₀ ⊕ [ ix 1 ]
   p₁ = q₁ ⊕ [ ix 1 ]
 
-  pick : Bool → Unbatched Γ A
+  pick : Bool → Unbatched steady Γ A
   pick b = if b then s else t
 
-  src : Unbatched Γ Bool
+  src : Unbatched steady Γ Bool
   src = of (true ∷ false ∷ [])
 
   open Joined {ρ = ρ} g (λ b → plain (pick b)) (plain src) ok public

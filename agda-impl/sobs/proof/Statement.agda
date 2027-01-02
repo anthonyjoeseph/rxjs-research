@@ -90,8 +90,9 @@ record Spec : Set₁ where
     -- and ends when it does.
     over-batched : ∀ {A} (o : SObs [] A) → Batches (run (batch-simultaneous o)) (enter (meaning o) core) × EndsWith (run (batch-simultaneous o)) (enter (meaning o) core)
 
-    -- Over a program batching nothing, what it runs is plain rxjs.
-    over-plain   : ∀ {A} (o : Unbatched [] A) → Groups (batched o) (events o)
+    -- Over a program batching nothing, what it runs is plain rxjs, whether
+    -- or not its inputs answer by when they are asked.
+    over-plain   : ∀ {k A} (o : Unbatched k [] A) → Groups (batched o) (events o)
 
 -- A batched prefix is within the grouping of an elaborated prefix, which
 -- erases, stamp for stamp, to a plain one; and back.  At the end, the

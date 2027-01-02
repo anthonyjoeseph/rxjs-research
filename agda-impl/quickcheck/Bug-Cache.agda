@@ -54,4 +54,11 @@ cases =
                      (concat (takeWhile true (less (nat 0) (var (there (here refl)))) (connected (here refl)))
                              (takeWhile false (less (nat 0) (var (there (here refl)))) (of (nat 7 ∷ []))))
                      (of (nat 0 ∷ nat 1 ∷ []))))
+  ∷ -- a connect whose body completes: the source was torn down before the
+    -- body's input.  The oracle, which compares teardowns, is what shows it
+  ("connect, completed by its body, tears the body down first" ,
+    connect {s = natᵗ} (cold (script [] false false)) (takeWhile true (less (nat 1) (nat 0)) (cold (script ((1 , 4 ∷ []) ∷ []) false false))))
+  ∷ -- and one unsubscribed as a body completes around it
+  ("connect, unsubscribed, tears the body down first" ,
+    connect {s = natᵗ} (connect {s = natᵗ} (cold (script [] false false)) (cold (script [] false false))) empty)
   ∷ []

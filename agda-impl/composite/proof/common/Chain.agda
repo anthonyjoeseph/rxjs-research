@@ -45,7 +45,7 @@ open import adequacy.Simulated using () renaming (cursor to simulated)
 open import library.Layers using (at-func; seen-at; pinby-vis; run-row; run-has; snoc-view)
 open import library.Ticks using (tick-≺)
 open import library.Stamps using (Met; outs; outs-++; Ends)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import library.Merged using (val-end; reached; few-visible)
 open import composite.implementation.Operators using (concatMap)
 open import library.MergeSlots using (tick-≼)
@@ -59,7 +59,7 @@ open import library.SameList using (Rising; same-list; out-in; in-outs; rising; 
 ------------------------------------------------------------------------
 -- The parts
 
-module Chain {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
+module Chain {A B : Set} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) where
 
   -- These values' programs, each run to its end: a value at its tick,
   -- its program from there, or from where the last completed, if later.

@@ -19,7 +19,7 @@ open import Relation.Nullary using (¬_)
 open import denotation.Read using ([]; _∷_)
 open import library.Layers using (snoc-view)
 open import library.Stamps using (Met; values; Ends)
-open import library.Programs using (events; Unbatched)
+open import library.Programs using (steady; events; Unbatched)
 open import library.SameList using (later; Over)
 open import composite.proof.common.Chain using (module Chain)
 open import library.LayoutRows using (Rows)
@@ -34,7 +34,7 @@ open import library.Finishing using (values-timed; finished; over-finishes; upto
 ------------------------------------------------------------------------
 -- A `concatMap`'s runs
 
-module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
+module _ {A B : Set} (f : A → Unbatched steady [] B) (s : Unbatched steady [] A) where
   open Chain f s using (Parts; []; _∷_; Reads; none; within; whole; chain)
 
   data Turns (rs : Rows B) : Set where
@@ -132,13 +132,13 @@ module _ {A B : Set} (f : A → Unbatched [] B) (s : Unbatched [] A) where
 ------------------------------------------------------------------------
 -- Nested either way
 
-module _ {A B C : Set} (g : B → Unbatched [] C) (f : A → Unbatched [] B) (s : Unbatched [] A)
+module _ {A B C : Set} (g : B → Unbatched steady [] C) (f : A → Unbatched steady [] B) (s : Unbatched steady [] A)
          (lvˡ : Live (concatMap g (concatMap f s))) (lvʳ : Live (concatMap (λ a → concatMap g (f a)) s)) where
   private
-    h : A → Unbatched [] C
+    h : A → Unbatched steady [] C
     h a = concatMap g (f a)
 
-    inner : Unbatched [] B
+    inner : Unbatched steady [] B
     inner = concatMap f s
 
     lv-inner : Live inner
@@ -148,7 +148,7 @@ module _ {A B C : Set} (g : B → Unbatched [] C) (f : A → Unbatched [] B) (s 
     module Kʳ = Never-hangs h s lvʳ
     module M  = Never-hangs f s lv-inner
 
-    Reached : (t : Unbatched [] C) → List C → Set
+    Reached : (t : Unbatched steady [] C) → List C → Set
     Reached t vs = Σ _ λ rs → Met (events t) rs × vs ≡ values rs
 
     -- Each value's inner lanes, put through `g`, are its one lane.

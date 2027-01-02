@@ -21,7 +21,7 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong; subst)
 
 open import Tree using (of; map; Later; LaterOf; defer; empty)
-open import library.Programs using (Unbatched; Fixed)
+open import library.Programs using (steady; Unbatched; Fixed)
 open import library.Stepped using (stepped)
 open import library.Deferred using (unfolds; live-defer)
 open import library.BagOf using (Shows; concatMap-↭)
@@ -36,7 +36,7 @@ open import composite.proof.Shapes using (Rose; rose; kids; preorder; preorders;
 module _ {A : Set} where
   private
     -- A node's program: its kids.
-    down : Rose A → Unbatched [] (Rose A)
+    down : Rose A → Unbatched steady [] (Rose A)
     down u = of (kids u)
 
   ------------------------------------------------------------------------
@@ -136,12 +136,12 @@ module _ {A : Set} where
   ------------------------------------------------------------------------
   -- Each node's program its own, in its own time
 
-  module _ (f : Rose A → Unbatched [] (Rose A)) (lvf : ∀ t → Live (f t)) (kf : ∀ t → Σ _ λ us → Finishes (f t) us × us ↭ kids t) where
+  module _ (f : Rose A → Unbatched steady [] (Rose A)) (lvf : ∀ t → Live (f t)) (kf : ∀ t → Σ _ λ us → Finishes (f t) us × us ↭ kids t) where
     private
       at-once : ∀ (xs : List (Rose A)) → Shows (of xs) xs
       at-once xs = live-of xs , xs , Now.fin (now-of xs) , ↭-refl
 
-      deferred : ∀ (l : Later Fixed [] (Rose A)) {ts} → Shows (LaterOf.force l) ts → Shows (defer l) ts
+      deferred : ∀ (l : Later (Fixed steady) [] (Rose A)) {ts} → Shows (LaterOf.force l) ts → Shows (defer l) ts
       deferred l (lv , us , fin , p) = live-defer l lv , us , finishes-⊑ (LaterOf.force l) (defer l) (proj₂ (unfolds l)) fin , p
 
       mutual

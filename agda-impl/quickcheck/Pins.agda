@@ -40,13 +40,13 @@ private
   -- synchronous cascade is one instant
   -- [3, 4]
   timerOf : Obs Timeline [] ℕ
-  timerOf = flatMap (mergeᶠ nothing) (λ _ → of (3 ∷ 4 ∷ [])) (cold (fixed (at 1 z≤n (emit 0 (close over)))))
+  timerOf = flatMap (mergeᶠ nothing) (λ _ → of (3 ∷ 4 ∷ [])) (cold (fixed λ _ → (at 1 z≤n (emit 0 (close over)))))
 
   -- a raw source: next(1), next(2) as it is subscribed, then one timer
   -- callback calling next(3), next(4): every async `next` is an instant
   -- [1, 2] [3] [4]
   raw : Obs Timeline [] ℕ
-  raw = cold (fixed (at 0 z≤n (emit 1 (emit 2 (close λ where
+  raw = cold (fixed λ _ → (at 0 z≤n (emit 1 (emit 2 (close λ where
     .From∞.force → at 2 (s≤s z≤n) (emit 3 (emit 4 (close over))))))))
 
   -- `raw.pipe(mergeMap(e => of(e, e + 1, e + 2)))`
@@ -59,7 +59,7 @@ private
   --    connect(h => h.pipe(takeWhile(v => v < 3), mergeMap(() => h))))`
   -- [2, 3, 3]
   cutShared : Obs Timeline [] ℕ
-  cutShared = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed (at 1 z≤n (emit 0 (close over))))))
+  cutShared = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed λ _ → (at 1 z≤n (emit 0 (close over))))))
     (flatMap (mergeᶠ nothing) (λ _ → connected (here refl)) (takeWhile false (λ v → v <ᵇ 3) (connected (here refl))))
 
   -- A late reader whose first event is its source's end, ending a lane
@@ -69,7 +69,7 @@ private
   --    h.pipe(mergeMap(() => of(1, 2)), concatMap(v => v === 1 ? h : of(v * 10))))))`
   -- [5] [20]
   endHanded : Obs Timeline [] ℕ
-  endHanded = connect (cold (fixed (at 1 z≤n (emit 0 (close over)))))
+  endHanded = connect (cold (fixed λ _ → (at 1 z≤n (emit 0 (close over)))))
     (merge (map (λ _ → 5) (connected (here refl)))
       (flatMap (mergeᶠ (just 1)) (λ v → if v ≡ᵇ 1 then connected (here refl) else of (v * 10 ∷ []))
         (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ [])) (connected (here refl)))))
@@ -80,7 +80,7 @@ private
   --    h.pipe(takeWhile(v => v < 2), mergeMap(() => h)), h.pipe(takeWhile(v => v < 2)))))`
   -- [1, 2, 3]
   lazyCut : Obs Timeline [] ℕ
-  lazyCut = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed (at 1 z≤n (emit 0 (close over))))))
+  lazyCut = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed λ _ → (at 1 z≤n (emit 0 (close over))))))
     (merge (flatMap (mergeᶠ nothing) (λ _ → connected (here refl)) (takeWhile false (λ v → v <ᵇ 2) (connected (here refl))))
            (takeWhile false (λ v → v <ᵇ 2) (connected (here refl))))
 
@@ -89,10 +89,10 @@ private
   --    timer(1).pipe(mergeMap(() => of(0, 1)), concatMap(x => x === 0 ? h.pipe(takeWhile(v => v < 2)) : h)))))`
   -- [1, 1, 3]
   queueCut : Obs Timeline [] ℕ
-  queueCut = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed (at 3 z≤n (emit 0 (close over))))))
+  queueCut = connect (flatMap (mergeᶠ nothing) (λ _ → of (1 ∷ 2 ∷ 3 ∷ [])) (cold (fixed λ _ → (at 3 z≤n (emit 0 (close over))))))
     (merge (takeWhile false (λ v → v <ᵇ 2) (connected (here refl)))
       (flatMap (mergeᶠ (just 1)) (λ x → if x ≡ᵇ 0 then takeWhile false (λ v → v <ᵇ 2) (connected (here refl)) else connected (here refl))
-        (flatMap (mergeᶠ nothing) (λ _ → of (0 ∷ 1 ∷ [])) (cold (fixed (at 1 z≤n (emit 0 (close over))))))))
+        (flatMap (mergeᶠ nothing) (λ _ → of (0 ∷ 1 ∷ [])) (cold (fixed λ _ → (at 1 z≤n (emit 0 (close over))))))))
 
   -- A connect's body done before its source, its completion handing the
   -- concat on within the same instant: with `src` sending 0 at 1 and
@@ -105,7 +105,7 @@ private
   heldOpen = flatMap (mergeᶠ (just 1)) (λ v → if v ≡ᵇ 0 then body else of (7 ∷ [])) (of (0 ∷ 1 ∷ []))
     where
       body : Obs Timeline [] ℕ
-      body = connect (cold (fixed (at 1 z≤n (emit 0 (close λ where .From∞.force → at 3 (s≤s (s≤s z≤n)) (close over))))))
+      body = connect (cold (fixed λ _ → (at 1 z≤n (emit 0 (close λ where .From∞.force → at 3 (s≤s (s≤s z≤n)) (close over))))))
         (flatMap (mergeᶠ nothing) (λ _ → of (5 ∷ [])) (takeWhile true (λ v → v <ᵇ 0) (connected (here refl))))
 
   pins : List (String × Obs Timeline [] ℕ × List (List ℕ))

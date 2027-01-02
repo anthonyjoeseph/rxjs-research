@@ -354,7 +354,7 @@ tape-inv {A} {H} m p (rp , dj) = record
 
 -- A leaf's, from its seat.
 cold-inv : ∀ {A H} (c : Timeline A) → InvD H (Op.cold c)
-cold-inv c p ok = inv-in (seat-in c p) (tape-inv (tape c) (seat c p) (ok-seat c p ok))
+cold-inv c p ok = inv-in (seat-in c p) (tape-inv (tape c p) (seat c p) (ok-seat c p ok))
 
 -- A frame played at or after its root's tick: every row at or after its
 -- next slot.

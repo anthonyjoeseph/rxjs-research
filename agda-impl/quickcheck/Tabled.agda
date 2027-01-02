@@ -135,7 +135,7 @@ fuel : ℕ
 fuel = 10000
 
 horizon : Time
-horizon = 100
+horizon = 40
 
 -- A stream's rows, up to the horizon.
 walk : ∀ {A} → ℕ → E.Events A → Listed A
@@ -487,7 +487,7 @@ open ConnL public using (connRows)
 
 -- `EmissionSet.approx`'s clauses, approximant n, subscribed at `p`.
 listT : ∀ {Γ A} → ℕ → Obs Timeline Γ A → All Listed Γ → Pos → Maybe (Listed A)
-listT n       (cold c)          ρ p = just (walk fuel (start (seat c p) (tape c)))
+listT n       (cold c)          ρ p = just (walk fuel (start (seat c p) (tape c p)))
 listT n       empty             ρ p = just ([ p ⊕ [ last ] , end ] ⊣ false)
 listT n       (of xs)           ρ p = just (walk fuel (ofᴱ p 0 xs))
 listT n       (map f s)         ρ p = bind (listT n s ρ p) λ l → just (mapRows f l)

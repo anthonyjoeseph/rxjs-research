@@ -21,7 +21,7 @@ open import denotation.EmissionSet using (out; end; hot; InE; at-out; on-out; ma
 open import denotation.Laws.Modulus using (≺→≼; ≺-≼-≺; entered-few)
 open import denotation.Laws.Shows using (few-reach)
 open import denotation.Laws.Worlds using (_⊑_; ⊑-trans; ⊑-snoc⁺; ⊑-≼)
-open import library.Programs using (events; Unbatched; plain)
+open import library.Programs using (steady; events; Unbatched; plain)
 open import composite.proof.debounce.First using (first-only)
 open import library.Merged using (module Joined; few-visible; reached; val-end)
 open import composite.proof.common.Noticed using (module Notices; few-map)
@@ -36,9 +36,9 @@ open import composite.proof.throttle.Throttle using (fires-at)
 open import library.Transfer using (module Shift)
 open import library.ShortRows using (of-under)
 
-module _ {A : Set} (d : ℕ) (s : Unbatched [] A) where
+module _ {A : Set} (d : ℕ) (s : Unbatched steady [] A) where
   private
-    each : Unbatched (Maybe A ∷ []) A
+    each : Unbatched steady (Maybe A ∷ []) A
     each = mergeMap (settling (wait d)) (connected (here refl))
 
     module T = Shared (notices s) each

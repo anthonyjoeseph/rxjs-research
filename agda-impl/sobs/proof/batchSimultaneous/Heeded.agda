@@ -125,7 +125,7 @@ module _ {A : Set} where
   private
     -- The leaf told of the instant's end, whole.
     leaf : Pos → EmissionSet (Read A)
-    leaf p = InE (start (shutAt p) (tape (ending over)))
+    leaf p = InE (start (shutAt p) (tape (ending over) p))
 
     leaf-reach : ∀ p {k e} → Reach (leaf p) k e
     leaf-reach p = (shutAt p ⊕ [ ix 0 ]) ∷ (shutAt p ⊕ [ ix 1 ]) ∷ (shutAt p ⊕ [ last ]) ∷ [] ,
