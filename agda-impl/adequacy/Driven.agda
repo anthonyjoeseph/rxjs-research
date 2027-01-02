@@ -47,16 +47,15 @@ toEnd ((p , cp) ∷ rs)   = [ (p , cp) ]
 ------------------------------------------------------------------------
 -- Rows, as a turn shows them
 
-private
-  -- A run from one conf to another shows no completion.
-  path-end : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
-  path-end []          q = refl
-  path-end (tau _ pth) q = path-end pth q
-  path-end (val _ pth) q = cong (_ ∷_) (path-end pth q)
+-- A run from one conf to another shows no completion.
+path-end : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → ∀ q → toEnd (rs ++ q) ≡ rs ++ toEnd q
+path-end []          q = refl
+path-end (tau _ pth) q = path-end pth q
+path-end (val _ pth) q = cong (_ ∷_) (path-end pth q)
 
-  -- … so what it shows is a chain's.
-  shown : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → Steps k (toEnd rs)
-  shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
+-- … so what it shows is a chain's.
+shown : ∀ {R} {k k′ : Conf R} {rs} → Path k rs k′ → Steps k (toEnd rs)
+shown {k = k} {rs = rs} pth = subst (Steps k) (trans (sym (path-end pth [])) (cong toEnd (++-identityʳ rs))) (then pth [])
 
 module _ {R : Set} where
   open World R using (Sim; sim; ended; deliver; module Loop)
