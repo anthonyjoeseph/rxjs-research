@@ -28,11 +28,11 @@ open import Data.Unit using (⊤; tt)
 open import Level using () renaming (suc to lsuc; zero to lzero)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_)
 
-open import denotation.Events using (Timeline; fixed; seat; tape; ended; Frame; Frame∞; From∞; done; emit; stall; close)
+open import denotation.Events using (Timeline; fixed; seat; tape; Frame; Frame∞; From∞; done; emit; stall; close)
   renaming (ending to endingᵀ)
-open import denotation.Position using (Pos; root; Root; ix; last; tick; nested; _▸_)
+open import denotation.Position using (Pos; root; Root; ix; last; _▸_)
 open import operation.Key using (Key; after; _<ᴷ_)
-open import operation.Live using (Inbox; keeps; Leaf; made; owed; Host; module World) renaming (done to doneᴸ; over to overᴸ)
+open import operation.Live using (Inbox; keeps; Leaf; made; told; Host; module World)
 open import operation.driver.Pure using (PureObs; Tape; play; ending; over; due; rest; opening; module Machine)
 import operation.Leaves as Leaves
 import operation.Observable as O
@@ -41,7 +41,8 @@ import operation.Observable as O
 -- Memory
 
 -- What is asked of a cell: it holds what was last written to it; writing
--- one leaves every other alone; and a new one is none of those in use.
+-- one leaves every other alone, and writing what it holds changes
+-- nothing; and a new one is none of those in use.
 record Memory : Set₂ where
   field
     Mem   : Set₁
@@ -59,6 +60,7 @@ record Memory : Set₂ where
     new-else   : ∀ {A B} (a : A) m (r : Ref B) → at r < size m → read r (proj₂ (new a m)) ≡ read r m
     write-size : ∀ {A} (r : Ref A) a m → size (write r a m) ≡ size m
     write-read : ∀ {A} (r : Ref A) a m → read r (write r a m) ≡ a
+    write-back : ∀ {A} (r : Ref A) m → write r (read r m) m ≡ m
     write-else : ∀ {A B} (r : Ref A) a m (r′ : Ref B) → at r ≢ at r′ → read r′ (write r a m) ≡ read r′ m
 
 ------------------------------------------------------------------------
@@ -227,10 +229,8 @@ module Scripted (V : Memory) (R : Set) where
 
   -- What a leaf has yet to play, its cell read.
   view : Mem → ∀ {A} → Leaf Made A → Tape A
-  view m (made r)   = Script.left (Inbox.own (read r m))
-  view m (owed a e) = opening e (tape (endingᵀ a) e)
-  view m (doneᴸ e)  = play (tick e) (nested e) 1 0 (close ended)
-  view m overᴸ      = over
+  view m (made r) = Script.left (Inbox.own (read r m))
+  view m (told t) = t
 
   viewed : Mem → Conf R → Machine.Conf R
   viewed m k = Machine.⟨ Machine.top , Leaves.Read.st Timeline (λ {A} → view m {A}) (Liveᴹ.plug (Conf.ctx k) (Conf.foc k)) , Machine.absorbed , Conf.pos k ⟩

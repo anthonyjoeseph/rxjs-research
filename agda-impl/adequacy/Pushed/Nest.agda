@@ -26,7 +26,7 @@ open import operation.Key using (Key; after; _<ᴷ_; clash; at-after) renaming (
 open import operation.driver.Pure using (Tape; play; ending; over; due; rest; opening)
 open import adequacy.Pushed.Search using (Past; Sinceᵀ)
 open import adequacy.Pushed.Stack using (module Stack)
-open import adequacy.Pushed.Under using (Under; Fresh; fresh-under; under-trans; past-down; later-past; shut-past)
+open import adequacy.Pushed.Under using (Under; Below; below-under; below-down; Fresh; fresh-under; under-trans; past-down; later-past; shut-past)
 
 ------------------------------------------------------------------------
 -- A tape in its first frame, or past it
@@ -82,11 +82,11 @@ bnd = mapᴹ after
 
 Beneath : Maybe Pos → Pos → Set
 Beneath nothing  e = ⊤
-Beneath (just p) e = Under p e
+Beneath (just p) e = Below p e
 
 beneath-trans : ∀ q {e p} → Beneath q e → Under e p → Beneath q p
 beneath-trans nothing  _ _ = tt
-beneath-trans (just _) h u = under-trans h u
+beneath-trans (just _) h u = below-down h u
 
 -- A delivery at `e` settled under `b`, as a loop of pushes makes it.
 record Held (q : Maybe Pos) (e : Pos) (b : Maybe Key) : Set where
@@ -123,11 +123,11 @@ module _ {R : Set} where
   mn-fresh : ∀ {q fs} (N : Nest q fs) {e} κ → Beneath q e → Fresh e κ → MN N κ
   mn-fresh clock                             κ _ f = tt
   mn-fresh (inside {q} N (held bn _) u) κ v f =
-    inj₁ (fresh-under κ (under-trans u v) f) , mn-fresh N κ (beneath-trans q bn (under-trans u v)) f
+    inj₁ (fresh-under κ (under-trans u (below-under v)) f) , mn-fresh N κ (beneath-trans q bn (under-trans u (below-under v))) f
 
   tn-clear : ∀ {q fs} (N : Nest q fs) {p A} {l : Tape A} → Beneath q p → Clear p l → TN N l
   tn-clear clock                     _ h = tt
-  tn-clear (inside {q} N (held bn _) u) v h = inj₂ (h (under-trans u v) , tn-clear N (beneath-trans q bn (under-trans u v)) h)
+  tn-clear (inside {q} N (held bn _) u) v h = inj₂ (h (under-trans u (below-under v)) , tn-clear N (beneath-trans q bn (under-trans u (below-under v))) h)
 
   tn-over : ∀ {q fs} (N : Nest q fs) {A} → TN N {A} over
   tn-over clock          = tt
@@ -143,12 +143,11 @@ module _ {R : Set} where
   ----------------------------------------------------------------------
   -- A tape's turn taken
 
-  private
-    -- The tape a first frame's loop takes from is its own cold's.
-    mine : ∀ {q fs e b p} (N : Nest q fs) (h : Held q e b) (u : Under e p) {A} {l : Tape A} {κ}
-         → TN (inside N h u) l → due l ≡ just κ → κ <ᴷ after p ≡ true → Local p l
-    mine N h u         (inj₁ lc)      d lt = lc
-    mine N h u {κ = κ} (inj₂ (s , _)) d lt = ⊥-elim (clash lt (past-down κ u (s d)))
+  -- The tape a first frame's loop takes from is its own cold's.
+  mine : ∀ {q fs e b p} (N : Nest q fs) (h : Held q e b) (u : Under e p) {A} {l : Tape A} {κ}
+       → TN (inside N h u) l → due l ≡ just κ → κ <ᴷ after p ≡ true → Local p l
+  mine N h u         (inj₁ lc)      d lt = lc
+  mine N h u {κ = κ} (inj₂ (s , _)) d lt = ⊥-elim (clash lt (past-down κ u (s d)))
 
   -- A frame's next step is beneath its loop, and every later state of its
   -- tape keeps every level's word.
@@ -156,7 +155,7 @@ module _ {R : Set} where
           → Beneath q (u ▸ ix i) × (∀ j t′ fr′ → TN N (play {A} τ u j t′ fr′)) × (∀ {s} (m : From A (suc s)) → TN N (rest τ (u ▸ last) m))
   play-on clock τ u i t fr h lt = tt , (λ _ _ _ → tt) , λ _ → tt
   play-on (inside {q} {p = p} N hd u) τ r i t fr h lt with mine N hd u h refl lt
-  ... | refl , refl = ([ ix i ] , tt , refl) , (λ _ _ _ → inj₁ (refl , refl)) , on
+  ... | refl , refl = (ix i , [] , tt , refl) , (λ _ _ _ → inj₁ (refl , refl)) , on
     where
       on : ∀ {s} (m : From _ (suc s)) → TN (inside N hd u) (rest τ (r ▸ last) m)
       on m with rest-ok p m
@@ -166,4 +165,4 @@ module _ {R : Set} where
   ending-on : ∀ {q fs} (N : Nest q fs) {A} y → TN N (ending {A} y) → takes? q (atᴷ y) ≡ true → Beneath q y
   ending-on clock             y h lt = tt
   ending-on (inside N hd u) y h lt with mine N hd u h refl lt
-  ... | refl = [ last ] , tt , refl
+  ... | refl = last , [] , tt , refl

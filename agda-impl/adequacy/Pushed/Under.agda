@@ -9,7 +9,7 @@ module adequacy.Pushed.Under where
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool using (true; false)
 open import Data.List using (List; []; _∷_; [_]; _++_)
-open import Data.List.Properties using (∷ʳ-injective; ∷-injectiveˡ)
+open import Data.List.Properties using (∷ʳ-injective; ∷-injectiveˡ; ++-identityʳ-unique)
 open import Data.Nat using (ℕ)
 open import Data.Nat.Properties using (1+n≢n)
 open import Data.Product using (Σ; _×_; _,_; proj₁)
@@ -37,11 +37,28 @@ noshut-++ (ix _ ∷ _)    _ _ = tt
 noshut-++ (sub _ ∷ _)   _ _ = tt
 noshut-++ (last ∷ _)    _ _ = tt
 
+-- Strictly below it.
+Below : Pos → Pos → Set
+Below q r = Σ Label λ l → Σ (List Label) λ ys → NoShut (l ∷ ys) × r ≡ q ⊕ (l ∷ ys)
+
+below-under : ∀ {q r} → Below q r → Under q r
+below-under (l , ys , n , e) = l ∷ ys , n , e
+
 under-refl : ∀ q → Under q q
 under-refl q = [] , tt , sym (⊕-identityʳ q)
 
 under-trans : ∀ {q r s} → Under q r → Under r s → Under q s
 under-trans {q} (xs , nx , refl) (ys , ny , refl) = xs ++ ys , noshut-++ xs nx ny , ⊕-assoc q xs ys
+
+below-down : ∀ {q r s} → Below q r → Under r s → Below q s
+below-down {q} (l , xs , n , refl) (ys , ny , refl) = l , xs ++ ys , noshut-++ (l ∷ xs) {ys} n ny , ⊕-assoc q (l ∷ xs) ys
+
+below-not : ∀ {q} → Below q q → ⊥
+below-not {i ∙ q} (l , ys , _ , e) with ++-identityʳ-unique q (cong path e)
+... | ()
+
+instant-under : ∀ {q r} → Under q r → instant r ≡ instant q
+instant-under {i ∙ q} (_ , _ , refl) = refl
 
 step-down : ∀ r l → {NoShut [ l ]} → Under r (r ⊕ [ l ])
 step-down r l {n} = [ l ] , n , refl

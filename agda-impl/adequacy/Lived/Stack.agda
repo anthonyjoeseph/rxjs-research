@@ -18,11 +18,11 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 
-open import denotation.Events using (fixed; Frame∞; From∞; emit; stall; close) renaming (ending to endingᵀ)
-open import denotation.Position using (Pos; ix; last; tick; shutAt; _▸_; _⊕_)
+open import denotation.Events using (fixed; tape; Frame∞; From∞; emit; stall; close) renaming (ending to endingᵀ)
+open import denotation.Position using (Time; Pos; ix; last; tick; shutAt; _▸_)
 open import operation.Key using (Key)
-open import operation.Live using (Inbox; opened; sent; keeps; returned; oldest; made; owed) renaming (done to doneᴸ; over to overᴸ)
-open import operation.driver.Pure using (PureObs; Tape; play; ending; over; rest; opening; module Machine)
+open import operation.Live using (Inbox; opened; sent; keeps; returned; oldest; made; told)
+open import operation.driver.Pure using (PureObs; Tape; play; ending; over; rest; opening; tell; module Machine)
 open import operation.driver.Scripted using (Script; script; early)
 
 open Memory V using (Mem; new; read; write; blank)
@@ -75,18 +75,15 @@ took k r cl    dv (just (nothing , p , b)) m = true , dv cp false p , write r b 
 took k r true  dv (just (just _ , _ , b))  m = false , k , write r b m
 took k r false dv (just (just a , p , b))  m = true , dv (nx a) true p , write r b m
 
+tookᵀ : Conf R → Mem → Maybe (Time × Conf R) → Took
+tookᵀ k m nothing         = false , k , m
+tookᵀ k m (just (_ , k′)) = true , k′ , m
+
 takesᵐ : Poke R → Conf R → Mem → Took
 takesᵐ gone                               k m = false , k , m
 takesᵐ (leaf true (made r) cl dv st)      k m = took k r cl (λ e → dv e (made r)) (oldest (λ o _ → Script.put o) (tick (Conf.pos k)) (read r m)) m
 takesᵐ (leaf false (made r) cl dv st)     k m = false , k , m
-takesᵐ (leaf true (owed a e) false dv st) k m = true , dv (nx a) (doneᴸ e) true (e ⊕ (ix 0 ∷ [])) , m
-takesᵐ (leaf true (owed a e) true dv st)  k m = true , st overᴸ , m
-takesᵐ (leaf false (owed a e) cl dv st)   k m = true , st overᴸ , m
-takesᵐ (leaf true (doneᴸ e) false dv st)  k m = true , dv cp overᴸ false (e ⊕ (last ∷ [])) , m
-takesᵐ (leaf true (doneᴸ e) true dv st)   k m = true , st overᴸ , m
-takesᵐ (leaf false (doneᴸ e) cl dv st)    k m = true , st overᴸ , m
-takesᵐ (leaf true overᴸ cl dv st)         k m = false , k , m
-takesᵐ (leaf false overᴸ cl dv st)        k m = false , k , m
+takesᵐ (leaf b (told t) cl dv st)     k m = tookᵀ k m (tell {K = Conf R} b t cl (λ e t′ → dv e (told t′)) (λ t′ → st (told t′)))
 
 ------------------------------------------------------------------------
 -- One turn
@@ -94,7 +91,7 @@ takesᵐ (leaf false overᴸ cl dv st)        k m = false , k , m
 settled : Maybe Key → Bool → Stepped R → Sim → List Frame × Sim
 settled b true  st                         s                = [] , s
 settled b false (moved k r t)              (sim _ m h rs n) = settle b ∷ [] , sim k (tearsᵐ t m) h (rs ++ r) n
-settled b false (starting (endingᵀ a) p κ) (sim _ m h rs n) = settle b ∷ [] , sim (κ (owed a (shutAt p))) m h rs n
+settled b false (starting (endingᵀ a) p κ) (sim _ m h rs n) = settle b ∷ [] , sim (κ (told (opening (shutAt p) (tape (endingᵀ a) p)))) m h rs n
 settled b false (starting (fixed f) p κ)   (sim _ m h rs n) =
   burst r π ∷ shuts r π ∷ settle b ∷ [] , sim (κ (made r)) (proj₂ c) h rs n
   where
@@ -191,21 +188,17 @@ private
   tears-is : ∀ t k m h rs n → done (tears t) (sim k m h rs n) ≡ sim k (tearsᵐ t m) h rs n
   tears-is []                   k m h rs n = refl
   tears-is ((_ , made r) ∷ t)   k m h rs n = tears-is t k (haltᵐ r m) h rs n
-  tears-is ((_ , owed a e) ∷ t) k m h rs n = tears-is t k m h rs n
-  tears-is ((_ , doneᴸ e) ∷ t)  k m h rs n = tears-is t k m h rs n
-  tears-is ((_ , overᴸ) ∷ t)    k m h rs n = tears-is t k m h rs n
+  tears-is ((_ , told _) ∷ t)   k m h rs n = tears-is t k m h rs n
+
+  played-is : ∀ t k m h rs n → let t′ = tookᵀ k m t in on (Live.played t) (sim k m h rs n) ≡ (proj₁ t′ , sim (proj₁ (proj₂ t′)) (proj₂ (proj₂ t′)) h rs n)
+  played-is nothing  k m h rs n = refl
+  played-is (just _) k m h rs n = refl
 
   takes-is : ∀ pk k m h rs n → let t = takesᵐ pk k m in on (takes pk) (sim k m h rs n) ≡ (proj₁ t , sim (proj₁ (proj₂ t)) (proj₂ (proj₂ t)) h rs n)
   takes-is gone                               k m h rs n = refl
   takes-is (leaf false (made r) cl dv st)     k m h rs n = refl
-  takes-is (leaf false (owed a e) cl dv st)   k m h rs n = refl
-  takes-is (leaf false (doneᴸ e) cl dv st)    k m h rs n = refl
-  takes-is (leaf false overᴸ cl dv st)        k m h rs n = refl
-  takes-is (leaf true (owed a e) false dv st) k m h rs n = refl
-  takes-is (leaf true (owed a e) true dv st)  k m h rs n = refl
-  takes-is (leaf true (doneᴸ e) false dv st)  k m h rs n = refl
-  takes-is (leaf true (doneᴸ e) true dv st)   k m h rs n = refl
-  takes-is (leaf true overᴸ cl dv st)         k m h rs n = refl
+  takes-is (leaf true (told t) cl dv st)      k m h rs n = played-is (tell true t cl (λ e t′ → dv e (told t′)) (λ t′ → st (told t′))) k m h rs n
+  takes-is (leaf false (told t) cl dv st)     k m h rs n = played-is (tell false t cl (λ e t′ → dv e (told t′)) (λ t′ → st (told t′))) k m h rs n
   takes-is (leaf true (made r) cl dv st)      k m h rs n with oldest (λ o _ → Script.put o) (tick (Conf.pos k)) (read r m) | cl
   ... | nothing                | _     = refl
   ... | just (nothing , _ , _) | _     = refl
@@ -355,9 +348,7 @@ private
 
   wake-ok : ∀ π pk k m rs f → poke π k ≡ pk → Entered [] (woken π pk (sim k m false rs f)) f (done (wakes π pk) (sim k m false rs f))
   wake-ok π gone                     k m rs f _ = refl , ≤-refl , refl
-  wake-ok π (leaf _ (owed a e) _ _ _) k m rs f _ = refl , ≤-refl , refl
-  wake-ok π (leaf _ (doneᴸ e) _ _ _)  k m rs f _ = refl , ≤-refl , refl
-  wake-ok π (leaf _ overᴸ _ _ _)      k m rs f _ = refl , ≤-refl , refl
+  wake-ok π (leaf _ (told _) _ _ _)   k m rs f _ = refl , ≤-refl , refl
   wake-ok π (leaf _ (made r) _ _ _)   k m rs f _ with Script.left (Inbox.own (read r m))
   ... | over     = refl , ≤-refl , refl
   ... | ending e = go (pulses f π (halts r ∷ drains ∷ frees ∷ ticks ∷ []) (sim k m′ true rs f) ≤-refl refl)

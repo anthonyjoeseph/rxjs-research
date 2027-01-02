@@ -79,8 +79,9 @@ data Timeline : Set → Set₁ where
   ending : ∀ {A} → A → Timeline A
 
 -- What is played, for the one subscribed there.
-ended : ∀ {A t} → From∞ A t
-ended .From∞.force = done
+private
+  ended : ∀ {A t} → From∞ A t
+  ended .From∞.force = done
 
 tape : ∀ {A} → Timeline A → Pos → From A 0
 tape (fixed m)  p = m p

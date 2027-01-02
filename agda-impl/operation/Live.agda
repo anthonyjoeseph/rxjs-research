@@ -36,8 +36,10 @@ open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (⊤; tt)
 open import Level using (Level; _⊔_) renaming (suc to lsuc; zero to lzero)
 
-open import denotation.Position using (Pos; Time; Label; Root; ix; last; tick; nested; fired; shutAt; _▸_; _⊕_)
-open import operation.Key using (Key) renaming (at to atᴷ)
+open import denotation.Events using (ending; tape)
+open import denotation.Position using (Pos; Time; Label; Root; ix; last; tick; nested; fired; shutAt; _▸_)
+open import operation.Key using (Key)
+open import operation.driver.Pure using (Tape; tell; opening) renaming (due to dueᵀ; peek to peekᵀ)
 open import Tree using (Obs)
 import operation.Observable as O
 
@@ -88,21 +90,21 @@ module _ {Own : Set → Set} {A : Set} where
 -- A leaf
 
 -- What the machine keeps of one: a started cold, by whatever holds its
--- inbox; or the value, or the completion after it, an instant's end owes,
--- at its position; or nothing.
+-- inbox; or what is told as its instant ends, a tape the machine plays
+-- itself, as the pure driver plays every one.
 data Leaf (Held : Set → Set) (A : Set) : Set where
   made : Held A → Leaf Held A
-  owed : A → Pos → Leaf Held A
-  done : Pos → Leaf Held A
-  over : Leaf Held A
+  told : Tape A → Leaf Held A
 
 module _ {Held : Set → Set} {A : Set} where
   -- Only an instant's end is ever due: what a cold makes is sent.
   due : Leaf Held A → Maybe Key
-  due (made _)   = nothing
-  due (owed _ e) = just (atᴷ (e ⊕ [ ix 0 ]))
-  due (done e)   = just (atᴷ (e ⊕ [ ix 1 ]))
-  due over       = nothing
+  due (made _) = nothing
+  due (told t) = dueᵀ t
+
+  peek : Leaf Held A → Maybe (Maybe A)
+  peek (made _) = nothing
+  peek (told t) = peekᵀ t
 
 ------------------------------------------------------------------------
 -- What the world supplies
@@ -153,7 +155,7 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
   open Host H
 
   -- The machine with an instant's ends keyed, for the one due next.
-  module Ends = O.Engine Source (Leaf Made) due (λ _ → nothing)
+  module Ends = O.Engine Source (Leaf Made) due peek
   open Ends using (Conf; Torn; Poke; gone; leaf; nx; cp; spot)
 
   private
@@ -201,7 +203,7 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
   -- stopped is stopped as soon as it can.
   begins : ∀ {A} → Source A → Pos → (Leaf Made A → Conf R) → (List ℕ → M ⊤) → (List ℕ → M Bool) → M ⊤
   begins x u k pulse ask with sort x
-  ... | inj₂ a = put (k (owed a (shutAt u)))
+  ... | inj₂ a = put (k (told (opening (shutAt u) (tape (ending a) u))))
   ... | inj₁ c = new (opened u (fresh c u)) >>= λ r →
                  let π = spot (k (made r)) in
                  put (k (made r)) >>
@@ -209,9 +211,13 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
                  modify r returned >>
                  ask π >>= λ d → if d then halt r else pure tt
 
-  -- A leaf pushed: the oldest its cold sent delivered, or an instant's
-  -- end, while it is live and its observer open; a completion, whatever
-  -- its observer.
+  played : Maybe (Time × Conf R) → M Bool
+  played nothing        = pure false
+  played (just (_ , k)) = put k >> pure true
+
+  -- A leaf pushed: the oldest its cold sent delivered, while it is live
+  -- and its observer open, a completion whatever its observer; or an
+  -- instant's end, its tape's next step.
   takes : Poke R → M Bool
   takes (leaf true l@(made r) cl dv st) = get λ k → read r >>= λ b → go cl (oldest place (tick (Conf.pos k)) b)
     where
@@ -220,11 +226,8 @@ module World {R : Set} {ℓ : Level} (H : Host R ℓ) where
       go _     (just (nothing , p , b)) = write r b >> put (dv cp l false p) >> pure true
       go true  (just (just _ , _ , b))  = write r b >> pure false
       go false (just (just a , p , b))  = write r b >> put (dv (nx a) l true p) >> pure true
-  takes (leaf true (owed a e) false dv st) = put (dv (nx a) (done e) true (e ⊕ [ ix 0 ])) >> pure true
-  takes (leaf true (done e)   false dv st) = put (dv cp over false (e ⊕ [ last ])) >> pure true
-  takes (leaf _ (owed _ _)    _     dv st) = put (st over) >> pure true
-  takes (leaf _ (done _)      _     dv st) = put (st over) >> pure true
-  takes _                                  = pure false
+  takes (leaf b (told t) cl dv st) = played (tell b t cl (λ e t′ → dv e (told t′)) (λ t′ → st (told t′)))
+  takes _ = pure false
 
   world : O.Driver R ℓ
   world = record
